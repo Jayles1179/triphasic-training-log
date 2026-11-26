@@ -6,14 +6,21 @@ steps only Jason can do, because they involve his Cloudflare/GitHub accounts
 and his secrets. Ren never sees the PIN, the session secret, or the
 Cloudflare token.
 
-How it works after the move: a private GitHub repo holds the source; merging
-to `main` runs the test loop and deploys the Worker to Cloudflare
-automatically (the Options Desk pattern). The journal lives in a Cloudflare
-D1 database. The ChatGPT login is replaced by a PIN gate: the Worker serves a
-`/signin` page; the right PIN sets a 180-day HttpOnly session cookie (an HMAC
-of the account id `jason` under a server-side secret). Static JS/CSS are
-served without auth (they contain no personal data), exactly as on Sites;
-`/` and `/api/journal` require the cookie.
+How it works after the move: a private GitHub repo holds the source;
+Cloudflare's own Git connection (Workers Builds) watches `main` and builds
+and deploys the Worker automatically on every push. The journal lives in a
+Cloudflare D1 database. The ChatGPT login is replaced by a PIN gate: the
+Worker serves a `/signin` page; the right PIN sets a 180-day HttpOnly
+session cookie (an HMAC of the account id `jason` under a server-side
+secret). Static JS/CSS are served without auth (they contain no personal
+data), exactly as on Sites; `/` and `/api/journal` require the cookie.
+
+Deploy route changed on 2026-11-26: the original plan used a GitHub Actions
+workflow, but the connector Ren uses cannot create repos or write
+`.github/workflows/*` files (GitHub reserves those for the account owner),
+and placing the file through the phone editor mangled it. Cloudflare's Git
+connection needs no workflow file and no GitHub repo secrets, so it
+replaced the Actions route with Jason's approval.
 
 ## Remaining steps, in order
 
@@ -26,20 +33,29 @@ served without auth (they contain no personal data), exactly as on Sites;
    `npx wrangler d1 execute triphasic-training-log --remote --file production-source/drizzle/0000_training_logs.sql`
    (run from the repo root, or paste the SQL into the D1 console).
 
-2. **Repo creation.** A new **private** GitHub repo with the layout of this
-   tree: `production-source/`, `test-harness/`, `local-preview.mjs`, and
-   `journal-smoke.mjs` side by side, `wrangler.toml` at the root, and the
-   deploy workflow already in place at `.github/workflows/deploy.yml`.
-   (Ren has prepared the tree; repo creation itself may need Jason,
-   depending on connector permissions.)
+2. **DONE — repo created and populated (2026-11-26).** The private repo
+   `Jayles1179/triphasic-training-log` holds this tree (Ren pushed 32 files,
+   commit `9a3c91a`, after Jason created the repo and added it to the
+   connector app's repository access). Known junk: the phone editor created
+   folders instead of the workflow file — a directory chain under
+   `.github/workflows/deploy.yml/…` exists in the repo. It is inert (no
+   workflow file exists, so nothing runs from it); delete it from a laptop
+   when convenient. The Actions workflow itself is **abandoned** — see the
+   deploy-route note above; the `deploy.yml` copy in this tree is kept only
+   as a record of the test loop the CI would have run (the same checks run
+   locally before every push).
 
-3. **Jason: add the two repo secrets.** Repo → Settings → Secrets and
-   variables → Actions → New repository secret:
-   - `CLOUDFLARE_API_TOKEN` — a Cloudflare API token with Workers Scripts and
-     D1 edit permissions for his account.
-   - `CLOUDFLARE_ACCOUNT_ID` — his Cloudflare account ID:
-     `3d564e482a52b1df95d8f2593d43c428`.
-   After this, merges to `main` deploy on their own.
+3. **Connect the repo in Cloudflare (Jason, with Ren guiding).**
+   Cloudflare dashboard → Workers & Pages → Create → Import from Git →
+   connect GitHub and select `triphasic-training-log`. Settings:
+   - Worker name: `triphasic-training-log`
+   - Production branch: `main`
+   - Root directory: `/`
+   - Build command: `node production-source/scripts/build.mjs`
+   - Deploy command: `npx wrangler deploy` (reads the repo-root
+     `wrangler.toml`, including the D1 binding)
+   After this, every push to `main` builds and deploys on its own. No
+   GitHub repo secrets are needed on this route.
 
 4. **Jason: export the journal JSON from the Sites project.** In the ChatGPT
    Sites project, ask ChatGPT to dump the `training_logs` row's `data` column
@@ -47,11 +63,13 @@ served without auth (they contain no personal data), exactly as on Sites;
    and only copy of the training history in transit — keep the downloaded
    file until the import is verified.
 
-5. **Import job (Ren, with Jason's go-ahead).** The exported JSON is placed
-   on a throwaway branch and a one-time workflow inserts it into D1 under
-   `user_id = 'jason'`; the branch is deleted immediately after. Verification
-   is byte-for-byte: the imported D1 value must equal the exported JSON
-   exactly, and the app on the new host must render the full history.
+5. **Import (Ren prepares, Jason pastes, with his go-ahead).** Ren turns
+   the exported JSON into a single `INSERT` statement (a `.sql` file) that
+   stores it in D1 under `user_id = 'jason'`; Jason runs it in the D1
+   console (database → Console) — or from a laptop if the file is large.
+   Verification is byte-for-byte: the imported D1 value must equal the
+   exported JSON exactly, and the app on the new host must render the full
+   history.
 
 6. **Jason: set the Worker secrets in Cloudflare.** After the first deploy,
    in the Cloudflare dashboard → Workers & Pages → `triphasic-training-log` →
