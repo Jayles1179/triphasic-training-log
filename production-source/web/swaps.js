@@ -1,0 +1,261 @@
+const alternative = (name, note, options = {}) => ({name,note,...options});
+const db = (name,note) => alternative(name,note,{weighted:true,perHand:true});
+const body = (name,note) => alternative(name,note,{weighted:false});
+const swaps = {
+  "ham-curl":[
+    alternative("Slider hamstring curl","Keep hips up and control the extension.",{weighted:false,style:"tempo"}),
+    body("Hamstring walkout","Take short steps out and back. Count one out-and-back as a rep."),
+    body("Prone band hamstring curl","Use a light band and move through a comfortable range.")
+  ],
+  "incline-db":[
+    db("Flat dumbbell bench press","Use a comfortable grip and log load per hand."),
+    alternative("Dumbbell floor press","Lower with control and pause gently.",{weighted:true,perHand:true,style:"tempo"}),
+    alternative("Push-up","Raise your hands to scale the effort.",{weighted:false,style:"power"})
+  ],
+  "ring-row":[
+    body("Inverted barbell row","Set the bar securely and adjust your foot position."),
+    db("Chest-supported dumbbell row","Log load per hand."),
+    alternative("Seated cable row","Use a comfortable grip and controlled reps.",{weighted:true})
+  ],
+  "db-rdl":[
+    alternative("Barbell Romanian deadlift","Log total barbell weight."),
+    db("Dumbbell kickstand Romanian deadlift","Log reps per side and load per hand."),
+    alternative("Kettlebell Romanian deadlift","Log total kettlebell weight.")
+  ],
+  "rotation-reach":[
+    body("Bent-knee side plank reach-through","Move slowly and log seconds per side."),
+    body("Quadruped reach-through","Keep hips steady and log seconds per side."),
+    body("Half-kneeling thoracic rotation","Rotate gently and log seconds per side.")
+  ],
+  "rotation-chop":[
+    body("Standing medicine-ball chop","Use a light ball and log seconds per side."),
+    body("Half-kneeling cable chop","Use a light load and log seconds per side."),
+    body("Split-stance cross-body reach","Move with control and log seconds per side.")
+  ],
+  bench:[
+    alternative("Flat dumbbell bench press","Use a flat bench and a comfortable grip.",{weighted:true,perHand:true,starterFactor:.23,repOffset:1}),
+    alternative("Dumbbell floor press","Pause gently with the upper arms on the floor.",{weighted:true,perHand:true,starterFactor:.20,repOffset:1,style:"tempo"}),
+    alternative("Push-up","Raise or lower your hands until the reps match the effort target.",{weighted:false,repOffset:2,style:"power"})
+  ],
+  squat:[
+    alternative("Safety squat bar squat","Use the rack safeties. Log total weight including the bar.",{starterFactor:.8,style:"tempo"}),
+    alternative("Barbell front squat","Use a comfortable rack position and an upright torso.",{starterFactor:.65,style:"tempo"}),
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{starterFactor:.2,repOffset:2,style:"power"}),
+    alternative("Double dumbbell front squat","Hold one dumbbell at each shoulder.",{weighted:true,perHand:true,style:"power"})
+  ],
+  deadlift:[
+    alternative("Hex-bar deadlift","Reset each rep on the floor. Log total weight including the bar.",{starterFactor:.85}),
+    alternative("Dumbbell deadlift","Keep the dumbbells close. Reset at the bottom of each rep.",{weighted:true,perHand:true,starterFactor:.18,repOffset:2,style:"power"}),
+    alternative("Barbell block pull","Use stable blocks to shorten the pull. Reset between reps.",{starterFactor:.75,style:"tempo"}),
+    alternative("Barbell Romanian deadlift","Hinge under control and stop where you can keep your back steady.",{cue:"Keep the day’s effort target. Rest about 3 min.",style:"tempo"})
+  ],
+  lunge:[
+    db("Dumbbell split squat","Keep both feet planted and log reps per side."),
+    db("Low dumbbell step-up","Use a stable step and log reps per side."),
+    body("Supported reverse lunge","Use light hand support and log reps per side.")
+  ],
+  plank:[
+    body("Bent-knee side plank","Hold each side with knees bent."),
+    body("Elevated side plank","Place your forearm on a stable bench and hold each side."),
+    alternative("Suitcase hold","Hold one dumbbell at your side. Log seconds per side.",{weighted:true})
+  ],
+  calf:[
+    body("Supported single-leg calf raise","Use support for balance. Log reps per side."),
+    body("Bent-knee calf raise","Keep a small knee bend throughout."),
+    alternative("Seated dumbbell calf raise","Rest one dumbbell across the working thigh. Log reps per side.",{weighted:true})
+  ],
+  tibialis:[
+    body("Seated toe raise","Keep heels down and lift your toes."),
+    body("Standing toe raise with support","Hold a stable surface and keep your heels down."),
+    body("Heel walk","Take one short step per prescribed rep.")
+  ],
+  row:[
+    alternative("Seated cable row","Use a comfortable neutral grip."),
+    alternative("Single-arm dumbbell row","Brace on the bench and log reps per side."),
+    body("Ring row","Change your body angle to adjust the effort.")
+  ],
+  press:[
+    alternative("Standing single-arm dumbbell press","Brace and log reps per side."),
+    db("Seated dumbbell overhead press","Use a comfortable grip and controlled range."),
+    alternative("Half-kneeling single-arm cable press","Choose a comfortable pressing angle and log reps per side.")
+  ],
+  face:[
+    db("Chest-supported dumbbell reverse fly","Use light weights and keep the motion controlled."),
+    alternative("Cable reverse fly","Lead with your elbows and use a light setting."),
+    body("Prone W raise","Lie face down and lightly lift your arms into a W.")
+  ],
+  pulldown:[
+    body("Pull-up","Use a manageable grip and assistance if needed."),
+    body("Chin-up","Use foot assistance as needed to keep reps controlled."),
+    alternative("Single-arm cable pulldown","Kneel or sit securely. Log reps per side.")
+  ],
+  sandbag:[
+    alternative("Kettlebell goblet carry","Use one bell from your 20–70 lb set and log its full weight.",{starterFactor:.5}),
+    alternative("Goblet carry","Hold one dumbbell at your chest and log its full weight.",{starterFactor:.5}),
+    alternative("Double dumbbell front-rack carry","Hold a dumbbell at each shoulder.",{weighted:true,perHand:true,starterFactor:.35}),
+    alternative("Sandbag front-load carry","Support the sandbag in the crooks of both arms and log bag weight.",{starterFactor:1})
+  ],
+  farmer:[
+    alternative("Dumbbell suitcase carry","Carry one dumbbell. Log distance per side."),
+    alternative("Sandbag bear-hug carry","Hug the bag close and log the bag weight."),
+    db("Double dumbbell front-rack carry","Keep the dumbbells at shoulder height.")
+  ],
+  "step-up":[
+    db("Dumbbell split squat","Use a controlled range and log reps per side."),
+    body("Supported step-up","Use hand support on a stable low step. Log reps per side."),
+    alternative("Goblet reverse lunge","Hold one dumbbell at your chest and log reps per side.")
+  ],
+  "dead-bug":[
+    body("Stability-ball dead bug","Press opposite hand and thigh into the ball as you extend the other arm and leg."),
+    body("Heel tap","Keep your ribs down. Log reps per side."),
+    body("Bird dog","Reach opposite arm and leg. Log reps per side."),
+    body("Supine alternating march","Lift one foot at a time while keeping your pelvis steady. Log reps per side.")
+  ],
+  "broad-jump":[
+    alternative("Standing vertical jump","Measure jump height in inches using the same setup for future vertical-jump tests.",{weighted:false,unit:"in"}),
+    alternative("Seated medicine-ball chest pass","Use open space and measure throw distance in inches.",{weighted:false,unit:"in"}),
+    alternative("Standing medicine-ball scoop toss","Use open space and measure throw distance in inches.",{weighted:false,unit:"in"})
+  ],
+  cmj:[
+    body("Bodyweight squat jump","Pause briefly before each jump."),
+    body("Low box jump","Use a stable low box and step down between reps."),
+    body("Fast squat to calf raise","Accelerate up without leaving the floor.")
+  ],
+  "db-jump":[
+    body("Bodyweight squat jump","Reset between jumps and land softly."),
+    body("Medicine-ball scoop toss","Use an open area and a light ball."),
+    body("Fast squat to calf raise","Drive up quickly without jumping.")
+  ],
+  assisted:[
+    body("Low pogos","Stay tall and use short, quiet contacts.",{target:4}),
+    body("Quick low line hops","Keep contacts short and the hop height low."),
+    body("Quick heel raises","Lift and lower the heels quickly while staying on the floor.")
+  ],
+  "walk-warmup":[
+    body("Easy treadmill walk","Gradually increase pace."),
+    body("Easy stationary bike","Start with light resistance."),
+    body("Easy walk outdoors","Use a comfortable, flat route.")
+  ],
+  "ankle-rock":[
+    body("Seated ankle dorsiflexion","Bring your toes toward your shins. Log reps per side."),
+    body("Half-kneeling ankle rock","Gently move your knee forward with the heel down. Log reps per side."),
+    body("Supported ankle circles","Keep the motion easy. Log reps per side.")
+  ],
+  march:[
+    body("Seated march","Alternate lifting your feet at an easy rhythm."),
+    body("Side steps","Step side to side at an easy pace."),
+    body("Low alternating step taps","Tap a low step while staying upright.")
+  ],
+  run:[
+    body("Easy stationary bike","Pedal at a conversational effort."),
+    body("Brisk treadmill walk","Keep a conversational pace on a flat belt."),
+    body("Easy outdoor run–walk","Alternate easy jogging and walking for the prescribed duration.")
+  ],
+  cooldown:[
+    body("Slow treadmill walk","Gradually let your breathing settle."),
+    body("Low-resistance spin","Reduce cadence and resistance gradually."),
+    body("Relaxed outdoor walk","Walk at an easy pace until your breathing settles.")
+  ]
+};
+swaps["squat-primer"] = swaps.squat;
+swaps["p-cmj"] = swaps.cmj;
+swaps["p-db"] = swaps["db-jump"];
+swaps["p-pogos"] = swaps.assisted;
+
+// Some alternatives carry a `style` tag naming the training style they suit
+// best: heavy, controllable barbell variations are tagged "tempo" (they hold
+// a slow eccentric) and light variations that can be moved fast are tagged
+// "power". Untagged alternatives are neutral and fit any style. Tags exist
+// only where the distinction is genuine — chiefly the main lifts, whose
+// prescription flips between tempo guidance and fast work across the
+// phases, plus two accessory lists with the same real mix (the paused
+// floor press and the push-up beside the incline press, mirroring the bench
+// list, and the eccentric slider curl beside the hamstring curl). The
+// drill lists stay untagged: every drill option is explosive by design, so
+// a tag would carry no ranking signal.
+
+// The training style of the week being viewed, resolved from the phase
+// table the same way the week-plan header resolves its phase.
+function sessionStyle() {
+  const phase = phases.find(p => state.week >= p.start && state.week < p.end);
+  return phase?.style ?? "strength";
+}
+
+function swapChoices(exercise, style) {
+  const choices = (swaps[exercise.id] ?? []).map(option => {
+    const logKey = exercise.id + ":" + option.name.toLowerCase().replace(/[^a-z0-9]+/g,"-");
+    const rest = exercise.detail.match(/Rest [^.]+\./)?.[0];
+    const keepDetails = ["squat","squat-primer","bench","deadlift"].includes(exercise.id);
+    // Accessory slots state their tempo/effort instruction in the program's
+    // own tempo vocabulary — a controlled lowering, reps held in reserve, a
+    // pause at the top. That sentence is a property of the week's
+    // prescription, not of the original exercise, so it carries to the
+    // substitute alongside the rest; the slot's form and logging lines stay
+    // with the original. (Before v20, accessories inherited the rest only
+    // and silently dropped the tempo instruction.)
+    const tempoCue = exercise.detail.match(
+      /Control the lowering phase\.|Keep each rep smooth and leave at least \d+ reps in reserve\.|Pause briefly at the top\./)?.[0];
+    const cue = option.cue ?? (keepDetails ? exercise.detail :
+      [tempoCue,rest].filter(Boolean).join(" ") || undefined);
+    const low = option.starterFactor && exercise.low ? Math.max(5,Math.floor(exercise.low*option.starterFactor/5)*5) : undefined;
+    const target = option.target ?? (option.repOffset && !exercise.fastWork && exercise.cap ?
+      exercise.target+option.repOffset : exercise.target);
+    return {...exercise, ...option, logKey, low, high:undefined, target,
+      weighted:option.weighted ?? exercise.weighted,
+      detail:[option.note,cue].filter(Boolean).join(" ")};
+  });
+  // When a style is given, rank the choices to fit the day: alternatives
+  // tagged for the day's style first, neutral ones next, and alternatives
+  // tagged for the other style last. The sort is stable, so choices in the
+  // same group keep their authored order, and only the order changes —
+  // every log key, load and target is untouched. Callers that pass no
+  // style (history, progression and CSV lookups) get the authored order,
+  // exactly as before.
+  if (style) {
+    const rank = option => option.style===style ? 0 : option.style ? 2 : 1;
+    choices.sort((a,b) => rank(a)-rank(b));
+  }
+  return choices;
+}
+const exerciseLogKey = exercise => exercise.logKey ?? exercise.id;
+const substitutedExercise = (exercise,key) => swapChoices(exercise).find(option => option.logKey===key) ?? exercise;
+function activeExercises(session,record) {
+  return session.exercises.map(exercise => substitutedExercise(exercise,record.swaps?.[exercise.id]));
+}
+
+let selectedSwapExercise = "";
+let returnToSwappedExercise = "";
+
+function swapLink(exercise) {
+  return `<button class="swap-link" type="button" data-open-swap="${exercise.id}" aria-label="Swap exercise: ${exercise.name}">${exercise.name}</button>`;
+}
+
+function renderSwaps() {
+  const session = getSession(state.week,state.day,currentRecord());
+  const original = session.exercises.find(exercise => exercise.id===selectedSwapExercise) ?? session.exercises[0];
+  selectedSwapExercise = original.id;
+  const record = currentRecord();
+  const activeKey = record.swaps?.[original.id];
+  const active = substitutedExercise(original,activeKey);
+  return `<div class="workout-layout"><section class="panel swap-panel">
+    <div class="session-head"><div><p class="eyebrow">WEEK ${state.week+1} · ${session.name.toUpperCase()}</p><h2>Exercise swaps</h2></div>
+    <a class="button" href="#workouts">Back to workout</a></div>
+    <div class="swap-selectors">
+      <label class="field">Training week<select id="training-week">${weeks.map((week,index) =>
+        `<option value="${index}" ${index===state.week ? "selected" : ""}>Week ${index+1} · ${week.phase}</option>`).join("")}</select></label>
+      <label class="field">Workout day<select id="swap-day">${days.map((day,index) =>
+        `<option value="${index}" ${index===state.day ? "selected" : ""}>${"Day "+(index+1)} · ${day.name}</option>`).join("")}</select></label>
+      <label class="field">Exercise<select id="swap-exercise">${session.exercises.map(exercise =>
+        `<option value="${exercise.id}" ${exercise.id===original.id ? "selected" : ""}>${exercise.name}</option>`).join("")}</select></label>
+    </div>
+    <div class="notice"><strong>In this workout · ${active.name}</strong>
+    <div>${targetText(active)} · ${active.detail}${active.cap ? ` Effort cap RPE ${active.cap}.` : ""}</div>
+    <div>A swap fills the remaining sets for this exercise. Each variation keeps its own load history.</div></div>
+    <div class="swap-options">${swapChoices(original,sessionStyle()).filter((option,index) => index<3 || option.logKey===activeKey).map(option => `<article class="set-card swap-option">
+      <div><h3>${option.name}</h3><p>${targetText(option)} · ${option.detail}${option.cap ? ` Effort cap RPE ${option.cap}.` : ""}</p></div>
+      <button class="button ${activeKey===option.logKey ? "" : "primary"}" type="button" data-use-swap="${option.logKey}"
+        aria-label="${activeKey===option.logKey ? "Selected" : "Swap to"} ${option.name}" ${activeKey===option.logKey ? "disabled" : ""}>${activeKey===option.logKey ? "Selected" : "Swap in"}</button>
+    </article>`).join("")}</div>
+    ${activeKey ? `<div class="actions"><button class="button" type="button" data-use-swap="">Restore ${original.name}</button></div>` : ""}
+    </section></div>`;
+}

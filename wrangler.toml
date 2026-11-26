@@ -1,0 +1,18 @@
+# Triphasic Training Log — Cloudflare Worker configuration.
+#
+# This file sits at the repo root. `main` points at the built worker bundle
+# produced by production-source/scripts/build.mjs (assets inlined), so the
+# build must run before `wrangler deploy` — the deploy workflow does this.
+#
+# APP_PIN and SESSION_SECRET are Worker secrets — set them in the Cloudflare
+# dashboard (Workers & Pages → triphasic-training-log → Settings → Variables
+# and Secrets) or with `wrangler secret put`. They must NEVER be added here
+# or anywhere else in the repo.
+name = "triphasic-training-log"
+main = "production-source/dist/server/index.js"
+compatibility_date = "2026-11-26"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "triphasic-training-log"
+database_id = "eb3b7aa7-9719-4dc7-822f-4fbd6b17a0a9"

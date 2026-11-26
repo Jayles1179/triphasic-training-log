@@ -1,0 +1,149 @@
+const journalAccount = document.querySelector('meta[name="journal-account"]').content;
+const journalKey = "triphasic-training-journal-v2:" + journalAccount;
+const legacyJournalKey = "triphasic-training-log-v1";
+const journalStatus = document.querySelector("#journal-status");
+const emptyJournal = () => ({sessions:{}, conditioning:{}});
+const journalObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function readJournalCache() {
+  try {
+    return JSON.parse(localStorage.getItem(journalKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+function readLegacyJournal() {
+  try {
+    const previous = JSON.parse(localStorage.getItem(legacyJournalKey));
+    if (Object.keys(previous?.sessions ?? {}).length || Object.keys(previous?.conditioning ?? {}).length) {
+      return journalData(previous);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+function journalData(value) {
+  return {sessions:value.sessions ?? {}, conditioning:value.conditioning ?? {}};
+}
+function journalDelta(before, after) {
+  const patch = {};
+  for (const key of Object.keys(before)) {
+    if (!Object.hasOwn(after,key)) patch[key] = null;
+  }
+  for (const [key,value] of Object.entries(after)) {
+    const prior = Object.hasOwn(before,key) ? before[key] : undefined;
+    if (journalObject(value) && journalObject(prior)) {
+      const nested = journalDelta(prior,value);
+      if (Object.keys(nested).length) patch[key] = nested;
+    } else if (value !== prior) patch[key] = value;
+  }
+  return patch;
+}
+function mergeJournal(base, patch) {
+  const merged = {...base};
+  for (const [key,value] of Object.entries(patch)) {
+    if (["__proto__","constructor","prototype"].includes(key)) continue;
+    if (value === null) delete merged[key];
+    else if (journalObject(value)) merged[key] = mergeJournal(journalObject(merged[key]) ? merged[key] : {}, value);
+    else merged[key] = value;
+  }
+  return merged;
+}
+const journalCache = readJournalCache();
+let journalBase = journalCache.base ?? emptyJournal();
+let legacyImported = !!journalCache.legacyImported;
+let journalReady = false;
+let syncTimer;
+let syncInFlight = false;
+let renderSyncedJournal = false;
+
+function saveJournalCache() {
+  try {
+    localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported}));
+    storageAvailable = true;
+    return true;
+  } catch {
+    storageAvailable = false;
+    return false;
+  }
+}
+function scheduleJournalSync(delay = 500) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(synchronizeJournal, delay);
+}
+async function synchronizeJournal() {
+  if (syncInFlight) return;
+  syncInFlight = true;
+  const sent = structuredClone(journalData(state));
+  const patch = journalDelta(journalBase,sent);
+  const changed = Object.keys(patch).length > 0;
+  if (changed || !journalReady) journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";
+  try {
+    const response = await fetch("/api/journal", changed ? {
+      method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(patch)
+    } : {cache:"no-store"});
+    if (!response.ok) throw new Error(String(response.status));
+    const remote = journalData(await response.json());
+    const pending = journalDelta(sent,journalData(state));
+    const combined = mergeJournal(remote,pending);
+    renderSyncedJournal ||= !journalReady || Object.keys(journalDelta(journalData(state),combined)).length > 0;
+    state = {...state,...combined};
+    // journalBase must stay a private snapshot of the server journal. If it
+    // shared objects with the live state, in-place edits would change the
+    // base too, the next sync would compute an empty patch, fetch instead of
+    // saving, and overwrite the edits with the older server journal.
+    journalBase = structuredClone(remote);
+    journalReady = true;
+    saveJournalCache();
+    journalStatus.textContent = Object.keys(pending).length ? "Syncing your log…" : "Log synced";
+    refreshSyncedJournal();
+    if (Object.keys(pending).length) scheduleJournalSync(0);
+  } catch (error) {
+    // A 401 means the PIN session is gone (expired or signed out): send the
+    // page to the worker's sign-in form. The pathname check keeps this from
+    // looping if journal code ever runs on the sign-in page itself.
+    if (error.message === "401" && window.location.pathname !== "/signin") {
+      window.location.assign("/signin");
+    }
+    journalStatus.textContent = error.message === "401" ?
+      "Sign in again to sync your log." : storageAvailable ?
+      "Sync unavailable. Edits are saved in this browser." : "Sync unavailable. Keep this tab open to protect unsaved edits.";
+  } finally {
+    syncInFlight = false;
+  }
+}
+function refreshSyncedJournal() {
+  if (!renderSyncedJournal || document.activeElement?.matches("#view input, #view textarea, #view select")) return;
+  renderSyncedJournal = false;
+  const focused = document.activeElement;
+  const selector = focused?.id ? "#" + CSS.escape(focused.id) :
+    focused?.hasAttribute("data-next-set") ?
+      `[data-row-log-key="${CSS.escape(focused.closest(".set-card").dataset.rowLogKey)}"][data-row-set="${focused.closest(".set-card").dataset.rowSet}"] [data-next-set]` :
+    focused?.dataset.week !== undefined ? '[data-week="' + focused.dataset.week + '"]' :
+    focused?.dataset.day !== undefined ? '[data-day="' + focused.dataset.day + '"]' : null;
+  render();
+  if (selector && !focused.isConnected) view.querySelector(selector)?.focus({preventScroll:true});
+}
+function importLegacyJournal() {
+  const previous = readLegacyJournal();
+  if (!journalReady || legacyImported || !previous) return;
+  state = {...state,...mergeJournal(previous,journalData(state))};
+  legacyImported = true;
+  persist();
+  scheduleJournalSync(0);
+  render();
+  notify("Earlier entries imported. Existing synced entries take priority.");
+}
+
+window.addEventListener("online", () => scheduleJournalSync(0));
+window.addEventListener("focus", () => scheduleJournalSync(0));
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) scheduleJournalSync(0);
+});
+document.addEventListener("focusout", () => {
+  if (renderSyncedJournal) setTimeout(refreshSyncedJournal,0);
+});
+setInterval(() => {
+  if (!document.hidden) synchronizeJournal();
+},30000);

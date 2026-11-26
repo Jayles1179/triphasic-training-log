@@ -1,0 +1,70 @@
+// The Conditioning tab's plan content comes from the shared conditioning
+// engine (engine.js): the plans and the reason are the viewed week's, the
+// same ones the Saturday workout session shows. What stays local to this
+// tab is context the engine cannot see — what day it is and what was
+// logged recently — applied as overrides below in choicesFor.
+function localDateKey(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+}
+function choicesFor(dateKey,week,entries) {
+  const weekday = new Date(dateKey+"T12:00:00").getDay();
+  const {plans,reason} = recommendedConditioning(week);
+  // Deload week: the engine already answers with the recovery plans.
+  if (week===unloadWeek) return {plans,reason};
+  const previous = new Date(dateKey+"T12:00:00");
+  let recentHard = false;
+  for (let day=0;day<2;day++) {
+    previous.setDate(previous.getDate()-1);
+    const prior = entries[localDateKey(previous)];
+    if (prior?.finished && Number(prior.rpe)>=6) recentHard = true;
+  }
+  // A harder logged effort in the previous two days overrides the week's
+  // plans with the recovery set, as before.
+  if (recentHard) {
+    const swap = weekday%2===0;
+    return {plans:[recoveryPlans[0],recoveryPlans[swap ? 1 : 2],recoveryPlans[swap ? 2 : 1]],
+      reason:"You logged a harder effort in the previous two days. Today’s choices are easier."};
+  }
+  // On a lifting day (Mon/Wed/Fri) the week's reason gains the caution.
+  return {plans,reason:[1,3,5].includes(weekday) ?
+    reason+" Lifting day — keep it easy and short if you also lift today." : reason};
+}
+
+let conditioningDate = localDateKey();
+const conditioningCurrent = () => state.conditioning?.[conditioningDate] ?? {};
+const conditioningWeek = () => Number(conditioningCurrent().week ?? state.week);
+
+function renderConditioning() {
+  const log = conditioningCurrent();
+  const week = conditioningWeek();
+  const {plans,reason} = choicesFor(conditioningDate,week,state.conditioning ?? {});
+  const history = Object.entries(state.conditioning ?? {}).filter(([,entry])=>entry.finished)
+    .sort((a,b)=>b[0].localeCompare(a[0]));
+  const types = ["Run","Run–walk","Walk","Bike","Other"];
+  const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+  return `<div class="layout conditioning-layout"><aside class="panel sidebar">
+    <h2>Conditioning history</h2>${history.length ? `<ul class="history">${history.map(([date,entry])=>
+      `<li><div><strong>${escapeHTML(entry.activity)}</strong><small>${date} · ${entry.minutes} min${entry.miles ? " · "+entry.miles+" mi" : ""}</small></div>
+      <button type="button" class="button" data-conditioning-history="${date}" aria-label="Open conditioning log for ${date}">Open</button></li>`).join("")}</ul>` :
+      '<p class="muted">Saved conditioning sessions will appear here.</p>'}</aside>
+    <section class="panel"><div class="session-head"><div><p class="eyebrow">${dateLabel}</p><h2>Conditioning</h2></div></div>
+    <div class="conditioning-filters"><label class="field">Session date<input id="conditioning-date" type="date" min="2000-01-01" max="2100-12-31" value="${conditioningDate}"></label>
+    <label class="field">Training week<select id="conditioning-week">${weeks.map((item,index)=>
+      `<option value="${index}" ${week===index?"selected":""}>Week ${index+1} · ${item.phase}</option>`).join("")}</select></label></div>
+    <section class="exercise"><h3>Choose one session</h3><p>${reason}</p><div class="conditioning-choices">
+      ${plans.map(([name,minutes,rpe,steps],index)=>`<article class="set-card choice">
+        <div class="set-target"><strong>${name}</strong><span>${minutes} min · RPE ${rpe}/10</span></div><p>${steps}</p>
+        <button class="button" type="button" data-plan="${index}" aria-label="Select ${name}" aria-pressed="${log.plan===name}">${log.plan===name?"Selected":"Select"}</button></article>`).join("")}
+    </div></section>
+    <section class="exercise" id="conditioning-log"><h3>Log what you did</h3>
+      <p>${log.plan ? "Selected plan · "+escapeHTML(log.plan) : "Use this log for any run or conditioning session."}</p>
+      <form id="conditioning-form"><div class="conditioning-fields">
+        <label class="field">Activity<select name="activity" required><option value="">Choose activity</option>
+          ${types.map(type=>`<option ${log.activity===type?"selected":""}>${type}</option>`).join("")}</select></label>
+        <label class="field">Actual minutes<input name="minutes" type="number" min="1" max="600" step="1" inputmode="numeric" value="${escapeHTML(log.minutes)}" required></label>
+        <label class="field">Distance (mi)<input name="miles" type="number" min="0.01" max="250" step="0.01" inputmode="decimal" value="${escapeHTML(log.miles)}" placeholder="Optional"></label>
+        <label class="field">Session RPE<input name="rpe" type="number" min="1" max="10" step="0.5" inputmode="decimal" value="${escapeHTML(log.rpe)}" placeholder="Optional"></label>
+      </div><label class="field">Notes<textarea name="note" rows="2" placeholder="Route, intervals or how you felt">${escapeHTML(log.note)}</textarea></label>
+      <div class="actions"><button type="submit" class="button primary">${log.finished?"Update conditioning log":"Save conditioning log"}</button><span id="conditioning-status" role="status">${log.finished?"Saved in this browser":""}</span></div></form>
+    </section></section></div>`;
+}

@@ -1,0 +1,907 @@
+let state = {...emptyJournal(), week:0, day:0, ...journalCache.state};
+let storageAvailable = true;
+const view = document.querySelector("#view");
+const statusLine = document.querySelector("#status");
+let activeRest;
+let timerTick;
+const restedSets = new Set();
+let workoutTick;
+const healthExportSelections = new Set();
+
+function notify(message) {
+  statusLine.textContent = message;
+}
+function persist() {
+  const saved = saveJournalCache();
+  scheduleJournalSync();
+  return saved;
+}
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => (
+    {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[character]
+  ));
+}
+const keyFor = (week, day) => `${week}-${day}`;
+const recordFor = (week, day) => state.sessions[keyFor(week,day)] ?? {sets:{}, note:""};
+const currentRecord = () => recordFor(state.week,state.day);
+const dose = exercise => exercise.id === "assisted" && !exercise.logKey ? "3 jumps or 4 pogos" :
+  exercise.target === undefined ? "Max distance" : `${exercise.target} ${exercise.unit}`;
+const targetText = exercise => exercise.target === undefined ?
+  `${exercise.sets} attempts` : `${exercise.sets} ${exercise.sets === 1 ? "set" : "sets"} × ${dose(exercise)}`;
+// The within-session suggestion for one set row (v21): keyed off the last
+// set actually logged for this exercise in the current record, via
+// progression.js. Null when there is nothing to base one on.
+function nextSetAdvice(exercise, index) {
+  const prior = loggedSetRow(currentRecord(),exercise,index);
+  return prior ? nextSetSuggestion(exercise,prior) : null;
+}
+function loadTarget(exercise, advice) {
+  if (advice) return advice.weight ? `start at ${advice.weight}${advice.units}` : "bodyweight";
+  if (exercise.logKey) {
+    if (!exercise.weighted) return "";
+    const effort = (state.week===unloadWeek || legacyUnload(state.week,currentRecord())) ? "light effort" : exercise.cap ? `RPE ${exercise.cap} or less` : "a comfortable load";
+    if (exercise.low) return `try ~${exercise.low} lb${exercise.perHand ? " per hand" : ""} · ${effort}`;
+    return exercise.perHand ? `per hand · choose ${effort}` : `choose ${effort}`;
+  }
+  if (exercise.id === "step-up" && (state.week===unloadWeek || legacyUnload(state.week,currentRecord()))) return "Bodyweight";
+  if (exercise.tempoGuidance && exercise.low) return `~${exercise.low} lb start · RPE 6–7`;
+  if (exercise.high) return `${exercise.low}–${exercise.high} lb${exercise.id === "db-jump" ? " per hand or bodyweight" : ""}`;
+  if (exercise.low) return exercise.cap ? `~${exercise.low} lb start` : `${exercise.low} lb`;
+  return startingLoads[exercise.id] ?? "";
+}
+function workoutElapsed(record,now=Date.now()) {
+  return (record.workoutElapsedMs ?? 0) +
+    (record.workoutStartedAt ? Math.max(0,now-record.workoutStartedAt) : 0);
+}
+function clockText(totalSeconds) {
+  const hours = Math.floor(totalSeconds/3600);
+  const minutes = Math.floor(totalSeconds/60)%60;
+  const seconds = String(totalSeconds%60).padStart(2,"0");
+  return hours ? `${hours}:${String(minutes).padStart(2,"0")}:${seconds}` : `${minutes}:${seconds}`;
+}
+function elapsedText(record) {
+  return clockText(Math.floor(workoutElapsed(record)/1000));
+}
+function durationMinutes(record) {
+  if (validNumber(record.duration)) return record.duration;
+  if (record.workoutElapsedMs != null) return Number((record.workoutElapsedMs/60000).toFixed(2));
+  return "";
+}
+function healthShortcutURL(record) {
+  const finished = Date.parse(record.finished);
+  const duration = Number(durationMinutes(record));
+  if (!Number.isFinite(finished) || !Number.isFinite(duration) || duration <= 0) return null;
+  const summary = {
+    startDate:new Date(finished - Math.round(duration * 60000)).toISOString(),
+    durationMinutes:duration
+  };
+  return "shortcuts://run-shortcut?name=Log%20Triphasic%20Workout&input=text&text=" +
+    encodeURIComponent(JSON.stringify(summary));
+}
+function durationLabel(record) {
+  if (validNumber(record.duration)) return `${record.duration} min`;
+  return record.workoutElapsedMs != null ? elapsedText(record) : "";
+}
+function restRecommendation(exercise) {
+  const rest = exercise.detail.match(/\bRest (?:about )?(\d+)(?:[–-](\d+))? (sec|min)\b/i);
+  if (!rest) {
+    if (["p-cmj","p-db"].includes(exercise.id)) return {text:"15 sec",seconds:15};
+    return null;
+  }
+  const [,first,last,unit] = rest;
+  return {text:`${first}${last ? "–"+last : ""} ${unit}`,seconds:Number(first)*(unit==="min" ? 60 : 1)};
+}
+function workoutClockHTML(record) {
+  return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
+    <div><span>Workout time</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
+    <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
+      <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
+    <button type="button" class="button clock-reset" id="stop-rest" hidden>Stop rest</button>
+  </div>`;
+}
+function sessionStatus(record) {
+  if (record.finished) return "Finished";
+  if (record.workoutStartedAt || record.workoutElapsedMs != null) return "In progress";
+  const hasResults = Object.values(record.sets).some(sets =>
+    Object.values(sets).some(row => validNumber(row.value) || validNumber(row.load)));
+  return hasResults ? "In progress" : "Ready";
+}
+function workoutAction(status) {
+  return status==="Finished" ? "View logged sets" : status==="In progress" ? "Resume workout" : "Start workout";
+}
+function weekPlanHTML() {
+  const finished = days.slice(0,3).filter((_,index) => recordFor(state.week,index).finished).length;
+  const selectedPhase = phases.find(phase => state.week >= phase.start && state.week < phase.end);
+  const selectedWeek = weeks[state.week];
+  const oldUnload = legacyUnload(state.week,currentRecord());
+  return `<section class="panel week-plan" aria-label="Weekly training plan">
+    <details id="training-phases" class="training-phases">
+    <summary><strong>Week ${state.week+1} · ${oldUnload ? "Unload (earlier plan)" : selectedPhase.name}</strong>
+      <span>Training phases</span></summary>
+    ${[["Triphasic · Weeks 1–8",phases.slice(0,3)],["Unload · Week 9",phases.slice(3,4)],
+      ["Periodized block · Weeks 10–17",phases.slice(4)]].map(([name,group])=>`
+      <h3 class="block-heading">${name}</h3>
+      <div class="phase-timeline" data-phase-count="${group.length}">${group.map(phase => `
+      <div class="phase-group" data-phase="${phase.style}" role="group" aria-label="${phase.name}">
+        <h4>${phase.name}</h4>
+        <div class="phase-weeks">${weeks.slice(phase.start,phase.end).map((week,offset) => {
+          const index = phase.start + offset;
+          return `<button type="button" class="phase-week" aria-label="Week ${index+1}, ${week.phase}"
+            data-week="${index}" aria-pressed="${state.week===index}">W${index+1}</button>`;
+        }).join("")}</div></div>`).join("")}</div>`).join("")}
+    <p class="muted">${oldUnload ? weeks[unloadWeek].focus : selectedWeek.focus}</p>
+    </details>
+    <p class="week-tally">${finished} of 3 lifting days finished</p>
+    <div class="days" role="group" aria-label="Training days">${days.map((day,index) => {
+      const status = sessionStatus(recordFor(state.week,index));
+      return `<button type="button" class="day" data-day="${index}" aria-pressed="${state.day===index}">
+        <span class="day-number">Day ${index+1}</span><small>${day.short} · ${["Squat","Press","Hinge","Conditioning"][index]}</small>
+        <span class="day-status ${status==="Finished" ? "finished" : ""}">${status}</span>
+      </button>`;
+    }).join("")}</div>
+  </section>`;
+}
+function setRecorded(exercise,row) {
+  return !!row && validNumber(row.value) && (!exercise.weighted || validNumber(row.load));
+}
+function prescription(exercise) {
+  return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${exercise.detail}</p>`;
+}
+function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
+  if (key === "value" && !["min","ft","in"].includes(exercise.unit)) step = 1;
+  return `<label>${label}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}></label>`;
+}
+const valueLabel = {reps:"Reps", ft:"Feet", in:"Inches", sec:"Seconds", min:"Minutes"};
+// Store broad jumps in inches so old journals and synced entries share one format.
+const jumpInchesToFeet = inches => Number((Number(inches) / 12).toFixed(2));
+const displayResult = (exercise,value) => exerciseLogKey(exercise)==="broad-jump" && validNumber(value) ?
+  jumpInchesToFeet(value) : value;
+function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false) {
+  const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
+  const recorded = setRecorded(exercise,values);
+  const confirmed = recorded && (values.done || currentRecord().finished);
+  // A within-session suggestion (v21) outranks the between-session starting
+  // advice on rows after a logged set: it is based on what just happened.
+  const within = alreadyLogged ? null : nextSetAdvice(exercise,index);
+  const suggestion = within ? `try ~${within.weight}${within.units} (${within.reason})` :
+    loadTarget(exercise,advice);
+  // The suggestion also prefills this row's weight field when the field is
+  // still untouched: the journal holds no load for the row and the user has
+  // not typed in the field (touchedLoadFields also covers type-then-clear).
+  // It is a render-time default only — nothing is written to the journal
+  // unless the user taps Done on this set, like anything typed.
+  const prefill = within && !validNumber(values.load) &&
+    !touchedLoadFields.has(loadTouchKey(exercise,index)) ? within.weight : null;
+  const rest = restRecommendation(exercise);
+  const restKey = `${keyFor(state.week,state.day)}:${exerciseLogKey(exercise)}:${index}`;
+  const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
+  const broadJump = exerciseLogKey(exercise)==="broad-jump";
+  return `<div class="set-card ${confirmed?"recorded":""}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
+    ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
+      data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
+    <div class="set-target"><strong>${inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
+    <span>${alreadyLogged ? "Logged as " + exercise.name :
+      "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
+    <div class="log-row ${exercise.weighted ? "" : "loadless"}">
+    ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
+    ${logField(exercise,index,"value",valueLabel[exercise.unit],displayResult(exercise,values.value),
+      exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
+    ${exercise.weighted ? logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1) : ""}
+    <button type="button" class="button set-done" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Done with ${exercise.name}, set ${index+1}">Done</button>
+    </div><div class="set-footer">
+      ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
+      <small class="set-status" aria-live="polite">${confirmed ? "Set logged" : recorded ? "Draft saved" : ""}</small>
+    </div></div>`;
+}
+function adviceHTML(advice) {
+  if (!advice) return "";
+  const target = advice.weight ? `${advice.weight}${advice.units}` : "bodyweight";
+  return `<div class="notice load-advice"><strong>${advice.direction} · Start at ${target}</strong>
+    <div>Week ${advice.week} top logged load: ${advice.attempted}${advice.units}. ${advice.reason}</div></div>`;
+}
+function performedExercise(active,index,original) {
+  const results = currentRecord().sets;
+  if (setRecorded(active,results[exerciseLogKey(active)]?.[index])) return active;
+  return [original,...swapChoices(original)].find(option =>
+    setRecorded(option,results[exerciseLogKey(option)]?.[index])) ?? active;
+}
+// Which exercises' Alternatives folds are expanded, keyed by session and
+// exercise id. Kept outside the journal record: it is pure view state, so
+// re-renders (set logging, sync redraws) leave the fold as the user set it.
+const openSwapFolds = new Set();
+// Load fields the user has typed in, keyed by session, exercise log key
+// and set (v21). A within-session suggestion may prefill a load field only
+// while it is untouched; once the user types in it — including typing and
+// then clearing it — no render or Done-flow update may put a value back.
+const touchedLoadFields = new Set();
+const loadTouchKey = (exercise,index) =>
+  `${keyFor(state.week,state.day)}:${exerciseLogKey(exercise)}:${index}`;
+function inlineSwapsHTML(exercise,original) {
+  if (currentRecord().finished || state.day===3 || original.id==="broad-jump") return "";
+  if (!swaps[original.id]?.length) return "";
+  const choices = swapChoices(original,sessionStyle())
+    .filter((option,index) => index<3 || option.logKey===exercise.logKey);
+  const foldKey = `${keyFor(state.week,state.day)}:${original.id}`;
+  const open = openSwapFolds.has(foldKey);
+  return `<div class="inline-swaps" role="group" aria-label="Alternatives to ${original.name}">
+    <button type="button" class="swap-fold" data-swap-fold="${original.id}" aria-expanded="${open}">
+      <span class="swap-fold-label">Alternatives</span>
+      ${exercise.logKey ? `<span class="swap-fold-active">${exercise.name}</span>` : ""}
+      <span class="swap-fold-chevron" aria-hidden="true">${open ? "▾" : "▸"}</span>
+    </button>
+    ${open ? `<div class="inline-swap-options">${choices.map(option=>{
+      const suggestion = recommendLift(state.sessions,state.week,state.day,option);
+      const load = loadTarget(option,suggestion) || "Bodyweight";
+      return `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="${option.logKey}"
+        aria-pressed="${exerciseLogKey(exercise)===option.logKey}">
+        <strong>${option.name}</strong><small>${dose(option)} · ${load}</small>
+      </button>`;
+    }).join("")}</div>
+    ${exercise.logKey ? `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="">Restore ${original.name}</button>` : ""}` : ""}
+    </div>`;
+}
+function conditioningAlternativesHTML(exercise,original) {
+  if (state.day!==3 || original.id!=="run" || currentRecord().finished) return "";
+  const cond = getSession(state.week,state.day,currentRecord()).conditioning;
+  if (!cond) return "";
+  return `<div class="inline-swaps" role="group" aria-label="Conditioning options for this week">
+    <span class="muted">Recommended for this week · ${cond.reason}</span>
+    <div class="inline-swap-options">${cond.plans.map(plan=>{
+      const key = conditioningPlanKey(plan);
+      return `<button type="button" class="button" data-cond-plan="${key}"
+        aria-pressed="${exercise.name===plan[0]}">
+        <strong>${plan[0]}</strong><small>${plan[1]} min · RPE ${plan[2]}</small>
+      </button>`;
+    }).join("")}</div>
+    </div>`;
+}
+function exerciseHTML(exercise,advice,original) {
+  return `<section class="exercise"><h3>${swapLink(exercise)}</h3>${prescription(exercise)}
+    ${inlineSwapsHTML(exercise,original)}
+    ${conditioningAlternativesHTML(exercise,original)}
+    ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
+      "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
+    ${adviceHTML(advice)}
+    ${Array.from({length:exercise.sets},(_,index)=>{
+      const performed = performedExercise(exercise,index,original);
+      return logRow(performed,index,false,advice,performed!==exercise);
+    }).join("")}</section>`;
+}
+function drillGroup(session,advice,originals) {
+  const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : ["p-cmj","p-db","p-pogos"];
+  const drills = session.exercises.filter(item=>groupIds.includes(item.id));
+  return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
+    <p>${session.contrast ? "After the primer, complete 3 rounds for 4 squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds." : "2 easy rounds before the squat."}</p>
+    ${session.contrast ? `<h4>${drills[0].name}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
+    ${adviceHTML(advice.squat)}
+    ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
+      const performed = performedExercise(item,index,originals.get(item.id));
+      return `<div class="drill"><p>${performed.detail}</p>${logRow(performed,index,true,advice[item.id],performed!==item)}</div>`;
+    }).join("")}</details>`).join("")}</section>`;
+}
+function sessionExercises(session) {
+  const originals = new Map(getSession(state.week,state.day,currentRecord()).exercises.map(item=>[item.id,item]));
+  const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : session.practice ? ["p-cmj","p-db","p-pogos"] : [];
+  const advice = Object.fromEntries(session.exercises.map(item =>
+    [item.id,recommendLift(state.sessions,state.week,state.day,item)]));
+  return session.exercises.map(item => item.id === groupIds[0] ?
+    drillGroup(session,advice,originals) : groupIds.includes(item.id) ? "" : exerciseHTML(item,advice[item.id],originals.get(item.id))).join("");
+}
+function renderSession() {
+  const session = getSession(state.week,state.day,currentRecord());
+  const saved = currentRecord();
+  session.exercises = activeExercises(session,saved);
+  const action = workoutAction(sessionStatus(saved));
+  return `<div class="workout-layout">${weekPlanHTML()}<section class="panel workout-panel">
+    <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
+    <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
+    <p class="intro">${session.focus}${(state.week===unloadWeek || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
+    <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
+    ${workoutClockHTML(saved)}
+    <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.</p>
+    <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
+    ${sessionExercises(session)}
+    <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
+    <label class="field duration">Actual duration (min)<input id="duration" ${saved.finished ? "readonly" : ""} type="number" min="0" max="300" step="1" inputmode="numeric" value="${escapeHTML(saved.duration)}" placeholder="${durationMinutes(saved)}"></label>
+    ${!saved.finished && !session.optional ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
+      ${healthExportSelections.has(keyFor(state.week,state.day)) ? "checked" : ""}>
+      <span><strong>Send to Apple Health on finish</strong><small>Requires the Log Triphasic Workout iPhone Shortcut. Skip if your Watch recorded this session.</small></span></label>` : ""}
+    <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
+    </section></div>`;
+}
+function bestJump(week,day) {
+  const record = recordFor(week,day);
+  const rows = record.finished ? record.sets["broad-jump"] ?? {} : {};
+  const jumps = Object.values(rows).filter(row => validNumber(row.value) && Number(row.value)>0);
+  return jumps.length ? Math.max(...jumps.map(row=>Number(row.value))) : null;
+}
+function completed() {
+  return Object.entries(state.sessions).filter(([,entry])=>entry.finished)
+    .sort((a,b)=>b[1].finished.localeCompare(a[1].finished));
+}
+let logMonth = "";
+let logDate = "";
+
+function recordedExercises(week,day,record) {
+  return journalExercises(week,day,record).flatMap(original =>
+    [original,...swapChoices(original)].flatMap(exercise=>{
+      const rows = Object.entries(record.sets[exerciseLogKey(exercise)] ?? {})
+        .filter(([,row])=>setRecorded(exercise,row));
+      return rows.length ? [{exercise,rows}] : [];
+    }));
+}
+function resultHTML(exercise,index,row) {
+  const perHand = exercise.logKey ? exercise.perHand : exercise.perHand || perHandLifts.has(exercise.id) || exercise.id==="farmer";
+  const load = exercise.weighted ? `${Number(row.load)} lb${perHand ? " per hand" : ""} × ` : "";
+  const effort = validNumber(row.rpe) ? ` @ RPE ${Number(row.rpe)}` : "";
+  return `${exercise.id==="broad-jump" ? "Attempt" : "Set"} ${Number(index)+1} · ${load}${Number(displayResult(exercise,row.value))} ${exercise.unit}${effort}`;
+}
+function workoutLogHTML(key,record,expanded=false) {
+  const [week,day] = key.split("-").map(Number);
+  const date = new Date(record.finished).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+  const exercises = recordedExercises(week,day,record);
+  return `<details class="exercise-history workout-log" ${expanded ? "open" : ""}>
+    <summary>${days[day].name} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}</small></summary>
+    <div class="workout-log-results">
+    ${exercises.length ? exercises.map(({exercise,rows})=>`<div><h4>${exercise.name}</h4><ul>
+      ${rows.map(([index,row])=>`<li>${resultHTML(exercise,index,row)}</li>`).join("")}</ul></div>`).join("") :
+      '<p class="muted">No complete sets were recorded.</p>'}
+    ${record.note ? `<p class="logged-note">${escapeHTML(record.note)}</p>` : ""}
+    <button type="button" class="button" data-history="${key}">Open workout</button>
+    </div></details>`;
+}
+function weeklyLogHTML(finished) {
+  const grouped = weeks.map((_,week)=>finished.filter(([key])=>key.startsWith(week+"-")));
+  const latestWeek = Number(finished[0]?.[0].split("-")[0]);
+  return `<h2>Weekly log</h2>${finished.length ? grouped.map((entries,week)=>entries.length ?
+    `<details class="exercise-history" ${week===latestWeek ? "open" : ""}><summary>Week ${week+1}
+      <small>${entries.length} ${entries.length===1 ? "workout" : "workouts"}</small></summary>
+      ${entries.slice().sort(([a],[b])=>a.localeCompare(b)).map(([key,record])=>workoutLogHTML(key,record)).join("")}</details>` : "").join("") :
+    '<p class="muted">Finished workouts appear here by training week.</p>'}`;
+}
+function monthlyLogHTML(finished) {
+  const daysWithWorkouts = new Map();
+  for (const entry of finished) {
+    const date = localDateKey(new Date(entry[1].finished));
+    const matches = daysWithWorkouts.get(date) ?? [];
+    matches.push(entry);
+    daysWithWorkouts.set(date,matches);
+  }
+  const latestDate = daysWithWorkouts.keys().next().value;
+  const month = logMonth || latestDate?.slice(0,7) || localDateKey().slice(0,7);
+  const selectedDate = logDate || (latestDate?.startsWith(month) ? latestDate : "");
+  const [year,number] = month.split("-").map(Number);
+  const first = new Date(year,number-1,1,12);
+  const count = new Date(year,number,0,12).getDate();
+  const previous = localDateKey(new Date(year,number-2,1,12)).slice(0,7);
+  const next = localDateKey(new Date(year,number,1,12)).slice(0,7);
+  const label = first.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  const selected = daysWithWorkouts.get(selectedDate) ?? [];
+  return `<h2>Monthly log</h2><div class="month-navigation">
+    <button type="button" class="button" data-log-month="${previous}">Previous</button>
+    <strong>${label}</strong>
+    <button type="button" class="button" data-log-month="${next}">Next</button>
+    </div><div class="month-grid" role="group" aria-label="Workouts in ${label}">
+    ${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=>`<span class="muted">${day}</span>`).join("")}
+    ${"<span></span>".repeat((first.getDay()+6)%7)}
+    ${Array.from({length:count},(_,index)=>{
+      const day = index+1;
+      const date = month + "-" + String(day).padStart(2,"0");
+      const workouts = daysWithWorkouts.get(date);
+      return workouts ? `<button type="button" class="button" data-log-date="${date}" aria-pressed="${date===selectedDate}"
+        aria-label="${day} ${label}, ${workouts.length} ${workouts.length===1 ? "workout" : "workouts"}">${day}</button>` :
+        `<span>${day}</span>`;
+    }).join("")}</div>
+    ${selected.length ? selected.map(([key,record])=>workoutLogHTML(key,record,true)).join("") :
+    `<p class="muted">${[...daysWithWorkouts.keys()].some(date=>date.startsWith(month)) ?
+      "Tap a highlighted date to see the workout and weights." : "No finished workouts this month."}</p>`}`;
+}
+function nextLoadsHTML() {
+  const suggestions = ["squat","bench","deadlift"].map((lift,day)=>{
+    let next;
+    for (let week=0;week<weeks.length;week++) {
+      const record = recordFor(week,day);
+      const exercise = activeExercises(getSession(week,day,record),record).find(item=>item.id===lift);
+      const logged = Object.values(record.sets[exerciseLogKey(exercise)] ?? {}).some(row=>setRecorded(exercise,row));
+      if (logged || record.finished) {
+        next = undefined;
+        continue;
+      }
+      const advice = recommendLift(state.sessions,week,day,exercise);
+      if (!next && advice) next = {week,exercise,advice};
+    }
+    if (!next) return "";
+    return `<li><div><strong>${next.exercise.name}</strong><small>Next unlogged workout · Week ${next.week+1}</small>
+      ${adviceHTML(next.advice)}</div><a class="button" href="#workouts" data-next-workout="${next.week}-${day}">Open workout</a></li>`;
+  }).filter(Boolean);
+  return `<h2>Next suggested loads</h2>${suggestions.length ?
+    `<ul class="history">${suggestions.join("")}</ul>` :
+    '<p class="muted">Finish a workout to get starting-load recommendations for the next planned session.</p>'}`;
+}
+function exerciseLogHTML() {
+  const exercises = new Map();
+  for (const [key,record] of completed()) {
+    const [week,day] = key.split("-").map(Number);
+    for (const {exercise,rows} of recordedExercises(week,day,record)) {
+      const logKey = exerciseLogKey(exercise);
+      const entries = exercises.get(logKey) ?? {name:exercise.name, workouts:[]};
+      entries.workouts.push(`<li><div><strong>Week ${week+1} · ${days[day].name}</strong>
+        <small>${rows.map(([index,row])=>resultHTML(exercise,index,row)).join("<br>")}</small></div>
+        <button class="button" type="button" data-history="${key}">Open log</button></li>`);
+      exercises.set(logKey,entries);
+    }
+  }
+  const entries = [...exercises.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  return `<h2>Exercise log</h2>${entries.length ? entries.map(entry=>
+    `<details class="exercise-history"><summary>${entry.name} <small>${entry.workouts.length} ${entry.workouts.length===1?"workout":"workouts"}</small></summary>
+      <ul class="history">${entry.workouts.join("")}</ul></details>`).join("") :
+    '<p class="muted">Log a set to see its weight, reps or distance, and effort under the exercise you performed.</p>'}`;
+}
+function renderProgress() {
+  const initial = bestJump(0,0);
+  const currentRetest = bestJump(unloadWeek,2);
+  const retest = currentRetest ?? bestJump(7,2);
+  const retestWeek = currentRetest===null && retest!==null ? 8 : unloadWeek+1;
+  const delta = initial != null && retest != null ? retest - initial : null;
+  const finished = completed();
+  return `<section class="panel summary">${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}
+    <h2>Standing broad jump</h2><div class="summary-grid">
+    <div class="metric"><span>Week 1</span><strong>${initial==null ? "—" : jumpInchesToFeet(initial)+" ft"}</strong></div>
+    <div class="metric"><span>Week ${retestWeek}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
+    <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
+    </div>
+    ${exerciseLogHTML()}
+    <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
+    ${journalReady && !legacyImported && readLegacyJournal() ?
+      '<button type="button" class="button" id="import-journal">Import earlier workouts from this browser</button>' : ""}</div></section>`;
+}
+function activeTab() {
+  const hash = location.hash.slice(1);
+  return ["progress","conditioning","swaps"].includes(hash) ? hash : "workouts";
+}
+function render() {
+  const tab = activeTab();
+  const count = completed().filter(([key])=>!key.endsWith("-3")).length;
+  document.querySelector("#hero-count").innerHTML = `${count}<span> / ${weeks.length*3}</span>`;
+  const blockProgress = document.querySelector("#block-progress");
+  blockProgress.max = weeks.length*3;
+  blockProgress.value = count;
+  document.querySelectorAll("[data-tab]").forEach(link=>{
+    if (link.dataset.tab===tab) link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  });
+  const previousPhases = view.querySelector("#training-phases");
+  const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
+  view.innerHTML = tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession();
+  const phasesPanel = view.querySelector("#training-phases");
+  if (phasesPanel && previousPhases?.open) phasesPanel.open = true;
+  for (const round of view.querySelectorAll("[data-round]")) {
+    if (previousRounds.has(round.dataset.round)) round.open = previousRounds.get(round.dataset.round);
+  }
+  updateTimer();
+  syncWorkoutClock();
+}
+function mutateCurrent() {
+  const key = keyFor(state.week,state.day);
+  const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
+  if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
+  return record;
+}
+function syncWorkoutClock() {
+  clearInterval(workoutTick);
+  const display = document.querySelector("#workout-clock");
+  if (!display) return;
+  const record = currentRecord();
+  const update = () => { display.textContent = elapsedText(record); };
+  update();
+  if (record.workoutStartedAt) workoutTick = setInterval(update,250);
+}
+let restAudio;
+function ensureRestAudio() {
+  try {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    restAudio ??= new Ctor();
+    if (restAudio.state==="suspended") restAudio.resume();
+    return restAudio;
+  } catch { return null; }
+}
+function playRestAlert() {
+  const ctx = ensureRestAudio();
+  if (!ctx) return;
+  try {
+    const start = ctx.currentTime + 0.05;
+    for (let i=0;i<3;i++) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      const t = start + i*0.35;
+      gain.gain.setValueAtTime(0.0001,t);
+      gain.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t+0.25);
+    }
+  } catch { /* the sound is best-effort; the red banner still shows */ }
+}
+function updateTimer() {
+  const now = Date.now();
+  if (activeRest && !activeRest.finished && activeRest.end<=now) {
+    activeRest.finished = true;
+    restedSets.add(activeRest.key);
+    clearInterval(timerTick);
+    timerTick = undefined;
+    playRestAlert();
+  }
+  const visible = activeRest?.session===keyFor(state.week,state.day) ? activeRest : null;
+  const banner = view.querySelector(".workout-clock");
+  if (!banner) return;
+  const restLabel = banner.querySelector("#rest-label");
+  const output = banner.querySelector("#timer");
+  const stop = banner.querySelector("#stop-rest");
+  const seconds = visible ? Math.max(0,Math.ceil((visible.end-now)/1000)) : 0;
+  const label = visible ? `${visible.finished ? "Rest complete" : "Rest"} · ${visible.label}` : "Rest timer";
+  if (restLabel.textContent!==label) restLabel.textContent = label;
+  output.textContent = clockText(seconds);
+  stop.hidden = !visible || visible.finished;
+  banner.classList.toggle("rest-expired",Boolean(visible?.finished));
+  for (const card of view.querySelectorAll("[data-rest-key]")) {
+    card.classList.toggle("rest-expired",restedSets.has(card.dataset.restKey));
+  }
+}
+function stopRest() {
+  clearInterval(timerTick);
+  timerTick = undefined;
+  activeRest = undefined;
+  updateTimer();
+}
+function startSetRest(card) {
+  const {restKey,restSeconds,restLabel} = card.dataset;
+  if (!restKey || (activeRest?.key===restKey && !activeRest.finished)) return;
+  ensureRestAudio();
+  clearInterval(timerTick);
+  restedSets.delete(restKey);
+  activeRest = {key:restKey, label:restLabel, session:keyFor(state.week,state.day),
+    end:Date.now()+Number(restSeconds)*1000, finished:false};
+  updateTimer();
+  timerTick = setInterval(updateTimer,250);
+}
+function exportCSV() {
+  const rows = [["Week","Day","Exercise","Set","Load (lb)","Actual","Unit","RPE","Finished","Duration (min)","Notes"]];
+  for (const [key,entry] of completed()) {
+    const [week,day] = key.split("-").map(Number);
+    let first = true;
+    for (const exercise of journalExercises(week,day,entry).flatMap(item => [item,...swapChoices(item)])) {
+      for (const [index,row] of Object.entries(entry.sets[exerciseLogKey(exercise)] ?? {})) {
+        if (!setRecorded(exercise,row)) continue;
+        rows.push([week+1,days[day].when,exercise.name,Number(index)+1,row.load,displayResult(exercise,row.value),exercise.unit,row.rpe,entry.finished,durationMinutes(entry),first ? entry.note : ""]);
+        first = false;
+      }
+    }
+    if (first && (entry.note || entry.duration || entry.finished)) rows.push([week+1,days[day].when,"","","","","","",entry.finished,durationMinutes(entry),entry.note]);
+  }
+  for (const [date,entry] of Object.entries(state.conditioning ?? {}).sort()) {
+    if (!entry.finished) continue;
+    const distance = entry.miles ? ` · ${entry.miles} mi` : "";
+    rows.push([Number(entry.week)+1,date,`Conditioning · ${entry.activity}${distance}`,1,"",entry.minutes,"min",entry.rpe,entry.finished,entry.minutes,entry.note]);
+  }
+  if (rows.length===1) return notify("Finish a workout before exporting your journal.");
+  const csv = rows.map(row=>row.map(value=>{
+    const cell = String(value ?? "");
+    const safe = /^[\s]*[=+@-]/.test(cell) ? "'"+cell : cell;
+    return '"'+safe.replaceAll('"','""')+'"';
+  }).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "triphasic-journal.csv";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+function writeSetField(record,field) {
+  const {exercise,set,field:property} = field.dataset;
+  record.sets[exercise] ??= {};
+  const row = record.sets[exercise][set] ??= {};
+  const value = exercise==="broad-jump" && property==="value" && field.value!=="" ?
+    Number((Number(field.value)*12).toFixed(2)) : field.value;
+  if (row[property]!==value) row.done = false;
+  row[property] = value;
+  return row;
+}
+view.addEventListener("input",event=>{
+  const field = event.target;
+  if (!field.matches("[data-field],#notes,#duration") || currentRecord().finished) return;
+  if (field.validity && !field.validity.valid) {
+    field.setAttribute("aria-invalid","true");
+    return;
+  }
+  field.removeAttribute("aria-invalid");
+  if (field.dataset.field==="load") {
+    touchedLoadFields.add(`${keyFor(state.week,state.day)}:${field.dataset.exercise}:${field.dataset.set}`);
+  }
+  const record = mutateCurrent();
+  if (field.id==="notes") record.note = field.value;
+  else if (field.id==="duration") record.duration = field.value;
+  else writeSetField(record,field);
+  const saved = persist();
+  const card = field.closest(".set-card");
+  if (card) {
+    const session = getSession(state.week,state.day,currentRecord());
+    const original = session.exercises.find(item=>item.id===card.dataset.rowExercise);
+    const exercise = substitutedExercise(original,card.dataset.rowLogKey);
+    const logged = setRecorded(exercise,record.sets[exerciseLogKey(exercise)]?.[card.dataset.rowSet]);
+    const confirmed = logged && (record.sets[exerciseLogKey(exercise)][card.dataset.rowSet].done || record.finished);
+    card.classList.toggle("recorded",confirmed && saved);
+    card.querySelector(".set-status").textContent = saved ? (confirmed ? "Set logged" : logged ? "Draft saved" : "") : "Could not save in this browser.";
+    const status = sessionStatus(record);
+    view.querySelector("#start-workout").textContent = workoutAction(status);
+    const statusLabel = view.querySelector(`[data-day="${state.day}"] .day-status`);
+    if (statusLabel) statusLabel.textContent = status;
+  }
+});
+function advanceSet(button) {
+  const card = button.closest(".set-card");
+  const fields = [...card.querySelectorAll("input")];
+  if (currentRecord().finished || !fields.length) return;
+  const missing = fields.find(field=>!field.validity.valid || field.value==="");
+  const status = card.querySelector(".set-status");
+  if (missing) {
+    status.textContent = missing.validity.valid ? `Enter ${missing.dataset.field==="rpe" ? "your RPE" :
+      missing.dataset.field==="load" ? "the weight" : "your actual result"} first.` : "Check the value for this set.";
+    missing.focus();
+    return;
+  }
+  const record = mutateCurrent();
+  for (const field of fields) {
+    writeSetField(record,field);
+    field.removeAttribute("aria-invalid");
+  }
+  record.sets[card.dataset.rowLogKey][card.dataset.rowSet].done = true;
+  const saved = persist();
+  scheduleJournalSync(0);
+  card.classList.toggle("recorded",saved);
+  status.textContent = saved ? "Set logged" : "Set waiting to sync";
+  button.focus({preventScroll:true});
+  updateNextSet(card);
+  if (saved) startSetRest(card);
+}
+// Done does not re-render the session, so the within-session suggestion for
+// the next set of the same exercise is applied to its card in place: the
+// target line's load hint is recomputed exactly as a render would compute
+// it, and the weight field is prefilled under the same rule a render uses
+// (empty and untouched only — a typed value is never overwritten).
+function updateNextSet(card) {
+  const next = view.querySelector(
+    `[data-row-log-key="${CSS.escape(card.dataset.rowLogKey)}"][data-row-set="${Number(card.dataset.rowSet)+1}"]`);
+  if (!next) return;
+  const session = getSession(state.week,state.day,currentRecord());
+  const original = session.exercises.find(item=>item.id===next.dataset.rowExercise);
+  if (!original) return;
+  const exercise = substitutedExercise(original,next.dataset.rowLogKey);
+  const index = Number(next.dataset.rowSet);
+  const within = nextSetAdvice(exercise,index);
+  const hint = next.querySelector(".load-hint");
+  if (hint) {
+    const text = within ? `try ~${within.weight}${within.units} (${within.reason})` :
+      loadTarget(exercise,recommendLift(state.sessions,state.week,state.day,exercise));
+    hint.textContent = text ? " · " + text : "";
+  }
+  if (!within) return;
+  const input = next.querySelector('input[data-field="load"]');
+  if (input && input.value==="" && !touchedLoadFields.has(loadTouchKey(exercise,index))) {
+    input.value = within.weight;
+  }
+}
+function selectWorkoutSwap(id,key) {
+  const record = mutateCurrent();
+  record.swaps ??= {};
+  if (key) record.swaps[id] = key;
+  else delete record.swaps[id];
+  persist();
+}
+view.addEventListener("click",event=>{
+  const upcoming = event.target.closest("[data-next-workout]");
+  if (upcoming) {
+    [state.week,state.day] = upcoming.dataset.nextWorkout.split("-").map(Number);
+    persist();
+    return;
+  }
+  const button = event.target.closest("button");
+  if (!button || activeTab()==="conditioning") return;
+  const {week,day,history,openSwap,useSwap} = button.dataset;
+  const {logDate:date,logMonth:month} = button.dataset;
+  if (button.dataset.swapFold!==undefined) {
+    const foldKey = `${keyFor(state.week,state.day)}:${button.dataset.swapFold}`;
+    if (openSwapFolds.has(foldKey)) openSwapFolds.delete(foldKey);
+    else openSwapFolds.add(foldKey);
+    render();
+    view.querySelector(`[data-swap-fold="${button.dataset.swapFold}"]`)?.focus({preventScroll:true});
+  } else if (button.dataset.inlineSwap!==undefined) {
+    if (currentRecord().finished) return;
+    const {lift,inlineSwap} = button.dataset;
+    selectWorkoutSwap(lift,inlineSwap);
+    render();
+    const selector = inlineSwap ? `[data-inline-swap="${inlineSwap}"]` : `[data-lift="${lift}"]`;
+    view.querySelector(selector)?.focus({preventScroll:true});
+  } else if (button.dataset.condPlan!==undefined) {
+    if (currentRecord().finished) return;
+    selectWorkoutSwap("run",button.dataset.condPlan);
+    render();
+    view.querySelector(`[data-cond-plan="${button.dataset.condPlan}"]`)?.focus({preventScroll:true});
+  } else if (date || month) {
+    logDate = date ?? "";
+    logMonth = month ?? date.slice(0,7);
+    render();
+    const selector = date ? `[data-log-date="${date}"]` : ".month-navigation button";
+    view.querySelector(selector)?.focus({preventScroll:true});
+  } else if (openSwap!==undefined) {
+    selectedSwapExercise = openSwap;
+    location.hash = "swaps";
+  } else if (useSwap!==undefined) {
+    if (currentRecord().finished) return notify("Reopen this workout before changing exercises.");
+    selectWorkoutSwap(selectedSwapExercise,useSwap);
+    returnToSwappedExercise = selectedSwapExercise;
+    location.hash = "workouts";
+  } else if (week!==undefined) {
+    const selector = view.querySelector("#training-phases");
+    if (selector) selector.open = false;
+    state.week = Number(week);
+    persist();
+    render();
+    view.querySelector("#training-phases summary")?.focus({preventScroll:true});
+  } else if (day!==undefined) {
+    state.day = Number(day);
+    persist();
+    render();
+    view.querySelector(`[data-day="${day}"]`).focus({preventScroll:true});
+  } else if (button.id==="start-workout") {
+    const status = sessionStatus(currentRecord());
+    if (status!=="Finished" && !currentRecord().workoutStartedAt) {
+      mutateCurrent().workoutStartedAt = Date.now();
+      persist();
+      render();
+    }
+    const selector = status==="Finished" ? ".set-card.recorded" : ".set-card:not(.recorded)";
+    const set = status==="Ready" ? null : view.querySelector(selector);
+    const round = set?.closest(".round");
+    if (round) round.open = true;
+    const target = set?.querySelector("[data-next-set]") ?? view.querySelector("#workout-warmup");
+    target.focus({preventScroll:true});
+    (set ?? target).scrollIntoView({block:"start",behavior:"instant"});
+  } else if (button.hasAttribute("data-next-set")) advanceSet(button);
+  else if (button.id==="stop-rest") {
+    stopRest();
+    view.querySelector(".workout-clock").focus({preventScroll:true});
+  }
+  else if (history) {
+    [state.week,state.day] = history.split("-").map(Number);
+    persist();
+    location.hash = "workouts";
+  } else if (button.id==="import-journal") importLegacyJournal();
+  else if (button.id==="export") exportCSV();
+  else if (button.id==="finish") {
+    const sendToHealth = view.querySelector("#send-apple-health")?.checked;
+    const invalid = view.querySelector("[aria-invalid=true]");
+    if (invalid) {
+      if (invalid.closest("details")) invalid.closest("details").open = true;
+      invalid.reportValidity();
+      return;
+    }
+    const record = mutateCurrent();
+    if (record.finished) delete record.finished;
+    else {
+      const hasSet = Object.values(record.sets).some(sets=>Object.values(sets).some(row=>validNumber(row.value)));
+      if (!hasSet && !record.workoutStartedAt && record.workoutElapsedMs == null) {
+        return notify("Start the workout or enter a set before finishing.");
+      }
+      const now = Date.now();
+      if (record.workoutStartedAt) {
+        record.workoutElapsedMs = workoutElapsed(record,now);
+        delete record.workoutStartedAt;
+      }
+      const workoutPrefix = keyFor(state.week,state.day)+":";
+      for (const key of restedSets) {
+        if (key.startsWith(workoutPrefix)) restedSets.delete(key);
+      }
+      if (activeRest?.session===keyFor(state.week,state.day)) stopRest();
+      const historicalUnload = legacyUnload(state.week,record);
+      record.finished = new Date(now).toISOString();
+      record.volumeVersion = historicalUnload ? 2 : 3;
+      healthExportSelections.delete(keyFor(state.week,state.day));
+    }
+    const saved = persist();
+    render();
+    scheduleJournalSync(0);
+    if (saved) notify(record.finished ? "Workout saved to your weekly and monthly logs." : "Workout reopened.");
+    document.querySelector("#finish").focus({preventScroll:true});
+    if (sendToHealth && saved) {
+      const shortcut = healthShortcutURL(record);
+      if (shortcut) window.location.href = shortcut;
+      else notify("Workout saved. Apple Health needs a timed workout or an actual duration.");
+    }
+  }
+});
+view.addEventListener("change",event=>{
+  const input = event.target;
+  if (input.id==="send-apple-health") {
+    const key = keyFor(state.week,state.day);
+    if (input.checked) healthExportSelections.add(key);
+    else healthExportSelections.delete(key);
+  } else if (["training-week","swap-day","swap-exercise"].includes(input.id)) {
+    if (input.id!=="swap-exercise") {
+      if (input.id==="swap-day") state.day = Number(input.value);
+      else state.week = Number(input.value);
+      selectedSwapExercise = "";
+      persist();
+    } else selectedSwapExercise = input.value;
+    render();
+    view.querySelector(`#${input.id}`).focus({preventScroll:true});
+  } else if (input.id==="conditioning-date" && input.value && input.validity.valid) {
+    conditioningDate = input.value;
+    render();
+    view.querySelector("#conditioning-date").focus({preventScroll:true});
+  } else if (input.id==="conditioning-week") {
+    saveConditioning({week:Number(input.value)});
+    render();
+    view.querySelector("#conditioning-week").focus({preventScroll:true});
+  }
+});
+function saveConditioning(patch) {
+  state.conditioning ??= {};
+  state.conditioning[conditioningDate] = {...conditioningCurrent(),...patch};
+  return persist();
+}
+view.addEventListener("click",event=>{
+  const button = event.target.closest("button");
+  if (!button) return;
+  const {plan,conditioningHistory} = button.dataset;
+  if (plan!==undefined) {
+    const [name] = choicesFor(conditioningDate,conditioningWeek(),state.conditioning ?? {}).plans[Number(plan)];
+    const fields = Object.fromEntries(new FormData(view.querySelector("#conditioning-form")));
+    saveConditioning(conditioningCurrent().finished ? {plan:name} : {...fields,plan:name});
+    render();
+    const activity = view.querySelector("[name=activity]");
+    activity.focus({preventScroll:true});
+    view.querySelector("#conditioning-log").scrollIntoView({block:"start",behavior:"instant"});
+  } else if (conditioningHistory) {
+    conditioningDate = conditioningHistory;
+    render();
+    view.querySelector("#conditioning-date").focus();
+  }
+});
+view.addEventListener("input",event=>{
+  const field = event.target;
+  if (!field.matches("#conditioning-form [name]") || !field.validity.valid || conditioningCurrent().finished) return;
+  saveConditioning({[field.name]:field.value});
+});
+view.addEventListener("submit",event=>{
+  if (event.target.id!=="conditioning-form") return;
+  event.preventDefault();
+  const saved = saveConditioning({
+    ...Object.fromEntries(new FormData(event.target)),
+    week:conditioningWeek(),
+    finished:new Date().toISOString()
+  });
+  render();
+  view.querySelector("#conditioning-status").textContent = saved ?
+    "Conditioning log saved." : "Could not save in this browser.";
+  scheduleJournalSync(0);
+  view.querySelector("#conditioning-form button").focus({preventScroll:true});
+});
+window.addEventListener("hashchange",()=>{
+  notify("");
+  render();
+  if (activeTab()==="swaps") {
+    const picker = view.querySelector("#swap-exercise");
+    picker.focus();
+  } else if (returnToSwappedExercise && activeTab()==="workouts") {
+    const link = view.querySelector(`[data-open-swap="${returnToSwappedExercise}"]`);
+    link?.focus();
+    link?.scrollIntoView({block:"center"});
+    returnToSwappedExercise = "";
+  }
+});
+render();
+synchronizeJournal();

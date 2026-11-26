@@ -1,0 +1,9 @@
+# Build output (production-source/dist, produced by scripts/build.mjs)
+dist/
+
+# Dependencies (test-harness/node_modules, installed with npm ci)
+node_modules/
+
+# Local secrets / wrangler local-dev vars — never commit
+.dev.vars
+.env
