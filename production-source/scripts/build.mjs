@@ -1,8 +1,15 @@
 import {mkdir, readFile, readdir, writeFile} from "node:fs/promises";
+import {dirname, join} from "node:path";
+import {fileURLToPath} from "node:url";
 
-const sources = await readdir("web");
+// Anchor every path to this script's directory so the build works from any
+// working directory (Cloudflare Builds runs it from the repo root; the local
+// loop runs it from production-source/).
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const webDir = join(root, "web");
+const sources = await readdir(webDir);
 const assets = Object.fromEntries(await Promise.all(sources.map(async name =>
-  [name === "index.html" ? "/" : "/" + name, await readFile("web/" + name, "utf8")])));
-const worker = await readFile("worker/index.mjs", "utf8");
-await mkdir("dist/server", {recursive:true});
-await writeFile("dist/server/index.js", "const assets = " + JSON.stringify(assets) + ";\n" + worker);
+  [name === "index.html" ? "/" : "/" + name, await readFile(join(webDir, name), "utf8")])));
+const worker = await readFile(join(root, "worker", "index.mjs"), "utf8");
+await mkdir(join(root, "dist", "server"), {recursive:true});
+await writeFile(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\n" + worker);
