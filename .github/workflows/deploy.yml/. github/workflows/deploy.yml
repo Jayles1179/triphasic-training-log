@@ -1,0 +1,61 @@
+# Triphasic Training Log — test, build, deploy.
+#
+# Lives at .github/workflows/deploy.yml in the repo. Repo layout:
+# production-source/, test-harness/, local-preview.mjs, journal-smoke.mjs
+# and wrangler.toml side by side at the root.
+#
+# Required repo secrets (Jason adds them; they are never in code):
+#   CLOUDFLARE_API_TOKEN    — token with Workers Scripts + D1 edit rights
+#   CLOUDFLARE_ACCOUNT_ID   — Jason's Cloudflare account id
+name: Deploy Triphasic Training Log
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install test harness dependencies
+        working-directory: test-harness
+        run: npm ci
+
+      - name: Build the worker bundle
+        working-directory: production-source
+        run: node scripts/build.mjs
+
+      - name: Journal smoke test (PIN gate + journal round-trip)
+        env:
+          APP_PIN: ci-test-pin
+          SESSION_SECRET: ci-test-session-secret
+        run: |
+          (cd production-source && node ../local-preview.mjs 8765 &)
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8765/signin >/dev/null && break || sleep 1
+          done
+          node journal-smoke.mjs http://127.0.0.1:8765
+
+      - name: App checks
+        working-directory: test-harness
+        run: |
+          node done-flow.test.mjs
+          node style-swaps.check.mjs
+          node conditioning-engine.check.mjs
+          node swaps-coverage.check.mjs
+          node set-progression.check.mjs
+
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "3"
+          command: deploy --config wrangler.toml
