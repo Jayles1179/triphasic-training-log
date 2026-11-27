@@ -41,7 +41,8 @@ const lift = (id, name, [sets, target, low, high], detail, cap = 8) =>
 const startingLoads = {
   lunge:"15–25 lb per hand", row:"25–40 lb per hand", press:"15–25 lb",
   face:"light cable load", pulldown:"light to moderate cable load", farmer:"35–50 lb per hand",
-  "step-up":"bodyweight or 10–20 lb per hand", "p-db":"bodyweight or 10–15 lb per hand"
+  "step-up":"bodyweight or 10–20 lb per hand", "p-db":"bodyweight or 10–15 lb per hand",
+  "kb-swing":"a moderate-heavy bell you can swing crisply"
 };
 const deadliftStarts = [245,265,275,285,265,275,255,245,215,225,235,245,255,265,275,225,235];
 
@@ -59,11 +60,12 @@ function getSession(weekIndex, dayIndex, record) {
   const oldUnload = legacyUnload(weekIndex,record);
   const w = weeks[oldUnload ? unloadWeek : weekIndex];
   const deload = weekIndex===unloadWeek || oldUnload;
-  const contrast = n === 6 || n === 7;
+  const contrast = n === 6 || n === 7 || n === 16 || n === 17;
 
   const tempo = n <= 2 ? "Lower 5 sec, then drive up." : n <= 4 ?
     "Lower for about 2 sec, pause 3 sec, then drive up." : isPowerWeek(weekIndex) && !deload ?
-      "Control the descent and accelerate up." : "Lower under control and drive up smoothly.";
+      "Control the descent and accelerate up." : n >= 10 && n <= 15 ?
+        "Lower under control, then explode up." : "Lower under control and drive up smoothly.";
   const tempoWork = n <= 4;
   const mainCap = deload ? 6 : tempoWork || (n>=10 && n<=11) || n>=16 || n===8 ? 7 : 8;
   const mainLiftDetail = `${tempo} RPE cap ${mainCap}. ${tempoWork || w.phase==="Strength" ? "Rest 3–4 min." : "Rest 2–3 min."}`;
@@ -71,7 +73,7 @@ function getSession(weekIndex, dayIndex, record) {
   const base = {...days[dayIndex], optional:dayIndex === 3, focus:w.focus};
   const warmup = "5 min easy movement, then 3–5 progressively heavier warm-up sets for the main lift.";
   const squat = lift("squat","Back squat",w.squat,contrast ?
-    "Normal descent. Start each round with 2 squat reps. Rest 20–30 sec before jumping." :
+    `Normal descent. Start each round with ${w.squat[1]} squat reps. Rest 20–30 sec before jumping.` :
     mainLiftDetail, mainCap);
   const bench = lift("bench","Barbell bench press",w.bench,mainLiftDetail,mainCap);
   squat.fastWork = bench.fastWork = isPowerWeek(weekIndex);
@@ -79,9 +81,10 @@ function getSession(weekIndex, dayIndex, record) {
     squat.tempoGuidance = tempoGuidance;
     bench.tempoGuidance = tempoGuidance;
   }
+  const primerLoads = {6:[195,205], 7:[205,215], 16:[165,175], 17:[175,185]};
   const primer = contrast ? {
     ...item("squat-primer","Back squat primer",1,2,"After your warm-up, perform one fast double at RPE 6 or less. Rest 2–3 min before Round 1.","reps",true),
-    low:n === 6 ? 195 : 205, high:n === 6 ? 205 : 215
+    low:primerLoads[n][0], high:primerLoads[n][1]
   } : null;
   const effort = deload ? 6 : isPowerWeek(weekIndex) ? 7 : 8;
   const supportReps = deload ? 6 : w.phase==="Hypertrophy" ? 10 : 8;
@@ -100,7 +103,9 @@ function getSession(weekIndex, dayIndex, record) {
   if (dayIndex === 0) return {...base, duration:deload ? 55 : 70,
     warmup:n === 1 ? "5 min easy movement and a few practice jumps. Test before your squat ramp-up sets." : warmup,
     contrast, practice:n === 5,
-    exercises:[...(n === 1 ? [benchmark()] : []),
+    exercises:[...(n >= 10 && n <= 15 ? [item("cmj","Countermovement jump",n >= 13 ? 4 : 3,3,
+        "Jump as high as you can on every rep and land softly. Rest 60–90 sec between sets so every jump stays fresh. Stop the exercise if your jump height clearly drops.")] : []),
+      ...(n === 1 ? [benchmark()] : []),
       ...(n === 5 ? [
         item("p-cmj","Practice countermovement jump",2,2,"Easy efforts. Reset between jumps."),
         item("p-db","Practice DB squat jump",2,2,"Bodyweight or 10–15 lb per hand. Keep the landing quiet.","reps",true),
@@ -111,6 +116,8 @@ function getSession(weekIndex, dayIndex, record) {
       item("calf","Standing calf raise",2,deload ? 8 : 12,"Bodyweight. Pause briefly at the top. Rest 45–60 sec.")]};
   if (dayIndex === 1) return {...base, duration:deload ? 50 : 65, warmup,
     exercises:[
+      ...(n >= 10 ? [{...item("mb-throw","Medicine-ball wall throw",3,3,
+        "Throw hard against a sturdy wall, retrieve the ball, and reset — every rep at max intent. Rest 60–90 sec.","reps",true), low:8, high:14}] : []),
       bench,
       support("row","Chest-supported DB row",supportReps,"Log load per hand.",true),
       support("lunge","DB reverse lunge",deload ? 4 : 6,"Reps per side. Log DB load per hand.",true),
@@ -127,7 +134,9 @@ function getSession(weekIndex, dayIndex, record) {
         "100 lb for 50–75 ft.") + " Rest 90–120 sec.","ft",true), low:w.carry};
     return {...base,duration:deload ? 55 : 70,
       warmup:deload ? "5 min easy movement and a few practice jumps. Retest before your deadlift ramp-up sets." : warmup,
-      exercises:[...(deload ? [benchmark()] : []),deadlift,
+      exercises:[...(deload || n === 17 ? [benchmark()] : []),deadlift,
+        ...(n >= 13 && n <= 15 ? [item("kb-swing","Kettlebell swing",5,5,
+          "Ballistic hinge: snap your hips and let the bell float to about chest height. Keep your back flat and your lats tight. Rest 60–90 sec. Stop the set if your swings slow down.","reps",true)] : []),
         support("step-up","Low step-up",deload ? 4 : 6,(deload ? "Use bodyweight. " : "") + "Reps per side. Lead with the working leg. Log load per hand.",true),
         support("press","Half-kneeling single-arm DB press",supportReps,"Reps per side. Log the weight of the working dumbbell."),
         support("pulldown","Cable lat pulldown",supportReps,"Use a comfortable grip."),

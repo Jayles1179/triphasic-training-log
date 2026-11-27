@@ -131,6 +131,16 @@ const swaps = {
     body("Quick low line hops","Keep contacts short and the hop height low."),
     body("Quick heel raises","Lift and lower the heels quickly while staying on the floor.")
   ],
+  "mb-throw":[
+    alternative("Explosive cable press","Press the handle out as fast as you can and control the return.",{weighted:true}),
+    alternative("Plyo push-up","Push hard enough that your hands leave the floor or the surface.",{weighted:false,style:"power"}),
+    alternative("Medicine-ball overhead throw","Throw the ball up and back overhead against a sturdy wall, then retrieve and reset.",{weighted:true})
+  ],
+  "kb-swing":[
+    alternative("Barbell speed deadlift","Use about 55–60% of that day's deadlift load and pull every rep as fast as you can.",{weighted:true}),
+    alternative("Kettlebell high pull","Swing the bell up to about shoulder height, leading with the elbow. Log the bell weight.",{weighted:true}),
+    alternative("Dumbbell swing","Hinge and swing one dumbbell to about chest height. Log its full weight.",{weighted:true})
+  ],
   "walk-warmup":[
     body("Easy treadmill walk","Gradually increase pace."),
     body("Easy stationary bike","Start with light resistance."),
@@ -172,7 +182,9 @@ swaps["p-pogos"] = swaps.assisted;
 // floor press and the push-up beside the incline press, mirroring the bench
 // list, and the eccentric slider curl beside the hamstring curl). The
 // drill lists stay untagged: every drill option is explosive by design, so
-// a tag would carry no ranking signal.
+// a tag would carry no ranking signal. The medicine-ball throw list is the
+// one drill-adjacent exception, mirroring the press lists: the plyo push-up
+// is tagged "power" beside the weighted throws.
 
 // The training style of the week being viewed, resolved from the phase
 // table the same way the week-plan header resolves its phase.

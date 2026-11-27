@@ -271,7 +271,7 @@ function drillGroup(session,advice,originals) {
   const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : ["p-cmj","p-db","p-pogos"];
   const drills = session.exercises.filter(item=>groupIds.includes(item.id));
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
-    <p>${session.contrast ? "After the primer, complete 3 rounds for 4 squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds." : "2 easy rounds before the squat."}</p>
+    <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
     ${session.contrast ? `<h4>${drills[0].name}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
     ${adviceHTML(advice.squat)}
     ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
