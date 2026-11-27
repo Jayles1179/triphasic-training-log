@@ -8,6 +8,29 @@ function localDateKey(date = new Date()) {
 }
 function choicesFor(dateKey,week,entries) {
   const weekday = new Date(dateKey+"T12:00:00").getDay();
+  // Megan's program: her Conditioning tab reads her own treadmill table
+  // (program-megan.js) instead of the shared engine's bike/run plans.
+  // The tab's context rules still apply — a harder logged effort in the
+  // previous two days forces her recovery set, and lifting days gain the
+  // caution — with her recovery plans in place of the engine's.
+  if (typeof programMeta !== "undefined" && programMeta.program === "megan") {
+    const {plans,reason} = meganConditioningPlans(week);
+    if (week===unloadWeek) return {plans,reason};
+    const previous = new Date(dateKey+"T12:00:00");
+    let recentHard = false;
+    for (let day=0;day<2;day++) {
+      previous.setDate(previous.getDate()-1);
+      const prior = entries[localDateKey(previous)];
+      if (prior?.finished && Number(prior.rpe)>=6) recentHard = true;
+    }
+    if (recentHard) {
+      const swap = weekday%2===0;
+      return {plans:[meganRecoveryPlans[0],meganRecoveryPlans[swap ? 1 : 2],meganRecoveryPlans[swap ? 2 : 1]],
+        reason:"You logged a harder effort in the previous two days. Today’s choices are easier."};
+    }
+    return {plans,reason:[1,3,5].includes(weekday) ?
+      reason+" Lifting day — keep it easy and short if you also lift today." : reason};
+  }
   const {plans,reason} = recommendedConditioning(week);
   // Deload week: the engine already answers with the recovery plans.
   if (week===unloadWeek) return {plans,reason};

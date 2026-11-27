@@ -141,6 +141,74 @@ const swaps = {
     alternative("Kettlebell high pull","Swing the bell up to about shoulder height, leading with the elbow. Log the bell weight.",{weighted:true}),
     alternative("Dumbbell swing","Hinge and swing one dumbbell to about chest height. Log its full weight.",{weighted:true})
   ],
+  // Megan's program (v1): every alternative below is feet-planted and
+  // low-impact — her catalog never offers impact work.
+  "goblet-squat":[
+    alternative("Double dumbbell front squat","Hold one dumbbell at each shoulder and log load per hand.",{weighted:true,perHand:true}),
+    alternative("Barbell front squat","Use a comfortable rack position and an upright torso. Log total weight.",{weighted:true}),
+    db("Dumbbell squat to a bench","Sit back to touch the bench lightly, then stand tall.")
+  ],
+  "db-bench":[
+    alternative("Barbell bench press","Use the full bar and log total weight.",{weighted:true}),
+    alternative("Dumbbell floor press","Pause gently with the upper arms on the floor.",{weighted:true,perHand:true}),
+    alternative("Cable chest press","Press both handles evenly from the cable machine.",{weighted:true})
+  ],
+  "hip-thrust":[
+    alternative("Barbell glute bridge","Bar across your hips, feet flat, drive up and pause at the top.",{weighted:true}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top."),
+    body("Frog pump","Soles together, knees out; small, controlled reps. A light dumbbell is optional.")
+  ],
+  "kb-deadlift":[
+    alternative("Dumbbell deadlift","Keep the dumbbells close and reset at the bottom of each rep.",{weighted:true,perHand:true}),
+    alternative("Barbell deadlift","Reset each rep on the floor. Log total weight including the bar.",{weighted:true}),
+    alternative("Kettlebell Romanian deadlift","Hinge under control and log the bell weight.",{weighted:true}),
+    alternative("Kettlebell swing","Feet stay planted; snap your hips and let the bell float to chest height. Return to deadlifts if your heel complains.",{weighted:true})
+  ],
+  "split-squat":[
+    db("Dumbbell reverse lunge","Step back under control and log reps per side."),
+    body("Supported split squat","Use light hand support and keep both feet planted."),
+    db("Low dumbbell step-up","Use a stable low step and log reps per side.")
+  ],
+  "push-up":[
+    alternative("Cable chest press","Press both handles evenly from the cable machine.",{weighted:true}),
+    db("Dumbbell floor press","Pause gently with the upper arms on the floor."),
+    body("Incline push-up","Hands on a bench or counter; scale the angle until the reps match the effort target.")
+  ],
+  "cable-row":[
+    db("Chest-supported dumbbell row","Log load per hand."),
+    alternative("Single-arm cable row","Brace with the free hand and log reps per side.",{weighted:true}),
+    body("Ring row","Change your body angle to adjust the effort.")
+  ],
+  "cable-kickback":[
+    alternative("Cable pull-through","Hinge and drive the handle through with your glutes.",{weighted:true}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top."),
+    body("Prone glute squeeze","Lie face down and lift one leg at a time through a small, controlled range.")
+  ],
+  "cable-chop":[
+    alternative("Half-kneeling cable lift","Low-to-high across your body, trunk doing the turning.",{weighted:true}),
+    body("Standing medicine-ball chop","Use a light ball and move with control. Log reps per side."),
+    body("Half-kneeling thoracic rotation","Rotate gently without load. Log reps per side.")
+  ],
+  "cable-rotation":[
+    alternative("Pallof press","Press straight out and resist the turn. Log reps per side.",{weighted:true}),
+    alternative("Half-kneeling cable rotation","Rotate through your trunk with your hips still.",{weighted:true}),
+    body("Standing trunk rotation","No load; rotate gently through a comfortable range. Log reps per side.")
+  ],
+  "cable-lift":[
+    alternative("Half-kneeling cable chop","High-to-low across your body with control.",{weighted:true}),
+    body("Standing medicine-ball lift","Use a light ball, low to high, with control. Log reps per side."),
+    body("Split-stance cross-body reach","Move with control and log reps per side.")
+  ],
+  pallof:[
+    alternative("Standing cable rotation","Rotate through your trunk with your feet planted. Log reps per side.",{weighted:true}),
+    alternative("Half-kneeling pallof press","Half-kneeling for a steadier base. Log reps per side.",{weighted:true}),
+    body("Dead bug","Press your low back into the floor and extend slowly. Log reps per side.")
+  ],
+  "glute-bridge":[
+    alternative("Hip thrust","Upper back on the bench, load across your hips.",{weighted:true}),
+    body("Single-leg glute bridge","One foot planted; keep your pelvis level. Log reps per side."),
+    body("Frog pump","Soles together, knees out; small, controlled reps.")
+  ],
   "walk-warmup":[
     body("Easy treadmill walk","Gradually increase pace."),
     body("Easy stationary bike","Start with light resistance."),

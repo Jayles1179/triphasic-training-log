@@ -1,0 +1,238 @@
+// Two-account checks for the multi-account release (v23).
+//
+// Spins up the REAL built worker with its own in-memory D1 and BOTH test
+// PINs (no auto-cookie — every request signs in explicitly), and proves:
+//  (a) the gate: signed-out journal 401, wrong PIN 401, and each account's
+//      cookie is the HMAC of its own account id — Jason's derivation is
+//      unchanged from the single-account worker;
+//  (b) the shell: Jason's page carries account jason / program triphasic /
+//      program.js; Megan's carries megan / megan / program-megan.js;
+//  (c) isolation: each account's journal starts empty, round-trips its own
+//      writes, and never shows the other account's data, in either
+//      direction, after both have written;
+//  (d) stamps + validator: saved documents carry program/programVersion
+//      for both accounts, a non-string stamp is rejected, and an unknown
+//      root field is still rejected;
+//  (e) end to end in jsdom on a FRESH database: loading Megan's page and
+//      Jason's page with the real front end stamps each fresh journal
+//      from journal.js itself (megan/v1, triphasic/v22), Megan's page
+//      renders her program (goblet squat opener, 24-workout hero), and
+//      her localStorage journal is namespaced to her account.
+//
+// Run: node two-account.check.mjs   (exit code 0 = all checks passed)
+import { createServer } from "node:http";
+import { createHmac } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { Readable } from "node:stream";
+import { JSDOM } from "jsdom";
+
+const SOURCE_DIR = new URL("../production-source/", import.meta.url).pathname;
+execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" });
+const workerSource = await readFile(SOURCE_DIR + "dist/server/index.js", "utf8");
+const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"));
+const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf8");
+
+const JASON_PIN = "jason-test-pin";
+const MEGAN_PIN = "megan-test-pin";
+const SECRET = "two-account-test-secret";
+const hmac = id => createHmac("sha256", SECRET).update(id).digest("base64url");
+
+const results = [];
+function check(name, condition, detail = "") {
+  results.push({ name, pass: !!condition });
+  console.log(`${condition ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`);
+}
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(fn, timeout = 8000, step = 25) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) { if (fn()) return true; await sleep(step); }
+  return fn();
+}
+
+async function startServer(port) {
+  const database = new DatabaseSync(":memory:");
+  database.exec(schema);
+  const env = {
+    DB: { prepare(sql) {
+      const statement = database.prepare(sql);
+      return { bind: (...values) => ({ first: async () => statement.get(...values) }) };
+    } },
+    APP_PIN: JASON_PIN, MEGAN_PIN: MEGAN_PIN, SESSION_SECRET: SECRET
+  };
+  const origin = "http://127.0.0.1:" + port;
+  const server = createServer(async (incoming, outgoing) => {
+    try {
+      const method = incoming.method;
+      const body = method === "GET" || method === "HEAD" ? undefined : Readable.toWeb(incoming);
+      const request = new Request(new URL(incoming.url, origin),
+        { method, headers: new Headers(incoming.headers), body, duplex: "half" });
+      const response = await worker.fetch(request, env);
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.end(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      outgoing.writeHead(500);
+      outgoing.end(String(error));
+    }
+  });
+  await new Promise(resolve => server.listen(port, "127.0.0.1", resolve));
+  return { server, origin };
+}
+
+async function signin(origin, pin) {
+  const response = await fetch(origin + "/signin", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ pin }),
+    redirect: "manual"
+  });
+  return { status: response.status, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] };
+}
+const getJournal = (origin, cookie) =>
+  fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
+const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
+  method: "PATCH",
+  headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie },
+  body: JSON.stringify(body)
+});
+
+// ---------- Phase A: HTTP flows on one database ----------
+{
+  const { server, origin } = await startServer(8799);
+  try {
+    check("(a) signed-out journal is 401",
+      (await fetch(origin + "/api/journal")).status === 401);
+    check("(a) wrong PIN is 401", (await signin(origin, "not-a-pin")).status === 401);
+
+    const jason = await signin(origin, JASON_PIN);
+    check("(a) Jason signs in", jason.status === 303);
+    check("(a) Jason's cookie is HMAC('jason') — derivation unchanged",
+      jason.cookie === "triphasic_session=" + hmac("jason"), jason.cookie);
+    const megan = await signin(origin, MEGAN_PIN);
+    check("(a) Megan signs in", megan.status === 303);
+    check("(a) Megan's cookie is HMAC('megan') and differs from Jason's",
+      megan.cookie === "triphasic_session=" + hmac("megan") && megan.cookie !== jason.cookie);
+    check("(a) a tampered cookie is rejected",
+      (await fetch(origin + "/api/journal", { headers: { Cookie: "triphasic_session=forged" } })).status === 401);
+
+    const jasonShell = await (await fetch(origin + "/", { headers: { Cookie: jason.cookie } })).text();
+    check("(b) Jason's shell: account + program + script",
+      /name="journal-account" content="jason"/.test(jasonShell) &&
+      /name="program-id" content="triphasic"/.test(jasonShell) &&
+      /<script src="program\.js" defer>/.test(jasonShell) &&
+      /<title>Triphasic Training Log<\/title>/.test(jasonShell));
+    const meganShell = await (await fetch(origin + "/", { headers: { Cookie: megan.cookie } })).text();
+    check("(b) Megan's shell: account + program + script",
+      /name="journal-account" content="megan"/.test(meganShell) &&
+      /name="program-id" content="megan"/.test(meganShell) &&
+      /<script src="program-megan\.js" defer>/.test(meganShell) &&
+      /<title>Megan's Training Log<\/title>/.test(meganShell));
+
+    check("(c) Jason's journal starts empty",
+      JSON.stringify(await getJournal(origin, jason.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
+    check("(c) Megan's journal starts empty",
+      JSON.stringify(await getJournal(origin, megan.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
+
+    const jPatch = await patchJournal(origin, jason.cookie, {
+      program: "triphasic", programVersion: "v22",
+      sessions: { "0-0": { sets: { squat: { 0: { load: "215", value: "3", rpe: "7", done: true } } } } }
+    });
+    check("(d) Jason's stamped write is accepted", jPatch.status === 200);
+    const mPatch = await patchJournal(origin, megan.cookie, {
+      program: "megan", programVersion: "v1",
+      sessions: { "0-0": { sets: { "goblet-squat": { 0: { load: "20", value: "8", rpe: "6", done: true } } } } }
+    });
+    check("(d) Megan's stamped write is accepted", mPatch.status === 200);
+
+    const jDoc = await getJournal(origin, jason.cookie);
+    check("(c)+(d) Jason's journal: his sets, his stamps, none of Megan's",
+      jDoc.program === "triphasic" && jDoc.programVersion === "v22" &&
+      !!jDoc.sessions["0-0"].sets.squat && !JSON.stringify(jDoc).includes("goblet-squat"));
+    const mDoc = await getJournal(origin, megan.cookie);
+    check("(c)+(d) Megan's journal: her sets, her stamps, none of Jason's",
+      mDoc.program === "megan" && mDoc.programVersion === "v1" &&
+      !!mDoc.sessions["0-0"].sets["goblet-squat"] && !JSON.stringify(mDoc).includes('"squat"'));
+
+    check("(d) an unknown root field is still rejected",
+      (await patchJournal(origin, megan.cookie, { unexpected: true })).status === 400);
+    check("(d) a non-string stamp is rejected",
+      (await patchJournal(origin, jason.cookie, { program: 42 })).status === 400);
+    check("(d) an invalid session field is still rejected",
+      (await patchJournal(origin, megan.cookie, { sessions: { "0-0": { bogus: 1 } } })).status === 400);
+  } finally {
+    server.close();
+  }
+}
+
+// ---------- Phase B: the real front end, on a fresh database ----------
+async function loadApp(origin, cookie) {
+  const nodeFetch = globalThis.fetch;
+  const nodeClone = globalThis.structuredClone;
+  const html = await (await nodeFetch(origin + "/", { headers: { Cookie: cookie } })).text();
+  const dom = new JSDOM(html, {
+    url: origin + "/",
+    resources: "usable",
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+    beforeParse(window) {
+      window.structuredClone = value => nodeClone(value);
+      window.CSS = window.CSS || {};
+      window.CSS.escape = window.CSS.escape ||
+        (value => String(value).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c));
+      if (!window.Element.prototype.scrollIntoView) window.Element.prototype.scrollIntoView = () => {};
+      window.fetch = async (input, init = {}) => {
+        const url = new URL(typeof input === "string" ? input : input.url, origin + "/");
+        const headers = new Headers(init.headers || {});
+        if (!headers.has("Origin")) headers.set("Origin", origin);
+        headers.set("Cookie", cookie);
+        return nodeFetch(url, { ...init, headers });
+      };
+    }
+  });
+  const ready = await until(() => dom.window.document.querySelector(".set-card"), 8000);
+  if (!ready) throw new Error("app did not render set cards");
+  const synced = await until(() =>
+    dom.window.document.querySelector("#journal-status")?.textContent === "Log synced", 8000);
+  if (!synced) throw new Error("app did not sync");
+  return dom;
+}
+{
+  const { server, origin } = await startServer(8800);
+  try {
+    const megan = await signin(origin, MEGAN_PIN);
+    const mDom = await loadApp(origin, megan.cookie);
+    const mDoc = mDom.window.document;
+    check("(e) Megan's page renders her program",
+      mDoc.querySelector(".exercise h3")?.textContent.includes("Goblet squat"),
+      mDoc.querySelector(".exercise h3")?.textContent);
+    check("(e) Megan's hero counts her 24 workouts",
+      mDom.window.document.querySelector("#hero-count").innerHTML.includes("/ 24"));
+    check("(e) Megan's localStorage journal is namespaced to her account",
+      mDom.window.localStorage.getItem("triphasic-training-journal-v2:megan") !== null &&
+      mDom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
+    const mServer = await getJournal(origin, megan.cookie);
+    check("(e) the real front end stamped Megan's fresh journal megan/v1",
+      mServer.program === "megan" && mServer.programVersion === "v1" &&
+      (!mServer.sessions || JSON.stringify(mServer.sessions) === "{}"),
+      JSON.stringify({ program: mServer.program, programVersion: mServer.programVersion }));
+    mDom.window.close();
+
+    const jason = await signin(origin, JASON_PIN);
+    const jDom = await loadApp(origin, jason.cookie);
+    const jHeadings = [...jDom.window.document.querySelectorAll(".exercise h3")].map(h => h.textContent);
+    check("(e) Jason's page still renders his program",
+      jHeadings.some(h => h.includes("Back squat")), jHeadings.slice(0, 3).join(" | "));
+    const jServer = await getJournal(origin, jason.cookie);
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v22",
+      jServer.program === "triphasic" && jServer.programVersion === "v22");
+    jDom.window.close();
+  } finally {
+    server.close();
+  }
+}
+
+const failed = results.filter(r => !r.pass);
+console.log(failed.length ? `\n${failed.length} two-account checks FAILED` :
+  "\nPASS  two accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, and the real front end stamping fresh journals for both accounts.");
+process.exit(failed.length ? 1 : 0);

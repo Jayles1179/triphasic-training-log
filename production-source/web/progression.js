@@ -1,9 +1,11 @@
 const validNumber = value => value !== "" && value != null && Number.isFinite(Number(value));
 
 const progressiveLifts = new Set([
-  "squat", "bench", "deadlift", "lunge", "row", "press", "face", "pulldown", "step-up", "incline-db", "db-rdl", "ring-row"
+  "squat", "bench", "deadlift", "lunge", "row", "press", "face", "pulldown", "step-up", "incline-db", "db-rdl", "ring-row",
+  // Megan's program (v23): her weighted originals progress the same way.
+  "goblet-squat", "db-bench", "hip-thrust", "split-squat", "kb-deadlift", "cable-row", "cable-kickback"
 ]);
-const perHandLifts = new Set(["lunge", "row", "step-up", "incline-db", "db-rdl"]);
+const perHandLifts = new Set(["lunge", "row", "step-up", "incline-db", "db-rdl", "db-bench", "split-squat"]);
 const originalMainSets = [
   [3,4,4,4,4,3,3],
   [3,4,4,4,4,4,4],

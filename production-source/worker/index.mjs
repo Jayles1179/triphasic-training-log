@@ -31,19 +31,48 @@ const conditioning = value => safeRecord(value, {
 });
 const validPatch = value => members(value, (key, entry) =>
   key === "sessions" ? dictionary(entry, sessionKeys, session) :
-  key === "conditioning" && dictionary(entry, dateKeys, conditioning));
+  key === "conditioning" ? dictionary(entry, dateKeys, conditioning) :
+  // Optional program stamps (v23): journal.js stamps the saved document
+  // with the loaded program module's name and version so the backend
+  // record says which program produced it. Strings only, still closed
+  // to every other root field.
+  (key === "program" || key === "programVersion") &&
+    typeof entry === "string" && entry.length > 0 && entry.length <= 64);
 
 const responseHeaders = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const json = (body, status = 200) => Response.json(body, {status, headers:responseHeaders});
 const maxPatchBytes = 512 * 1024;
 
 // --- PIN gate (Cloudflare hosting) ---------------------------------------
-// Identity no longer comes from ChatGPT Sites. The journal belongs to one
-// fixed account; a PIN (env.APP_PIN, a Worker secret) signs in once and the
+// Identity no longer comes from ChatGPT Sites. The app has a small fixed
+// set of accounts, each with its own PIN (a Worker secret), its own row in
+// training_logs, and its own program. A correct PIN signs in once and the
 // worker sets a long-lived session cookie whose value is an HMAC of the
-// account id under env.SESSION_SECRET (also a secret). Neither secret ever
-// appears in source. If either secret is unset the gate fails closed.
-const ACCOUNT_ID = "jason";
+// account id under env.SESSION_SECRET (also a secret); the cookie therefore
+// names the account on every later request, and /api/journal only ever
+// touches that account's row. Neither secret ever appears in source. An
+// account whose PIN secret is unset is skipped entirely — it cannot sign
+// in and its cookies do not validate — so the gate fails closed per
+// account, and if SESSION_SECRET is unset nothing validates at all.
+// Jason's account id stays "jason" and his PIN stays APP_PIN, so his
+// existing cookie (HMAC of "jason") keeps working unchanged.
+const ACCOUNTS = [
+  {id:"jason", pinEnv:"APP_PIN", program:"triphasic"},
+  {id:"megan", pinEnv:"MEGAN_PIN", program:"megan"}
+];
+// Per-program shell text: the served page loads the account's program
+// module and carries its titles. The triphasic values reproduce the
+// pre-multi-account page byte for byte.
+const PROGRAM_PAGES = {
+  triphasic:{script:"program.js", title:"Triphasic Training Log",
+    description:"Log and progress your 17-week strength and power program.",
+    eyebrow:"17-WEEK TRAINING PLAN", heading:"Strength &amp; Power",
+    blurb:"Triphasic, unload, then hypertrophy, strength and power."},
+  megan:{script:"program-megan.js", title:"Megan's Training Log",
+    description:"Log and progress your 8-week toning and strength program.",
+    eyebrow:"8-WEEK TRAINING PLAN", heading:"Tone & Strength",
+    blurb:"Foundation, build and peak, then unload — three lifting days plus treadmill work."}
+};
 const SESSION_COOKIE = "triphasic_session";
 const SESSION_MAX_AGE = 15552000; // 180 days
 const textEncoder = new TextEncoder();
@@ -58,10 +87,10 @@ function constantTimeEqual(a, b) {
 }
 const base64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
   .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-async function sessionCookieValue(secret) {
+async function sessionCookieValue(secret, accountId) {
   const key = await crypto.subtle.importKey("raw", textEncoder.encode(secret),
     {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
-  return base64url(await crypto.subtle.sign("HMAC", key, textEncoder.encode(ACCOUNT_ID)));
+  return base64url(await crypto.subtle.sign("HMAC", key, textEncoder.encode(accountId)));
 }
 function cookieValue(request, name) {
   for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
@@ -70,10 +99,32 @@ function cookieValue(request, name) {
   }
   return null;
 }
-async function signedIn(request, env) {
-  if (!env.APP_PIN || !env.SESSION_SECRET) return false;
+// The account a request belongs to, from its session cookie — or null.
+// Only accounts whose PIN secret is set can match.
+async function accountForRequest(request, env) {
+  if (!env.SESSION_SECRET) return null;
   const value = cookieValue(request, SESSION_COOKIE);
-  return value !== null && constantTimeEqual(value, await sessionCookieValue(env.SESSION_SECRET));
+  if (value === null) return null;
+  for (const account of ACCOUNTS) {
+    if (!env[account.pinEnv]) continue;
+    if (constantTimeEqual(value, await sessionCookieValue(env.SESSION_SECRET, account.id))) return account;
+  }
+  return null;
+}
+// The app shell for one account: its id and program are injected (the
+// front end reads them from the meta tags), and the program script tag
+// and page text point at the account's program.
+function shellFor(account) {
+  const page = PROGRAM_PAGES[account.program] ?? PROGRAM_PAGES.triphasic;
+  return assets["/"]
+    .replace("__JOURNAL_ACCOUNT__", encodeURIComponent(account.id))
+    .replace("__PROGRAM_ID__", account.program)
+    .replace("__PROGRAM_SCRIPT__", page.script)
+    .replace("__APP_TITLE__", page.title)
+    .replace("__APP_DESCRIPTION__", page.description)
+    .replace("__HERO_EYEBROW__", page.eyebrow)
+    .replace("__HERO_HEADING__", page.heading)
+    .replace("__HERO_BLURB__", page.blurb);
 }
 const signinPage = failed => `<!doctype html>
 <html lang="en">
@@ -111,17 +162,24 @@ async function signin(request, env, url) {
     return new Response(signinPage(false), {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
   }
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
-  if (!env.APP_PIN || !env.SESSION_SECRET) return json({error:"Sign-in is not configured"}, 503);
+  const candidates = ACCOUNTS.filter(account => env[account.pinEnv]);
+  if (!env.SESSION_SECRET || !candidates.length) return json({error:"Sign-in is not configured"}, 503);
   let pin = "";
   try {
     pin = (await request.formData()).get("pin") ?? "";
   } catch {
     pin = "";
   }
-  if (!constantTimeEqual(pin, env.APP_PIN)) {
+  // Compare against every configured account's PIN (no early exit, so the
+  // timing does not say which account a near-miss belonged to).
+  let matched = null;
+  for (const account of candidates) {
+    if (constantTimeEqual(pin, env[account.pinEnv])) matched ??= account;
+  }
+  if (!matched) {
     return new Response(signinPage(true), {status:401, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
   }
-  const cookie = SESSION_COOKIE + "=" + await sessionCookieValue(env.SESSION_SECRET) +
+  const cookie = SESSION_COOKIE + "=" + await sessionCookieValue(env.SESSION_SECRET, matched.id) +
     "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE;
   return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/", "Set-Cookie":cookie}});
 }
@@ -170,21 +228,20 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/signin") return signin(request, env, url);
-    const authed = await signedIn(request, env);
+    const account = await accountForRequest(request, env);
     if (url.pathname === "/api/journal") {
-      if (!authed) return json({error:"Sign-in required"}, 401);
+      if (!account) return json({error:"Sign-in required"}, 401);
       try {
-        return await journal(request, env, ACCOUNT_ID, url);
+        return await journal(request, env, account.id, url);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }
     }
     if (!Object.hasOwn(assets, url.pathname)) return new Response("Not found", {status:404});
-    if (url.pathname === "/" && !authed) {
+    if (url.pathname === "/" && !account) {
       return Response.redirect(new URL("/signin", url));
     }
-    const content = url.pathname === "/" ?
-      assets["/"].replace("__JOURNAL_ACCOUNT__", encodeURIComponent(ACCOUNT_ID)) : assets[url.pathname];
+    const content = url.pathname === "/" ? shellFor(account) : assets[url.pathname];
     const type = url.pathname === "/" ? "/" : url.pathname.slice(url.pathname.lastIndexOf("."));
     return new Response(content, {headers:{...responseHeaders, "Content-Type":mediaTypes[type]}});
   }

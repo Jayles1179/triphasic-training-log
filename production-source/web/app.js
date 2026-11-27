@@ -114,12 +114,18 @@ function weekPlanHTML() {
   const selectedPhase = phases.find(phase => state.week >= phase.start && state.week < phase.end);
   const selectedWeek = weeks[state.week];
   const oldUnload = legacyUnload(state.week,currentRecord());
+  // Phase groupings and day sublabels are program presentation: a program
+  // module may supply its own (phaseGroups / day labels); Jason's program
+  // supplies neither and gets the originals below, unchanged.
+  const groups = typeof phaseGroups !== "undefined" ? phaseGroups :
+    [["Triphasic · Weeks 1–8",phases.slice(0,3)],["Unload · Week 9",phases.slice(3,4)],
+      ["Periodized block · Weeks 10–17",phases.slice(4)]];
+  const dayLabels = days.map((day,index) => day.label ?? ["Squat","Press","Hinge","Conditioning"][index]);
   return `<section class="panel week-plan" aria-label="Weekly training plan">
     <details id="training-phases" class="training-phases">
     <summary><strong>Week ${state.week+1} · ${oldUnload ? "Unload (earlier plan)" : selectedPhase.name}</strong>
       <span>Training phases</span></summary>
-    ${[["Triphasic · Weeks 1–8",phases.slice(0,3)],["Unload · Week 9",phases.slice(3,4)],
-      ["Periodized block · Weeks 10–17",phases.slice(4)]].map(([name,group])=>`
+    ${groups.map(([name,group])=>`
       <h3 class="block-heading">${name}</h3>
       <div class="phase-timeline" data-phase-count="${group.length}">${group.map(phase => `
       <div class="phase-group" data-phase="${phase.style}" role="group" aria-label="${phase.name}">
@@ -135,7 +141,7 @@ function weekPlanHTML() {
     <div class="days" role="group" aria-label="Training days">${days.map((day,index) => {
       const status = sessionStatus(recordFor(state.week,index));
       return `<button type="button" class="day" data-day="${index}" aria-pressed="${state.day===index}">
-        <span class="day-number">Day ${index+1}</span><small>${day.short} · ${["Squat","Press","Hinge","Conditioning"][index]}</small>
+        <span class="day-number">Day ${index+1}</span><small>${day.short} · ${dayLabels[index]}</small>
         <span class="day-status ${status==="Finished" ? "finished" : ""}">${status}</span>
       </button>`;
     }).join("")}</div>
@@ -303,7 +309,7 @@ function renderSession() {
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     <label class="field duration">Actual duration (min)<input id="duration" ${saved.finished ? "readonly" : ""} type="number" min="0" max="300" step="1" inputmode="numeric" value="${escapeHTML(saved.duration)}" placeholder="${durationMinutes(saved)}"></label>
-    ${!saved.finished && !session.optional ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
+    ${!saved.finished && !session.optional && (typeof healthExportEnabled === "undefined" || healthExportEnabled) ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
       ${healthExportSelections.has(keyFor(state.week,state.day)) ? "checked" : ""}>
       <span><strong>Send to Apple Health on finish</strong><small>Requires the Log Triphasic Workout iPhone Shortcut. Skip if your Watch recorded this session.</small></span></label>` : ""}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
@@ -397,11 +403,17 @@ function monthlyLogHTML(finished) {
       "Tap a highlighted date to see the workout and weights." : "No finished workouts this month."}</p>`}`;
 }
 function nextLoadsHTML() {
-  const suggestions = ["squat","bench","deadlift"].map((lift,day)=>{
+  // The lifts the Progress tab tracks starting loads for: [id, day] pairs.
+  // A program module may name its own via progressLifts; Jason's program
+  // supplies none and gets the original three, unchanged.
+  const liftDays = typeof progressLifts !== "undefined" ? progressLifts :
+    [["squat",0],["bench",1],["deadlift",2]];
+  const suggestions = liftDays.map(([lift,day])=>{
     let next;
     for (let week=0;week<weeks.length;week++) {
       const record = recordFor(week,day);
       const exercise = activeExercises(getSession(week,day,record),record).find(item=>item.id===lift);
+      if (!exercise) continue;
       const logged = Object.values(record.sets[exerciseLogKey(exercise)] ?? {}).some(row=>setRecorded(exercise,row));
       if (logged || record.finished) {
         next = undefined;
@@ -444,12 +456,16 @@ function renderProgress() {
   const retestWeek = currentRetest===null && retest!==null ? 8 : unloadWeek+1;
   const delta = initial != null && retest != null ? retest - initial : null;
   const finished = completed();
-  return `<section class="panel summary">${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}
+  // The standing broad-jump summary belongs to programs whose benchmark
+  // exercise is the broad jump (program module global); other programs
+  // skip the section entirely.
+  const jumpSummary = typeof benchmarkExerciseId !== "undefined" && benchmarkExerciseId==="broad-jump" ? `
     <h2>Standing broad jump</h2><div class="summary-grid">
     <div class="metric"><span>Week 1</span><strong>${initial==null ? "—" : jumpInchesToFeet(initial)+" ft"}</strong></div>
     <div class="metric"><span>Week ${retestWeek}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
-    </div>
+    </div>` : "";
+  return `<section class="panel summary">${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?

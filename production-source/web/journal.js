@@ -24,7 +24,18 @@ function readLegacyJournal() {
   return null;
 }
 function journalData(value) {
-  return {sessions:value.sessions ?? {}, conditioning:value.conditioning ?? {}};
+  const data = {sessions:value.sessions ?? {}, conditioning:value.conditioning ?? {}};
+  // Program stamps (v23): the saved journal carries the loaded program
+  // module's name and version, so the backend record always says which
+  // program produced it. The stamps ride the normal sync delta — a
+  // journal stored before stamping gains them on its next sync — and the
+  // worker validator accepts exactly these two optional string fields.
+  const meta = typeof programMeta !== "undefined" ? programMeta : null;
+  const program = meta?.program ?? value.program;
+  const programVersion = meta?.version ?? value.programVersion;
+  if (typeof program === "string" && program) data.program = program;
+  if (typeof programVersion === "string" && programVersion) data.programVersion = programVersion;
+  return data;
 }
 function journalDelta(before, after) {
   const patch = {};
