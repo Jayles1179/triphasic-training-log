@@ -67,11 +67,13 @@ const PROGRAM_PAGES = {
   triphasic:{script:"program.js", title:"Triphasic Training Log",
     description:"Log and progress your 17-week strength and power program.",
     eyebrow:"17-WEEK TRAINING PLAN", heading:"Strength &amp; Power",
-    blurb:"Triphasic, unload, then hypertrophy, strength and power."},
+    blurb:"Triphasic, unload, then hypertrophy, strength and power.",
+    themeColor:"#101318", attrs:""},
   megan:{script:"program-megan.js", title:"Megan's Training Log",
     description:"Log and progress your 8-week toning and strength program.",
     eyebrow:"8-WEEK TRAINING PLAN", heading:"Tone & Strength",
-    blurb:"Foundation, build and peak, then unload — three lifting days plus treadmill work."}
+    blurb:"Foundation, build and peak, then unload — three lifting days plus treadmill work.",
+    themeColor:"#9333ea", attrs:' data-program="megan"'}
 };
 const SESSION_COOKIE = "triphasic_session";
 const SESSION_MAX_AGE = 15552000; // 180 days
@@ -113,13 +115,19 @@ async function accountForRequest(request, env) {
 }
 // The app shell for one account: its id and program are injected (the
 // front end reads them from the meta tags), and the program script tag
-// and page text point at the account's program.
+// and page text point at the account's program. The theme hook is part
+// of the same fill: each program names its browser theme-color, and
+// Megan's shell alone carries data-program="megan" on <html>, which is
+// what her light theme in style.css scopes to. The triphasic values
+// (empty attrs, #101318) reproduce the pre-theme shell byte for byte.
 function shellFor(account) {
   const page = PROGRAM_PAGES[account.program] ?? PROGRAM_PAGES.triphasic;
   return assets["/"]
     .replace("__JOURNAL_ACCOUNT__", encodeURIComponent(account.id))
     .replace("__PROGRAM_ID__", account.program)
     .replace("__PROGRAM_SCRIPT__", page.script)
+    .replace("__THEME_COLOR__", page.themeColor)
+    .replace("__HTML_ATTRS__", page.attrs)
     .replace("__APP_TITLE__", page.title)
     .replace("__APP_DESCRIPTION__", page.description)
     .replace("__HERO_EYEBROW__", page.eyebrow)

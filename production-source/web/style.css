@@ -137,3 +137,58 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 .banner-rest span{overflow-wrap:anywhere}
 .workout-clock.rest-expired{background:#57262e;border:1px solid #ff8790}
 .set-card.rest-expired{background:#42242d;border-color:#ff8790}
+
+/* Megan's light theme (program "megan" v2). Every rule below is scoped to
+   html[data-program="megan"], an attribute the worker puts on Megan's
+   served shell only — Jason's shell carries no such attribute, so none of
+   this can reach his dark theme. The palette: lavender-white background,
+   white surfaces, deep plum text, purple primary (#9333ea, white text on
+   it is 5.4:1) with pink (#ec4899 family) as the secondary accent. The
+   base sheet's variables are re-pointed first; the hard-coded dark
+   surfaces and pressed states from the base rules are then re-declared
+   with light values under the same scope. Functional signals stay
+   functional: success uses a deeper green that reads on white, and the
+   rest-timer expiry keeps a light red treatment. */
+html[data-program="megan"]{color-scheme:light;--field-bg:#ffffff;--ink:#2e2235;--muted:#75658a;--paper:#faf8fc;--panel:#ffffff;--line:#ded1ec;--orange:#9333ea;--accent:#9333ea;--green:#15803d}
+html[data-program="megan"] .top{background:#ffffff;color:var(--ink);border-bottom:1px solid var(--line)}
+html[data-program="megan"] .brand-light,html[data-program="megan"] .local{color:var(--muted)}
+html[data-program="megan"] .mark i:nth-child(2){background:#ec4899}
+html[data-program="megan"] .mark i:nth-child(3){background:#c084fc}
+html[data-program="megan"] .hero{background:linear-gradient(130deg,#f3eef9 0%,#fbe9f4 100%);color:var(--ink)}
+html[data-program="megan"] .hero:after{background:repeating-linear-gradient(120deg,transparent 0 23px,#7e22ce12 24px 25px,transparent 26px 38px)}
+html[data-program="megan"] .hero .eyebrow{color:#be185d}
+html[data-program="megan"] .hero p:last-child{color:#65517a}
+html[data-program="megan"] .hero-stat{border-left-color:#d9c7ee;color:#65517a}
+html[data-program="megan"] .hero-stat strong{color:var(--ink)}
+html[data-program="megan"] .hero-stat strong span{color:#65517a}
+html[data-program="megan"] progress{background:#e7dcf5}
+html[data-program="megan"] progress::-webkit-progress-bar{background:#e7dcf5}
+html[data-program="megan"] .week:hover,html[data-program="megan"] .day:hover,html[data-program="megan"] .week-plan .day:hover{background:#f3eef9}
+html[data-program="megan"] .week-plan .day{background:#ffffff}
+html[data-program="megan"] .week[aria-pressed="true"],html[data-program="megan"] .day[aria-pressed="true"]{background:#f1e7fc;border-color:#c084fc}
+html[data-program="megan"] .week-plan .day[aria-pressed=true]{background:#f1e7fc;border-color:#a855f7;box-shadow:inset 0 -3px #a855f7}
+html[data-program="megan"] .optional-day[aria-pressed=true]{background:#f1e7fc;border-color:#a855f7}
+html[data-program="megan"] .badge.done{background:#e6f6ec}
+html[data-program="megan"] .notice{background:#f3eef9;color:var(--ink)}
+html[data-program="megan"] input,html[data-program="megan"] textarea,html[data-program="megan"] select{border-color:#c4aede}
+html[data-program="megan"] input[aria-invalid="true"]{border-color:#dc2626}
+html[data-program="megan"] input::placeholder,html[data-program="megan"] textarea::placeholder{color:#a08bb5}
+html[data-program="megan"] .button{border-color:#c4aede}
+html[data-program="megan"] .primary{color:#ffffff}
+html[data-program="megan"] .month-grid .button[aria-pressed=true]{color:#ffffff}
+html[data-program="megan"] :focus-visible{outline-color:#a855f7}
+html[data-program="megan"] .set-card{background:#ffffff}
+html[data-program="megan"] .set-card:focus-within{border-color:#a855f7}
+html[data-program="megan"] .set-done{background:#f1e7fc;border-color:#c084fc}
+html[data-program="megan"] .choice button[aria-pressed=true]{background:#f1e7fc;border-color:#c084fc}
+html[data-program="megan"] .inline-swap-options .button[aria-pressed=true]{background:#f1e7fc}
+html[data-program="megan"] .phase-group{--phase-color:#f9a8d4;--phase-bg:#fdf2f8}
+html[data-program="megan"] .phase-group[data-phase="strength"]{--phase-color:#c084fc;--phase-bg:#faf5ff}
+html[data-program="megan"] .phase-group[data-phase="power"]{--phase-color:#f0abfc;--phase-bg:#fdf4ff}
+html[data-program="megan"] .phase-group[data-phase="unloading"]{--phase-color:#c9bfe0;--phase-bg:#f1eef7}
+html[data-program="megan"] .prescription strong{color:var(--ink)}
+html[data-program="megan"] .workout-clock{background:#7e22ce;color:#ffffff}
+html[data-program="megan"] .workout-clock span{color:#e9d5ff}
+html[data-program="megan"] .workout-clock.rest-expired{background:#fef2f2;border-color:#f87171;color:var(--ink)}
+html[data-program="megan"] .workout-clock.rest-expired span{color:#991b1b}
+html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-color:#f87171}

@@ -7,6 +7,10 @@
 //      unchanged from the single-account worker;
 //  (b) the shell: Jason's page carries account jason / program triphasic /
 //      program.js; Megan's carries megan / megan / program-megan.js;
+//  (b2) the theme hook: Megan's shell alone carries data-program="megan"
+//      on <html> plus her purple theme-color, Jason's carries neither and
+//      is byte-identical to the v23 shell (reconstructed from the repo
+//      tree's pre-theme template when that tree is readable);
 //  (c) isolation: each account's journal starts empty, round-trips its own
 //      writes, and never shows the other account's data, in either
 //      direction, after both have written;
@@ -15,7 +19,7 @@
 //      root field is still rejected;
 //  (e) end to end in jsdom on a FRESH database: loading Megan's page and
 //      Jason's page with the real front end stamps each fresh journal
-//      from journal.js itself (megan/v1, triphasic/v22), Megan's page
+//      from journal.js itself (megan/v2, triphasic/v22), Megan's page
 //      renders her program (goblet squat opener, 24-workout hero), and
 //      her localStorage journal is namespaced to her account.
 //
@@ -129,6 +133,37 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       /<script src="program-megan\.js" defer>/.test(meganShell) &&
       /<title>Megan's Training Log<\/title>/.test(meganShell));
 
+    check("(b2) Megan's shell carries the theme hook + her theme-color",
+      /<html lang="en" data-program="megan">/.test(meganShell) &&
+      /name="theme-color" content="#9333ea"/.test(meganShell));
+    check("(b2) Jason's shell has no theme hook and keeps the dark theme-color",
+      !jasonShell.includes("data-program") &&
+      /name="theme-color" content="#101318"/.test(jasonShell) &&
+      /<html lang="en">/.test(jasonShell));
+    // Jason's shell byte-identical to v23: rebuild the v23 output from the
+    // repo tree's pre-theme template (which has no __THEME_COLOR__ /
+    // __HTML_ATTRS__ placeholders) with the v23 worker's replacements.
+    let v23Shell = null;
+    try {
+      const template = await readFile(new URL("../repo/production-source/web/index.html", import.meta.url), "utf8");
+      v23Shell = template
+        .replace("__JOURNAL_ACCOUNT__", "jason")
+        .replace("__PROGRAM_ID__", "triphasic")
+        .replace("__PROGRAM_SCRIPT__", "program.js")
+        .replace("__APP_TITLE__", "Triphasic Training Log")
+        .replace("__APP_DESCRIPTION__", "Log and progress your 17-week strength and power program.")
+        .replace("__HERO_EYEBROW__", "17-WEEK TRAINING PLAN")
+        .replace("__HERO_HEADING__", "Strength &amp; Power")
+        .replace("__HERO_BLURB__", "Triphasic, unload, then hypertrophy, strength and power.");
+    } catch { /* repo tree not beside this harness — skip the byte check */ }
+    if (v23Shell !== null) {
+      check("(b2) Jason's shell is byte-identical to the v23 shell",
+        jasonShell === v23Shell,
+        jasonShell === v23Shell ? "" : `served ${jasonShell.length} bytes vs v23 ${v23Shell.length}`);
+    } else {
+      console.log("SKIP  (b2) byte-identity vs v23 — repo template not readable from here");
+    }
+
     check("(c) Jason's journal starts empty",
       JSON.stringify(await getJournal(origin, jason.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
     check("(c) Megan's journal starts empty",
@@ -140,7 +175,7 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
     });
     check("(d) Jason's stamped write is accepted", jPatch.status === 200);
     const mPatch = await patchJournal(origin, megan.cookie, {
-      program: "megan", programVersion: "v1",
+      program: "megan", programVersion: "v2",
       sessions: { "0-0": { sets: { "goblet-squat": { 0: { load: "20", value: "8", rpe: "6", done: true } } } } }
     });
     check("(d) Megan's stamped write is accepted", mPatch.status === 200);
@@ -151,7 +186,7 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       !!jDoc.sessions["0-0"].sets.squat && !JSON.stringify(jDoc).includes("goblet-squat"));
     const mDoc = await getJournal(origin, megan.cookie);
     check("(c)+(d) Megan's journal: her sets, her stamps, none of Jason's",
-      mDoc.program === "megan" && mDoc.programVersion === "v1" &&
+      mDoc.program === "megan" && mDoc.programVersion === "v2" &&
       !!mDoc.sessions["0-0"].sets["goblet-squat"] && !JSON.stringify(mDoc).includes('"squat"'));
 
     check("(d) an unknown root field is still rejected",
@@ -212,8 +247,8 @@ async function loadApp(origin, cookie) {
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:megan") !== null &&
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
     const mServer = await getJournal(origin, megan.cookie);
-    check("(e) the real front end stamped Megan's fresh journal megan/v1",
-      mServer.program === "megan" && mServer.programVersion === "v1" &&
+    check("(e) the real front end stamped Megan's fresh journal megan/v2",
+      mServer.program === "megan" && mServer.programVersion === "v2" &&
       (!mServer.sessions || JSON.stringify(mServer.sessions) === "{}"),
       JSON.stringify({ program: mServer.program, programVersion: mServer.programVersion }));
     mDom.window.close();
