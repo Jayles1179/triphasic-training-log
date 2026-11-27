@@ -522,7 +522,7 @@ function ensureRestAudio() {
     return restAudio;
   } catch { return null; }
 }
-function playRestAlert() {
+function playRestBeeps() {
   const ctx = ensureRestAudio();
   if (!ctx) return;
   try {
@@ -541,6 +541,70 @@ function playRestAlert() {
       osc.stop(t+0.25);
     }
   } catch { /* the sound is best-effort; the red banner still shows */ }
+}
+// iOS mutes Web Audio beeps with the silent switch, so the rest alert also
+// exists as a media clip: an <audio> element plays on the media channel,
+// like music — the silent switch does not mute it and it follows the
+// earbuds. The clip (three 880 Hz beeps, the last one longer) is
+// synthesised here; no audio file ships with the app.
+let restAlertEl;
+function restAlertWavURL() {
+  const rate = 22050;
+  const parts = [[880,0.22],[0,0.13],[880,0.22],[0,0.13],[880,0.34]];
+  const total = parts.reduce((sum,[,secs]) => sum+secs,0);
+  const count = Math.floor(rate*total);
+  const pcm = new Int16Array(count);
+  let at = 0;
+  for (const [freq,secs] of parts) {
+    const len = Math.floor(rate*secs);
+    for (let i=0;i<len;i++) {
+      if (!freq) break;
+      const fade = Math.min(1,i/(rate*0.01),(len-i)/(rate*0.02));
+      pcm[at+i] = Math.round(Math.sin(2*Math.PI*freq*(i/rate))*0.85*fade*32767);
+    }
+    at += len;
+  }
+  const bytes = new ArrayBuffer(44+count*2);
+  const view = new DataView(bytes);
+  const putText = (off,text) => { for (let i=0;i<text.length;i++) view.setUint8(off+i,text.charCodeAt(i)); };
+  putText(0,"RIFF"); view.setUint32(4,36+count*2,true); putText(8,"WAVE"); putText(12,"fmt ");
+  view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
+  view.setUint32(24,rate,true); view.setUint32(28,rate*2,true); view.setUint16(32,2,true); view.setUint16(34,16,true);
+  putText(36,"data"); view.setUint32(40,count*2,true);
+  for (let i=0;i<count;i++) view.setInt16(44+i*2,pcm[i],true);
+  return URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
+}
+function restAlertElement() {
+  if (typeof Audio==="undefined" || typeof URL==="undefined" || !URL.createObjectURL) return null;
+  try {
+    restAlertEl ??= new Audio();
+    if (!restAlertEl.src) { restAlertEl.preload = "auto"; restAlertEl.src = restAlertWavURL(); }
+    return restAlertEl;
+  } catch { return null; }
+}
+function primeRestAlert() {
+  // Called inside the Done tap: one inaudible play under a user gesture is
+  // what lets iOS play the real alert later, when the timer reaches zero.
+  const el = restAlertElement();
+  if (!el) return;
+  try {
+    el.volume = 0;
+    const played = el.play();
+    if (played && played.catch) played.catch(() => {});
+  } catch { /* best-effort; the Web Audio beeps remain as fallback */ }
+}
+function playRestAlert() {
+  const el = restAlertElement();
+  if (!el) { playRestBeeps(); return; }
+  let fellBack = false;
+  const fallback = () => { if (!fellBack) { fellBack = true; playRestBeeps(); } };
+  try {
+    el.volume = 1;
+    el.currentTime = 0;
+    const played = el.play();
+    if (played && played.catch) played.catch(fallback);
+    else if (!played) fallback();
+  } catch { fallback(); }
 }
 function updateTimer() {
   const now = Date.now();
@@ -577,6 +641,7 @@ function startSetRest(card) {
   const {restKey,restSeconds,restLabel} = card.dataset;
   if (!restKey || (activeRest?.key===restKey && !activeRest.finished)) return;
   ensureRestAudio();
+  primeRestAlert();
   clearInterval(timerTick);
   restedSets.delete(restKey);
   activeRest = {key:restKey, label:restLabel, session:keyFor(state.week,state.day),

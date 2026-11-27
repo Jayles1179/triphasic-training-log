@@ -29,7 +29,7 @@
 @media(max-width:760px){.conditioning-layout>section{grid-row:1}}
 @media(max-width:390px){.conditioning-filters{grid-template-columns:1fr}}
 
-.workout-layout{width:min(850px,100%);margin-inline:auto;display:grid;gap:12px}
+.workout-layout{width:min(850px,100%);margin-inline:auto;display:grid;gap:12px;padding-bottom:96px}
 .week-plan{padding:16px 18px}
 .phase-timeline{display:grid;grid-template-columns:1fr 1fr 1.45fr .75fr;gap:8px;margin-bottom:14px}
 .phase-group{--phase-color:#ffaf8f;--phase-bg:#372822;min-width:0;padding:8px;border-radius:6px;border-top:3px solid var(--phase-color);background:var(--phase-bg)}
@@ -79,7 +79,7 @@
 .swap-option button:disabled{cursor:default;color:var(--muted)}
 @media(max-width:620px){.swap-selectors{grid-template-columns:1fr}.tabs a{font-size:.88rem}}
 
-.workout-clock{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px 24px;background:#252e3c;color:#f5f7fa;border-radius:8px;padding:8px 12px;margin:10px 0}
+.workout-clock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(850px,calc(100% - 20px));z-index:40;display:flex;align-items:center;gap:12px 24px;background:#252e3c;color:#f5f7fa;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:10px 14px;margin:0}
 .workout-clock div{display:grid;gap:1px}
 .workout-clock span{color:#c0c9d6;font-size:.77rem}
 .workout-clock output{font-size:1.22rem;line-height:1.12;font-weight:780;font-variant-numeric:tabular-nums}

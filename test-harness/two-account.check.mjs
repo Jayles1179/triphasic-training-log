@@ -9,8 +9,9 @@
 //      program.js; Megan's carries megan / megan / program-megan.js;
 //  (b2) the theme hook: Megan's shell alone carries data-program="megan"
 //      on <html> plus her purple theme-color, Jason's carries neither and
-//      is byte-identical to the v23 shell (reconstructed from the repo
-//      tree's pre-theme template when that tree is readable);
+//      is byte-identical to the pre-theme shell (reconstructed from the
+//      repo tree's template with the worker's Jason fills, when that tree
+//      is readable);
 //  (c) isolation: each account's journal starts empty, round-trips its own
 //      writes, and never shows the other account's data, in either
 //      direction, after both have written;
@@ -140,13 +141,18 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       !jasonShell.includes("data-program") &&
       /name="theme-color" content="#101318"/.test(jasonShell) &&
       /<html lang="en">/.test(jasonShell));
-    // Jason's shell byte-identical to v23: rebuild the v23 output from the
-    // repo tree's pre-theme template (which has no __THEME_COLOR__ /
-    // __HTML_ATTRS__ placeholders) with the v23 worker's replacements.
+    // Jason's shell unchanged by the theme work: rebuild the expected shell
+    // from the repo tree's template with the worker's Jason fills. (The
+    // mirror tracks the shipped repo, so its template now carries the
+    // __THEME_COLOR__ / __HTML_ATTRS__ placeholders too; Jason's fills are
+    // the pre-theme values — no attribute, the dark theme color — which is
+    // exactly the invariant: the theme adds nothing to his page.)
     let v23Shell = null;
     try {
       const template = await readFile(new URL("../repo/production-source/web/index.html", import.meta.url), "utf8");
       v23Shell = template
+        .replace("__HTML_ATTRS__", "")
+        .replace("__THEME_COLOR__", "#101318")
         .replace("__JOURNAL_ACCOUNT__", "jason")
         .replace("__PROGRAM_ID__", "triphasic")
         .replace("__PROGRAM_SCRIPT__", "program.js")
@@ -157,7 +163,7 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
         .replace("__HERO_BLURB__", "Triphasic, unload, then hypertrophy, strength and power.");
     } catch { /* repo tree not beside this harness — skip the byte check */ }
     if (v23Shell !== null) {
-      check("(b2) Jason's shell is byte-identical to the v23 shell",
+      check("(b2) Jason's shell is byte-identical to the pre-theme shell",
         jasonShell === v23Shell,
         jasonShell === v23Shell ? "" : `served ${jasonShell.length} bytes vs v23 ${v23Shell.length}`);
     } else {
