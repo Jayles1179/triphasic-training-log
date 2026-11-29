@@ -10,13 +10,15 @@
 const recoveryPlans = [
   ["Recovery walk",15,2,"Use a flat route and walk comfortably."],
   ["Short run–walk",15,3,"Walk 5 min, alternate 1 min gentle jogging and 1 min walking three times, then walk 4 min. Choose the walk if your legs feel heavy."],
-  ["Light bike",20,3,"Use low resistance and keep the pace conversational throughout."]
+  ["Light treadmill walk",20,3,"Walk on the treadmill at an easy pace and keep it conversational throughout — a gentle grade (2–4%) is fine."]
 ];
-const easySpin = ["Easy spin",20,3,"Pedal easily for 5 min, spin smoothly for 10 min, then cool down for 5 min."];
-// The one harder session the engine ever offers: six 10-second sprints is
-// 60 seconds of hard effort inside a 20-minute session, always with full
+const easyTreadmillWalk = ["Easy treadmill walk",20,3,"Walk easy for 5 min, hold a smooth conversational pace for 10 min at a gentle grade (4–6%), then walk easy for 5 min to finish."];
+// The one harder session the engine ever offers: six 15-second sprints is
+// 90 seconds of hard effort inside a 20-minute session, always with full
 // recovery, and only in power weeks where the lifting itself is explosive.
-const alacticBikeSprints = ["Alactic bike sprints",20,5,"Pedal easy for 6 min. Do 6 × (10 sec hard sprint + 80 sec easy spin) — every sprint crisp, never a grind. Pedal easy for 5 min to finish."];
+// The efforts run a little longer than the old bike version's 10 seconds
+// because a treadmill belt takes a moment to come up to speed.
+const alacticTreadmillSprints = ["Alactic treadmill sprints",20,5,"Set the grade to 12–15%. Walk easy for 5 min. Do 6 × (15 sec hard sprint + 85 sec easy walk) — straddle the belt while it speeds up, step on for the sprint, then straddle it again to recover; never jump off a moving belt. Every sprint crisp — stop the set if your speed drops off. Walk easy for 5 min to finish."];
 
 // The week's profile: main-lift volume (total sets × reps across squat,
 // bench and deadlift), a load factor (the week's squat and bench top loads
@@ -50,28 +52,28 @@ function recommendedConditioning(weekIndex) {
       return {profile, reason:"Deload week — the lightest lifting of the block, so conditioning stays at recovery pace: short, easy, and finished fresh.",
         plans:[recoveryPlans[0], recoveryPlans[2], recoveryPlans[1]]};
     case "eccentric":
-      return {profile, reason:"Eccentric week — five-second descents leave your legs sore for days, so conditioning stays on the bike or on foot: no running and no intervals.",
+      return {profile, reason:"Eccentric week — five-second descents leave your legs sore for days, so conditioning stays on the treadmill or on foot: no running and no intervals.",
         plans:[
-          ["Steady bike",25,3,"Spin 5 min easy, hold a conversational pace for 15 min, then 5 min easy. Keep the resistance low."],
-          easySpin,
+          ["Steady incline walk",25,3,"Walk 5 min easy to warm up, then 15 min at an 8–12% grade at a conversational pace, then 5 min easy to cool down."],
+          easyTreadmillWalk,
           ["Easy mobility walk",20,2,"Walk 15 min, then spend 5 min on comfortable ankle and hip mobility."]
         ]};
     case "hypertrophy":
       return {profile, reason:`Hypertrophy week — ${profile.volume} main-lift reps, among the highest-volume weeks in the program — so conditioning is easy Zone 2 and low-impact to protect the lifting.`,
         plans:[
-          ["Steady bike",25,3,"Spin 5 min easy, keep a conversational pace for 15 min, then 5 min easy. Low resistance — this is blood flow, not another workout."],
-          easySpin,
+          ["Steady incline walk",25,3,"Walk 5 min easy, keep a conversational pace at an 8–12% grade for 15 min, then 5 min easy. Keep the effort low — this is blood flow, not another workout."],
+          easyTreadmillWalk,
           ["Flat walk",20,2,"Walk 20 min on flat ground at an easy, conversational pace."]
         ]};
     case "power":
       return {profile, reason:"Power week — the lifting is low-volume and explosive, so conditioning matches it: a few short sprints with full recovery, and nothing that leaves you dull for the jumps and fast lifts.",
-        plans:[alacticBikeSprints, easySpin, recoveryPlans[2]]};
+        plans:[alacticTreadmillSprints, easyTreadmillWalk, recoveryPlans[2]]};
     default:
       return {profile, reason:`Strength week — loads sit near the top of the block (about ${Math.round(profile.loadFactor*100)}% of peak) while the rep count stays moderate, so a steady Zone 2 session fits; keep it conversational so Monday's squats stay the priority.`,
         plans:[
           ["Conversational run",25,4,"Walk or jog 5 min, run easily for 15 min, then walk 5 min."],
           ["Aerobic run–walk",25,4,"Walk 5 min, then do 4 × (3 min easy jogging + 1 min walking). Walk 4 min to cool down."],
-          ["Steady bike",30,4,"Spin 5 min easy, 20 min at a conversational pace, then 5 min easy."]
+          ["Steady incline walk",30,4,"Walk 5 min easy, 20 min at a conversational pace at an 8–12% grade, then 5 min easy."]
         ]};
   }
 }
@@ -79,3 +81,16 @@ function recommendedConditioning(weekIndex) {
 // The key a chosen plan is stored under in the day-4 record's swaps,
 // mirroring the substitute log keys swapChoices builds for exercise "run".
 const conditioningPlanKey = plan => "run:" + plan[0].toLowerCase().replace(/[^a-z0-9]+/g,"-");
+
+// Plan keys stored in day-4 records before the v25 treadmill swap. The
+// bike-era plans no longer exist, so a stored choice under an old key
+// resolves to the treadmill plan that replaced it — matched by name
+// within the week's plan set, so the two "Steady bike" durations each
+// land on their own week's incline walk. Internal identifiers only;
+// nothing here is ever displayed.
+const legacyConditioningPlanKeys = {
+  "run:steady-bike": "Steady incline walk",
+  "run:alactic-bike-sprints": "Alactic treadmill sprints",
+  "run:light-bike": "Light treadmill walk",
+  "run:easy-spin": "Easy treadmill walk"
+};

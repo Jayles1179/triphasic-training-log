@@ -9,7 +9,7 @@ function localDateKey(date = new Date()) {
 function choicesFor(dateKey,week,entries) {
   const weekday = new Date(dateKey+"T12:00:00").getDay();
   // Megan's program: her Conditioning tab reads her own treadmill table
-  // (program-megan.js) instead of the shared engine's bike/run plans.
+  // (program-megan.js) instead of the shared engine's plans.
   // The tab's context rules still apply — a harder logged effort in the
   // previous two days forces her recovery set, and lifting days gain the
   // caution — with her recovery plans in place of the engine's.
@@ -63,7 +63,12 @@ function renderConditioning() {
   const {plans,reason} = choicesFor(conditioningDate,week,state.conditioning ?? {});
   const history = Object.entries(state.conditioning ?? {}).filter(([,entry])=>entry.finished)
     .sort((a,b)=>b[0].localeCompare(a[0]));
-  const types = ["Run","Run–walk","Walk","Bike","Other"];
+  // The log's activity types follow the account's equipment: Jason has
+  // no bike (v25 made the treadmill his standing modality), while Megan's
+  // list is exactly what it has always been.
+  const types = typeof programMeta !== "undefined" && programMeta.program === "megan"
+    ? ["Run","Run–walk","Walk","Bike","Other"]
+    : ["Run","Run–walk","Walk","Treadmill","Other"];
   const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
   return `<div class="layout conditioning-layout"><aside class="panel sidebar">
     <h2>Conditioning history</h2>${history.length ? `<ul class="history">${history.map(([date,entry])=>

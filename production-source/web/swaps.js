@@ -211,7 +211,7 @@ const swaps = {
   ],
   "walk-warmup":[
     body("Easy treadmill walk","Gradually increase pace."),
-    body("Easy stationary bike","Start with light resistance."),
+    body("Easy incline treadmill walk","Start on a gentle grade and build pace gradually."),
     body("Easy walk outdoors","Use a comfortable, flat route.")
   ],
   "ankle-rock":[
@@ -225,13 +225,13 @@ const swaps = {
     body("Low alternating step taps","Tap a low step while staying upright.")
   ],
   run:[
-    body("Easy stationary bike","Pedal at a conversational effort."),
+    body("Easy incline treadmill walk","Hold a conversational effort at an 8–12% grade."),
     body("Brisk treadmill walk","Keep a conversational pace on a flat belt."),
     body("Easy outdoor run–walk","Alternate easy jogging and walking for the prescribed duration.")
   ],
   cooldown:[
     body("Slow treadmill walk","Gradually let your breathing settle."),
-    body("Low-resistance spin","Reduce cadence and resistance gradually."),
+    body("Gentle treadmill walk","Slow the belt gradually and let your breathing settle."),
     body("Relaxed outdoor walk","Walk at an easy pace until your breathing settles.")
   ]
 };

@@ -7,10 +7,10 @@
 //      weeks high, the unload week low and recovery-classed;
 //  (b) the unload week returns the recovery plans with a deload reason;
 //  (c) eccentric weeks offer no running or interval plan;
-//  (d) every power-family week leads with the alactic bike sprints:
+//  (d) every power-family week leads with the alactic treadmill sprints:
 //      total hard effort <= 2 min and the session <= 25 min;
 //  (e) Week 11 (index 10, the highest-volume week) leads with a low-impact
-//      Zone 2 bike session;
+//      Zone 2 incline-walk session;
 //  (f) every week's reason names its driver (phase / volume / load);
 //  (g) getSession(week, 3) builds for all 17 weeks with the five stable
 //      exercise ids, the main "run" block carrying the engine's primary
@@ -79,7 +79,7 @@ globalThis.__out = (() => {
   // (d) power-family weeks: alactic primary, hard effort and dose capped.
   for (const week of [4, 5, 6, 7, 15, 16]) {
     const primary = recommendedConditioning(week).plans[0];
-    check(primary[0] === "Alactic bike sprints", "(d) week " + (week+1) + " primary is " + primary[0]);
+    check(primary[0] === "Alactic treadmill sprints", "(d) week " + (week+1) + " primary is " + primary[0]);
     const work = primary[3].match(/(\\d+) × \\((\\d+) sec/);
     check(!!work, "(d) week " + (week+1) + ": could not parse the sprint prescription");
     if (work) check(Number(work[1]) * Number(work[2]) <= 120,
@@ -92,7 +92,7 @@ globalThis.__out = (() => {
   const volumes = weeks.map((_, week) => weekProfile(week).volume);
   check(volumes[10] === Math.max(...volumes), "(e) week 11 is not the highest-volume week");
   const w11 = recommendedConditioning(10).plans[0];
-  check(w11[0] === "Steady bike" && /conversational/i.test(w11[3]) && !/run|jog/i.test(w11[0] + " " + w11[3]),
+  check(w11[0] === "Steady incline walk" && /conversational/i.test(w11[3]) && !/run|jog/i.test(w11[0] + " " + w11[3]),
     "(e) week 11 primary is not a low-impact Zone 2 session: " + w11[0]);
 
   // (f) every reason names its driver, and every plan set is well-formed.
@@ -119,12 +119,23 @@ globalThis.__out = (() => {
     check(session.conditioning && session.conditioning.chosen === conditioningPlanKey(primary),
       "(g) week " + (week+1) + ": session does not carry the engine choice");
   }
-  const stored = getSession(10, 3, {sets:{}, swaps:{run:"run:easy-spin"}});
+  // A plan stored under its current key wins over the primary, and a
+  // plan stored under a pre-v25 bike-era key still resolves — to the
+  // treadmill plan that replaced it.
+  const stored = getSession(10, 3, {sets:{}, swaps:{run:"run:easy-treadmill-walk"}});
   const storedMain = stored.exercises.find(e => e.id === "run");
-  check(storedMain.name === "Easy spin" && storedMain.target === 20,
+  check(storedMain.name === "Easy treadmill walk" && storedMain.target === 20,
     "(g) a stored plan choice did not win over the primary: " + storedMain.name);
+  const legacy = getSession(10, 3, {sets:{}, swaps:{run:"run:easy-spin"}});
+  const legacyMain = legacy.exercises.find(e => e.id === "run");
+  check(legacyMain.name === "Easy treadmill walk" && legacyMain.target === 20,
+    "(g) a legacy bike-era plan key did not resolve to its treadmill replacement: " + legacyMain.name);
+  const legacySteady = getSession(13, 3, {sets:{}, swaps:{run:"run:steady-bike"}});
+  const legacySteadyMain = legacySteady.exercises.find(e => e.id === "run");
+  check(legacySteadyMain.name === "Steady incline walk" && legacySteadyMain.target === 30,
+    "(g) a legacy steady-bike choice did not resolve to the week's 30 min incline walk: " + legacySteadyMain.name + " " + legacySteadyMain.target);
   const bogus = getSession(10, 3, {sets:{}, swaps:{run:"run:no-such-plan"}});
-  check(bogus.exercises.find(e => e.id === "run").name === "Steady bike",
+  check(bogus.exercises.find(e => e.id === "run").name === "Steady incline walk",
     "(g) an unknown stored key should fall back to the primary plan");
 
   // (h) a v18-format day-4 record: fixed template era, sets logged under
@@ -167,4 +178,4 @@ if (failures.length) {
   for (const failure of failures) console.error("FAIL  " + failure);
   process.exit(1);
 }
-console.log("PASS  conditioning engine: 17-week table matches, unload is recovery, eccentric weeks never run, power weeks cap alactic work at 60s hard in a 20 min session, week 11 leads with low-impact Zone 2, day-4 sessions keep the five stable ids with stored choices winning, v18 records still render, and the Conditioning tab keeps its overrides on engine content.");
+console.log("PASS  conditioning engine: 17-week table matches, unload is recovery, eccentric weeks never run, power weeks cap alactic work at 90s hard in a 20 min session, week 11 leads with low-impact Zone 2, day-4 sessions keep the five stable ids with stored choices (current and legacy bike-era keys) winning, v18 records still render, and the Conditioning tab keeps its overrides on engine content.");

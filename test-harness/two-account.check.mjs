@@ -20,7 +20,7 @@
 //      root field is still rejected;
 //  (e) end to end in jsdom on a FRESH database: loading Megan's page and
 //      Jason's page with the real front end stamps each fresh journal
-//      from journal.js itself (megan/v2, triphasic/v22), Megan's page
+//      from journal.js itself (megan/v2, triphasic/v25), Megan's page
 //      renders her program (goblet squat opener, 24-workout hero), and
 //      her localStorage journal is namespaced to her account.
 //
@@ -176,7 +176,7 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       JSON.stringify(await getJournal(origin, megan.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
 
     const jPatch = await patchJournal(origin, jason.cookie, {
-      program: "triphasic", programVersion: "v22",
+      program: "triphasic", programVersion: "v25",
       sessions: { "0-0": { sets: { squat: { 0: { load: "215", value: "3", rpe: "7", done: true } } } } }
     });
     check("(d) Jason's stamped write is accepted", jPatch.status === 200);
@@ -188,7 +188,7 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
 
     const jDoc = await getJournal(origin, jason.cookie);
     check("(c)+(d) Jason's journal: his sets, his stamps, none of Megan's",
-      jDoc.program === "triphasic" && jDoc.programVersion === "v22" &&
+      jDoc.program === "triphasic" && jDoc.programVersion === "v25" &&
       !!jDoc.sessions["0-0"].sets.squat && !JSON.stringify(jDoc).includes("goblet-squat"));
     const mDoc = await getJournal(origin, megan.cookie);
     check("(c)+(d) Megan's journal: her sets, her stamps, none of Jason's",
@@ -265,8 +265,8 @@ async function loadApp(origin, cookie) {
     check("(e) Jason's page still renders his program",
       jHeadings.some(h => h.includes("Back squat")), jHeadings.slice(0, 3).join(" | "));
     const jServer = await getJournal(origin, jason.cookie);
-    check("(e) the real front end stamped Jason's fresh journal triphasic/v22",
-      jServer.program === "triphasic" && jServer.programVersion === "v22");
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v25",
+      jServer.program === "triphasic" && jServer.programVersion === "v25");
     jDom.window.close();
   } finally {
     server.close();
