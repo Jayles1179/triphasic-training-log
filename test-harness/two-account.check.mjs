@@ -41,6 +41,7 @@ const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "ut
 
 const JASON_PIN = "jason-test-pin";
 const MEGAN_PIN = "megan-test-pin";
+const RPE_PIN = "rpe-test-pin";
 const SECRET = "two-account-test-secret";
 const hmac = id => createHmac("sha256", SECRET).update(id).digest("base64url");
 
@@ -64,7 +65,7 @@ async function startServer(port) {
       const statement = database.prepare(sql);
       return { bind: (...values) => ({ first: async () => statement.get(...values) }) };
     } },
-    APP_PIN: JASON_PIN, MEGAN_PIN: MEGAN_PIN, SESSION_SECRET: SECRET
+    APP_PIN: JASON_PIN, MEGAN_PIN: MEGAN_PIN, RPE_PIN: RPE_PIN, SESSION_SECRET: SECRET
   };
   const origin = "http://127.0.0.1:" + port;
   const server = createServer(async (incoming, outgoing) => {
@@ -118,6 +119,10 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
     check("(a) Megan signs in", megan.status === 303);
     check("(a) Megan's cookie is HMAC('megan') and differs from Jason's",
       megan.cookie === "triphasic_session=" + hmac("megan") && megan.cookie !== jason.cookie);
+    const rpe = await signin(origin, RPE_PIN);
+    check("(a) the RPE account signs in with its own PIN", rpe.status === 303);
+    check("(a) the RPE cookie is HMAC('rpe') — same derivation, third account",
+      rpe.cookie === "triphasic_session=" + hmac("rpe") && rpe.cookie !== jason.cookie && rpe.cookie !== megan.cookie);
     check("(a) a tampered cookie is rejected",
       (await fetch(origin + "/api/journal", { headers: { Cookie: "triphasic_session=forged" } })).status === 401);
 
@@ -133,6 +138,15 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       /name="program-id" content="megan"/.test(meganShell) &&
       /<script src="program-megan\.js" defer>/.test(meganShell) &&
       /<title>Megan's Training Log<\/title>/.test(meganShell));
+    const rpeShell = await (await fetch(origin + "/", { headers: { Cookie: rpe.cookie } })).text();
+    check("(b) RPE shell: account + program + script, standard theme (no hook)",
+      /name="journal-account" content="rpe"/.test(rpeShell) &&
+      /name="program-id" content="rpe"/.test(rpeShell) &&
+      /<script src="program-rpe\.js" defer>/.test(rpeShell) &&
+      /<title>RPE Training Log<\/title>/.test(rpeShell) &&
+      !rpeShell.includes("data-program") &&
+      /name="theme-color" content="#101318"/.test(rpeShell) &&
+      /<html lang="en">/.test(rpeShell));
 
     check("(b2) Megan's shell carries the theme hook + her theme-color",
       /<html lang="en" data-program="megan">/.test(meganShell) &&
@@ -174,6 +188,8 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       JSON.stringify(await getJournal(origin, jason.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
     check("(c) Megan's journal starts empty",
       JSON.stringify(await getJournal(origin, megan.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
+    check("(c) the RPE journal starts empty",
+      JSON.stringify(await getJournal(origin, rpe.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
 
     const jPatch = await patchJournal(origin, jason.cookie, {
       program: "triphasic", programVersion: "v25",
@@ -194,6 +210,27 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
     check("(c)+(d) Megan's journal: her sets, her stamps, none of Jason's",
       mDoc.program === "megan" && mDoc.programVersion === "v2" &&
       !!mDoc.sessions["0-0"].sets["goblet-squat"] && !JSON.stringify(mDoc).includes('"squat"'));
+
+    const rPatch = await patchJournal(origin, rpe.cookie, {
+      program: "rpe", programVersion: "v1",
+      sessions: { "0-0": { sets: { "rpe-squat": { 0: { load: "185", value: "5", rpe: "8", done: true } } },
+        readiness: 9, band: "high", anchor: "squat", block: 1, blockWeek: 1 } }
+    });
+    check("(d) the RPE stamped write (readiness/band/anchor/block) is accepted", rPatch.status === 200);
+    const rDoc = await getJournal(origin, rpe.cookie);
+    check("(c)+(d) the RPE journal: its sets and stamps, none of Jason's or Megan's",
+      rDoc.program === "rpe" && rDoc.programVersion === "v1" &&
+      rDoc.sessions["0-0"].readiness === 9 && rDoc.sessions["0-0"].band === "high" &&
+      rDoc.sessions["0-0"].anchor === "squat" && !!rDoc.sessions["0-0"].sets["rpe-squat"] &&
+      !JSON.stringify(rDoc).includes("goblet-squat"));
+    check("(d) a downgrade chain is accepted for the RPE account",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { downgrade: "high>mid>low", band: "low" } } })).status === 200);
+    check("(d) an invalid band value is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { band: "extreme" } } })).status === 400);
+    check("(d) an out-of-range readiness is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { readiness: 11 } } })).status === 400);
+    check("(d) an invalid session field is still rejected for the RPE account",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { bogus: 1 } } })).status === 400);
 
     check("(d) an unknown root field is still rejected",
       (await patchJournal(origin, megan.cookie, { unexpected: true })).status === 400);
@@ -273,7 +310,80 @@ async function loadApp(origin, cookie) {
   }
 }
 
+// ---------- Phase C: the RPE front end — picker first, then the tier --------
+async function loadRpeApp(origin, cookie) {
+  const nodeFetch = globalThis.fetch;
+  const nodeClone = globalThis.structuredClone;
+  const html = await (await nodeFetch(origin + "/", { headers: { Cookie: cookie } })).text();
+  const dom = new JSDOM(html, {
+    url: origin + "/",
+    resources: "usable",
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+    beforeParse(window) {
+      window.structuredClone = value => nodeClone(value);
+      window.CSS = window.CSS || {};
+      window.CSS.escape = window.CSS.escape ||
+        (value => String(value).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c));
+      if (!window.Element.prototype.scrollIntoView) window.Element.prototype.scrollIntoView = () => {};
+      window.fetch = async (input, init = {}) => {
+        const url = new URL(typeof input === "string" ? input : input.url, origin + "/");
+        const headers = new Headers(init.headers || {});
+        if (!headers.has("Origin")) headers.set("Origin", origin);
+        headers.set("Cookie", cookie);
+        return nodeFetch(url, { ...init, headers });
+      };
+    }
+  });
+  const picker = await until(() => dom.window.document.querySelector("[data-rpe-readiness='9']"), 8000);
+  if (!picker) throw new Error("rpe app did not render the readiness picker");
+  return dom;
+}
+{
+  const { server, origin } = await startServer(8801);
+  try {
+    const rpe = await signin(origin, RPE_PIN);
+    const dom = await loadRpeApp(origin, rpe.cookie);
+    const doc = dom.window.document;
+    check("(f) the RPE page opens on the readiness picker (no set cards yet)",
+      !!doc.querySelector("[data-rpe-readiness='9']") && !doc.querySelector(".set-card"));
+    check("(f) the picker names the squat anchor for the first session",
+      doc.querySelector(".rpe-picker")?.textContent.includes("Squat anchor"),
+      doc.querySelector(".rpe-picker")?.textContent.slice(0, 80));
+    check("(f) the RPE hero counts 48 workouts (16 weeks x 3)",
+      doc.querySelector("#hero-count").innerHTML.includes("/ 48"),
+      doc.querySelector("#hero-count").innerHTML);
+    doc.querySelector("[data-rpe-readiness='9']").click();
+    const deployed = await until(() => doc.querySelector(".set-card"), 8000);
+    check("(f) tapping readiness 9 deploys the HIGH tier (set cards render)", deployed);
+    const headings = [...doc.querySelectorAll(".exercise h3")].map(h => h.textContent);
+    check("(f) the HIGH squat day leads with the back squat",
+      headings.some(h => h.includes("Back squat")), headings.slice(0, 3).join(" | "));
+    check("(f) the band banner shows the deployed tier",
+      doc.querySelector(".rpe-band-banner")?.textContent.includes("HIGH band"),
+      doc.querySelector(".rpe-band-banner")?.textContent.slice(0, 60));
+    let serverDoc = await getJournal(origin, rpe.cookie);
+    for (let attempt = 0; attempt < 40 && serverDoc.sessions?.["0-0"]?.band !== "high"; attempt++) {
+      await sleep(200);
+      serverDoc = await getJournal(origin, rpe.cookie);
+    }
+    check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
+    const stamp = serverDoc.sessions?.["0-0"] ?? {};
+    check("(f) the server journal carries the session stamps (rpe/v1)",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v1" &&
+      stamp.readiness === 9 && stamp.band === "high" && stamp.anchor === "squat" &&
+      stamp.block === 1 && stamp.blockWeek === 1,
+      JSON.stringify(stamp));
+    check("(f) the RPE localStorage journal is namespaced to its account",
+      dom.window.localStorage.getItem("triphasic-training-journal-v2:rpe") !== null &&
+      dom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
+    dom.window.close();
+  } finally {
+    server.close();
+  }
+}
+
 const failed = results.filter(r => !r.pass);
 console.log(failed.length ? `\n${failed.length} two-account checks FAILED` :
-  "\nPASS  two accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, and the real front end stamping fresh journals for both accounts.");
+  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, and the RPE front end deploying a tier from the readiness picker with its stamps synced.");
 process.exit(failed.length ? 1 : 0);

@@ -192,3 +192,22 @@ html[data-program="megan"] .workout-clock span{color:#e9d5ff}
 html[data-program="megan"] .workout-clock.rest-expired{background:#fef2f2;border-color:#f87171;color:var(--ink)}
 html[data-program="megan"] .workout-clock.rest-expired span{color:#991b1b}
 html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-color:#f87171}
+
+/* RPE template surfaces (readiness picker, band banner, setup panel).
+   New classes only — rendered solely by the rpe program's pages. */
+.rpe-setup h2{margin:0 0 6px;font-size:1.13rem}
+.rpe-setup-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px}
+.rpe-setup-row>span{font-weight:720;min-width:92px}
+.rpe-setup-buttons{display:flex;flex-wrap:wrap;gap:7px}
+.rpe-setup-buttons .button[aria-pressed="true"]{background:#432c25;border-color:#bd785e}
+.rpe-gear{display:flex;flex-wrap:wrap;gap:7px 16px}
+.rpe-gear label{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.rpe-gear input{min-height:0;width:19px;height:19px;accent-color:var(--orange)}
+.rpe-picker h3{font-size:1.3rem;margin:4px 0 6px}
+.rpe-tier{border-top:1px solid var(--line);padding:12px 0}
+.rpe-tier-head{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-bottom:8px}
+.rpe-tier-head span{color:var(--muted);font-size:.9rem}
+.rpe-scores{display:flex;gap:8px}
+.rpe-score{flex:1;font-size:1.15rem;min-height:52px}
+.rpe-band-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
+.rpe-band-actions .button{min-height:39px;font-size:.88rem}

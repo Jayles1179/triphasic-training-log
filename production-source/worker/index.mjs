@@ -23,7 +23,16 @@ const exercise = value => dictionary(value, setKeys, set);
 const session = value => safeRecord(value, {
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
-  note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric
+  note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric,
+  // RPE-template session stamps (optional; only the rpe program writes
+  // them). The field set stays closed for everyone: unknown fields are
+  // still rejected.
+  readiness:value => metric(value) && Number(value) >= 1 && Number(value) <= 10,
+  band:value => ["high", "mid", "low"].includes(value),
+  anchor:value => ["squat", "press", "hinge", "conditioning"].includes(value),
+  downgrade:value => typeof value === "string" && /^(high|mid|low)(>(high|mid|low))+$/.test(value),
+  block:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 99,
+  blockWeek:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 4
 });
 const conditioning = value => safeRecord(value, {
   plan:text, activity:text, minutes:metric, miles:metric, rpe:metric, note:text, finished:date,
@@ -58,7 +67,8 @@ const maxPatchBytes = 512 * 1024;
 // existing cookie (HMAC of "jason") keeps working unchanged.
 const ACCOUNTS = [
   {id:"jason", pinEnv:"APP_PIN", program:"triphasic"},
-  {id:"megan", pinEnv:"MEGAN_PIN", program:"megan"}
+  {id:"megan", pinEnv:"MEGAN_PIN", program:"megan"},
+  {id:"rpe", pinEnv:"RPE_PIN", program:"rpe"}
 ];
 // Per-program shell text: the served page loads the account's program
 // module and carries its titles. The triphasic values reproduce the
@@ -73,7 +83,12 @@ const PROGRAM_PAGES = {
     description:"Log and progress your 8-week toning and strength program.",
     eyebrow:"8-WEEK TRAINING PLAN", heading:"Tone & Strength",
     blurb:"Foundation, build and peak, then unload — three lifting days plus treadmill work.",
-    themeColor:"#9333ea", attrs:' data-program="megan"'}
+    themeColor:"#9333ea", attrs:' data-program="megan"'},
+  rpe:{script:"program-rpe.js", title:"RPE Training Log",
+    description:"A readiness-based full-body training template: score the day, train the tier it deploys.",
+    eyebrow:"RPE TRAINING TEMPLATE", heading:"Train by Feel",
+    blurb:"Full-body sessions built around one rotating anchor lift. Every day starts with a readiness score — the score deploys the tier, and every working set is capped by RPE.",
+    themeColor:"#101318", attrs:""}
 };
 const SESSION_COOKIE = "triphasic_session";
 const SESSION_MAX_AGE = 15552000; // 180 days

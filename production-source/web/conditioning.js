@@ -31,6 +31,16 @@ function choicesFor(dateKey,week,entries) {
     return {plans,reason:[1,3,5].includes(weekday) ?
       reason+" Lifting day — keep it easy and short if you also lift today." : reason};
   }
+  // RPE template: the Conditioning tab serves the tiered mini-day plans —
+  // the same readiness tiers as the lifting days (Template D) — instead of
+  // the triphasic engine's plans.
+  if (typeof programMeta !== "undefined" && programMeta.program === "rpe") {
+    return {plans:[
+      ["Alactic treadmill sprints + steady walk",30,8,"Warm up 5 easy minutes, sprint 6 × 15 seconds at 12–15% grade with 85 seconds easy between, then walk it out. High-readiness days only."],
+      ["Steady incline walk",28,4,"3–4 mph at 6–10% grade, conversational throughout — the mid-readiness default."],
+      ["Light treadmill walk",20,2,"Flat to 3% grade, fully conversational. Low-readiness days still move."]
+    ],reason:"RPE template — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady incline walk when middling, an easy walk when running low. No treadmill? Take the same tiers outdoors."};
+  }
   const {plans,reason} = recommendedConditioning(week);
   // Deload week: the engine already answers with the recovery plans.
   if (week===unloadWeek) return {plans,reason};

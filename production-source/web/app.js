@@ -7,6 +7,7 @@ let timerTick;
 const restedSets = new Set();
 let workoutTick;
 const healthExportSelections = new Set();
+const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
 
 function notify(message) {
   statusLine.textContent = message;
@@ -293,12 +294,68 @@ function sessionExercises(session) {
   return session.exercises.map(item => item.id === groupIds[0] ?
     drillGroup(session,advice,originals) : groupIds.includes(item.id) ? "" : exerciseHTML(item,advice[item.id],originals.get(item.id))).join("");
 }
+// --- RPE template surfaces (rendered only when the rpe program is active;
+// every other program's markup passes through untouched) -------------------
+function rpeSetupPanelHTML() {
+  const settings = rpeSettings();
+  const gearLabels = {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill"};
+  const expLabels = {novice:"Novice", intermediate:"Intermediate", experienced:"Experienced"};
+  return `<section class="panel rpe-setup" aria-label="Template setup">
+    <h2>Template setup</h2>
+    <p class="muted">Experience and equipment resolve the preset swap chains and scale accessory volume. Pre-ticked for a full basement gym — untick anything you don't have. Barbell, bench and dumbbells are always assumed; bodyweight is the floor.</p>
+    <div class="rpe-setup-row"><span>Experience</span><div class="rpe-setup-buttons">${Object.entries(expLabels).map(([value,label]) =>
+      `<button type="button" class="button" data-rpe-exp="${value}" aria-pressed="${settings.experience===value}">${label}</button>`).join("")}</div></div>
+    <div class="rpe-setup-row"><span>Equipment</span><div class="rpe-gear">${Object.entries(gearLabels).map(([key,label]) =>
+      `<label><input type="checkbox" data-rpe-gear="${key}" ${settings.gear[key] ? "checked" : ""}> ${label}</label>`).join("")}</div></div>
+  </section>`;
+}
+function rpePickerHTML(session) {
+  const anchorLine = session.rpeAnchor==="conditioning" ?
+    "Conditioning mini-day — it never touches the anchor rotation." :
+    `${rpeAnchorTitles[session.rpeAnchor]} anchor · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning (caps one notch lower, one fewer anchor set)" : ""}`;
+  const tiers = [
+    ["HIGH · 8–10","Straight-set barbell day","~57 min",[8,9,10]],
+    ["MID · 4–7","Dumbbell / kettlebell circuits","~42 min",[4,5,6,7]],
+    ["LOW · 1–3","Bodyweight circuit + mobility","~28 min",[1,2,3]]
+  ];
+  if (session.rpeAnchor==="conditioning") {
+    tiers[0][2] = "~30 min"; tiers[1][1] = "Steady incline walk"; tiers[1][2] = "~28 min";
+    tiers[2][1] = "Easy walk"; tiers[2][2] = "~20 min";
+  }
+  return `<div class="rpe-picker">
+    <h3>How ready are you today?</h3>
+    <p class="muted">Sleep, soreness, motivation, life stress — score the day honestly from 1 to 10. The score deploys today's tier. There is no wrong answer: a LOW day still advances the rotation and never counts as a failed day.</p>
+    <p><strong>${anchorLine}</strong></p>
+    ${tiers.map(([label,blurb,minutes,scores]) => `
+    <div class="rpe-tier"><div class="rpe-tier-head"><strong>${label}</strong><span>${blurb} · ${minutes}</span></div>
+    <div class="rpe-scores">${scores.map(score =>
+      `<button type="button" class="button rpe-score" data-rpe-readiness="${score}">${score}</button>`).join("")}</div></div>`).join("")}
+  </div>`;
+}
+function rpeBandBannerHTML(session,saved) {
+  const band = session.rpeBand;
+  const order = {high:3, mid:2, low:1};
+  const logged = Object.values(saved.sets ?? {}).some(sets =>
+    Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load))));
+  const options = ["high","mid","low"].filter(other => other!==band && (!logged || order[other]<order[band]));
+  const anchorText = session.rpeAnchor==="conditioning" ? "Conditioning" : `${rpeAnchorTitles[session.rpeAnchor]} anchor`;
+  return `<div class="notice rpe-band-banner"><strong>Readiness ${saved.readiness} · ${rpeBandLabels[band]} band</strong> · ${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}
+    ${saved.downgrade ? `<br>Started ${saved.downgrade.replaceAll(">", " → ").toUpperCase()} — logged sets are kept.` : ""}
+    ${!saved.finished && options.length ? `<div class="rpe-band-actions"><span>${logged ? "Running on empty? Drop a tier:" : "Wrong tier? Change it before the first working set:"}</span>${options.map(other =>
+      `<button type="button" class="button" data-rpe-band="${other}">${rpeBandLabels[other]}</button>`).join("")}</div>` : ""}
+  </div>`;
+}
 function renderSession() {
   const session = getSession(state.week,state.day,currentRecord());
   const saved = currentRecord();
   session.exercises = activeExercises(session,saved);
   const action = workoutAction(sessionStatus(saved));
-  return `<div class="workout-layout">${weekPlanHTML()}<section class="panel workout-panel">
+  if (rpeProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
+    <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
+    <span class="badge">${session.rpeAnchor==="conditioning" ? "20–30" : "27–57"} min</span></div>
+    ${rpePickerHTML(session)}
+    </section></div>`;
+  return `<div class="workout-layout">${rpeProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
     <p class="intro">${session.focus}${(state.week===unloadWeek || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
@@ -306,6 +363,7 @@ function renderSession() {
     ${workoutClockHTML(saved)}
     <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.</p>
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
+    ${rpeProgram ? rpeBandBannerHTML(session,saved) : ""}
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     <label class="field duration">Actual duration (min)<input id="duration" ${saved.finished ? "readonly" : ""} type="number" min="0" max="300" step="1" inputmode="numeric" value="${escapeHTML(saved.duration)}" placeholder="${durationMinutes(saved)}"></label>
@@ -346,8 +404,10 @@ function workoutLogHTML(key,record,expanded=false) {
   const [week,day] = key.split("-").map(Number);
   const date = new Date(record.finished).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
   const exercises = recordedExercises(week,day,record);
+  const dayTitle = rpeProgram && record.anchor ?
+    (record.anchor==="conditioning" ? "Conditioning mini-day" : `${rpeAnchorTitles[record.anchor]} anchor session`) : days[day].name;
   return `<details class="exercise-history workout-log" ${expanded ? "open" : ""}>
-    <summary>${days[day].name} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}</small></summary>
+    <summary>${dayTitle} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}</small></summary>
     <div class="workout-log-results">
     ${exercises.length ? exercises.map(({exercise,rows})=>`<div><h4>${exercise.name}</h4><ul>
       ${rows.map(([index,row])=>`<li>${resultHTML(exercise,index,row)}</li>`).join("")}</ul></div>`).join("") :
@@ -811,6 +871,45 @@ view.addEventListener("click",event=>{
     selectWorkoutSwap("run",button.dataset.condPlan);
     render();
     view.querySelector(`[data-cond-plan="${button.dataset.condPlan}"]`)?.focus({preventScroll:true});
+  } else if (button.dataset.rpeReadiness!==undefined) {
+    // RPE template: the readiness tap deploys the tier and stamps the
+    // session (score, band, anchor, block position) into the journal.
+    if (currentRecord().finished) return;
+    const score = Number(button.dataset.rpeReadiness);
+    const session = getSession(state.week,state.day,currentRecord());
+    const record = mutateCurrent();
+    record.readiness = score;
+    record.band = score>=8 ? "high" : score>=4 ? "mid" : "low";
+    record.anchor = session.rpeAnchor;
+    record.block = session.rpeBlock;
+    record.blockWeek = session.rpeBlockWeek;
+    persist();
+    render();
+  } else if (button.dataset.rpeBand!==undefined) {
+    // RPE template: free re-pick before the first logged set; after that
+    // the band can only drop, and the drop is journaled as a downgrade.
+    if (currentRecord().finished) return;
+    const next = button.dataset.rpeBand;
+    const record = mutateCurrent();
+    const current = record.band;
+    if (["high","mid","low"].includes(next) && next!==current) {
+      const logged = Object.values(record.sets ?? {}).some(sets =>
+        Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load))));
+      const order = {high:3, mid:2, low:1};
+      if (logged && order[next]>order[current]) {
+        notify("Sets are logged — the band can only drop from here.");
+      } else {
+        if (logged) record.downgrade = record.downgrade ? `${record.downgrade}>${next}` : `${current}>${next}`;
+        record.band = next;
+        persist();
+      }
+    }
+    render();
+  } else if (button.dataset.rpeExp!==undefined) {
+    const settings = rpeSettings();
+    settings.experience = button.dataset.rpeExp;
+    rpeSaveSettings(settings);
+    render();
   } else if (date || month) {
     logDate = date ?? "";
     logMonth = month ?? date.slice(0,7);
@@ -906,7 +1005,13 @@ view.addEventListener("click",event=>{
 });
 view.addEventListener("change",event=>{
   const input = event.target;
-  if (input.id==="send-apple-health") {
+  if (input.dataset?.rpeGear!==undefined) {
+    // RPE template setup: equipment ticks re-resolve the swap chains.
+    const settings = rpeSettings();
+    settings.gear[input.dataset.rpeGear] = input.checked;
+    rpeSaveSettings(settings);
+    render();
+  } else if (input.id==="send-apple-health") {
     const key = keyFor(state.week,state.day);
     if (input.checked) healthExportSelections.add(key);
     else healthExportSelections.delete(key);
