@@ -31,6 +31,9 @@ const session = value => safeRecord(value, {
   band:value => ["high", "mid", "low"].includes(value),
   anchor:value => ["squat", "press", "hinge", "conditioning"].includes(value),
   downgrade:value => typeof value === "string" && /^(high|mid|low)(>(high|mid|low))+$/.test(value),
+  // Conditioning modality (v2): only rpe conditioning records carry it —
+  // the modality the Day 4 mini-day was trained on.
+  modality:value => ["treadmill", "bike", "rower"].includes(value),
   block:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 99,
   blockWeek:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 4
 });

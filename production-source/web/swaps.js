@@ -233,6 +233,154 @@ const swaps = {
     body("Slow treadmill walk","Gradually let your breathing settle."),
     body("Gentle treadmill walk","Slow the belt gradually and let your breathing settle."),
     body("Relaxed outdoor walk","Walk at an easy pace until your breathing settles.")
+  ],
+  // RPE template (v2): in-session Alternatives for every lifting exercise
+  // the template can deploy. The equipment profile still sets the DEFAULT
+  // exercise; this fold is the in-the-moment override. Every list carries
+  // its bodyweight fallback even when the profile has the fancier gear —
+  // no dumbbells at hand must never strand the trainee. Each variation
+  // logs under its own key ("rpe-squat:goblet-squat") and keeps its own
+  // load history and %-engine calibration, like every other program.
+  // Options are untagged (style-neutral): the template's tiers, not week
+  // styles, drive its ordering, so the authored order always shows.
+  "rpe-squat":[
+    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its full weight. First time: set 1 is a feeler at about RPE 5.",{weighted:true,perSide:false,repOffset:3}),
+    alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false,repOffset:3}),
+    alternative("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.",{weighted:false,perSide:false,repOffset:5})
+  ],
+  "rpe-bench":[
+    alternative("Dumbbell bench press","Use a flat bench and a comfortable grip; log load per hand. First time: set 1 is a feeler at about RPE 5.",{weighted:true,perHand:true,perSide:false,repOffset:1}),
+    alternative("Decline push-up","Feet on a bench or step, hands on the floor. Scale the height until the reps match the effort target.",{weighted:false,perSide:false,repOffset:3}),
+    alternative("Push-up","Raise or lower your hands until the reps match the effort target.",{weighted:false,perSide:false,repOffset:5})
+  ],
+  "rpe-bb-press":[
+    alternative("Dumbbell overhead press","Press both dumbbells together; log load per hand.",{weighted:true,perHand:true,perSide:false}),
+    alternative("Pike push-up","Hips high, press the floor away until your arms straighten.",{weighted:false,perSide:false,repOffset:2})
+  ],
+  "rpe-deadlift":[
+    alternative("Dumbbell deadlift","Keep the dumbbells close and reset at the bottom of each rep; log load per hand. A heavy kettlebell held with both hands works too.",{weighted:true,perHand:true,perSide:false,repOffset:4}),
+    alternative("Cable pull-through","Hinge and drive the handle through with your glutes.",{weighted:true,perSide:false,repOffset:6}),
+    alternative("Glute bridge","Drive through your whole foot and squeeze at the top.",{weighted:false,perSide:false,repOffset:6})
+  ],
+  "rpe-db-rdl":[
+    alternative("Dumbbell deadlift","Keep the dumbbells close and reset at the bottom of each rep; log load per hand.",{weighted:true,perHand:true,perSide:false}),
+    alternative("Cable pull-through","Hinge and drive the handle through with your glutes.",{weighted:true,perSide:false,repOffset:2}),
+    alternative("Glute bridge","Drive through your whole foot and squeeze at the top.",{weighted:false,perSide:false,repOffset:2})
+  ],
+  "rpe-db-row":[
+    alternative("Chest-supported dumbbell row","Lie face down on an incline bench; log load per hand.",{weighted:true,perHand:true,perSide:false}),
+    alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false,repOffset:2}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false})
+  ],
+  "rpe-cs-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true}),
+    alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false,repOffset:2}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false})
+  ],
+  "rpe-farmer":[
+    alternative("Suitcase carry","Carry one dumbbell at your side, tall posture, full grip; log the distance per side and switch hands each trip.",{weighted:true,perSide:true}),
+    alternative("Dead bug","Low back stays glued down; exhale as the limbs extend. Log reps per side.",{weighted:false,perSide:true,target:8,unit:"reps"})
+  ],
+  "rpe-pulldown":[
+    alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false}),
+    alternative("Dumbbell pullover","One dumbbell, arms nearly straight, lower behind your head and pull back over your chest.",{weighted:true,perSide:false}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,repOffset:-2})
+  ],
+  "rpe-db-pullover":[
+    alternative("Cable lat pulldown","Full stretch at the top, bar to the upper chest.",{weighted:true,perSide:false}),
+    alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,repOffset:-2})
+  ],
+  "rpe-pallof":[
+    alternative("Band Pallof press","Anchor the band at chest height; brace hard, ribs down, no rotation.",{weighted:true,perSide:true}),
+    alternative("Dead bug","Low back stays glued down; exhale as the limbs extend.",{weighted:false,perSide:true})
+  ],
+  "rpe-band-pallof":[
+    alternative("Pallof press","Cable at chest height; brace hard, ribs down, no rotation.",{weighted:true,perSide:true}),
+    alternative("Dead bug","Low back stays glued down; exhale as the limbs extend.",{weighted:false,perSide:true})
+  ],
+  "rpe-band-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true,repOffset:-2}),
+    alternative("Chest-supported dumbbell row","Lie face down on an incline bench; log load per hand.",{weighted:true,perHand:true,perSide:false,repOffset:-2}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,repOffset:-2})
+  ],
+  "rpe-split-squat":[
+    alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Hold a dumbbell in each hand; log load per hand.",{weighted:true,perHand:true,perSide:false}),
+    alternative("Bodyweight split squat","Both feet planted, hands free for balance. Log reps per side.",{weighted:false,perSide:true})
+  ],
+  "rpe-goblet-squat":[
+    alternative("Back squat","The barbell version — straight sets, full rest. Log total weight including the bar.",{weighted:true,perSide:false,repOffset:-3}),
+    alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false}),
+    alternative("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.",{weighted:false,perSide:false,repOffset:2})
+  ],
+  "rpe-db-bench":[
+    alternative("Barbell bench press","The barbell version — log total weight including the bar.",{weighted:true,perSide:false,repOffset:-3}),
+    alternative("Decline push-up","Feet on a bench or step, hands on the floor.",{weighted:false,perSide:false,repOffset:2}),
+    alternative("Push-up","Raise or lower your hands until the reps match the effort target.",{weighted:false,perSide:false,repOffset:4})
+  ],
+  "rpe-cable-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true,repOffset:-2}),
+    alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,repOffset:-2})
+  ],
+  "rpe-db-press":[
+    alternative("Barbell overhead press","The barbell version — log total weight including the bar.",{weighted:true,perSide:false,repOffset:-2}),
+    alternative("Pike push-up","Hips high, press the floor away until your arms straighten.",{weighted:false,perSide:false})
+  ],
+  "rpe-db-deadlift":[
+    alternative("Barbell deadlift","The barbell version — reset each rep on the floor. Log total weight including the bar.",{weighted:true,perSide:false,repOffset:-4}),
+    alternative("Cable pull-through","Hinge and drive the handle through with your glutes.",{weighted:true,perSide:false,repOffset:2}),
+    alternative("Glute bridge","Drive through your whole foot and squeeze at the top.",{weighted:false,perSide:false,repOffset:2})
+  ],
+  "rpe-glute-bridge":[
+    alternative("Dumbbell deadlift","Keep the dumbbells close and reset at the bottom of each rep; log load per hand.",{weighted:true,perHand:true,perSide:false,target:8}),
+    alternative("Cable pull-through","Hinge and drive the handle through with your glutes.",{weighted:true,perSide:false,target:10}),
+    alternative("Single-leg glute bridge","One foot planted; keep your pelvis level. Log reps per side.",{weighted:false,perSide:true})
+  ],
+  "rpe-dead-bug":[
+    alternative("Pallof press","Cable at chest height; brace hard, ribs down, no rotation.",{weighted:true,perSide:true,target:10}),
+    alternative("Band Pallof press","Anchor the band at chest height; brace hard, ribs down, no rotation.",{weighted:true,perSide:true,target:10}),
+    alternative("Bird dog","On all fours, reach one arm and the opposite leg long; keep the pelvis still. Log reps per side.",{weighted:false,perSide:true})
+  ],
+  "rpe-inverted-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true,target:8}),
+    alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false,target:10}),
+    alternative("Prone Y raise","Face down on the floor or a bench, thumbs up, lift the arms into a Y and squeeze the shoulder blades.",{weighted:false,perSide:false,target:10})
+  ],
+  "rpe-db-box-squat":[
+    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.",{weighted:false,perSide:false,repOffset:2})
+  ],
+  "rpe-push-up":[
+    alternative("Dumbbell bench press","Use a flat bench and a comfortable grip; log load per hand.",{weighted:true,perHand:true,perSide:false,target:8,cap:6}),
+    alternative("Decline push-up","Feet on a bench or step, hands on the floor.",{weighted:false,perSide:false,target:10})
+  ],
+  "rpe-bw-box-squat":[
+    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its full weight.",{weighted:true,perSide:false,target:8,cap:6}),
+    alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false,target:8,cap:6}),
+    alternative("Bodyweight squat","No box — sit between your heels as deep as your ankles allow, chest tall.",{weighted:false,perSide:false,target:10})
+  ],
+  "rpe-incline-push-up":[
+    alternative("Dumbbell bench press","Use a flat bench and a comfortable grip; log load per hand.",{weighted:true,perHand:true,perSide:false,target:8,cap:6}),
+    alternative("Push-up","On the floor; raise your hands on a step to scale the effort back up.",{weighted:false,perSide:false})
+  ],
+  "rpe-pull-through":[
+    alternative("Band pull-through","Anchor the band low behind you and hinge against it.",{weighted:true,perSide:false}),
+    alternative("Dumbbell deadlift","Keep the dumbbells close and reset at the bottom of each rep; log load per hand.",{weighted:true,perHand:true,perSide:false,repOffset:-2}),
+    alternative("Glute bridge","Drive through your whole foot and squeeze at the top.",{weighted:false,perSide:false})
+  ],
+  "rpe-band-pull-through":[
+    alternative("Cable pull-through","Hinge and drive the handle through with your glutes.",{weighted:true,perSide:false}),
+    alternative("Dumbbell deadlift","Keep the dumbbells close and reset at the bottom of each rep; log load per hand.",{weighted:true,perHand:true,perSide:false,repOffset:-2}),
+    alternative("Glute bridge","Drive through your whole foot and squeeze at the top.",{weighted:false,perSide:false})
+  ],
+  "rpe-band-push-up":[
+    alternative("Dumbbell bench press","Use a flat bench and a comfortable grip; log load per hand.",{weighted:true,perHand:true,perSide:false,target:8,cap:6}),
+    alternative("Push-up","No band — raise or lower your hands until the reps match the effort target.",{weighted:false,perSide:false,target:12})
+  ],
+  "rpe-band-pull-apart":[
+    alternative("Cable face pull","Rope to the forehead, elbows high, knuckles back.",{weighted:true,perSide:false}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,target:8})
   ]
 };
 swaps["squat-primer"] = swaps.squat;

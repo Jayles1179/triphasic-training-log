@@ -8,6 +8,10 @@ const restedSets = new Set();
 let workoutTick;
 const healthExportSelections = new Set();
 const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
+// RPE template: whether the one-time Shortcut setup steps are expanded in
+// the setup panel (view state only — opened automatically the first time
+// the Apple Health checkbox is ticked, re-openable from the same panel).
+let rpeHealthSetupOpen = false;
 
 function notify(message) {
   statusLine.textContent = message;
@@ -298,7 +302,7 @@ function sessionExercises(session) {
 // every other program's markup passes through untouched) -------------------
 function rpeSetupPanelHTML() {
   const settings = rpeSettings();
-  const gearLabels = {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill"};
+  const gearLabels = {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill", bands:"Resistance bands"};
   const expLabels = {novice:"Novice", intermediate:"Intermediate", experienced:"Experienced"};
   return `<section class="panel rpe-setup" aria-label="Template setup">
     <h2>Template setup</h2>
@@ -307,7 +311,39 @@ function rpeSetupPanelHTML() {
       `<button type="button" class="button" data-rpe-exp="${value}" aria-pressed="${settings.experience===value}">${label}</button>`).join("")}</div></div>
     <div class="rpe-setup-row"><span>Equipment</span><div class="rpe-gear">${Object.entries(gearLabels).map(([key,label]) =>
       `<label><input type="checkbox" data-rpe-gear="${key}" ${settings.gear[key] ? "checked" : ""}> ${label}</label>`).join("")}</div></div>
+    <div class="rpe-setup-row"><span>Apple Health</span><div class="rpe-gear">
+      <label><input type="checkbox" data-rpe-health ${settings.appleHealth ? "checked" : ""}> Upload finished workouts to Apple Health</label>
+      <button type="button" class="button" data-rpe-health-setup aria-expanded="${rpeHealthSetupOpen}">Shortcut setup</button></div></div>
+    ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}
   </section>`;
+}
+// The one-time Shortcut recipe, mirrored word-for-word in intent from the
+// template's companion guide (Apple-Health-Shortcut-Setup.md): the app
+// hands each finished workout to a Shortcut named exactly "Log RPE
+// Workout" as four lines of text (type, minutes, date, label), and the
+// Shortcut — never the app — does the actual Health write.
+function rpeHealthSetupHTML() {
+  return `<div class="rpe-health-setup">
+    <h3>Set up the “Log RPE Workout” Shortcut — one time, about 2 minutes</h3>
+    <p class="muted">This app can't write to Apple Health by itself, so it hands each finished workout to a Shortcut, and the Shortcut does the logging. Build it once; after that, sending a workout is one tap on the “Send to Apple Health” button that appears when you finish a workout.</p>
+    <ol>
+      <li>Open the <strong>Shortcuts</strong> app and tap <strong>+</strong> at the top right.</li>
+      <li>Tap the name at the top, tap <strong>Rename</strong>, and type exactly <strong>Log RPE Workout</strong> — the name has to match letter for letter, or the app can't find it.</li>
+      <li>Tap <strong>Add Action</strong>, search for <strong>Split Text</strong>, and add it: Split <strong>Shortcut Input</strong> at <strong>New Lines</strong>.</li>
+      <li>Add <strong>Get Item from List</strong>: <strong>First Item</strong> from Split Text. (That's the workout type.)</li>
+      <li>Add <strong>Get Item from List</strong> a second time: <strong>Item at Index 2</strong> from Split Text. (That's the minutes.)</li>
+      <li>Add <strong>Get Numbers from Input</strong> and set its input to the item from the previous step (tap the field → Select Variable → the second Get Item result).</li>
+      <li>Add an <strong>If</strong> block: the First Item <strong>contains Strength</strong>. Inside it, add <strong>Log Workout</strong> — Workout Type <strong>Traditional Strength Training</strong>, Duration set to the <strong>Numbers</strong> variable. Leave Calories and Distance blank.</li>
+      <li>Add three more If blocks the same way, changing only the word and the type: <strong>Walking</strong> → Walking, <strong>Cycling</strong> → Cycling, <strong>Rowing</strong> → Rowing — each Log Workout with Duration set to the Numbers variable. (Walking is the treadmill, Cycling the stationary bike, Rowing the rowing machine.)</li>
+      <li>Optional: add <strong>Show Notification</strong> at the very end with the text “Saved to Apple Health”. Then tap <strong>Done</strong>.</li>
+    </ol>
+    <p class="muted">The first time you send a workout, iOS asks whether the Shortcut may access your Health data — tap Allow (choose “always allow” if offered). That happens once.</p>
+  </div>`;
+}
+function rpeModalityToggleHTML(session) {
+  const options = [["treadmill","Treadmill"],["bike","Bike"],["rower","Rower"]];
+  return `<div class="rpe-modality"><span>Modality</span><div class="rpe-setup-buttons">${options.map(([value,label]) =>
+    `<button type="button" class="button" data-rpe-modality="${value}" aria-pressed="${session.rpeModality===value}">${label}</button>`).join("")}</div></div>`;
 }
 function rpePickerHTML(session) {
   const anchorLine = session.rpeAnchor==="conditioning" ?
@@ -315,12 +351,18 @@ function rpePickerHTML(session) {
     `${rpeAnchorTitles[session.rpeAnchor]} anchor · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning (caps one notch lower, one fewer anchor set)" : ""}`;
   const tiers = [
     ["HIGH · 8–10","Straight-set barbell day","~57 min",[8,9,10]],
-    ["MID · 4–7","Dumbbell / kettlebell circuits","~42 min",[4,5,6,7]],
+    ["MID · 4–7","Straight sets + accessory circuit","~42 min",[4,5,6,7]],
     ["LOW · 1–3","Bodyweight circuit + mobility","~28 min",[1,2,3]]
   ];
   if (session.rpeAnchor==="conditioning") {
-    tiers[0][2] = "~30 min"; tiers[1][1] = "Steady incline walk"; tiers[1][2] = "~28 min";
-    tiers[2][1] = "Easy walk"; tiers[2][2] = "~20 min";
+    const blurbs = {
+      treadmill: ["Alactic sprints + steady walk", "Steady incline walk", "Easy walk"],
+      bike: ["Alactic sprints + steady ride", "Steady bike", "Easy spin"],
+      rower: ["Alactic sprints + steady row", "Steady row", "Easy row"]
+    }[session.rpeModality] ?? ["Alactic sprints + steady walk", "Steady incline walk", "Easy walk"];
+    tiers[0][1] = blurbs[0]; tiers[0][2] = "~30 min";
+    tiers[1][1] = blurbs[1]; tiers[1][2] = "~28 min";
+    tiers[2][1] = blurbs[2]; tiers[2][2] = "~20 min";
   }
   return `<div class="rpe-picker">
     <h3>How ready are you today?</h3>
@@ -353,6 +395,7 @@ function renderSession() {
   if (rpeProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge">${session.rpeAnchor==="conditioning" ? "20–30" : "27–57"} min</span></div>
+    ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${rpePickerHTML(session)}
     </section></div>`;
   return `<div class="workout-layout">${rpeProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
@@ -364,12 +407,16 @@ function renderSession() {
     <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.</p>
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${rpeProgram ? rpeBandBannerHTML(session,saved) : ""}
+    ${rpeProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     <label class="field duration">Actual duration (min)<input id="duration" ${saved.finished ? "readonly" : ""} type="number" min="0" max="300" step="1" inputmode="numeric" value="${escapeHTML(saved.duration)}" placeholder="${durationMinutes(saved)}"></label>
     ${!saved.finished && !session.optional && (typeof healthExportEnabled === "undefined" || healthExportEnabled) ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
       ${healthExportSelections.has(keyFor(state.week,state.day)) ? "checked" : ""}>
       <span><strong>Send to Apple Health on finish</strong><small>Requires the Log Triphasic Workout iPhone Shortcut. Skip if your Watch recorded this session.</small></span></label>` : ""}
+    ${rpeProgram && saved.finished && rpeSettings().appleHealth ? `<div class="rpe-health-send">
+      <button type="button" class="button" data-rpe-health-send>Send to Apple Health</button>
+      <p class="muted">Hands this workout to your “Log RPE Workout” Shortcut — the Shortcut writes it to Apple Health.</p></div>` : ""}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
     </section></div>`;
 }
@@ -405,7 +452,7 @@ function workoutLogHTML(key,record,expanded=false) {
   const date = new Date(record.finished).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
   const exercises = recordedExercises(week,day,record);
   const dayTitle = rpeProgram && record.anchor ?
-    (record.anchor==="conditioning" ? "Conditioning mini-day" : `${rpeAnchorTitles[record.anchor]} anchor session`) : days[day].name;
+    (record.anchor==="conditioning" ? `Conditioning mini-day${record.modality ? " · "+({treadmill:"Treadmill",bike:"Bike",rower:"Rower"})[record.modality] : ""}` : `${rpeAnchorTitles[record.anchor]} anchor session`) : days[day].name;
   return `<details class="exercise-history workout-log" ${expanded ? "open" : ""}>
     <summary>${dayTitle} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}</small></summary>
     <div class="workout-log-results">
@@ -881,6 +928,7 @@ view.addEventListener("click",event=>{
     record.readiness = score;
     record.band = score>=8 ? "high" : score>=4 ? "mid" : "low";
     record.anchor = session.rpeAnchor;
+    if (session.rpeAnchor === "conditioning") record.modality = session.rpeModality;
     record.block = session.rpeBlock;
     record.blockWeek = session.rpeBlockWeek;
     persist();
@@ -910,6 +958,30 @@ view.addEventListener("click",event=>{
     settings.experience = button.dataset.rpeExp;
     rpeSaveSettings(settings);
     render();
+  } else if (button.dataset.rpeModality!==undefined) {
+    // RPE template: the conditioning toggle re-renders the correlated
+    // workout for the deployed tier, remembers the choice on the device,
+    // and re-stamps the session while it is still unfinished — the
+    // modality journaled is the modality trained.
+    const settings = rpeSettings();
+    settings.conditioningModality = button.dataset.rpeModality;
+    rpeSaveSettings(settings);
+    if (state.day===3 && !currentRecord().finished && currentRecord().band) {
+      const record = mutateCurrent();
+      record.modality = button.dataset.rpeModality;
+      persist();
+    }
+    render();
+  } else if (button.dataset.rpeHealthSetup!==undefined) {
+    rpeHealthSetupOpen = !rpeHealthSetupOpen;
+    render();
+  } else if (button.dataset.rpeHealthSend!==undefined) {
+    // RPE template: hand the finished workout to the trainee's
+    // "Log RPE Workout" Shortcut, which does the Apple Health write.
+    const session = getSession(state.week,state.day,currentRecord());
+    const url = typeof rpeHealthURL === "function" ? rpeHealthURL(session,currentRecord()) : null;
+    if (url) window.location.href = url;
+    else notify("Apple Health needs a duration — enter the actual duration above, then send again.");
   } else if (date || month) {
     logDate = date ?? "";
     logMonth = month ?? date.slice(0,7);
@@ -1005,7 +1077,15 @@ view.addEventListener("click",event=>{
 });
 view.addEventListener("change",event=>{
   const input = event.target;
-  if (input.dataset?.rpeGear!==undefined) {
+  if (input.dataset?.rpeHealth!==undefined) {
+    // RPE template setup: the Apple Health opt-in. Turning it on opens
+    // the one-time Shortcut setup steps right here in the panel.
+    const settings = rpeSettings();
+    settings.appleHealth = input.checked;
+    if (input.checked) rpeHealthSetupOpen = true;
+    rpeSaveSettings(settings);
+    render();
+  } else if (input.dataset?.rpeGear!==undefined) {
     // RPE template setup: equipment ticks re-resolve the swap chains.
     const settings = rpeSettings();
     settings.gear[input.dataset.rpeGear] = input.checked;

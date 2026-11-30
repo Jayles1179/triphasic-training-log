@@ -25,9 +25,11 @@ const context = vm.createContext({
   state: { sessions: {} }
 });
 const source = readFileSync(SOURCE_DIR + "web/program-rpe.js", "utf8");
-vm.runInContext(source + `
+const swapsSource = readFileSync(SOURCE_DIR + "web/swaps.js", "utf8");
+vm.runInContext(source + "\n" + swapsSource + `
 ;globalThis.__api = { programMeta, weeks, phases, phaseGroups, days, getSession, journalExercises,
-  startingLoads, rpeNextSetSuggestion, rpeRecommendLift, rpeSettings, rpeSaveSettings };`, context);
+  startingLoads, rpeNextSetSuggestion, rpeRecommendLift, rpeSettings, rpeSaveSettings,
+  rpeHealthPayload, rpeHealthURL, swapChoices, swaps };`, context);
 const api = context.__api;
 const { getSession, journalExercises } = api;
 const finishedAt = "2026-11-30T15:00:00.000Z";
@@ -41,7 +43,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v1", api.programMeta.program === "rpe" && api.programMeta.version === "v1");
+check("program stamps rpe/v2", api.programMeta.program === "rpe" && api.programMeta.version === "v2");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -72,14 +74,17 @@ check("a stamped anchor on the record wins over derivation",
 // --- The 9 tabled sessions ----------------------------------------------------
 rotation();
 const squatHigh = getSession(0, 0, { sets: {}, band: "high" });
-check("squat HIGH: barbell day, anchor 4x5 cap 8",
+check("squat HIGH: barbell day, anchor 5x5 cap 8, finisher trimmed to 1 set (v2 rebalance)",
   ids(squatHigh).join() === "rpe-squat,rpe-bench,rpe-db-rdl,rpe-db-row,rpe-farmer" &&
-  squatHigh.exercises[0].sets === 4 && squatHigh.exercises[0].target === 5 && squatHigh.exercises[0].cap === 8,
+  squatHigh.exercises[0].sets === 5 && squatHigh.exercises[0].target === 5 && squatHigh.exercises[0].cap === 8 &&
+  squatHigh.exercises[4].sets === 1,
   ids(squatHigh).join(", "));
-check("squat HIGH budgets ~57 min", squatHigh.duration === 57);
+check("squat HIGH budgets ~57 min (<= 60 cap)", squatHigh.duration === 57);
 const squatMid = getSession(0, 0, { sets: {}, band: "mid" });
-check("squat MID: two circuits, cap 7",
+check("squat MID: 4 straight main-lift sets + one accessory circuit x2 rounds, cap 7",
   ids(squatMid).join() === "rpe-goblet-squat,rpe-db-bench,rpe-db-rdl,rpe-db-row,rpe-dead-bug" &&
+  squatMid.exercises[0].sets === 4 && squatMid.exercises[0].group === undefined &&
+  squatMid.exercises.slice(1).every(exercise => exercise.sets === 2 && exercise.group === "A") &&
   squatMid.exercises.every(exercise => exercise.cap === null || exercise.cap === 7) && squatMid.duration === 42,
   ids(squatMid).join(", "));
 const squatLow = getSession(0, 0, { sets: {}, band: "low" });
@@ -91,20 +96,25 @@ const pressHigh = getSession(0, 1, { sets: {}, band: "high" });
 check("press HIGH: bench anchor, pulldown + pallof with cables",
   ids(pressHigh).join() === "rpe-bench,rpe-squat,rpe-pulldown,rpe-db-rdl,rpe-pallof", ids(pressHigh).join(", "));
 const pressMid = getSession(0, 1, { sets: {}, band: "mid" });
-check("press MID: cable row in circuit A with cables",
-  ids(pressMid).join() === "rpe-db-bench,rpe-goblet-squat,rpe-cable-row,rpe-db-press,rpe-farmer", ids(pressMid).join(", "));
+check("press MID: DB bench main lift, cable row in the accessory circuit with cables",
+  ids(pressMid).join() === "rpe-db-bench,rpe-goblet-squat,rpe-cable-row,rpe-db-press,rpe-farmer" &&
+  pressMid.exercises[0].sets === 4 && pressMid.duration === 41, ids(pressMid).join(", "));
 const pressLow = getSession(0, 1, { sets: {}, band: "low" });
 check("press LOW: push-up / box squat / inverted row + mobility",
   ids(pressLow).join() === "rpe-push-up,rpe-bw-box-squat,rpe-inverted-row,rpe-mobility", ids(pressLow).join(", "));
 rotation("0-0", "0-1");
 const hingeHigh = getSession(0, 2, { sets: {}, band: "high" });
-check("hinge HIGH: deadlift 4x4 anchor, press second, farmer x3",
+check("hinge HIGH: deadlift 5x4 anchor, press second, farmer x2",
   ids(hingeHigh).join() === "rpe-deadlift,rpe-bb-press,rpe-split-squat,rpe-cs-row,rpe-farmer" &&
-  hingeHigh.exercises[0].target === 4 && hingeHigh.exercises[4].sets === 3, ids(hingeHigh).join(", "));
+  hingeHigh.exercises[0].sets === 5 && hingeHigh.exercises[0].target === 4 && hingeHigh.exercises[4].sets === 2 &&
+  hingeHigh.duration === 57, ids(hingeHigh).join(", "));
+check("press HIGH budgets ~56 min (<= 60 cap)",
+  getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).duration === 56);
 const hingeMid = getSession(0, 2, { sets: {}, band: "mid" });
-check("hinge MID: KB deadlift (profile), pulldown, pallof",
+check("hinge MID: KB deadlift main lift (profile), pulldown + pallof in the circuit",
   ids(hingeMid).join() === "rpe-db-deadlift,rpe-db-press,rpe-pulldown,rpe-glute-bridge,rpe-pallof" &&
-  hingeMid.exercises[0].name === "Kettlebell deadlift", ids(hingeMid).join(", "));
+  hingeMid.exercises[0].name === "Kettlebell deadlift" && hingeMid.exercises[0].sets === 4 &&
+  hingeMid.duration === 42, ids(hingeMid).join(", "));
 const hingeLow = getSession(0, 2, { sets: {}, band: "low" });
 check("hinge LOW: pull-through with cables",
   ids(hingeLow).join() === "rpe-pull-through,rpe-incline-push-up,rpe-dead-bug,rpe-mobility", ids(hingeLow).join(", "));
@@ -114,7 +124,7 @@ api.rpeSaveSettings({ experience: "intermediate", gear: { cables: false, dipBars
 rotation("0-0");
 check("no cables: press HIGH falls to pullover + dead bug",
   ids(getSession(0, 1, { sets: {}, band: "high" })).join() === "rpe-bench,rpe-squat,rpe-db-pullover,rpe-db-rdl,rpe-dead-bug");
-check("no cables: press MID circuit A falls to the one-arm row",
+check("no cables: press MID accessory circuit falls to the one-arm row",
   ids(getSession(0, 1, { sets: {}, band: "mid" }))[2] === "rpe-db-row");
 rotation("0-0", "0-1");
 check("no cables: hinge LOW falls to the light DB deadlift",
@@ -127,22 +137,27 @@ api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars:
 api.rpeSaveSettings({ experience: "novice", gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true } });
 rotation();
 const noviceHigh = getSession(0, 0, { sets: {}, band: "high" });
-check("novice: accessories drop to 2 sets, anchor untouched",
-  noviceHigh.exercises[0].sets === 4 && noviceHigh.exercises[2].sets === 2 && noviceHigh.exercises[4].sets === 2);
-check("novice: MID week 3 keeps circuit A at 3 rounds",
-  getSession(2, 0, { sets: {}, band: "mid" }).exercises[0].sets === 3);
+check("novice: accessories drop to 2 sets, anchor untouched at 5",
+  noviceHigh.exercises[0].sets === 5 && noviceHigh.exercises[2].sets === 2 && noviceHigh.exercises[4].sets === 1);
+check("novice: MID week 3 main stays 4 straight sets, circuit stays 2 rounds",
+  getSession(2, 0, { sets: {}, band: "mid" }).exercises[0].sets === 4 &&
+  getSession(2, 0, { sets: {}, band: "mid" }).exercises[1].sets === 2);
 api.rpeSaveSettings({ experience: "experienced", gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true } });
 const expHigh = getSession(0, 0, { sets: {}, band: "high" });
-check("experienced: HIGH finisher gains a set", expHigh.exercises[4].sets === 3);
+check("experienced: HIGH finisher gains a set (1 -> 2)", expHigh.exercises[4].sets === 2);
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true } });
-check("intermediate: MID block week 3 boosts circuit A to 4 rounds",
-  getSession(2, 0, { sets: {}, band: "mid" }).exercises[0].sets === 4);
+check("intermediate: MID block week 3 adds a 3rd circuit round, main lift unchanged",
+  getSession(2, 0, { sets: {}, band: "mid" }).exercises[0].sets === 4 &&
+  getSession(2, 0, { sets: {}, band: "mid" }).exercises[1].sets === 3);
 
 // --- Deload-leaning week 4 ------------------------------------------------------
 rotation();
 const deloadHigh = getSession(3, 0, { sets: {}, band: "high" });
-check("deload week: anchor loses a set and caps drop to 7",
-  deloadHigh.exercises[0].sets === 3 && deloadHigh.exercises[0].cap === 7 && deloadHigh.rpeDeload === true);
+check("deload week: HIGH anchor drops 5 -> 4 sets and caps drop to 7",
+  deloadHigh.exercises[0].sets === 4 && deloadHigh.exercises[0].cap === 7 && deloadHigh.rpeDeload === true);
+check("deload week: MID main lift drops 4 -> 3 sets, cap 6",
+  getSession(3, 0, { sets: {}, band: "mid" }).exercises[0].sets === 3 &&
+  getSession(3, 0, { sets: {}, band: "mid" }).exercises[0].cap === 6);
 check("deload week: LOW cap drops to 5",
   getSession(3, 0, { sets: {}, band: "low" }).exercises[0].cap === 5);
 
@@ -161,6 +176,102 @@ rotation();
 const mixedRecord = { sets: { "rpe-goblet-squat": { 0: { load: 40, value: 8, rpe: 7 } } }, band: "high", anchor: "squat" };
 check("journalExercises resurrects sets logged under another tier",
   journalExercises(0, 0, mixedRecord).some(exercise => exercise.id === "rpe-goblet-squat"));
+
+// --- v2: settings defaults — v1-saved profiles keep working -----------------------
+const fullGear = { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true, bands: false };
+api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true } });
+check("v2: a v1-saved profile (no bands/modality/health keys) resolves bands off, treadmill, health off",
+  api.rpeSettings().gear.bands === false && api.rpeSettings().conditioningModality === "treadmill" && api.rpeSettings().appleHealth === false);
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: "elliptical", appleHealth: true });
+check("v2: an unknown modality falls back to treadmill; the health opt-in persists",
+  api.rpeSettings().conditioningModality === "treadmill" && api.rpeSettings().appleHealth === true);
+
+// --- v2: resistance bands in the swap chains ---------------------------------------
+const bandsGear = { cables: false, dipBars: false, stabilityBall: false, medicineBall: false, kettlebells: true, treadmill: true, bands: true };
+api.rpeSaveSettings({ experience: "intermediate", gear: bandsGear });
+rotation();
+check("bands, no cables: press HIGH pull slot is the band row",
+  ids(getSession(0, 1, { sets: {}, band: "high", anchor: "press" }))[2] === "rpe-band-row",
+  ids(getSession(0, 1, { sets: {}, band: "high", anchor: "press" })).join(", "));
+check("bands, no cables: press HIGH finisher is the band Pallof press",
+  ids(getSession(0, 1, { sets: {}, band: "high", anchor: "press" })).at(-1) === "rpe-band-pallof");
+check("bands, no cables: hinge LOW opens with the band pull-through",
+  ids(getSession(0, 2, { sets: {}, band: "low", anchor: "hinge" }))[0] === "rpe-band-pull-through");
+check("bands, no cables: hinge MID circuit pull is the band row, core the band Pallof",
+  ids(getSession(0, 2, { sets: {}, band: "mid", anchor: "hinge" }))[2] === "rpe-band-row" &&
+  ids(getSession(0, 2, { sets: {}, band: "mid", anchor: "hinge" })).at(-1) === "rpe-band-pallof",
+  ids(getSession(0, 2, { sets: {}, band: "mid", anchor: "hinge" })).join(", "));
+check("bands, no cables: press MID circuit pull is the band row",
+  ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" }))[2] === "rpe-band-row",
+  ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" })).join(", "));
+check("bands keep session math: press HIGH still 5 exercises, hinge LOW still 4",
+  getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).exercises.length === 5 &&
+  getSession(0, 2, { sets: {}, band: "low", anchor: "hinge" }).exercises.length === 4);
+api.rpeSaveSettings({ experience: "experienced", gear: bandsGear });
+check("bands + experienced: press MID accessory circuit gains the band pull-apart",
+  ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" })).includes("rpe-band-pull-apart"),
+  ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" })).join(", "));
+check("bands + experienced: press LOW push-up becomes the band-resisted push-up",
+  ids(getSession(0, 1, { sets: {}, band: "low", anchor: "press" }))[0] === "rpe-band-push-up");
+api.rpeSaveSettings({ experience: "intermediate", gear: { ...bandsGear, bands: false } });
+const anyBandExercise = ["squat", "press", "hinge"].some(anchor =>
+  ["high", "mid", "low"].some(band =>
+    ids(getSession(0, 0, { sets: {}, band, anchor })).some(id => id.includes("band"))));
+check("bands unticked: no band exercise appears in any session", !anyBandExercise);
+api.rpeSaveSettings({ experience: "experienced", gear: { ...bandsGear, bands: false } });
+check("bands unticked (experienced): no pull-apart, plain push-up returns",
+  !ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" })).some(id => id.includes("band")) &&
+  ids(getSession(0, 1, { sets: {}, band: "low", anchor: "press" }))[0] === "rpe-push-up");
+
+// --- v2: conditioning modalities — correlated versions of the same tiers ------------
+for (const [modality, sprintId, steadyId, sprintName, lowName] of [
+  ["treadmill", "rpe-cond-sprints", "rpe-cond-walk", "Alactic treadmill sprints", "Light treadmill walk"],
+  ["bike", "rpe-cond-bike-sprints", "rpe-cond-bike", "Alactic bike sprints", "Easy spin"],
+  ["rower", "rpe-cond-row-sprints", "rpe-cond-row", "Alactic rowing sprints", "Easy row"]
+]) {
+  api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: modality });
+  rotation();
+  const high = getSession(0, 3, { sets: {}, band: "high" });
+  const mid = getSession(0, 3, { sets: {}, band: "mid" });
+  const low = getSession(0, 3, { sets: {}, band: "low" });
+  check(`${modality}: HIGH correlates — sprints + steady, 30 min, 6 x 15 s on 85 s, grade translated`,
+    ids(high).join() === `${sprintId},${steadyId}` && high.duration === 30 && high.rpeModality === modality &&
+    high.exercises[0].name === sprintName && /6 × 15/.test(high.exercises[0].detail) &&
+    /85 seconds/.test(high.exercises[0].detail) && /12–15% grade/.test(high.exercises[0].detail),
+    ids(high).join(", "));
+  check(`${modality}: MID/LOW correlate — 28/20 min on the steady id`,
+    ids(mid).join() === steadyId && mid.duration === 28 &&
+    ids(low).join() === steadyId && low.duration === 20 && low.exercises[0].name === lowName);
+}
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: "treadmill" });
+const bikeLogRecord = { sets: { "rpe-cond-bike": { 0: { value: 28 } } }, band: "mid", anchor: "conditioning", modality: "bike" };
+check("journalExercises resurrects bike sets after the toggle returns to treadmill",
+  journalExercises(0, 3, bikeLogRecord).some(exercise => exercise.id === "rpe-cond-bike"));
+
+// --- v2: Apple Health payload — the four-line plain-text contract ---------------------
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: "treadmill", appleHealth: false });
+rotation();
+const liftSession = getSession(0, 0, { sets: {}, band: "high", anchor: "squat" });
+const liftRecord = { finished: finishedAt, duration: "57", band: "high", anchor: "squat", sets: {} };
+check("health payload: lifting is Strength, four lines in contract order",
+  api.rpeHealthPayload(liftSession, liftRecord) === "Strength\n57\n2026-11-30\nSquat — HIGH",
+  JSON.stringify(api.rpeHealthPayload(liftSession, liftRecord)));
+for (const [modality, type, label] of [["treadmill", "Walking", "Treadmill"], ["bike", "Cycling", "Bike"], ["rower", "Rowing", "Rower"]]) {
+  api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: modality });
+  const session = getSession(0, 3, { sets: {}, band: "mid" });
+  const record = { finished: finishedAt, duration: 28, band: "mid", anchor: "conditioning", modality, sets: {} };
+  check(`health payload: ${modality} conditioning is ${type}`,
+    api.rpeHealthPayload(session, record) === `${type}\n28\n2026-11-30\n${label} — MID`,
+    JSON.stringify(api.rpeHealthPayload(session, record)));
+}
+check("health payload: an unfinished session sends nothing",
+  api.rpeHealthPayload(liftSession, { sets: {} }) === null && api.rpeHealthURL(liftSession, { sets: {} }) === null);
+check("health URL calls the Shortcut by its exact name, payload as text input",
+  api.rpeHealthURL(liftSession, liftRecord) ===
+    "shortcuts://run-shortcut?name=Log%20RPE%20Workout&input=text&text=" +
+    encodeURIComponent("Strength\n57\n2026-11-30\nSquat — HIGH"),
+  api.rpeHealthURL(liftSession, liftRecord));
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
 
 // --- The percentage table (the design's worked bench example) ----------------------
 const bench = { id: "rpe-bench", weighted: true, perHand: false, cap: 8, target: 5 };
@@ -203,7 +314,79 @@ check("a MID day's over-cap final set seeds -5% next session (40 -> 37.5 per han
 check("no history, no seed (startingLoads text carries the first day)",
   api.rpeRecommendLift({}, 0, 0, squatExercise) === null && typeof api.startingLoads["rpe-squat"] === "string");
 
+// --- v2 addendum: Alternatives — every lifting exercise, bodyweight always there ----
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
+rotation();
+const deployable = new Map();
+for (const profile of [fullGear, bandsGear, { cables: false, dipBars: false, stabilityBall: false, medicineBall: false, kettlebells: false, treadmill: false, bands: false }]) {
+  api.rpeSaveSettings({ experience: "intermediate", gear: profile });
+  for (const anchor of ["squat", "press", "hinge"]) for (const band of ["high", "mid", "low"]) {
+    for (const exercise of getSession(0, 0, { sets: {}, band, anchor }).exercises) {
+      if (exercise.id !== "rpe-mobility") deployable.set(exercise.id, exercise);
+    }
+  }
+}
+api.rpeSaveSettings({ experience: "experienced", gear: bandsGear });
+for (const exercise of getSession(0, 1, { sets: {}, band: "mid", anchor: "press" }).exercises) deployable.set(exercise.id, exercise);
+for (const exercise of getSession(0, 1, { sets: {}, band: "low", anchor: "press" }).exercises) {
+  if (exercise.id !== "rpe-mobility") deployable.set(exercise.id, exercise);
+}
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
+const altProblems = [];
+for (const [id, exercise] of deployable) {
+  const choices = api.swapChoices(exercise);
+  if (choices.length < 2 || choices.length > 3) altProblems.push(`${id}: ${choices.length} alternatives`);
+  if (!choices.some(choice => choice.weighted === false)) altProblems.push(`${id}: no bodyweight option`);
+  if (!choices.every(choice => choice.logKey.startsWith(id + ":") && choice.sets === exercise.sets && Number.isFinite(choice.target)))
+    altProblems.push(`${id}: a choice lost the slot's sets/target or key`);
+  if (Number.isFinite(exercise.cap) && !choices.every(choice => choice.cap === exercise.cap))
+    altProblems.push(`${id}: a choice lost the slot's RPE cap`);
+}
+check("alternatives: every deployable lifting exercise offers 2-3, bodyweight always among them",
+  altProblems.length === 0, altProblems.join("; "));
+check("alternatives: the mobility flow and conditioning work get no fold",
+  (api.swaps["rpe-mobility"] ?? []).length === 0 &&
+  Object.keys(api.swaps).filter(id => id.startsWith("rpe-cond")).length === 0);
+
+// A mid-session swap keeps two clean history lines: the barbell seed reads
+// only the barbell rows, the goblet variation seeds from its own rows.
+const swapDay = { finished: finishedAt, band: "high", anchor: "squat",
+  sets: {
+    "rpe-squat": [{ load: 185, reps: 5, rpe: 8, done: true }],
+    "rpe-squat:goblet-squat": [{ load: 80, reps: 8, rpe: 7, done: true }]
+  },
+  swaps: { "rpe-squat": "rpe-squat:goblet-squat" } };
+const swapSessions = { "0-0": swapDay };
+context.state = { sessions: swapSessions };
+check("swap history: the barbell squat seed ignores the goblet rows (holds 185)",
+  api.rpeRecommendLift(swapSessions, 0, 1, squatExercise)?.weight === 185,
+  JSON.stringify(api.rpeRecommendLift(swapSessions, 0, 1, squatExercise)));
+rotation();
+const squatSlot = getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0];
+const gobletChoice = api.swapChoices(squatSlot).find(choice => choice.name === "Goblet squat");
+context.state = { sessions: swapSessions };
+check("swap history: the goblet variation seeds from its own rows (80 @ RPE 7 under cap -> 85)",
+  gobletChoice?.logKey === "rpe-squat:goblet-squat" && gobletChoice.cap === 8 && gobletChoice.target === 8 &&
+  api.rpeRecommendLift(swapSessions, 0, 1, gobletChoice)?.weight === 85,
+  JSON.stringify(api.rpeRecommendLift(swapSessions, 0, 1, gobletChoice)));
+const swapDayAtCap = { finished: finishedAt, band: "high", anchor: "squat",
+  sets: {
+    "rpe-squat": [{ load: 185, reps: 5, rpe: 8, done: true }],
+    "rpe-squat:goblet-squat": [{ load: 80, reps: 8, rpe: 8, done: true }]
+  },
+  swaps: { "rpe-squat": "rpe-squat:goblet-squat" } };
+check("swap history: a variation never earns the anchor step rule (at-cap day holds 80, no +5 step)",
+  api.rpeRecommendLift({ "0-0": swapDayAtCap, "0-1": swapDayAtCap }, 0, 2, gobletChoice)?.weight === 80,
+  JSON.stringify(api.rpeRecommendLift({ "0-0": swapDayAtCap, "0-1": swapDayAtCap }, 0, 2, gobletChoice)));
+
+// MID main lift calibration: a fresh trainee's MID main carries the
+// calibration-set note, exactly like a HIGH main.
+rotation();
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
+check("MID main lift carries the calibration-set note while the window is open",
+  getSession(0, 0, { sets: {}, band: "mid", anchor: "squat" }).exercises[0].detail.includes("Calibration set"));
+
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} rpe-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, and next-session seeding.");
+console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, and Alternatives with per-variation history.");

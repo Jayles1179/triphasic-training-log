@@ -211,3 +211,11 @@ html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-colo
 .rpe-score{flex:1;font-size:1.15rem;min-height:52px}
 .rpe-band-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
 .rpe-band-actions .button{min-height:39px;font-size:.88rem}
+/* RPE v2: conditioning modality toggle, Apple Health setup steps + send. */
+.rpe-modality{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-top:1px solid var(--line);padding:12px 0 2px;margin-bottom:6px}
+.rpe-modality>span{font-weight:720;min-width:92px}
+.rpe-health-setup{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+.rpe-health-setup h3{margin:0 0 6px;font-size:1.02rem}
+.rpe-health-setup ol{margin:6px 0;padding-left:22px}
+.rpe-health-setup li{margin:6px 0}
+.rpe-health-send{margin-top:14px}

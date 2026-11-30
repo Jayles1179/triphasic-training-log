@@ -225,6 +225,13 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       !JSON.stringify(rDoc).includes("goblet-squat"));
     check("(d) a downgrade chain is accepted for the RPE account",
       (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { downgrade: "high>mid>low", band: "low" } } })).status === 200);
+    check("(d) a conditioning modality stamp is accepted for the RPE account",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-3": { sets: {}, readiness: 5, band: "mid", anchor: "conditioning", modality: "bike" } } })).status === 200);
+    check("(d) an invalid modality value is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-3": { modality: "elliptical" } } })).status === 400);
+    const rCond = await getJournal(origin, rpe.cookie);
+    check("(d) the modality stamp round-trips on the RPE journal",
+      rCond.sessions?.["0-3"]?.modality === "bike" && rCond.sessions?.["0-3"]?.anchor === "conditioning");
     check("(d) an invalid band value is rejected",
       (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { band: "extreme" } } })).status === 400);
     check("(d) an out-of-range readiness is rejected",
@@ -369,14 +376,107 @@ async function loadRpeApp(origin, cookie) {
     }
     check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
     const stamp = serverDoc.sessions?.["0-0"] ?? {};
-    check("(f) the server journal carries the session stamps (rpe/v1)",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v1" &&
+    check("(f) the server journal carries the session stamps (rpe/v2)",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v2" &&
       stamp.readiness === 9 && stamp.band === "high" && stamp.anchor === "squat" &&
       stamp.block === 1 && stamp.blockWeek === 1,
       JSON.stringify(stamp));
     check("(f) the RPE localStorage journal is namespaced to its account",
       dom.window.localStorage.getItem("triphasic-training-journal-v2:rpe") !== null &&
       dom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
+
+    // ---------- Phase C2: the v2 surfaces — setup panel, Alternatives swap,
+    // Apple Health hand-off, conditioning modality toggle ----------
+    const typeIn = (input, value) => {
+      input.value = value;
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    };
+    const clickEl = element =>
+      element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    const rpeState = () =>
+      JSON.parse(dom.window.localStorage.getItem("triphasic-training-journal-v2:rpe") || "{}").state;
+
+    check("(g) the setup panel offers the Resistance bands tick",
+      !!doc.querySelector("[data-rpe-gear='bands']"));
+    const healthBox = doc.querySelector("[data-rpe-health]");
+    check("(g) the setup panel carries the Apple Health checkbox with its exact label",
+      !!healthBox && healthBox.closest("label").textContent.includes("Upload finished workouts to Apple Health"));
+    healthBox.checked = true;
+    healthBox.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    const setupShown = await until(() => doc.querySelector(".rpe-health-setup"), 4000);
+    check("(g) ticking Apple Health on opens the one-time Shortcut setup (named exactly Log RPE Workout)",
+      !!setupShown && doc.querySelector(".rpe-health-setup").textContent.includes("Log RPE Workout"));
+
+    const rowFor = (key, set) => doc.querySelector(`[data-row-log-key="${key}"][data-row-set="${set}"]`);
+    const fillSet = (key, set, load, value, rpe) => {
+      const row = rowFor(key, set);
+      typeIn(row.querySelector("input[data-field='load']"), String(load));
+      typeIn(row.querySelector("input[data-field='value']"), String(value));
+      typeIn(row.querySelector("input[data-field='rpe']"), String(rpe));
+      clickEl(row.querySelector("[data-next-set]"));
+    };
+    check("(g) the back squat row carries a collapsed Alternatives fold",
+      !!doc.querySelector("[data-swap-fold='rpe-squat']") &&
+      !doc.querySelector("[data-inline-swap='rpe-squat:goblet-squat']"));
+    fillSet("rpe-squat", 0, 185, 5, 8);
+    const set1In = await until(() =>
+      Object.values(rpeState()?.sessions?.["0-0"]?.sets?.["rpe-squat"] ?? {}).some(Boolean), 4000);
+    check("(g) set 1 logs under the barbell squat before any swap", set1In);
+    clickEl(doc.querySelector("[data-swap-fold='rpe-squat']"));
+    const optionsShown = await until(() => doc.querySelector("[data-inline-swap='rpe-squat:goblet-squat']"), 4000);
+    check("(g) opening the fold lists the goblet squat and the bodyweight fallback",
+      !!optionsShown && !!doc.querySelector("[data-inline-swap='rpe-squat:bodyweight-box-squat']"));
+    clickEl(doc.querySelector("[data-inline-swap='rpe-squat:goblet-squat']"));
+    const swapped = await until(() => rowFor("rpe-squat:goblet-squat", 1), 4000);
+    check("(g) picking the alternative swaps the remaining sets in place", !!swapped);
+    fillSet("rpe-squat:goblet-squat", 1, 80, 8, 7);
+    const set2In = await until(() =>
+      Object.values(rpeState()?.sessions?.["0-0"]?.sets?.["rpe-squat:goblet-squat"] ?? {}).some(Boolean), 4000);
+    check("(g) the swapped set journals under the variation's own key", set2In);
+
+    typeIn(doc.querySelector("#duration"), "57");
+    clickEl(doc.querySelector("#finish"));
+    let finalDoc = await getJournal(origin, rpe.cookie);
+    for (let attempt = 0; attempt < 40 && !finalDoc.sessions?.["0-0"]?.finished; attempt++) {
+      await sleep(200);
+      finalDoc = await getJournal(origin, rpe.cookie);
+    }
+    const finalRecord = finalDoc.sessions?.["0-0"] ?? {};
+    check("(g) the finished session keeps both history lines and the swap stamp",
+      !!finalRecord.finished &&
+      Object.values(finalRecord.sets?.["rpe-squat"] ?? {}).some(Boolean) &&
+      Object.values(finalRecord.sets?.["rpe-squat:goblet-squat"] ?? {}).some(Boolean) &&
+      finalRecord.swaps?.["rpe-squat"] === "rpe-squat:goblet-squat",
+      JSON.stringify(finalRecord.swaps ?? {}));
+    const sendShown = await until(() => doc.querySelector("[data-rpe-health-send]"), 4000);
+    check("(g) the finished session shows the Send to Apple Health button (opt-in on)", !!sendShown);
+
+    clickEl(doc.querySelector("[data-day='3']"));
+    const toggleShown = await until(() => doc.querySelector("[data-rpe-modality='bike']"), 4000);
+    check("(g) the conditioning view carries the Treadmill / Bike / Rower toggle", !!toggleShown);
+    clickEl(doc.querySelector("[data-rpe-modality='bike']"));
+    const pickerAgain = await until(() => doc.querySelector("[data-rpe-readiness='9']"), 4000);
+    if (pickerAgain) clickEl(doc.querySelector("[data-rpe-readiness='9']"));
+    const bikeShown = await until(() =>
+      doc.querySelector("[data-row-log-key='rpe-cond-bike-sprints']") ||
+      doc.body.textContent.includes("Bike sprints"), 4000);
+    check("(g) switching to Bike deploys the correlated bike workout", !!bikeShown);
+    let condDoc = await getJournal(origin, rpe.cookie);
+    for (let attempt = 0; attempt < 40 && condDoc.sessions?.["0-3"]?.modality !== "bike"; attempt++) {
+      await sleep(200);
+      condDoc = await getJournal(origin, rpe.cookie);
+    }
+    check("(g) the chosen modality is what gets journaled for the conditioning session",
+      condDoc.sessions?.["0-3"]?.modality === "bike" && condDoc.sessions?.["0-3"]?.band === "high",
+      JSON.stringify(condDoc.sessions?.["0-3"] ?? {}));
+
+    clickEl(doc.querySelector("[data-day='0']"));
+    await until(() => doc.querySelector("[data-rpe-health]"), 4000);
+    const healthBoxOff = doc.querySelector("[data-rpe-health]");
+    healthBoxOff.checked = false;
+    healthBoxOff.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    const sendGone = await until(() => !doc.querySelector("[data-rpe-health-send]"), 4000);
+    check("(g) with the opt-in off, no Send button appears", sendGone);
     dom.window.close();
   } finally {
     server.close();
@@ -385,5 +485,5 @@ async function loadRpeApp(origin, cookie) {
 
 const failed = results.filter(r => !r.pass);
 console.log(failed.length ? `\n${failed.length} two-account checks FAILED` :
-  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, and the RPE front end deploying a tier from the readiness picker with its stamps synced.");
+  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, the RPE front end deploying a tier from the readiness picker with its stamps synced, and the v2 surfaces (bands + health setup ticks, a mid-session Alternatives swap journaling both history lines, the health hand-off button gated on the opt-in, and the Bike modality toggle journaling its stamp).");
 process.exit(failed.length ? 1 : 0);

@@ -1,4 +1,9 @@
-// RPE template program (v1) — "Full-Body Tiers" (Architecture Build-Out B).
+// RPE template program (v2) — "Full-Body Tiers" (Architecture Build-Out B).
+// v2 adds resistance bands to the equipment profile and swap chains, bike
+// and rower versions of the conditioning mini-day behind a modality toggle,
+// and an Apple Health hand-off (a settings opt-in plus a "Send to Apple
+// Health" button that passes the finished workout to the trainee's
+// "Log RPE Workout" Shortcut — a web app cannot write to HealthKit itself).
 //
 // A reusable template, not a fixed plan: every session is full-body, built
 // around one anchor lift that rotates squat -> press -> hinge per COMPLETED
@@ -16,17 +21,22 @@
 // anchor completions at or under cap step the load up. Equipment profile and
 // experience level are template settings, kept on the device (localStorage),
 // that resolve the preset swap chains and scale accessory volume.
-const programMeta = { program: "rpe", version: "v1" };
+const programMeta = { program: "rpe", version: "v2" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
 // ---- Template settings (device-local) -------------------------------------
 
+const rpeConditioningModalities = ["treadmill", "bike", "rower"];
 const rpeDefaultSettings = () => ({
   experience: "intermediate",
   // Pre-ticked for a full basement gym (the worked example in the design
   // doc); the setup panel unticks whatever the trainee does not have.
-  gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true }
+  // Bands default off: they joined the profile in v2, so profiles saved by
+  // v1 (which have no bands key) resolve to unticked, never silently on.
+  gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true, bands: false },
+  conditioningModality: "treadmill",
+  appleHealth: false
 });
 function rpeSettingsKey() {
   let account = "rpe";
@@ -42,7 +52,9 @@ function rpeSettings() {
     const parsed = JSON.parse(raw);
     return {
       experience: ["novice", "intermediate", "experienced"].includes(parsed?.experience) ? parsed.experience : fallback.experience,
-      gear: { ...fallback.gear, ...(parsed?.gear ?? {}) }
+      gear: { ...fallback.gear, ...(parsed?.gear ?? {}) },
+      conditioningModality: rpeConditioningModalities.includes(parsed?.conditioningModality) ? parsed.conditioningModality : fallback.conditioningModality,
+      appleHealth: parsed?.appleHealth === true
     };
   } catch { return fallback; }
 }
@@ -108,6 +120,11 @@ const startingLoads = {
   "rpe-cable-row": "Start about 80 lb on the stack",
   "rpe-pull-through": "Start about 40 lb on the stack",
   "rpe-pallof": "Start about 20 lb on the stack",
+  "rpe-band-pallof": "Start with a band you can hold steady for 10 reps a side",
+  "rpe-band-pull-through": "Start with a band you can hinge against for 10 clean reps",
+  "rpe-band-row": "Start with a band you can row for 10 reps without shrugging",
+  "rpe-band-pull-apart": "Start with a band you can open 12 times with straight arms",
+  "rpe-band-push-up": "Use a band you can press for 8 clean reps across your back",
   "rpe-db-pullover": "Start about 35 lb (one dumbbell)",
   "rpe-farmer": "Start about 50 lb per hand"
 };
@@ -141,10 +158,17 @@ function rpeAnchorFor(week, day, sessions) {
   }
   return rpeAnchorOrder[completed % 3];
 }
-function rpeExposuresBefore(week, day, sessions, exerciseId) {
+function rpeExposuresBefore(week, day, sessions, exerciseId, exactKey = null) {
   let count = 0;
   for (const [key, record] of Object.entries(sessions ?? {})) {
     if (!record?.finished || !rpeSlotBefore(key, week, day)) continue;
+    // With an exactKey (an Alternatives variation), count only sessions
+    // where that variation itself was logged; without one, count the
+    // slot's sessions (the primary plus any of its variations).
+    if (exactKey) {
+      if ((record.sets?.[exactKey] ?? []).some(Boolean)) count += 1;
+      continue;
+    }
     if (Object.keys(record.sets ?? {}).some(logKey => logKey === exerciseId || logKey.startsWith(exerciseId + ":"))) count += 1;
   }
   return count;
@@ -181,72 +205,96 @@ function rpeScale(exercise, role, band, experience) {
 
 function rpeHighSession(anchor, ctx) {
   const { cap, deload, settings } = ctx;
-  const anchorSets = deload ? 3 : 4;
+  // v2: the anchor works 5 sets (4 on the deload week). The extra set is
+  // paid for by the finisher (one set lighter on every anchor day) and a
+  // shorter anchor rest (2 min), keeping HIGH days inside the 60-minute
+  // budget — the main lift and the second barbell lift never lose sets.
+  const anchorSets = deload ? 4 : 5;
   const pair = "Superset — alternate the two lifts, one set each. Rest 90 sec after each pair.";
   if (anchor === "squat") return [
-    { ex: lift("rpe-squat", "Back squat", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 2–3 min between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-squat", "Back squat", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 2 min between sets.", false, cap), role: "main" },
     { ex: lift("rpe-bench", "Barbell bench press", 3, 6, "reps", "Second lift, still barbell. Rest 2 min between sets.", false, cap), role: "main" },
     { ex: lift("rpe-db-rdl", "Dumbbell Romanian deadlift", 3, 8, "reps", pair, false, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: lift("rpe-db-row", "One-arm dumbbell row", 3, 8, "reps", pair, true, cap, { group: "A" }), role: "accessory" },
-    { ex: lift("rpe-farmer", "Farmer carry", 2, 50, "ft", "Finisher — heavy carries, tall posture, full grip. Rest 60 sec between trips.", false, cap, { perHand: true }), role: "finisher" }
+    { ex: lift("rpe-farmer", "Farmer carry", 1, 50, "ft", "Finisher — one heavy trip, tall posture, full grip.", false, cap, { perHand: true }), role: "finisher" }
   ];
   if (anchor === "press") return [
-    { ex: lift("rpe-bench", "Barbell bench press", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 2–3 min between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-bench", "Barbell bench press", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 2 min between sets.", false, cap), role: "main" },
     { ex: lift("rpe-squat", "Back squat", 3, 6, "reps", "Second lift, still barbell. Rest 2 min between sets.", false, cap), role: "main" },
     { ex: rpePick(settings, [
         { needs: "cables", make: () => lift("rpe-pulldown", "Cable lat pulldown", 3, 10, "reps", pair, false, cap, { group: "A" }) },
+        { needs: "bands", make: () => lift("rpe-band-row", "Band row", 3, 10, "reps", `${pair} Anchor the band at chest height and row to the ribs.`, false, cap, { group: "A" }) },
         { make: () => lift("rpe-db-pullover", "Dumbbell pullover", 3, 10, "reps", pair, false, cap, { group: "A" }) }
       ]), role: "accessory" },
     { ex: lift("rpe-db-rdl", "Dumbbell Romanian deadlift", 3, 8, "reps", pair, false, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: rpePick(settings, [
-        { needs: "cables", make: () => lift("rpe-pallof", "Pallof press", 2, 10, "reps", "Finisher — brace hard, ribs down, no rotation. Rest 60 sec between sides.", true, cap) },
-        { make: () => item("rpe-dead-bug", "Dead bug", 2, 10, "reps", "Finisher — low back stays glued down; exhale as the limbs extend. Rest 60 sec between sets.", true) }
+        { needs: "cables", make: () => lift("rpe-pallof", "Pallof press", 1, 10, "reps", "Finisher — one hard set, brace hard, ribs down, no rotation.", true, cap) },
+        { needs: "bands", make: () => lift("rpe-band-pallof", "Band Pallof press", 1, 10, "reps", "Finisher — anchor the band at chest height; one hard set, brace hard, ribs down, no rotation.", true, cap) },
+        { make: () => item("rpe-dead-bug", "Dead bug", 1, 10, "reps", "Finisher — one set, low back stays glued down; exhale as the limbs extend.", true) }
       ]), role: "finisher" }
   ];
   return [
-    { ex: lift("rpe-deadlift", "Deadlift", anchorSets, 4, "reps", "The anchor — 4–5 reps per set, straight sets, full rest. Rest 2–3 min between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-deadlift", "Deadlift", anchorSets, 4, "reps", "The anchor — 4–5 reps per set, straight sets, full rest. Rest 2 min between sets.", false, cap), role: "main" },
     { ex: lift("rpe-bb-press", "Barbell overhead press", 3, 6, "reps", "Second lift, still barbell. Rest 2 min between sets.", false, cap), role: "main" },
     { ex: lift("rpe-split-squat", "Dumbbell split squat", 3, 8, "reps", pair, true, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: lift("rpe-cs-row", "Chest-supported dumbbell row", 3, 8, "reps", `${pair} Aim for 8–10 reps.`, false, cap, { perHand: true, group: "A" }), role: "accessory" },
-    { ex: lift("rpe-farmer", "Farmer carry", 3, 50, "ft", "Finisher — heavy carries, tall posture, full grip. Rest 60 sec between trips.", false, cap, { perHand: true }), role: "finisher" }
+    { ex: lift("rpe-farmer", "Farmer carry", 2, 50, "ft", "Finisher — heavy carries, tall posture, full grip. Rest 60 sec between trips.", false, cap, { perHand: true }), role: "finisher" }
   ];
 }
 
+// v2 MID structure: the day's anchor movement leads as STRAIGHT SETS
+// (4 sets, 3 on the deload week) at MID loads under the RPE 7 cap — the
+// % adjustment engine and calibration steer it exactly like a HIGH main
+// lift — followed by ONE accessory circuit (2 rounds; the block-week-3
+// density lever adds a 3rd round instead of touching the main lift).
 function rpeMidSession(anchor, ctx) {
-  const { cap, settings, densityBoost } = ctx;
-  const roundsA = densityBoost ? 4 : 3;
-  const aText = names => `Circuit A — ${names}, one set each in rotation. Rest 90 sec between rounds — about 30 sec to the next station.`;
-  const bText = names => `Circuit B — ${names}, one set each in rotation. Rest 60 sec between rounds.`;
+  const { cap, deload, settings, densityBoost } = ctx;
+  const mainSets = deload ? 3 : 4;
+  const rounds = densityBoost ? 3 : 2;
+  const mainText = "Main lift — straight sets, the day's anchor movement at MID loads. Rest 90 sec between sets.";
+  const circuitText = names => `Accessory circuit — ${names}, one set each in rotation. Rest 60 sec between rounds — about 20 sec to the next station.`;
+  // The press circuit gains a band pull-apart station when the profile
+  // has bands and the trainee is experienced — posture work that fits
+  // the press day without touching the circuit's sets or timing.
+  const pressNames = settings.gear.bands && settings.experience === "experienced"
+    ? "goblet squat → row → dumbbell overhead press → farmer carry → band pull-apart"
+    : "goblet squat → row → dumbbell overhead press → farmer carry";
+  const hingeNames = "dumbbell overhead press → pull → glute bridge → Pallof press";
   if (anchor === "squat") return [
-    { ex: lift("rpe-goblet-squat", "Goblet squat", roundsA, 8, "reps", aText("goblet squat → dumbbell bench → dumbbell RDL"), false, cap, { group: "A" }), role: "main" },
-    { ex: lift("rpe-db-bench", "Dumbbell bench press", roundsA, 8, "reps", aText("goblet squat → dumbbell bench → dumbbell RDL"), false, cap, { perHand: true, group: "A" }), role: "main" },
-    { ex: lift("rpe-db-rdl", "Dumbbell Romanian deadlift", roundsA, 8, "reps", aText("goblet squat → dumbbell bench → dumbbell RDL"), false, cap, { perHand: true, group: "A" }), role: "main" },
-    { ex: lift("rpe-db-row", "One-arm dumbbell row", 2, 8, "reps", bText("one-arm row → dead bug"), true, cap, { group: "B" }), role: "accessory" },
-    { ex: item("rpe-dead-bug", "Dead bug", 2, 8, "reps", bText("one-arm row → dead bug"), true, { group: "B" }), role: "accessory" }
+    { ex: lift("rpe-goblet-squat", "Goblet squat", mainSets, 8, "reps", mainText, false, cap), role: "main" },
+    { ex: lift("rpe-db-bench", "Dumbbell bench press", rounds, 8, "reps", circuitText("dumbbell bench → dumbbell RDL → one-arm row → dead bug"), false, cap, { perHand: true, group: "A" }), role: "accessory" },
+    { ex: lift("rpe-db-rdl", "Dumbbell Romanian deadlift", rounds, 8, "reps", circuitText("dumbbell bench → dumbbell RDL → one-arm row → dead bug"), false, cap, { perHand: true, group: "A" }), role: "accessory" },
+    { ex: lift("rpe-db-row", "One-arm dumbbell row", rounds, 8, "reps", circuitText("dumbbell bench → dumbbell RDL → one-arm row → dead bug"), true, cap, { group: "A" }), role: "accessory" },
+    { ex: item("rpe-dead-bug", "Dead bug", rounds, 8, "reps", circuitText("dumbbell bench → dumbbell RDL → one-arm row → dead bug"), true, { group: "A" }), role: "accessory" }
   ];
   if (anchor === "press") return [
-    { ex: lift("rpe-db-bench", "Dumbbell bench press", roundsA, 8, "reps", aText("dumbbell bench → goblet squat → row"), false, cap, { perHand: true, group: "A" }), role: "main" },
-    { ex: lift("rpe-goblet-squat", "Goblet squat", roundsA, 8, "reps", aText("dumbbell bench → goblet squat → row"), false, cap, { group: "A" }), role: "main" },
+    { ex: lift("rpe-db-bench", "Dumbbell bench press", mainSets, 8, "reps", mainText, false, cap, { perHand: true }), role: "main" },
+    { ex: lift("rpe-goblet-squat", "Goblet squat", rounds, 8, "reps", circuitText(pressNames), false, cap, { group: "A" }), role: "accessory" },
     { ex: rpePick(settings, [
-        { needs: "cables", make: () => lift("rpe-cable-row", "Seated cable row", roundsA, 10, "reps", aText("dumbbell bench → goblet squat → row"), false, cap, { group: "A" }) },
-        { make: () => lift("rpe-db-row", "One-arm dumbbell row", roundsA, 8, "reps", aText("dumbbell bench → goblet squat → row"), true, cap, { group: "A" }) }
-      ]), role: "main" },
-    { ex: lift("rpe-db-press", "Dumbbell overhead press", 2, 8, "reps", bText("dumbbell overhead press → farmer carry"), false, cap, { perHand: true, group: "B" }), role: "accessory" },
-    { ex: lift("rpe-farmer", "Farmer carry", 2, 40, "ft", bText("dumbbell overhead press → farmer carry"), false, cap, { perHand: true, group: "B" }), role: "accessory" }
+        { needs: "cables", make: () => lift("rpe-cable-row", "Seated cable row", rounds, 10, "reps", circuitText(pressNames), false, cap, { group: "A" }) },
+        { needs: "bands", make: () => lift("rpe-band-row", "Band row", rounds, 10, "reps", `${circuitText(pressNames)} Anchor the band at chest height and row to the ribs.`, false, cap, { group: "A" }) },
+        { make: () => lift("rpe-db-row", "One-arm dumbbell row", rounds, 8, "reps", circuitText(pressNames), true, cap, { group: "A" }) }
+      ]), role: "accessory" },
+    { ex: lift("rpe-db-press", "Dumbbell overhead press", rounds, 8, "reps", circuitText(pressNames), false, cap, { perHand: true, group: "A" }), role: "accessory" },
+    { ex: lift("rpe-farmer", "Farmer carry", rounds, 40, "ft", circuitText(pressNames), false, cap, { perHand: true, group: "A" }), role: "accessory" },
+    ...(settings.gear.bands && settings.experience === "experienced"
+      ? [{ ex: item("rpe-band-pull-apart", "Band pull-apart", rounds, 12, "reps", circuitText(pressNames), false, { group: "A" }), role: "accessory" }] : [])
   ];
   return [
     { ex: settings.gear.kettlebells
-        ? lift("rpe-db-deadlift", "Kettlebell deadlift", roundsA, 8, "reps", aText("deadlift → dumbbell overhead press → pull"), false, cap, { group: "A" })
-        : lift("rpe-db-deadlift", "Dumbbell deadlift", roundsA, 8, "reps", aText("deadlift → dumbbell overhead press → pull"), false, cap, { perHand: true, group: "A" }), role: "main" },
-    { ex: lift("rpe-db-press", "Dumbbell overhead press", roundsA, 8, "reps", aText("deadlift → dumbbell overhead press → pull"), false, cap, { perHand: true, group: "A" }), role: "main" },
+        ? lift("rpe-db-deadlift", "Kettlebell deadlift", mainSets, 8, "reps", mainText, false, cap)
+        : lift("rpe-db-deadlift", "Dumbbell deadlift", mainSets, 8, "reps", mainText, false, cap, { perHand: true }), role: "main" },
+    { ex: lift("rpe-db-press", "Dumbbell overhead press", rounds, 8, "reps", circuitText(hingeNames), false, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: rpePick(settings, [
-        { needs: "cables", make: () => lift("rpe-pulldown", "Cable lat pulldown", roundsA, 10, "reps", aText("deadlift → dumbbell overhead press → pull"), false, cap, { group: "A" }) },
-        { make: () => item("rpe-inverted-row", "Inverted row", roundsA, 8, "reps", aText("deadlift → dumbbell overhead press → pull"), false, { group: "A" }) }
-      ]), role: "main" },
-    { ex: item("rpe-glute-bridge", "Glute bridge", 2, 10, "reps", bText("glute bridge → Pallof press"), false, { group: "B" }), role: "accessory" },
+        { needs: "cables", make: () => lift("rpe-pulldown", "Cable lat pulldown", rounds, 10, "reps", circuitText(hingeNames), false, cap, { group: "A" }) },
+        { needs: "bands", make: () => lift("rpe-band-row", "Band row", rounds, 10, "reps", `${circuitText(hingeNames)} Anchor the band at chest height and row to the ribs.`, false, cap, { group: "A" }) },
+        { make: () => item("rpe-inverted-row", "Inverted row", rounds, 8, "reps", circuitText(hingeNames), false, { group: "A" }) }
+      ]), role: "accessory" },
+    { ex: item("rpe-glute-bridge", "Glute bridge", rounds, 10, "reps", circuitText(hingeNames), false, { group: "A" }), role: "accessory" },
     { ex: rpePick(settings, [
-        { needs: "cables", make: () => lift("rpe-pallof", "Pallof press", 2, 8, "reps", bText("glute bridge → Pallof press"), true, cap, { group: "B" }) },
-        { make: () => item("rpe-dead-bug", "Dead bug", 2, 8, "reps", bText("glute bridge → dead bug"), true, { group: "B" }) }
+        { needs: "cables", make: () => lift("rpe-pallof", "Pallof press", rounds, 8, "reps", circuitText(hingeNames), true, cap, { group: "A" }) },
+        { needs: "bands", make: () => lift("rpe-band-pallof", "Band Pallof press", rounds, 8, "reps", circuitText("dumbbell overhead press → pull → glute bridge → band Pallof press"), true, cap, { group: "A" }) },
+        { make: () => item("rpe-dead-bug", "Dead bug", rounds, 8, "reps", circuitText("dumbbell overhead press → pull → glute bridge → dead bug"), true, { group: "A" }) }
       ]), role: "accessory" }
   ];
 }
@@ -263,7 +311,9 @@ function rpeLowSession(anchor, ctx) {
     mobility
   ];
   if (anchor === "press") return [
-    { ex: item("rpe-push-up", "Push-up", 3, 12, "reps", `${circuit("push-up → bodyweight box squat → inverted row")} Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" }), role: "main" },
+    { ex: settings.gear.bands && settings.experience === "experienced"
+        ? item("rpe-band-push-up", "Band-resisted push-up", 3, 10, "reps", `${circuit("band-resisted push-up → bodyweight box squat → inverted row")} Band across the upper back, ends under the palms. Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" })
+        : item("rpe-push-up", "Push-up", 3, 12, "reps", `${circuit("push-up → bodyweight box squat → inverted row")} Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" }), role: "main" },
     { ex: item("rpe-bw-box-squat", "Bodyweight box squat", 3, 8, "reps", circuit("push-up → bodyweight box squat → inverted row"), false, { group: "A" }), role: "main" },
     { ex: item("rpe-inverted-row", "Inverted row", 3, 8, "reps", circuit("push-up → bodyweight box squat → inverted row"), false, { group: "A" }), role: "main" },
     mobility
@@ -271,6 +321,7 @@ function rpeLowSession(anchor, ctx) {
   return [
     { ex: rpePick(settings, [
         { needs: "cables", make: () => lift("rpe-pull-through", "Cable pull-through", 3, 10, "reps", circuit("cable pull-through → incline push-up → dead bug"), false, cap, { group: "A" }) },
+        { needs: "bands", make: () => lift("rpe-band-pull-through", "Band pull-through", 3, 10, "reps", `${circuit("band pull-through → incline push-up → dead bug")} Anchor the band low behind you and hinge against it.`, false, cap, { group: "A" }) },
         { make: () => lift("rpe-db-deadlift", "Dumbbell deadlift", 3, 8, "reps", `${circuit("dumbbell deadlift → incline push-up → dead bug")} Keep it light — this is the no-cables stand-in for the pull-through.`, false, cap, { perHand: true, group: "A" }) }
       ]), role: "main" },
     { ex: item("rpe-incline-push-up", "Incline push-up", 3, 12, "reps", `${circuit("hinge → incline push-up → dead bug")} Hands on a bench or counter. Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" }), role: "main" },
@@ -279,25 +330,97 @@ function rpeLowSession(anchor, ctx) {
   ];
 }
 
-function rpeConditioningSession(band, settings) {
-  const treadmill = settings.gear.treadmill;
+// Conditioning modalities (v2): the mini-day exists in three correlated
+// versions — treadmill, stationary bike, rower — behind one toggle. The
+// correlation is exact: same band structure, same minutes, same intent.
+// The HIGH day is always 6 × 15-second alactic efforts on an 85-second
+// easy interval plus a 15-minute steady piece; MID is the 28-minute steady
+// piece; LOW is the 20-minute easy piece. Only the machine changes: the
+// treadmill's 12–15% grade becomes a hard gear on the bike and hard
+// strokes on the rower, with the same safety shape (start from a straddle
+// / a dead stop, efforts crisp, never all-out).
+function rpeCondModality(settings) {
+  return rpeConditioningModalities.includes(settings?.conditioningModality) ? settings.conditioningModality : "treadmill";
+}
+function rpeTreadmillSession(band, onMachine) {
   if (band === "high") return [
-    item("rpe-cond-sprints", treadmill ? "Alactic treadmill sprints" : "Alactic hill sprints", 1, 10, "min",
-      treadmill
-        ? "Warm up inside the first minutes, then 6 × 15 seconds fast at 12–15% grade with 85 seconds easy between — crisp and powerful, never all-out. Log total minutes."
+    item("rpe-cond-sprints", onMachine ? "Alactic treadmill sprints" : "Alactic hill sprints", 1, 10, "min",
+      onMachine
+        ? "Warm up inside the first minutes, then 6 × 15 seconds fast at 12–15% grade with 85 seconds easy between — start each effort straddling the belt, step on once it's moving, and step off to the rails rather than riding it down. Crisp and powerful, never all-out. Log total minutes."
         : "Warm up inside the first minutes, then 6 × 15 seconds fast up a gentle hill with an easy walk back down between — crisp and powerful, never all-out. Log total minutes."),
-    item("rpe-cond-walk", treadmill ? "Steady incline walk" : "Steady brisk walk", 1, 15, "min",
-      treadmill ? "3–4 mph at 8–12% grade, conversational throughout." : "Brisk and conversational throughout; use hills if you have them.")
+    item("rpe-cond-walk", onMachine ? "Steady incline walk" : "Steady brisk walk", 1, 15, "min",
+      onMachine ? "3–4 mph at 8–12% grade, conversational throughout." : "Brisk and conversational throughout; use hills if you have them.")
   ];
   if (band === "mid") return [
-    item("rpe-cond-walk", treadmill ? "Steady incline walk" : "Steady brisk walk", 1, 28, "min",
-      treadmill ? "3–4 mph at 6–10% grade, conversational throughout — you should be able to speak in full sentences." : "Brisk and conversational throughout — you should be able to speak in full sentences.")
+    item("rpe-cond-walk", onMachine ? "Steady incline walk" : "Steady brisk walk", 1, 28, "min",
+      onMachine ? "3–4 mph at 6–10% grade, conversational throughout — you should be able to speak in full sentences." : "Brisk and conversational throughout — you should be able to speak in full sentences.")
   ];
   return [
-    item("rpe-cond-walk", treadmill ? "Light treadmill walk" : "Light walk", 1, 20, "min",
-      treadmill ? "Flat to 3% grade, fully conversational. Today is about blood flow, not work." : "Easy and fully conversational. Today is about blood flow, not work.")
+    item("rpe-cond-walk", onMachine ? "Light treadmill walk" : "Light walk", 1, 20, "min",
+      onMachine ? "Flat to 3% grade, fully conversational. Today is about blood flow, not work." : "Easy and fully conversational. Today is about blood flow, not work.")
   ];
 }
+function rpeBikeSession(band) {
+  if (band === "high") return [
+    item("rpe-cond-bike-sprints", "Alactic bike sprints", 1, 10, "min",
+      "Warm up inside the first minutes, then 6 × 15 seconds hard in a big gear with 85 seconds easy spinning between — the bike's version of the treadmill's 12–15% grade. Start each effort from a near-stop, stay seated, and spin the gear down instead of braking hard. Crisp and powerful, never all-out. Log total minutes."),
+    item("rpe-cond-bike", "Steady bike", 1, 15, "min",
+      "A steady gear at a conversational pace throughout — you should be able to speak in full sentences.")
+  ];
+  if (band === "mid") return [
+    item("rpe-cond-bike", "Steady bike", 1, 28, "min",
+      "A steady gear at a conversational pace throughout — you should be able to speak in full sentences.")
+  ];
+  return [
+    item("rpe-cond-bike", "Easy spin", 1, 20, "min",
+      "The lightest gear, no pressure — just turn the pedals over. Today is about blood flow, not work.")
+  ];
+}
+function rpeRowerSession(band) {
+  if (band === "high") return [
+    item("rpe-cond-row-sprints", "Alactic rowing sprints", 1, 10, "min",
+      "Warm up inside the first minutes, then 6 × 15 seconds of hard strokes with 85 seconds easy rowing between — the rower's version of the treadmill's 12–15% grade. Start each effort from a dead stop, drive with the legs, and let the recovery stay slow. Crisp and powerful, never all-out. Log total minutes."),
+    item("rpe-cond-row", "Steady row", 1, 15, "min",
+      "Smooth strokes at a conversational pace throughout — you should be able to speak in full sentences.")
+  ];
+  if (band === "mid") return [
+    item("rpe-cond-row", "Steady row", 1, 28, "min",
+      "Smooth strokes at a conversational pace throughout — you should be able to speak in full sentences.")
+  ];
+  return [
+    item("rpe-cond-row", "Easy row", 1, 20, "min",
+      "Gentle strokes, fully conversational. Today is about blood flow, not work.")
+  ];
+}
+function rpeConditioningSession(band, settings) {
+  const modality = rpeCondModality(settings);
+  if (modality === "bike") return rpeBikeSession(band);
+  if (modality === "rower") return rpeRowerSession(band);
+  // Treadmill is the default; without one in the profile the same tiers
+  // become an outdoor walk (the design's Template D fallback).
+  return rpeTreadmillSession(band, !!settings?.gear?.treadmill);
+}
+const rpeCondFocus = {
+  treadmill: {
+    high: "Alactic treadmill sprints plus a steady walk — about 30 minutes, and it never touches the anchor rotation.",
+    mid: "A steady incline walk — about 25–30 minutes of Zone 2.",
+    low: "An easy walk — about 20 minutes. Blood flow, not work."
+  },
+  bike: {
+    high: "Alactic bike sprints plus a steady ride — about 30 minutes, and it never touches the anchor rotation.",
+    mid: "A steady ride — about 25–30 minutes of Zone 2.",
+    low: "An easy spin — about 20 minutes. Blood flow, not work."
+  },
+  rower: {
+    high: "Alactic rowing sprints plus a steady row — about 30 minutes, and it never touches the anchor rotation.",
+    mid: "A steady row — about 25–30 minutes of Zone 2.",
+    low: "An easy row — about 20 minutes. Blood flow, not work."
+  }
+};
+// Apple Health workout types per modality (the "Log RPE Workout" Shortcut
+// maps these strings to Health workout types; lifting is always Strength).
+const rpeHealthTypes = { treadmill: "Walking", bike: "Cycling", rower: "Rowing" };
+const rpeModalityLabels = { treadmill: "Treadmill", bike: "Bike", rower: "Rower" };
 
 const rpeTierMinutes = {
   squat: { high: 57, mid: 42, low: 28 },
@@ -306,13 +429,13 @@ const rpeTierMinutes = {
 };
 const rpeTierFocus = {
   high: "Straight sets and full rests — the barbell day. The anchor leads, a second barbell lift follows, then a superset and a finisher.",
-  mid: "Two dumbbell/kettlebell circuits — dense, joint-friendly, no barbell. Keep moving; the clock is part of the stimulus.",
+  mid: "A straight-set main lift, then one dumbbell/kettlebell accessory circuit — dense, joint-friendly, no barbell. Keep moving; the clock is part of the stimulus.",
   low: "A bodyweight circuit plus a mobility flow. The day still counts: it advances the rotation and is never a failed day."
 };
 
 const rpeWarmups = {
   high: "5 min easy treadmill walk or marching in place, then 2–3 progressively heavier warm-up sets for the anchor lift.",
-  mid: "3–4 min easy walk or marching in place, then one light pass through Circuit A before the first full round.",
+  mid: "3–4 min easy walk or marching in place, then one light set of the main lift and a walk through the circuit stations.",
   low: "2–3 min of easy marching in place and gentle joint circles. The mobility flow at the end is the cooldown."
 };
 function getSession(weekIndex, dayIndex, record) {
@@ -326,13 +449,12 @@ function getSession(weekIndex, dayIndex, record) {
   const stamps = { rpePicker: !band, rpeBand: deployed, rpeBlock: block, rpeBlockWeek: blockWeek, rpeDeload: deload };
 
   if (dayIndex === 3) {
+    const modality = rpeCondModality(settings);
     return {
-      ...base, ...stamps, rpeAnchor: "conditioning",
+      ...base, ...stamps, rpeAnchor: "conditioning", rpeModality: modality,
       name: "Conditioning mini-day",
       warmup: "The first minutes are the warm-up — start easier than you think and build into it.",
-      focus: deployed === "high"
-        ? "Alactic treadmill sprints plus a steady walk — about 30 minutes, and it never touches the anchor rotation."
-        : deployed === "mid" ? "A steady incline walk — about 25–30 minutes of Zone 2." : "An easy walk — about 20 minutes. Blood flow, not work.",
+      focus: rpeCondFocus[modality][deployed],
       duration: deployed === "high" ? 30 : deployed === "mid" ? 28 : 20,
       exercises: rpeConditioningSession(deployed, settings)
     };
@@ -341,8 +463,9 @@ function getSession(weekIndex, dayIndex, record) {
   const anchor = rpeAnchorOrder.includes(record?.anchor) ? record.anchor : rpeAnchorFor(weekIndex, dayIndex, rpeJournalSessions());
   const ctx = {
     cap: rpeCap(deployed, deload), deload, settings,
-    // MID density lever: Circuit A gains a fourth round in block week 3 for
-    // intermediate and experienced trainees (novices stay at three).
+    // MID density lever: the accessory circuit gains a third round in
+    // block week 3 for intermediate and experienced trainees (novices
+    // stay at two); the main lift's straight sets never change.
     densityBoost: deployed === "mid" && blockWeek === 3 && settings.experience !== "novice"
   };
   const built = deployed === "high" ? rpeHighSession(anchor, ctx)
@@ -386,6 +509,25 @@ function rpeExerciseCatalog() {
         for (const { ex } of built) if (!catalog[ex.id]) catalog[ex.id] = ex;
       }
     }
+    for (const band of ["high", "mid", "low"]) {
+      for (const ex of rpeConditioningSession(band, settings)) if (!catalog[ex.id]) catalog[ex.id] = ex;
+    }
+  }
+  // v2 additions: the band variants (a bands-only, experienced profile —
+  // the only way the band chains and the experienced band stations deploy)
+  // and every conditioning modality, so sets logged under any of them
+  // still render after the profile or the toggle changes.
+  const bandProfile = { experience: "experienced", gear: { cables: false, dipBars: false, stabilityBall: false, medicineBall: false, kettlebells: false, treadmill: false, bands: true } };
+  for (const anchor of rpeAnchorOrder) {
+    for (const band of ["high", "mid", "low"]) {
+      const ctx = { cap: rpeBandCaps[band], deload: false, settings: bandProfile, densityBoost: false };
+      const built = band === "high" ? rpeHighSession(anchor, ctx) : band === "mid" ? rpeMidSession(anchor, ctx) : rpeLowSession(anchor, ctx);
+      for (const { ex } of built) if (!catalog[ex.id]) catalog[ex.id] = ex;
+    }
+  }
+  for (const modality of rpeConditioningModalities) {
+    const settings = { experience: "intermediate", conditioningModality: modality,
+      gear: { cables: true, dipBars: true, stabilityBall: true, medicineBall: true, kettlebells: true, treadmill: true, bands: true } };
     for (const band of ["high", "mid", "low"]) {
       for (const ex of rpeConditioningSession(band, settings)) if (!catalog[ex.id]) catalog[ex.id] = ex;
     }
@@ -459,12 +601,59 @@ function rpeNextSetSuggestion(exercise, set) {
   };
 }
 
-// Logged rows for one exercise in a record, in set order (mirrors the
-// journal's journalLogSets semantics for a single exercise id).
-function rpeLoggedRows(record, exerciseId) {
+// ---- Apple Health hand-off ---------------------------------------------------
+//
+// A web app cannot write to Apple HealthKit, so the hand-off goes through
+// an Apple Shortcut the trainee builds once (the setup panel in app.js
+// teaches the exact recipe, mirrored in the template's companion guide).
+// The payload is PLAIN TEXT, one value per line — the Shortcut splits it
+// on new lines and reads only lines 1–2, so the line order and the four
+// type strings are a fixed contract:
+//   line 1: type — Strength | Walking | Cycling | Rowing
+//   line 2: duration in whole minutes
+//   line 3: session date (ISO, from the finish stamp)
+//   line 4: session label (e.g. "Squat — HIGH")
+const rpeHealthShortcutName = "Log RPE Workout";
+function rpeRecordMinutes(record) {
+  try {
+    if (typeof durationMinutes === "function") {
+      const value = Number(durationMinutes(record));
+      if (Number.isFinite(value) && value > 0) return value;
+    }
+  } catch { /* app.js not loaded (harness) — fall back to the raw field */ }
+  return Number(record?.duration);
+}
+function rpeHealthPayload(session, record) {
+  if (!session || !record?.finished) return null;
+  const minutes = Math.round(rpeRecordMinutes(record));
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  const date = String(record.finished).slice(0, 10);
+  const band = rpeBandLabels[session.rpeBand] ?? String(session.rpeBand ?? "").toUpperCase();
+  if (session.rpeAnchor === "conditioning") {
+    const modality = rpeCondModality({ conditioningModality: session.rpeModality });
+    return [rpeHealthTypes[modality], minutes, date, `${rpeModalityLabels[modality]} — ${band}`].join("\n");
+  }
+  return ["Strength", minutes, date, `${rpeAnchorTitles[session.rpeAnchor]} — ${band}`].join("\n");
+}
+function rpeHealthURL(session, record) {
+  const payload = rpeHealthPayload(session, record);
+  if (!payload) return null;
+  return "shortcuts://run-shortcut?name=" + encodeURIComponent(rpeHealthShortcutName) +
+    "&input=text&text=" + encodeURIComponent(payload);
+}
+
+// Logged rows for one exercise in a record, in set order. The lookup is
+// EXACT-key: a primary exercise reads only its own rows, and an
+// Alternatives swap (exercise.logKey, e.g. "rpe-squat:goblet-squat")
+// reads only the rows logged under that variation — each variation
+// keeps its own load history, exactly like the triphasic program, so a
+// goblet-squat swap never contaminates the barbell squat's seed (and
+// vice versa).
+function rpeLoggedRows(record, exercise) {
+  const key = typeof exercise === "string" ? exercise : (exercise?.logKey ?? exercise?.id);
   const rows = [];
   for (const [logKey, sets] of Object.entries(record?.sets ?? {})) {
-    if (logKey !== exerciseId && !logKey.startsWith(exerciseId + ":")) continue;
+    if (logKey !== key) continue;
     (sets ?? []).forEach((set, index) => { if (set) rows.push({ ...set, index }); });
   }
   return rows.sort((a, b) => a.index - b.index);
@@ -485,22 +674,29 @@ function rpeRecommendLift(sessions, week, day, exercise) {
   for (const key of keys) {
     const record = sessions[key];
     if (!record?.finished) continue;
-    const rows = rpeLoggedRows(record, exercise.id).filter(row => Number(row?.load) > 0);
+    const rows = rpeLoggedRows(record, exercise).filter(row => Number(row?.load) > 0);
     if (!rows.length) continue;
     const [priorWeek, priorDay] = key.split("-").map(Number);
     // Judge the day by the exercise as it was deployed THAT day (its tier
-    // cap and rep target), not by today's deployment.
-    const deployed = journalExercises(priorWeek, priorDay, record).find(entry => entry.id === exercise.id);
-    if (!deployed || !Number.isFinite(deployed.cap)) return null;
+    // cap and rep target), not by today's deployment. For an Alternatives
+    // variation, resolve the variation itself as deployed in that day's
+    // slot, so it is judged by its own cap and rep target.
+    const original = journalExercises(priorWeek, priorDay, record).find(entry => entry.id === exercise.id);
+    if (!original) return null;
+    const deployed = exercise.logKey && typeof swapChoices === "function"
+      ? (swapChoices(original).find(option => option.logKey === exercise.logKey) ?? original)
+      : original;
+    if (!Number.isFinite(deployed.cap)) return null;
     const last = rows[rows.length - 1];
     const lastLoad = Number(last.load);
     const adjustment = rpeAdjustment(deployed, last);
     if (!adjustment) return null;
-    const exposures = rpeExposuresBefore(week, day, sessions, exercise.id);
-    // HIGH-day step rule: the anchor lift, every set at the top of the rep
-    // range at or under cap, steps up by the experience step — but only
-    // once the calibration window has closed.
-    const isAnchorLift = rpeAnchorLiftIds[record.anchor] === exercise.id;
+    const exposures = rpeExposuresBefore(week, day, sessions, exercise.id, exercise.logKey ?? null);
+    // HIGH-day step rule: the anchor lift itself (never a swapped
+    // variation of it), every set at the top of the rep range at or
+    // under cap, steps up by the experience step — but only once the
+    // calibration window has closed.
+    const isAnchorLift = !exercise.logKey && rpeAnchorLiftIds[record.anchor] === exercise.id;
     const cleanHighDay = record.band === "high" && isAnchorLift &&
       rows.every(row => Number(row.reps) >= deployed.target && Number(row.rpe) <= deployed.cap);
     if (cleanHighDay && exposures >= window) {
