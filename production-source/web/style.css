@@ -219,3 +219,8 @@ html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-colo
 .rpe-health-setup ol{margin:6px 0;padding-left:22px}
 .rpe-health-setup li{margin:6px 0}
 .rpe-health-send{margin-top:14px}
+/* v26 superset pairs (Jason's program): A/B tags and the pairing note. */
+.pair-tag{display:inline-block;background:#432c25;border:1px solid #bd785e;color:var(--accent);border-radius:5px;font-size:.78rem;font-weight:800;padding:1px 7px;vertical-align:2px;letter-spacing:.05em}
+.superset-note{background:#252e3c;border-left:3px solid var(--orange);border-radius:3px;padding:9px 11px;color:#f5f7fa;font-size:.9rem}
+.superset-pair h3{margin-top:14px}
+.superset-pair h3:first-of-type{margin-top:4px}

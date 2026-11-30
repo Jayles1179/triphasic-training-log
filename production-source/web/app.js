@@ -8,6 +8,7 @@ const restedSets = new Set();
 let workoutTick;
 const healthExportSelections = new Set();
 const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
+const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
 // the setup panel (view state only — opened automatically the first time
 // the Apple Health checkbox is ticked, re-openable from the same panel).
@@ -167,7 +168,7 @@ const valueLabel = {reps:"Reps", ft:"Feet", in:"Inches", sec:"Seconds", min:"Min
 const jumpInchesToFeet = inches => Number((Number(inches) / 12).toFixed(2));
 const displayResult = (exercise,value) => exerciseLogKey(exercise)==="broad-jump" && validNumber(value) ?
   jumpInchesToFeet(value) : value;
-function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false) {
+function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
   const confirmed = recorded && (values.done || currentRecord().finished);
@@ -190,7 +191,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false) {
   return `<div class="set-card ${confirmed?"recorded":""}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
-    <div class="set-target"><strong>${inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
+    <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
       "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
@@ -290,13 +291,100 @@ function drillGroup(session,advice,originals) {
       return `<div class="drill"><p>${performed.detail}</p>${logRow(performed,index,true,advice[item.id],performed!==item)}</div>`;
     }).join("")}</details>`).join("")}</section>`;
 }
+// --- Superset flow (v26, Jason's program only) -------------------------
+// On Jason's lifting days the main lift stays standalone in straight
+// sets, exactly as before; the accessories after it run as A/B pairs.
+// Pairs form from consecutive accessories in the day's authored order,
+// skipping a pairing only when the two exercises genuinely compete
+// (same movement pattern below) — then the pairing shifts by one and
+// the first of the two runs as a straight-sets single. A pair's sets
+// interleave A, B, A, B …; when one exercise runs out of sets the other
+// finishes its remaining sets straight, and an unpaired odd accessory
+// runs straight sets after the pairs. Nothing about a set itself
+// changes: it is logged against its own exercise with the same Done
+// flow, journal entries and rest timer as a straight set.
+// Patterns are keyed by program slot id: a substitute inherits its
+// slot's pattern, since alternatives are same-pattern by design. An id
+// missing from the table gets a pattern of its own and never competes.
+const accessoryPatterns = {
+  "ham-curl":"knee flexion", "incline-db":"horizontal press", "ring-row":"horizontal pull",
+  "plank":"core", "calf":"calf", "row":"horizontal pull", "lunge":"single-leg",
+  "db-rdl":"hinge", "rotation-reach":"core", "kb-swing":"hinge", "step-up":"single-leg",
+  "press":"vertical press", "pulldown":"vertical pull", "sandbag":"carry",
+  "rotation-chop":"core"
+};
+const accessoryPattern = exercise => accessoryPatterns[exercise.id] ?? `solo:${exercise.id}`;
+function pairAccessoryBlocks(accessories) {
+  const blocks = [];
+  let pending = null;
+  for (const exercise of accessories) {
+    if (!pending) { pending = exercise; continue; }
+    if (accessoryPattern(pending) !== accessoryPattern(exercise)) {
+      blocks.push([pending,exercise]);
+      pending = null;
+    } else {
+      blocks.push([pending]);
+      pending = exercise;
+    }
+  }
+  if (pending) blocks.push([pending]);
+  return blocks;
+}
+function accessoryPairHTML(a, b, advice, originals) {
+  const head = (exercise,tag) => `<h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
+    ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
+    ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
+      "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
+    ${adviceHTML(advice[exercise.id])}`;
+  const cards = (exercise,tag) => Array.from({length:exercise.sets},(_,index)=>{
+    const performed = performedExercise(exercise,index,originals.get(exercise.id));
+    return logRow(performed,index,true,advice[exercise.id],performed!==exercise,tag);
+  });
+  const aCards = cards(a,"A");
+  const bCards = cards(b,"B");
+  let body = "";
+  for (let index=0; index<Math.max(aCards.length,bCards.length); index++) {
+    body += (aCards[index] ?? "") + (bCards[index] ?? "");
+  }
+  return `<section class="exercise superset-pair">
+    <p class="superset-note"><strong>Superset</strong> — alternate sets: A, then B, then A again. Each exercise rests while the other works, and the rest timer still runs after every set.</p>
+    ${head(a,"A")}
+    ${head(b,"B")}
+    ${body}</section>`;
+}
+function pairedAccessoriesHTML(accessories, advice, originals) {
+  return pairAccessoryBlocks(accessories).map(block => block.length===2 ?
+    accessoryPairHTML(block[0],block[1],advice,originals) :
+    exerciseHTML(block[0],advice[block[0].id],originals.get(block[0].id))).join("");
+}
 function sessionExercises(session) {
   const originals = new Map(getSession(state.week,state.day,currentRecord()).exercises.map(item=>[item.id,item]));
   const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : session.practice ? ["p-cmj","p-db","p-pogos"] : [];
   const advice = Object.fromEntries(session.exercises.map(item =>
     [item.id,recommendLift(state.sessions,state.week,state.day,item)]));
-  return session.exercises.map(item => item.id === groupIds[0] ?
-    drillGroup(session,advice,originals) : groupIds.includes(item.id) ? "" : exerciseHTML(item,advice[item.id],originals.get(item.id))).join("");
+  if (!triphasicProgram || state.day===3) {
+    return session.exercises.map(item => item.id === groupIds[0] ?
+      drillGroup(session,advice,originals) : groupIds.includes(item.id) ? "" : exerciseHTML(item,advice[item.id],originals.get(item.id))).join("");
+  }
+  // Jason's lifting day: everything up to and including the main lift
+  // (primers, the practice/contrast group, the lift itself) renders
+  // exactly as before; the accessories after it pair up A/B.
+  const mainLiftIds = ["squat","bench","deadlift"];
+  const head = [];
+  const accessories = [];
+  let mainDone = false;
+  for (const item of session.exercises) {
+    if (groupIds.includes(item.id)) {
+      if (item.id === groupIds[0]) {
+        head.push(drillGroup(session,advice,originals));
+        if (session.contrast) mainDone = true;
+      }
+    } else if (!mainDone) {
+      head.push(exerciseHTML(item,advice[item.id],originals.get(item.id)));
+      if (mainLiftIds.includes(item.id)) mainDone = true;
+    } else accessories.push(item);
+  }
+  return head.join("") + pairedAccessoriesHTML(accessories,advice,originals);
 }
 // --- RPE template surfaces (rendered only when the rpe program is active;
 // every other program's markup passes through untouched) -------------------
@@ -619,100 +707,14 @@ function syncWorkoutClock() {
   update();
   if (record.workoutStartedAt) workoutTick = setInterval(update,250);
 }
-let restAudio;
-function ensureRestAudio() {
-  try {
-    const Ctor = window.AudioContext || window.webkitAudioContext;
-    if (!Ctor) return null;
-    restAudio ??= new Ctor();
-    if (restAudio.state==="suspended") restAudio.resume();
-    return restAudio;
-  } catch { return null; }
-}
-function playRestBeeps() {
-  const ctx = ensureRestAudio();
-  if (!ctx) return;
-  try {
-    const start = ctx.currentTime + 0.05;
-    for (let i=0;i<3;i++) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = 880;
-      const t = start + i*0.35;
-      gain.gain.setValueAtTime(0.0001,t);
-      gain.gain.exponentialRampToValueAtTime(0.25,t+0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t+0.25);
-    }
-  } catch { /* the sound is best-effort; the red banner still shows */ }
-}
-// iOS mutes Web Audio beeps with the silent switch, so the rest alert also
-// exists as a media clip: an <audio> element plays on the media channel,
-// like music — the silent switch does not mute it and it follows the
-// earbuds. The clip (three 880 Hz beeps, the last one longer) is
-// synthesised here; no audio file ships with the app.
-let restAlertEl;
-function restAlertWavURL() {
-  const rate = 22050;
-  const parts = [[880,0.22],[0,0.13],[880,0.22],[0,0.13],[880,0.34]];
-  const total = parts.reduce((sum,[,secs]) => sum+secs,0);
-  const count = Math.floor(rate*total);
-  const pcm = new Int16Array(count);
-  let at = 0;
-  for (const [freq,secs] of parts) {
-    const len = Math.floor(rate*secs);
-    for (let i=0;i<len;i++) {
-      if (!freq) break;
-      const fade = Math.min(1,i/(rate*0.01),(len-i)/(rate*0.02));
-      pcm[at+i] = Math.round(Math.sin(2*Math.PI*freq*(i/rate))*0.85*fade*32767);
-    }
-    at += len;
-  }
-  const bytes = new ArrayBuffer(44+count*2);
-  const view = new DataView(bytes);
-  const putText = (off,text) => { for (let i=0;i<text.length;i++) view.setUint8(off+i,text.charCodeAt(i)); };
-  putText(0,"RIFF"); view.setUint32(4,36+count*2,true); putText(8,"WAVE"); putText(12,"fmt ");
-  view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
-  view.setUint32(24,rate,true); view.setUint32(28,rate*2,true); view.setUint16(32,2,true); view.setUint16(34,16,true);
-  putText(36,"data"); view.setUint32(40,count*2,true);
-  for (let i=0;i<count;i++) view.setInt16(44+i*2,pcm[i],true);
-  return URL.createObjectURL(new Blob([bytes],{type:"audio/wav"}));
-}
-function restAlertElement() {
-  if (typeof Audio==="undefined" || typeof URL==="undefined" || !URL.createObjectURL) return null;
-  try {
-    restAlertEl ??= new Audio();
-    if (!restAlertEl.src) { restAlertEl.preload = "auto"; restAlertEl.src = restAlertWavURL(); }
-    return restAlertEl;
-  } catch { return null; }
-}
-function primeRestAlert() {
-  // Called inside the Done tap: one inaudible play under a user gesture is
-  // what lets iOS play the real alert later, when the timer reaches zero.
-  const el = restAlertElement();
-  if (!el) return;
-  try {
-    el.volume = 0;
-    const played = el.play();
-    if (played && played.catch) played.catch(() => {});
-  } catch { /* best-effort; the Web Audio beeps remain as fallback */ }
-}
-function playRestAlert() {
-  const el = restAlertElement();
-  if (!el) { playRestBeeps(); return; }
-  let fellBack = false;
-  const fallback = () => { if (!fellBack) { fellBack = true; playRestBeeps(); } };
-  try {
-    el.volume = 1;
-    el.currentTime = 0;
-    const played = el.play();
-    if (played && played.catch) played.catch(fallback);
-    else if (!played) fallback();
-  } catch { fallback(); }
-}
+// This app never plays sound (v26, Jason's standing rule for every
+// future build): the v18 beeps and the v24 media-clip alert are gone,
+// along with the Done-tap priming play. Any playback the app made took
+// over the phone's sound output and paused the music the trainee was
+// listening to — on Done presses and on app switching — so the app
+// simply never creates or plays a clip. The rest timer's alert at zero
+// is the red banner, exactly as it has always looked: visual only.
+
 function updateTimer() {
   const now = Date.now();
   if (activeRest && !activeRest.finished && activeRest.end<=now) {
@@ -720,7 +722,6 @@ function updateTimer() {
     restedSets.add(activeRest.key);
     clearInterval(timerTick);
     timerTick = undefined;
-    playRestAlert();
   }
   const visible = activeRest?.session===keyFor(state.week,state.day) ? activeRest : null;
   const banner = view.querySelector(".workout-clock");
@@ -747,8 +748,6 @@ function stopRest() {
 function startSetRest(card) {
   const {restKey,restSeconds,restLabel} = card.dataset;
   if (!restKey || (activeRest?.key===restKey && !activeRest.finished)) return;
-  ensureRestAudio();
-  primeRestAlert();
   clearInterval(timerTick);
   restedSets.delete(restKey);
   activeRest = {key:restKey, label:restLabel, session:keyFor(state.week,state.day),
@@ -756,6 +755,29 @@ function startSetRest(card) {
   updateTimer();
   timerTick = setInterval(updateTimer,250);
 }
+// Keep the screen awake while the app is open (v26, framework-wide):
+// a workout runs with the phone propped nearby between sets, and a
+// screen that locks mid-session helps no one. Best-effort by design —
+// the lock is requested on load, re-acquired whenever the app returns
+// to the foreground (the browser drops it when the page hides), and
+// retried on the next tap where a browser demands a user gesture
+// first. Browsers without the Wake Lock API simply never grant it;
+// nothing here may ever throw into the workout flow.
+let screenWakeLock = null;
+async function holdScreenAwake() {
+  try {
+    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    screenWakeLock = await navigator.wakeLock.request("screen");
+    screenWakeLock.addEventListener?.("release", () => { screenWakeLock = null; });
+  } catch { /* best-effort only */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") holdScreenAwake();
+});
+document.addEventListener("pointerdown", () => {
+  if (!screenWakeLock) holdScreenAwake();
+}, true);
+holdScreenAwake();
 function exportCSV() {
   const rows = [["Week","Day","Exercise","Set","Load (lb)","Actual","Unit","RPE","Finished","Duration (min)","Notes"]];
   for (const [key,entry] of completed()) {
