@@ -81,16 +81,19 @@ const PROGRAM_PAGES = {
     description:"Log and progress your 17-week strength and power program.",
     eyebrow:"17-WEEK TRAINING PLAN", heading:"Strength &amp; Power",
     blurb:"Triphasic, unload, then hypertrophy, strength and power.",
+    brand:'TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>', brandLabel:"Triphasic workouts",
     themeColor:"#101318", attrs:""},
   megan:{script:"program-megan.js", title:"Megan's Training Log",
     description:"Log and progress your 8-week toning and strength program.",
     eyebrow:"8-WEEK TRAINING PLAN", heading:"Tone & Strength",
     blurb:"Foundation, build and peak, then unload — three lifting days plus treadmill work.",
+    brand:'TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>', brandLabel:"Triphasic workouts",
     themeColor:"#9333ea", attrs:' data-program="megan"'},
   rpe:{script:"program-rpe.js", title:"RPE Training Log",
     description:"A readiness-based full-body training template: score the day, train the tier it deploys.",
     eyebrow:"RPE TRAINING TEMPLATE", heading:"Train by Feel",
     blurb:"Full-body sessions built around one rotating anchor lift. Every day starts with a readiness score — the score deploys the tier, and every working set is capped by RPE.",
+    brand:'RPE<span class="brand-light"> TRAINING</span>', brandLabel:"RPE Training workouts",
     themeColor:"#101318", attrs:""}
 };
 const SESSION_COOKIE = "triphasic_session";
@@ -136,7 +139,10 @@ async function accountForRequest(request, env) {
 // and page text point at the account's program. The theme hook is part
 // of the same fill: each program names its browser theme-color, and
 // Megan's shell alone carries data-program="megan" on <html>, which is
-// what her light theme in style.css scopes to. The triphasic values
+// what her light theme in style.css scopes to. The header brand is part
+// of the fill too (RPE v3): the RPE shell's brand reads "RPE TRAINING";
+// the triphasic and megan fills carry the original brand markup, so
+// their shells stay byte for byte what they were. The triphasic values
 // (empty attrs, #101318) reproduce the pre-theme shell byte for byte.
 function shellFor(account) {
   const page = PROGRAM_PAGES[account.program] ?? PROGRAM_PAGES.triphasic;
@@ -146,6 +152,8 @@ function shellFor(account) {
     .replace("__PROGRAM_SCRIPT__", page.script)
     .replace("__THEME_COLOR__", page.themeColor)
     .replace("__HTML_ATTRS__", page.attrs)
+    .replace("__BRAND_LABEL__", page.brandLabel)
+    .replace("__BRAND__", page.brand)
     .replace("__APP_TITLE__", page.title)
     .replace("__APP_DESCRIPTION__", page.description)
     .replace("__HERO_EYEBROW__", page.eyebrow)

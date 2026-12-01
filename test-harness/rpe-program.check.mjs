@@ -3,7 +3,9 @@
 // Full-Body Tiers design — the 9 tabled sessions, the readiness picker
 // state, anchor rotation by completed sessions, equipment/experience
 // resolution, deload and density levers, the percentage load table, and
-// next-session seeding. Run: node rpe-program.check.mjs
+// next-session seeding. v3 adds the pull-up bar: default-off resolution
+// for v1/v2 profiles, its two chain deployments, and the gear-gated
+// pull-up / chin-up Alternatives. Run: node rpe-program.check.mjs
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
@@ -29,7 +31,7 @@ const swapsSource = readFileSync(SOURCE_DIR + "web/swaps.js", "utf8");
 vm.runInContext(source + "\n" + swapsSource + `
 ;globalThis.__api = { programMeta, weeks, phases, phaseGroups, days, getSession, journalExercises,
   startingLoads, rpeNextSetSuggestion, rpeRecommendLift, rpeSettings, rpeSaveSettings,
-  rpeHealthPayload, rpeHealthURL, swapChoices, swaps };`, context);
+  rpeHealthPayload, rpeHealthURL, swapChoices, swapOptionVisible, swaps };`, context);
 const api = context.__api;
 const { getSession, journalExercises } = api;
 const finishedAt = "2026-11-30T15:00:00.000Z";
@@ -43,7 +45,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v2", api.programMeta.program === "rpe" && api.programMeta.version === "v2");
+check("program stamps rpe/v3", api.programMeta.program === "rpe" && api.programMeta.version === "v3");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -335,8 +337,15 @@ api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
 const altProblems = [];
 for (const [id, exercise] of deployable) {
   const choices = api.swapChoices(exercise);
-  if (choices.length < 2 || choices.length > 3) altProblems.push(`${id}: ${choices.length} alternatives`);
-  if (!choices.some(choice => choice.weighted === false)) altProblems.push(`${id}: no bodyweight option`);
+  // v3: gear-gated options (pull-up / chin-up carry needs:"pullUp") ride
+  // the full resolution list but are only OFFERED while their tick is on,
+  // so the 2-3 count and the bodyweight presence are judged on the
+  // visible window under the profile in force — none of the profiles
+  // above ticks the pull-up bar, so their visible lists are the v2 lists.
+  // The slot invariants below still run against the full list.
+  const visible = choices.filter(choice => api.swapOptionVisible(choice, exercise.logKey ?? exercise.id));
+  if (visible.length < 2 || visible.length > 3) altProblems.push(`${id}: ${visible.length} visible alternatives`);
+  if (!visible.some(choice => choice.weighted === false)) altProblems.push(`${id}: no bodyweight option`);
   if (!choices.every(choice => choice.logKey.startsWith(id + ":") && choice.sets === exercise.sets && Number.isFinite(choice.target)))
     altProblems.push(`${id}: a choice lost the slot's sets/target or key`);
   if (Number.isFinite(exercise.cap) && !choices.every(choice => choice.cap === exercise.cap))
@@ -386,7 +395,64 @@ api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
 check("MID main lift carries the calibration-set note while the window is open",
   getSession(0, 0, { sets: {}, band: "mid", anchor: "squat" }).exercises[0].detail.includes("Calibration set"));
 
+// --- v3: pull-up bar — default-off, chain deployments, gated alternatives ---------
+const pullUpGear = { cables: false, dipBars: false, stabilityBall: false, medicineBall: false, kettlebells: true, treadmill: true, bands: true, pullUp: true };
+api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true, bands: true } });
+check("v3: a v2-saved profile (bands key, no pullUp key) resolves the pull-up bar off",
+  api.rpeSettings().gear.pullUp === false);
+api.rpeSaveSettings({ experience: "intermediate", gear: pullUpGear });
+rotation();
+check("v3: pull-up bar, no cables: press HIGH pull slot deploys the pull-up, ahead of the band row",
+  ids(getSession(0, 1, { sets: {}, band: "high", anchor: "press" }))[2] === "rpe-pull-up",
+  ids(getSession(0, 1, { sets: {}, band: "high", anchor: "press" })).join(", "));
+const pullUpSlot = getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).exercises[2];
+check("v3: the deployed pull-up is bodyweight — 3 sets of 8, no RPE cap, pair group A",
+  pullUpSlot.sets === 3 && pullUpSlot.target === 8 && pullUpSlot.weighted === false &&
+  pullUpSlot.cap === null && pullUpSlot.group === "A");
+check("v3: pull-up bar: hinge MID circuit pull deploys the pull-up",
+  ids(getSession(0, 2, { sets: {}, band: "mid", anchor: "hinge" }))[2] === "rpe-pull-up",
+  ids(getSession(0, 2, { sets: {}, band: "mid", anchor: "hinge" })).join(", "));
+check("v3: pull-up bar keeps session math: press HIGH still 5 exercises, hinge MID still 5",
+  getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).exercises.length === 5 &&
+  getSession(0, 2, { sets: {}, band: "mid", anchor: "hinge" }).exercises.length === 5);
+api.rpeSaveSettings({ experience: "intermediate", gear: { ...pullUpGear, cables: true } });
+check("v3: cables + pull-up bar: cables still head the press HIGH pull slot",
+  ids(getSession(0, 1, { sets: {}, band: "high", anchor: "press" }))[2] === "rpe-pulldown");
+api.rpeSaveSettings({ experience: "intermediate", gear: { ...pullUpGear, pullUp: false } });
+const anyPullUp = ["squat", "press", "hinge"].some(anchor =>
+  ["high", "mid", "low"].some(band =>
+    ids(getSession(0, 0, { sets: {}, band, anchor })).includes("rpe-pull-up")));
+check("v3: pull-up bar unticked: the pull-up deploys nowhere", !anyPullUp);
+// The fold gate is display-only: with the bar off, the pulldown fold
+// offers exactly the v2 three while resolution keeps all five options.
+api.rpeSaveSettings({ experience: "intermediate", gear: { ...pullUpGear, cables: true, pullUp: false } });
+rotation("0-0");
+const pulldownSlot = getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).exercises[2];
+const visibleNames = slot => api.swapChoices(slot)
+  .filter(choice => api.swapOptionVisible(choice, slot.id)).slice(0, 3).map(choice => choice.name).join(",");
+check("v3: the pulldown slot is deployed for the alternatives checks", pulldownSlot.id === "rpe-pulldown");
+check("v3: bar unticked, the pulldown fold offers exactly the v2 three",
+  visibleNames(pulldownSlot) === "Band row,Dumbbell pullover,Inverted row", visibleNames(pulldownSlot));
+check("v3: resolution still carries all five pull options with the bar unticked",
+  api.swapChoices(pulldownSlot).map(choice => choice.name).join(",") === "Pull-up,Chin-up,Band row,Dumbbell pullover,Inverted row",
+  api.swapChoices(pulldownSlot).map(choice => choice.name).join(","));
+api.rpeSaveSettings({ experience: "intermediate", gear: { ...pullUpGear, cables: true, pullUp: true } });
+check("v3: bar ticked, the pulldown fold leads with pull-up and chin-up",
+  visibleNames(pulldownSlot) === "Pull-up,Chin-up,Band row", visibleNames(pulldownSlot));
+api.rpeSaveSettings({ experience: "intermediate", gear: pullUpGear });
+rotation();
+const deployedPullUp = getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).exercises[2];
+const pullUpVisible = api.swapChoices(deployedPullUp).filter(choice => api.swapOptionVisible(choice, deployedPullUp.id));
+check("v3: the deployed pull-up offers 2-3 alternatives with a bodyweight option",
+  deployedPullUp.id === "rpe-pull-up" && pullUpVisible.length >= 2 && pullUpVisible.length <= 3 &&
+  pullUpVisible.some(choice => choice.weighted === false), pullUpVisible.map(choice => choice.name).join(", "));
+const pullUpRecord = { sets: { "rpe-pull-up": { 0: { value: 6, rpe: 7 } } }, band: "high", anchor: "press" };
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
+check("v3: journalExercises resurrects pull-up sets after the bar is unticked",
+  journalExercises(0, 1, pullUpRecord).some(exercise => exercise.id === "rpe-pull-up"));
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
+
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} rpe-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, and Alternatives with per-variation history.");
+console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, Alternatives with per-variation history, and the v3 pull-up bar (default-off, chain deployments, gated alternatives).");

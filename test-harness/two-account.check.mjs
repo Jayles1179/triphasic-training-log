@@ -11,7 +11,9 @@
 //      on <html> plus her purple theme-color, Jason's carries neither and
 //      is byte-identical to the pre-theme shell (reconstructed from the
 //      repo tree's template with the worker's Jason fills, when that tree
-//      is readable);
+//      is readable). RPE v3 adds the header brand to the same per-program
+//      fill: Jason's and Megan's shells keep the original brand markup,
+//      the RPE shell's brand reads "RPE TRAINING";
 //  (c) isolation: each account's journal starts empty, round-trips its own
 //      writes, and never shows the other account's data, in either
 //      direction, after both have written;
@@ -155,17 +157,28 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       !jasonShell.includes("data-program") &&
       /name="theme-color" content="#101318"/.test(jasonShell) &&
       /<html lang="en">/.test(jasonShell));
+    check("(b2) header brand: Jason's and Megan's shells keep the original brand markup",
+      jasonShell.includes('TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>') &&
+      meganShell.includes('TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>'));
+    check("(b2) header brand: the RPE shell reads RPE TRAINING, never the Triphasic brand",
+      rpeShell.includes('RPE<span class="brand-light"> TRAINING</span>') &&
+      !rpeShell.includes('TRIPHASIC<span class="brand-light">'));
     // Jason's shell unchanged by the theme work: rebuild the expected shell
     // from the repo tree's template with the worker's Jason fills. (The
     // mirror tracks the shipped repo, so its template now carries the
     // __THEME_COLOR__ / __HTML_ATTRS__ placeholders too; Jason's fills are
     // the pre-theme values — no attribute, the dark theme color — which is
-    // exactly the invariant: the theme adds nothing to his page.)
+    // exactly the invariant: the theme adds nothing to his page. RPE v3
+    // adds the brand placeholders to the same chain: Jason's brand fill
+    // is the original brand markup, so the invariant covers the header
+    // too — his shell is still byte for byte the pre-v3 shell.)
     let v23Shell = null;
     try {
       const template = await readFile(new URL("../repo/production-source/web/index.html", import.meta.url), "utf8");
       v23Shell = template
         .replace("__HTML_ATTRS__", "")
+        .replace("__BRAND_LABEL__", "Triphasic workouts")
+        .replace("__BRAND__", 'TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>')
         .replace("__THEME_COLOR__", "#101318")
         .replace("__JOURNAL_ACCOUNT__", "jason")
         .replace("__PROGRAM_ID__", "triphasic")
@@ -376,8 +389,8 @@ async function loadRpeApp(origin, cookie) {
     }
     check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
     const stamp = serverDoc.sessions?.["0-0"] ?? {};
-    check("(f) the server journal carries the session stamps (rpe/v2)",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v2" &&
+    check("(f) the server journal carries the session stamps (rpe/v3)",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v3" &&
       stamp.readiness === 9 && stamp.band === "high" && stamp.anchor === "squat" &&
       stamp.block === 1 && stamp.blockWeek === 1,
       JSON.stringify(stamp));
@@ -398,6 +411,8 @@ async function loadRpeApp(origin, cookie) {
 
     check("(g) the setup panel offers the Resistance bands tick",
       !!doc.querySelector("[data-rpe-gear='bands']"));
+    check("(g) the setup panel offers the Pull-up bar tick (v3)",
+      !!doc.querySelector("[data-rpe-gear='pullUp']"));
     const healthBox = doc.querySelector("[data-rpe-health]");
     check("(g) the setup panel carries the Apple Health checkbox with its exact label",
       !!healthBox && healthBox.closest("label").textContent.includes("Upload finished workouts to Apple Health"));
@@ -485,5 +500,5 @@ async function loadRpeApp(origin, cookie) {
 
 const failed = results.filter(r => !r.pass);
 console.log(failed.length ? `\n${failed.length} two-account checks FAILED` :
-  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, the RPE front end deploying a tier from the readiness picker with its stamps synced, and the v2 surfaces (bands + health setup ticks, a mid-session Alternatives swap journaling both history lines, the health hand-off button gated on the opt-in, and the Bike modality toggle journaling its stamp).");
+  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, the RPE front end deploying a tier from the readiness picker with its stamps synced, the v2 surfaces (bands + health setup ticks, a mid-session Alternatives swap journaling both history lines, the health hand-off button gated on the opt-in, and the Bike modality toggle journaling its stamp), and the v3 surfaces (the RPE-only header brand and the Pull-up bar setup tick).");
 process.exit(failed.length ? 1 : 0);

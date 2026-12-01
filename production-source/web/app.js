@@ -232,6 +232,7 @@ function inlineSwapsHTML(exercise,original) {
   if (currentRecord().finished || state.day===3 || original.id==="broad-jump") return "";
   if (!swaps[original.id]?.length) return "";
   const choices = swapChoices(original,sessionStyle())
+    .filter(option => swapOptionVisible(option, exercise.logKey ?? original.id))
     .filter((option,index) => index<3 || option.logKey===exercise.logKey);
   const foldKey = `${keyFor(state.week,state.day)}:${original.id}`;
   const open = openSwapFolds.has(foldKey);
@@ -390,7 +391,7 @@ function sessionExercises(session) {
 // every other program's markup passes through untouched) -------------------
 function rpeSetupPanelHTML() {
   const settings = rpeSettings();
-  const gearLabels = {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill", bands:"Resistance bands"};
+  const gearLabels = {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill", bands:"Resistance bands", pullUp:"Pull-up bar"};
   const expLabels = {novice:"Novice", intermediate:"Intermediate", experienced:"Experienced"};
   return `<section class="panel rpe-setup" aria-label="Template setup">
     <h2>Template setup</h2>

@@ -282,14 +282,23 @@ const swaps = {
     alternative("Dead bug","Low back stays glued down; exhale as the limbs extend. Log reps per side.",{weighted:false,perSide:true,target:8,unit:"reps"})
   ],
   "rpe-pulldown":[
+    alternative("Pull-up","Full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,repOffset:-2,needs:"pullUp"}),
+    alternative("Chin-up","Palms facing you, full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,repOffset:-2,needs:"pullUp"}),
     alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false}),
     alternative("Dumbbell pullover","One dumbbell, arms nearly straight, lower behind your head and pull back over your chest.",{weighted:true,perSide:false}),
     alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,repOffset:-2})
   ],
   "rpe-db-pullover":[
+    alternative("Pull-up","Full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,repOffset:-2,needs:"pullUp"}),
+    alternative("Chin-up","Palms facing you, full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,repOffset:-2,needs:"pullUp"}),
     alternative("Cable lat pulldown","Full stretch at the top, bar to the upper chest.",{weighted:true,perSide:false}),
     alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false}),
     alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,repOffset:-2})
+  ],
+  "rpe-pull-up":[
+    alternative("Chin-up","Palms facing you, full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false}),
+    alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false,repOffset:2}),
+    alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false})
   ],
   "rpe-pallof":[
     alternative("Band Pallof press","Anchor the band at chest height; brace hard, ribs down, no rotation.",{weighted:true,perSide:true}),
@@ -300,6 +309,8 @@ const swaps = {
     alternative("Dead bug","Low back stays glued down; exhale as the limbs extend.",{weighted:false,perSide:true})
   ],
   "rpe-band-row":[
+    alternative("Pull-up","Full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,repOffset:-2,needs:"pullUp"}),
+    alternative("Chin-up","Palms facing you, full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,repOffset:-2,needs:"pullUp"}),
     alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true,repOffset:-2}),
     alternative("Chest-supported dumbbell row","Lie face down on an incline bench; log load per hand.",{weighted:true,perHand:true,perSide:false,repOffset:-2}),
     alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,repOffset:-2})
@@ -343,6 +354,8 @@ const swaps = {
     alternative("Bird dog","On all fours, reach one arm and the opposite leg long; keep the pelvis still. Log reps per side.",{weighted:false,perSide:true})
   ],
   "rpe-inverted-row":[
+    alternative("Pull-up","Full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,needs:"pullUp"}),
+    alternative("Chin-up","Palms facing you, full hang to chin over the bar. Stop 2 reps shy of failure and log the reps you did.",{weighted:false,perSide:false,needs:"pullUp"}),
     alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true,target:8}),
     alternative("Band row","Anchor the band at chest height and row to the ribs.",{weighted:true,perSide:false,target:10}),
     alternative("Prone Y raise","Face down on the floor or a bench, thumbs up, lift the arms into a Y and squeeze the shoulder blades.",{weighted:false,perSide:false,target:10})
@@ -446,6 +459,21 @@ function swapChoices(exercise, style) {
   return choices;
 }
 const exerciseLogKey = exercise => exercise.logKey ?? exercise.id;
+// Gear-gated alternatives (RPE template v3): an option may name the
+// equipment tick it needs ("needs" — today only the pull-up bar). Such an
+// option is OFFERED only while that tick is on in the template settings.
+// This filter is display-only — the fold and the Exercise Swaps page
+// apply it before their first-three window — while resolution
+// (swapChoices itself: history, progression, performed-set lookup)
+// always sees the full list, so a variation logged while the tick was on
+// still resolves after it is unticked. The active swap is never hidden.
+// No Jason/Megan option carries a need, so their lists are untouched.
+function swapOptionVisible(option, activeKey) {
+  if (!option.needs || option.logKey === activeKey) return true;
+  try {
+    return typeof rpeSettings === "function" && !!rpeSettings()?.gear?.[option.needs];
+  } catch { return false; }
+}
 const substitutedExercise = (exercise,key) => swapChoices(exercise).find(option => option.logKey===key) ?? exercise;
 function activeExercises(session,record) {
   return session.exercises.map(exercise => substitutedExercise(exercise,record.swaps?.[exercise.id]));
@@ -479,7 +507,7 @@ function renderSwaps() {
     <div class="notice"><strong>In this workout · ${active.name}</strong>
     <div>${targetText(active)} · ${active.detail}${active.cap ? ` Effort cap RPE ${active.cap}.` : ""}</div>
     <div>A swap fills the remaining sets for this exercise. Each variation keeps its own load history.</div></div>
-    <div class="swap-options">${swapChoices(original,sessionStyle()).filter((option,index) => index<3 || option.logKey===activeKey).map(option => `<article class="set-card swap-option">
+    <div class="swap-options">${swapChoices(original,sessionStyle()).filter(option => swapOptionVisible(option,activeKey)).filter((option,index) => index<3 || option.logKey===activeKey).map(option => `<article class="set-card swap-option">
       <div><h3>${option.name}</h3><p>${targetText(option)} · ${option.detail}${option.cap ? ` Effort cap RPE ${option.cap}.` : ""}</p></div>
       <button class="button ${activeKey===option.logKey ? "" : "primary"}" type="button" data-use-swap="${option.logKey}"
         aria-label="${activeKey===option.logKey ? "Selected" : "Swap to"} ${option.name}" ${activeKey===option.logKey ? "disabled" : ""}>${activeKey===option.logKey ? "Selected" : "Swap in"}</button>

@@ -1,9 +1,13 @@
-// RPE template program (v2) — "Full-Body Tiers" (Architecture Build-Out B).
+// RPE template program (v3) — "Full-Body Tiers" (Architecture Build-Out B).
 // v2 adds resistance bands to the equipment profile and swap chains, bike
 // and rower versions of the conditioning mini-day behind a modality toggle,
 // and an Apple Health hand-off (a settings opt-in plus a "Send to Apple
 // Health" button that passes the finished workout to the trainee's
 // "Log RPE Workout" Shortcut — a web app cannot write to HealthKit itself).
+// v3 adds a pull-up bar to the equipment profile: ticked, it deploys the
+// pull-up in the vertical-pull preset chains (behind cables, ahead of the
+// band row) and unlocks pull-up / chin-up in the pull slots' Alternatives
+// folds; unticked, every render is exactly v2.
 //
 // A reusable template, not a fixed plan: every session is full-body, built
 // around one anchor lift that rotates squat -> press -> hinge per COMPLETED
@@ -21,7 +25,7 @@
 // anchor completions at or under cap step the load up. Equipment profile and
 // experience level are template settings, kept on the device (localStorage),
 // that resolve the preset swap chains and scale accessory volume.
-const programMeta = { program: "rpe", version: "v2" };
+const programMeta = { program: "rpe", version: "v3" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
@@ -34,7 +38,9 @@ const rpeDefaultSettings = () => ({
   // doc); the setup panel unticks whatever the trainee does not have.
   // Bands default off: they joined the profile in v2, so profiles saved by
   // v1 (which have no bands key) resolve to unticked, never silently on.
-  gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true, bands: false },
+  // Pull-up bar likewise defaults off: it joined in v3, so profiles saved
+  // by v1/v2 (no pullUp key) resolve to unticked.
+  gear: { cables: true, dipBars: false, stabilityBall: false, medicineBall: true, kettlebells: true, treadmill: true, bands: false, pullUp: false },
   conditioningModality: "treadmill",
   appleHealth: false
 });
@@ -223,6 +229,7 @@ function rpeHighSession(anchor, ctx) {
     { ex: lift("rpe-squat", "Back squat", 3, 6, "reps", "Second lift, still barbell. Rest 2 min between sets.", false, cap), role: "main" },
     { ex: rpePick(settings, [
         { needs: "cables", make: () => lift("rpe-pulldown", "Cable lat pulldown", 3, 10, "reps", pair, false, cap, { group: "A" }) },
+        { needs: "pullUp", make: () => item("rpe-pull-up", "Pull-up", 3, 8, "reps", `${pair} Full hang to chin over the bar. Submax — stop 2 reps shy of failure and log the reps you did.`, false, { group: "A" }) },
         { needs: "bands", make: () => lift("rpe-band-row", "Band row", 3, 10, "reps", `${pair} Anchor the band at chest height and row to the ribs.`, false, cap, { group: "A" }) },
         { make: () => lift("rpe-db-pullover", "Dumbbell pullover", 3, 10, "reps", pair, false, cap, { group: "A" }) }
       ]), role: "accessory" },
@@ -287,6 +294,7 @@ function rpeMidSession(anchor, ctx) {
     { ex: lift("rpe-db-press", "Dumbbell overhead press", rounds, 8, "reps", circuitText(hingeNames), false, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: rpePick(settings, [
         { needs: "cables", make: () => lift("rpe-pulldown", "Cable lat pulldown", rounds, 10, "reps", circuitText(hingeNames), false, cap, { group: "A" }) },
+        { needs: "pullUp", make: () => item("rpe-pull-up", "Pull-up", rounds, 8, "reps", `${circuitText(hingeNames)} Full hang to chin over the bar. Submax — stop 2 reps shy of failure and log the reps you did.`, false, { group: "A" }) },
         { needs: "bands", make: () => lift("rpe-band-row", "Band row", rounds, 10, "reps", `${circuitText(hingeNames)} Anchor the band at chest height and row to the ribs.`, false, cap, { group: "A" }) },
         { make: () => item("rpe-inverted-row", "Inverted row", rounds, 8, "reps", circuitText(hingeNames), false, { group: "A" }) }
       ]), role: "accessory" },
@@ -521,6 +529,17 @@ function rpeExerciseCatalog() {
   for (const anchor of rpeAnchorOrder) {
     for (const band of ["high", "mid", "low"]) {
       const ctx = { cap: rpeBandCaps[band], deload: false, settings: bandProfile, densityBoost: false };
+      const built = band === "high" ? rpeHighSession(anchor, ctx) : band === "mid" ? rpeMidSession(anchor, ctx) : rpeLowSession(anchor, ctx);
+      for (const { ex } of built) if (!catalog[ex.id]) catalog[ex.id] = ex;
+    }
+  }
+  // v3 additions: the pull-up deployments (a pull-up-bar profile with no
+  // cables — the only way the pull-up chain entries win their slots), so
+  // sets logged under the pull-up still render after the profile changes.
+  const pullUpProfile = { experience: "intermediate", gear: { cables: false, dipBars: false, stabilityBall: false, medicineBall: false, kettlebells: false, treadmill: false, pullUp: true } };
+  for (const anchor of rpeAnchorOrder) {
+    for (const band of ["high", "mid", "low"]) {
+      const ctx = { cap: rpeBandCaps[band], deload: false, settings: pullUpProfile, densityBoost: false };
       const built = band === "high" ? rpeHighSession(anchor, ctx) : band === "mid" ? rpeMidSession(anchor, ctx) : rpeLowSession(anchor, ctx);
       for (const { ex } of built) if (!catalog[ex.id]) catalog[ex.id] = ex;
     }
