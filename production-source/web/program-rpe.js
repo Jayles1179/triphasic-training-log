@@ -1,4 +1,4 @@
-// RPE template program (v3) — "Full-Body Tiers" (Architecture Build-Out B).
+// RPE template program (v4) — "Full-Body Tiers" (Architecture Build-Out B).
 // v2 adds resistance bands to the equipment profile and swap chains, bike
 // and rower versions of the conditioning mini-day behind a modality toggle,
 // and an Apple Health hand-off (a settings opt-in plus a "Send to Apple
@@ -8,6 +8,12 @@
 // pull-up in the vertical-pull preset chains (behind cables, ahead of the
 // band row) and unlocks pull-up / chin-up in the pull slots' Alternatives
 // folds; unticked, every render is exactly v2.
+// v4 adds the session average RPE: a read-only Avg RPE box beside the
+// duration field (the live mean of every logged set's RPE, tap to expand
+// the per-exercise breakdown), the average stamped onto the record at
+// finish (avgRpe), an automatic Apple Health hand-off on Finish when the
+// opt-in is on (the Send button stays as a fallback), and a fifth payload
+// line carrying the average.
 //
 // A reusable template, not a fixed plan: every session is full-body, built
 // around one anchor lift that rotates squat -> press -> hinge per COMPLETED
@@ -25,7 +31,7 @@
 // anchor completions at or under cap step the load up. Equipment profile and
 // experience level are template settings, kept on the device (localStorage),
 // that resolve the preset swap chains and scale accessory volume.
-const programMeta = { program: "rpe", version: "v3" };
+const programMeta = { program: "rpe", version: "v4" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
@@ -632,6 +638,8 @@ function rpeNextSetSuggestion(exercise, set) {
 //   line 2: duration in whole minutes
 //   line 3: session date (ISO, from the finish stamp)
 //   line 4: session label (e.g. "Squat — HIGH")
+//   line 5: "Avg RPE 7.3" — only when the finish stamped a session
+//           average (v4); the Shortcut never reads it, so it is inert.
 const rpeHealthShortcutName = "Log RPE Workout";
 function rpeRecordMinutes(record) {
   try {
@@ -648,11 +656,19 @@ function rpeHealthPayload(session, record) {
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
   const date = String(record.finished).slice(0, 10);
   const band = rpeBandLabels[session.rpeBand] ?? String(session.rpeBand ?? "").toUpperCase();
+  let lines;
   if (session.rpeAnchor === "conditioning") {
     const modality = rpeCondModality({ conditioningModality: session.rpeModality });
-    return [rpeHealthTypes[modality], minutes, date, `${rpeModalityLabels[modality]} — ${band}`].join("\n");
+    lines = [rpeHealthTypes[modality], minutes, date, `${rpeModalityLabels[modality]} — ${band}`];
+  } else {
+    lines = ["Strength", minutes, date, `${rpeAnchorTitles[session.rpeAnchor]} — ${band}`];
   }
-  return ["Strength", minutes, date, `${rpeAnchorTitles[session.rpeAnchor]} — ${band}`].join("\n");
+  // v4: the session's average RPE rides along as a fifth line when the
+  // finish stamped one (record.avgRpe). Lines 1–4 are byte-unchanged,
+  // and the Shortcut reads only lines 1–2, so the extra line is inert.
+  const avgRpe = Number(record.avgRpe);
+  if (Number.isFinite(avgRpe) && avgRpe > 0) lines.push(`Avg RPE ${avgRpe.toFixed(1)}`);
+  return lines.join("\n");
 }
 function rpeHealthURL(session, record) {
   const payload = rpeHealthPayload(session, record);

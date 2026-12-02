@@ -45,7 +45,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v3", api.programMeta.program === "rpe" && api.programMeta.version === "v3");
+check("program stamps rpe/v4", api.programMeta.program === "rpe" && api.programMeta.version === "v4");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -273,6 +273,18 @@ check("health URL calls the Shortcut by its exact name, payload as text input",
     "shortcuts://run-shortcut?name=Log%20RPE%20Workout&input=text&text=" +
     encodeURIComponent("Strength\n57\n2026-11-30\nSquat — HIGH"),
   api.rpeHealthURL(liftSession, liftRecord));
+
+// --- v4: payload line 5 — the stamped session average rides along --------------
+check("v4: payload line 5 carries the stamped average, lines 1-4 byte-unchanged",
+  api.rpeHealthPayload(liftSession, { ...liftRecord, avgRpe: 7.3 }) ===
+    "Strength\n57\n2026-11-30\nSquat — HIGH\nAvg RPE 7.3",
+  JSON.stringify(api.rpeHealthPayload(liftSession, { ...liftRecord, avgRpe: 7.3 })));
+check("v4: a whole-number average still prints one decimal on line 5 (Avg RPE 8.0)",
+  api.rpeHealthPayload(liftSession, { ...liftRecord, avgRpe: 8 }).endsWith("\nAvg RPE 8.0"));
+check("v4: the URL encodes the five-line payload whole",
+  api.rpeHealthURL(liftSession, { ...liftRecord, avgRpe: 7.3 }) ===
+    "shortcuts://run-shortcut?name=Log%20RPE%20Workout&input=text&text=" +
+    encodeURIComponent("Strength\n57\n2026-11-30\nSquat — HIGH\nAvg RPE 7.3"));
 api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
 
 // --- The percentage table (the design's worked bench example) ----------------------
@@ -455,4 +467,4 @@ api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} rpe-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, Alternatives with per-variation history, and the v3 pull-up bar (default-off, chain deployments, gated alternatives).");
+console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, Alternatives with per-variation history, the v3 pull-up bar (default-off, chain deployments, gated alternatives), and the v4 payload's fifth line carrying the stamped session average.");

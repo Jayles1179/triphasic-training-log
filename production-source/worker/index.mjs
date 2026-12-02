@@ -35,7 +35,12 @@ const session = value => safeRecord(value, {
   // the modality the Day 4 mini-day was trained on.
   modality:value => ["treadmill", "bike", "rower"].includes(value),
   block:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 99,
-  blockWeek:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 4
+  blockWeek:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 4,
+  // Session average RPE: the finish flow stamps the mean of the session's
+  // logged set RPEs beside the duration, on every program's records. A
+  // plain metric in RPE range; records finished before the stamp existed
+  // simply don't carry it.
+  avgRpe:value => metric(value) && Number(value) >= 1 && Number(value) <= 10
 });
 const conditioning = value => safeRecord(value, {
   plan:text, activity:text, minutes:metric, miles:metric, rpe:metric, note:text, finished:date,

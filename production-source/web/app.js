@@ -13,6 +13,9 @@ const triphasicProgram = typeof programMeta !== "undefined" && programMeta.progr
 // the setup panel (view state only — opened automatically the first time
 // the Apple Health checkbox is ticked, re-openable from the same panel).
 let rpeHealthSetupOpen = false;
+// Whether the Avg RPE breakdown is expanded under the finish row (view
+// state only, shared by all three programs — nothing is journaled).
+let avgRpeBreakdownOpen = false;
 
 function notify(message) {
   statusLine.textContent = message;
@@ -72,6 +75,30 @@ function durationMinutes(record) {
   if (validNumber(record.duration)) return record.duration;
   if (record.workoutElapsedMs != null) return Number((record.workoutElapsedMs/60000).toFixed(2));
   return "";
+}
+// The session's RPE summary (all programs): every set row in the record
+// carrying an RPE value counts once — per-set granularity, across all
+// exercises and swap variations, whose rows share the one sets map. A
+// set with no RPE entered is skipped, never counted as zero. Computed
+// from the record wherever it is shown, so it is live while logging and
+// correct on locked (finished) sessions.
+function sessionRpeSummary(record) {
+  let total = 0, count = 0;
+  for (const sets of Object.values(record?.sets ?? {})) {
+    for (const row of Object.values(sets ?? {})) {
+      if (!row || !validNumber(row.rpe) || Number(row.rpe) <= 0) continue;
+      total += Number(row.rpe);
+      count += 1;
+    }
+  }
+  return { count, total, average: count ? Math.round((total / count) * 10) / 10 : null };
+}
+// The average a finished session shows in the log: the avgRpe stamp the
+// finish wrote, or — for workouts finished before the stamp existed —
+// the same mean computed from the record's sets.
+function sessionAvgRpe(record) {
+  if (validNumber(record?.avgRpe) && Number(record.avgRpe) > 0) return Number(record.avgRpe);
+  return sessionRpeSummary(record).average;
 }
 function healthShortcutURL(record) {
   const finished = Date.parse(record.finished);
@@ -414,7 +441,7 @@ function rpeSetupPanelHTML() {
 function rpeHealthSetupHTML() {
   return `<div class="rpe-health-setup">
     <h3>Set up the “Log RPE Workout” Shortcut — one time, about 2 minutes</h3>
-    <p class="muted">This app can't write to Apple Health by itself, so it hands each finished workout to a Shortcut, and the Shortcut does the logging. Build it once; after that, sending a workout is one tap on the “Send to Apple Health” button that appears when you finish a workout.</p>
+    <p class="muted">This app can't write to Apple Health by itself, so it hands each finished workout to a Shortcut, and the Shortcut does the logging. Build it once; after that, tapping Finish hands the workout over automatically — and a “Send to Apple Health” button stays on the finished workout in case you ever need to send it again.</p>
     <ol>
       <li>Open the <strong>Shortcuts</strong> app and tap <strong>+</strong> at the top right.</li>
       <li>Tap the name at the top, tap <strong>Rename</strong>, and type exactly <strong>Log RPE Workout</strong> — the name has to match letter for letter, or the app can't find it.</li>
@@ -476,6 +503,57 @@ function rpeBandBannerHTML(session,saved) {
       `<button type="button" class="button" data-rpe-band="${other}">${rpeBandLabels[other]}</button>`).join("")}</div>` : ""}
   </div>`;
 }
+// The finish row (all programs): the duration field and the Avg RPE box
+// side by side at the bottom of the workout panel. The box is read-only —
+// it shows the session's running average from sessionRpeSummary, an em
+// dash until the first set carries an RPE — and tapping it folds the
+// per-exercise breakdown open and shut. Exercises are identified the way
+// the journal sees them: the deployed exercise / swap variation that
+// owns the logged rows, in the session's exercise order.
+function avgRpeBreakdownLines(week, day, record) {
+  return journalExercises(week, day, record).flatMap(original =>
+    [original, ...swapChoices(original)].flatMap(exercise => {
+      const values = Object.entries(record.sets?.[exerciseLogKey(exercise)] ?? {})
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .map(([, row]) => row)
+        .filter(row => row && validNumber(row.rpe) && Number(row.rpe) > 0)
+        .map(row => Number(row.rpe));
+      return values.length ? [{ name: exercise.name, values }] : [];
+    }));
+}
+function finishBoxesHTML(saved) {
+  const summary = sessionRpeSummary(saved);
+  const average = summary.average === null ? "—" : summary.average.toFixed(1);
+  let breakdown = "";
+  if (avgRpeBreakdownOpen && summary.count) {
+    const lines = avgRpeBreakdownLines(state.week, state.day, saved);
+    if (lines.length) {
+      const total = Number.isInteger(summary.total) ? String(summary.total) :
+        String(Math.round(summary.total * 10) / 10);
+      breakdown = `<div class="avg-rpe-breakdown">${lines.map(line =>
+        `<p><strong>${escapeHTML(line.name)}</strong> — ${line.values.join(" · ")}</p>`).join("")}
+        <p class="muted">${summary.count} ${summary.count === 1 ? "set" : "sets"} · total ${total} · average ${average}</p></div>`;
+    }
+  }
+  return `<div class="finish-row">
+    <label class="field duration">Actual duration (min)<input id="duration" ${saved.finished ? "readonly" : ""} type="number" min="0" max="300" step="1" inputmode="numeric" value="${escapeHTML(saved.duration)}" placeholder="${durationMinutes(saved)}"></label>
+    <button type="button" class="avg-rpe-box" data-avg-rpe-toggle aria-expanded="${avgRpeBreakdownOpen}">
+      <span>Avg RPE</span><span class="avg-rpe-value">${average}</span>
+    </button>
+  </div>${breakdown}`;
+}
+// Typing a set and tapping Done do not re-render the session, so the
+// finish row is refreshed in place when an RPE field changes — the same
+// in-place pattern updateNextSet uses for the next set's suggestion.
+function refreshAvgRpe() {
+  const row = view.querySelector(".finish-row");
+  if (!row) return;
+  const holder = document.createElement("div");
+  holder.innerHTML = finishBoxesHTML(currentRecord());
+  const oldBreakdown = view.querySelector(".avg-rpe-breakdown");
+  row.replaceWith(...holder.childNodes);
+  if (oldBreakdown) oldBreakdown.remove();
+}
 function renderSession() {
   const session = getSession(state.week,state.day,currentRecord());
   const saved = currentRecord();
@@ -499,7 +577,7 @@ function renderSession() {
     ${rpeProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
-    <label class="field duration">Actual duration (min)<input id="duration" ${saved.finished ? "readonly" : ""} type="number" min="0" max="300" step="1" inputmode="numeric" value="${escapeHTML(saved.duration)}" placeholder="${durationMinutes(saved)}"></label>
+    ${finishBoxesHTML(saved)}
     ${!saved.finished && !session.optional && (typeof healthExportEnabled === "undefined" || healthExportEnabled) ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
       ${healthExportSelections.has(keyFor(state.week,state.day)) ? "checked" : ""}>
       <span><strong>Send to Apple Health on finish</strong><small>Requires the Log Triphasic Workout iPhone Shortcut. Skip if your Watch recorded this session.</small></span></label>` : ""}
@@ -540,10 +618,11 @@ function workoutLogHTML(key,record,expanded=false) {
   const [week,day] = key.split("-").map(Number);
   const date = new Date(record.finished).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
   const exercises = recordedExercises(week,day,record);
+  const avgRpe = sessionAvgRpe(record);
   const dayTitle = rpeProgram && record.anchor ?
     (record.anchor==="conditioning" ? `Conditioning mini-day${record.modality ? " · "+({treadmill:"Treadmill",bike:"Bike",rower:"Rower"})[record.modality] : ""}` : `${rpeAnchorTitles[record.anchor]} anchor session`) : days[day].name;
   return `<details class="exercise-history workout-log" ${expanded ? "open" : ""}>
-    <summary>${dayTitle} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}</small></summary>
+    <summary>${dayTitle} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}${avgRpe !== null ? ` · Avg RPE ${avgRpe.toFixed(1)}` : ""}</small></summary>
     <div class="workout-log-results">
     ${exercises.length ? exercises.map(({exercise,rows})=>`<div><h4>${exercise.name}</h4><ul>
       ${rows.map(([index,row])=>`<li>${resultHTML(exercise,index,row)}</li>`).join("")}</ul></div>`).join("") :
@@ -551,6 +630,24 @@ function workoutLogHTML(key,record,expanded=false) {
     ${record.note ? `<p class="logged-note">${escapeHTML(record.note)}</p>` : ""}
     <button type="button" class="button" data-history="${key}">Open workout</button>
     </div></details>`;
+}
+// The Progress tab's headline number (all programs): the account's
+// overall average RPE across every finished workout, computed per set —
+// every RPE-logged set in every finished workout counts once — with the
+// finished-workout and set counts it rests on. An em dash until the
+// first RPE is logged anywhere.
+function overallRpeHTML(finished) {
+  let total = 0, count = 0;
+  for (const [, record] of finished) {
+    const summary = sessionRpeSummary(record);
+    total += summary.total;
+    count += summary.count;
+  }
+  const average = count ? (Math.round((total / count) * 10) / 10).toFixed(1) : "—";
+  return `<h2>Overall avg RPE</h2><div class="summary-grid">
+    <div class="metric"><span>Overall avg RPE</span><strong>${average}</strong>
+    <small>${finished.length} finished ${finished.length === 1 ? "workout" : "workouts"} · ${count} RPE-logged ${count === 1 ? "set" : "sets"}</small></div>
+    </div>`;
 }
 function weeklyLogHTML(finished) {
   const grouped = weeks.map((_,week)=>finished.filter(([key])=>key.startsWith(week+"-")));
@@ -661,7 +758,7 @@ function renderProgress() {
     <div class="metric"><span>Week ${retestWeek}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `<section class="panel summary">${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?
@@ -837,6 +934,7 @@ view.addEventListener("input",event=>{
   else if (field.id==="duration") record.duration = field.value;
   else writeSetField(record,field);
   const saved = persist();
+  if (field.dataset.field==="rpe") refreshAvgRpe();
   const card = field.closest(".set-card");
   if (card) {
     const session = getSession(state.week,state.day,currentRecord());
@@ -871,6 +969,7 @@ function advanceSet(button) {
   }
   record.sets[card.dataset.rowLogKey][card.dataset.rowSet].done = true;
   const saved = persist();
+  refreshAvgRpe();
   scheduleJournalSync(0);
   card.classList.toggle("recorded",saved);
   status.textContent = saved ? "Set logged" : "Set waiting to sync";
@@ -1005,6 +1104,12 @@ view.addEventListener("click",event=>{
     const url = typeof rpeHealthURL === "function" ? rpeHealthURL(session,currentRecord()) : null;
     if (url) window.location.href = url;
     else notify("Apple Health needs a duration — enter the actual duration above, then send again.");
+  } else if (button.dataset.avgRpeToggle!==undefined) {
+    // The Avg RPE box folds the per-exercise breakdown open and shut
+    // (view state only — nothing is journaled).
+    avgRpeBreakdownOpen = !avgRpeBreakdownOpen;
+    render();
+    view.querySelector("[data-avg-rpe-toggle]")?.focus({preventScroll:true});
   } else if (date || month) {
     logDate = date ?? "";
     logMonth = month ?? date.slice(0,7);
@@ -1065,7 +1170,12 @@ view.addEventListener("click",event=>{
       return;
     }
     const record = mutateCurrent();
-    if (record.finished) delete record.finished;
+    if (record.finished) {
+      delete record.finished;
+      // An unfinished session carries no final average — the stamp is
+      // recomputed from the sets at the next finish.
+      delete record.avgRpe;
+    }
     else {
       const hasSet = Object.values(record.sets).some(sets=>Object.values(sets).some(row=>validNumber(row.value)));
       if (!hasSet && !record.workoutStartedAt && record.workoutElapsedMs == null) {
@@ -1084,6 +1194,13 @@ view.addEventListener("click",event=>{
       const historicalUnload = legacyUnload(state.week,record);
       record.finished = new Date(now).toISOString();
       record.volumeVersion = historicalUnload ? 2 : 3;
+      // The finish stamps the session's average RPE beside the duration
+      // (all programs): the mean of every logged set's RPE, deployed
+      // into the Avg RPE box by the render below — or no stamp at all
+      // when no set carried one.
+      const { average } = sessionRpeSummary(record);
+      if (average === null) delete record.avgRpe;
+      else record.avgRpe = average;
       healthExportSelections.delete(keyFor(state.week,state.day));
     }
     const saved = persist();
@@ -1095,6 +1212,16 @@ view.addEventListener("click",event=>{
       const shortcut = healthShortcutURL(record);
       if (shortcut) window.location.href = shortcut;
       else notify("Workout saved. Apple Health needs a timed workout or an actual duration.");
+    }
+    // RPE template (v4): with the Apple Health opt-in on, finishing hands
+    // the workout to the "Log RPE Workout" Shortcut immediately — no
+    // second tap. The post-finish Send button stays as the fallback for
+    // sessions finished earlier. RPE account only: the other programs'
+    // per-session checkbox flow above is unchanged.
+    if (rpeProgram && saved && record.finished && rpeSettings().appleHealth) {
+      const session = getSession(state.week,state.day,record);
+      const url = typeof rpeHealthURL === "function" ? rpeHealthURL(session,record) : null;
+      if (url) window.location.href = url;
     }
   }
 });

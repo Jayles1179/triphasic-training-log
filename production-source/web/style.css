@@ -219,6 +219,17 @@ html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-colo
 .rpe-health-setup ol{margin:6px 0;padding-left:22px}
 .rpe-health-setup li{margin:6px 0}
 .rpe-health-send{margin-top:14px}
+/* Session average RPE (all programs): the finish row pairs the duration
+   field with the read-only Avg RPE box — its value tile mirrors the
+   input's box exactly — and the breakdown folds out underneath. */
+.finish-row{display:grid;grid-template-columns:minmax(0,160px) minmax(0,160px);gap:10px;margin-top:12px}
+.finish-row .duration{max-width:none;margin-top:0}
+.avg-rpe-box{display:grid;gap:4px;background:none;border:0;padding:0;text-align:left;color:var(--muted);font-size:.84rem}
+.avg-rpe-value{display:flex;align-items:center;color:var(--ink);background:var(--field-bg);border:1px solid #718097;border-radius:5px;padding:8px;min-height:43px;font-size:1rem;font-variant-numeric:tabular-nums}
+html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
+.avg-rpe-breakdown{border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin-top:10px;max-width:330px}
+.avg-rpe-breakdown p{margin:3px 0}
+.metric small{display:block;color:var(--muted);margin-top:2px}
 /* v26 superset pairs (Jason's program): A/B tags and the pairing note. */
 .pair-tag{display:inline-block;background:#432c25;border:1px solid #bd785e;color:var(--accent);border-radius:5px;font-size:.78rem;font-weight:800;padding:1px 7px;vertical-align:2px;letter-spacing:.05em}
 .superset-note{background:#252e3c;border-left:3px solid var(--orange);border-radius:3px;padding:9px 11px;color:#f5f7fa;font-size:.9rem}

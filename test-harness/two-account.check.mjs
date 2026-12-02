@@ -22,7 +22,7 @@
 //      root field is still rejected;
 //  (e) end to end in jsdom on a FRESH database: loading Megan's page and
 //      Jason's page with the real front end stamps each fresh journal
-//      from journal.js itself (megan/v2, triphasic/v26), Megan's page
+//      from journal.js itself (megan/v3, triphasic/v27), Megan's page
 //      renders her program (goblet squat opener, 24-workout hero), and
 //      her localStorage journal is namespaced to her account.
 //
@@ -33,7 +33,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 
 const SOURCE_DIR = new URL("../production-source/", import.meta.url).pathname;
 execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" });
@@ -247,6 +247,12 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       rCond.sessions?.["0-3"]?.modality === "bike" && rCond.sessions?.["0-3"]?.anchor === "conditioning");
     check("(d) an invalid band value is rejected",
       (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { band: "extreme" } } })).status === 400);
+    check("(d) a session avgRpe stamp is accepted (any program's finish writes it)",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { avgRpe: 7.5 } } })).status === 200);
+    check("(d) an out-of-range avgRpe is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { avgRpe: 11 } } })).status === 400);
+    check("(d) a non-numeric avgRpe is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { avgRpe: "high" } } })).status === 400);
     check("(d) an out-of-range readiness is rejected",
       (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { readiness: 11 } } })).status === 400);
     check("(d) an invalid session field is still rejected for the RPE account",
@@ -304,14 +310,17 @@ async function loadApp(origin, cookie) {
     check("(e) Megan's page renders her program",
       mDoc.querySelector(".exercise h3")?.textContent.includes("Goblet squat"),
       mDoc.querySelector(".exercise h3")?.textContent);
+    check("(e) Megan's workout carries the Avg RPE finish row, em dash before any set",
+      !!mDoc.querySelector(".finish-row [data-avg-rpe-toggle]") &&
+      (mDoc.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     check("(e) Megan's hero counts her 24 workouts",
       mDom.window.document.querySelector("#hero-count").innerHTML.includes("/ 24"));
     check("(e) Megan's localStorage journal is namespaced to her account",
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:megan") !== null &&
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
     const mServer = await getJournal(origin, megan.cookie);
-    check("(e) the real front end stamped Megan's fresh journal megan/v2",
-      mServer.program === "megan" && mServer.programVersion === "v2" &&
+    check("(e) the real front end stamped Megan's fresh journal megan/v3",
+      mServer.program === "megan" && mServer.programVersion === "v3" &&
       (!mServer.sessions || JSON.stringify(mServer.sessions) === "{}"),
       JSON.stringify({ program: mServer.program, programVersion: mServer.programVersion }));
     mDom.window.close();
@@ -321,9 +330,12 @@ async function loadApp(origin, cookie) {
     const jHeadings = [...jDom.window.document.querySelectorAll(".exercise h3")].map(h => h.textContent);
     check("(e) Jason's page still renders his program",
       jHeadings.some(h => h.includes("Back squat")), jHeadings.slice(0, 3).join(" | "));
+    check("(e) Jason's workout carries the Avg RPE finish row, em dash before any set",
+      !!jDom.window.document.querySelector(".finish-row [data-avg-rpe-toggle]") &&
+      (jDom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     const jServer = await getJournal(origin, jason.cookie);
-    check("(e) the real front end stamped Jason's fresh journal triphasic/v26",
-      jServer.program === "triphasic" && jServer.programVersion === "v26");
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v27",
+      jServer.program === "triphasic" && jServer.programVersion === "v27");
     jDom.window.close();
   } finally {
     server.close();
@@ -389,8 +401,8 @@ async function loadRpeApp(origin, cookie) {
     }
     check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
     const stamp = serverDoc.sessions?.["0-0"] ?? {};
-    check("(f) the server journal carries the session stamps (rpe/v3)",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v3" &&
+    check("(f) the server journal carries the session stamps (rpe/v4)",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v4" &&
       stamp.readiness === 9 && stamp.band === "high" && stamp.anchor === "squat" &&
       stamp.block === 1 && stamp.blockWeek === 1,
       JSON.stringify(stamp));
@@ -498,7 +510,216 @@ async function loadRpeApp(origin, cookie) {
   }
 }
 
+// ---------- Phase D: session average RPE (v4) — all three programs ----------
+// The Avg RPE box beside the duration field, its tap-to-expand breakdown,
+// the avgRpe stamp the finish writes, the averages in the log (stamped,
+// or computed for pre-stamp workouts), the overall average at the top of
+// the Progress tab, and the RPE-only Apple Health auto-send on Finish.
+// jsdom cannot navigate to a shortcuts:// URL; the attempt surfaces as a
+// "Not implemented: navigation" jsdomError, which is what proves the
+// hand-off fired (and, by its absence, that it did not).
+async function loadAppV4(origin, cookie, navErrors, readySelector) {
+  const nodeFetch = globalThis.fetch;
+  const nodeClone = globalThis.structuredClone;
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on("jsdomError", error => {
+    if (/navigation/.test(error.message)) navErrors.push(error.message);
+  });
+  const html = await (await nodeFetch(origin + "/", { headers: { Cookie: cookie } })).text();
+  const dom = new JSDOM(html, {
+    url: origin + "/",
+    resources: "usable",
+    runScripts: "dangerously",
+    pretendToBeVisual: true,
+    virtualConsole,
+    beforeParse(window) {
+      window.structuredClone = value => nodeClone(value);
+      window.CSS = window.CSS || {};
+      window.CSS.escape = window.CSS.escape ||
+        (value => String(value).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c));
+      if (!window.Element.prototype.scrollIntoView) window.Element.prototype.scrollIntoView = () => {};
+      window.fetch = async (input, init = {}) => {
+        const url = new URL(typeof input === "string" ? input : input.url, origin + "/");
+        const headers = new Headers(init.headers || {});
+        if (!headers.has("Origin")) headers.set("Origin", origin);
+        headers.set("Cookie", cookie);
+        return nodeFetch(url, { ...init, headers });
+      };
+    }
+  });
+  const ready = await until(() => dom.window.document.querySelector(readySelector), 8000);
+  if (!ready) throw new Error("app did not render " + readySelector);
+  const synced = await until(() =>
+    dom.window.document.querySelector("#journal-status")?.textContent === "Log synced", 8000);
+  if (!synced) throw new Error("app did not sync");
+  return dom;
+}
+{
+  const { server, origin } = await startServer(8802);
+  try {
+    const typeIn = (dom, input, value) => {
+      input.value = value;
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    };
+    const clickEl = (dom, element) =>
+      element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    const fillSet = (dom, key, set, load, value, rpe) => {
+      const row = dom.window.document.querySelector(`[data-row-log-key="${key}"][data-row-set="${set}"]`);
+      if (load !== null) typeIn(dom, row.querySelector("input[data-field='load']"), String(load));
+      typeIn(dom, row.querySelector("input[data-field='value']"), String(value));
+      if (rpe !== null) typeIn(dom, row.querySelector("input[data-field='rpe']"), String(rpe));
+      clickEl(dom, row.querySelector("[data-next-set]"));
+    };
+    const avgBoxText = dom => dom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "";
+    const serverSession = async (cookie, key) => (await getJournal(origin, cookie)).sessions?.[key] ?? {};
+    const poll = async fn => {
+      for (let attempt = 0; attempt < 40; attempt++) { if (await fn()) return true; await sleep(200); }
+      return fn();
+    };
+
+    // ---- Jason (triphasic/v27) ----
+    const jasonNav = [];
+    const jason = await signin(origin, JASON_PIN);
+    // A workout finished before the avgRpe stamp existed: the log must
+    // fall back to computing its average from the record's sets.
+    await patchJournal(origin, jason.cookie, {
+      sessions: { "1-0": { finished: "2026-11-24T15:00:00.000Z", duration: "45",
+        sets: { squat: { 0: { load: "200", value: "3", rpe: "9", done: true },
+                         1: { load: "200", value: "3", rpe: "9", done: true } } } } }
+    });
+    const jDom = await loadAppV4(origin, jason.cookie, jasonNav, ".set-card");
+    const jDoc = jDom.window.document;
+    check("(h) Jason: the finish row pairs the duration field with the Avg RPE box",
+      !!jDoc.querySelector(".finish-row #duration") && !!jDoc.querySelector("[data-avg-rpe-toggle]"));
+    check("(h) Jason: his per-session Apple Health checkbox still renders (flow unchanged)",
+      !!jDoc.querySelector("#send-apple-health"));
+    check("(h) Jason: the box shows an em dash before any RPE is logged",
+      avgBoxText(jDom).includes("—"), avgBoxText(jDom).trim());
+    fillSet(jDom, "squat", 0, 215, 3, 7);
+    check("(h) Jason: one logged set puts its RPE in the box (7.0)",
+      await until(() => avgBoxText(jDom).includes("7.0")));
+    fillSet(jDom, "squat", 1, 215, 3, 8);
+    check("(h) Jason: the running average spans sets ((7+8)/2 = 7.5)",
+      await until(() => avgBoxText(jDom).includes("7.5")));
+    clickEl(jDom, jDoc.querySelector("[data-avg-rpe-toggle]"));
+    const jBreakdown = await until(() => jDoc.querySelector(".avg-rpe-breakdown"), 4000) ?
+      jDoc.querySelector(".avg-rpe-breakdown") : null;
+    check("(h) Jason: tapping the box opens the breakdown — per-exercise sets + footer",
+      !!jBreakdown && jBreakdown.textContent.includes("Back squat — 7 · 8") &&
+      jBreakdown.textContent.includes("2 sets · total 15 · average 7.5"),
+      jBreakdown?.textContent.trim());
+    clickEl(jDom, jDoc.querySelector("[data-avg-rpe-toggle]"));
+    check("(h) Jason: tapping again folds the breakdown",
+      await until(() => !jDoc.querySelector(".avg-rpe-breakdown"), 4000));
+    typeIn(jDom, jDoc.querySelector("#duration"), "60");
+    clickEl(jDom, jDoc.querySelector("#finish"));
+    check("(h) Jason: the finish stamps avgRpe 7.5 on the server record, beside the duration",
+      await poll(async () => {
+        const record = await serverSession(jason.cookie, "0-0");
+        return record.avgRpe === 7.5 && !!record.finished;
+      }));
+    check("(h) Jason: finishing fires NO health navigation (no auto-send on his account)",
+      jasonNav.length === 0, jasonNav.join("; "));
+    jDom.window.location.hash = "progress";
+    const progressShown = await until(() => jDoc.querySelector(".workout-log"), 6000);
+    const progressText = jDoc.querySelector(".summary")?.textContent ?? "";
+    check("(h) Jason: the log shows each workout's average — stamped 7.5 and pre-stamp fallback 9.0",
+      !!progressShown && progressText.includes("Avg RPE 7.5") && progressText.includes("Avg RPE 9.0"),
+      progressText.slice(0, 160));
+    check("(h) Jason: the overall box averages per set across workouts ((7+8+9+9)/4 = 8.3) with counts",
+      progressText.includes("Overall avg RPE") && progressText.includes("8.3") &&
+      progressText.includes("2 finished workouts · 4 RPE-logged sets"),
+      progressText.slice(0, 160));
+    jDom.window.close();
+
+    // ---- Megan (megan/v3): the same feature under her theme ----
+    const meganNav = [];
+    const megan = await signin(origin, MEGAN_PIN);
+    const mDom = await loadAppV4(origin, megan.cookie, meganNav, ".set-card");
+    const mDoc = mDom.window.document;
+    check("(h) Megan: her page keeps the theme hook (palette untouched)",
+      mDom.window.document.documentElement.getAttribute("data-program") === "megan");
+    check("(h) Megan: the finish row + Avg RPE box render on her workout, em dash first",
+      !!mDoc.querySelector(".finish-row #duration") && avgBoxText(mDom).includes("—"));
+    fillSet(mDom, "goblet-squat", 0, 20, 8, 6);
+    check("(h) Megan: a logged set puts its RPE in the box (6.0)",
+      await until(() => avgBoxText(mDom).includes("6.0")));
+    typeIn(mDom, mDoc.querySelector("#duration"), "30");
+    clickEl(mDom, mDoc.querySelector("#finish"));
+    check("(h) Megan: the finish stamps avgRpe 6 on her server record",
+      await poll(async () => (await serverSession(megan.cookie, "0-0")).avgRpe === 6));
+    check("(h) Megan: no health navigation fires for her account either",
+      meganNav.length === 0, meganNav.join("; "));
+    mDom.window.close();
+
+    // ---- RPE (rpe/v4): swap-aware breakdown, stamp, reopen, auto-send ----
+    const rpeNav = [];
+    const rpe = await signin(origin, RPE_PIN);
+    const rDom = await loadAppV4(origin, rpe.cookie, rpeNav, "[data-rpe-readiness='9']");
+    const rDoc = rDom.window.document;
+    clickEl(rDom, rDoc.querySelector("[data-rpe-readiness='9']"));
+    await until(() => rDoc.querySelector(".set-card"), 8000);
+    check("(h) RPE: the finish row + Avg RPE box render, em dash before any set",
+      !!rDoc.querySelector(".finish-row #duration") && avgBoxText(rDom).includes("—"));
+    fillSet(rDom, "rpe-squat", 0, 185, 5, 8);
+    check("(h) RPE: one logged set in the box (8.0)",
+      await until(() => avgBoxText(rDom).includes("8.0")));
+    clickEl(rDom, rDoc.querySelector("[data-swap-fold='rpe-squat']"));
+    await until(() => rDoc.querySelector("[data-inline-swap='rpe-squat:goblet-squat']"), 4000);
+    clickEl(rDom, rDoc.querySelector("[data-inline-swap='rpe-squat:goblet-squat']"));
+    await until(() => rDoc.querySelector("[data-row-log-key='rpe-squat:goblet-squat'][data-row-set='1']"), 4000);
+    fillSet(rDom, "rpe-squat:goblet-squat", 1, 80, 8, 7);
+    check("(h) RPE: the running average spans the swap ((8+7)/2 = 7.5)",
+      await until(() => avgBoxText(rDom).includes("7.5")));
+    clickEl(rDom, rDoc.querySelector("[data-avg-rpe-toggle]"));
+    const rBreakdown = await until(() => rDoc.querySelector(".avg-rpe-breakdown"), 4000) ?
+      rDoc.querySelector(".avg-rpe-breakdown") : null;
+    check("(h) RPE: the breakdown lists the swap under its own name, in session order",
+      !!rBreakdown && rBreakdown.textContent.includes("Back squat — 8") &&
+      rBreakdown.textContent.includes("Goblet squat — 7") &&
+      rBreakdown.textContent.indexOf("Back squat") < rBreakdown.textContent.indexOf("Goblet squat") &&
+      rBreakdown.textContent.includes("2 sets · total 15 · average 7.5"),
+      rBreakdown?.textContent.trim());
+    typeIn(rDom, rDoc.querySelector("#duration"), "57");
+    clickEl(rDom, rDoc.querySelector("#finish"));
+    check("(h) RPE: finish with the opt-in OFF stamps avgRpe 7.5 and fires nothing",
+      await poll(async () => (await serverSession(rpe.cookie, "0-0")).avgRpe === 7.5) &&
+      rpeNav.length === 0, rpeNav.join("; "));
+    clickEl(rDom, rDoc.querySelector("#finish"));
+    check("(h) RPE: reopening clears the stamp (it is recomputed at the next finish)",
+      await poll(async () => {
+        const record = await serverSession(rpe.cookie, "0-0");
+        return !record.finished && !("avgRpe" in record);
+      }));
+    const healthBox = rDoc.querySelector("[data-rpe-health]");
+    healthBox.checked = true;
+    healthBox.dispatchEvent(new rDom.window.Event("change", { bubbles: true }));
+    await until(() => rDoc.querySelector(".rpe-health-setup"), 4000);
+    clickEl(rDom, rDoc.querySelector("#finish"));
+    check("(h) RPE: re-finish restamps avgRpe AND auto-fires the Shortcut hand-off",
+      await poll(async () => (await serverSession(rpe.cookie, "0-0")).avgRpe === 7.5) &&
+      await until(() => rpeNav.length > 0, 4000), rpeNav.join("; "));
+    clickEl(rDom, rDoc.querySelector("[data-day='3']"));
+    await until(() => rDoc.querySelector("[data-rpe-readiness='5']"), 4000);
+    clickEl(rDom, rDoc.querySelector("[data-rpe-readiness='5']"));
+    await until(() => rDoc.querySelector(".set-card"), 8000);
+    check("(h) RPE: the conditioning session's box shows an em dash (no set RPE)",
+      avgBoxText(rDom).includes("—"), avgBoxText(rDom).trim());
+    fillSet(rDom, "rpe-cond-walk", 0, null, 28, null);
+    typeIn(rDom, rDoc.querySelector("#duration"), "28");
+    clickEl(rDom, rDoc.querySelector("#finish"));
+    check("(h) RPE: the finished conditioning record carries no avgRpe stamp",
+      await poll(async () => {
+        const record = await serverSession(rpe.cookie, "0-3");
+        return !!record.finished && !("avgRpe" in record);
+      }));
+    rDom.window.close();
+  } finally {
+    server.close();
+  }
+}
+
 const failed = results.filter(r => !r.pass);
 console.log(failed.length ? `\n${failed.length} two-account checks FAILED` :
-  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, the RPE front end deploying a tier from the readiness picker with its stamps synced, the v2 surfaces (bands + health setup ticks, a mid-session Alternatives swap journaling both history lines, the health hand-off button gated on the opt-in, and the Bike modality toggle journaling its stamp), and the v3 surfaces (the RPE-only header brand and the Pull-up bar setup tick).");
+  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, the RPE front end deploying a tier from the readiness picker with its stamps synced, the v2 surfaces (bands + health setup ticks, a mid-session Alternatives swap journaling both history lines, the health hand-off button gated on the opt-in, and the Bike modality toggle journaling its stamp), the v3 surfaces (the RPE-only header brand and the Pull-up bar setup tick), and the v4 session average RPE on all three programs (the finish-row box beside the duration, the tap-to-expand breakdown, the avgRpe finish stamp, per-workout averages in the log with the pre-stamp fallback, the overall average at the top of Progress, and the RPE-only Apple Health auto-send on Finish).");
 process.exit(failed.length ? 1 : 0);
