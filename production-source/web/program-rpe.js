@@ -14,16 +14,28 @@
 // finish (avgRpe), an automatic Apple Health hand-off on Finish when the
 // opt-in is on (the Send button stays as a fallback), and a fifth payload
 // line carrying the average.
+// v5 (Adaptive Readiness Foundation) replaces the single readiness tap
+// with a pre-workout check-in: workday RPE, energy and soreness (three
+// distinct measurements, never conflated) plus optional sleep hours and
+// optional multi-select localized fatigue. A stated formula computes a
+// 3-30 score and the band, with provisional extreme-input caps; fatigue
+// eases only the affected movement-pattern slot, through a hierarchy
+// that preserves the movement before substituting it, and pain skips
+// the hierarchy entirely. The check-in, the computed score and band,
+// every easing applied, and the why-line are stamped at deploy — the
+// prediction stamps are never overwritten, and a check-in-driven easing
+// is never evidence for the load seeds (see rpeRecommendLift).
 //
 // A reusable template, not a fixed plan: every session is full-body, built
 // around one anchor lift that rotates squat -> press -> hinge per COMPLETED
 // session (the calendar never advances the rotation). The session's first
-// step is a readiness score (1-10): HIGH 8-10 deploys a straight-set barbell
-// day (~57 min), MID 4-7 two dumbbell/kettlebell circuits (~42 min), LOW 1-3
-// a bodyweight circuit plus a mobility flow (~28 min). Per-set RPE caps are
+// step is the pre-workout check-in (v5, below): its computed band deploys
+// the tier — HIGH a straight-set barbell day (~57 min), MID a straight-set
+// main lift plus a dumbbell/kettlebell circuit (~42 min), LOW a bodyweight
+// circuit plus a mobility flow (~28 min). Per-set RPE caps are
 // 8 / 7 / 6 by tier. Training runs in 4-week blocks (3 build weeks + a
 // deload-leaning week 4: one fewer anchor set, caps one notch lower), and
-// Day 4 is an optional conditioning mini-day tiered by the same score.
+// Day 4 is an optional conditioning mini-day tiered by the same band.
 //
 // Loads are driven by the design's per-set percentage table (see
 // rpeAdjustment below): the final adjustment of a day seeds the next
@@ -31,7 +43,7 @@
 // anchor completions at or under cap step the load up. Equipment profile and
 // experience level are template settings, kept on the device (localStorage),
 // that resolve the preset swap chains and scale accessory volume.
-const programMeta = { program: "rpe", version: "v4" };
+const programMeta = { program: "rpe", version: "v5" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
@@ -184,6 +196,282 @@ function rpeExposuresBefore(week, day, sessions, exerciseId, exactKey = null) {
     if (Object.keys(record.sets ?? {}).some(logKey => logKey === exerciseId || logKey.startsWith(exerciseId + ":"))) count += 1;
   }
   return count;
+}
+
+// ---- v5: pre-workout check-in, scoring caps, localized fatigue ------------
+//
+// The check-in replaces the single readiness tap. Three distinct
+// measurements, recorded under three distinct names and never conflated:
+// workday RPE (the job), the readiness inputs (energy, soreness, sleep),
+// and exercise RPE (per set, unchanged elsewhere). The score is a stated
+// starting rule, not validated science: each input contributes 1-10, so
+// the range is a true 3-30. Thresholds and caps are named provisional
+// constants, tuned later only from stamped evidence, with approval.
+
+// Provisional extreme-input caps: one terrible input must not hide
+// behind two good ones (energy 1 on a desk day with no soreness would
+// otherwise score 21 -> HIGH). A fired cap pulls HIGH down to MID —
+// never up, never past MID — and the why-line names it.
+const rpeCheckinCaps = { energyLow: 2, sorenessHigh: 9, workdayExtreme: 10 };
+const rpeCheckinBands = { highAt: 21, midAt: 13 };
+
+function rpeCheckinScore(checkin) {
+  let score = (11 - Number(checkin?.workdayRpe)) + Number(checkin?.energy) + (11 - Number(checkin?.soreness));
+  if (!Number.isFinite(score)) return null;
+  const sleep = checkin?.sleepHours;
+  if (sleep !== null && sleep !== undefined && Number.isFinite(Number(sleep))) {
+    if (Number(sleep) < 5.5) score -= 2;
+    else if (Number(sleep) >= 8) score += 1;
+  }
+  return Math.min(30, Math.max(3, score));
+}
+function rpeCheckinResult(checkin, experience) {
+  const score = rpeCheckinScore(checkin);
+  if (score === null) return { score: null, band: null, capsFired: [] };
+  let band = score >= rpeCheckinBands.highAt ? "high" : score >= rpeCheckinBands.midAt ? "mid" : "low";
+  // Novice honesty guard: an exact boundary score deploys the lower band.
+  if (experience === "novice" && (score === rpeCheckinBands.highAt || score === rpeCheckinBands.midAt)) {
+    band = band === "high" ? "mid" : "low";
+  }
+  const capsFired = [];
+  if (band === "high") {
+    if (Number(checkin.energy) <= rpeCheckinCaps.energyLow) capsFired.push(`energy ${checkin.energy}`);
+    if (Number(checkin.soreness) >= rpeCheckinCaps.sorenessHigh) capsFired.push(`soreness ${checkin.soreness}`);
+    if (Number(checkin.workdayRpe) === rpeCheckinCaps.workdayExtreme) capsFired.push(`workday ${checkin.workdayRpe}`);
+    if (capsFired.length) band = "mid";
+  }
+  return { score, band, capsFired };
+}
+
+// Localized fatigue: nine areas, each mapped to the movement-pattern
+// slot(s) it can ease. Full body maps to no slot — the band already
+// carries it (its only v5.0 reach is the conditioning rule below).
+const rpeFatigueAreas = [
+  { id: "quads", label: "Quadriceps / knees", slots: ["squat"] },
+  { id: "hamstrings", label: "Hamstrings / glutes", slots: ["hinge"] },
+  { id: "lowback", label: "Low back", slots: ["hinge"] },
+  { id: "chest", label: "Chest", slots: ["press"] },
+  { id: "shoulders", label: "Shoulders", slots: ["press"] },
+  { id: "upperback", label: "Upper back", slots: ["pull"] },
+  { id: "grip", label: "Grip / forearms", slots: ["pull", "carry"] },
+  { id: "calves", label: "Calves", slots: ["finisher"] },
+  { id: "fullbody", label: "Full body", slots: [] }
+];
+const rpeAreaLabel = id => rpeFatigueAreas.find(area => area.id === id)?.label ?? id;
+// Which movement-pattern slot each deployable exercise belongs to. An
+// exercise with the finisher role also sits in the finisher slot (the
+// farmer carry closes HIGH days), which is what Calves reaches.
+const rpeExerciseSlots = {
+  "rpe-squat": "squat", "rpe-goblet-squat": "squat", "rpe-db-box-squat": "squat",
+  "rpe-bw-box-squat": "squat", "rpe-split-squat": "squat",
+  "rpe-deadlift": "hinge", "rpe-db-deadlift": "hinge", "rpe-db-rdl": "hinge",
+  "rpe-pull-through": "hinge", "rpe-band-pull-through": "hinge", "rpe-glute-bridge": "hinge",
+  "rpe-bench": "press", "rpe-bb-press": "press", "rpe-db-bench": "press",
+  "rpe-db-press": "press", "rpe-push-up": "press", "rpe-band-push-up": "press",
+  "rpe-incline-push-up": "press",
+  "rpe-db-row": "pull", "rpe-cs-row": "pull", "rpe-cable-row": "pull",
+  "rpe-band-row": "pull", "rpe-pulldown": "pull", "rpe-pull-up": "pull",
+  "rpe-inverted-row": "pull", "rpe-db-pullover": "pull", "rpe-band-pull-apart": "pull",
+  "rpe-farmer": "carry",
+  "rpe-pallof": "finisher", "rpe-band-pallof": "finisher", "rpe-dead-bug": "finisher"
+};
+function rpeEntrySlots(exercise, role) {
+  const slots = [];
+  const slot = rpeExerciseSlots[exercise?.id];
+  if (slot) slots.push(slot);
+  if (role === "finisher" && !slots.includes("finisher")) slots.push("finisher");
+  return slots;
+}
+
+// The slot's gentlest existing alternative: the last bodyweight option
+// in the slot's Alternatives list (the lists are authored with the
+// bodyweight fallback last), gear-gated options only while their tick
+// is on. Null when the slot has no bodyweight alternative to offer.
+function rpeGentlestAlternative(exercise) {
+  if (typeof swapChoices !== "function") return null;
+  const activeKey = exercise?.logKey ?? exercise?.id;
+  const visible = swapChoices(exercise).filter(option =>
+    typeof swapOptionVisible !== "function" || swapOptionVisible(option, activeKey));
+  const bodyweight = visible.filter(option => option.weighted === false);
+  return bodyweight.length ? bodyweight[bodyweight.length - 1] : null;
+}
+
+// Apply one slot action to one exercise. Returns the eased exercise, the
+// SAME object when the step changes nothing (the floor rule), or null
+// when the movement is removed. The hierarchy, for ordinary fatigue:
+// step 1 trims the slot cap by 1 (never below 6), step 2 trims the cap
+// and one set (floors: anchor 2 sets, everything else 1), step 3
+// substitutes the gentlest alternative. Step 4 removes — pain only, or
+// pain with no alternative to swap to. Pain substitutions carry the
+// stop-and-reassess note on the exercise itself.
+function rpeApplySlotAction(exercise, action, isAnchor) {
+  const step = Number(action?.step);
+  if (step === 4) return null;
+  if (step === 3) {
+    const gentlest = rpeGentlestAlternative(exercise);
+    if (!gentlest) return action?.kind === "pain" ? null : exercise;
+    if (action?.kind === "pain") {
+      return { ...gentlest, detail: `${gentlest.detail} Pain swap — this replaces the ${exercise.name.toLowerCase()} today: stop and reassess, and end the session if the pain persists or sharpens.` };
+    }
+    return gentlest;
+  }
+  if (step === 1 || step === 2) {
+    let next = exercise;
+    if (Number.isFinite(next.cap) && next.cap > 6) next = { ...next, cap: next.cap - 1 };
+    if (step === 2) {
+      const floor = isAnchor ? 2 : 1;
+      if (next.sets > floor) next = { ...next, sets: next.sets - 1 };
+    }
+    return next;
+  }
+  return exercise;
+}
+// Apply the record's stamped adaptations to one built exercise (the
+// first stamped action whose slot the exercise sits in — one easing per
+// exercise, however many slots it touches).
+function rpeApplyAdaptations(exercise, role, isAnchor, record) {
+  const actions = Array.isArray(record?.adaptations) ? record.adaptations : [];
+  if (!actions.length) return exercise;
+  const slots = rpeEntrySlots(exercise, role);
+  const action = actions.find(item => item && slots.includes(item.slot));
+  if (!action) return exercise;
+  return rpeApplySlotAction(exercise, action, isAnchor);
+}
+
+// Plan the easings for a deployed session: which slots the check-in's
+// fatigue flags ease, at which hierarchy step, and the why-line notes
+// (including the floor rule's "already at its lightest — kept"). Pure:
+// it applies each candidate action to the built entries to learn
+// whether it changes anything, and an exercise already eased through
+// one slot is never eased again through another.
+function rpePlanAdaptations(band, checkin, entries) {
+  const fatigue = Array.isArray(checkin?.fatigue) ? checkin.fatigue : [];
+  const soreBySlot = new Map(), painBySlot = new Map();
+  for (const flag of fatigue) {
+    const area = rpeFatigueAreas.find(item => item.id === flag?.area);
+    if (!area) continue;
+    const target = flag.kind === "pain" ? painBySlot : soreBySlot;
+    for (const slot of area.slots) {
+      if (!target.has(slot)) target.set(slot, []);
+      if (!target.get(slot).includes(area)) target.get(slot).push(area);
+    }
+  }
+  const adaptations = [], notes = [], claimed = new Set();
+  const firstIndex = slot => entries.findIndex(entry => rpeEntrySlots(entry.ex, entry.role).includes(slot));
+  const slots = [...new Set([...soreBySlot.keys(), ...painBySlot.keys()])]
+    .sort((a, b) => firstIndex(a) - firstIndex(b) || a.localeCompare(b));
+  for (const slot of slots) {
+    const candidates = entries
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry, index }) => !claimed.has(index) && rpeEntrySlots(entry.ex, entry.role).includes(slot));
+    if (!candidates.length) continue;
+    const painAreas = painBySlot.get(slot) ?? [];
+    if (painAreas.length) {
+      // Pain skips the hierarchy: swap the movement out to the gentlest
+      // alternative, or remove it when there is none.
+      const step = candidates.some(({ entry }) => rpeGentlestAlternative(entry.ex)) ? 3 : 4;
+      adaptations.push({ slot, step, kind: "pain", reason: painAreas.map(area => area.label).join(" + ") });
+      notes.push(step === 3
+        ? `${slot} swapped out for ${painAreas[0].label.toLowerCase()} pain — stop and reassess`
+        : `${slot} removed for ${painAreas[0].label.toLowerCase()} pain — stop and reassess`);
+      for (const { index } of candidates) claimed.add(index);
+      continue;
+    }
+    const soreAreas = soreBySlot.get(slot) ?? [];
+    if (!soreAreas.length) continue;
+    const reason = soreAreas.map(area => area.label).join(" + ");
+    if (band === "low") {
+      // LOW has no load left to trim and the cap is already 6, so the
+      // hierarchy goes straight to substitution — or the floor rule.
+      if (candidates.some(({ entry }) => rpeGentlestAlternative(entry.ex))) {
+        adaptations.push({ slot, step: 3, kind: "sore", reason });
+        notes.push(`${slot} slot swapped gentler for ${soreAreas[0].label.toLowerCase()}`);
+        for (const { entry, index } of candidates) {
+          if (rpeApplySlotAction(entry.ex, { slot, step: 3, kind: "sore" }, entry.anchorEntry) !== entry.ex) claimed.add(index);
+        }
+      } else {
+        notes.push(`${slot} already at its lightest — kept`);
+      }
+      continue;
+    }
+    const step = soreAreas.length >= 2 ? 2 : 1;
+    const action = { slot, step, kind: "sore", reason };
+    const changed = candidates.filter(({ entry }) =>
+      rpeApplySlotAction(entry.ex, action, entry.anchorEntry) !== entry.ex);
+    if (changed.length) {
+      adaptations.push({ slot, step, kind: "sore", reason });
+      notes.push(`${slot} slot eased for ${soreAreas[0].label.toLowerCase()}`);
+      for (const { index } of changed) claimed.add(index);
+    } else {
+      notes.push(`${slot} already at its lightest — kept`);
+    }
+  }
+  return { adaptations, notes };
+}
+
+function rpeWhyLine(checkin, band, notes) {
+  if (!checkin || !band) return "";
+  const base = `Workday ${checkin.workdayRpe} · Energy ${checkin.energy} · Soreness ${checkin.soreness} → ${rpeBandLabels[band] ?? String(band).toUpperCase()}`;
+  return notes.length ? `${base} — ${notes.join(" · ")}` : base;
+}
+
+// The conditioning day's effective tier (v5): any pain flag deploys the
+// gentlest version with the stop-and-reassess note, whatever the band
+// says; full-body soreness deploys one tier gentler. Individual sore
+// areas do not reach conditioning in v5.0.
+function rpeCondTier(deployed, record) {
+  const fatigue = Array.isArray(record?.checkin?.fatigue) ? record.checkin.fatigue : [];
+  if (fatigue.some(flag => flag?.kind === "pain")) {
+    return { tier: "low",
+      note: "Pain flagged — today's conditioning is the gentlest version. Stop and reassess: if the pain persists or sharpens, skip the session." };
+  }
+  if (fatigue.some(flag => flag?.area === "fullbody" && flag?.kind === "sore")) {
+    const gentler = { high: "mid", mid: "low", low: "low" }[deployed] ?? deployed;
+    return { tier: gentler,
+      note: gentler !== deployed ? "Full-body soreness — conditioning runs one tier gentler today." : null };
+  }
+  return { tier: deployed, note: null };
+}
+
+// The deploy-time plan for a session whose record already carries its
+// band and check-in: the adaptations to stamp and the why-line to show.
+// Shared by the front end's deploy tap and the band banner's pre-set
+// recompute, so the stamp and the session can never drift apart.
+function rpeDeployPlan(weekIndex, dayIndex, record) {
+  const checkin = record?.checkin ?? null;
+  const result = checkin ? rpeCheckinResult(checkin, rpeSettings().experience)
+    : { score: null, band: null, capsFired: [] };
+  const band = ["high", "mid", "low"].includes(record?.band) ? record.band : result.band;
+  const notes = [];
+  if (result.capsFired.length) notes.push(`capped at MID — ${result.capsFired.join(", ")}`);
+  let adaptations = [];
+  if (checkin && band) {
+    if (dayIndex === 3) {
+      const fatigue = Array.isArray(checkin.fatigue) ? checkin.fatigue : [];
+      if (fatigue.some(flag => flag?.kind === "pain")) {
+        notes.push("pain flagged — gentlest conditioning today, stop and reassess");
+      } else if (fatigue.some(flag => flag?.area === "fullbody" && flag?.kind === "sore") && band !== "low") {
+        notes.push("full-body soreness — conditioning one tier gentler");
+      }
+    } else {
+      const plan = rpePlanAdaptations(band, checkin, rpeSessionBuild(weekIndex, dayIndex, record).entries);
+      adaptations = plan.adaptations;
+      notes.push(...plan.notes);
+    }
+  }
+  return { adaptations, whyLine: rpeWhyLine(checkin, band, notes), score: result.score, capsFired: result.capsFired };
+}
+
+// Seed protection (v5): recommendations judge a finished day by its
+// UN-eased deployment. A check-in-driven easing — a trimmed cap, a
+// dropped set, a swapped-out movement — is never evidence about the
+// base lift, so the historical lookup runs on a copy of the record
+// with the adaptations stripped. Only logged performance moves seeds.
+function rpeUnadapted(record) {
+  if (!record || !Array.isArray(record.adaptations) || !record.adaptations.length) return record;
+  const copy = { ...record };
+  delete copy.adaptations;
+  return copy;
 }
 
 // ---- Session construction ---------------------------------------------------
@@ -452,6 +740,31 @@ const rpeWarmups = {
   mid: "3–4 min easy walk or marching in place, then one light set of the main lift and a walk through the circuit stations.",
   low: "2–3 min of easy marching in place and gentle joint circles. The mobility flow at the end is the cooldown."
 };
+// The raw deployed entries for a lifting day (builders + experience
+// scaling, before any check-in adaptation) — shared by getSession and
+// the deploy planner so both see the same session.
+function rpeSessionBuild(weekIndex, dayIndex, record) {
+  const settings = rpeSettings();
+  const band = ["high", "mid", "low"].includes(record?.band) ? record.band : null;
+  const deployed = band ?? "high";
+  const blockWeek = (weekIndex % 4) + 1;
+  const deload = blockWeek === 4;
+  const anchor = rpeAnchorOrder.includes(record?.anchor) ? record.anchor : rpeAnchorFor(weekIndex, dayIndex, rpeJournalSessions());
+  const ctx = {
+    cap: rpeCap(deployed, deload), deload, settings,
+    // MID density lever: the accessory circuit gains a third round in
+    // block week 3 for intermediate and experienced trainees (novices
+    // stay at two); the main lift's straight sets never change.
+    densityBoost: deployed === "mid" && blockWeek === 3 && settings.experience !== "novice"
+  };
+  const built = deployed === "high" ? rpeHighSession(anchor, ctx)
+    : deployed === "mid" ? rpeMidSession(anchor, ctx) : rpeLowSession(anchor, ctx);
+  const entries = built.map((entry, index) => ({
+    ex: rpeScale(entry.ex, entry.role, deployed, settings.experience),
+    role: entry.role, anchorEntry: index === 0
+  }));
+  return { settings, band, deployed, deload, anchor, entries };
+}
 function getSession(weekIndex, dayIndex, record) {
   const base = { ...days[dayIndex], optional: dayIndex === 3, focus: weeks[weekIndex].focus };
   const block = Math.floor(weekIndex / 4) + 1;
@@ -464,35 +777,33 @@ function getSession(weekIndex, dayIndex, record) {
 
   if (dayIndex === 3) {
     const modality = rpeCondModality(settings);
+    // v5: pain and full-body soreness gentle the conditioning day (see
+    // rpeCondTier); the record's band — and its stamps — stay as deployed.
+    const cond = rpeCondTier(deployed, record);
     return {
       ...base, ...stamps, rpeAnchor: "conditioning", rpeModality: modality,
       name: "Conditioning mini-day",
       warmup: "The first minutes are the warm-up — start easier than you think and build into it.",
-      focus: rpeCondFocus[modality][deployed],
-      duration: deployed === "high" ? 30 : deployed === "mid" ? 28 : 20,
-      exercises: rpeConditioningSession(deployed, settings)
+      focus: rpeCondFocus[modality][cond.tier],
+      duration: cond.tier === "high" ? 30 : cond.tier === "mid" ? 28 : 20,
+      rpeCondNote: cond.note,
+      exercises: rpeConditioningSession(cond.tier, settings)
     };
   }
 
-  const anchor = rpeAnchorOrder.includes(record?.anchor) ? record.anchor : rpeAnchorFor(weekIndex, dayIndex, rpeJournalSessions());
-  const ctx = {
-    cap: rpeCap(deployed, deload), deload, settings,
-    // MID density lever: the accessory circuit gains a third round in
-    // block week 3 for intermediate and experienced trainees (novices
-    // stay at two); the main lift's straight sets never change.
-    densityBoost: deployed === "mid" && blockWeek === 3 && settings.experience !== "novice"
-  };
-  const built = deployed === "high" ? rpeHighSession(anchor, ctx)
-    : deployed === "mid" ? rpeMidSession(anchor, ctx) : rpeLowSession(anchor, ctx);
+  const { anchor, entries } = rpeSessionBuild(weekIndex, dayIndex, record);
   const sessions = rpeJournalSessions();
   const window = rpeCalibrationWindow(settings.experience);
-  const exercises = built.map(({ ex, role }) => {
-    const scaled = rpeScale(ex, role, deployed, settings.experience);
-    if (role === "main" && scaled.weighted && band &&
-        rpeExposuresBefore(weekIndex, dayIndex, sessions, scaled.id) < window) {
-      return { ...scaled, detail: `${scaled.detail} Calibration set: make set 1 a feeler at about RPE 5 — let the per-set table set the working load from there.` };
+  const exercises = entries.flatMap(entry => {
+    // v5: the record's stamped fatigue adaptations ease the deployment
+    // (a step-4 pain removal drops the exercise entirely).
+    const adapted = rpeApplyAdaptations(entry.ex, entry.role, entry.anchorEntry, record);
+    if (!adapted) return [];
+    if (entry.role === "main" && adapted.weighted && band &&
+        rpeExposuresBefore(weekIndex, dayIndex, sessions, adapted.id) < window) {
+      return [{ ...adapted, detail: `${adapted.detail} Calibration set: make set 1 a feeler at about RPE 5 — let the per-set table set the working load from there.` }];
     }
-    return scaled;
+    return [adapted];
   });
   return {
     ...base, ...stamps, rpeAnchor: anchor,
@@ -713,10 +1024,13 @@ function rpeRecommendLift(sessions, week, day, exercise) {
     if (!rows.length) continue;
     const [priorWeek, priorDay] = key.split("-").map(Number);
     // Judge the day by the exercise as it was deployed THAT day (its tier
-    // cap and rep target), not by today's deployment. For an Alternatives
-    // variation, resolve the variation itself as deployed in that day's
-    // slot, so it is judged by its own cap and rep target.
-    const original = journalExercises(priorWeek, priorDay, record).find(entry => entry.id === exercise.id);
+    // cap and rep target), not by today's deployment — and by its UN-eased
+    // deployment (v5 seed protection: rpeUnadapted strips the day's
+    // check-in adaptations, so a fatigue easing never lowers — or raises —
+    // the seed). For an Alternatives variation, resolve the variation
+    // itself as deployed in that day's slot, so it is judged by its own
+    // cap and rep target.
+    const original = journalExercises(priorWeek, priorDay, rpeUnadapted(record)).find(entry => entry.id === exercise.id);
     if (!original) return null;
     const deployed = exercise.logKey && typeof swapChoices === "function"
       ? (swapChoices(original).find(option => option.logKey === exercise.logKey) ?? original)

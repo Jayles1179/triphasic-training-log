@@ -40,7 +40,34 @@ const session = value => safeRecord(value, {
   // logged set RPEs beside the duration, on every program's records. A
   // plain metric in RPE range; records finished before the stamp existed
   // simply don't carry it.
-  avgRpe:value => metric(value) && Number(value) >= 1 && Number(value) <= 10
+  avgRpe:value => metric(value) && Number(value) >= 1 && Number(value) <= 10,
+  // Adaptive Readiness stamps (RPE v5; only the rpe program writes them).
+  // The check-in's three measurements stay distinct fields; sleepHours is
+  // optional (absent or null when not entered); fatigue is a bounded list
+  // of flagged areas, each sore or pain. computedScore is the formula's
+  // 3-30 output after the sleep adjustment; computedBand is the band the
+  // check-in produced, stamped once and never overwritten. adaptations
+  // lists every fatigue easing applied at deploy; whyLine is the sentence
+  // shown with it. The field set stays closed for everyone.
+  checkin:value => safeRecord(value, {
+    workdayRpe:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10,
+    energy:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10,
+    soreness:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10,
+    sleepHours:value => metric(value) && Number(value) >= 0 && Number(value) <= 12,
+    fatigue:value => Array.isArray(value) && value.length <= 9 && value.every(flag => safeRecord(flag, {
+      area:value => ["quads", "hamstrings", "lowback", "chest", "shoulders", "upperback", "grip", "calves", "fullbody"].includes(value),
+      kind:value => ["sore", "pain"].includes(value)
+    }))
+  }),
+  computedScore:value => metric(value) && Number(value) >= 3 && Number(value) <= 30,
+  computedBand:value => ["high", "mid", "low"].includes(value),
+  adaptations:value => Array.isArray(value) && value.length <= 6 && value.every(entry => safeRecord(entry, {
+    slot:value => ["squat", "hinge", "press", "pull", "carry", "finisher"].includes(value),
+    step:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 4,
+    kind:value => ["sore", "pain"].includes(value),
+    reason:value => typeof value === "string" && value.length > 0 && value.length <= 80
+  })),
+  whyLine:value => typeof value === "string" && value.length > 0 && value.length <= 400
 });
 const conditioning = value => safeRecord(value, {
   plan:text, activity:text, minutes:metric, miles:metric, rpe:metric, note:text, finished:date,

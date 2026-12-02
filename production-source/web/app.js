@@ -16,6 +16,25 @@ let rpeHealthSetupOpen = false;
 // Whether the Avg RPE breakdown is expanded under the finish row (view
 // state only, shared by all three programs — nothing is journaled).
 let avgRpeBreakdownOpen = false;
+// RPE template (v5): the in-progress pre-workout check-in, held as view
+// state until the Deploy tap stamps it into the journal. Keyed to the
+// session slot, so moving between days starts each check-in fresh; the
+// three score rows start unselected (the honesty rule — no defaults).
+// The band banner's fatigue editor has its own draft for the same reason.
+let rpeCheckinDraft = null;
+let rpeFatigueEditOpen = false;
+let rpeFatigueDraft = null;
+function rpeDraft() {
+  const key = keyFor(state.week, state.day);
+  if (!rpeCheckinDraft || rpeCheckinDraft.key !== key) {
+    rpeCheckinDraft = { key, workday: null, energy: null, soreness: null, sleep: "", fatigue: {} };
+  }
+  return rpeCheckinDraft;
+}
+function rpeSetsLogged(record) {
+  return Object.values(record?.sets ?? {}).some(sets =>
+    Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load))));
+}
 
 function notify(message) {
   statusLine.textContent = message;
@@ -461,46 +480,99 @@ function rpeModalityToggleHTML(session) {
   return `<div class="rpe-modality"><span>Modality</span><div class="rpe-setup-buttons">${options.map(([value,label]) =>
     `<button type="button" class="button" data-rpe-modality="${value}" aria-pressed="${session.rpeModality===value}">${label}</button>`).join("")}</div></div>`;
 }
-function rpePickerHTML(session) {
-  const anchorLine = session.rpeAnchor==="conditioning" ?
+// The v5 pre-workout check-in — the session's first screen, replacing
+// the single readiness tap in the same place in the flow. Three score
+// rows (workday RPE, energy, soreness — distinct measurements), an
+// optional sleep select, and optional multi-select localized fatigue
+// with a sore/pain follow-up per flagged area. Nothing is pre-selected;
+// the Deploy button arms once the three scores are answered.
+function rpeCheckinHTML(session) {
+  const draft = rpeDraft();
+  const anchorLine = session.rpeAnchor === "conditioning" ?
     "Conditioning mini-day — it never touches the anchor rotation." :
     `${rpeAnchorTitles[session.rpeAnchor]} anchor · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning (caps one notch lower, one fewer anchor set)" : ""}`;
-  const tiers = [
-    ["HIGH · 8–10","Straight-set barbell day","~57 min",[8,9,10]],
-    ["MID · 4–7","Straight sets + accessory circuit","~42 min",[4,5,6,7]],
-    ["LOW · 1–3","Bodyweight circuit + mobility","~28 min",[1,2,3]]
-  ];
-  if (session.rpeAnchor==="conditioning") {
-    const blurbs = {
-      treadmill: ["Alactic sprints + steady walk", "Steady incline walk", "Easy walk"],
-      bike: ["Alactic sprints + steady ride", "Steady bike", "Easy spin"],
-      rower: ["Alactic sprints + steady row", "Steady row", "Easy row"]
-    }[session.rpeModality] ?? ["Alactic sprints + steady walk", "Steady incline walk", "Easy walk"];
-    tiers[0][1] = blurbs[0]; tiers[0][2] = "~30 min";
-    tiers[1][1] = blurbs[1]; tiers[1][2] = "~28 min";
-    tiers[2][1] = blurbs[2]; tiers[2][2] = "~20 min";
-  }
-  return `<div class="rpe-picker">
-    <h3>How ready are you today?</h3>
-    <p class="muted">Sleep, soreness, motivation, life stress — score the day honestly from 1 to 10. The score deploys today's tier. There is no wrong answer: a LOW day still advances the rotation and never counts as a failed day.</p>
+  const scoreRow = (field, label, hint) => `
+    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>${label}</strong><span>${hint}</span></div>
+    <div class="rpe-scores">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(score =>
+      `<button type="button" class="button rpe-score" data-rpe-checkin="${field}" data-value="${score}" aria-pressed="${draft[field] === score}">${score}</button>`).join("")}</div></div>`;
+  const sleepValues = ["", ...Array.from({ length: 25 }, (_, index) => String(index / 2))];
+  const ready = draft.workday !== null && draft.energy !== null && draft.soreness !== null;
+  return `<div class="rpe-picker rpe-checkin">
+    <h3>Pre-workout check-in</h3>
+    <p class="muted">Fifteen seconds, answered honestly: how physical was the workday, what's left in the tank, and what's sore. The answers deploy today's tier. There is no wrong answer: a LOW day still advances the rotation and never counts as a failed day.</p>
     <p><strong>${anchorLine}</strong></p>
-    ${tiers.map(([label,blurb,minutes,scores]) => `
-    <div class="rpe-tier"><div class="rpe-tier-head"><strong>${label}</strong><span>${blurb} · ${minutes}</span></div>
-    <div class="rpe-scores">${scores.map(score =>
-      `<button type="button" class="button rpe-score" data-rpe-readiness="${score}">${score}</button>`).join("")}</div></div>`).join("")}
+    ${scoreRow("workday", "Workday RPE", "How physical was your day? 1 = desk day, 10 = brutal")}
+    ${scoreRow("energy", "Energy", "How energized do you feel right now?")}
+    ${scoreRow("soreness", "Soreness", "How sore are you, overall?")}
+    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Sleep</strong><span>Optional — hours slept last night</span></div>
+    <select id="rpe-sleep-hours" aria-label="Hours slept last night">${sleepValues.map(value =>
+      `<option value="${value}" ${draft.sleep === value ? "selected" : ""}>${value === "" ? "Not entered" : `${value} hours`}</option>`).join("")}</select></div>
+    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Where are you beat up?</strong><span>Optional — tap any that apply</span></div>
+    <div class="rpe-fatigue">${rpeFatigueAreas.map(area => {
+      const kind = draft.fatigue[area.id];
+      return `<div class="rpe-fatigue-item">
+        <button type="button" class="button rpe-area" data-rpe-area="${area.id}" aria-pressed="${!!kind}">${area.label}</button>
+        ${kind ? `<span class="rpe-kind" role="group" aria-label="${area.label} — sore or pain?">
+          <button type="button" class="button" data-rpe-kind="sore" data-area="${area.id}" aria-pressed="${kind === "sore"}">Sore</button>
+          <button type="button" class="button" data-rpe-kind="pain" data-area="${area.id}" aria-pressed="${kind === "pain"}">Pain</button></span>` : ""}
+      </div>`;
+    }).join("")}</div>
+    <p class="muted">Sore eases the matching part of the workout a step. Pain is different: the movement is swapped out entirely, and the day carries a stop-and-reassess note.</p></div>
+    <div class="actions"><button type="button" class="button primary" data-rpe-deploy ${ready ? "" : "disabled"}>Deploy my day</button></div>
+    ${ready ? "" : `<p class="muted">Answer workday, energy and soreness to deploy the day.</p>`}
   </div>`;
+}
+// The fatigue editor inside the band banner (v5): the flagged areas can
+// be revisited after deploy. Before the first logged set the edit is
+// free; after that it is downgrade-only — areas can be added, and an
+// area can be marked as pain, but nothing flagged can be taken away.
+// Either way the easings re-plan; the check-in answers, the computed
+// score and the computed band are never rewritten.
+function rpeFatigueEditorHTML(logged) {
+  const draft = rpeFatigueDraft ?? {};
+  return `<div class="rpe-fatigue rpe-fatigue-editor">${rpeFatigueAreas.map(area => {
+    const kind = draft[area.id];
+    return `<div class="rpe-fatigue-item">
+      <button type="button" class="button rpe-area" data-rpe-edit-area="${area.id}" aria-pressed="${!!kind}">${area.label}</button>
+      ${kind ? `<span class="rpe-kind" role="group" aria-label="${area.label} — sore or pain?">
+        <button type="button" class="button" data-rpe-edit-kind="sore" data-area="${area.id}" aria-pressed="${kind === "sore"}">Sore</button>
+        <button type="button" class="button" data-rpe-edit-kind="pain" data-area="${area.id}" aria-pressed="${kind === "pain"}">Pain</button></span>` : ""}
+    </div>`;
+  }).join("")}</div>
+  <p class="muted">${logged
+    ? "Sets are logged: you can add fatigue or mark an area as pain, but not take any away."
+    : "Applying re-deploys today's easings. Your check-in answers and computed band stay as recorded."}</p>
+  <div class="rpe-band-actions"><button type="button" class="button primary" data-rpe-edit-done>Apply fatigue changes</button></div>`;
 }
 function rpeBandBannerHTML(session,saved) {
   const band = session.rpeBand;
   const order = {high:3, mid:2, low:1};
-  const logged = Object.values(saved.sets ?? {}).some(sets =>
-    Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load))));
+  const logged = rpeSetsLogged(saved);
   const options = ["high","mid","low"].filter(other => other!==band && (!logged || order[other]<order[band]));
   const anchorText = session.rpeAnchor==="conditioning" ? "Conditioning" : `${rpeAnchorTitles[session.rpeAnchor]} anchor`;
-  return `<div class="notice rpe-band-banner"><strong>Readiness ${saved.readiness} · ${rpeBandLabels[band]} band</strong> · ${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}
-    ${saved.downgrade ? `<br>Started ${saved.downgrade.replaceAll(">", " → ").toUpperCase()} — logged sets are kept.` : ""}
-    ${!saved.finished && options.length ? `<div class="rpe-band-actions"><span>${logged ? "Running on empty? Drop a tier:" : "Wrong tier? Change it before the first working set:"}</span>${options.map(other =>
-      `<button type="button" class="button" data-rpe-band="${other}">${rpeBandLabels[other]}</button>`).join("")}</div>` : ""}
+  const bandActions = !saved.finished && options.length ? `<div class="rpe-band-actions"><span>${logged ? "Running on empty? Drop a tier:" : "Wrong tier? Change it before the first working set:"}</span>${options.map(other =>
+      `<button type="button" class="button" data-rpe-band="${other}">${rpeBandLabels[other]}</button>`).join("")}</div>` : "";
+  const downgradeLine = saved.downgrade ? `<br>Started ${saved.downgrade.replaceAll(">", " → ").toUpperCase()} — logged sets are kept.` : "";
+  if (!saved.checkin) {
+    // Sessions deployed before v5 carry the single readiness number and
+    // no check-in; their banner renders exactly as it always has.
+    return `<div class="notice rpe-band-banner"><strong>Readiness ${saved.readiness} · ${rpeBandLabels[band]} band</strong> · ${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}
+    ${downgradeLine}
+    ${bandActions}
+  </div>`;
+  }
+  const fatigue = Array.isArray(saved.checkin.fatigue) ? saved.checkin.fatigue : [];
+  const fatigueLine = !saved.finished ? `<div class="rpe-fatigue-line"><span>Fatigue: ${fatigue.length
+      ? fatigue.map(flag => `${rpeAreaLabel(flag.area)} (${flag.kind})`).join(" · ")
+      : "none flagged"}</span>
+    <button type="button" class="button" data-rpe-fatigue-edit aria-expanded="${rpeFatigueEditOpen}">${rpeFatigueEditOpen ? "Close editor" : "Edit fatigue"}</button></div>
+    ${rpeFatigueEditOpen ? rpeFatigueEditorHTML(logged) : ""}` : "";
+  return `<div class="notice rpe-band-banner"><strong>${rpeBandLabels[band]} band</strong> · ${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}
+    ${downgradeLine}
+    ${saved.whyLine ? `<br><span class="rpe-whyline">${escapeHTML(saved.whyLine)}</span>` : ""}
+    ${session.rpeCondNote ? `<br><strong>${escapeHTML(session.rpeCondNote)}</strong>` : ""}
+    ${bandActions}
+    ${fatigueLine}
   </div>`;
 }
 // The finish row (all programs): the duration field and the Avg RPE box
@@ -563,7 +635,7 @@ function renderSession() {
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge">${session.rpeAnchor==="conditioning" ? "20–30" : "27–57"} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
-    ${rpePickerHTML(session)}
+    ${rpeCheckinHTML(session)}
     </section></div>`;
   return `<div class="workout-layout">${rpeProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
@@ -1040,19 +1112,110 @@ view.addEventListener("click",event=>{
     selectWorkoutSwap("run",button.dataset.condPlan);
     render();
     view.querySelector(`[data-cond-plan="${button.dataset.condPlan}"]`)?.focus({preventScroll:true});
-  } else if (button.dataset.rpeReadiness!==undefined) {
-    // RPE template: the readiness tap deploys the tier and stamps the
-    // session (score, band, anchor, block position) into the journal.
+  } else if (button.dataset.rpeCheckin !== undefined) {
+    // v5 check-in: tapping a score selects it; tapping it again clears it.
     if (currentRecord().finished) return;
-    const score = Number(button.dataset.rpeReadiness);
-    const session = getSession(state.week,state.day,currentRecord());
+    const draft = rpeDraft();
+    const field = button.dataset.rpeCheckin;
+    const value = Number(button.dataset.value);
+    if (["workday", "energy", "soreness"].includes(field)) {
+      draft[field] = draft[field] === value ? null : value;
+      render();
+    }
+  } else if (button.dataset.rpeArea !== undefined) {
+    // Flagging an area defaults it to sore; the sore/pain follow-up is
+    // always one tap away, so the distinction is never left ambiguous.
+    if (currentRecord().finished) return;
+    const draft = rpeDraft();
+    const area = button.dataset.rpeArea;
+    if (draft.fatigue[area]) delete draft.fatigue[area];
+    else draft.fatigue[area] = "sore";
+    render();
+  } else if (button.dataset.rpeKind !== undefined) {
+    if (currentRecord().finished) return;
+    const draft = rpeDraft();
+    if (draft.fatigue[button.dataset.area]) draft.fatigue[button.dataset.area] = button.dataset.rpeKind;
+    render();
+  } else if (button.dataset.rpeDeploy !== undefined) {
+    // Deploy: stamp the check-in, the computed score and the computed
+    // band (stamped once, never overwritten), the deployed band, the
+    // day's plan (fatigue adaptations + why-line), and the same day
+    // stamps the picker used to write. The single readiness number is
+    // gone from new deploys — the three inputs are the record now.
+    if (currentRecord().finished) return;
+    const draft = rpeDraft();
+    if (draft.workday === null || draft.energy === null || draft.soreness === null) return;
+    const session = getSession(state.week, state.day, currentRecord());
+    const checkin = {
+      workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness,
+      fatigue: Object.entries(draft.fatigue).map(([area, kind]) => ({ area, kind }))
+    };
+    if (draft.sleep !== "") checkin.sleepHours = Number(draft.sleep);
+    const result = rpeCheckinResult(checkin, rpeSettings().experience);
     const record = mutateCurrent();
-    record.readiness = score;
-    record.band = score>=8 ? "high" : score>=4 ? "mid" : "low";
+    record.checkin = checkin;
+    record.computedScore = result.score;
+    record.computedBand = result.band;
+    record.band = result.band;
     record.anchor = session.rpeAnchor;
     if (session.rpeAnchor === "conditioning") record.modality = session.rpeModality;
     record.block = session.rpeBlock;
     record.blockWeek = session.rpeBlockWeek;
+    const plan = rpeDeployPlan(state.week, state.day, record);
+    if (plan.adaptations.length) record.adaptations = plan.adaptations;
+    else delete record.adaptations;
+    record.whyLine = plan.whyLine;
+    rpeCheckinDraft = null;
+    persist();
+    render();
+  } else if (button.dataset.rpeFatigueEdit !== undefined) {
+    rpeFatigueEditOpen = !rpeFatigueEditOpen;
+    if (rpeFatigueEditOpen) {
+      rpeFatigueDraft = {};
+      for (const flag of currentRecord().checkin?.fatigue ?? []) rpeFatigueDraft[flag.area] = flag.kind;
+    } else rpeFatigueDraft = null;
+    render();
+  } else if (button.dataset.rpeEditArea !== undefined) {
+    if (currentRecord().finished) return;
+    const saved = currentRecord();
+    const area = button.dataset.rpeEditArea;
+    const draft = rpeFatigueDraft ?? (rpeFatigueDraft = {});
+    if (draft[area]) {
+      // Downgrade-only once sets are logged: an area flagged at check-in
+      // cannot be unflagged mid-session.
+      if (rpeSetsLogged(saved) && (saved.checkin?.fatigue ?? []).some(flag => flag.area === area)) {
+        notify("Sets are logged — fatigue flagged at check-in can't be taken away now.");
+        return;
+      }
+      delete draft[area];
+    } else draft[area] = "sore";
+    render();
+  } else if (button.dataset.rpeEditKind !== undefined) {
+    if (currentRecord().finished) return;
+    const saved = currentRecord();
+    const area = button.dataset.area;
+    const draft = rpeFatigueDraft ?? (rpeFatigueDraft = {});
+    const original = (saved.checkin?.fatigue ?? []).find(flag => flag.area === area);
+    if (rpeSetsLogged(saved) && original?.kind === "pain" && button.dataset.rpeEditKind === "sore") {
+      notify("Sets are logged — a pain flag can't soften to sore now.");
+      return;
+    }
+    if (draft[area]) draft[area] = button.dataset.rpeEditKind;
+    render();
+  } else if (button.dataset.rpeEditDone !== undefined) {
+    // Commit the fatigue edit: update the check-in's fatigue list and
+    // re-plan the easings. The answers, computed score and computed
+    // band stay exactly as recorded.
+    if (currentRecord().finished) return;
+    const draft = rpeFatigueDraft ?? {};
+    const record = mutateCurrent();
+    record.checkin = { ...record.checkin,
+      fatigue: Object.entries(draft).map(([area, kind]) => ({ area, kind })) };
+    const plan = rpeDeployPlan(state.week, state.day, record);
+    if (plan.adaptations.length) record.adaptations = plan.adaptations;
+    else delete record.adaptations;
+    rpeFatigueEditOpen = false;
+    rpeFatigueDraft = null;
     persist();
     render();
   } else if (button.dataset.rpeBand!==undefined) {
@@ -1071,6 +1234,16 @@ view.addEventListener("click",event=>{
       } else {
         if (logged) record.downgrade = record.downgrade ? `${record.downgrade}>${next}` : `${current}>${next}`;
         record.band = next;
+        if (!logged && record.checkin) {
+          // A pre-set band change is a fresh deploy of the same check-in:
+          // re-plan the fatigue easings against the new band. Once sets
+          // are logged the stamped adaptations stand — a mid-session drop
+          // changes the band, not the recorded prescription — and the
+          // check-in, computed score and computed band are never touched.
+          const plan = rpeDeployPlan(state.week, state.day, record);
+          if (plan.adaptations.length) record.adaptations = plan.adaptations;
+          else delete record.adaptations;
+        }
         persist();
       }
     }
@@ -1245,6 +1418,11 @@ view.addEventListener("change",event=>{
     const key = keyFor(state.week,state.day);
     if (input.checked) healthExportSelections.add(key);
     else healthExportSelections.delete(key);
+  } else if (input.id==="rpe-sleep-hours") {
+    // v5 check-in: sleep is optional and lives in the check-in draft
+    // until the Deploy tap stamps it ("" = not entered). No re-render —
+    // the select holds its own state and the draft survives renders.
+    rpeDraft().sleep = input.value;
   } else if (["training-week","swap-day","swap-exercise"].includes(input.id)) {
     if (input.id!=="swap-exercise") {
       if (input.id==="swap-day") state.day = Number(input.value);

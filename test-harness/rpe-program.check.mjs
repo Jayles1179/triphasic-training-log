@@ -31,7 +31,9 @@ const swapsSource = readFileSync(SOURCE_DIR + "web/swaps.js", "utf8");
 vm.runInContext(source + "\n" + swapsSource + `
 ;globalThis.__api = { programMeta, weeks, phases, phaseGroups, days, getSession, journalExercises,
   startingLoads, rpeNextSetSuggestion, rpeRecommendLift, rpeSettings, rpeSaveSettings,
-  rpeHealthPayload, rpeHealthURL, swapChoices, swapOptionVisible, swaps };`, context);
+  rpeHealthPayload, rpeHealthURL, swapChoices, swapOptionVisible, swaps,
+  rpeCheckinScore, rpeCheckinResult, rpeDeployPlan, rpeGentlestAlternative,
+  rpeApplySlotAction, rpePlanAdaptations, rpeFatigueAreas, rpeCondTier };`, context);
 const api = context.__api;
 const { getSession, journalExercises } = api;
 const finishedAt = "2026-11-30T15:00:00.000Z";
@@ -45,7 +47,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v4", api.programMeta.program === "rpe" && api.programMeta.version === "v4");
+check("program stamps rpe/v5", api.programMeta.program === "rpe" && api.programMeta.version === "v5");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -464,7 +466,151 @@ check("v3: journalExercises resurrects pull-up sets after the bar is unticked",
   journalExercises(0, 1, pullUpRecord).some(exercise => exercise.id === "rpe-pull-up"));
 api.rpeSaveSettings({ experience: "intermediate", gear: fullGear });
 
+// --- v5: check-in scoring, bands, sleep, caps --------------------------------
+const ci = (workdayRpe, energy, soreness, extra = {}) => ({ workdayRpe, energy, soreness, fatigue: [], ...extra });
+check("v5 score: all-neutral inputs land mid-range",
+  api.rpeCheckinScore(ci(5, 5, 5)) === 17);
+check("v5 bands: score 22 is HIGH", api.rpeCheckinResult(ci(3, 8, 5), "intermediate").band === "high"); // 8+8+6
+check("v5 bands: score 20 is MID", api.rpeCheckinResult(ci(4, 7, 5), "intermediate").band === "mid"); // 7+7+6
+check("v5 bands: score 13 is MID", api.rpeCheckinResult(ci(8, 5, 6), "intermediate").band === "mid"); // 3+5+5
+check("v5 bands: score 12 is LOW", api.rpeCheckinResult(ci(9, 5, 6), "intermediate").band === "low"); // 2+5+5
+check("v5 bands: score 30 is HIGH", api.rpeCheckinResult(ci(1, 10, 1), "intermediate").band === "high");
+check("v5 bands: score 3 is LOW", api.rpeCheckinResult(ci(10, 1, 10), "intermediate").band === "low");
+// Sleep: the adjustment, its floor/cap, and the one-band-step guarantee.
+check("v5 sleep: under 5.5h takes 2 off", api.rpeCheckinScore(ci(5, 5, 5, { sleepHours: 5 })) === 15);
+check("v5 sleep: 8h or more adds 1", api.rpeCheckinScore(ci(5, 5, 5, { sleepHours: 8.5 })) === 18);
+check("v5 sleep: not entered changes nothing", api.rpeCheckinScore(ci(5, 5, 5)) === 17
+  && api.rpeCheckinScore(ci(5, 5, 5, { sleepHours: null })) === 17);
+check("v5 sleep: the score floors at 3", api.rpeCheckinScore(ci(10, 1, 10, { sleepHours: 4 })) === 3);
+check("v5 sleep: the score caps at 30", api.rpeCheckinScore(ci(1, 10, 1, { sleepHours: 9 })) === 30);
+check("v5 sleep: poor sleep moves a HIGH score down one step at most",
+  api.rpeCheckinResult(ci(3, 8, 5, { sleepHours: 5 }), "intermediate").band === "mid"); // 22 -> 20
+check("v5 sleep: great sleep moves a LOW score up one step at most",
+  api.rpeCheckinResult(ci(9, 5, 6, { sleepHours: 9 }), "intermediate").band === "mid"); // 12 -> 13
+// Extreme-input caps: never raise, never push past MID, named in the plan.
+const capEnergy = api.rpeCheckinResult(ci(1, 1, 1), "intermediate");
+check("v5 caps: energy 1 with a raw score of 21 caps HIGH to MID",
+  capEnergy.score === 21 && capEnergy.band === "mid" && capEnergy.capsFired.join(" ") === "energy 1");
+check("v5 caps: soreness 9 caps HIGH to MID",
+  api.rpeCheckinResult(ci(1, 10, 9), "intermediate").band === "mid");
+check("v5 caps: a workday of 10 caps HIGH to MID",
+  api.rpeCheckinResult(ci(10, 10, 1), "intermediate").band === "mid");
+check("v5 caps: caps never raise a LOW band",
+  api.rpeCheckinResult(ci(10, 1, 10), "intermediate").band === "low");
+check("v5 caps: a MID band is untouched by the caps",
+  api.rpeCheckinResult(ci(5, 2, 5), "intermediate").band === "mid"); // 6+2+6=14, energy 2 but not HIGH
+// Novice boundary nudge: an exact boundary score deploys the lower band.
+check("v5 novice: score exactly 21 nudges down", (() => {
+  const r = api.rpeCheckinResult(ci(2, 9, 8), "novice"); // 9+9+3=21
+  return r.score === 21 && r.band === "mid";
+})());
+check("v5 novice: score exactly 13 nudges down", (() => {
+  const r = api.rpeCheckinResult(ci(8, 5, 6), "novice"); // 3+5+5=13
+  return r.score === 13 && r.band === "low";
+})());
+check("v5 novice: a non-boundary score is not nudged",
+  api.rpeCheckinResult(ci(4, 7, 5), "novice").band === "mid"); // 20
+
+// --- v5: localized fatigue — hierarchy steps, floors, pain -------------------
+const v5rec = (band, fatigue, extra = {}) => ({
+  sets: {}, band, anchor: "squat",
+  checkin: { workdayRpe: 3, energy: 8, soreness: 4, fatigue },
+  ...extra
+});
+// Step 1: one sore area on a slot, HIGH — the slot's cap drops by 1.
+let sess = getSession(0, 0, v5rec("high", [{ area: "quads", kind: "sore" }], {
+  adaptations: [{ slot: "squat", step: 1, kind: "sore", reason: "Quadriceps / knees" }]
+}));
+check("v5 step 1: the squat slot's cap eases by 1 on a HIGH day",
+  sess.exercises.find(e => e.id === "rpe-squat").cap === 7);
+check("v5 step 1: sets are untouched and other slots keep their caps",
+  sess.exercises.find(e => e.id === "rpe-squat").sets === 5 &&
+  sess.exercises.find(e => e.id === "rpe-bench").cap === 8);
+// Step 2: two sore areas on the same slot — cap -1 AND one fewer set.
+sess = getSession(0, 2, v5rec("high", [{ area: "hamstrings", kind: "sore" }, { area: "lowback", kind: "sore" }], {
+  anchor: "hinge",
+  adaptations: [{ slot: "hinge", step: 2, kind: "sore", reason: "Hamstrings / glutes + Low back" }]
+}));
+const easedDeadlift = sess.exercises.find(e => e.id === "rpe-deadlift");
+check("v5 step 2: two areas on one slot trim the cap and a set",
+  easedDeadlift.cap === 7 && easedDeadlift.sets === 4);
+sess = getSession(0, 1, v5rec("high", [{ area: "upperback", kind: "sore" }, { area: "grip", kind: "sore" }], {
+  anchor: "press",
+  adaptations: [{ slot: "pull", step: 2, kind: "sore", reason: "Upper back + Grip / forearms" }]
+}));
+const easedPulldown = sess.exercises.find(e => e.id === "rpe-pulldown");
+check("v5 step 2: an accessory trims to its floor of one set at most",
+  easedPulldown.cap === 7 && easedPulldown.sets === 2);
+// Step 3 on LOW: substitute to the slot's gentlest alternative.
+const lowPlanRec = v5rec("low", [{ area: "lowback", kind: "sore" }], { anchor: "hinge" });
+const lowPlan = api.rpeDeployPlan(0, 2, { ...lowPlanRec, band: "low" });
+sess = getSession(0, 2, { ...lowPlanRec, adaptations: lowPlan.adaptations });
+const hingeRow = sess.exercises.find(e => e.id === "rpe-pull-through");
+check("v5 step 3: a LOW day substitutes the slot's gentlest alternative",
+  lowPlan.adaptations.length === 1 && lowPlan.adaptations[0].step === 3 &&
+  !!hingeRow && hingeRow.logKey === "rpe-pull-through:glute-bridge");
+// The planner picks the steps itself (deploy path, no hand-stamped plan).
+const planStep1 = api.rpeDeployPlan(0, 0, v5rec("high", [{ area: "quads", kind: "sore" }]));
+check("v5 planner: one sore area on HIGH plans step 1",
+  planStep1.adaptations.length === 1 && planStep1.adaptations[0].step === 1 &&
+  planStep1.whyLine.includes("squat slot eased"));
+const planStep2 = api.rpeDeployPlan(0, 2, v5rec("high",
+  [{ area: "hamstrings", kind: "sore" }, { area: "lowback", kind: "sore" }], { anchor: "hinge" }));
+check("v5 planner: two sore areas on one slot plan step 2",
+  planStep2.adaptations.length === 1 && planStep2.adaptations[0].step === 2);
+// Floor rule: a slot already at cap 6 stays, and the why-line says so.
+const floorPlan = api.rpeDeployPlan(3, 0, v5rec("mid", [{ area: "quads", kind: "sore" }]));
+check("v5 floor: a MID deload slot at cap 6 is kept, with the kept note",
+  floorPlan.adaptations.length === 0 && floorPlan.whyLine.includes("already at its lightest"));
+// Pain on a lifting day: swap out with the stop-and-reassess note.
+const painPlan = api.rpeDeployPlan(0, 2, v5rec("high", [{ area: "lowback", kind: "pain" }], { anchor: "hinge" }));
+sess = getSession(0, 2, { ...v5rec("high", [{ area: "lowback", kind: "pain" }], { anchor: "hinge" }),
+  adaptations: painPlan.adaptations });
+const painRow = sess.exercises.find(e => e.id === "rpe-deadlift");
+check("v5 pain: the movement swaps to the gentlest alternative with a stop note",
+  painPlan.adaptations[0]?.kind === "pain" && painPlan.adaptations[0]?.step === 3 &&
+  !!painRow && painRow.logKey === "rpe-deadlift:glute-bridge" &&
+  painRow.detail.includes("stop and reassess"));
+check("v5 pain: step 4 removes a movement with no alternative",
+  api.rpeApplySlotAction({ id: "rpe-mobility", name: "Mobility flow", sets: 1, cap: null, weighted: false },
+    { slot: "hinge", step: 4, kind: "pain" }, false) === null);
+// Pain on the conditioning day, and the full-body soreness rule.
+sess = getSession(0, 3, v5rec("high", [{ area: "grip", kind: "pain" }]));
+check("v5 conditioning: any pain flag deploys the gentlest tier with a note",
+  sess.exercises[0].id === "rpe-cond-walk" && sess.duration === 20 &&
+  typeof sess.rpeCondNote === "string" && sess.rpeCondNote.includes("Stop and reassess"));
+sess = getSession(0, 3, v5rec("high", [{ area: "fullbody", kind: "sore" }]));
+check("v5 conditioning: full-body soreness deploys one tier gentler",
+  sess.duration === 28 && sess.rpeCondNote.includes("one tier gentler"));
+sess = getSession(0, 3, v5rec("mid", [{ area: "quads", kind: "sore" }]));
+check("v5 conditioning: a single sore area leaves the tier alone",
+  sess.duration === 28 && sess.rpeCondNote === null);
+// The why-line names a fired cap.
+const capPlan = api.rpeDeployPlan(0, 0, v5rec("high", [], { checkin: { workdayRpe: 1, energy: 1, soreness: 1, fatigue: [] } }));
+check("v5 why-line: a fired cap is named",
+  capPlan.whyLine.includes("capped at MID") && capPlan.whyLine.includes("energy 1"));
+// A pre-v5 record (readiness stamp, no check-in) deploys exactly as before.
+sess = getSession(0, 0, { sets: {}, readiness: 9, band: "high" });
+check("v5 compat: a pre-v5 record deploys uneased",
+  sess.exercises.find(e => e.id === "rpe-squat").cap === 8 && sess.rpePicker === false);
+// Seed protection: an eased day's recommendation is judged un-eased.
+api.rpeSaveSettings({ experience: "intermediate" }); // gear defaults are all-on
+const easedRecord = {
+  sets: { "rpe-squat": [0, 1, 2, 3, 4].map(() => ({ load: 185, reps: 5, rpe: 8, done: true })) },
+  finished: finishedAt, band: "high", anchor: "squat",
+  checkin: { workdayRpe: 3, energy: 8, soreness: 4, fatigue: [{ area: "quads", kind: "sore" }] },
+  adaptations: [{ slot: "squat", step: 1, kind: "sore", reason: "Quadriceps / knees" }]
+};
+const easedSessions = { "0-0": easedRecord };
+context.state = { sessions: easedSessions };
+const easedView = getSession(0, 0, easedRecord);
+check("v5 seed protection: the eased day itself still shows the eased cap",
+  easedView.exercises.find(e => e.id === "rpe-squat").cap === 7);
+const seedRec = api.rpeRecommendLift(easedSessions, 1, 0, easedView.exercises.find(e => e.id === "rpe-squat"));
+check("v5 seed protection: an eased day never lowers the base lift's seed",
+  seedRec !== null && seedRec.weight === 185 && seedRec.direction === "hold");
+
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} rpe-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, Alternatives with per-variation history, the v3 pull-up bar (default-off, chain deployments, gated alternatives), and the v4 payload's fifth line carrying the stamped session average.");
+console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, Alternatives with per-variation history, the v3 pull-up bar (default-off, chain deployments, gated alternatives), and the v4 payload's fifth line carrying the stamped session average, plus v5: the pre-workout check-in (score bands, sleep adjustment, extreme-input caps, the novice boundary nudge), the localized-fatigue hierarchy (steps, floors, pain swaps and removals, conditioning rules), the why-line, and seed protection for eased days.");

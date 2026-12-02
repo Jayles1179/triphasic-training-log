@@ -211,6 +211,26 @@ html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-colo
 .rpe-score{flex:1;font-size:1.15rem;min-height:52px}
 .rpe-band-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
 .rpe-band-actions .button{min-height:39px;font-size:.88rem}
+/* RPE v5: the pre-workout check-in (score rows, sleep select, fatigue
+   areas with the sore/pain follow-up) and the banner's why-line +
+   fatigue editor. RPE-scoped classes only. */
+.rpe-checkin-row{border-top:1px solid var(--line);padding:12px 0 4px}
+.rpe-checkin-head{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;margin-bottom:8px}
+.rpe-checkin-head span{color:var(--muted);font-size:.9rem}
+.rpe-checkin .rpe-scores{flex-wrap:wrap}
+.rpe-checkin .rpe-score{flex:1 1 52px;min-height:48px;font-size:1.05rem}
+.rpe-checkin .button[aria-pressed="true"]{background:#432c25;border-color:#bd785e}
+.rpe-checkin select{width:100%;max-width:220px}
+.rpe-fatigue{display:grid;gap:8px}
+.rpe-fatigue-item{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rpe-area{min-height:42px}
+.rpe-fatigue .button[aria-pressed="true"]{background:#432c25;border-color:#bd785e}
+.rpe-kind{display:inline-flex;gap:6px}
+.rpe-kind .button{min-height:36px;font-size:.85rem;padding:5px 10px}
+.rpe-whyline{display:inline-block;margin-top:2px}
+.rpe-fatigue-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:9px}
+.rpe-fatigue-line .button{min-height:36px;font-size:.85rem;padding:5px 10px}
+.rpe-fatigue-editor{margin-top:9px}
 /* RPE v2: conditioning modality toggle, Apple Health setup steps + send. */
 .rpe-modality{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-top:1px solid var(--line);padding:12px 0 2px;margin-bottom:6px}
 .rpe-modality>span{font-weight:720;min-width:92px}

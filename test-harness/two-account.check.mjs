@@ -253,6 +253,41 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { avgRpe: 11 } } })).status === 400);
     check("(d) a non-numeric avgRpe is rejected",
       (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { avgRpe: "high" } } })).status === 400);
+    // v5: the Adaptive Readiness stamps join the closed field set.
+    check("(d) the v5 check-in stamps are accepted for the RPE account",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": {
+        checkin: { workdayRpe: 3, energy: 8, soreness: 4, sleepHours: 7.5,
+          fatigue: [{ area: "lowback", kind: "sore" }, { area: "grip", kind: "pain" }] },
+        computedScore: 24, computedBand: "high",
+        adaptations: [{ slot: "hinge", step: 1, kind: "sore", reason: "Low back" }],
+        whyLine: "Workday 3 · Energy 8 · Soreness 4 → HIGH — hinge slot eased for low back"
+      } } })).status === 200);
+    const rV5 = await getJournal(origin, rpe.cookie);
+    check("(d) the v5 stamps round-trip on the RPE journal",
+      rV5.sessions?.["0-0"]?.checkin?.workdayRpe === 3 &&
+      rV5.sessions?.["0-0"]?.checkin?.fatigue?.length === 2 &&
+      rV5.sessions?.["0-0"]?.computedScore === 24 &&
+      rV5.sessions?.["0-0"]?.computedBand === "high" &&
+      rV5.sessions?.["0-0"]?.adaptations?.[0]?.slot === "hinge" &&
+      typeof rV5.sessions?.["0-0"]?.whyLine === "string");
+    check("(d) a check-in without sleep hours is accepted",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-1": {
+        checkin: { workdayRpe: 5, energy: 5, soreness: 5, fatigue: [] } } } })).status === 200);
+    check("(d) an unknown fatigue area is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-2": {
+        checkin: { workdayRpe: 5, energy: 5, soreness: 5, fatigue: [{ area: "neck", kind: "sore" }] } } } })).status === 400);
+    check("(d) an unknown fatigue kind is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-2": {
+        checkin: { workdayRpe: 5, energy: 5, soreness: 5, fatigue: [{ area: "chest", kind: "tight" }] } } } })).status === 400);
+    check("(d) an out-of-range computed score is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-2": { computedScore: 31 } } })).status === 400);
+    check("(d) an unknown adaptation slot is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-2": {
+        adaptations: [{ slot: "neck", step: 1, kind: "sore", reason: "x" }] } } })).status === 400);
+    check("(d) a non-string why-line is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-2": { whyLine: 42 } } })).status === 400);
+    check("(d) an unknown computed band is rejected",
+      (await patchJournal(origin, rpe.cookie, { sessions: { "0-2": { computedBand: "ultra" } } })).status === 400);
     check("(d) an out-of-range readiness is rejected",
       (await patchJournal(origin, rpe.cookie, { sessions: { "0-0": { readiness: 11 } } })).status === 400);
     check("(d) an invalid session field is still rejected for the RPE account",
@@ -367,8 +402,8 @@ async function loadRpeApp(origin, cookie) {
       };
     }
   });
-  const picker = await until(() => dom.window.document.querySelector("[data-rpe-readiness='9']"), 8000);
-  if (!picker) throw new Error("rpe app did not render the readiness picker");
+  const picker = await until(() => dom.window.document.querySelector("[data-rpe-checkin='energy']"), 8000);
+  if (!picker) throw new Error("rpe app did not render the pre-workout check-in");
   return dom;
 }
 {
@@ -377,23 +412,33 @@ async function loadRpeApp(origin, cookie) {
     const rpe = await signin(origin, RPE_PIN);
     const dom = await loadRpeApp(origin, rpe.cookie);
     const doc = dom.window.document;
-    check("(f) the RPE page opens on the readiness picker (no set cards yet)",
-      !!doc.querySelector("[data-rpe-readiness='9']") && !doc.querySelector(".set-card"));
-    check("(f) the picker names the squat anchor for the first session",
+    // Drive the v5 pre-workout check-in: three score taps, then Deploy.
+    const deployCheckin = (workday, energy, soreness) => {
+      doc.querySelector(`[data-rpe-checkin='workday'][data-value='${workday}']`).click();
+      doc.querySelector(`[data-rpe-checkin='energy'][data-value='${energy}']`).click();
+      doc.querySelector(`[data-rpe-checkin='soreness'][data-value='${soreness}']`).click();
+      doc.querySelector("[data-rpe-deploy]").click();
+    };
+    check("(f) the RPE page opens on the pre-workout check-in (no set cards yet)",
+      !!doc.querySelector("[data-rpe-checkin='energy']") && !doc.querySelector(".set-card"));
+    check("(f) the check-in names the squat anchor for the first session",
       doc.querySelector(".rpe-picker")?.textContent.includes("Squat anchor"),
       doc.querySelector(".rpe-picker")?.textContent.slice(0, 80));
     check("(f) the RPE hero counts 48 workouts (16 weeks x 3)",
       doc.querySelector("#hero-count").innerHTML.includes("/ 48"),
       doc.querySelector("#hero-count").innerHTML);
-    doc.querySelector("[data-rpe-readiness='9']").click();
+    deployCheckin(1, 10, 1);
     const deployed = await until(() => doc.querySelector(".set-card"), 8000);
-    check("(f) tapping readiness 9 deploys the HIGH tier (set cards render)", deployed);
+    check("(f) a full-tank check-in deploys the HIGH tier (set cards render)", deployed);
     const headings = [...doc.querySelectorAll(".exercise h3")].map(h => h.textContent);
     check("(f) the HIGH squat day leads with the back squat",
       headings.some(h => h.includes("Back squat")), headings.slice(0, 3).join(" | "));
     check("(f) the band banner shows the deployed tier",
       doc.querySelector(".rpe-band-banner")?.textContent.includes("HIGH band"),
       doc.querySelector(".rpe-band-banner")?.textContent.slice(0, 60));
+    check("(f) the banner carries the check-in's why-line",
+      doc.querySelector(".rpe-band-banner")?.textContent.includes("Workday 1 · Energy 10 · Soreness 1 → HIGH"),
+      doc.querySelector(".rpe-band-banner")?.textContent.slice(0, 120));
     let serverDoc = await getJournal(origin, rpe.cookie);
     for (let attempt = 0; attempt < 40 && serverDoc.sessions?.["0-0"]?.band !== "high"; attempt++) {
       await sleep(200);
@@ -401,10 +446,14 @@ async function loadRpeApp(origin, cookie) {
     }
     check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
     const stamp = serverDoc.sessions?.["0-0"] ?? {};
-    check("(f) the server journal carries the session stamps (rpe/v4)",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v4" &&
-      stamp.readiness === 9 && stamp.band === "high" && stamp.anchor === "squat" &&
-      stamp.block === 1 && stamp.blockWeek === 1,
+    check("(f) the server journal carries the v5 session stamps (rpe/v5)",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v5" &&
+      stamp.checkin?.workdayRpe === 1 && stamp.checkin?.energy === 10 && stamp.checkin?.soreness === 1 &&
+      stamp.computedScore === 30 && stamp.computedBand === "high" &&
+      stamp.band === "high" && stamp.anchor === "squat" &&
+      stamp.block === 1 && stamp.blockWeek === 1 &&
+      typeof stamp.whyLine === "string" && stamp.whyLine.includes("→ HIGH") &&
+      stamp.readiness === undefined,
       JSON.stringify(stamp));
     check("(f) the RPE localStorage journal is namespaced to its account",
       dom.window.localStorage.getItem("triphasic-training-journal-v2:rpe") !== null &&
@@ -482,8 +531,8 @@ async function loadRpeApp(origin, cookie) {
     const toggleShown = await until(() => doc.querySelector("[data-rpe-modality='bike']"), 4000);
     check("(g) the conditioning view carries the Treadmill / Bike / Rower toggle", !!toggleShown);
     clickEl(doc.querySelector("[data-rpe-modality='bike']"));
-    const pickerAgain = await until(() => doc.querySelector("[data-rpe-readiness='9']"), 4000);
-    if (pickerAgain) clickEl(doc.querySelector("[data-rpe-readiness='9']"));
+    const checkinAgain = await until(() => doc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    if (checkinAgain) deployCheckin(1, 10, 1);
     const bikeShown = await until(() =>
       doc.querySelector("[data-row-log-key='rpe-cond-bike-sprints']") ||
       doc.body.textContent.includes("Bike sprints"), 4000);
@@ -652,12 +701,19 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       meganNav.length === 0, meganNav.join("; "));
     mDom.window.close();
 
-    // ---- RPE (rpe/v4): swap-aware breakdown, stamp, reopen, auto-send ----
+    // ---- RPE (v5 front end driving the v4 surfaces): swap-aware
+    // breakdown, stamp, reopen, auto-send ----
     const rpeNav = [];
     const rpe = await signin(origin, RPE_PIN);
-    const rDom = await loadAppV4(origin, rpe.cookie, rpeNav, "[data-rpe-readiness='9']");
+    const rDom = await loadAppV4(origin, rpe.cookie, rpeNav, "[data-rpe-checkin='energy']");
     const rDoc = rDom.window.document;
-    clickEl(rDom, rDoc.querySelector("[data-rpe-readiness='9']"));
+    const deployCheckinV4 = (workday, energy, soreness) => {
+      clickEl(rDom, rDoc.querySelector(`[data-rpe-checkin='workday'][data-value='${workday}']`));
+      clickEl(rDom, rDoc.querySelector(`[data-rpe-checkin='energy'][data-value='${energy}']`));
+      clickEl(rDom, rDoc.querySelector(`[data-rpe-checkin='soreness'][data-value='${soreness}']`));
+      clickEl(rDom, rDoc.querySelector("[data-rpe-deploy]"));
+    };
+    deployCheckinV4(1, 10, 1);
     await until(() => rDoc.querySelector(".set-card"), 8000);
     check("(h) RPE: the finish row + Avg RPE box render, em dash before any set",
       !!rDoc.querySelector(".finish-row #duration") && avgBoxText(rDom).includes("—"));
@@ -700,8 +756,8 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       await poll(async () => (await serverSession(rpe.cookie, "0-0")).avgRpe === 7.5) &&
       await until(() => rpeNav.length > 0, 4000), rpeNav.join("; "));
     clickEl(rDom, rDoc.querySelector("[data-day='3']"));
-    await until(() => rDoc.querySelector("[data-rpe-readiness='5']"), 4000);
-    clickEl(rDom, rDoc.querySelector("[data-rpe-readiness='5']"));
+    await until(() => rDoc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    deployCheckinV4(5, 5, 5); // score 17 -> MID, the old readiness-5 tier
     await until(() => rDoc.querySelector(".set-card"), 8000);
     check("(h) RPE: the conditioning session's box shows an em dash (no set RPE)",
       avgBoxText(rDom).includes("—"), avgBoxText(rDom).trim());
@@ -719,7 +775,108 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
   }
 }
 
+// ---------- Phase E: adaptive readiness (v5) — the RPE front end ----------
+// The check-in deploys with fatigue easings visible in the session, the
+// computed band survives a manual band change (immutability), the
+// extreme-input cap shows in the why-line, and pain gentles the
+// conditioning day end to end.
+{
+  const { server, origin } = await startServer(8803);
+  try {
+    const clickEl = (dom, element) =>
+      element.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    const serverSession = async (cookie, key) => (await getJournal(origin, cookie)).sessions?.[key] ?? {};
+    const poll = async fn => {
+      for (let attempt = 0; attempt < 40; attempt++) { if (await fn()) return true; await sleep(200); }
+      return fn();
+    };
+    const navErrors = [];
+    const rpe = await signin(origin, RPE_PIN);
+    const dom = await loadAppV4(origin, rpe.cookie, navErrors, "[data-rpe-checkin='energy']");
+    const doc = dom.window.document;
+    const tap = (selector) => clickEl(dom, doc.querySelector(selector));
+    const deploy = (workday, energy, soreness, fatigue = []) => {
+      tap(`[data-rpe-checkin='workday'][data-value='${workday}']`);
+      tap(`[data-rpe-checkin='energy'][data-value='${energy}']`);
+      tap(`[data-rpe-checkin='soreness'][data-value='${soreness}']`);
+      for (const [area, kind] of fatigue) {
+        tap(`[data-rpe-area='${area}']`);
+        if (kind === "pain") tap(`[data-rpe-kind='pain'][data-area='${area}']`);
+      }
+      tap("[data-rpe-deploy]");
+    };
+    const typeIn = (input, value) => {
+      input.value = value;
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    };
+    const fillSet = (key, set, load, value, rpe) => {
+      const row = doc.querySelector(`[data-row-log-key="${key}"][data-row-set="${set}"]`);
+      typeIn(row.querySelector("input[data-field='load']"), String(load));
+      typeIn(row.querySelector("input[data-field='value']"), String(value));
+      typeIn(row.querySelector("input[data-field='rpe']"), String(rpe));
+      clickEl(dom, row.querySelector("[data-next-set]"));
+    };
+    const blockText = key => [...doc.querySelectorAll(".exercise")].find(block =>
+      block.querySelector(`[data-row-log-key="${key}"]`))?.textContent ?? "";
+
+    // (i) HIGH deploy with a sore low back: the hinge slot eases (its
+    // next-set advice judges against cap 7), the squat does not (cap 8).
+    deploy(3, 8, 3, [["lowback", "sore"]]);
+    await until(() => doc.querySelector(".set-card"), 8000);
+    check("(i) v5: the why-line names the hinge easing",
+      doc.querySelector(".rpe-band-banner")?.textContent.includes("hinge slot eased for low back"),
+      doc.querySelector(".rpe-band-banner")?.textContent.slice(0, 160));
+    fillSet("rpe-db-rdl", 0, 100, 10, 8);
+    fillSet("rpe-squat", 0, 185, 5, 8);
+    check("(i) v5: the hinge exercise works to the eased cap 7, the squat to cap 8",
+      await until(() => blockText("rpe-db-rdl").includes("RPE 8 over the 7 cap"), 4000) &&
+      blockText("rpe-squat").includes("right at the RPE 8 cap"),
+      blockText("rpe-db-rdl").slice(0, 200));
+    check("(i) v5: the server record carries the hinge adaptation",
+      await poll(async () => {
+        const record = await serverSession(rpe.cookie, "0-0");
+        return record.adaptations?.some(a => a.slot === "hinge" && a.step === 1 && a.kind === "sore") &&
+          record.computedBand === "high" && record.computedScore === 24;
+      }));
+
+    // (ii) The extreme-input cap: energy 1 on a fresh day scores 21,
+    // which would be HIGH — the cap deploys MID and the why-line says why.
+    tap("[data-day='1']");
+    await until(() => doc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    deploy(1, 1, 1);
+    await until(() => doc.querySelector(".set-card"), 8000);
+    check("(ii) v5: energy 1 deploys MID despite a HIGH score, and the why-line names the cap",
+      doc.querySelector(".rpe-band-banner")?.textContent.includes("MID band") &&
+      doc.querySelector(".rpe-band-banner")?.textContent.includes("capped at MID — energy 1"),
+      doc.querySelector(".rpe-band-banner")?.textContent.slice(0, 160));
+    check("(ii) v5: the server record stamps computedScore 21 and computedBand mid",
+      await poll(async () => {
+        const record = await serverSession(rpe.cookie, "0-1");
+        return record.computedScore === 21 && record.computedBand === "mid" && record.band === "mid";
+      }));
+    tap("[data-rpe-band='low']");
+    check("(ii) v5: a pre-set band change re-deploys the new band but never rewrites computedBand",
+      await poll(async () => {
+        const record = await serverSession(rpe.cookie, "0-1");
+        return record.band === "low" && record.computedBand === "mid" && record.computedScore === 21;
+      }));
+
+    // (iii) Pain on the conditioning day deploys the gentlest tier.
+    tap("[data-day='3']");
+    await until(() => doc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    deploy(1, 10, 1, [["grip", "pain"]]);
+    await until(() => doc.querySelector("[data-row-log-key='rpe-cond-walk']"), 8000);
+    check("(iii) v5: a pain flag deploys the gentlest conditioning tier with the stop note",
+      !!doc.querySelector("[data-row-log-key='rpe-cond-walk']") &&
+      doc.querySelector(".rpe-band-banner")?.textContent.includes("Stop and reassess"),
+      doc.querySelector(".rpe-band-banner")?.textContent.slice(0, 200));
+    dom.window.close();
+  } finally {
+    server.close();
+  }
+}
+
 const failed = results.filter(r => !r.pass);
 console.log(failed.length ? `\n${failed.length} two-account checks FAILED` :
-  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, the RPE front end deploying a tier from the readiness picker with its stamps synced, the v2 surfaces (bands + health setup ticks, a mid-session Alternatives swap journaling both history lines, the health hand-off button gated on the opt-in, and the Bike modality toggle journaling its stamp), the v3 surfaces (the RPE-only header brand and the Pull-up bar setup tick), and the v4 session average RPE on all three programs (the finish-row box beside the duration, the tap-to-expand breakdown, the avgRpe finish stamp, per-workout averages in the log with the pre-stamp fallback, the overall average at the top of Progress, and the RPE-only Apple Health auto-send on Finish).");
+  "\nPASS  three accounts: per-account PIN sign-in with Jason's cookie derivation unchanged, per-program shells, fully isolated journals, program stamps saved and validated, the real front end stamping fresh journals for Jason and Megan, the RPE front end deploying a tier from the v5 pre-workout check-in with its stamps synced (check-in, computed score, computed band, why-line), the v2 surfaces (bands + health setup ticks, a mid-session Alternatives swap journaling both history lines, the health hand-off button gated on the opt-in, and the Bike modality toggle journaling its stamp), the v3 surfaces (the RPE-only header brand and the Pull-up bar setup tick), the v4 session average RPE on all three programs (the finish-row box beside the duration, the tap-to-expand breakdown, the avgRpe finish stamp, per-workout averages in the log with the pre-stamp fallback, the overall average at the top of Progress, and the RPE-only Apple Health auto-send on Finish), and the v5 adaptive readiness surfaces (fatigue easings rendering at eased caps, computedBand immutable across a manual band change, the extreme-input cap named in the why-line, and pain deploying the gentlest conditioning tier).");
 process.exit(failed.length ? 1 : 0);
