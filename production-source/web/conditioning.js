@@ -31,28 +31,29 @@ function choicesFor(dateKey,week,entries) {
     return {plans,reason:[1,3,5].includes(weekday) ?
       reason+" Lifting day — keep it easy and short if you also lift today." : reason};
   }
-  // RPE template: the Conditioning tab serves the tiered mini-day plans —
+  // Readiness templates (RPE and Athlete): the Conditioning tab serves the tiered mini-day plans —
   // the same readiness tiers as the lifting days (Template D) — instead of
   // the triphasic engine's plans. The plans follow the modality toggle on
   // the Day 4 workout (treadmill / bike / rower — correlated versions of
   // the same three tiers).
-  if (typeof programMeta !== "undefined" && programMeta.program === "rpe") {
+  if (typeof programMeta !== "undefined" && ["rpe", "athlete"].includes(programMeta.program)) {
+    const templateName = programMeta.program === "athlete" ? "Athlete template" : "RPE template";
     const modality = typeof rpeSettings === "function" ? rpeSettings().conditioningModality : "treadmill";
     if (modality === "bike") return {plans:[
       ["Alactic bike sprints + steady ride",30,8,"Warm up 5 easy minutes, sprint 6 × 15 seconds in a hard gear with 85 seconds easy spinning between, then ride it out. High-readiness days only."],
       ["Steady bike",28,4,"A steady gear at a conversational pace throughout — the mid-readiness default."],
       ["Easy spin",20,2,"The lightest gear, no pressure. Low-readiness days still move."]
-    ],reason:"RPE template — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady ride when middling, an easy spin when running low. Showing the bike versions — switch modality on the Day 4 workout."};
+    ],reason:templateName + " — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady ride when middling, an easy spin when running low. Showing the bike versions — switch modality on the Day 4 workout."};
     if (modality === "rower") return {plans:[
       ["Alactic rowing sprints + steady row",30,8,"Warm up 5 easy minutes, row 6 × 15 seconds of hard strokes with 85 seconds easy between, then row it out. High-readiness days only."],
       ["Steady row",28,4,"Smooth strokes at a conversational pace throughout — the mid-readiness default."],
       ["Easy row",20,2,"Gentle strokes, fully conversational. Low-readiness days still move."]
-    ],reason:"RPE template — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady row when middling, an easy row when running low. Showing the rower versions — switch modality on the Day 4 workout."};
+    ],reason:templateName + " — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady row when middling, an easy row when running low. Showing the rower versions — switch modality on the Day 4 workout."};
     return {plans:[
       ["Alactic treadmill sprints + steady walk",30,8,"Warm up 5 easy minutes, sprint 6 × 15 seconds at 12–15% grade with 85 seconds easy between, then walk it out. High-readiness days only."],
       ["Steady incline walk",28,4,"3–4 mph at 6–10% grade, conversational throughout — the mid-readiness default."],
       ["Light treadmill walk",20,2,"Flat to 3% grade, fully conversational. Low-readiness days still move."]
-    ],reason:"RPE template — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady incline walk when middling, an easy walk when running low. No treadmill? Take the same tiers outdoors."};
+    ],reason:templateName + " — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady incline walk when middling, an easy walk when running low. No treadmill? Take the same tiers outdoors."};
   }
   const {plans,reason} = recommendedConditioning(week);
   // Deload week: the engine already answers with the recovery plans.
@@ -91,7 +92,7 @@ function renderConditioning() {
   // list is exactly what it has always been.
   const types = typeof programMeta !== "undefined" && programMeta.program === "megan"
     ? ["Run","Run–walk","Walk","Bike","Other"]
-    : typeof programMeta !== "undefined" && programMeta.program === "rpe"
+    : typeof programMeta !== "undefined" && ["rpe", "athlete"].includes(programMeta.program)
     ? ["Run","Run–walk","Walk","Treadmill","Bike","Rowing","Other"]
     : ["Run","Run–walk","Walk","Treadmill","Other"];
   const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});

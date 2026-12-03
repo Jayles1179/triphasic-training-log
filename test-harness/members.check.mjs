@@ -21,7 +21,11 @@
 //  (g) disable/enable: disabling blocks sign-in AND an already-issued
 //      session cookie; enabling restores sign-in;
 //  (h) the survey loop closes: a member's /api/feedback submission shows
-//      on Jason's station page under the member's id.
+//      on Jason's station page under the member's id;
+//  (i) the program picker: the create form offers RPE (default) and
+//      Athlete; an athlete member's row stores program "athlete", the
+//      station list names the Athlete template, sign-in lands on the
+//      athlete shell and module, and the journal is the member's own.
 //
 // Run: node members.check.mjs   (exit code 0 = all checks passed)
 import { createServer } from "node:http";
@@ -196,6 +200,41 @@ try {
   check("(h) the member's survey answer shows on the station under the member's id",
     stationAfter.includes("sam-carter") && stationAfter.includes("Rest felt long on squats") &&
     stationAfter.includes("Feel: Smooth"));
+
+  check("(i) the create form offers the program picker with RPE as the default",
+    station.includes('name="program" value="rpe" checked') &&
+    station.includes('name="program" value="athlete"'));
+  const athleteCreated = await (await postMembers(jason.cookie,
+    { action: "create", name: "Pat Athlete", program: "athlete" })).text();
+  const patPin = issuedPin(athleteCreated);
+  check("(i) creating an athlete member shows a fresh PIN once", !!patPin, patPin ?? "none shown");
+  const patRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'pat-athlete'").get();
+  check("(i) the athlete member's row stores program athlete",
+    !!patRow && patRow.program === "athlete" && patRow.pin_hash === hmac("pin:" + patPin));
+  check("(i) the station list names the member's program",
+    athleteCreated.includes("Pat Athlete") && athleteCreated.includes("Athlete template") &&
+    athleteCreated.includes("RPE template"));
+  const pat = await signin(patPin);
+  check("(i) the athlete member signs in with the member cookie",
+    pat.status === 303 && pat.cookie === "triphasic_session=" + hmac("pat-athlete"));
+  const patShell = await (await fetch(origin + "/", { headers: { Cookie: pat.cookie } })).text();
+  check("(i) the athlete member's shell is the Athlete template",
+    /name="journal-account" content="pat-athlete"/.test(patShell) &&
+    /name="program-id" content="athlete"/.test(patShell) &&
+    /<script src="program-athlete\.js" defer>/.test(patShell) &&
+    patShell.includes("ATHLETE") && patShell.includes("TRAINING"));
+  check("(i) the athlete member's journal starts empty",
+    JSON.stringify(await getJournal(pat.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
+  check("(i) the athlete member's journal write round-trips",
+    (await patchJournal(pat.cookie, { sessions: { "0-0": { note: "pat was here" } } })).status === 200 &&
+    (await getJournal(pat.cookie)).sessions["0-0"].note === "pat was here");
+  check("(i) the RPE member's journal never shows the athlete member's data",
+    (await getJournal(sam.cookie)).sessions["0-0"].note === "sam was here");
+  const bogus = await (await postMembers(jason.cookie,
+    { action: "create", name: "Default Dan", program: "nonsense" })).text();
+  const danRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'default-dan'").get();
+  check("(i) an unrecognized program value falls back to the RPE default",
+    !!danRow && danRow.program === "rpe" && !!issuedPin(bogus));
 } finally {
   server.close();
 }

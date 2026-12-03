@@ -51,9 +51,10 @@ function liftMethod(week,id) {
 }
 
 function recommendLift(sessions, week, day, exercise) {
-  // The RPE template runs its own percentage-table progression (defined in
-  // program-rpe.js); every other program takes the stock path below.
-  if (typeof programMeta !== "undefined" && programMeta.program === "rpe" &&
+  // The readiness templates (RPE and Athlete) run their own
+  // percentage-table progression (defined in their program modules);
+  // every other program takes the stock path below.
+  if (typeof programMeta !== "undefined" && ["rpe", "athlete"].includes(programMeta.program) &&
       typeof rpeRecommendLift === "function") return rpeRecommendLift(sessions, week, day, exercise);
   if (!exercise.weighted || !progressiveLifts.has(exercise.id)) return null;
   const last = previousLiftRecord(sessions,week,day,exercise);
@@ -145,9 +146,10 @@ function recommendLift(sessions, week, day, exercise) {
 // increment for anything else, so it is always a positive, loadable weight.
 // No RPE, no suggestion: the app already nudges logging RPE to qualify.
 function nextSetSuggestion(exercise, set) {
-  // The RPE template runs its own percentage-table suggestion (defined in
-  // program-rpe.js); every other program takes the stock path below.
-  if (typeof programMeta !== "undefined" && programMeta.program === "rpe" &&
+  // The readiness templates (RPE and Athlete) run their own
+  // percentage-table suggestion (defined in their program modules);
+  // every other program takes the stock path below.
+  if (typeof programMeta !== "undefined" && ["rpe", "athlete"].includes(programMeta.program) &&
       typeof rpeNextSetSuggestion === "function") return rpeNextSetSuggestion(exercise, set);
   if (!exercise?.weighted || !progressiveLifts.has(exercise.id)) return null;
   if (!validNumber(set?.load) || !validNumber(set?.reps) || !validNumber(set?.rpe)) return null;

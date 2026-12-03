@@ -394,6 +394,232 @@ const swaps = {
   "rpe-band-pull-apart":[
     alternative("Cable face pull","Rope to the forehead, elbows high, knuckles back.",{weighted:true,perSide:false}),
     alternative("Inverted row","Set a bar at hip height, body straight, pull your chest to the bar.",{weighted:false,perSide:false,target:8})
+  ],
+  // Athlete template (program-athlete.js): every deployable lifting
+  // exercise carries 2–3 alternatives with a bodyweight fallback always
+  // present, and each variation keeps its own load history under the
+  // slot's key. The Olympic rows follow the design: a dumbbell
+  // derivative, a bodyweight power option, and a med-ball throw gated
+  // on the medBalls tick. The barbell Olympic versions also sit in the
+  // dumbbell derivatives' folds — that is where they wait for Novice
+  // and Intermediate profiles, whose deployed opener is the derivative.
+  "ath-hang-clean":[
+    db("Dumbbell hang clean","Dumbbell derivative — same hang positions, one bell per hand."),
+    body("Broad jump","Bodyweight power — the jump replaces the pull when no bar work is on."),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"})
+  ],
+  "ath-bk-clean":[
+    db("Dumbbell hang clean","Dumbbell derivative — same below-knee positions, one bell per hand."),
+    body("Broad jump","Bodyweight power — the jump replaces the pull when no bar work is on."),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"})
+  ],
+  "ath-power-clean":[
+    db("Dumbbell hang clean","Dumbbell derivative — back to the hang when the floor pull is off today."),
+    body("Broad jump","Bodyweight power — the jump replaces the pull when no bar work is on."),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"})
+  ],
+  "ath-db-hang-clean":[
+    alternative("Hang power clean","The barbell version — it waits here until the positions are grooved.",{weighted:true,perSide:false}),
+    body("Broad jump","Bodyweight power — the jump replaces the pull when no bar work is on."),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"})
+  ],
+  "ath-tall-clean":[
+    db("Dumbbell hang clean","Dumbbell derivative — drill the same tall positions with bells."),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-hang-snatch":[
+    alternative("Dumbbell snatch","Dumbbell derivative — one bell, punched overhead.",{weighted:true,perSide:false}),
+    body("Broad jump","Bodyweight power — the jump replaces the pull when no bar work is on."),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"})
+  ],
+  "ath-db-snatch":[
+    alternative("Hang power snatch","The barbell version — it waits here until the positions are grooved.",{weighted:true,perSide:false}),
+    body("Broad jump","Bodyweight power — the jump replaces the pull when no bar work is on."),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"})
+  ],
+  "ath-snatch-drill":[
+    alternative("Tall clean drill","Same drill family — tall position, shrug, pull under.",{weighted:true,perSide:false}),
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the bar.",{weighted:false,needs:"medBalls"}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-push-press":[
+    db("Dumbbell push press","Dumbbell derivative — dip, drive, press out."),
+    alternative("Barbell overhead press","Strict barbell press — no leg drive.",{weighted:true,perSide:false}),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-push-jerk":[
+    db("Dumbbell push press","Dumbbell derivative — dip, drive, press out."),
+    alternative("Push press","Back a step — the Block 1 version, no re-bend catch.",{weighted:true,perSide:false}),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-db-push-press":[
+    alternative("Push press","The barbell version — it waits here until the positions are grooved.",{weighted:true,perSide:false}),
+    db("Dumbbell overhead press","Strict dumbbell press — no leg drive."),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-broad-jump":[
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-box-jump":[
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-squat":[
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
+  ],
+  "ath-goblet-squat":[
+    alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
+  ],
+  "ath-db-box-squat":[
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
+  ],
+  "ath-bw-box-squat":[
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-split-squat":[
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
+  ],
+  "ath-bench":[
+    db("Dumbbell bench press","Dumbbells — full stretch, press to lockout."),
+    alternative("Stability-ball dumbbell bench press","Stability ball — hips up, slow and controlled.",{weighted:true,perHand:true,needs:"stabilityBall"}),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-db-bench":[
+    alternative("Barbell bench press","The barbell version of the same press.",{weighted:true,perSide:false}),
+    alternative("Band push-up","Band across the back for extra load.",{weighted:false,needs:"bands"}),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-stability-bench":[
+    db("Dumbbell bench press","Dumbbells on the bench — full stretch, press to lockout."),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-deadlift":[
+    db("Dumbbell deadlift","Dumbbells — same hinge, lighter ceiling."),
+    alternative("Cable pull-through","Cable machine — hinge back, snap through.",{weighted:true,perSide:false,needs:"cables"}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-db-deadlift":[
+    alternative("Deadlift","The barbell version of the same hinge.",{weighted:true,perSide:false}),
+    alternative("Band pull-through","Resistance bands — hinge back, snap through.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-db-rdl":[
+    db("Dumbbell deadlift","Dumbbells — same hinge from the hang instead of the floor."),
+    alternative("Cable pull-through","Cable machine — hinge back, snap through.",{weighted:true,perSide:false,needs:"cables"}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-pull-through":[
+    alternative("Band pull-through","Resistance bands — hinge back, snap through.",{weighted:true,perSide:false,needs:"bands"}),
+    db("Dumbbell deadlift","Dumbbells — same hinge from the floor."),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-band-pull-through":[
+    alternative("Cable pull-through","Cable machine — hinge back, snap through.",{weighted:true,perSide:false,needs:"cables"}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-glute-bridge":[
+    db("Dumbbell deadlift","Dumbbells — same hinge, loaded."),
+    body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
+  ],
+  "ath-bb-press":[
+    db("Dumbbell overhead press","Dumbbells — press tall, ribs down."),
+    alternative("Push press","Barbell with leg drive — heavier, faster.",{weighted:true,perSide:false}),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-db-press":[
+    alternative("Barbell overhead press","The barbell version of the same press.",{weighted:true,perSide:false}),
+    alternative("Band push-up","Band across the back for extra load.",{weighted:false,needs:"bands"}),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-push-up":[
+    body("Incline push-up","Hands on a bench or box — the gentler angle."),
+    db("Dumbbell bench press","Dumbbells — the loaded version of the same press.")
+  ],
+  "ath-incline-push-up":[
+    body("Push-up","On the floor — the full version."),
+    db("Dumbbell bench press","Dumbbells — the loaded version of the same press.")
+  ],
+  "ath-band-push-up":[
+    body("Push-up","No band — the plain version."),
+    db("Dumbbell bench press","Dumbbells — the loaded version of the same press.")
+  ],
+  "ath-db-row":[
+    alternative("Seated cable row","Cable machine — tall torso, squeeze the shoulder blades.",{weighted:true,perSide:false,needs:"cables"}),
+    alternative("Band row","Resistance bands anchored ahead — squeeze the shoulder blades.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Inverted row","Under a bar or table — straight body, chest to the bar.")
+  ],
+  "ath-cs-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true}),
+    alternative("Band row","Resistance bands anchored ahead — squeeze the shoulder blades.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Inverted row","Under a bar or table — straight body, chest to the bar.")
+  ],
+  "ath-cable-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true}),
+    body("Inverted row","Under a bar or table — straight body, chest to the bar.")
+  ],
+  "ath-band-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true}),
+    body("Inverted row","Under a bar or table — straight body, chest to the bar.")
+  ],
+  "ath-inverted-row":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true}),
+    alternative("Band row","Resistance bands anchored ahead — squeeze the shoulder blades.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Prone Y raise","Face down on the floor or a bench, thumbs up, lift the arms into a Y and squeeze the shoulder blades.")
+  ],
+  "ath-pulldown":[
+    alternative("Pull-up","Full hang to chin over the bar.",{weighted:false,needs:"pullUp"}),
+    alternative("Band row","Resistance bands anchored ahead — squeeze the shoulder blades.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Inverted row","Under a bar or table — straight body, chest to the bar.")
+  ],
+  "ath-pull-up":[
+    alternative("Cable lat pulldown","Cable machine — chest tall, pull to the upper chest.",{weighted:true,perSide:false,needs:"cables"}),
+    alternative("Band row","Resistance bands anchored ahead — squeeze the shoulder blades.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Inverted row","Under a bar or table — straight body, chest to the bar.")
+  ],
+  "ath-db-pullover":[
+    db("Dumbbell bench press","Dumbbells — press instead of pull over."),
+    body("Push-up","Bodyweight — no equipment at all.")
+  ],
+  "ath-band-pull-apart":[
+    alternative("One-arm dumbbell row","Brace on the bench and log reps per side.",{weighted:true,perSide:true}),
+    body("Inverted row","Under a bar or table — straight body, chest to the bar.")
+  ],
+  "ath-farmer":[
+    db("Dumbbell Romanian deadlift","Hinge instead of carry — same grip and posture."),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-pallof":[
+    alternative("Cable wood chop","Cable machine — rotate through the trunk instead of resisting it.",{weighted:true,perSide:false}),
+    alternative("Band Pallof press","Resistance bands — same press-out, resist the rotation.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
+  ],
+  "ath-band-pallof":[
+    alternative("Pallof press","Cable machine — press straight out and resist the rotation.",{weighted:true,perSide:false,needs:"cables"}),
+    body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
+  ],
+  "ath-dead-bug":[
+    alternative("Pallof press","Cable machine — press straight out and resist the rotation.",{weighted:true,perSide:true,needs:"cables"}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-cable-chop":[
+    alternative("Med-ball chest throw","Medicine balls — throw hard; rotational power without the cable.",{weighted:false,needs:"medBalls"}),
+    alternative("Band Pallof press","Resistance bands — press out and resist the rotation.",{weighted:true,perSide:false,needs:"bands"}),
+    body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
+  ],
+  "ath-mb-throw":[
+    alternative("Cable wood chop","Cable machine — rotate through the trunk.",{weighted:true,perSide:false,needs:"cables"}),
+    body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
   ]
 };
 swaps["squat-primer"] = swaps.squat;

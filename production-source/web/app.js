@@ -8,6 +8,11 @@ const restedSets = new Set();
 let workoutTick;
 const healthExportSelections = new Set();
 const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
+const athleteProgram = typeof programMeta !== "undefined" && programMeta.program === "athlete";
+// The readiness templates (RPE and Athlete) share the template chrome:
+// setup panel, check-in picker, band banner and modality toggle. The
+// Apple Health hand-off stays RPE-only (athlete v1 has none).
+const templateProgram = rpeProgram || athleteProgram;
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
 // the setup panel (view state only — opened automatically the first time
@@ -437,7 +442,8 @@ function sessionExercises(session) {
 // every other program's markup passes through untouched) -------------------
 function rpeSetupPanelHTML() {
   const settings = rpeSettings();
-  const gearLabels = {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill", bands:"Resistance bands", pullUp:"Pull-up bar"};
+  const gearLabels = typeof templateGearLabels !== "undefined" ? templateGearLabels :
+    {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill", bands:"Resistance bands", pullUp:"Pull-up bar"};
   const expLabels = {novice:"Novice", intermediate:"Intermediate", experienced:"Experienced"};
   return `<section class="panel rpe-setup" aria-label="Template setup">
     <h2>Template setup</h2>
@@ -446,10 +452,10 @@ function rpeSetupPanelHTML() {
       `<button type="button" class="button" data-rpe-exp="${value}" aria-pressed="${settings.experience===value}">${label}</button>`).join("")}</div></div>
     <div class="rpe-setup-row"><span>Equipment</span><div class="rpe-gear">${Object.entries(gearLabels).map(([key,label]) =>
       `<label><input type="checkbox" data-rpe-gear="${key}" ${settings.gear[key] ? "checked" : ""}> ${label}</label>`).join("")}</div></div>
-    <div class="rpe-setup-row"><span>Apple Health</span><div class="rpe-gear">
+    ${rpeProgram ? `<div class="rpe-setup-row"><span>Apple Health</span><div class="rpe-gear">
       <label><input type="checkbox" data-rpe-health ${settings.appleHealth ? "checked" : ""}> Upload finished workouts to Apple Health</label>
       <button type="button" class="button" data-rpe-health-setup aria-expanded="${rpeHealthSetupOpen}">Shortcut setup</button></div></div>
-    ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}
+    ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}` : ""}
   </section>`;
 }
 // The one-time Shortcut recipe, mirrored word-for-word in intent from the
@@ -688,13 +694,13 @@ function renderSession() {
   const saved = currentRecord();
   session.exercises = activeExercises(session,saved);
   const action = workoutAction(sessionStatus(saved));
-  if (rpeProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
+  if (templateProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
-    <span class="badge">${session.rpeAnchor==="conditioning" ? "20–30" : "27–57"} min</span></div>
+    <span class="badge">${session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${rpeCheckinHTML(session)}
     </section></div>`;
-  return `<div class="workout-layout">${rpeProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
+  return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
     <p class="intro">${session.focus}${(state.week===unloadWeek || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
@@ -702,8 +708,8 @@ function renderSession() {
     ${workoutClockHTML(saved)}
     <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.</p>
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
-    ${rpeProgram ? rpeBandBannerHTML(session,saved) : ""}
-    ${rpeProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
+    ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
+    ${templateProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
@@ -749,7 +755,7 @@ function workoutLogHTML(key,record,expanded=false) {
   const date = new Date(record.finished).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
   const exercises = recordedExercises(week,day,record);
   const avgRpe = sessionAvgRpe(record);
-  const dayTitle = rpeProgram && record.anchor ?
+  const dayTitle = templateProgram && record.anchor ?
     (record.anchor==="conditioning" ? `Conditioning mini-day${record.modality ? " · "+({treadmill:"Treadmill",bike:"Bike",rower:"Rower"})[record.modality] : ""}` : `${rpeAnchorTitles[record.anchor]} anchor session`) : days[day].name;
   return `<details class="exercise-history workout-log" ${expanded ? "open" : ""}>
     <summary>${dayTitle} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}${avgRpe !== null ? ` · Avg RPE ${avgRpe.toFixed(1)}` : ""}</small></summary>

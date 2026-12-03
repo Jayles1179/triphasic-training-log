@@ -126,6 +126,12 @@ const PROGRAM_PAGES = {
     eyebrow:"RPE TRAINING TEMPLATE", heading:"Train by Feel",
     blurb:"Full-body sessions built around one rotating anchor lift. Every day starts with a readiness score — the score deploys the tier, and every working set is capped by RPE.",
     brand:'RPE<span class="brand-light"> TRAINING</span>', brandLabel:"RPE Training workouts",
+    themeColor:"#101318", attrs:""},
+  athlete:{script:"program-athlete.js", title:"Athlete Training Log",
+    description:"A readiness-based power and strength template for athletes: Olympic lifts, plyometrics and a rotating anchor, scaled by the day's readiness.",
+    eyebrow:"ATHLETE TRAINING TEMPLATE", heading:"Built for Sport",
+    blurb:"Total-body sessions built around Olympic lifts, jumps and one rotating anchor lift. Every day starts with a readiness check-in — the score deploys the tier, and the Olympic openers stay capped for speed and positions.",
+    brand:'ATHLETE<span class="brand-light"> TRAINING</span>', brandLabel:"Athlete Training workouts",
     themeColor:"#101318", attrs:""}
 };
 const SESSION_COOKIE = "triphasic_session";
@@ -433,6 +439,9 @@ label{display:grid;gap:6px;color:#c0c9d6;font-size:.9rem;margin-bottom:12px}
 input{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
 button{min-height:44px;border-radius:6px;border:1px solid #ff956c;background:#ff956c;color:#151922;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
 button.quiet{background:transparent;color:#ff956c}
+.programs{display:grid;gap:8px;margin-bottom:14px}
+.programs label{display:flex;gap:8px;align-items:flex-start;margin:0}
+.programs input{width:auto;min-height:0;margin-top:3px}
 .member{border-top:1px solid #445064;padding:12px 0}
 .member-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
 .member-head strong{font-size:1.02rem}
@@ -448,17 +457,21 @@ button.quiet{background:transparent;color:#ff956c}
 <body>
 <main>
 <h1>Members</h1>
-<p>Issue and manage member accounts. Each member signs in with their own PIN and gets the RPE training template with their own journal. <a href="/">Back to the app</a></p>
+<p>Issue and manage member accounts. Each member signs in with their own PIN and gets their training template — RPE or Athlete — with their own journal. <a href="/">Back to the app</a></p>
 ${notice ? `<p class="notice">${notice}</p>` : ""}
 <h2>Add a member</h2>
 <form method="post" action="/members">
 <input type="hidden" name="action" value="create">
 <label>Person's name<input name="name" type="text" maxlength="60" required autocomplete="off"></label>
+<div class="programs" role="radiogroup" aria-label="Training program">
+<label><input type="radio" name="program" value="rpe" checked> RPE template — readiness-based full-body training</label>
+<label><input type="radio" name="program" value="athlete"> Athlete template — power &amp; athleticism for sport</label>
+</div>
 <button type="submit">Create account &amp; issue PIN</button>
 </form>
 <h2>Member accounts</h2>
 ${members.length ? members.map(member => `<div class="member">
-<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"}</span></div>
+<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · ${member.program === "athlete" ? "Athlete template" : "RPE template"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"}</span></div>
 <div class="member-actions">
 <form method="post" action="/members"><input type="hidden" name="action" value="newpin"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">New PIN</button></form>
 <form method="post" action="/members"><input type="hidden" name="action" value="${member.disabled ? "enable" : "disable"}"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">${member.disabled ? "Enable" : "Disable"}</button></form>
@@ -487,6 +500,10 @@ async function membersStation(request, env) {
     const action = form?.get("action") ?? "";
     if (action === "create") {
       const name = String(form.get("name") ?? "").trim().slice(0, 60);
+      // The program picker: RPE is the default (and the fallback for
+      // anything unexpected); Athlete is the second member template.
+      const program = ["rpe", "athlete"].includes(String(form.get("program") ?? ""))
+        ? String(form.get("program")) : "rpe";
       if (!name) {
         notice = "A name is needed to create an account.";
       } else {
@@ -500,9 +517,9 @@ async function membersStation(request, env) {
         } else {
           await env.DB.prepare(`INSERT INTO accounts
             (user_id, pin_hash, session_hash, program, display_name, created_at, disabled)
-            VALUES (?, ?, ?, 'rpe', ?, ?, 0)`)
+            VALUES (?, ?, ?, ?, ?, ?, 0)`)
             .bind(id, issued.hash, await sessionCookieValue(env.SESSION_SECRET, id),
-              name, new Date().toISOString()).run();
+              program, name, new Date().toISOString()).run();
           notice = `Account created for ${esc(name)} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
         }
       }
@@ -531,7 +548,7 @@ async function membersStation(request, env) {
     return json({error:"Method not allowed"}, 405);
   }
   const list = await env.DB.prepare(
-    "SELECT user_id, display_name, created_at, disabled FROM accounts ORDER BY created_at").all();
+    "SELECT user_id, display_name, program, created_at, disabled FROM accounts ORDER BY created_at").all();
   const survey = await env.DB.prepare(
     "SELECT user_id, created_at, answers, opinion FROM feedback ORDER BY id DESC LIMIT 20").all();
   return new Response(membersPage(list.results, survey.results, notice),
@@ -591,7 +608,7 @@ footer p{margin:0}
 <p class="lede">Real training programs, written out in advance. You show up, the plan is waiting, and every set gets logged as you go.</p>
 </section>
 <h2>The training on offer</h2>
-<p class="intro">Three programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
+<p class="intro">Four programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
 <h3><span>01</span>Triphasic Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
@@ -617,6 +634,15 @@ footer p{margin:0}
 <div><dt>Built around</dt><dd>How you feel that day</dd></div>
 <div><dt>Sessions</dt><dd>30–60 min, scaled</dd></div>
 <div><dt>Extras</dt><dd>Loads adjust set by set</dd></div>
+</dl>
+</div>
+<div class="card">
+<h3><span>04</span>Athlete</h3>
+<p>Readiness-based power &amp; strength for athletes in sport — built mainly for advanced high school athletes, college kids, and experienced adults. Olympic lifts and jumps are sprinkled through total-body sessions, the same readiness check-in scales each day, and the power work stays capped so speed and positions never turn into grinding.</p>
+<dl class="facts">
+<div><dt>Built around</dt><dd>Power &amp; athleticism</dd></div>
+<div><dt>Sessions</dt><dd>3–4 a week, 30–60 min</dd></div>
+<div><dt>Extras</dt><dd>Optional conditioning day</dd></div>
 </dl>
 </div>
 <section>
