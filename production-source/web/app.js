@@ -626,6 +626,63 @@ function refreshAvgRpe() {
   row.replaceWith(...holder.childNodes);
   if (oldBreakdown) oldBreakdown.remove();
 }
+// The folded client survey at the bottom of the workout panel (all
+// programs): five one-tap questions about how the app feels and whether
+// it is meeting the person's goals, plus one brief opinion row for
+// recommendations and error reports. Answers live in view state until
+// Send posts them to /api/feedback, which stores them under the signed-in
+// account; nothing is written to the journal. The option sets here and
+// in the worker's validator are the same list — keep them in step.
+const surveyQuestions = [
+  {key:"feel", label:"How does the app feel to use while you train?", options:["Smooth","About right","Too much tapping"]},
+  {key:"match", label:"Did today's workout match your energy?", options:["Yes","Mostly","No"]},
+  {key:"goal", label:"Are the workouts moving you toward your goal?", options:["Clearly","Somewhat","Not yet"]},
+  {key:"length", label:"Is the session length right?", options:["Too long","About right","Too short"]},
+  {key:"rest", label:"Are the rest times right?", options:["Too long","About right","Too short"]}
+];
+let surveyOpen = false;
+let surveyAnswers = {};
+let surveyOpinion = "";
+let surveyStatus = "";
+function surveyHTML() {
+  return `<details class="survey-fold" id="survey-fold" ${surveyOpen ? "open" : ""}>
+    <summary>Quick survey <small>how the app feels, and whether it meets your goals</small></summary>
+    <div class="survey-body">
+    ${surveyQuestions.map(question => `<div class="survey-q">
+      <p>${question.label}</p>
+      <div class="survey-chips">${question.options.map(option =>
+        `<button type="button" class="survey-chip" data-survey-q="${question.key}" data-survey-a="${option}" aria-pressed="${surveyAnswers[question.key] === option}">${option}</button>`).join("")}
+      </div></div>`).join("")}
+    <label class="field survey-opinion">Your opinion — a suggestion, something confusing, or something broken
+      <input id="survey-opinion" type="text" maxlength="280" value="${escapeHTML(surveyOpinion)}" placeholder="One brief line is plenty"></label>
+    <div class="actions"><button type="button" class="button" data-survey-send>Send survey</button>
+    <span class="status" id="survey-status" aria-live="polite">${escapeHTML(surveyStatus)}</span></div>
+    </div></details>`;
+}
+async function sendSurvey() {
+  const status = view.querySelector("#survey-status");
+  if (!Object.keys(surveyAnswers).length && !surveyOpinion.trim()) {
+    surveyStatus = "Tap at least one answer, or write a line, first.";
+    if (status) status.textContent = surveyStatus;
+    return;
+  }
+  surveyStatus = "Sending…";
+  if (status) status.textContent = surveyStatus;
+  try {
+    const response = await fetch("/api/feedback", {method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({answers:surveyAnswers, opinion:surveyOpinion.trim()})});
+    if (!response.ok) throw new Error("feedback rejected");
+    surveyAnswers = {};
+    surveyOpinion = "";
+    surveyStatus = "Thanks — sent.";
+    render();
+  } catch {
+    surveyStatus = "Couldn't send. Check your connection and try again.";
+    const current = view.querySelector("#survey-status");
+    if (current) current.textContent = surveyStatus;
+  }
+}
 function renderSession() {
   const session = getSession(state.week,state.day,currentRecord());
   const saved = currentRecord();
@@ -657,6 +714,7 @@ function renderSession() {
       <button type="button" class="button" data-rpe-health-send>Send to Apple Health</button>
       <p class="muted">Hands this workout to your “Log RPE Workout” Shortcut — the Shortcut writes it to Apple Health.</p></div>` : ""}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
+    ${surveyHTML()}
     </section></div>`;
 }
 function bestJump(week,day) {
@@ -1484,6 +1542,26 @@ view.addEventListener("submit",event=>{
   scheduleJournalSync(0);
   view.querySelector("#conditioning-form button").focus({preventScroll:true});
 });
+view.addEventListener("click",event=>{
+  const chip = event.target.closest("[data-survey-q]");
+  if (chip) {
+    surveyAnswers = {...surveyAnswers, [chip.dataset.surveyQ]:chip.dataset.surveyA};
+    surveyStatus = "";
+    for (const other of view.querySelectorAll(`[data-survey-q="${chip.dataset.surveyQ}"]`)) {
+      other.setAttribute("aria-pressed", String(other === chip));
+    }
+    const status = view.querySelector("#survey-status");
+    if (status) status.textContent = "";
+    return;
+  }
+  if (event.target.closest("[data-survey-send]")) sendSurvey();
+});
+view.addEventListener("input",event=>{
+  if (event.target.id === "survey-opinion") surveyOpinion = event.target.value;
+});
+view.addEventListener("toggle",event=>{
+  if (event.target.id === "survey-fold") surveyOpen = event.target.open;
+},true);
 window.addEventListener("hashchange",()=>{
   notify("");
   render();

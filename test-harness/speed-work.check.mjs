@@ -102,11 +102,11 @@ globalThis.__out = (() => {
     check(find(session(w, 1), "bench").detail.includes("Lower under control, then explode up."),
       "(e) week " + (w + 1) + " bench detail should carry the explode-up cue: " + find(session(w, 1), "bench").detail);
   }
-  check(find(session(2, 0), "squat").detail === "Lower for about 2 sec, pause 3 sec, then drive up. RPE cap 7. Rest 3–4 min.",
+  check(find(session(2, 0), "squat").detail === "Lower for about 2 sec, pause 3 sec, then drive up. RPE cap 7. Rest 90 sec.",
     "(e) week 3 squat detail changed: " + find(session(2, 0), "squat").detail);
-  check(find(session(2, 1), "bench").detail === "Lower for about 2 sec, pause 3 sec, then drive up. RPE cap 7. Rest 3–4 min.",
+  check(find(session(2, 1), "bench").detail === "Lower for about 2 sec, pause 3 sec, then drive up. RPE cap 7. Rest 90 sec.",
     "(e) week 3 bench detail changed: " + find(session(2, 1), "bench").detail);
-  check(find(session(8, 0), "squat").detail === "Lower under control and drive up smoothly. RPE cap 6. Rest 2–3 min.",
+  check(find(session(8, 0), "squat").detail === "Lower under control and drive up smoothly. RPE cap 6. Rest 90 sec.",
     "(e) week 9 squat detail changed: " + find(session(8, 0), "squat").detail);
   for (const w of [5, 6]) {
     check(find(session(w, 0), "squat").detail.includes("with 2 squat reps"),

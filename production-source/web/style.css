@@ -88,6 +88,16 @@
 #workout-warmup,.set-card{scroll-margin-top:74px}
 @media(max-width:430px){.workout-clock{gap:12px}.workout-clock output{font-size:1.05rem}}
 .summary h2:not(:first-child){margin-top:20px}
+.survey-fold{border-top:1px solid var(--line);margin-top:18px}
+.survey-fold summary{padding:12px 4px;min-height:44px;font-weight:750;cursor:pointer}
+.survey-fold summary small{font-weight:500;color:var(--muted);margin-inline-start:6px}
+.survey-body{padding:2px 4px 6px}
+.survey-q{margin:0 0 12px}
+.survey-q p{margin:0 0 7px;font-weight:650}
+.survey-chips{display:flex;flex-wrap:wrap;gap:8px}
+.survey-chip{min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid #718097;background:var(--panel);color:var(--ink);font-weight:650;cursor:pointer}
+.survey-chip[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#151922}
+.survey-opinion{margin-top:2px}
 .exercise-history{border-top:1px solid var(--line)}
 .exercise-history summary{padding:12px 4px;min-height:44px;font-weight:750;cursor:pointer}
 .exercise-history summary small{font-weight:500;color:var(--muted);margin-inline-start:6px}

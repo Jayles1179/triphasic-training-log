@@ -290,6 +290,53 @@ async function journal(request, env, userId, url) {
   return json(JSON.parse(row.data));
 }
 
+// --- Client survey (feedback) --------------------------------------------
+// POST /api/feedback stores one survey submission per call under the
+// signed-in account: the five tap answers (closed sets — the same lists
+// the front end offers in app.js; keep them in step) and one brief
+// opinion line for recommendations and error reports. The table is
+// created on first use, so no console step is needed. Nothing here reads
+// submissions back; the owner reads them from the database.
+const FEEDBACK_OPTIONS = {
+  feel:["Smooth","About right","Too much tapping"],
+  match:["Yes","Mostly","No"],
+  goal:["Clearly","Somewhat","Not yet"],
+  length:["Too long","About right","Too short"],
+  rest:["Too long","About right","Too short"]
+};
+const validFeedback = value => {
+  if (!object(value)) return false;
+  const {answers, opinion} = value;
+  if (!object(answers)) return false;
+  if (!Object.entries(answers).every(([key, entry]) =>
+    Object.hasOwn(FEEDBACK_OPTIONS, key) && FEEDBACK_OPTIONS[key].includes(entry))) return false;
+  if (opinion !== undefined && (typeof opinion !== "string" || opinion.length > 500)) return false;
+  return Object.keys(answers).length > 0 || (opinion ?? "").trim().length > 0;
+};
+async function feedback(request, env, userId, url) {
+  if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  if (request.headers.get("Origin") !== url.origin ||
+      request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
+    return json({error:"Invalid request"}, 403);
+  }
+  const source = await request.text();
+  if (textEncoder.encode(source).length > 8192) return json({error:"Feedback is too large"}, 413);
+  let body;
+  try {
+    body = JSON.parse(source);
+  } catch {
+    return json({error:"Invalid JSON"}, 400);
+  }
+  if (!validFeedback(body)) return json({error:"Invalid feedback fields"}, 400);
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+    answers TEXT NOT NULL, opinion TEXT NOT NULL DEFAULT '')`).run();
+  await env.DB.prepare("INSERT INTO feedback (user_id, created_at, answers, opinion) VALUES (?, ?, ?, ?)")
+    .bind(userId, new Date().toISOString(), JSON.stringify(body.answers), (body.opinion ?? "").trim()).run();
+  return json({ok:true});
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -301,6 +348,14 @@ export default {
         return await journal(request, env, account.id, url);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
+      }
+    }
+    if (url.pathname === "/api/feedback") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      try {
+        return await feedback(request, env, account.id, url);
+      } catch {
+        return json({error:"Feedback temporarily unavailable"}, 503);
       }
     }
     if (!Object.hasOwn(assets, url.pathname)) return new Response("Not found", {status:404});

@@ -125,7 +125,7 @@ check("(c) rotation substitutes stay timed (sec, slot target)",
   A.timed.reach.length >= 3 && A.timed.reach.every(([u, t]) => u === "sec" && t === 25),
   JSON.stringify(A.timed.reach));
 check("(d) eccentric-week hamstring substitute keeps the lowering cue and rest",
-  A.tempo.hamW1.includes("Control the lowering phase.") && A.tempo.hamW1.includes("Rest 60–90 sec."),
+  A.tempo.hamW1.includes("Control the lowering phase.") && A.tempo.hamW1.includes("Rest 60 sec."),
   A.tempo.hamW1);
 check("(d) hypertrophy-week hamstring substitute keeps the reps-in-reserve cue",
   A.tempo.hamW11.includes("reps in reserve"), A.tempo.hamW11);

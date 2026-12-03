@@ -22,7 +22,7 @@
 //      root field is still rejected;
 //  (e) end to end in jsdom on a FRESH database: loading Megan's page and
 //      Jason's page with the real front end stamps each fresh journal
-//      from journal.js itself (megan/v3, triphasic/v27), Megan's page
+//      from journal.js itself (megan/v3, triphasic/v28), Megan's page
 //      renders her program (goblet squat opener, 24-workout hero), and
 //      her localStorage journal is namespaced to her account.
 //
@@ -369,8 +369,8 @@ async function loadApp(origin, cookie) {
       !!jDom.window.document.querySelector(".finish-row [data-avg-rpe-toggle]") &&
       (jDom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     const jServer = await getJournal(origin, jason.cookie);
-    check("(e) the real front end stamped Jason's fresh journal triphasic/v27",
-      jServer.program === "triphasic" && jServer.programVersion === "v27");
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v28",
+      jServer.program === "triphasic" && jServer.programVersion === "v28");
     jDom.window.close();
   } finally {
     server.close();
@@ -626,7 +626,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       return fn();
     };
 
-    // ---- Jason (triphasic/v27) ----
+    // ---- Jason (triphasic/v28) ----
     const jasonNav = [];
     const jason = await signin(origin, JASON_PIN);
     // A workout finished before the avgRpe stamp existed: the log must

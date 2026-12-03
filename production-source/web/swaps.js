@@ -47,7 +47,7 @@ const swaps = {
     alternative("Hex-bar deadlift","Reset each rep on the floor. Log total weight including the bar.",{starterFactor:.85}),
     alternative("Dumbbell deadlift","Keep the dumbbells close. Reset at the bottom of each rep.",{weighted:true,perHand:true,starterFactor:.18,repOffset:2,style:"power"}),
     alternative("Barbell block pull","Use stable blocks to shorten the pull. Reset between reps.",{starterFactor:.75,style:"tempo"}),
-    alternative("Barbell Romanian deadlift","Hinge under control and stop where you can keep your back steady.",{cue:"Keep the day’s effort target. Rest about 3 min.",style:"tempo"})
+    alternative("Barbell Romanian deadlift","Hinge under control and stop where you can keep your back steady.",{cue:"Keep the day’s effort target. Rest about 90 sec.",style:"tempo"})
   ],
   lunge:[
     db("Dumbbell split squat","Keep both feet planted and log reps per side."),
