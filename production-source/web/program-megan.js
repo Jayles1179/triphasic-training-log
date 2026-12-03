@@ -13,7 +13,7 @@
 // clock; progression is double progression (top of the range at or under
 // the cap, then add 2.5–5 lb), which the detail text states and the
 // shared progression module supports between sessions.
-const programMeta = {program:"megan", version:"v3"};
+const programMeta = {program:"megan", version:"v4"};
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 

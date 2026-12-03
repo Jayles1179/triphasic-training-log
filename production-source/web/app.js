@@ -272,6 +272,34 @@ function performedExercise(active,index,original) {
 // exercise id. Kept outside the journal record: it is pure view state, so
 // re-renders (set logging, sync redraws) leave the fold as the user set it.
 const openSwapFolds = new Set();
+// Which exercises' "How to do it" photo panels are expanded, keyed by
+// session and exercise name. Pure view state like openSwapFolds. The
+// panel (and its two photos) exists in the DOM only while expanded, so
+// the photos are fetched on first open and never before; the mapping
+// itself lives in exercise-media.js and covers only exercises whose
+// library entry is genuinely the prescribed movement — an unmapped
+// exercise renders exactly as before, with no toggle.
+const openHowTos = new Set();
+function howToHTML(exercise, compact = false) {
+  const media = typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
+  if (!media) return "";
+  const key = `${keyFor(state.week,state.day)}:${exercise.name}`;
+  const open = openHowTos.has(key);
+  return `<div class="howto${compact ? " compact" : ""}">
+    <button type="button" class="howto-toggle" data-howto="${escapeHTML(exercise.name)}" aria-expanded="${open}">
+      <span>How to do it</span>
+      <span class="swap-fold-chevron" aria-hidden="true">${open ? "▾" : "▸"}</span>
+    </button>
+    ${open ? `<div class="howto-panel">
+      <div class="howto-photos">
+        <figure><img src="${media.images[0]}" alt="${escapeHTML(exercise.name)} — starting position" loading="lazy"><figcaption>Start</figcaption></figure>
+        <figure><img src="${media.images[1]}" alt="${escapeHTML(exercise.name)} — second position" loading="lazy"><figcaption>Finish</figcaption></figure>
+      </div>
+      <ol class="howto-steps">${media.steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
+      <p class="howto-credit">Photos &amp; steps: Free Exercise DB (public domain)</p>
+    </div>` : ""}
+  </div>`;
+}
 // Load fields the user has typed in, keyed by session, exercise log key
 // and set (v21). A within-session suggestion may prefill a load field only
 // while it is untouched; once the user types in it — including typing and
@@ -296,10 +324,12 @@ function inlineSwapsHTML(exercise,original) {
     ${open ? `<div class="inline-swap-options">${choices.map(option=>{
       const suggestion = recommendLift(state.sessions,state.week,state.day,option);
       const load = loadTarget(option,suggestion) || "Bodyweight";
-      return `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="${option.logKey}"
+      const button = `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="${option.logKey}"
         aria-pressed="${exerciseLogKey(exercise)===option.logKey}">
         <strong>${option.name}</strong><small>${dose(option)} · ${load}</small>
       </button>`;
+      const how = howToHTML(option,true);
+      return how ? `<div class="swap-option-cell">${button}${how}</div>` : button;
     }).join("")}</div>
     ${exercise.logKey ? `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="">Restore ${original.name}</button>` : ""}` : ""}
     </div>`;
@@ -320,7 +350,9 @@ function conditioningAlternativesHTML(exercise,original) {
     </div>`;
 }
 function exerciseHTML(exercise,advice,original) {
-  return `<section class="exercise"><h3>${swapLink(exercise)}</h3>${prescription(exercise)}
+  const how = howToHTML(exercise);
+  return `<section class="exercise"><h3>${swapLink(exercise)}</h3>${prescription(exercise)}${how ? `
+    ${how}` : ""}
     ${inlineSwapsHTML(exercise,original)}
     ${conditioningAlternativesHTML(exercise,original)}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
@@ -336,7 +368,7 @@ function drillGroup(session,advice,originals) {
   const drills = session.exercises.filter(item=>groupIds.includes(item.id));
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
     <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
-    ${session.contrast ? `<h4>${drills[0].name}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
+    ${session.contrast ? `<h4>${drills[0].name}</h4>${howToHTML(drills[0])}${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
     ${adviceHTML(advice.squat)}
     ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
       const performed = performedExercise(item,index,originals.get(item.id));
@@ -383,11 +415,12 @@ function pairAccessoryBlocks(accessories) {
   return blocks;
 }
 function accessoryPairHTML(a, b, advice, originals) {
-  const head = (exercise,tag) => `<h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
+  const head = (exercise,tag) => { const how = howToHTML(exercise); return `<h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}${how ? `
+    ${how}` : ""}
     ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
-    ${adviceHTML(advice[exercise.id])}`;
+    ${adviceHTML(advice[exercise.id])}`; };
   const cards = (exercise,tag) => Array.from({length:exercise.sets},(_,index)=>{
     const performed = performedExercise(exercise,index,originals.get(exercise.id));
     return logRow(performed,index,true,advice[exercise.id],performed!==exercise,tag);
@@ -1164,6 +1197,12 @@ view.addEventListener("click",event=>{
     else openSwapFolds.add(foldKey);
     render();
     view.querySelector(`[data-swap-fold="${button.dataset.swapFold}"]`)?.focus({preventScroll:true});
+  } else if (button.dataset.howto!==undefined) {
+    const howKey = `${keyFor(state.week,state.day)}:${button.dataset.howto}`;
+    if (openHowTos.has(howKey)) openHowTos.delete(howKey);
+    else openHowTos.add(howKey);
+    render();
+    view.querySelector(`[data-howto="${button.dataset.howto}"]`)?.focus({preventScroll:true});
   } else if (button.dataset.inlineSwap!==undefined) {
     if (currentRecord().finished) return;
     const {lift,inlineSwap} = button.dataset;

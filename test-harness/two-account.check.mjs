@@ -22,7 +22,7 @@
 //      root field is still rejected;
 //  (e) end to end in jsdom on a FRESH database: loading Megan's page and
 //      Jason's page with the real front end stamps each fresh journal
-//      from journal.js itself (megan/v3, triphasic/v28), Megan's page
+//      from journal.js itself (megan/v4, triphasic/v29), Megan's page
 //      renders her program (goblet squat opener, 24-workout hero), and
 //      her localStorage journal is namespaced to her account.
 //
@@ -359,8 +359,8 @@ async function loadApp(origin, cookie) {
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:megan") !== null &&
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
     const mServer = await getJournal(origin, megan.cookie);
-    check("(e) the real front end stamped Megan's fresh journal megan/v3",
-      mServer.program === "megan" && mServer.programVersion === "v3" &&
+    check("(e) the real front end stamped Megan's fresh journal megan/v4",
+      mServer.program === "megan" && mServer.programVersion === "v4" &&
       (!mServer.sessions || JSON.stringify(mServer.sessions) === "{}"),
       JSON.stringify({ program: mServer.program, programVersion: mServer.programVersion }));
     mDom.window.close();
@@ -374,8 +374,8 @@ async function loadApp(origin, cookie) {
       !!jDom.window.document.querySelector(".finish-row [data-avg-rpe-toggle]") &&
       (jDom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     const jServer = await getJournal(origin, jason.cookie);
-    check("(e) the real front end stamped Jason's fresh journal triphasic/v28",
-      jServer.program === "triphasic" && jServer.programVersion === "v28");
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v29",
+      jServer.program === "triphasic" && jServer.programVersion === "v29");
     jDom.window.close();
   } finally {
     server.close();
@@ -451,8 +451,8 @@ async function loadRpeApp(origin, cookie) {
     }
     check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
     const stamp = serverDoc.sessions?.["0-0"] ?? {};
-    check("(f) the server journal carries the v5 session stamps (rpe/v5)",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v5" &&
+    check("(f) the server journal carries the v6 session stamps (rpe/v6)",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v6" &&
       stamp.checkin?.workdayRpe === 1 && stamp.checkin?.energy === 10 && stamp.checkin?.soreness === 1 &&
       stamp.computedScore === 30 && stamp.computedBand === "high" &&
       stamp.band === "high" && stamp.anchor === "squat" &&
@@ -631,7 +631,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       return fn();
     };
 
-    // ---- Jason (triphasic/v28) ----
+    // ---- Jason (triphasic/v29) ----
     const jasonNav = [];
     const jason = await signin(origin, JASON_PIN);
     // A workout finished before the avgRpe stamp existed: the log must
@@ -686,7 +686,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       progressText.slice(0, 160));
     jDom.window.close();
 
-    // ---- Megan (megan/v3): the same feature under her theme ----
+    // ---- Megan (megan/v4): the same feature under her theme ----
     const meganNav = [];
     const megan = await signin(origin, MEGAN_PIN);
     const mDom = await loadAppV4(origin, megan.cookie, meganNav, ".set-card");

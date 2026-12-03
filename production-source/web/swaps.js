@@ -719,6 +719,8 @@ function renderSwaps() {
   const record = currentRecord();
   const activeKey = record.swaps?.[original.id];
   const active = substitutedExercise(original,activeKey);
+  const howFor = exercise => typeof howToHTML === "function" ? howToHTML(exercise) : "";
+  const activeHow = howFor(active);
   return `<div class="workout-layout"><section class="panel swap-panel">
     <div class="session-head"><div><p class="eyebrow">WEEK ${state.week+1} · ${session.name.toUpperCase()}</p><h2>Exercise swaps</h2></div>
     <a class="button" href="#workouts">Back to workout</a></div>
@@ -732,12 +734,14 @@ function renderSwaps() {
     </div>
     <div class="notice"><strong>In this workout · ${active.name}</strong>
     <div>${targetText(active)} · ${active.detail}${active.cap ? ` Effort cap RPE ${active.cap}.` : ""}</div>
-    <div>A swap fills the remaining sets for this exercise. Each variation keeps its own load history.</div></div>
-    <div class="swap-options">${swapChoices(original,sessionStyle()).filter(option => swapOptionVisible(option,activeKey)).filter((option,index) => index<3 || option.logKey===activeKey).map(option => `<article class="set-card swap-option">
-      <div><h3>${option.name}</h3><p>${targetText(option)} · ${option.detail}${option.cap ? ` Effort cap RPE ${option.cap}.` : ""}</p></div>
+    <div>A swap fills the remaining sets for this exercise. Each variation keeps its own load history.</div>${activeHow ? `
+    ${activeHow}` : ""}</div>
+    <div class="swap-options">${swapChoices(original,sessionStyle()).filter(option => swapOptionVisible(option,activeKey)).filter((option,index) => index<3 || option.logKey===activeKey).map(option => { const how = howFor(option); return `<article class="set-card swap-option">
+      <div><h3>${option.name}</h3><p>${targetText(option)} · ${option.detail}${option.cap ? ` Effort cap RPE ${option.cap}.` : ""}</p>${how ? `
+      ${how}` : ""}</div>
       <button class="button ${activeKey===option.logKey ? "" : "primary"}" type="button" data-use-swap="${option.logKey}"
         aria-label="${activeKey===option.logKey ? "Selected" : "Swap to"} ${option.name}" ${activeKey===option.logKey ? "disabled" : ""}>${activeKey===option.logKey ? "Selected" : "Swap in"}</button>
-    </article>`).join("")}</div>
+    </article>`; }).join("")}</div>
     ${activeKey ? `<div class="actions"><button class="button" type="button" data-use-swap="">Restore ${original.name}</button></div>` : ""}
     </section></div>`;
 }

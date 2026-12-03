@@ -55,7 +55,7 @@ const contacts = session => session.exercises
   .reduce((total, exercise) => total + exercise.sets * (Number(exercise.target) || 0), 0);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps athlete/v1", api.programMeta.program === "athlete" && api.programMeta.version === "v1");
+check("program stamps athlete/v2", api.programMeta.program === "athlete" && api.programMeta.version === "v2");
 check("8 weeks = 2 blocks of 4", api.weeks.length === 8);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -477,4 +477,4 @@ check("seed protection: an eased day never lowers the base lift's seed",
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} athlete-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  athlete program: athlete/v1 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");
+console.log("PASS  athlete program: athlete/v2 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");

@@ -43,7 +43,7 @@
 // anchor completions at or under cap step the load up. Equipment profile and
 // experience level are template settings, kept on the device (localStorage),
 // that resolve the preset swap chains and scale accessory volume.
-const programMeta = { program: "rpe", version: "v5" };
+const programMeta = { program: "rpe", version: "v6" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
