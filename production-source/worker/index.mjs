@@ -155,7 +155,8 @@ function cookieValue(request, name) {
   return null;
 }
 // The account a request belongs to, from its session cookie — or null.
-// Only accounts whose PIN secret is set can match.
+// Only accounts whose PIN secret is set can match; member accounts (see
+// the account station below) match through their stored session hash.
 async function accountForRequest(request, env) {
   if (!env.SESSION_SECRET) return null;
   const value = cookieValue(request, SESSION_COOKIE);
@@ -164,7 +165,7 @@ async function accountForRequest(request, env) {
     if (!env[account.pinEnv]) continue;
     if (constantTimeEqual(value, await sessionCookieValue(env.SESSION_SECRET, account.id))) return account;
   }
-  return null;
+  return memberForSession(env, value);
 }
 // The app shell for one account: its id and program are injected (the
 // front end reads them from the meta tags), and the program script tag
@@ -229,7 +230,7 @@ async function signin(request, env, url) {
   }
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
   const candidates = ACCOUNTS.filter(account => env[account.pinEnv]);
-  if (!env.SESSION_SECRET || !candidates.length) return json({error:"Sign-in is not configured"}, 503);
+  if (!env.SESSION_SECRET) return json({error:"Sign-in is not configured"}, 503);
   let pin = "";
   try {
     pin = (await request.formData()).get("pin") ?? "";
@@ -241,6 +242,14 @@ async function signin(request, env, url) {
   let matched = null;
   for (const account of candidates) {
     if (constantTimeEqual(pin, env[account.pinEnv])) matched ??= account;
+  }
+  // Then the member accounts issued from the station, by PIN hash.
+  if (!matched) {
+    try {
+      matched = await memberForPin(env, String(pin));
+    } catch {
+      matched = null;
+    }
   }
   if (!matched) {
     return new Response(signinPage(true), {status:401, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
@@ -304,6 +313,10 @@ const FEEDBACK_OPTIONS = {
   length:["Too long","About right","Too short"],
   rest:["Too long","About right","Too short"]
 };
+const FEEDBACK_TABLE = `CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL, created_at TEXT NOT NULL,
+  answers TEXT NOT NULL, opinion TEXT NOT NULL DEFAULT '')`;
 const validFeedback = value => {
   if (!object(value)) return false;
   const {answers, opinion} = value;
@@ -328,13 +341,201 @@ async function feedback(request, env, userId, url) {
     return json({error:"Invalid JSON"}, 400);
   }
   if (!validFeedback(body)) return json({error:"Invalid feedback fields"}, 400);
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS feedback (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL, created_at TEXT NOT NULL,
-    answers TEXT NOT NULL, opinion TEXT NOT NULL DEFAULT '')`).run();
+  await env.DB.prepare(FEEDBACK_TABLE).run();
   await env.DB.prepare("INSERT INTO feedback (user_id, created_at, answers, opinion) VALUES (?, ?, ?, ?)")
     .bind(userId, new Date().toISOString(), JSON.stringify(body.answers), (body.opinion ?? "").trim()).run();
   return json({ok:true});
+}
+
+// --- Member accounts (the account station) --------------------------------
+// Beyond the three fixed accounts, the owner issues member accounts from
+// /members: each person gets their own account id, their own PIN, the
+// RPE template program, and their own journal row. Member rows live in
+// an `accounts` table the worker creates on first use — no console step.
+// A member PIN is stored only as an HMAC of the PIN under SESSION_SECRET
+// (the "pin:" prefix keeps it domain-separated from the session HMAC),
+// and the row also stores the account's session-cookie value, so a
+// request resolves to a member in one lookup. Disabled members fail
+// both lookups, which signs them out everywhere at once. A member PIN
+// can never collide with a fixed account's PIN or another member's:
+// uniquePin checks both before a PIN is issued.
+let accountsEnsured = false;
+async function ensureAccounts(env) {
+  if (accountsEnsured) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS accounts (
+    user_id TEXT PRIMARY KEY, pin_hash TEXT NOT NULL, session_hash TEXT NOT NULL,
+    program TEXT NOT NULL, display_name TEXT NOT NULL,
+    created_at TEXT NOT NULL, disabled INTEGER NOT NULL DEFAULT 0)`).run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS accounts_pin_hash ON accounts (pin_hash)").run();
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS accounts_session_hash ON accounts (session_hash)").run();
+  accountsEnsured = true;
+}
+const pinHash = (secret, pin) => sessionCookieValue(secret, "pin:" + pin);
+async function memberForPin(env, pin) {
+  await ensureAccounts(env);
+  const row = await env.DB.prepare(
+    "SELECT user_id, program FROM accounts WHERE pin_hash = ? AND disabled = 0")
+    .bind(await pinHash(env.SESSION_SECRET, pin)).first();
+  return row ? {id:row.user_id, program:row.program, member:true} : null;
+}
+async function memberForSession(env, value) {
+  await ensureAccounts(env);
+  const row = await env.DB.prepare(
+    "SELECT user_id, program FROM accounts WHERE session_hash = ? AND disabled = 0")
+    .bind(value).first();
+  return row ? {id:row.user_id, program:row.program, member:true} : null;
+}
+const esc = value => String(value).replace(/[&<>"']/g, ch =>
+  ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[ch]));
+function newPin() {
+  const limit = 4294967296 - (4294967296 % 900000);
+  let n;
+  do {
+    n = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (n >= limit);
+  return String(100000 + (n % 900000));
+}
+async function uniquePin(env) {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const pin = newPin();
+    if (ACCOUNTS.some(account => env[account.pinEnv] && constantTimeEqual(pin, env[account.pinEnv]))) continue;
+    const hash = await pinHash(env.SESSION_SECRET, pin);
+    const clash = await env.DB.prepare("SELECT user_id FROM accounts WHERE pin_hash = ?").bind(hash).first();
+    if (!clash) return {pin, hash};
+  }
+  return null;
+}
+function memberSlug(name, taken) {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "member";
+  let id = base, suffix = 2;
+  while (taken.has(id)) id = `${base}-${suffix++}`;
+  return id;
+}
+const SURVEY_LABELS = {feel:"Feel", match:"Energy match", goal:"Goal progress", length:"Session length", rest:"Rest times"};
+const membersPage = (members, survey, notice) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101318">
+<title>Members · CGA Athletics</title>
+<style>
+:root{color-scheme:dark;font:16px/1.48 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#101318;color:#f5f7fa;padding:20px}
+main{width:min(600px,100%);margin:0 auto;background:#1a2029;border:1px solid #445064;border-radius:10px;padding:24px 22px}
+h1{font-size:1.3rem;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:1.02rem;margin:26px 0 8px}
+p{color:#c0c9d6;margin:0 0 14px;font-size:.94rem}
+a{color:#ff956c}
+.notice{background:#252e3c;border-left:3px solid #ff6b35;padding:12px 14px;border-radius:3px;color:#f5f7fa;margin:0 0 16px}
+.notice strong{font-size:1.2rem;letter-spacing:.06em}
+label{display:grid;gap:6px;color:#c0c9d6;font-size:.9rem;margin-bottom:12px}
+input{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
+button{min-height:44px;border-radius:6px;border:1px solid #ff956c;background:#ff956c;color:#151922;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
+button.quiet{background:transparent;color:#ff956c}
+.member{border-top:1px solid #445064;padding:12px 0}
+.member-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.member-head strong{font-size:1.02rem}
+.member-head span{color:#c0c9d6;font-size:.86rem}
+.member-actions{display:flex;gap:8px;margin-top:8px}
+.member-actions form{margin:0}
+.survey-row{border-top:1px solid #445064;padding:10px 0;font-size:.92rem}
+.survey-row span{color:#c0c9d6}
+.survey-row p{margin:4px 0 0;color:#f5f7fa}
+.empty{color:#c0c9d6;font-size:.94rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Members</h1>
+<p>Issue and manage member accounts. Each member signs in with their own PIN and gets the RPE training template with their own journal. <a href="/">Back to the app</a></p>
+${notice ? `<p class="notice">${notice}</p>` : ""}
+<h2>Add a member</h2>
+<form method="post" action="/members">
+<input type="hidden" name="action" value="create">
+<label>Person's name<input name="name" type="text" maxlength="60" required autocomplete="off"></label>
+<button type="submit">Create account &amp; issue PIN</button>
+</form>
+<h2>Member accounts</h2>
+${members.length ? members.map(member => `<div class="member">
+<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"}</span></div>
+<div class="member-actions">
+<form method="post" action="/members"><input type="hidden" name="action" value="newpin"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">New PIN</button></form>
+<form method="post" action="/members"><input type="hidden" name="action" value="${member.disabled ? "enable" : "disable"}"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">${member.disabled ? "Enable" : "Disable"}</button></form>
+</div></div>`).join("") : '<p class="empty">No member accounts yet.</p>'}
+<h2>Recent survey answers</h2>
+${survey.length ? survey.map(row => {
+  let answers = {};
+  try { answers = JSON.parse(row.answers); } catch { answers = {}; }
+  const parts = Object.entries(answers).map(([key, value]) => `${SURVEY_LABELS[key] ?? key}: ${value}`).join(" · ");
+  return `<div class="survey-row"><span>${esc(String(row.created_at).slice(0, 10))} · ${esc(row.user_id)}</span>${parts ? `<br>${esc(parts)}` : ""}${row.opinion ? `<p>“${esc(row.opinion)}”</p>` : ""}</div>`;
+}).join("") : '<p class="empty">No survey answers yet.</p>'}
+</main>
+</body>
+</html>`;
+async function membersStation(request, env) {
+  await ensureAccounts(env);
+  await env.DB.prepare(FEEDBACK_TABLE).run();
+  let notice = "";
+  if (request.method === "POST") {
+    let form = null;
+    try {
+      form = await request.formData();
+    } catch {
+      form = null;
+    }
+    const action = form?.get("action") ?? "";
+    if (action === "create") {
+      const name = String(form.get("name") ?? "").trim().slice(0, 60);
+      if (!name) {
+        notice = "A name is needed to create an account.";
+      } else {
+        const existing = await env.DB.prepare("SELECT user_id FROM accounts").all();
+        const taken = new Set([...ACCOUNTS.map(account => account.id),
+          ...existing.results.map(row => row.user_id)]);
+        const id = memberSlug(name, taken);
+        const issued = await uniquePin(env);
+        if (!issued) {
+          notice = "Could not generate a unique PIN — try again.";
+        } else {
+          await env.DB.prepare(`INSERT INTO accounts
+            (user_id, pin_hash, session_hash, program, display_name, created_at, disabled)
+            VALUES (?, ?, ?, 'rpe', ?, ?, 0)`)
+            .bind(id, issued.hash, await sessionCookieValue(env.SESSION_SECRET, id),
+              name, new Date().toISOString()).run();
+          notice = `Account created for ${esc(name)} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
+        }
+      }
+    } else if (action === "newpin" || action === "disable" || action === "enable") {
+      const id = String(form.get("user_id") ?? "");
+      const row = await env.DB.prepare("SELECT user_id, display_name FROM accounts WHERE user_id = ?").bind(id).first();
+      if (!row) {
+        notice = "That account no longer exists.";
+      } else if (action === "newpin") {
+        const issued = await uniquePin(env);
+        if (!issued) {
+          notice = "Could not generate a unique PIN — try again.";
+        } else {
+          await env.DB.prepare("UPDATE accounts SET pin_hash = ? WHERE user_id = ?").bind(issued.hash, id).run();
+          notice = `New PIN for ${esc(row.display_name)} — <strong>${issued.pin}</strong>. Give it to them now; it will not be shown again. Their old PIN no longer works.`;
+        }
+      } else {
+        await env.DB.prepare("UPDATE accounts SET disabled = ? WHERE user_id = ?")
+          .bind(action === "disable" ? 1 : 0, id).run();
+        notice = action === "disable" ?
+          `${esc(row.display_name)}'s account is disabled — they are signed out everywhere.` :
+          `${esc(row.display_name)}'s account is enabled again.`;
+      }
+    }
+  } else if (request.method !== "GET") {
+    return json({error:"Method not allowed"}, 405);
+  }
+  const list = await env.DB.prepare(
+    "SELECT user_id, display_name, created_at, disabled FROM accounts ORDER BY created_at").all();
+  const survey = await env.DB.prepare(
+    "SELECT user_id, created_at, answers, opinion FROM feedback ORDER BY id DESC LIMIT 20").all();
+  return new Response(membersPage(list.results, survey.results, notice),
+    {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
 export default {
@@ -356,6 +557,15 @@ export default {
         return await feedback(request, env, account.id, url);
       } catch {
         return json({error:"Feedback temporarily unavailable"}, 503);
+      }
+    }
+    if (url.pathname === "/members") {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      if (account.id !== "jason") return new Response("Not found", {status:404});
+      try {
+        return await membersStation(request, env);
+      } catch {
+        return json({error:"Members temporarily unavailable"}, 503);
       }
     }
     if (!Object.hasOwn(assets, url.pathname)) return new Response("Not found", {status:404});

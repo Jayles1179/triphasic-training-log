@@ -65,7 +65,12 @@ async function startServer(port) {
   const env = {
     DB: { prepare(sql) {
       const statement = database.prepare(sql);
-      return { bind: (...values) => ({ first: async () => statement.get(...values) }) };
+      const wrap = values => ({
+        first: async () => statement.get(...values),
+        run: async () => statement.run(...values),
+        all: async () => ({ results: statement.all(...values) })
+      });
+      return { bind: (...values) => wrap(values), ...wrap([]) };
     } },
     APP_PIN: JASON_PIN, MEGAN_PIN: MEGAN_PIN, RPE_PIN: RPE_PIN, SESSION_SECRET: SECRET
   };

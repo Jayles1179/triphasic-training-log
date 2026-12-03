@@ -1575,5 +1575,16 @@ window.addEventListener("hashchange",()=>{
     returnToSwappedExercise = "";
   }
 });
+// The owner alone gets a header link to the account station (/members);
+// the worker 404s that page for every other account anyway.
+try {
+  if (typeof journalAccount !== "undefined" && journalAccount === "jason") {
+    const membersLink = document.createElement("a");
+    membersLink.href = "/members";
+    membersLink.textContent = "Members";
+    membersLink.className = "members-link";
+    document.querySelector(".top-inner")?.append(membersLink);
+  }
+} catch { /* journal.js not loaded (harness) */ }
 render();
 synchronizeJournal();

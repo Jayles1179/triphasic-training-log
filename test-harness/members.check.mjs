@@ -1,0 +1,205 @@
+// Member-account (account station) checks.
+//
+// Spins up the REAL built worker with its own in-memory D1 and proves:
+//  (a) the station gate: signed-out /members redirects to /signin, and
+//      Megan's, the RPE demo account's, and any member's /members is 404
+//      — only Jason's session opens it;
+//  (b) issuing: Jason creates a member from a name; the page shows a
+//      fresh 6-digit PIN once; the database stores only its HMAC (the
+//      same derivation family as the session cookie, "pin:"-prefixed),
+//      never the PIN itself;
+//  (c) the member's life: sign-in with the issued PIN (cookie = HMAC of
+//      the member id), the RPE shell and program, a journal that round-
+//      trips and stays invisible to Jason, Megan and the RPE demo
+//      account — and theirs to the member;
+//  (d) name collisions: a member named "Jason" gets a suffixed id, and
+//      signing in with that member's PIN lands on the member account,
+//      never on Jason's;
+//  (e) PIN hygiene: several issued PINs are all distinct and none equals
+//      a fixed account's PIN;
+//  (f) reissue: New PIN kills the old PIN and the new one signs in;
+//  (g) disable/enable: disabling blocks sign-in AND an already-issued
+//      session cookie; enabling restores sign-in;
+//  (h) the survey loop closes: a member's /api/feedback submission shows
+//      on Jason's station page under the member's id.
+//
+// Run: node members.check.mjs   (exit code 0 = all checks passed)
+import { createServer } from "node:http";
+import { createHmac } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { Readable } from "node:stream";
+
+const results = [];
+function check(name, condition, detail = "") {
+  results.push({ name, pass: !!condition });
+  console.log(`${condition ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`);
+}
+
+const SOURCE_DIR = new URL("../production-source/", import.meta.url).pathname;
+execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" });
+const workerSource = await readFile(SOURCE_DIR + "dist/server/index.js", "utf8");
+const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"));
+const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf8");
+
+const JASON_PIN = "jason-test-pin";
+const MEGAN_PIN = "megan-test-pin";
+const RPE_PIN = "rpe-test-pin";
+const SECRET = "members-test-secret";
+const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64url");
+
+const database = new DatabaseSync(":memory:");
+database.exec(schema);
+const env = {
+  DB: { prepare(sql) {
+    const statement = database.prepare(sql);
+    const wrap = values => ({
+      first: async () => statement.get(...values),
+      run: async () => statement.run(...values),
+      all: async () => ({ results: statement.all(...values) })
+    });
+    return { bind: (...values) => wrap(values), ...wrap([]) };
+  } },
+  APP_PIN: JASON_PIN, MEGAN_PIN: MEGAN_PIN, RPE_PIN: RPE_PIN, SESSION_SECRET: SECRET
+};
+const PORT = 8796;
+const origin = "http://127.0.0.1:" + PORT;
+const server = createServer(async (incoming, outgoing) => {
+  try {
+    const method = incoming.method;
+    const body = method === "GET" || method === "HEAD" ? undefined : Readable.toWeb(incoming);
+    const request = new Request(new URL(incoming.url, origin),
+      { method, headers: new Headers(incoming.headers), body, duplex: "half" });
+    const response = await worker.fetch(request, env);
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    outgoing.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    outgoing.writeHead(500);
+    outgoing.end(String(error));
+  }
+});
+await new Promise(resolve => server.listen(PORT, "127.0.0.1", resolve));
+
+async function signin(pin) {
+  const response = await fetch(origin + "/signin", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ pin }),
+    redirect: "manual"
+  });
+  return { status: response.status, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] };
+}
+const getMembers = cookie => fetch(origin + "/members", { headers: { Cookie: cookie }, redirect: "manual" });
+const postMembers = (cookie, fields) => fetch(origin + "/members", {
+  method: "POST",
+  headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
+  body: new URLSearchParams(fields),
+  redirect: "manual"
+});
+const getJournal = cookie => fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
+const patchJournal = (cookie, body) => fetch(origin + "/api/journal", {
+  method: "PATCH",
+  headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie },
+  body: JSON.stringify(body)
+});
+const issuedPin = html => html.match(/<strong>(\d{6})<\/strong>/)?.[1] ?? null;
+
+try {
+  const jason = await signin(JASON_PIN);
+  const megan = await signin(MEGAN_PIN);
+  const rpe = await signin(RPE_PIN);
+  check("(a) the fixed accounts still sign in as before",
+    jason.status === 303 && jason.cookie === "triphasic_session=" + hmac("jason"));
+
+  const signedOut = await fetch(origin + "/members", { redirect: "manual" });
+  check("(a) signed-out /members redirects to /signin",
+    signedOut.status === 302 && (signedOut.headers.get("location") ?? "").includes("/signin"));
+  check("(a) Megan's /members is 404", (await getMembers(megan.cookie)).status === 404);
+  check("(a) the RPE demo account's /members is 404", (await getMembers(rpe.cookie)).status === 404);
+
+  const station = await (await getMembers(jason.cookie)).text();
+  check("(a) Jason's station opens with the create form",
+    station.includes("Members") && station.includes('name="action" value="create"') &&
+    station.includes("No member accounts yet."));
+
+  const created = await (await postMembers(jason.cookie, { action: "create", name: "Sam Carter" })).text();
+  const samPin = issuedPin(created);
+  check("(b) creating Sam Carter shows a fresh 6-digit PIN once", !!samPin, samPin ?? "none shown");
+  check("(b) the member is listed with a slug id",
+    created.includes("Sam Carter") && created.includes("sam-carter"));
+  const samRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'sam-carter'").get();
+  check("(b) the database stores the PIN's HMAC, never the PIN",
+    !!samRow && samRow.pin_hash === hmac("pin:" + samPin) && samRow.pin_hash !== samPin &&
+    samRow.session_hash === hmac("sam-carter") && samRow.program === "rpe" && samRow.disabled === 0);
+
+  const sam = await signin(samPin);
+  check("(c) the member signs in; the cookie is HMAC of the member id",
+    sam.status === 303 && sam.cookie === "triphasic_session=" + hmac("sam-carter"));
+  const samShell = await (await fetch(origin + "/", { headers: { Cookie: sam.cookie } })).text();
+  check("(c) the member's shell is the RPE template",
+    /name="journal-account" content="sam-carter"/.test(samShell) &&
+    /name="program-id" content="rpe"/.test(samShell) &&
+    /<script src="program-rpe\.js" defer>/.test(samShell) &&
+    samShell.includes("RPE") && samShell.includes("TRAINING"));
+  check("(c) a member's own /members is 404", (await getMembers(sam.cookie)).status === 404);
+  check("(c) the member's journal starts empty",
+    JSON.stringify(await getJournal(sam.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
+  check("(c) the member's journal write round-trips",
+    (await patchJournal(sam.cookie, { sessions: { "0-0": { note: "sam was here" } } })).status === 200 &&
+    (await getJournal(sam.cookie)).sessions["0-0"].note === "sam was here");
+  check("(c) Jason's journal never shows the member's data",
+    JSON.stringify(await getJournal(jason.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
+  check("(c) the RPE demo journal never shows the member's data",
+    JSON.stringify(await getJournal(rpe.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
+
+  const namesake = await (await postMembers(jason.cookie, { action: "create", name: "Jason" })).text();
+  const namesakePin = issuedPin(namesake);
+  const namesakeSession = await signin(namesakePin);
+  check("(d) a member named Jason gets a suffixed id and lands on the member account",
+    !!namesakePin && namesakePin !== JASON_PIN && namesakeSession.status === 303 &&
+    namesakeSession.cookie === "triphasic_session=" + hmac("jason-2") &&
+    namesakeSession.cookie !== jason.cookie);
+
+  const morePins = [];
+  for (const name of ["Alex One", "Blair Two", "Casey Three"]) {
+    morePins.push(issuedPin(await (await postMembers(jason.cookie, { action: "create", name })).text()));
+  }
+  const allPins = [samPin, namesakePin, ...morePins];
+  check("(e) every issued PIN is distinct and none equals a fixed account's PIN",
+    allPins.every(Boolean) && new Set(allPins).size === allPins.length &&
+    !allPins.includes(JASON_PIN) && !allPins.includes(MEGAN_PIN) && !allPins.includes(RPE_PIN));
+
+  const reissued = await (await postMembers(jason.cookie, { action: "newpin", user_id: "sam-carter" })).text();
+  const samPin2 = issuedPin(reissued);
+  check("(f) New PIN shows a fresh PIN", !!samPin2 && samPin2 !== samPin);
+  check("(f) the old PIN no longer signs in", (await signin(samPin)).status === 401);
+  const sam2 = await signin(samPin2);
+  check("(f) the new PIN signs in to the same account and journal",
+    sam2.status === 303 && sam2.cookie === sam.cookie &&
+    (await getJournal(sam2.cookie)).sessions["0-0"].note === "sam was here");
+
+  await postMembers(jason.cookie, { action: "disable", user_id: "sam-carter" });
+  check("(g) a disabled member cannot sign in", (await signin(samPin2)).status === 401);
+  check("(g) a disabled member's existing session is dead too",
+    (await fetch(origin + "/api/journal", { headers: { Cookie: sam2.cookie } })).status === 401);
+  await postMembers(jason.cookie, { action: "enable", user_id: "sam-carter" });
+  check("(g) re-enabling restores sign-in", (await signin(samPin2)).status === 303);
+
+  const sam3 = await signin(samPin2);
+  await fetch(origin + "/api/feedback", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", Cookie: sam3.cookie },
+    body: JSON.stringify({ answers: { feel: "Smooth", rest: "Too long" }, opinion: "Rest felt long on squats" })
+  });
+  const stationAfter = await (await getMembers(jason.cookie)).text();
+  check("(h) the member's survey answer shows on the station under the member's id",
+    stationAfter.includes("sam-carter") && stationAfter.includes("Rest felt long on squats") &&
+    stationAfter.includes("Feel: Smooth"));
+} finally {
+  server.close();
+}
+
+const failed = results.filter(result => !result.pass);
+console.log(`\n${results.length - failed.length}/${results.length} member-account checks passed`);
+if (failed.length) process.exit(1);
