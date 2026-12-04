@@ -362,8 +362,8 @@ async function loadApp(origin, cookie) {
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:megan") !== null &&
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
     const mServer = await getJournal(origin, megan.cookie);
-    check("(e) the real front end stamped Megan's fresh journal megan/v4",
-      mServer.program === "megan" && mServer.programVersion === "v8" &&
+    check("(e) the real front end stamped Megan's fresh journal megan/v9",
+      mServer.program === "megan" && mServer.programVersion === "v9" &&
       (!mServer.sessions || JSON.stringify(mServer.sessions) === "{}"),
       JSON.stringify({ program: mServer.program, programVersion: mServer.programVersion }));
     mDom.window.close();
@@ -377,8 +377,8 @@ async function loadApp(origin, cookie) {
       !!jDom.window.document.querySelector(".finish-row [data-avg-rpe-toggle]") &&
       (jDom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     const jServer = await getJournal(origin, jason.cookie);
-    check("(e) the real front end stamped Jason's fresh journal triphasic/v32",
-      jServer.program === "triphasic" && jServer.programVersion === "v35");
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v36",
+      jServer.program === "triphasic" && jServer.programVersion === "v36");
     jDom.window.close();
   } finally {
     server.close();
@@ -455,7 +455,7 @@ async function loadRpeApp(origin, cookie) {
     check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
     const stamp = serverDoc.sessions?.["0-0"] ?? {};
     check("(f) the server journal carries the v9 session stamps (rpe/v9)",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v10" &&
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v11" &&
       stamp.checkin?.workdayRpe === 1 && stamp.checkin?.energy === 10 && stamp.checkin?.soreness === 1 &&
       stamp.computedScore === 30 && stamp.computedBand === "high" &&
       stamp.band === "high" && stamp.anchor === "squat" &&

@@ -47,7 +47,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v10", api.programMeta.program === "rpe" && api.programMeta.version === "v10");
+check("program stamps rpe/v11", api.programMeta.program === "rpe" && api.programMeta.version === "v11");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -304,6 +304,20 @@ check("bodyweight work gets no load suggestion",
   api.rpeNextSetSuggestion({ id: "rpe-push-up", weighted: false, cap: 6, target: 12 }, { load: 0, reps: 10, rpe: 6 }) === null);
 check("LOW-band blowout says to skip the last set",
   /skip this exercise's last set/.test(suggest(100, 2, 9, { ...bench, cap: 6 })?.reason ?? ""));
+// --- Cousin report, pinned (2026-12-04 investigation): RPE direction ------
+// A member reported that entering RPE 5 sent the suggested weight DOWN.
+// The source trace (rpeAdjustment) showed the RPE comparison is not
+// inverted: at full reps an easy set rises under every tier cap. The
+// only downward routes are the ones the table checks BEFORE RPE —
+// missed reps (which override RPE by design), RPE 10, RPE over the cap.
+// Both halves are pinned here so the behavior is a tested contract.
+check("RPE 5 at full reps rises 2.5% under the HIGH cap 8",
+  suggest(185, 5, 5)?.weight === 190 && suggest(185, 5, 5)?.direction === "up");
+check("RPE 5 at full reps rises under the MID cap 7 and the LOW cap 6",
+  suggest(185, 5, 5, { ...bench, cap: 7 })?.direction === "up" &&
+  suggest(185, 5, 5, { ...bench, cap: 6 })?.direction === "up");
+check("RPE 5 with 1 missed rep drops 5% — missed reps override RPE, and the reason names them",
+  suggest(185, 4, 5)?.weight === 175 && /missed 1 rep/.test(suggest(185, 4, 5)?.reason ?? ""));
 
 // --- Next-session seeding ------------------------------------------------------------
 rotation();
@@ -315,6 +329,13 @@ context.state = { sessions: twoHighDays };
 check("clean HIGH days past calibration step the anchor up 5 lb",
   api.rpeRecommendLift(twoHighDays, 0, 2, squatExercise)?.weight === 190,
   JSON.stringify(api.rpeRecommendLift(twoHighDays, 0, 2, squatExercise)));
+const easyHighDay = load => ({ finished: finishedAt, band: "high", anchor: "squat",
+  sets: { "rpe-squat": [{ load, reps: 5, rpe: 5, done: true }] } });
+const easySessions = { "0-0": easyHighDay(180), "0-1": easyHighDay(185) };
+context.state = { sessions: easySessions };
+check("an all-easy HIGH day (RPE 5, full reps) seeds the anchor UP next session",
+  api.rpeRecommendLift(easySessions, 0, 2, squatExercise)?.direction === "up",
+  JSON.stringify(api.rpeRecommendLift(easySessions, 0, 2, squatExercise)));
 const oneHighDay = { "0-0": highDay(185) };
 context.state = { sessions: oneHighDay };
 check("inside the calibration window the step is withheld (table holds at cap)",

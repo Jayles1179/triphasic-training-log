@@ -66,7 +66,26 @@ let avgRpeBreakdownOpen = false;
 // state only, and a closed tip changes no layout.
 const infoTips = {
   rpe: { title: "What is RPE?",
-    body: "RPE stands for Rate of Perceived Exertion — how hard a set feels, from 1 (very easy) to 10 (maximum effort: you could not have done one more rep). RPE 8 means about two good reps were left in the tank; RPE 7, about three. Log the set you just did, honestly — the number steers the next set's suggested weight and the next session's starting load. Each day also has an RPE cap (HIGH 8 · MID 7 · LOW 6): sets should stay at or under the cap, and the app eases the weight when one goes over." },
+    body: "RPE stands for Rate of Perceived Exertion — a 1–10 rating of how hard a set feels, judged by the reps you had left. Log the set you just did, honestly — the number steers the next set's suggested weight and the next session's starting load.",
+    // The full explainer (v11): the color-coded scale, how the logged
+    // number moves the weight, typical targets and the cardio talk
+    // test. Rendered as structured HTML by infoPanelHTML; the plain
+    // body above stays as the text fallback.
+    bodyHTML: `<p>RPE stands for <strong>Rate of Perceived Exertion</strong> — a 1–10 rating of how hard a set feels. Judge it by the reps you had left:</p>
+<div class="rpe-scale">
+<div class="rpe-row z-red"><b>10</b><span>All-out, max effort</span><em>0 left</em></div>
+<div class="rpe-row z-red"><b>9</b><span>Very hard</span><em>1 left</em></div>
+<div class="rpe-row z-amber"><b>8</b><span>Hard, bar slowing</span><em>2 left</em></div>
+<div class="rpe-row z-amber"><b>7</b><span>Challenging, reps still fast</span><em>3 left</em></div>
+<div class="rpe-row z-teal"><b>6</b><span>Moderate</span><em>4 left</em></div>
+<div class="rpe-row z-teal"><b>5</b><span>Comfortable work</span><em>5+ left</em></div>
+<div class="rpe-row z-gray"><b>3–4</b><span>Easy, can chat</span><em></em></div>
+<div class="rpe-row z-gray"><b>1–2</b><span>Very light, warm-up</span><em></em></div>
+</div>
+<p><strong>How the weight moves:</strong> “Squat 3×5 @ RPE 8” means pick a weight where you finish each set with about 2 reps left. Log RPE after each set — the app sets the next set's weight from it: under the day's cap it goes up, over the cap it comes down, and missed reps bring it down too, however easy the set felt. When the same weight feels easier week to week, you're getting stronger.</p>
+<p><strong>Typical targets:</strong> warm-ups and technique 5–6 · muscle building 7–9 · strength 7–9, with an occasional top set at 9–10 · beginners 6–8 while you learn to judge reps left.</p>
+<p><strong>Cardio — the talk test:</strong> 3–4 full conversation · 5–6 short sentences · 7–8 a few words at a time · 9–10 can't talk.</p>
+<p>Readiness-template days carry an RPE cap (HIGH 8 · MID 7 · LOW 6): sets should stay at or under the cap, and the app eases the weight when one goes over. The older Borg scale runs 6–20 (roughly heart rate ÷ 10) — 1–10 is the gym standard.</p>` },
   band: { title: "HIGH, MID and LOW days",
     body: "Your check-in answers deploy one of three tiers. HIGH is the full day — the barbell anchor in straight sets under an RPE 8 cap. MID is the middle gear — a straight-set main lift, then a dumbbell/kettlebell circuit, cap 7. LOW is the gentle day — a bodyweight circuit plus a mobility flow, cap 6. A LOW day still counts: it advances the rotation and never counts as a failed day." }
 };
@@ -81,7 +100,8 @@ function infoButtonHTML(tip) {
 function infoPanelHTML() {
   const tip = openInfoTip ? infoTips[openInfoTip] : null;
   if (!tip) return "";
-  return `<div class="info-tip-panel" role="note"><strong>${tip.title}</strong><p>${tip.body}</p></div>`;
+  const body = tip.bodyHTML ?? `<p>${tip.body}</p>`;
+  return `<div class="info-tip-panel" role="note"><strong>${tip.title}</strong>${body}</div>`;
 }
 // RPE template (v5): the in-progress pre-workout check-in, held as view
 // state until the Deploy tap stamps it into the journal. Keyed to the
@@ -291,12 +311,47 @@ function setRecorded(exercise,row) {
 function prescription(exercise) {
   return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${exercise.detail}</p>`;
 }
+// The RPE field's live teaching strip: a slim 1–10 color strip under
+// the input — gray 1–4, teal 5–6, amber 7–8, red 9–10, the info
+// panel chart's zones — with the segments up to the entered value lit,
+// and a caption translating the number into reps left as it is typed.
+// View-only: it reads the input's value and writes nothing anywhere.
+const rpeStripZones = ["z-gray","z-gray","z-gray","z-gray","z-teal","z-teal","z-amber","z-amber","z-red","z-red"];
+function rpeCaptionText(value) {
+  if (!validNumber(value)) return "How hard did that feel?";
+  const rpe = Number(value);
+  if (rpe < 1 || rpe > 10) return "How hard did that feel?";
+  if (rpe >= 10) return "0 reps left — max effort";
+  if (rpe >= 9) return "≈ 1 rep left";
+  if (rpe >= 8) return "≈ 2 reps left";
+  if (rpe >= 7) return "≈ 3 reps left";
+  if (rpe >= 6) return "≈ 4 reps left";
+  if (rpe >= 5) return "≈ 5+ reps left";
+  if (rpe >= 3) return "Easy — lots left";
+  return "Warm-up light";
+}
+function rpeStripHTML(value) {
+  const level = validNumber(value) ? Math.round(Number(value)) : 0;
+  const segments = rpeStripZones.map((zone, i) =>
+    `<i class="${zone}${i < level ? " on" : ""}"></i>`).join("");
+  return `<span class="rpe-strip" aria-hidden="true">${segments}</span><span class="rpe-caption">${rpeCaptionText(value)}</span>`;
+}
+function paintRpeHint(input) {
+  const label = input?.closest("label");
+  if (!label) return;
+  const caption = label.querySelector(".rpe-caption");
+  if (caption) caption.textContent = rpeCaptionText(input.value);
+  const level = validNumber(input.value) ? Math.round(Number(input.value)) : 0;
+  label.querySelectorAll(".rpe-strip i").forEach((segment, i) =>
+    segment.classList.toggle("on", i < level));
+}
 function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
   if (key === "value" && !["min","ft","in"].includes(exercise.unit)) step = 1;
   // The RPE label carries the shared info button (survey fix): a client
   // who forgets what RPE means is looking at exactly this label.
   const labelHTML = key === "rpe" ? `<span class="field-label">${label} ${infoButtonHTML("rpe")}</span>` : label;
-  return `<label>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}></label>`;
+  const hintHTML = key === "rpe" ? rpeStripHTML(value) : "";
+  return `<label>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
 const valueLabel = {reps:"Reps", ft:"Feet", in:"Inches", sec:"Seconds", min:"Minutes"};
 // Store broad jumps in inches so old journals and synced entries share one format.
@@ -1462,7 +1517,7 @@ view.addEventListener("input",event=>{
   else if (field.dataset.score!==undefined) writeScoreField(record,field);
   else writeSetField(record,field);
   const saved = persist();
-  if (field.dataset.field==="rpe") refreshAvgRpe();
+  if (field.dataset.field==="rpe") { refreshAvgRpe(); paintRpeHint(field); }
   const card = field.closest(".set-card");
   if (card) {
     const session = getSession(state.week,state.day,currentRecord());
@@ -1576,6 +1631,7 @@ function prefillNextCard(next) {
   if (rpeInput && validNumber(prior.rpe) && rpeInput.value==="" &&
       !touchedRpeFields.has(touchKey) && !validNumber(held.rpe)) {
     rpeInput.value = prior.rpe;
+    paintRpeHint(rpeInput);
   }
 }
 // Done does not re-render the session, so the within-session suggestion for

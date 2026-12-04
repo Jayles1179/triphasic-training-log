@@ -226,6 +226,13 @@ try {
   check("(b) the RPE explainer spells out Rate of Perceived Exertion and the caps",
     await until(() => rDoc.querySelector(".info-tip-panel")?.textContent.includes("Rate of Perceived Exertion")) &&
     rDoc.querySelector(".info-tip-panel").textContent.includes("HIGH 8 · MID 7 · LOW 6"));
+  check("(b) the explainer carries the full color scale, the weight rule, the talk test and the Borg note",
+    rDoc.querySelectorAll(".info-tip-panel .rpe-row").length === 8 &&
+    rDoc.querySelector(".info-tip-panel .rpe-row.z-red")?.textContent.includes("0 left") &&
+    rDoc.querySelector(".info-tip-panel").textContent.includes("missed reps bring it down too") &&
+    rDoc.querySelector(".info-tip-panel").textContent.includes("talk test") &&
+    rDoc.querySelector(".info-tip-panel").textContent.includes("Borg scale runs 6–20"),
+    rDoc.querySelector(".info-tip-panel")?.textContent.slice(0, 80));
   clickEl(rDom, rDoc.querySelector(".set-card [data-info-tip='rpe']"));
   await until(() => !rDoc.querySelector(".info-tip-panel"));
 
@@ -249,6 +256,18 @@ try {
     nextCard.querySelector("input[data-field='rpe']").value === "5" &&
     nextCard.querySelector("input[data-field='value']").value === "",
     `load=${nextCard.querySelector("input[data-field='load']").value}`);
+  // The live RPE strip + caption (v11): the typed RPE 5 lights five of
+  // the ten segments and the caption translates it to reps left; the
+  // prefilled up-next card is painted the same way.
+  check("(d) the RPE strip rides under the input — 10 segments, 5 lit at RPE 5, caption reads reps left",
+    doneCard.querySelectorAll(".rpe-strip i").length === 10 &&
+    doneCard.querySelectorAll(".rpe-strip i.on").length === 5 &&
+    doneCard.querySelector(".rpe-caption")?.textContent === "≈ 5+ reps left",
+    doneCard.querySelector(".rpe-caption")?.textContent ?? "");
+  check("(d) the prefilled up-next card's strip and caption are painted too",
+    nextCard.querySelectorAll(".rpe-strip i.on").length === 5 &&
+    nextCard.querySelector(".rpe-caption")?.textContent === "≈ 5+ reps left",
+    nextCard.querySelector(".rpe-caption")?.textContent ?? "");
   check("(f) the chips ride while the rest runs",
     rDoc.querySelector("#rest-chips")?.hidden === false &&
     !!rDoc.querySelector("[data-rest-chip='30']") && !!rDoc.querySelector("[data-rest-ready]"));
@@ -328,6 +347,10 @@ try {
   check("(d) Jason: set 2 arrives pre-filled 215 / RPE 7",
     rowFor(jDoc, "squat", 1).querySelector("input[data-field='load']").value === "215" &&
     rowFor(jDoc, "squat", 1).querySelector("input[data-field='rpe']").value === "7");
+  check("(d) Jason: the strip and caption ride his RPE field too — RPE 7 reads ≈ 3 reps left",
+    rowFor(jDoc, "squat", 0).querySelectorAll(".rpe-strip i.on").length === 7 &&
+    rowFor(jDoc, "squat", 0).querySelector(".rpe-caption")?.textContent === "≈ 3 reps left",
+    rowFor(jDoc, "squat", 0).querySelector(".rpe-caption")?.textContent ?? "");
   check("(f) Jason: with no chip tapped the rest runs the prescribed 1:30",
     /^1:(30|29)$/.test(jDoc.querySelector("#timer").textContent),
     jDoc.querySelector("#timer").textContent);
