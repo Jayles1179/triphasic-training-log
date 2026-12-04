@@ -26,6 +26,11 @@
 //      Athlete; an athlete member's row stores program "athlete", the
 //      station list names the Athlete template, sign-in lands on the
 //      athlete shell and module, and the journal is the member's own.
+//  (j) entitlements at the station: creation records the first program
+//      as an entitlement row; each member row carries grant/revoke
+//      toggles per registry program, and the row lists the held set.
+//      (The member-side lifecycle — picker, journals, migration — is
+//      covered by entitlements.check.mjs.)
 //
 // Run: node members.check.mjs   (exit code 0 = all checks passed)
 import { createServer } from "node:http";
@@ -235,6 +240,35 @@ try {
   const danRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'default-dan'").get();
   check("(i) an unrecognized program value falls back to the RPE default",
     !!danRow && danRow.program === "rpe" && !!issuedPin(bogus));
+
+  // (j) Entitlements at the station: creating a member records their
+  // first program as an entitlement row, and each member row carries a
+  // grant/revoke toggle per registry program.
+  const samGrants = () => database.prepare(
+    "SELECT program FROM entitlements WHERE user_id = 'sam-carter' ORDER BY program").all()
+    .map(row => row.program);
+  check("(j) creating a member records the first program as an entitlement",
+    JSON.stringify(samGrants()) === JSON.stringify(["rpe"]));
+  const stationToggles = await (await getMembers(jason.cookie)).text();
+  check("(j) the member row offers a revoke for the held program and a grant for the other",
+    stationToggles.includes('value="revoke"') && stationToggles.includes("Revoke RPE Training") &&
+    stationToggles.includes('value="grant"') && stationToggles.includes("Grant Athlete") &&
+    stationToggles.includes("programs: RPE Training"));
+  const granted = await (await postMembers(jason.cookie,
+    { action: "grant", user_id: "sam-carter", program: "athlete" })).text();
+  check("(j) granting a second program records the entitlement and the row lists both",
+    JSON.stringify(samGrants()) === JSON.stringify(["athlete", "rpe"]) &&
+    granted.includes("programs: RPE Training · Athlete") && granted.includes("Revoke Athlete"));
+  const revoked = await (await postMembers(jason.cookie,
+    { action: "revoke", user_id: "sam-carter", program: "athlete" })).text();
+  check("(j) revoking removes the entitlement and the toggle flips back to grant",
+    JSON.stringify(samGrants()) === JSON.stringify(["rpe"]) &&
+    revoked.includes("Grant Athlete") && revoked.includes("programs: RPE Training"));
+  const bogusGrant = await (await postMembers(jason.cookie,
+    { action: "grant", user_id: "sam-carter", program: "nonsense" })).text();
+  check("(j) a grant for an unregistered program changes nothing",
+    JSON.stringify(samGrants()) === JSON.stringify(["rpe"]) &&
+    bogusGrant.includes("isn't on the list"));
 } finally {
   server.close();
 }

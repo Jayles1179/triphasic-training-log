@@ -135,7 +135,20 @@ const PROGRAM_PAGES = {
     brand:'ATHLETE<span class="brand-light"> TRAINING</span>', brandLabel:"Athlete Training workouts",
     themeColor:"#101318", attrs:""}
 };
+// The member-template registry: the programs a member account can be
+// granted, in the order the station and the program picker list them.
+// One registry drives the station's create-form picker and grant/revoke
+// toggles, the "Your programs" picker, and entitlement validation, so a
+// future template joins by adding one entry here (plus its
+// PROGRAM_PAGES fill and module). Jason's own program (triphasic /
+// Forged) is NOT a member template and never appears here.
+const MEMBER_PROGRAMS = [
+  {id:"rpe", name:"RPE Training", station:"RPE template — readiness-based full-body training"},
+  {id:"athlete", name:"Athlete", station:"Athlete template — power & athleticism for sport"}
+];
+const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
+const PROGRAM_COOKIE = "triphasic_program";
 const SESSION_MAX_AGE = 15552000; // 180 days
 const textEncoder = new TextEncoder();
 
@@ -185,10 +198,15 @@ async function accountForRequest(request, env) {
 // byte for byte what it was; Jason's fill carries the FORGED brand
 // since v30. The triphasic values (empty attrs, #101318) otherwise
 // reproduce the pre-theme shell byte for byte.
-function shellFor(account) {
+function shellFor(account, fill = {}) {
   const page = PROGRAM_PAGES[account.program] ?? PROGRAM_PAGES.triphasic;
   return assets["/"]
-    .replace("__JOURNAL_ACCOUNT__", encodeURIComponent(account.id))
+    // The journal id is a device-side namespace (the local cache and
+    // settings keys), never sent back to the server. Account ids are
+    // slugs and program ids are registry keys, so the suffixed form
+    // ("member:athlete") is attribute-safe as it stands.
+    .replace("__JOURNAL_ACCOUNT__", fill.journalId ?? account.id)
+    .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
     .replace("__PROGRAM_SCRIPT__", page.script)
     .replace("__THEME_COLOR__", page.themeColor)
@@ -265,6 +283,82 @@ async function signin(request, env, url) {
   const cookie = SESSION_COOKIE + "=" + await sessionCookieValue(env.SESSION_SECRET, matched.id) +
     "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE;
   return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/", "Set-Cookie":cookie}});
+}
+
+// --- Program picker (member entitlements) ---------------------------------
+// A member holding more than one program chooses between them here.
+// The page is worker-served on the sign-in page's pattern; each card is
+// a link to /programs?p=<id>, which validates the entitlement again,
+// sets the signed selection cookie, and lands the member in the app —
+// no PIN re-entry. A member with one program never sees this page, and
+// a member whose grants have all been revoked gets the plain
+// no-programs page at "/" instead of an error.
+const pickerStyle = `
+:root{color-scheme:dark;--brand:#fd4d01;font:16px/1.48 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101318;color:#f5f7fa;padding:20px}
+main{width:min(420px,100%)}
+h1{font-size:1.3rem;margin:0 0 6px;letter-spacing:-.02em}
+p{color:#c0c9d6;margin:0 0 16px;font-size:.94rem}
+.card{display:block;background:#1a2029;border:1px solid #445064;border-radius:10px;padding:18px;margin:0 0 12px;color:#f5f7fa;text-decoration:none}
+.card strong{display:block;font-size:1.08rem;color:var(--brand);letter-spacing:.04em;margin:0 0 4px}
+.card span{color:#c0c9d6;font-size:.92rem}
+`;
+const pickerPage = (account, entitlements) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101318">
+<title>Your programs · CGA Athletics</title>
+<style>${pickerStyle}</style>
+</head>
+<body>
+<main>
+<h1>Your programs</h1>
+<p>${account.name ? `${esc(account.name)}, you` : "You"} have more than one training program. Pick the one you want to train today — you can switch any time from the “My programs” link inside.</p>
+${entitlements.map(id => {
+  const entry = memberProgram(id);
+  const page = PROGRAM_PAGES[id];
+  return `<a class="card" href="/programs?p=${encodeURIComponent(id)}"><strong>${esc(entry?.name ?? page?.title ?? id)}</strong><span>${esc(page?.description ?? "")}</span></a>`;
+}).join("")}
+</main>
+</body>
+</html>`;
+const noProgramsPage = account => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101318">
+<title>No programs yet · CGA Athletics</title>
+<style>${pickerStyle}</style>
+</head>
+<body>
+<main>
+<h1>No programs yet</h1>
+<p>Your account is signed in, but no training program is switched on for it yet. Programs are set up in person by Jason — ask him, and he’ll switch yours on. Nothing is wrong with your PIN.</p>
+</main>
+</body>
+</html>`;
+async function programsRoute(request, env, account, url) {
+  if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
+  if (!account.member) return Response.redirect(new URL("/", url));
+  const entitlements = await memberEntitlements(env, account.id);
+  const wanted = url.searchParams.get("p");
+  if (wanted) {
+    // Selection is validated against the live entitlement set; an
+    // unowned or unknown program never sets the cookie — the member
+    // simply lands back on the picker.
+    if (memberProgram(wanted) && entitlements.includes(wanted)) {
+      const cookie = PROGRAM_COOKIE + "=" + wanted + "." +
+        await sessionCookieValue(env.SESSION_SECRET, `program:${account.id}:${wanted}`) +
+        "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE;
+      return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/", "Set-Cookie":cookie}});
+    }
+    return Response.redirect(new URL("/programs", url));
+  }
+  if (entitlements.length < 2) return Response.redirect(new URL("/", url));
+  return new Response(pickerPage(account, entitlements),
+    {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
 async function journal(request, env, userId, url) {
@@ -357,8 +451,11 @@ async function feedback(request, env, userId, url) {
 
 // --- Member accounts (the account station) --------------------------------
 // Beyond the three fixed accounts, the owner issues member accounts from
-// /members: each person gets their own account id, their own PIN, the
-// RPE template program, and their own journal row. Member rows live in
+// /members: each person gets their own account id, their own PIN, one
+// member template to start (their home program), and their own journal
+// row per program. Since Dec 3 a member can hold several templates at
+// once — the entitlements set below — granted and revoked per program
+// from the station, one program per purchase. Member rows live in
 // an `accounts` table the worker creates on first use — no console step.
 // A member PIN is stored only as an HMAC of the PIN under SESSION_SECRET
 // (the "pin:" prefix keeps it domain-separated from the session HMAC),
@@ -376,22 +473,84 @@ async function ensureAccounts(env) {
     created_at TEXT NOT NULL, disabled INTEGER NOT NULL DEFAULT 0)`).run();
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS accounts_pin_hash ON accounts (pin_hash)").run();
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS accounts_session_hash ON accounts (session_hash)").run();
+  // Entitlements (Dec 3): the set of member templates each member
+  // account has been granted — one program per purchase, granted and
+  // revoked by Jason from the station. The accounts.program column
+  // keeps its original meaning: the member's FIRST program (their
+  // "home" program), which is also the key their original journal row
+  // lives under. The table is created once; the first time it appears,
+  // every existing member's home program is backfilled as their initial
+  // entitlement, so nobody loses the program they already have. The
+  // backfill runs only at creation — a later revocation is never
+  // resurrected by it.
+  const entitlementsTable = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'entitlements'").first();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS entitlements (
+    user_id TEXT NOT NULL, program TEXT NOT NULL, granted_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, program))`).run();
+  if (!entitlementsTable) {
+    await env.DB.prepare(`INSERT OR IGNORE INTO entitlements (user_id, program, granted_at)
+      SELECT user_id, program, created_at FROM accounts`).run();
+  }
   accountsEnsured = true;
 }
 const pinHash = (secret, pin) => sessionCookieValue(secret, "pin:" + pin);
 async function memberForPin(env, pin) {
   await ensureAccounts(env);
   const row = await env.DB.prepare(
-    "SELECT user_id, program FROM accounts WHERE pin_hash = ? AND disabled = 0")
+    "SELECT user_id, program, display_name FROM accounts WHERE pin_hash = ? AND disabled = 0")
     .bind(await pinHash(env.SESSION_SECRET, pin)).first();
-  return row ? {id:row.user_id, program:row.program, member:true} : null;
+  return row ? {id:row.user_id, home:row.program, name:row.display_name, member:true} : null;
 }
 async function memberForSession(env, value) {
   await ensureAccounts(env);
   const row = await env.DB.prepare(
-    "SELECT user_id, program FROM accounts WHERE session_hash = ? AND disabled = 0")
+    "SELECT user_id, program, display_name FROM accounts WHERE session_hash = ? AND disabled = 0")
     .bind(value).first();
-  return row ? {id:row.user_id, program:row.program, member:true} : null;
+  return row ? {id:row.user_id, home:row.program, name:row.display_name, member:true} : null;
+}
+// The member's granted programs, in registry order (a granted program
+// that has left the registry keeps its place at the end, by grant date,
+// so its journal stays reachable rather than vanishing).
+async function memberEntitlements(env, userId) {
+  await ensureAccounts(env);
+  const rows = await env.DB.prepare(
+    "SELECT program FROM entitlements WHERE user_id = ? ORDER BY granted_at, program")
+    .bind(userId).all();
+  const granted = rows.results.map(row => row.program);
+  return [...MEMBER_PROGRAMS.map(program => program.id).filter(id => granted.includes(id)),
+    ...granted.filter(id => !memberProgram(id))];
+}
+// The training_logs key for one (member, program): the home program
+// keeps the bare account id — the row the member has always had, byte
+// for byte — and every further program gets its own suffixed row, so
+// journals stay isolated per program and a revoked program's row is
+// simply left in place, ready to be restored by a re-grant.
+const journalIdFor = (account, program) =>
+  program === account.home ? account.id : `${account.id}:${program}`;
+// The member's current program, resolved per request: the entitlement
+// set is read fresh from the database on every call, so a revocation
+// lands on the very next request. One entitlement needs no selection;
+// with several, the selection rides in its own cookie — the program id
+// plus an HMAC of "program:<account>:<program>" under SESSION_SECRET,
+// the same derivation family as the session cookie — and is honored
+// only while it names a program the member actually holds.
+async function resolveMemberProgram(request, env, account) {
+  const entitlements = await memberEntitlements(env, account.id);
+  if (!entitlements.length) return {kind:"none", entitlements};
+  if (entitlements.length === 1) return {kind:"one", program:entitlements[0], entitlements};
+  const raw = cookieValue(request, PROGRAM_COOKIE);
+  if (raw) {
+    const dot = raw.lastIndexOf(".");
+    const program = dot > 0 ? raw.slice(0, dot) : "";
+    const proof = dot > 0 ? raw.slice(dot + 1) : "";
+    if (program && entitlements.includes(program) &&
+        constantTimeEqual(proof, await sessionCookieValue(env.SESSION_SECRET,
+          `program:${account.id}:${program}`))) {
+      return {kind:"one", program, entitlements};
+    }
+  }
+  return {kind:"picker", entitlements};
 }
 const esc = value => String(value).replace(/[&<>"']/g, ch =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[ch]));
@@ -420,7 +579,7 @@ function memberSlug(name, taken) {
   return id;
 }
 const SURVEY_LABELS = {feel:"Feel", match:"Energy match", goal:"Goal progress", length:"Session length", rest:"Rest times"};
-const membersPage = (members, survey, notice) => `<!doctype html>
+const membersPage = (members, entitlements, survey, notice) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -459,25 +618,33 @@ button.quiet{background:transparent;color:#ff956c}
 <body>
 <main>
 <h1>Members</h1>
-<p>Issue and manage member accounts. Each member signs in with their own PIN and gets their training template — RPE or Athlete — with their own journal. <a href="/">Back to the app</a></p>
+<p>Issue and manage member accounts. Each member signs in with their own PIN. Programs are granted one at a time, per purchase — grant or revoke them on each member's row — and every program keeps its own journal. <a href="/">Back to the app</a></p>
 ${notice ? `<p class="notice">${notice}</p>` : ""}
 <h2>Add a member</h2>
 <form method="post" action="/members">
 <input type="hidden" name="action" value="create">
 <label>Person's name<input name="name" type="text" maxlength="60" required autocomplete="off"></label>
 <div class="programs" role="radiogroup" aria-label="Training program">
-<label><input type="radio" name="program" value="rpe" checked> RPE template — readiness-based full-body training</label>
-<label><input type="radio" name="program" value="athlete"> Athlete template — power &amp; athleticism for sport</label>
+${MEMBER_PROGRAMS.map((program, index) => `<label><input type="radio" name="program" value="${program.id}"${index === 0 ? " checked" : ""}> ${esc(program.station)}</label>`).join("\n")}
 </div>
 <button type="submit">Create account &amp; issue PIN</button>
 </form>
 <h2>Member accounts</h2>
-${members.length ? members.map(member => `<div class="member">
-<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · ${member.program === "athlete" ? "Athlete template" : "RPE template"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"}</span></div>
+${members.length ? members.map(member => {
+  const held = entitlements.get(member.user_id) ?? [];
+  const heldNames = held.map(id => memberProgram(id)?.name ?? id);
+  return `<div class="member">
+<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · programs: ${heldNames.length ? esc(heldNames.join(" · ")) : "none yet"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"}</span></div>
+<div class="member-actions">
+${MEMBER_PROGRAMS.map(program => held.includes(program.id)
+  ? `<form method="post" action="/members"><input type="hidden" name="action" value="revoke"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><input type="hidden" name="program" value="${program.id}"><button type="submit" class="quiet">Revoke ${esc(program.name)}</button></form>`
+  : `<form method="post" action="/members"><input type="hidden" name="action" value="grant"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><input type="hidden" name="program" value="${program.id}"><button type="submit" class="quiet">Grant ${esc(program.name)}</button></form>`).join("")}
+</div>
 <div class="member-actions">
 <form method="post" action="/members"><input type="hidden" name="action" value="newpin"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">New PIN</button></form>
 <form method="post" action="/members"><input type="hidden" name="action" value="${member.disabled ? "enable" : "disable"}"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">${member.disabled ? "Enable" : "Disable"}</button></form>
-</div></div>`).join("") : '<p class="empty">No member accounts yet.</p>'}
+</div></div>`;
+}).join("") : '<p class="empty">No member accounts yet.</p>'}
 <h2>Recent survey answers</h2>
 ${survey.length ? survey.map(row => {
   let answers = {};
@@ -502,10 +669,11 @@ async function membersStation(request, env) {
     const action = form?.get("action") ?? "";
     if (action === "create") {
       const name = String(form.get("name") ?? "").trim().slice(0, 60);
-      // The program picker: RPE is the default (and the fallback for
-      // anything unexpected); Athlete is the second member template.
-      const program = ["rpe", "athlete"].includes(String(form.get("program") ?? ""))
-        ? String(form.get("program")) : "rpe";
+      // The program picker offers the registry's templates; the first
+      // is the default (and the fallback for anything unexpected). The
+      // chosen program becomes the member's home program and their
+      // initial entitlement.
+      const program = memberProgram(String(form.get("program") ?? ""))?.id ?? MEMBER_PROGRAMS[0].id;
       if (!name) {
         notice = "A name is needed to create an account.";
       } else {
@@ -517,13 +685,42 @@ async function membersStation(request, env) {
         if (!issued) {
           notice = "Could not generate a unique PIN — try again.";
         } else {
+          const createdAt = new Date().toISOString();
           await env.DB.prepare(`INSERT INTO accounts
             (user_id, pin_hash, session_hash, program, display_name, created_at, disabled)
             VALUES (?, ?, ?, ?, ?, ?, 0)`)
             .bind(id, issued.hash, await sessionCookieValue(env.SESSION_SECRET, id),
-              program, name, new Date().toISOString()).run();
+              program, name, createdAt).run();
+          await env.DB.prepare(
+            "INSERT INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
+            .bind(id, program, createdAt).run();
           notice = `Account created for ${esc(name)} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
         }
+      }
+    } else if (action === "grant" || action === "revoke") {
+      const id = String(form.get("user_id") ?? "");
+      const program = String(form.get("program") ?? "");
+      const row = await env.DB.prepare("SELECT user_id, display_name FROM accounts WHERE user_id = ?").bind(id).first();
+      const entry = memberProgram(program);
+      if (!row) {
+        notice = "That account no longer exists.";
+      } else if (!entry) {
+        notice = "That program isn't on the list.";
+      } else if (action === "grant") {
+        await env.DB.prepare(
+          "INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
+          .bind(id, program, new Date().toISOString()).run();
+        notice = `${esc(row.display_name)} now has ${esc(entry.name)}. It opens the next time they sign in — or right away, from their “My programs” link.`;
+      } else {
+        // Revoking ends access on the member's next request (the
+        // entitlement set is read fresh every time). The program's
+        // journal row is left untouched: grant it again and their
+        // history is right where they left it. Revoking the LAST
+        // program is allowed — the account then signs in to a plain
+        // "no programs yet" page until a program is granted again.
+        await env.DB.prepare("DELETE FROM entitlements WHERE user_id = ? AND program = ?")
+          .bind(id, program).run();
+        notice = `${esc(row.display_name)} no longer has ${esc(entry.name)}. Their journal in it is kept, and comes back if you grant it again.`;
       }
     } else if (action === "newpin" || action === "disable" || action === "enable") {
       const id = String(form.get("user_id") ?? "");
@@ -551,9 +748,21 @@ async function membersStation(request, env) {
   }
   const list = await env.DB.prepare(
     "SELECT user_id, display_name, program, created_at, disabled FROM accounts ORDER BY created_at").all();
+  const grants = await env.DB.prepare(
+    "SELECT user_id, program FROM entitlements ORDER BY granted_at, program").all();
+  const entitlements = new Map();
+  for (const row of grants.results) {
+    const held = entitlements.get(row.user_id) ?? [];
+    held.push(row.program);
+    entitlements.set(row.user_id, held);
+  }
+  for (const [userId, held] of entitlements) {
+    entitlements.set(userId, [...MEMBER_PROGRAMS.map(program => program.id).filter(id => held.includes(id)),
+      ...held.filter(id => !memberProgram(id))]);
+  }
   const survey = await env.DB.prepare(
     "SELECT user_id, created_at, answers, opinion FROM feedback ORDER BY id DESC LIMIT 20").all();
-  return new Response(membersPage(list.results, survey.results, notice),
+  return new Response(membersPage(list.results, entitlements, survey.results, notice),
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
@@ -678,10 +887,29 @@ export default {
     }
     if (url.pathname === "/signin") return signin(request, env, url);
     const account = await accountForRequest(request, env);
+    if (url.pathname === "/programs") {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      try {
+        return await programsRoute(request, env, account, url);
+      } catch {
+        return json({error:"Programs temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/api/journal") {
       if (!account) return json({error:"Sign-in required"}, 401);
       try {
-        return await journal(request, env, account.id, url);
+        // A member's journal is per program: the request's resolved
+        // program picks the row (the home program's row is the bare
+        // account id; each further program has its own). No resolved
+        // program — none granted, or a choice still to make — means
+        // no journal access at all.
+        let userId = account.id;
+        if (account.member) {
+          const resolved = await resolveMemberProgram(request, env, account);
+          if (resolved.kind !== "one") return json({error:"Program not available"}, 403);
+          userId = journalIdFor(account, resolved.program);
+        }
+        return await journal(request, env, userId, url);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }
@@ -707,7 +935,35 @@ export default {
     if (url.pathname === "/" && !account) {
       return Response.redirect(new URL("/signin", url));
     }
-    const content = url.pathname === "/" ? shellFor(account) : assets[url.pathname];
+    let content = assets[url.pathname];
+    if (url.pathname === "/" && !account.member) {
+      content = shellFor(account);
+    } else if (url.pathname === "/") {
+      // The member's landing: no grants → the no-programs page; several
+      // grants and no valid selection → the picker; otherwise the
+      // resolved program's shell, filled with that program's journal
+      // id (so the device cache stays per program) and — only when the
+      // member holds more than one program — the My programs link.
+      let resolved;
+      try {
+        resolved = await resolveMemberProgram(request, env, account);
+      } catch {
+        return json({error:"Programs temporarily unavailable"}, 503);
+      }
+      if (resolved.kind === "none") {
+        return new Response(noProgramsPage(account),
+          {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+      }
+      if (resolved.kind === "picker") {
+        return new Response(pickerPage(account, resolved.entitlements),
+          {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+      }
+      content = shellFor({id:account.id, program:resolved.program}, {
+        journalId:journalIdFor(account, resolved.program),
+        programsLink:resolved.entitlements.length > 1
+          ? '<a class="members-link" href="/programs">My programs</a>' : ""
+      });
+    }
     const type = url.pathname === "/" ? "/" : url.pathname.slice(url.pathname.lastIndexOf("."));
     return new Response(content, {headers:{...responseHeaders, "Content-Type":mediaTypes[type]}});
   }
