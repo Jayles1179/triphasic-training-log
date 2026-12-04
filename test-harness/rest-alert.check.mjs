@@ -23,6 +23,12 @@
 //  (d) the v26 wake lock is wired: a screen wake-lock request, a
 //      re-acquire when the app returns to the foreground, and a
 //      gesture retry — all best-effort inside try/catch.
+//  (e) the v35 timer-bar fixes (owner reports, 2026-12-04): the red
+//      rest-complete banner dismisses on tap and clears when the next
+//      set is logged; the bar is slim — the rest chips ride inline in
+//      the bar instead of on their own full-width row; and "Send to
+//      Apple Health on finish" renders checked by default, with only
+//      a deliberate untick remembered (per session).
 //
 // Run: node rest-alert.check.mjs   (exit code 0 = all checks passed)
 import { readFileSync, readdirSync } from "node:fs";
@@ -84,5 +90,20 @@ check("the wake lock re-acquires when the app returns to the foreground",
 check("the wake lock retries on a tap and fails silently",
   appJs.includes('document.addEventListener("pointerdown"') &&
   /async function holdScreenAwake\(\) \{\s*try \{/.test(appJs));
+
+// (e) the v35 timer-bar fixes
+check("tapping the finished rest banner dismisses it",
+  appJs.includes('event.target.closest(".workout-clock") && !event.target.closest("button")') &&
+  appJs.includes("activeRest?.finished && activeRest.session===keyFor(state.week,state.day)) {\n    stopRest();"));
+check("logging the next set clears a finished rest even when it starts none",
+  appJs.includes("if (activeRest?.finished && activeRest.key!==restKey) stopRest();"));
+check("the bar is slim: compact padding and the chips ride inline, not on their own row",
+  clockRule.includes("padding:6px 10px") &&
+  styleCss.includes(".rest-chips{display:flex;gap:6px") &&
+  !styleCss.includes(".rest-chips{flex-basis:100%"));
+check("the Apple Health finish box renders checked unless the session opted out",
+  appJs.includes("const healthExportOptOuts = new Set();") &&
+  appJs.includes('healthExportOptOuts.has(keyFor(state.week,state.day)) ? "" : "checked"') &&
+  appJs.includes("if (input.checked) healthExportOptOuts.delete(key);"));
 
 console.log(`\n${passed} rest-alert checks passed`);

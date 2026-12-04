@@ -363,7 +363,7 @@ async function loadApp(origin, cookie) {
       mDom.window.localStorage.getItem("triphasic-training-journal-v2:jason") === null);
     const mServer = await getJournal(origin, megan.cookie);
     check("(e) the real front end stamped Megan's fresh journal megan/v4",
-      mServer.program === "megan" && mServer.programVersion === "v7" &&
+      mServer.program === "megan" && mServer.programVersion === "v8" &&
       (!mServer.sessions || JSON.stringify(mServer.sessions) === "{}"),
       JSON.stringify({ program: mServer.program, programVersion: mServer.programVersion }));
     mDom.window.close();
@@ -378,7 +378,7 @@ async function loadApp(origin, cookie) {
       (jDom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     const jServer = await getJournal(origin, jason.cookie);
     check("(e) the real front end stamped Jason's fresh journal triphasic/v32",
-      jServer.program === "triphasic" && jServer.programVersion === "v34");
+      jServer.program === "triphasic" && jServer.programVersion === "v35");
     jDom.window.close();
   } finally {
     server.close();
@@ -455,7 +455,7 @@ async function loadRpeApp(origin, cookie) {
     check("(f) the pick syncs to the server journal", serverDoc.sessions?.["0-0"]?.band === "high");
     const stamp = serverDoc.sessions?.["0-0"] ?? {};
     check("(f) the server journal carries the v9 session stamps (rpe/v9)",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v9" &&
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v10" &&
       stamp.checkin?.workdayRpe === 1 && stamp.checkin?.energy === 10 && stamp.checkin?.soreness === 1 &&
       stamp.computedScore === 30 && stamp.computedBand === "high" &&
       stamp.band === "high" && stamp.anchor === "squat" &&
@@ -648,8 +648,8 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
     const jDoc = jDom.window.document;
     check("(h) Jason: the finish row pairs the duration field with the Avg RPE box",
       !!jDoc.querySelector(".finish-row #duration") && !!jDoc.querySelector("[data-avg-rpe-toggle]"));
-    check("(h) Jason: his per-session Apple Health checkbox still renders (flow unchanged)",
-      !!jDoc.querySelector("#send-apple-health"));
+    check("(h) Jason: his per-session Apple Health checkbox still renders, ticked by default (v35 standing rule)",
+      !!jDoc.querySelector("#send-apple-health") && jDoc.querySelector("#send-apple-health").checked);
     check("(h) Jason: the box shows an em dash before any RPE is logged",
       avgBoxText(jDom).includes("—"), avgBoxText(jDom).trim());
     fillSet(jDom, "squat", 0, 215, 3, 7);
@@ -669,13 +669,19 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
     check("(h) Jason: tapping again folds the breakdown",
       await until(() => !jDoc.querySelector(".avg-rpe-breakdown"), 4000));
     typeIn(jDom, jDoc.querySelector("#duration"), "60");
+    // v35: the box starts ticked now, so this section unticks it first —
+    // the no-navigation assertion below then pins the opt-out: a
+    // deliberately unticked box sends nothing.
+    const jHealthBox = jDoc.querySelector("#send-apple-health");
+    jHealthBox.checked = false;
+    jHealthBox.dispatchEvent(new jDom.window.Event("change", { bubbles: true }));
     clickEl(jDom, jDoc.querySelector("#finish"));
     check("(h) Jason: the finish stamps avgRpe 7.5 on the server record, beside the duration",
       await poll(async () => {
         const record = await serverSession(jason.cookie, "0-0");
         return record.avgRpe === 7.5 && !!record.finished;
       }));
-    check("(h) Jason: finishing fires NO health navigation (no auto-send on his account)",
+    check("(h) Jason: finishing with the box unticked fires NO health navigation (the v35 opt-out holds)",
       jasonNav.length === 0, jasonNav.join("; "));
     jDom.window.location.hash = "progress";
     const progressShown = await until(() => jDoc.querySelector(".workout-log"), 6000);

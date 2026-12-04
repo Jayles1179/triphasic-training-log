@@ -22,7 +22,15 @@ let flowNextKey = null;
 const flowCardKey = card =>
   `${keyFor(state.week,state.day)}:${card.dataset.rowLogKey}:${card.dataset.rowSet}`;
 let workoutTick;
-const healthExportSelections = new Set();
+// "Send to Apple Health on finish" (v35): Jason's standing rule is
+// that the box stays ticked — on every program that offers the
+// hand-off and on every future one — so the shared finish panel
+// renders it checked by default, and this set remembers only the
+// sessions where the trainee deliberately unticked it. Finishing a
+// workout clears that session's entry, so the next workout starts
+// ticked again. Programs with no hand-off (healthExportEnabled false)
+// never render the box at all; that is unchanged.
+const healthExportOptOuts = new Set();
 const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
 const athleteProgram = typeof programMeta !== "undefined" && programMeta.program === "athlete";
 const furnaceProgram = typeof programMeta !== "undefined" && programMeta.program === "furnace";
@@ -1029,7 +1037,7 @@ function renderSession() {
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
     ${!saved.finished && !session.optional && (typeof healthExportEnabled === "undefined" || healthExportEnabled) ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
-      ${healthExportSelections.has(keyFor(state.week,state.day)) ? "checked" : ""}>
+      ${healthExportOptOuts.has(keyFor(state.week,state.day)) ? "" : "checked"}>
       <span><strong>Send to Apple Health on finish</strong><small>Requires the Log Triphasic Workout iPhone Shortcut. Skip if your Watch recorded this session.</small></span></label>` : ""}
     ${rpeProgram && saved.finished && rpeSettings().appleHealth ? `<div class="rpe-health-send">
       <button type="button" class="button" data-rpe-health-send>Send to Apple Health</button>
@@ -1337,6 +1345,11 @@ function readyRest() {
 }
 function startSetRest(card) {
   const {restKey,restSeconds,restLabel} = card.dataset;
+  // A finished rest clears when the next set is logged (v35), even when
+  // that set starts no rest of its own; a new rest below replaces it
+  // either way. Without this the red banner outlived the last rested
+  // set of an exercise until some later set happened to start a rest.
+  if (activeRest?.finished && activeRest.key!==restKey) stopRest();
   if (!restKey || (activeRest?.key===restKey && !activeRest.finished)) return;
   clearInterval(timerTick);
   restedSets.delete(restKey);
@@ -1604,6 +1617,17 @@ view.addEventListener("click",event=>{
   if (upcoming) {
     [state.week,state.day] = upcoming.dataset.nextWorkout.split("-").map(Number);
     persist();
+    return;
+  }
+  // Rest-complete banner (v35): the red banner is a status strip, not a
+  // control, and in its finished state it carries no buttons at all —
+  // so a tap anywhere on it that is not a button dismisses it, the way
+  // Stop rest does mid-rest (owner report, 2026-12-04: the banner sat
+  // stuck after a rest ended and taps on it did nothing). The set card
+  // keeps its rested tint; only the banner clears.
+  if (event.target.closest(".workout-clock") && !event.target.closest("button") &&
+      activeRest?.finished && activeRest.session===keyFor(state.week,state.day)) {
+    stopRest();
     return;
   }
   const button = event.target.closest("button");
@@ -2014,7 +2038,7 @@ view.addEventListener("click",event=>{
       const { average } = sessionRpeSummary(record);
       if (average === null) delete record.avgRpe;
       else record.avgRpe = average;
-      healthExportSelections.delete(keyFor(state.week,state.day));
+      healthExportOptOuts.delete(keyFor(state.week,state.day));
     }
     const saved = persist();
     render();
@@ -2066,8 +2090,8 @@ view.addEventListener("change",event=>{
     render();
   } else if (input.id==="send-apple-health") {
     const key = keyFor(state.week,state.day);
-    if (input.checked) healthExportSelections.add(key);
-    else healthExportSelections.delete(key);
+    if (input.checked) healthExportOptOuts.delete(key);
+    else healthExportOptOuts.add(key);
   } else if (input.id==="rpe-sleep-hours") {
     // v5 check-in: sleep is optional and lives in the check-in draft
     // until the Deploy tap stamps it ("" = not entered). No re-render —

@@ -29,7 +29,7 @@
 @media(max-width:760px){.conditioning-layout>section{grid-row:1}}
 @media(max-width:390px){.conditioning-filters{grid-template-columns:1fr}}
 
-.workout-layout{width:min(850px,100%);margin-inline:auto;display:grid;gap:12px;padding-bottom:96px}
+.workout-layout{width:min(850px,100%);margin-inline:auto;display:grid;gap:12px;padding-bottom:120px}
 .week-plan{padding:16px 18px}
 .phase-timeline{display:grid;grid-template-columns:1fr 1fr 1.45fr .75fr;gap:8px;margin-bottom:14px}
 .phase-group{--phase-color:#ffaf8f;--phase-bg:#372822;min-width:0;padding:8px;border-radius:6px;border-top:3px solid var(--phase-color);background:var(--phase-bg)}
@@ -79,14 +79,20 @@
 .swap-option button:disabled{cursor:default;color:var(--muted)}
 @media(max-width:620px){.swap-selectors{grid-template-columns:1fr}.tabs a{font-size:.88rem}}
 
-.workout-clock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(850px,calc(100% - 20px));z-index:40;display:flex;align-items:center;gap:12px 24px;background:#252e3c;color:#f5f7fa;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:10px 14px;margin:0}
+.workout-clock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(850px,calc(100% - 20px));z-index:40;display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;background:#252e3c;color:#f5f7fa;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:6px 10px;margin:0}
 .workout-clock div{display:grid;gap:1px}
 .workout-clock span{color:#c0c9d6;font-size:.77rem}
-.workout-clock output{font-size:1.22rem;line-height:1.12;font-weight:780;font-variant-numeric:tabular-nums}
-.clock-reset{margin-left:auto;min-height:40px;font-size:.8rem;padding-inline:9px}
+.workout-clock output{font-size:1.06rem;line-height:1.12;font-weight:780;font-variant-numeric:tabular-nums}
+.clock-reset{margin-left:auto;min-height:34px;font-size:.8rem;padding-inline:9px}
+/* Slim timer bar (v35): the rest label truncates instead of wrapping
+   the bar tall, and the finished (red) banner shows a tap affordance —
+   tapping it dismisses it. */
+.banner-rest{min-width:0}
+.banner-rest span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36vw}
+.workout-clock.rest-expired{cursor:pointer}
 .set-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;font-size:.84rem}
 #workout-warmup,.set-card{scroll-margin-top:74px}
-@media(max-width:430px){.workout-clock{gap:12px}.workout-clock output{font-size:1.05rem}}
+@media(max-width:430px){.workout-clock{gap:6px 8px}.workout-clock output{font-size:1.05rem}.rest-chip{min-width:36px;padding:4px 8px}}
 .summary h2:not(:first-child){margin-top:20px}
 .members-link{color:#ff956c;font-weight:750;text-decoration:none;white-space:nowrap}
 .survey-fold{border-top:1px solid var(--line);margin-top:18px}
@@ -174,9 +180,9 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 :root{--set-resting:#ff8790;--set-resting-bg:#42242d;--set-next:#a3dfb8;--set-next-bg:#22382c}
 .set-card.resting{border-color:var(--set-resting);background:var(--set-resting-bg)}
 .set-card.up-next{border-color:var(--set-next);background:var(--set-next-bg);box-shadow:0 0 0 1px var(--set-next)}
-.rest-chips{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap}
+.rest-chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;margin-left:auto}
 .rest-chips[hidden]{display:none}
-.rest-chip{min-height:44px;min-width:52px;padding:7px 14px;border-radius:22px;border:1px solid #718097;background:transparent;color:inherit;font:inherit;font-weight:750;cursor:pointer}
+.rest-chip{min-height:36px;min-width:42px;padding:4px 11px;border-radius:22px;border:1px solid #718097;background:transparent;color:inherit;font:inherit;font-size:.88rem;font-weight:750;cursor:pointer}
 .rest-chip.ready{border-color:var(--orange);color:var(--accent)}
 .info-tip-button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-height:22px;border-radius:50%;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:.78rem;font-weight:800;font-style:italic;padding:0;margin-left:2px;vertical-align:2px;cursor:pointer}
 .info-tip-panel{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:7px;padding:10px 12px;margin:10px 0;background:var(--panel)}

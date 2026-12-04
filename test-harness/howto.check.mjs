@@ -375,8 +375,8 @@ const deployCheckin = doc => {
       serverDoc = await (await fetch(origin + "/api/journal", { headers: { Cookie: rpe.cookie } })).json();
     }
     const sessionKeys = Object.keys(serverDoc.sessions?.["0-0"] ?? {}).sort();
-    check("(f) the journal stamps rpe/v9 and the session record gains no how-to field",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v9" &&
+    check("(f) the journal stamps rpe/v10 and the session record gains no how-to field",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v10" &&
       !JSON.stringify(serverDoc).includes("howto") &&
       sessionKeys.includes("checkin") && sessionKeys.includes("computedBand"),
       `program=${serverDoc.program} version=${serverDoc.programVersion} keys=${sessionKeys.join(",")}`);
