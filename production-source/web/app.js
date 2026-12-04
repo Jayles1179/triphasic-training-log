@@ -353,15 +353,20 @@ const openSwapFolds = new Set();
 // session and exercise name. Pure view state like openSwapFolds. The
 // panel (and its two photos) exists in the DOM only while expanded, so
 // the photos are fetched on first open and never before; the mapping
-// itself lives in exercise-media.js and covers only exercises whose
-// library entry is genuinely the prescribed movement — an unmapped
-// exercise renders exactly as before, with no toggle.
+// itself lives in exercise-media.js and covers only exercises that pass
+// Jason's loosened standard (description right for the movement as
+// programmed; photos extremely close to the prescribed execution) — an
+// unmapped exercise renders exactly as before, with no toggle. Entries
+// carry either the library's verified "steps" or an authored "desc"
+// (used where the library steps are wrong/absent but its photos pass);
+// the credit line says which.
 const openHowTos = new Set();
 function howToHTML(exercise, compact = false) {
   const media = typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
   if (!media) return "";
   const key = `${keyFor(state.week,state.day)}:${exercise.name}`;
   const open = openHowTos.has(key);
+  const steps = media.desc || media.steps;
   return `<div class="howto${compact ? " compact" : ""}">
     <button type="button" class="howto-toggle" data-howto="${escapeHTML(exercise.name)}" aria-expanded="${open}">
       <span>Show me how</span>
@@ -372,8 +377,8 @@ function howToHTML(exercise, compact = false) {
         <figure><img src="${media.images[0]}" alt="${escapeHTML(exercise.name)} — starting position" loading="lazy"><figcaption>Start</figcaption></figure>
         <figure><img src="${media.images[1]}" alt="${escapeHTML(exercise.name)} — second position" loading="lazy"><figcaption>Finish</figcaption></figure>
       </div>
-      <ol class="howto-steps">${media.steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
-      <p class="howto-credit">Photos &amp; steps: Free Exercise DB (public domain)</p>
+      <ol class="howto-steps">${steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
+      <p class="howto-credit">${media.desc ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
     </div>` : ""}
   </div>`;
 }

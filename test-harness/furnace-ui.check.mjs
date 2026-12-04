@@ -106,8 +106,8 @@ try {
     [...doc.querySelectorAll(".circuit-move")].every(move =>
       move.querySelector(".circuit-brief")?.textContent.trim().length > 20),
     [...doc.querySelectorAll(".circuit-move")].map(m => m.querySelector(".circuit-move-name")?.textContent).join(", "));
-  check("photo toggles render only on verified-map movements (Ember: dead bug only)",
-    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(",") === "Dead bug",
+  check("photo toggles render only on verified-map movements (Ember: push-up + dead bug under the loosened standard; the dumbbell thruster stays unmapped)",
+    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(",") === "Push-up,Dead bug",
     [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(", "));
   check("the banner 'i' opens the tier explainer in the furnace view (v2 fix)",
     (() => {

@@ -56,7 +56,7 @@ function rotation(...entries) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps furnace/v2", api.programMeta.program === "furnace" && api.programMeta.version === "v2");
+check("program stamps furnace/v3", api.programMeta.program === "furnace" && api.programMeta.version === "v3");
 check("17 rolling weeks x 4 circuit days", api.weeks.length === 17 && api.days.length === 4);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));

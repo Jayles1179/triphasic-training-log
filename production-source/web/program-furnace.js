@@ -29,7 +29,7 @@
 // furnace member's profile never touches another member's. There is
 // no Apple Health hand-off in furnace v1: the payload functions
 // return null.
-const programMeta = { program: "furnace", version: "v2" };
+const programMeta = { program: "furnace", version: "v3" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 

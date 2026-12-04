@@ -1,13 +1,29 @@
-// "How to do it" photo checks — the shared exercise-media.js photo book
-// and its toggles on exercise rows in all four programs.
+// "Show me how" photo checks — the shared exercise-media.js photo book
+// and its toggles on exercise rows in all programs.
+//
+// THE STANDARD (Jason, 2026-12-03 night — the LOOSENED rule; it supersedes
+// the strict same-movement rule of the first audit, and future map edits
+// are judged by THIS rule): a mapping passes only where BOTH hold —
+//  1. The DESCRIPTION the member reads is right for the movement as
+//     programmed. Non-negotiable. An entry carries either "steps" (the
+//     library's own text, verified correct for the programmed movement)
+//     or "desc" (an authored description, used where the library steps
+//     are wrong or absent for the movement but its photos pass test 2).
+//  2. The PHOTOS are extremely close to what the athlete is supposed to
+//     execute. Exact identity is NOT required — a near variant (band
+//     instead of cable at the same anchor, a hold the description names)
+//     passes. Photos of a genuinely different lift — a shown position
+//     that contradicts the programmed start, catch or stance — fail,
+//     and the exercise stays unmapped.
 //
 // Part A (vm): mapping integrity —
 //  (a) every entry carries exactly two well-formed Free Exercise DB image
 //      URLs (…/0.jpg then …/1.jpg on the dataset CDN) and a non-empty
-//      steps list of non-empty strings;
-//  (b) every mapped key is an exercise name the four programs actually
+//      description (steps XOR desc, non-empty strings, desc >= 2);
+//  (b) every mapped key is an exercise name the programs actually
 //      author (sessions + Alternatives catalogs, enumerated in the vm the
-//      way the other suites load the modules);
+//      way the other suites load the modules — all six programs,
+//      Conjugate included);
 //  (c) coverage is reported, and the canonical bench press mapping is the
 //      medium-grip barbell entry the approved mock-up verified.
 //
@@ -26,7 +42,7 @@
 //      toggle;
 //  (f) RPE: after the check-in deploy, the HIGH squat day's Back squat
 //      row shows the toggle and opens to photos; the synced journal
-//      stamps rpe/v6 and the session record carries no how-to field;
+//      stamps rpe/v9 and the session record carries no how-to field;
 //  (g) Athlete: a member created with the athlete program signs in,
 //      deploys, and sees the toggle on the squat day's anchor row.
 //
@@ -69,10 +85,13 @@ const media = mediaContext.__media;
       if (!urlPattern.test(entry.images[1]) || !entry.images[1].endsWith("/1.jpg")) bad.push(name + ":img1");
       if (entry.images[0].slice(0, -5) !== entry.images[1].slice(0, -5)) bad.push(name + ":pair");
     }
-    if (!Array.isArray(entry.steps) || !entry.steps.length ||
-        entry.steps.some(s => typeof s !== "string" || !s.trim())) bad.push(name + ":steps");
+    const hasSteps = Array.isArray(entry.steps) && entry.steps.length > 0 &&
+      entry.steps.every(s => typeof s === "string" && s.trim());
+    const hasDesc = Array.isArray(entry.desc) && entry.desc.length >= 2 &&
+      entry.desc.every(s => typeof s === "string" && s.trim());
+    if (hasSteps === hasDesc) bad.push(name + ":steps-xor-desc");
   }
-  check("(a) every mapped entry: two paired CDN photo URLs + non-empty steps",
+  check("(a) every mapped entry: two paired CDN photo URLs + a verified description (library steps XOR authored desc)",
     bad.length === 0, bad.slice(0, 5).join(", "));
 
   // Enumerate the authored names the way the suites load the modules.
@@ -106,7 +125,7 @@ const media = mediaContext.__media;
   };
   collect(loadInto(["program.js", "engine.js", "conditioning.js", "swaps.js"]), 17, "std");
   collect(loadInto(["program-megan.js", "engine.js", "conditioning.js", "swaps.js"]), 8, "std");
-  for (const file of ["program-rpe.js", "program-athlete.js", "program-furnace.js"]) {
+  for (const file of ["program-rpe.js", "program-athlete.js", "program-furnace.js", "program-conjugate.js"]) {
     const api = loadInto([file, "engine.js", "conditioning.js", "swaps.js"]);
     // Furnace deploys one rotating circuit per slot, so session
     // enumeration alone cannot reach every catalog movement; the
@@ -120,6 +139,30 @@ const media = mediaContext.__media;
         collect(api, 16, "template");
       }
   }
+  // Conjugate (TEMPERED) sessions need the full settings patch (maxes,
+  // maxKinds, weakPoints) before getSession deploys; several mapped names
+  // (Speed bench press, Speed box squat, Board press, ...) are authored
+  // ONLY by its sessions, so enumerate them the way the inventory does.
+  {
+    const api = loadInto(["program-conjugate.js", "engine.js", "conditioning.js", "swaps.js"]);
+    const gearBase = { cables: true, dipBars: false, stabilityBall: false, kettlebells: true,
+      treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false };
+    for (const experience of ["novice", "intermediate", "experienced"])
+      for (const gear of [gearBase, { ...gearBase, bands: true }]) {
+        try { api.rpeSaveSettings({ experience, gear,
+          maxes: { squat: 315, bench: 225, deadlift: 405 },
+          maxKinds: { squat: "single", bench: "single", deadlift: "single" },
+          weakPoints: { squat: "floor", bench: "chest", deadlift: "lockout" } }); } catch {}
+        for (let w = 0; w < 8; w++) for (let d = 0; d < 4; d++)
+          for (const band of ["high", "mid", "low"]) {
+            let s; try { s = api.getSession(w, d, { sets: {}, band }); } catch { continue; }
+            for (const e of s.exercises ?? []) {
+              authored.add(e.name);
+              try { for (const o of api.swapChoices(e)) authored.add(o.name); } catch {}
+            }
+          }
+      }
+  }
   const unknownKeys = Object.keys(media).filter(name => !authored.has(name));
   check("(b) every mapped name is an exercise the programs author",
     unknownKeys.length === 0, unknownKeys.join(", "));
@@ -127,20 +170,34 @@ const media = mediaContext.__media;
   check("(c) the bench press mapping is the verified medium-grip entry",
     media["Barbell bench press"]?.images[0].includes("Barbell_Bench_Press_-_Medium_Grip/0.jpg"));
 
-  // (h) The verified set, pinned by name (2026-12-03 full-map re-audit
-  // under Jason's standing verification rule: implement, start position,
-  // body position and steps must all match the programmed movement; a
-  // merely-close match is a fail). Any future map edit must update this
-  // pin deliberately, with the audit re-run — never silently.
-  const VERIFIED_SET = ["Back squat","Back squat primer","Band pull-apart","Barbell bench press","Barbell block pull","Barbell deadlift","Barbell front squat","Barbell glute bridge","Barbell overhead press","Barbell Romanian deadlift","Barbell speed deadlift","Benchmark — broad jump","Benchmark — power clean heavy single","Benchmark — squat top set","Benchmark · Goblet squat reps","Benchmark · Hip thrust top set","Bodyweight squat","Bodyweight squat jump","Box jump","Broad jump","Cable chest press","Cable face pull","Cable glute kickback","Cable lat pulldown","Cable lift","Cable pull-through","Cable reverse fly","Cable wood chop","Chest-supported DB row","Chest-supported dumbbell row","Chin-up","DB bench press","DB overhead press","DB reverse lunge","Dead bug","Deadlift","Decline push-up","Dumbbell bench press","Dumbbell floor press","Dumbbell overhead press","Dumbbell pullover","Dumbbell reverse lunge","Dumbbell row","Dumbbell squat to a bench","Explosive cable press","Farmer carry","Farmer's carry","Flat dumbbell bench press","Goblet squat","Hang power clean","Hex-bar deadlift","Hip thrust","Incline push-up","Inverted barbell row","Inverted row","Low box jump","Low dumbbell step-up","Low step-up","Med-ball chest throw","Medicine-ball overhead throw","Medicine-ball scoop toss","Mountain climbers","One-arm dumbbell row","Pallof press","Plank","Plyo push-up","Power clean","Push jerk","Seated cable row","Seated dumbbell calf raise","Seated dumbbell overhead press","Single-arm cable pulldown","Single-arm dumbbell row","Single-leg glute bridge","Snatch balance drill","Stability-ball hamstring curl","Standing broad jump","Standing medicine-ball scoop toss","Standing single-arm dumbbell press","Supported ankle circles","Tuck jump"];
-  check("(h) the mapped set is exactly the 2026-12-03 verified set (81 names)",
+  // (h) The verified set, pinned by name (2026-12-03 re-audit under
+  // Jason's LOOSENED standard, stated in this suite's header: the
+  // description must be right for the movement as programmed, and the
+  // photos extremely close to the prescribed execution — exact identity
+  // no longer required; library steps wrong but photos close => an
+  // authored "desc" replaces the steps). Any future map edit must
+  // update this pin deliberately, with the audit re-run under that
+  // standard — never silently.
+  const VERIFIED_SET = ["Back squat","Back squat primer","Band crunch","Band face pull","Band Pallof press","Band pull-apart","Band pull-through","Band push-up","Band pushdown","Band-resisted push-up","Barbell bench press","Barbell block pull","Barbell deadlift","Barbell floor press","Barbell front squat","Barbell glute bridge","Barbell incline press","Barbell overhead press","Barbell Romanian deadlift","Barbell row","Barbell speed deadlift","Below-knee hang power clean","Benchmark — broad jump","Benchmark — power clean heavy single","Benchmark — squat top set","Benchmark — vertical jump","Benchmark · Goblet squat reps","Benchmark · Hip thrust top set","Benchmark · Side plank hold","Board press","Bodyweight box squat","Bodyweight reverse lunge","Bodyweight squat","Bodyweight squat jump","Box jump","Box squat","Broad jump","Cable chest press","Cable face pull","Cable glute kickback","Cable lat pulldown","Cable lateral raise","Cable lift","Cable pull-through","Cable pushdown","Cable reverse fly","Cable wood chop","Chest-supported DB row","Chest-supported dumbbell reverse fly","Chest-supported dumbbell row","Chin-up","Close-grip bench press","Close-grip incline press","Close-grip push-up","Countermovement jump","DB bench press","DB overhead press","DB reverse lunge","DB Romanian deadlift","Dead bug","Deadlift","Decline push-up","Deficit deadlift","Dumbbell bench press","Dumbbell box squat","Dumbbell floor extension","Dumbbell floor press","Dumbbell overhead press","Dumbbell pullover","Dumbbell push press","Dumbbell reverse lunge","Dumbbell Romanian deadlift","Dumbbell row","Dumbbell squat to a bench","Explosive cable press","Farmer carry","Farmer's carry","Flat dumbbell bench press","Glute bridge","Goblet squat","Good morning","Hang power clean","Hang power snatch","Hex-bar deadlift","High-bar back squat","Hip thrust","Incline DB bench press","Incline push-up","Inverted barbell row","Inverted row","Jumping lunges","Kettlebell thruster","Landmine press","Low box jump","Low dumbbell step-up","Low step-up","Lying knee tuck","Med-ball chest throw","Medicine-ball overhead throw","Medicine-ball scoop toss","Medicine-ball wall throw","Mountain climbers","Nordic curl negatives","One-arm dumbbell row","Pallof press","Paused bench press","Pin press","Plank","Plyo push-up","Power clean","Practice countermovement jump","Pull-up","Push jerk","Push press","Push-up","Quick heel raises","Rack pull","Rear-delt raise","Ring row","Russian twist","Seated cable row","Seated dumbbell calf raise","Seated dumbbell overhead press","Side plank","Single-arm cable pulldown","Single-arm cable row","Single-arm dumbbell row","Single-leg glute bridge","Sit-to-stand","Skater hops","Slider hamstring curl","Snatch balance drill","Speed bench press","Speed box squat","Stability-ball back extension","Stability-ball hamstring curl","Standing broad jump","Standing cable crunch","Standing calf raise","Standing medicine-ball scoop toss","Standing single-arm dumbbell press","Standing vertical jump","Step-up","Sumo deadlift","Supported ankle circles","Supported step-up","Tuck jump","Walk-out burpee","Wide-stance good morning"];
+  check("(h) the mapped set is exactly the 2026-12-03 loosened-standard verified set (149 names)",
     JSON.stringify(Object.keys(media).sort((a, b) => a.localeCompare(b))) === JSON.stringify(VERIFIED_SET),
     `mapped=${Object.keys(media).length}`);
-  check("(h) the re-audit's failures stay unmapped (wrong start / catch / position / implement)",
-    ["Dumbbell hang clean", "Hang power snatch", "Below-knee hang power clean",
-     "Dumbbell split squat", "Split squat", "Band Pallof press",
-     "Chest-supported dumbbell reverse fly", "Dumbbell box squat"]
+  check("(h) genuinely different lifts stay unmapped (a shown position contradicts the programmed start, catch, stance or load)",
+    ["Dumbbell hang clean", "Split squat", "Dumbbell split squat", "Bodyweight split squat",
+     "Safety squat bar squat", "Squat to pins", "Suitcase carry", "Dumbbell suitcase carry",
+     "Dumbbell thruster", "Kettlebell swing", "Double dumbbell front squat", "Dumbbell swing",
+     "Burpee", "Bird dog", "Prone band hamstring curl", "Cable hip abduction"]
       .every(name => !(name in media)));
+  check("(h) authored descriptions ride exactly where the library steps fail the movement (empty, wrong variant, wrong implement)",
+    !!media["Push press"]?.desc && !!media["Side plank"]?.desc &&
+    !!media["Band Pallof press"]?.desc && !!media["Speed bench press"]?.desc &&
+    !!media["Hang power snatch"]?.desc && !!media["Below-knee hang power clean"]?.desc &&
+    !media["Push-up"]?.desc && !media["Chest-supported dumbbell reverse fly"]?.desc);
+  check("(h) the scope-(a) restorations carry the audited photo entries",
+    media["Band Pallof press"]?.images[0].includes("Pallof_Press/0.jpg") &&
+    media["Chest-supported dumbbell reverse fly"]?.images[0].includes("Reverse_Flyes/0.jpg") &&
+    media["Dumbbell box squat"]?.images[0].includes("Dumbbell_Squat_To_A_Bench/0.jpg") &&
+    media["Speed bench press"]?.images[0].includes("Barbell_Bench_Press_-_Medium_Grip/0.jpg"));
   check("(h) the presses remapped to the standing entries the programs prescribe",
     media["Barbell overhead press"]?.images[0].includes("Standing_Military_Press/0.jpg") &&
     media["DB overhead press"]?.images[0].includes("Standing_Dumbbell_Press/0.jpg") &&
@@ -266,12 +323,15 @@ const deployCheckin = doc => {
     doc.querySelector("[data-howto='Back squat']").click();
     check("(d) closing removes the photos again",
       await until(() => !doc.querySelector(".howto-panel")));
-    const unmappedSection = [...doc.querySelectorAll(".exercise")].find(s => {
-      const name = s.querySelector("h3")?.textContent.trim();
-      return name && !(name in media) && !s.querySelector("[data-howto]");
-    });
+    // Day 1 is fully mapped at 149 names; Day 2 carries an unmapped
+    // exercise (Side plank with rotation, a pair's B side — its name is
+    // in the section body, not the head) — switch to it for the proof.
+    doc.querySelector("[data-day='1']").click();
+    const rotatedShown = await until(() => doc.body.textContent.includes("Side plank with rotation"));
     check("(d) an unmapped row renders with no toggle",
-      !!unmappedSection, unmappedSection?.querySelector("h3")?.textContent.trim() ?? "none found");
+      rotatedShown && !doc.querySelector("[data-howto='Side plank with rotation']"));
+    doc.querySelector("[data-day='0']").click();
+    await until(() => findSection("Back squat"));
     // Alternatives fold on the squat row: mapped + unmapped options.
     findSection("Back squat").querySelector("[data-swap-fold]").click();
     const foldReady = await until(() => findSection("Back squat")?.querySelector(".inline-swap-options"));
@@ -315,8 +375,8 @@ const deployCheckin = doc => {
       serverDoc = await (await fetch(origin + "/api/journal", { headers: { Cookie: rpe.cookie } })).json();
     }
     const sessionKeys = Object.keys(serverDoc.sessions?.["0-0"] ?? {}).sort();
-    check("(f) the journal stamps rpe/v8 and the session record gains no how-to field",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v8" &&
+    check("(f) the journal stamps rpe/v9 and the session record gains no how-to field",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v9" &&
       !JSON.stringify(serverDoc).includes("howto") &&
       sessionKeys.includes("checkin") && sessionKeys.includes("computedBand"),
       `program=${serverDoc.program} version=${serverDoc.programVersion} keys=${sessionKeys.join(",")}`);

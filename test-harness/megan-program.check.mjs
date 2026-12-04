@@ -122,7 +122,7 @@ globalThis.__out = (() => {
   }
   check(JSON.stringify(styles) === JSON.stringify(["tempo","tempo","tempo","strength","strength","strength","strength","unloading"]),
     "(g) phase styles wrong: " + styles.join(","));
-  check(programMeta.program === "megan" && programMeta.version === "v6", "(g) programMeta wrong");
+  check(programMeta.program === "megan" && programMeta.version === "v7", "(g) programMeta wrong");
   check(unloadWeek === 7 && isPowerWeek(3) === false && legacyUnload(0, {sets: {}}) === false,
     "(g) stubs wrong: unloadWeek/isPowerWeek/legacyUnload");
 
