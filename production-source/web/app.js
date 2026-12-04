@@ -16,6 +16,10 @@ const furnaceProgram = typeof programMeta !== "undefined" && programMeta.program
 // furnace v1 have none). Furnace sessions render through their own
 // circuit panel (timer + score) instead of the set-logging body.
 const templateProgram = rpeProgram || athleteProgram || furnaceProgram;
+// Control-room preview shells (journal.js sets previewMode there): the
+// app renders the real template, but nothing leaves the page — no survey
+// send, no Apple Health hand-off, and the journal layer stays in memory.
+const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
 // the setup panel (view state only — opened automatically the first time
@@ -724,6 +728,11 @@ function surveyHTML() {
 }
 async function sendSurvey() {
   const status = view.querySelector("#survey-status");
+  if (previewActive()) {
+    surveyStatus = "The survey is off in the control-room preview.";
+    if (status) status.textContent = surveyStatus;
+    return;
+  }
   if (!Object.keys(surveyAnswers).length && !surveyOpinion.trim()) {
     surveyStatus = "Tap at least one answer, or write a line, first.";
     if (status) status.textContent = surveyStatus;
@@ -1609,6 +1618,10 @@ view.addEventListener("click",event=>{
   } else if (button.dataset.rpeHealthSend!==undefined) {
     // RPE template: hand the finished workout to the trainee's
     // "Log RPE Workout" Shortcut, which does the Apple Health write.
+    if (previewActive()) {
+      notify("Apple Health hand-off is off in the control-room preview.");
+      return;
+    }
     const session = getSession(state.week,state.day,currentRecord());
     const url = typeof rpeHealthURL === "function" ? rpeHealthURL(session,currentRecord()) : null;
     if (url) window.location.href = url;
@@ -1740,7 +1753,7 @@ view.addEventListener("click",event=>{
     scheduleJournalSync(0);
     if (saved) notify(record.finished ? "Workout saved to your weekly and monthly logs." : "Workout reopened.");
     document.querySelector("#finish").focus({preventScroll:true});
-    if (sendToHealth && saved) {
+    if (sendToHealth && saved && !previewActive()) {
       const shortcut = healthShortcutURL(record);
       if (shortcut) window.location.href = shortcut;
       else notify("Workout saved. Apple Health needs a timed workout or an actual duration.");
@@ -1750,7 +1763,7 @@ view.addEventListener("click",event=>{
     // second tap. The post-finish Send button stays as the fallback for
     // sessions finished earlier. RPE account only: the other programs'
     // per-session checkbox flow above is unchanged.
-    if (rpeProgram && saved && record.finished && rpeSettings().appleHealth) {
+    if (rpeProgram && saved && !previewActive() && record.finished && rpeSettings().appleHealth) {
       const session = getSession(state.week,state.day,record);
       const url = typeof rpeHealthURL === "function" ? rpeHealthURL(session,record) : null;
       if (url) window.location.href = url;
@@ -1876,8 +1889,9 @@ window.addEventListener("hashchange",()=>{
     returnToSwappedExercise = "";
   }
 });
-// The owner alone gets a header link to the account station (/members);
-// the worker 404s that page for every other account anyway.
+// The owner alone gets header links to the account station (/members)
+// and the control room (/control); the worker 404s both pages for every
+// other account anyway.
 try {
   if (typeof journalAccount !== "undefined" && journalAccount === "jason") {
     const membersLink = document.createElement("a");
@@ -1885,6 +1899,11 @@ try {
     membersLink.textContent = "Members";
     membersLink.className = "members-link";
     document.querySelector(".top-inner")?.append(membersLink);
+    const controlLink = document.createElement("a");
+    controlLink.href = "/control";
+    controlLink.textContent = "Control Room";
+    controlLink.className = "members-link";
+    document.querySelector(".top-inner")?.append(controlLink);
   }
 } catch { /* journal.js not loaded (harness) */ }
 render();

@@ -105,7 +105,7 @@ const media = mediaContext.__media;
   };
   collect(loadInto(["program.js", "engine.js", "conditioning.js", "swaps.js"]), 17, "std");
   collect(loadInto(["program-megan.js", "engine.js", "conditioning.js", "swaps.js"]), 8, "std");
-  for (const file of ["program-rpe.js", "program-athlete.js"]) {
+  for (const file of ["program-rpe.js", "program-athlete.js", "program-furnace.js"]) {
     const api = loadInto([file, "engine.js", "conditioning.js", "swaps.js"]);
     const gearAll = { cables: true, dipBars: true, stabilityBall: true, medicineBall: true,
       kettlebells: true, treadmill: true, bands: true, pullUp: true, plyoBox: true, medBalls: true };

@@ -1,4 +1,10 @@
 const journalAccount = document.querySelector('meta[name="journal-account"]').content;
+// Control-room previews carry a preview-mode meta (the worker adds it to
+// preview shells only): the journal then lives entirely in memory —
+// seeded by the preview's boot script, never read from or written to
+// localStorage or /api/journal — so grazing a template can neither show
+// nor change any account's real log.
+const previewMode = document.querySelector('meta[name="preview-mode"]') !== null;
 const journalKey = "triphasic-training-journal-v2:" + journalAccount;
 const legacyJournalKey = "triphasic-training-log-v1";
 const journalStatus = document.querySelector("#journal-status");
@@ -6,6 +12,7 @@ const emptyJournal = () => ({sessions:{}, conditioning:{}});
 const journalObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
 function readJournalCache() {
+  if (previewMode) return window.__PREVIEW_SEED__ ?? {};
   try {
     return JSON.parse(localStorage.getItem(journalKey)) ?? {};
   } catch {
@@ -13,6 +20,7 @@ function readJournalCache() {
   }
 }
 function readLegacyJournal() {
+  if (previewMode) return null;
   try {
     const previous = JSON.parse(localStorage.getItem(legacyJournalKey));
     if (Object.keys(previous?.sessions ?? {}).length || Object.keys(previous?.conditioning ?? {}).length) {
@@ -70,6 +78,7 @@ let syncInFlight = false;
 let renderSyncedJournal = false;
 
 function saveJournalCache() {
+  if (previewMode) return true;
   try {
     localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported}));
     storageAvailable = true;
@@ -84,6 +93,11 @@ function scheduleJournalSync(delay = 500) {
   syncTimer = setTimeout(synchronizeJournal, delay);
 }
 async function synchronizeJournal() {
+  if (previewMode) {
+    journalReady = true;
+    journalStatus.textContent = "Control-room preview — nothing here is saved.";
+    return;
+  }
   if (syncInFlight) return;
   syncInFlight = true;
   const sent = structuredClone(journalData(state));

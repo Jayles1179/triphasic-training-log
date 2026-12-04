@@ -785,6 +785,262 @@ async function membersStation(request, env) {
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
+// --- Control room (owner-only template browser + notes) -------------------
+// Jason asked for a room where he can graze every program's template and
+// jot the changes he wants. /control is gated exactly like /members:
+// only Jason's session opens it (everyone else 404s, signed-out visitors
+// go to /signin). The page is chrome — a program switcher, a band picker
+// for the readiness templates, and a notes pad — around a live preview:
+// an iframe whose document is the app's own shell for a throwaway
+// "preview-<program>" account, rendered by the real program module. The
+// preview shell carries a preview-mode meta and a boot script (below);
+// journal.js sees the meta and keeps the preview's journal entirely in
+// memory, so nothing in the preview can read or write any account's log.
+// The templates themselves stay read-only here — there is no edit
+// affordance; program changes keep shipping through code. The one thing
+// the room writes is Jason's own notes, in their own table.
+const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  program TEXT NOT NULL, context TEXT NOT NULL DEFAULT '',
+  text TEXT NOT NULL, created_at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)`;
+// The switcher list: Jason's own program, every member template from
+// the entitlements registry (MEMBER_PROGRAMS above — a new template
+// joins the room by joining the registry and the week table below), and
+// Megan's program. "template" marks the readiness-check-in programs,
+// whose previews deploy at a chosen band; the week counts are the
+// program modules' own shapes, stated once here for the seed builder.
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8};
+const CONTROL_PROGRAMS = [
+  {id:"triphasic", name:"Forged", template:false},
+  ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
+  {id:"megan", name:"Megan's program", template:false}
+].map(entry => ({...entry, weeks:CONTROL_WEEKS[entry.id]}));
+const controlProgram = id => CONTROL_PROGRAMS.find(program => program.id === id) ?? null;
+// Requests the app makes from inside a preview iframe carry the preview
+// URL as their Referer. The journal layer already refuses to sync from a
+// preview; this is the server-side backstop, so even a regressed client
+// cannot write a real journal or a survey row out of the control room.
+const previewReferer = request => {
+  try {
+    return new URL(request.headers.get("Referer") ?? "").pathname.startsWith("/control/");
+  } catch {
+    return false;
+  }
+};
+// The preview's boot script, inlined by the worker into preview shells
+// only (it runs before the app's deferred scripts). It seeds two things:
+// the template's device settings under the preview account — a neutral
+// demo profile, Intermediate with the full equipment list, seeded once
+// so the setup panel's own controls can graze other profiles after —
+// and, for the readiness templates, a journal seed in which every slot
+// already carries a deployed check-in at the chosen band, with the
+// rotation position the template would have reached by then stamped the
+// way the real Deploy tap stamps it (the anchor for RPE/Athlete, the
+// circuit for Furnace — the id lists mirror the modules' rotation
+// orders; the content itself renders from the real modules). The
+// check-in recipes score 26 / 18 / 9 — squarely inside HIGH / MID / LOW,
+// clear of the caps and the Novice boundary nudge at any experience.
+function previewBootScript(entry, band) {
+  const checkins = {
+    high:{workdayRpe:3, energy:9, soreness:2},
+    mid:{workdayRpe:5, energy:6, soreness:5},
+    low:{workdayRpe:8, energy:3, soreness:8}
+  };
+  const scores = {high:26, mid:18, low:9};
+  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"]};
+  const circuits = ["ember", "anvil", "kindling", "bellows", "slag",
+    "coal-bed", "draft", "scorch", "hearth", "wildfire"];
+  const gear = {
+    rpe:{cables:true, dipBars:true, stabilityBall:true, medicineBall:true, kettlebells:true,
+      treadmill:true, bands:true, pullUp:true},
+    athlete:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
+      bands:true, pullUp:true, plyoBox:true, medBalls:true},
+    furnace:{plyoBox:true, medBalls:true}
+  };
+  const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
+    furnace:"triphasic-furnace-settings:"};
+  const settings = entry.template
+    ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
+        gear:gear[entry.id], conditioningModality:"treadmill",
+        ...(entry.id === "rpe" ? {appleHealth:false} : {})}}
+    : null;
+  const config = {
+    template:entry.template, weeks:entry.weeks, band:band ?? null,
+    anchorOrder:anchorOrders[entry.id] ?? null,
+    circuits:entry.id === "furnace" ? circuits : null,
+    checkin:band ? checkins[band] : null,
+    score:band ? scores[band] : null,
+    settings
+  };
+  return `window.__PREVIEW__ = ${JSON.stringify(config)};
+(function () {
+  var P = window.__PREVIEW__;
+  var account = document.querySelector('meta[name="journal-account"]').content;
+  if (P.settings) {
+    try {
+      var key = P.settings.key + account;
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(P.settings.value));
+    } catch (e) { /* storage unavailable — the module's defaults apply */ }
+  }
+  var sessions = {};
+  if (P.template) {
+    var k = 0;
+    for (var w = 0; w < P.weeks; w++) {
+      for (var d = 0; d < 4; d++) {
+        var record = {sets:{}, note:"", band:P.band, computedBand:P.band,
+          computedScore:P.score, checkin:P.checkin};
+        if (P.anchorOrder && d < 3) { record.anchor = P.anchorOrder[k % 3]; k++; }
+        if (P.circuits) { record.circuit = P.circuits[k % P.circuits.length]; k++; }
+        sessions[w + "-" + d] = record;
+      }
+    }
+  }
+  window.__PREVIEW_SEED__ = {
+    state:{sessions:sessions, conditioning:{}, week:0, day:0},
+    base:{sessions:JSON.parse(JSON.stringify(sessions)), conditioning:{}},
+    legacyImported:true
+  };
+})();`;
+}
+function previewShell(entry, band) {
+  // The base element matters: the shell's script and stylesheet tags are
+  // relative, and at the preview's own URL they would resolve under
+  // /control/preview/ — the base points them back at the app root, where
+  // the worker serves the real files.
+  return shellFor({id:"preview-" + entry.id, program:entry.id})
+    .replace("</head>", '<base href="/">\n<meta name="preview-mode" content="control-room">\n</head>')
+    .replace("</body>", `<script>\n${previewBootScript(entry, band)}\n</script>\n</body>`);
+}
+const controlPage = (entry, band, notes, notice) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101318">
+<title>Control Room · CGA Athletics</title>
+<style>
+:root{color-scheme:dark;font:16px/1.48 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#101318;color:#f5f7fa;padding:20px}
+main{width:min(760px,100%);margin:0 auto}
+h1{font-size:1.3rem;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:1.02rem;margin:26px 0 8px}
+p{color:#c0c9d6;margin:0 0 14px;font-size:.94rem}
+a{color:#ff956c}
+.notice{background:#252e3c;border-left:3px solid #ff6b35;padding:12px 14px;border-radius:3px;color:#f5f7fa;margin:0 0 16px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.tabs a{display:inline-block;padding:9px 14px;border:1px solid #445064;border-radius:999px;color:#f5f7fa;text-decoration:none;font-weight:650}
+.tabs a[aria-current="page"]{background:#ff956c;border-color:#ff956c;color:#151922}
+.bands{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
+.bands span{color:#c0c9d6;font-size:.9rem}
+.bands a{display:inline-block;padding:7px 12px;border:1px solid #445064;border-radius:999px;color:#f5f7fa;text-decoration:none;font-weight:650;font-size:.9rem}
+.bands a[aria-current="true"]{background:#ff956c;border-color:#ff956c;color:#151922}
+iframe.preview{width:100%;height:min(820px,82vh);border:1px solid #445064;border-radius:10px;background:#101318}
+label{display:grid;gap:6px;color:#c0c9d6;font-size:.9rem;margin-bottom:12px}
+input,textarea{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;font:inherit;width:100%}
+textarea{min-height:76px;resize:vertical}
+button{min-height:44px;border-radius:6px;border:1px solid #ff956c;background:#ff956c;color:#151922;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
+button.quiet{background:transparent;color:#ff956c}
+.note{border-top:1px solid #445064;padding:12px 0}
+.note-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.note-head strong{font-size:.98rem}
+.note-head span{color:#c0c9d6;font-size:.86rem}
+.note p{margin:6px 0 0;color:#f5f7fa;white-space:pre-wrap}
+.note.done p,.note.done .note-head strong{text-decoration:line-through;color:#c0c9d6}
+.note-actions{display:flex;gap:8px;margin-top:8px}
+.note-actions form{margin:0}
+.empty{color:#c0c9d6;font-size:.94rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Control Room</h1>
+<p>Graze every program's template — the real workouts, rendered live by the app itself — and jot the changes you want. The preview is read-only: nothing tapped in it is saved or logged. <a href="/">Back to the app</a> · <a href="/members">Members</a></p>
+${notice ? `<p class="notice">${notice}</p>` : ""}
+<nav class="tabs" aria-label="Programs">${CONTROL_PROGRAMS.map(program => `
+<a href="/control?program=${program.id}${program.template && band ? `&amp;band=${band}` : ""}"${program.id === entry.id ? ' aria-current="page"' : ""}>${esc(program.name)}</a>`).join("")}
+</nav>
+${entry.template ? `<div class="bands"><span>Readiness band</span>${["high", "mid", "low"].map(option => `
+<a href="/control?program=${entry.id}&amp;band=${option}"${option === band ? ' aria-current="true"' : ""}>${option.toUpperCase()}</a>`).join("")}
+</div>` : ""}
+<iframe class="preview" title="${esc(entry.name)} template preview" src="/control/preview/${entry.id}${entry.template ? `?band=${band}` : ""}"></iframe>
+<p>The ${esc(entry.name)} template${entry.template ? `, deployed at the ${band.toUpperCase()} band on the demo profile (Intermediate, full equipment)` : ""}. Week, day, experience and equipment controls inside the preview all work — they change only the preview. Template changes themselves still ship through code; note what you want below.</p>
+<h2>Modification notes — ${esc(entry.name)}</h2>
+<form method="post" action="/control">
+<input type="hidden" name="action" value="add">
+<input type="hidden" name="program" value="${entry.id}">
+<input type="hidden" name="band" value="${entry.template ? band : ""}">
+<label>Where (week / day / tier)<input name="context" type="text" maxlength="120" value="${esc(entry.name)}${entry.template ? ` · ${band.toUpperCase()} band` : ""}"></label>
+<label>Note<textarea name="text" maxlength="2000" required placeholder="What should change, and why"></textarea></label>
+<button type="submit">Save note</button>
+</form>
+${notes.length ? notes.map(note => `<div class="note${note.done ? " done" : ""}">
+<div class="note-head"><strong>${esc(note.context || entry.name)}</strong><span>${esc(String(note.created_at).slice(0, 10))}${note.done ? " · done" : ""}</span></div>
+<p>${esc(note.text)}</p>
+<div class="note-actions">
+<form method="post" action="/control"><input type="hidden" name="action" value="done"><input type="hidden" name="id" value="${note.id}"><input type="hidden" name="program" value="${entry.id}"><input type="hidden" name="band" value="${entry.template ? band : ""}"><button type="submit" class="quiet">${note.done ? "Reopen" : "Mark done"}</button></form>
+<form method="post" action="/control"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="${note.id}"><input type="hidden" name="program" value="${entry.id}"><input type="hidden" name="band" value="${entry.template ? band : ""}"><button type="submit" class="quiet">Delete</button></form>
+</div></div>`).join("") : '<p class="empty">No notes on this program yet.</p>'}
+</main>
+</body>
+</html>`;
+async function controlRoom(request, env, url) {
+  if (url.pathname.startsWith("/control/preview/")) {
+    if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
+    const entry = controlProgram(url.pathname.slice("/control/preview/".length));
+    if (!entry) return new Response("Not found", {status:404, headers:responseHeaders});
+    const band = entry.template &&
+      ["high", "mid", "low"].includes(url.searchParams.get("band") ?? "")
+      ? url.searchParams.get("band") : "high";
+    return new Response(previewShell(entry, entry.template ? band : null),
+      {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+  }
+  await env.DB.prepare(NOTES_TABLE).run();
+  let notice = "";
+  let selected = controlProgram(url.searchParams.get("program") ?? "") ?? CONTROL_PROGRAMS[0];
+  let band = ["high", "mid", "low"].includes(url.searchParams.get("band") ?? "")
+    ? url.searchParams.get("band") : "high";
+  if (request.method === "POST") {
+    let form = null;
+    try {
+      form = await request.formData();
+    } catch {
+      form = null;
+    }
+    const action = form?.get("action") ?? "";
+    selected = controlProgram(String(form?.get("program") ?? "")) ?? selected;
+    band = ["high", "mid", "low"].includes(String(form?.get("band") ?? ""))
+      ? String(form.get("band")) : band;
+    if (action === "add") {
+      const noteText = String(form.get("text") ?? "").trim().slice(0, 2000);
+      const context = String(form.get("context") ?? "").trim().slice(0, 120);
+      if (!noteText) {
+        notice = "Write the note first — an empty note doesn't say what to change.";
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO control_notes (program, context, text, created_at, done) VALUES (?, ?, ?, ?, 0)")
+          .bind(selected.id, context, noteText, new Date().toISOString()).run();
+        notice = "Note saved.";
+      }
+    } else if (action === "done" || action === "delete") {
+      const id = Number(form.get("id"));
+      if (Number.isInteger(id) && id > 0) {
+        if (action === "done") {
+          await env.DB.prepare("UPDATE control_notes SET done = 1 - done WHERE id = ?").bind(id).run();
+        } else {
+          await env.DB.prepare("DELETE FROM control_notes WHERE id = ?").bind(id).run();
+        }
+      }
+    }
+  } else if (request.method !== "GET") {
+    return json({error:"Method not allowed"}, 405);
+  }
+  const list = await env.DB.prepare(
+    "SELECT id, context, text, created_at, done FROM control_notes WHERE program = ? ORDER BY id DESC LIMIT 100")
+    .bind(selected.id).all();
+  return new Response(controlPage(selected, band, list.results, notice),
+    {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+}
+
 // --- CGA Athletics gateway (cgaathletics.fit) ------------------------------
 // Everything sits under Jason's domain. The apex serves the public
 // gateway page and nothing else — a one-way street on the domain itself:
@@ -925,6 +1181,7 @@ export default {
     }
     if (url.pathname === "/api/journal") {
       if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
       try {
         // A member's journal is per program: the request's resolved
         // program picks the row (the home program's row is the bare
@@ -944,6 +1201,7 @@ export default {
     }
     if (url.pathname === "/api/feedback") {
       if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
       try {
         return await feedback(request, env, account.id, url);
       } catch {
@@ -957,6 +1215,29 @@ export default {
         return await membersStation(request, env);
       } catch {
         return json({error:"Members temporarily unavailable"}, 503);
+      }
+    }
+    // The preview shell's subresources: the shell's script and
+    // stylesheet tags are relative, so from the preview's URL they
+    // resolve under /control/preview/ — serve the app's own files there
+    // too (the same files the asset fallback below already serves
+    // publicly at the root). Program ids are not file names, so this
+    // never shadows the gated preview pages handled next.
+    if (url.pathname.startsWith("/control/preview/")) {
+      const assetPath = "/" + url.pathname.slice("/control/preview/".length);
+      if (Object.hasOwn(assets, assetPath)) {
+        const type = assetPath.slice(assetPath.lastIndexOf("."));
+        return new Response(assets[assetPath],
+          {headers:{...responseHeaders, "Content-Type":mediaTypes[type]}});
+      }
+    }
+    if (url.pathname === "/control" || url.pathname.startsWith("/control/preview/")) {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      if (account.id !== "jason") return new Response("Not found", {status:404});
+      try {
+        return await controlRoom(request, env, url);
+      } catch {
+        return json({error:"Control room temporarily unavailable"}, 503);
       }
     }
     if (!Object.hasOwn(assets, url.pathname)) return new Response("Not found", {status:404});
