@@ -41,6 +41,18 @@ function choicesFor(dateKey,week,entries) {
       ["LOW tier — 10-minute circuit",10,4,"Grounded variants only — no jumping — and the fewest reps. Deployed on a 12-or-under check-in; a LOW day still advances the rotation."]
     ],reason:"Furnace template — the check-in on each workout day sets the tier, and the tier sets the circuit's clock. Train the circuits from the Workouts tab; use this log for any extra conditioning on top."};
   }
+  // Conjugate template: the Conditioning tab is where the optional
+  // Extra Work Day lives (design §8) — GPP work, written as recovery:
+  // carries, an incline walk, light band and med-ball work, mobility.
+  // It is not a fifth lifting day, nothing on it is progression
+  // evidence, and skipping it costs nothing, forever.
+  if (typeof programMeta !== "undefined" && programMeta.program === "conjugate") {
+    return {plans:[
+      ["Extra Work Day — carries + incline walk",25,3,"Farmer's and suitcase carry intervals — 60–90 sec between rounds — then an easy treadmill incline walk. Light med-ball work and band pushdowns / pull-aparts for blood flow, easy mobility to finish. Nothing here is heavy."],
+      ["Extra Work Day — incline walk + band work",25,2,"A steady treadmill incline walk, then band pushdowns and pull-aparts for blood flow and light med-ball work. Easy mobility to finish. Nothing here is heavy."],
+      ["Extra Work Day — easy walk + mobility",20,1,"An easy walk and a gentle mobility pass — pure blood flow on the roughest weeks. Nothing here is heavy."]
+    ],reason:"Conjugate template — the optional Extra Work Day (GPP / Conditioning): easy carries and light work that build fitness and help you recover between the heavy days. Nothing here is heavy, skipping it costs nothing, and it never touches the four-day rotation."};
+  }
   // Readiness templates (RPE and Athlete): the Conditioning tab serves the tiered mini-day plans —
   // the same readiness tiers as the lifting days (Template D) — instead of
   // the triphasic engine's plans. The plans follow the modality toggle on

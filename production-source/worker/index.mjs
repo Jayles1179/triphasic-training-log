@@ -69,6 +69,35 @@ const session = value => safeRecord(value, {
   // field set stays closed for everyone.
   circuit:value => ["ember", "anvil", "kindling", "bellows", "slag", "coal-bed", "draft", "scorch", "hearth", "wildfire"].includes(value),
   format:value => ["amrap", "emom", "fortime", "intervals"].includes(value),
+  // Conjugate stamps (v1; only conjugate records write them). The ME
+  // outcome — the rotation variation trained, its top load and reps,
+  // and the called/derived result — the DE wave week and the bests
+  // the wave ran off, the setup weak-point picks, and Week 8's
+  // confirmed tested bests. The field set stays closed for everyone.
+  meLift:value => ["conj-box-squat", "conj-deficit-deadlift", "conj-good-morning", "conj-front-squat",
+    "conj-pin-squat", "conj-rack-pull", "conj-good-morning-wide", "conj-test-squat",
+    "conj-floor-press", "conj-close-grip-bench", "conj-pin-press", "conj-incline-press",
+    "conj-board-press", "conj-paused-bench", "conj-close-grip-incline", "conj-test-bench",
+    "conj-test-deadlift"].includes(value),
+  meTopLoad:value => metric(value) && Number(value) > 0 && Number(value) <= 2000,
+  meTopReps:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 5,
+  meResult:value => ["clean", "grinder", "missed", "shutdown"].includes(value),
+  deWaveWeek:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 8,
+  maxesUsed:value => safeRecord(value, {
+    squat:value => metric(value) && Number(value) > 0 && Number(value) <= 2000,
+    bench:value => metric(value) && Number(value) > 0 && Number(value) <= 2000,
+    deadlift:value => metric(value) && Number(value) > 0 && Number(value) <= 2000
+  }),
+  weakPoints:value => safeRecord(value, {
+    squat:value => ["none", "halfway", "forward"].includes(value),
+    bench:value => ["none", "chest", "lockout"].includes(value),
+    deadlift:value => ["none", "floor", "lockout"].includes(value)
+  }),
+  testedMaxes:value => safeRecord(value, {
+    squat:value => metric(value) && Number(value) > 0 && Number(value) <= 2000,
+    bench:value => metric(value) && Number(value) > 0 && Number(value) <= 2000,
+    deadlift:value => metric(value) && Number(value) > 0 && Number(value) <= 2000
+  }),
   circuitStartedAt:numeric, circuitElapsedMs:numeric,
   scoreRounds:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 99,
   scoreReps:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 99999,
@@ -151,6 +180,12 @@ const PROGRAM_PAGES = {
     eyebrow:"FURNACE TRAINING TEMPLATE", heading:"Beat the Clock",
     blurb:"Total-body circuits against the clock — the readiness check-in deploys the tier, and the tier sets the clock: HIGH 20 minutes, MID 15, LOW 10. Every circuit keeps score, and the score is the progression.",
     brand:'FURNACE<span class="brand-light"> TRAINING</span>', brandLabel:"Furnace Training workouts",
+    themeColor:"#fd4d01", attrs:""},
+  conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
+    description:"Tempered training for CGA Athletics members: heavy days and speed days in the same week, a max-effort lift that rotates weekly, waved speed work off tested bests, and accessories programmed to build the main lifts.",
+    eyebrow:"TEMPERED TRAINING TEMPLATE", heading:"Heavy & Speed",
+    blurb:"Four lifting days — two heavy, two speed — plus an optional extra work day. Heavy days work up to one top set on a variation that changes every week; speed days run percentage waves off your tested bests. The check-in guards the day; it never moves it.",
+    brand:'TEMPERED<span class="brand-light"> TRAINING</span>', brandLabel:"Tempered Training workouts",
     themeColor:"#fd4d01", attrs:""}
 };
 // The member-template registry: the programs a member account can be
@@ -163,7 +198,8 @@ const PROGRAM_PAGES = {
 const MEMBER_PROGRAMS = [
   {id:"rpe", name:"RPE Training", station:"RPE template — readiness-based full-body training"},
   {id:"athlete", name:"Athlete", station:"Athlete template — power & athleticism for sport"},
-  {id:"furnace", name:"FURNACE", station:"FURNACE template — timed total-body circuits"}
+  {id:"furnace", name:"FURNACE", station:"FURNACE template — timed total-body circuits"},
+  {id:"conjugate", name:"Tempered", station:"Tempered template — heavy & speed barbell training"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -809,7 +845,7 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
 // Megan's program. "template" marks the readiness-check-in programs,
 // whose previews deploy at a chosen band; the week counts are the
 // program modules' own shapes, stated once here for the seed builder.
-const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8};
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8};
 const CONTROL_PROGRAMS = [
   {id:"triphasic", name:"Forged", template:false},
   ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
@@ -855,14 +891,22 @@ function previewBootScript(entry, band) {
       treadmill:true, bands:true, pullUp:true},
     athlete:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true},
-    furnace:{plyoBox:true, medBalls:true}
+    furnace:{plyoBox:true, medBalls:true},
+    conjugate:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
+      bands:true, pullUp:true, plyoBox:true, medBalls:true}
   };
   const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
-    furnace:"triphasic-furnace-settings:"};
+    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:"};
   const settings = entry.template
     ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
         gear:gear[entry.id], conditioningModality:"treadmill",
-        ...(entry.id === "rpe" ? {appleHealth:false} : {})}}
+        ...(entry.id === "rpe" ? {appleHealth:false} : {}),
+        // Conjugate previews carry demo bests and one weak-point pick
+        // per lift, so the speed waves show real loads and the
+        // accessory emphasis is visible in the room.
+        ...(entry.id === "conjugate" ? {maxes:{squat:315, bench:225, deadlift:405},
+          maxKinds:{squat:"single", bench:"single", deadlift:"single"},
+          weakPoints:{squat:"halfway", bench:"lockout", deadlift:"floor"}} : {})}}
     : null;
   const config = {
     template:entry.template, weeks:entry.weeks, band:band ?? null,
@@ -1094,7 +1138,7 @@ footer p{margin:0}
 <p class="lede">Real training programs, written out in advance. You show up, the plan is waiting, and every set gets logged as you go.</p>
 </section>
 <h2>The training on offer</h2>
-<p class="intro">Five programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
+<p class="intro">Six programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
 <h3><span>01</span>Forged Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
@@ -1138,6 +1182,15 @@ footer p{margin:0}
 <div><dt>Built around</dt><dd>The clock &amp; the score</dd></div>
 <div><dt>Sessions</dt><dd>10–20 min, 3–5 a week</dd></div>
 <div><dt>Extras</dt><dd>A different circuit every session</dd></div>
+</dl>
+</div>
+<div class="card">
+<h3><span>06</span>Tempered</h3>
+<p>Heavy days and speed days in the same week, for experienced lifters. The heavy lift changes every week — a box squat, a floor press, a deadlift variation — so it never goes stale, and the speed work is waved off your tested bests. The accessories are programmed like they matter, because here they do most of the work.</p>
+<dl class="facts">
+<div><dt>Built around</dt><dd>Heavy + speed barbell work</dd></div>
+<div><dt>Sessions</dt><dd>4 a week, under an hour</dd></div>
+<div><dt>Extras</dt><dd>Optional extra work day</dd></div>
 </dl>
 </div>
 <section>

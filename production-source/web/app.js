@@ -26,12 +26,17 @@ const healthExportSelections = new Set();
 const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
 const athleteProgram = typeof programMeta !== "undefined" && programMeta.program === "athlete";
 const furnaceProgram = typeof programMeta !== "undefined" && programMeta.program === "furnace";
+const conjugateProgram = typeof programMeta !== "undefined" && programMeta.program === "conjugate";
 // The readiness templates (RPE, Athlete and Furnace) share the template
 // chrome: setup panel, check-in picker, band banner and modality
 // toggle. The Apple Health hand-off stays RPE-only (athlete v1 and
 // furnace v1 have none). Furnace sessions render through their own
 // circuit panel (timer + score) instead of the set-logging body.
-const templateProgram = rpeProgram || athleteProgram || furnaceProgram;
+// Conjugate joins the same chrome (its check-in is a guardrail only —
+// the module's sessions never restructure by band), with its own
+// setup section, ME panel and A/B accessory pairing below, every piece
+// gated on conjugateProgram so the other programs render untouched.
+const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram;
 // Control-room preview shells (journal.js sets previewMode there): the
 // app renders the real template, but nothing leaves the page — no survey
 // send, no Apple Health hand-off, and the journal layer stays in memory.
@@ -57,6 +62,10 @@ const infoTips = {
   band: { title: "HIGH, MID and LOW days",
     body: "Your check-in answers deploy one of three tiers. HIGH is the full day — the barbell anchor in straight sets under an RPE 8 cap. MID is the middle gear — a straight-set main lift, then a dumbbell/kettlebell circuit, cap 7. LOW is the gentle day — a bodyweight circuit plus a mobility flow, cap 6. A LOW day still counts: it advances the rotation and never counts as a failed day." }
 };
+// Conjugate's plain-language explainers (design §1A) live in its
+// program module; they join the shared map only when that module is
+// the loaded one, so the other programs' tip map is exactly as before.
+if (typeof conjInfoTips !== "undefined") Object.assign(infoTips, conjInfoTips);
 let openInfoTip = null;
 function infoButtonHTML(tip) {
   return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;
@@ -229,8 +238,9 @@ function workoutAction(status) {
 }
 function weekPlanHTML() {
   // Furnace counts all four days — every day is a circuit day there;
-  // the other programs keep the 3-lifting-day tally.
-  const finished = days.slice(0, furnaceProgram ? days.length : 3).filter((_,index) => recordFor(state.week,index).finished).length;
+  // Conjugate counts its four lifting days; the other programs keep
+  // the 3-lifting-day tally.
+  const finished = days.slice(0, (furnaceProgram || conjugateProgram) ? days.length : 3).filter((_,index) => recordFor(state.week,index).finished).length;
   const selectedPhase = phases.find(phase => state.week >= phase.start && state.week < phase.end);
   const selectedWeek = weeks[state.week];
   const oldUnload = legacyUnload(state.week,currentRecord());
@@ -257,7 +267,7 @@ function weekPlanHTML() {
         }).join("")}</div></div>`).join("")}</div>`).join("")}
     <p class="muted">${oldUnload ? weeks[unloadWeek].focus : selectedWeek.focus}</p>
     </details>
-    <p class="week-tally">${furnaceProgram ? `${finished} of 4 circuit days finished` : `${finished} of 3 lifting days finished`}</p>
+    <p class="week-tally">${furnaceProgram ? `${finished} of 4 circuit days finished` : conjugateProgram ? `${finished} of 4 lifting days finished` : `${finished} of 3 lifting days finished`}</p>
     <div class="days" role="group" aria-label="Training days">${days.map((day,index) => {
       const status = sessionStatus(recordFor(state.week,index));
       return `<button type="button" class="day" data-day="${index}" aria-pressed="${state.day===index}">
@@ -428,7 +438,7 @@ function exerciseHTML(exercise,advice,original) {
     ${conditioningAlternativesHTML(exercise,original)}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
-    ${adviceHTML(advice)}
+    ${adviceHTML(advice)}${exercise.conjMe && typeof conjugateMePanelHTML === "function" ? conjugateMePanelHTML(exercise,original) : ""}
     ${Array.from({length:exercise.sets},(_,index)=>{
       const performed = performedExercise(exercise,index,original);
       return logRow(performed,index,false,advice,performed!==exercise);
@@ -518,6 +528,17 @@ function sessionExercises(session) {
   const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : session.practice ? ["p-cmj","p-db","p-pogos"] : [];
   const advice = Object.fromEntries(session.exercises.map(item =>
     [item.id,recommendLift(state.sessions,state.week,state.day,item)]));
+  if (conjugateProgram) {
+    // Conjugate (design §5A): the main work — the ME lift, the DE
+    // speed lifts, the Week 8 tests — stands alone in straight sets;
+    // the accessories after it pair up A/B exactly like Jason's own
+    // program (their ids carry no pattern-table entries, so
+    // consecutive accessories pair, in the module's authored order).
+    const head = session.exercises.filter(item => item.conjMain);
+    const accessories = session.exercises.filter(item => !item.conjMain);
+    return head.map(item => exerciseHTML(item,advice[item.id],originals.get(item.id))).join("") +
+      pairedAccessoriesHTML(accessories,advice,originals);
+  }
   if (!triphasicProgram || state.day===3) {
     return session.exercises.map(item => item.id === groupIds[0] ?
       drillGroup(session,advice,originals) : groupIds.includes(item.id) ? "" : exerciseHTML(item,advice[item.id],originals.get(item.id))).join("");
@@ -559,7 +580,7 @@ function rpeSetupPanelHTML() {
     ${rpeProgram ? `<div class="rpe-setup-row"><span>Apple Health</span><div class="rpe-gear">
       <label><input type="checkbox" data-rpe-health ${settings.appleHealth ? "checked" : ""}> Upload finished workouts to Apple Health</label>
       <button type="button" class="button" data-rpe-health-setup aria-expanded="${rpeHealthSetupOpen}">Shortcut setup</button></div></div>
-    ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}` : ""}
+    ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}` : ""}${conjugateProgram && typeof conjugateSetupHTML === "function" ? conjugateSetupHTML(settings) : ""}
   </section>`;
 }
 // The one-time Shortcut recipe, mirrored word-for-word in intent from the
@@ -598,7 +619,9 @@ function rpeModalityToggleHTML(session) {
 // the Deploy button arms once the three scores are answered.
 function rpeCheckinHTML(session) {
   const draft = rpeDraft();
-  const anchorLine = furnaceProgram && session.furnaceCircuit ?
+  const anchorLine = session.conjDayLine ?
+    `Next up: ${session.conjDayLine}. The check-in can't move the day — it only guards it: pain swaps a movement, soreness eases the accessories, and the ramp itself is the real readiness test.` :
+    furnaceProgram && session.furnaceCircuit ?
     `Next in the rotation: Circuit ${session.furnaceCircuit.number} — ${escapeHTML(session.furnaceCircuit.name)} (${session.furnaceCircuit.formatLabel}). The check-in picks the tier, and the tier sets the clock: HIGH 20 · MID 15 · LOW 10 minutes.` :
     session.rpeAnchor === "conditioning" ?
     "Conditioning mini-day — it never touches the anchor rotation." :
@@ -667,7 +690,10 @@ function rpeBandBannerHTML(session,saved) {
   const anchorText = session.rpeAnchor==="conditioning" ? "Conditioning" : `${rpeAnchorTitles[session.rpeAnchor]} anchor`;
   // Furnace sessions carry a circuit instead of an anchor and a block:
   // the banner's context names the circuit, its format and its clock.
-  const contextText = furnaceProgram && session.furnaceCircuit ?
+  // Conjugate sessions carry their day line (plain name, the method's
+  // term, the week) instead — the band never restructures their day.
+  const contextText = session.conjDayLine ? session.conjDayLine :
+    furnaceProgram && session.furnaceCircuit ?
     `Circuit ${session.furnaceCircuit.number} · ${escapeHTML(session.furnaceCircuit.name)} · ${session.furnaceCircuit.formatLabel}` :
     `${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}`;
   const bandActions = !saved.finished && options.length ? `<div class="rpe-band-actions"><span>${logged ? "Running on empty? Drop a tier:" : furnaceProgram ? "Wrong tier? Change it before the circuit starts:" : "Wrong tier? Change it before the first working set:"}</span>${options.map(other =>
@@ -993,7 +1019,7 @@ function renderSession() {
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
-    ${templateProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
+    ${templateProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}${session.conjNotice ? `<div class="notice">${escapeHTML(session.conjNotice)}</div>` : ""}
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
@@ -1461,6 +1487,27 @@ function advanceSet(button) {
   updateNextSet(card);
   if (saved) startSetRest(card);
   if (saved) advanceFlow(card);
+  // Conjugate: the ME panel — top set so far, the two-miss shutdown
+  // line, the Week 8 save-my-best button — is live state, refreshed
+  // in place from the record the way the traffic-light flow above
+  // refreshes the cards. The shutdown line in particular has to be
+  // visible the moment the second miss lands, not at the next render.
+  if (saved && conjugateProgram && typeof conjugateMePanelHTML === "function") {
+    const panel = card.closest(".exercise")?.querySelector(".conj-me-panel");
+    if (panel) {
+      const primaryId = (card.dataset.rowLogKey ?? "").split(":")[0];
+      const planned = getSession(state.week,state.day,record).exercises
+        .find(entry => entry.id === primaryId);
+      if (planned?.conjMe) {
+        const fresh = conjugateMePanelHTML(substitutedExercise(planned,record.swaps?.[planned.id]),planned);
+        if (fresh) {
+          const template = document.createElement("template");
+          template.innerHTML = fresh;
+          panel.replaceWith(template.content.firstElementChild);
+        }
+      }
+    }
+  }
 }
 // The traffic-light advance (survey fix): the completed card turns
 // resting-red, the next unlogged set card in the page's sequence —
@@ -1652,6 +1699,14 @@ view.addEventListener("click",event=>{
         record.circuit = session.furnaceCircuit.id;
         record.format = session.furnaceCircuit.format;
       }
+    } else if (conjugateProgram) {
+      // Conjugate stamps its own closed field set instead of an anchor
+      // and a block: the weak-point picks on every deployed day, and
+      // on the speed days the wave week and the bests the wave was
+      // computed from (the ME outcome stamps land at finish).
+      if (typeof conjugateDeployStamps === "function") {
+        Object.assign(record, conjugateDeployStamps(state.week, state.day));
+      }
     } else {
       record.anchor = session.rpeAnchor;
       if (session.rpeAnchor === "conditioning") record.modality = session.rpeModality;
@@ -1750,6 +1805,40 @@ view.addEventListener("click",event=>{
     const settings = rpeSettings();
     settings.experience = button.dataset.rpeExp;
     rpeSaveSettings(settings);
+    render();
+  } else if (button.dataset.conjWeak!==undefined) {
+    // Conjugate setup: the weak-point pickers (device-local settings).
+    const settings = rpeSettings();
+    if (settings.weakPoints && button.dataset.conjWeak in settings.weakPoints) {
+      settings.weakPoints[button.dataset.conjWeak] = button.dataset.value;
+      rpeSaveSettings(settings);
+    }
+    render();
+  } else if (button.dataset.conjMaxkind!==undefined) {
+    // Conjugate setup: what the entered best was — a single, or a
+    // hard set of 3 or 5 the app converts to an estimated best.
+    const settings = rpeSettings();
+    if (settings.maxKinds && button.dataset.conjMaxkind in settings.maxKinds) {
+      settings.maxKinds[button.dataset.conjMaxkind] = button.dataset.value;
+      rpeSaveSettings(settings);
+    }
+    render();
+  } else if (button.dataset.conjResult!==undefined) {
+    // Conjugate ME panel: the member calls the top set — clean,
+    // grinder or missed. Tapping the same call again clears it, and
+    // the finish derives the result from the logged ramp instead.
+    if (currentRecord().finished) return;
+    const record = mutateCurrent();
+    if (record.meResult === button.dataset.conjResult) delete record.meResult;
+    else record.meResult = button.dataset.conjResult;
+    persist();
+    render();
+  } else if (button.dataset.conjMaxes!==undefined) {
+    // Conjugate Week 8: confirm a tested number as the new best. The
+    // module verifies the day and the top set before anything moves.
+    if (typeof conjugateConfirmMax === "function" && conjugateConfirmMax(button.dataset.conjMaxes)) {
+      notify("New best saved — the next block's speed waves run off it.");
+    }
     render();
   } else if (button.dataset.rpeModality!==undefined) {
     // RPE template: the conditioning toggle re-renders the correlated
@@ -1868,6 +1957,14 @@ view.addEventListener("click",event=>{
       // An unfinished session carries no final average — the stamp is
       // recomputed from the sets at the next finish.
       delete record.avgRpe;
+      // Conjugate: a reopened ME day carries no outcome stamps either
+      // — they are re-derived from the sets at the next finish.
+      if (conjugateProgram) {
+        delete record.meLift;
+        delete record.meTopLoad;
+        delete record.meTopReps;
+        delete record.meResult;
+      }
     }
     else {
       const hasSet = Object.values(record.sets).some(sets=>Object.values(sets).some(row=>validNumber(row.value)));
@@ -1894,6 +1991,17 @@ view.addEventListener("click",event=>{
       const historicalUnload = legacyUnload(state.week,record);
       record.finished = new Date(now).toISOString();
       record.volumeVersion = historicalUnload ? 2 : 3;
+      if (conjugateProgram && typeof conjugateFinishStamps === "function") {
+        // Conjugate: stamp the ME outcome from the logged ramp — the
+        // variation trained, its top load and reps, the result — and
+        // any confirmed Week 8 tested bests. Absent stamps are
+        // deleted, so a re-finish after edits never keeps a stale one.
+        const stamps = conjugateFinishStamps(state.week, state.day, record);
+        for (const key of ["meLift", "meTopLoad", "meTopReps", "meResult", "testedMaxes"]) {
+          if (stamps[key] === undefined) delete record[key];
+          else record[key] = stamps[key];
+        }
+      }
       // The finish stamps the session's average RPE beside the duration
       // (all programs): the mean of every logged set's RPE, deployed
       // into the Avg RPE box by the render below — or no stamp at all
@@ -1940,6 +2048,16 @@ view.addEventListener("change",event=>{
     const settings = rpeSettings();
     settings.gear[input.dataset.rpeGear] = input.checked;
     rpeSaveSettings(settings);
+    render();
+  } else if (input.dataset?.conjMax!==undefined) {
+    // Conjugate setup: "your best so far" fields — the entered number
+    // is device-local settings state; the module converts it when the
+    // member marked it as a set of 3 or 5.
+    const settings = rpeSettings();
+    if (settings.maxes && input.dataset.conjMax in settings.maxes) {
+      settings.maxes[input.dataset.conjMax] = input.value;
+      rpeSaveSettings(settings);
+    }
     render();
   } else if (input.id==="send-apple-health") {
     const key = keyFor(state.week,state.day);

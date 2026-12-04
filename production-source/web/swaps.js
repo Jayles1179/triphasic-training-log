@@ -742,6 +742,275 @@ const swaps = {
     alternative("Medicine-ball overhead throw","Slam the ball down from overhead at full intent.",{weighted:false,needs:"medBalls"}),
     body("Plyo push-up","Press up hard enough that the hands leave the floor."),
     body("Incline push-up","Hands on a bench, box or wall — the gentlest press.")
+  ],
+  // Conjugate template (v1): the ME variations carry at least one
+  // same-pattern alternative each — the FIRST option is the pain swap
+  // the check-in reaches for — and every accessory list ends with a
+  // bodyweight fallback, always present. DE alternatives carry the
+  // wave load through starterFactor 1 (the same percentage, a
+  // different bar path).
+  "conj-box-squat":[
+    alternative("High-bar back squat","The safety-bar stand-in in this gym: high-bar position, same box if you like. Work up the same way."),
+    alternative("Barbell front squat","Upright torso, honest depth. Work up the same way.")
+  ],
+  "conj-deficit-deadlift":[
+    alternative("Deadlift","Off the floor — drop the deficit if the position hurts. Work up the same way."),
+    alternative("Barbell block pull","A shorter pull off blocks. Work up the same way.")
+  ],
+  "conj-good-morning":[
+    alternative("Barbell Romanian deadlift","A hinge for reps — the gentler posterior-chain swap. Still never a single."),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-front-squat":[
+    alternative("High-bar back squat","Same squat pattern, bar on the back. Work up the same way."),
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true})
+  ],
+  "conj-pin-squat":[
+    alternative("Box squat","The same sit-back pattern, off a box instead of pins."),
+    alternative("High-bar back squat","Full squats, worked up the same way.")
+  ],
+  "conj-rack-pull":[
+    alternative("Sumo deadlift","Your stance — the week's other lockout pull. Work up the same way."),
+    alternative("Barbell block pull","Blocks instead of pins, same short pull.")
+  ],
+  "conj-good-morning-wide":[
+    alternative("Good morning","The standard-stance version. Still never a single."),
+    alternative("Barbell Romanian deadlift","A hinge for reps — the gentler posterior-chain swap.")
+  ],
+  "conj-test-squat":[
+    alternative("Box squat","If the test isn't there today, a box-squat top set is the honest stand-in.")
+  ],
+  "conj-floor-press":[
+    alternative("Pin press","The other alone-safe press — pins at chest level, every rep from a dead stop."),
+    db("Dumbbell floor press","Per hand, pause with the upper arms on the floor.")
+  ],
+  "conj-close-grip-bench":[
+    alternative("Barbell floor press","Alone-safe — the floor is the safety."),
+    db("Dumbbell bench press","Per hand, full range.")
+  ],
+  "conj-pin-press":[
+    alternative("Barbell floor press","Alone-safe — the floor is the safety."),
+    alternative("Paused bench press","A full 3-second pause on the chest instead of the pins.")
+  ],
+  "conj-incline-press":[
+    alternative("Close-grip bench press","Flat, closer grip — triceps carry more of it."),
+    db("Dumbbell bench press","Per hand, on the incline if you have it, flat if you don't.")
+  ],
+  "conj-board-press":[
+    alternative("Pin press","The second pin height — the rack version of the same lockout work."),
+    alternative("Close-grip bench press","Flat, closer grip — triceps carry more of it.")
+  ],
+  "conj-paused-bench":[
+    alternative("Close-grip bench press","Flat, closer grip — triceps carry more of it."),
+    db("Dumbbell bench press","Per hand, with the same honest pause at the bottom.")
+  ],
+  "conj-close-grip-incline":[
+    db("Dumbbell bench press","The week's heavy dumbbell option — per hand."),
+    alternative("Barbell incline press","The standard incline angle, wider grip.")
+  ],
+  "conj-test-bench":[
+    alternative("Paused bench press","If the test isn't there today, a paused top single is the honest stand-in.")
+  ],
+  "conj-test-deadlift":[
+    alternative("Rack pull","Pins just below the knee, if pulling from the floor isn't there today.")
+  ],
+  "conj-speed-box-squat":[
+    alternative("Back squat","Same wave load, no box — sit to depth and drive up fast.",{starterFactor:1}),
+    alternative("Goblet squat","Hold one dumbbell at your chest and move fast.",{weighted:true,starterFactor:0.35})
+  ],
+  "conj-speed-deadlift":[
+    alternative("Barbell block pull","Same wave load from blocks — a shorter, faster pull.",{starterFactor:1}),
+    alternative("Kettlebell deadlift","One kettlebell, both hands — fast hips.",{weighted:true,starterFactor:0.4})
+  ],
+  "conj-speed-bench":[
+    alternative("Barbell bench press","Same wave load, full range — pressed fast.",{starterFactor:1}),
+    alternative("Dumbbell bench press","Per hand, pressed fast.",{weighted:true,perHand:true,starterFactor:0.4})
+  ],
+  "conj-rdl":[
+    alternative("Barbell block pull","Blocks under the bar — a shorter, heavier hinge."),
+    db("Dumbbell Romanian deadlift","Per hand, same hinge."),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-gm-reps":[
+    alternative("Barbell Romanian deadlift","The same hinge with the bar in front."),
+    alternative("Stability-ball back extension","Over the ball, hinge at the hips.",{weighted:false,needs:"stabilityBall"}),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-block-pull":[
+    alternative("Rack pull","Pins just below the knee instead of blocks."),
+    alternative("Barbell Romanian deadlift","The full-range hinge."),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-pull-through":[
+    alternative("Band pull-through","Anchor the band low behind you and hinge against it.",{weighted:true,needs:"bands"}),
+    db("Dumbbell Romanian deadlift","Per hand, same hinge."),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-db-rdl":[
+    alternative("Barbell Romanian deadlift","The barbell version of the same hinge."),
+    alternative("Kettlebell Romanian deadlift","One kettlebell held with both hands.",{weighted:true}),
+    body("Single-leg glute bridge","One foot down, hips level — slow reps per side.")
+  ],
+  "conj-nordic":[
+    body("Slider hamstring curl","Heels on sliders or towels, hips up, control the way out."),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-sb-curl":[
+    body("Slider hamstring curl","Heels on sliders or towels, hips up, control the way out."),
+    body("Nordic curl negatives","Heels anchored — lower as slowly as you can, hands catch the floor."),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-sb-extension":[
+    alternative("Barbell Romanian deadlift","The standing hinge version."),
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+  ],
+  "conj-rev-lunge":[
+    db("Dumbbell split squat","Both feet planted, per side."),
+    db("Low dumbbell step-up","A stable low step, per side."),
+    body("Supported reverse lunge","Light hand support, bodyweight.")
+  ],
+  "conj-split-squat":[
+    db("Dumbbell reverse lunge","Step back each rep, per side."),
+    db("Low dumbbell step-up","A stable low step, per side."),
+    body("Supported reverse lunge","Light hand support, bodyweight.")
+  ],
+  "conj-step-up":[
+    db("Dumbbell split squat","Both feet planted, per side."),
+    db("Dumbbell reverse lunge","Step back each rep, per side."),
+    body("Step-up","Bodyweight — a low step, full control, per side.")
+  ],
+  "conj-sl-rdl":[
+    db("Dumbbell Romanian deadlift","Two dumbbells, both feet down — the stable version."),
+    body("Single-leg glute bridge","One foot down, hips level — slow reps per side.")
+  ],
+  "conj-cg-bench-acc":[
+    db("Dumbbell bench press","Per hand, full range."),
+    alternative("Cable pushdown","Straight down, elbows pinned.",{weighted:true,needs:"cables"}),
+    body("Close-grip push-up","Hands under the chest — the triceps bodyweight press.")
+  ],
+  "conj-pushdown":[
+    alternative("Band pushdown","Band anchored high — same straight-down press.",{weighted:false,needs:"bands"}),
+    db("Dumbbell floor extension","Per hand, upper arms still."),
+    body("Close-grip push-up","Hands under the chest — the triceps bodyweight press.")
+  ],
+  "conj-band-pushdown":[
+    alternative("Cable pushdown","Straight down, elbows pinned.",{weighted:true,needs:"cables"}),
+    db("Dumbbell floor extension","Per hand, upper arms still."),
+    body("Close-grip push-up","Hands under the chest — the triceps bodyweight press.")
+  ],
+  "conj-db-extension":[
+    alternative("Cable pushdown","Straight down, elbows pinned.",{weighted:true,needs:"cables"}),
+    body("Close-grip push-up","Hands under the chest — the triceps bodyweight press.")
+  ],
+  "conj-dips":[
+    alternative("Cable pushdown","Straight down, elbows pinned.",{weighted:true,needs:"cables"}),
+    db("Dumbbell floor extension","Per hand, upper arms still."),
+    body("Close-grip push-up","Hands under the chest — the triceps bodyweight press.")
+  ],
+  "conj-db-bench":[
+    alternative("Barbell bench press","The barbell version, straight sets."),
+    alternative("Dumbbell floor press","Per hand, pause with the upper arms on the floor.",{weighted:true,perHand:true}),
+    body("Push-up","Raise or lower your hands until the reps match the effort target.")
+  ],
+  "conj-bb-row":[
+    db("One-arm dumbbell row","One knee up or standing hinged, per side."),
+    alternative("Seated cable row","A comfortable grip, controlled reps.",{weighted:true,needs:"cables"}),
+    body("Inverted row","Bar in the rack at hip height — adjust your feet to scale it.")
+  ],
+  "conj-db-row":[
+    alternative("Chest-supported dumbbell row","Face down on an incline bench, per hand.",{weighted:true,perHand:true}),
+    alternative("Seated cable row","A comfortable grip, controlled reps.",{weighted:true,needs:"cables"}),
+    body("Inverted row","Bar in the rack at hip height — adjust your feet to scale it.")
+  ],
+  "conj-cable-row":[
+    db("One-arm dumbbell row","One knee up or standing hinged, per side."),
+    alternative("Barbell row","Hinged, flat back, bar to the ribs."),
+    body("Inverted row","Bar in the rack at hip height — adjust your feet to scale it.")
+  ],
+  "conj-pulldown":[
+    alternative("Seated cable row","A comfortable grip, controlled reps.",{weighted:true,needs:"cables"}),
+    db("One-arm dumbbell row","One knee up or standing hinged, per side."),
+    body("Inverted row","Bar in the rack at hip height — adjust your feet to scale it.")
+  ],
+  "conj-pull-up":[
+    alternative("Chin-up","Palms toward you — the biceps help more.",{weighted:false}),
+    alternative("Cable lat pulldown","The stack version of the same pull.",{weighted:true,needs:"cables"}),
+    body("Inverted row","Bar in the rack at hip height — adjust your feet to scale it.")
+  ],
+  "conj-chin-up":[
+    alternative("Pull-up","Palms away — the stricter pull.",{weighted:false}),
+    alternative("Cable lat pulldown","The stack version of the same pull.",{weighted:true,needs:"cables"}),
+    body("Inverted row","Bar in the rack at hip height — adjust your feet to scale it.")
+  ],
+  "conj-face-pull":[
+    alternative("Band face pull","Band at face height, pull to the forehead.",{weighted:false,needs:"bands"}),
+    alternative("Rear-delt raise","Per hand, hinged and light.",{weighted:true,perHand:true}),
+    body("Prone snow angel","Face down, arms sweep from hips to overhead — upper-back endurance.")
+  ],
+  "conj-cs-row":[
+    db("One-arm dumbbell row","One knee up or standing hinged, per side."),
+    alternative("Seated cable row","A comfortable grip, controlled reps.",{weighted:true,needs:"cables"}),
+    body("Inverted row","Bar in the rack at hip height — adjust your feet to scale it.")
+  ],
+  "conj-pull-apart":[
+    alternative("Cable face pull","Cable at face height, pull to the forehead.",{weighted:true,needs:"cables"}),
+    alternative("Rear-delt raise","Per hand, hinged and light.",{weighted:true,perHand:true}),
+    body("Prone snow angel","Face down, arms sweep from hips to overhead — upper-back endurance.")
+  ],
+  "conj-rear-delt":[
+    alternative("Band pull-apart","Band at chest height, straight arms, squeeze the shoulder blades.",{weighted:false,needs:"bands"}),
+    alternative("Cable face pull","Cable at face height, pull to the forehead.",{weighted:true,needs:"cables"}),
+    body("Prone snow angel","Face down, arms sweep from hips to overhead — upper-back endurance.")
+  ],
+  "conj-db-press":[
+    alternative("Barbell overhead press","Strict press, straight sets."),
+    alternative("Landmine press","Barbell in a corner, pressed from the shoulder, per side.",{weighted:true}),
+    body("Pike push-up","Hips high — the bodyweight overhead press.")
+  ],
+  "conj-landmine":[
+    alternative("Dumbbell overhead press","Per hand, strict.",{weighted:true,perHand:true}),
+    body("Pike push-up","Hips high — the bodyweight overhead press.")
+  ],
+  "conj-lat-raise":[
+    alternative("Cable lateral raise","Cable low, raise to shoulder height.",{weighted:true,needs:"cables"}),
+    body("Pike push-up","Hips high — the bodyweight overhead press.")
+  ],
+  "conj-hip-thrust":[
+    alternative("Barbell glute bridge","Shoulders down, bar across the hips — the floor version."),
+    alternative("Cable pull-through","Hinge against the cable, hard squeeze at the top.",{weighted:true,needs:"cables"}),
+    body("Single-leg glute bridge","One foot down, hips level — slow reps per side.")
+  ],
+  "conj-glute-bridge":[
+    alternative("Hip thrust","Shoulders on the bench, bar across the hips."),
+    body("Single-leg glute bridge","One foot down, hips level — slow reps per side.")
+  ],
+  "conj-band-abduction":[
+    alternative("Cable hip abduction","Cable low, leg sweeps out against it.",{weighted:true,needs:"cables"}),
+    body("Side-lying abduction","Top leg lifts against gravity — slow, no rolling back.")
+  ],
+  "conj-cable-crunch":[
+    alternative("Band crunch","Band anchored high — crunch down against it.",{weighted:false,needs:"bands"}),
+    body("Dead bug","Slow, ribs down, no arch.")
+  ],
+  "conj-pallof":[
+    alternative("Band Pallof press","Band at chest height — same press-out, resist the rotation.",{weighted:true,needs:"bands"}),
+    body("Dead bug","Slow, ribs down, no arch.")
+  ],
+  "conj-dead-bug":[
+    body("Plank","Forearms down, tall and tight."),
+    body("Side plank","On one forearm, stacked and tall — half the time each side.")
+  ],
+  "conj-sb-rollout":[
+    body("Dead bug","Slow, ribs down, no arch."),
+    body("Plank","Forearms down, tall and tight.")
+  ],
+  "conj-knee-raise":[
+    body("Lying knee tuck","On your back, knees to chest under control."),
+    body("Dead bug","Slow, ribs down, no arch.")
+  ],
+  "conj-plank":[
+    body("Dead bug","Slow, ribs down, no arch."),
+    body("Side plank","On one forearm, stacked and tall — half the time each side.")
   ]
 };
 swaps["squat-primer"] = swaps.squat;
