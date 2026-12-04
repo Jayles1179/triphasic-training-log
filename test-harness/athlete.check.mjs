@@ -55,7 +55,7 @@ const contacts = session => session.exercises
   .reduce((total, exercise) => total + exercise.sets * (Number(exercise.target) || 0), 0);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps athlete/v3", api.programMeta.program === "athlete" && api.programMeta.version === "v3");
+check("program stamps athlete/v4", api.programMeta.program === "athlete" && api.programMeta.version === "v4");
 check("8 weeks = 2 blocks of 4", api.weeks.length === 8);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));

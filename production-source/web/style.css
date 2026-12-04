@@ -316,4 +316,5 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 .circuit-timer.circuit-flash{border-color:var(--orange);box-shadow:0 0 0 2px var(--orange)}
 .circuit-actions{margin-top:8px}
 .circuit-move .prescription{margin-top:2px}
+.circuit-brief{margin:4px 0 0;color:var(--muted);font-size:.92rem}
 .circuit-score .conditioning-fields{margin-top:8px}

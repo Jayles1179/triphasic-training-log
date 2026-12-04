@@ -47,7 +47,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v7", api.programMeta.program === "rpe" && api.programMeta.version === "v7");
+check("program stamps rpe/v8", api.programMeta.program === "rpe" && api.programMeta.version === "v8");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -208,7 +208,7 @@ check("bands, no cables: hinge MID circuit pull is the band row, core the band P
 check("bands, no cables: press MID circuit pull is the band row",
   ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" }))[2] === "rpe-band-row",
   ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" })).join(", "));
-check("bands keep session math: press HIGH still 5 exercises, hinge LOW still 5 (v7: circuit + optional + mobility)",
+check("bands keep session math: press HIGH still 5 exercises, hinge LOW still 5 (v8: circuit + optional + mobility)",
   getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).exercises.length === 5 &&
   getSession(0, 2, { sets: {}, band: "low", anchor: "hinge" }).exercises.length === 5);
 api.rpeSaveSettings({ experience: "experienced", gear: bandsGear });

@@ -85,6 +85,7 @@ const media = mediaContext.__media;
       state: { sessions: {} } });
     vm.runInContext(files.map(f => readFileSync(WEB + f, "utf8")).join("\n") +
       `;globalThis.__api = { getSession, swaps, swapChoices,
+         furMovements: typeof furMovements !== "undefined" ? furMovements : null,
          rpeSaveSettings: typeof rpeSaveSettings !== "undefined" ? rpeSaveSettings : () => {} };`, ctx);
     return ctx.__api;
   };
@@ -107,6 +108,10 @@ const media = mediaContext.__media;
   collect(loadInto(["program-megan.js", "engine.js", "conditioning.js", "swaps.js"]), 8, "std");
   for (const file of ["program-rpe.js", "program-athlete.js", "program-furnace.js"]) {
     const api = loadInto([file, "engine.js", "conditioning.js", "swaps.js"]);
+    // Furnace deploys one rotating circuit per slot, so session
+    // enumeration alone cannot reach every catalog movement; the
+    // catalog itself is the authored source for its movement names.
+    if (api.furMovements) for (const def of Object.values(api.furMovements)) authored.add(def.name);
     const gearAll = { cables: true, dipBars: true, stabilityBall: true, medicineBall: true,
       kettlebells: true, treadmill: true, bands: true, pullUp: true, plyoBox: true, medBalls: true };
     for (const experience of ["novice", "intermediate", "experienced"])
@@ -121,6 +126,30 @@ const media = mediaContext.__media;
   console.log(`      coverage: ${Object.keys(media).length} mapped of ${authored.size} authored names`);
   check("(c) the bench press mapping is the verified medium-grip entry",
     media["Barbell bench press"]?.images[0].includes("Barbell_Bench_Press_-_Medium_Grip/0.jpg"));
+
+  // (h) The verified set, pinned by name (2026-12-03 full-map re-audit
+  // under Jason's standing verification rule: implement, start position,
+  // body position and steps must all match the programmed movement; a
+  // merely-close match is a fail). Any future map edit must update this
+  // pin deliberately, with the audit re-run — never silently.
+  const VERIFIED_SET = ["Back squat","Back squat primer","Band pull-apart","Barbell bench press","Barbell block pull","Barbell deadlift","Barbell front squat","Barbell glute bridge","Barbell overhead press","Barbell Romanian deadlift","Barbell speed deadlift","Benchmark — broad jump","Benchmark — power clean heavy single","Benchmark — squat top set","Benchmark · Goblet squat reps","Benchmark · Hip thrust top set","Bodyweight squat","Bodyweight squat jump","Box jump","Broad jump","Cable chest press","Cable face pull","Cable glute kickback","Cable lat pulldown","Cable lift","Cable pull-through","Cable reverse fly","Cable wood chop","Chest-supported DB row","Chest-supported dumbbell row","Chin-up","DB bench press","DB overhead press","DB reverse lunge","Dead bug","Deadlift","Decline push-up","Dumbbell bench press","Dumbbell floor press","Dumbbell overhead press","Dumbbell pullover","Dumbbell reverse lunge","Dumbbell row","Dumbbell squat to a bench","Explosive cable press","Farmer carry","Farmer's carry","Flat dumbbell bench press","Goblet squat","Hang power clean","Hex-bar deadlift","Hip thrust","Incline push-up","Inverted barbell row","Inverted row","Low box jump","Low dumbbell step-up","Low step-up","Med-ball chest throw","Medicine-ball overhead throw","Medicine-ball scoop toss","Mountain climbers","One-arm dumbbell row","Pallof press","Plank","Plyo push-up","Power clean","Push jerk","Seated cable row","Seated dumbbell calf raise","Seated dumbbell overhead press","Single-arm cable pulldown","Single-arm dumbbell row","Single-leg glute bridge","Snatch balance drill","Stability-ball hamstring curl","Standing broad jump","Standing medicine-ball scoop toss","Standing single-arm dumbbell press","Supported ankle circles","Tuck jump"];
+  check("(h) the mapped set is exactly the 2026-12-03 verified set (81 names)",
+    JSON.stringify(Object.keys(media).sort((a, b) => a.localeCompare(b))) === JSON.stringify(VERIFIED_SET),
+    `mapped=${Object.keys(media).length}`);
+  check("(h) the re-audit's failures stay unmapped (wrong start / catch / position / implement)",
+    ["Dumbbell hang clean", "Hang power snatch", "Below-knee hang power clean",
+     "Dumbbell split squat", "Split squat", "Band Pallof press",
+     "Chest-supported dumbbell reverse fly", "Dumbbell box squat"]
+      .every(name => !(name in media)));
+  check("(h) the presses remapped to the standing entries the programs prescribe",
+    media["Barbell overhead press"]?.images[0].includes("Standing_Military_Press/0.jpg") &&
+    media["DB overhead press"]?.images[0].includes("Standing_Dumbbell_Press/0.jpg") &&
+    media["Dumbbell overhead press"]?.images[0].includes("Standing_Dumbbell_Press/0.jpg"));
+  check("(h) the Furnace movements mapped to their verified entries",
+    media["Tuck jump"]?.images[0].includes("Knee_Tuck_Jump/0.jpg") &&
+    media["Mountain climbers"]?.images[0].includes("Mountain_Climbers/0.jpg") &&
+    media["Plank"]?.images[0].includes("Plank/0.jpg") &&
+    media["Dumbbell row"]?.images[0].includes("One-Arm_Dumbbell_Row/0.jpg"));
 }
 
 // ---------- Parts B + C: the built worker ----------
@@ -286,8 +315,8 @@ const deployCheckin = doc => {
       serverDoc = await (await fetch(origin + "/api/journal", { headers: { Cookie: rpe.cookie } })).json();
     }
     const sessionKeys = Object.keys(serverDoc.sessions?.["0-0"] ?? {}).sort();
-    check("(f) the journal stamps rpe/v7 and the session record gains no how-to field",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v7" &&
+    check("(f) the journal stamps rpe/v8 and the session record gains no how-to field",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v8" &&
       !JSON.stringify(serverDoc).includes("howto") &&
       sessionKeys.includes("checkin") && sessionKeys.includes("computedBand"),
       `program=${serverDoc.program} version=${serverDoc.programVersion} keys=${sessionKeys.join(",")}`);

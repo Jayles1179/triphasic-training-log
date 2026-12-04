@@ -1,6 +1,5 @@
-// First-client survey fix bundle checks (RPE v7 / triphasic v32 /
-// megan v5 / athlete v3).
-//
+// First-client survey fix bundle checks (shipped as RPE v7 / triphasic
+// v32 / megan v5 / athlete v3; section (g) added with the v33 fix build).
 // The cousin's survey after his first RPE session (2026-12-03) asked
 // for five things, plus Jason's rest-chips rider; this suite pins each
 // one against the REAL built worker in jsdom:
@@ -428,6 +427,65 @@ try {
     aDoc.querySelector("#rest-chips")?.hidden === false,
     firstKey);
   aDom.window.close();
+
+  // ---------- (g) info "i" behaviour on every shell (2026-12-03 fix) ----------
+  // The v32 checks above proved presence + copy on the RPE template.
+  // Jason then tapped an "i" in the real app and saw nothing: the
+  // FURNACE session view never rendered the panel at all, and on the
+  // long session views the panel opened screens above the tap with
+  // nothing scrolling it into view. These checks tap for real on each
+  // shell and assert the panel becomes present AND is scrolled to.
+  const jason2 = await signin(origin, JASON_PIN);
+  const j2Dom = await loadApp(origin, jason2.cookie, ".set-card");
+  const j2Doc = j2Dom.window.document;
+  const scrolledTo = [];
+  j2Dom.window.Element.prototype.scrollIntoView = function () { scrolledTo.push(this.className); };
+  clickEl(j2Dom, j2Doc.querySelector(".set-card [data-info-tip='rpe']"));
+  check("(g) Jason: tapping a set-row 'i' opens the RPE explainer",
+    await until(() => j2Doc.querySelector(".info-tip-panel")?.textContent.includes("Rate of Perceived Exertion")));
+  check("(g) Jason: the opened panel is scrolled into view (not left screens above the tap)",
+    scrolledTo.includes("info-tip-panel"), scrolledTo.join(","));
+  clickEl(j2Dom, j2Doc.querySelector(".set-card [data-info-tip='rpe']"));
+  check("(g) Jason: tapping it again closes the panel",
+    await until(() => !j2Doc.querySelector(".info-tip-panel")));
+  j2Dom.window.close();
+
+  const megan2 = await signin(origin, MEGAN_PIN);
+  const m2Dom = await loadApp(origin, megan2.cookie, ".set-card");
+  const m2Doc = m2Dom.window.document;
+  clickEl(m2Dom, m2Doc.querySelector(".set-card [data-info-tip='rpe']"));
+  check("(g) Megan: tapping a set-row 'i' opens the RPE explainer on her shell",
+    await until(() => m2Doc.querySelector(".info-tip-panel")?.textContent.includes("Rate of Perceived Exertion")));
+  m2Dom.window.close();
+
+  const fCreate = await fetch(origin + "/members", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jason.cookie },
+    body: new URLSearchParams({ action: "create", name: "Survey Furnace", program: "furnace" }),
+    redirect: "manual"
+  });
+  const fPin = (await fCreate.text()).match(/<strong>(\d{6})<\/strong>/)?.[1];
+  check("(g) a member can be created on the Furnace template for this check", !!fPin);
+  const fMember = await signin(origin, fPin);
+  const fDom = await loadApp(origin, fMember.cookie, "[data-rpe-checkin='energy']");
+  const fDoc = fDom.window.document;
+  clickEl(fDom, fDoc.querySelector(".rpe-checkin [data-info-tip='rpe']"));
+  check("(g) Furnace check-in: the workday 'i' opens the RPE explainer",
+    await until(() => fDoc.querySelector(".info-tip-panel")?.textContent.includes("Rate of Perceived Exertion")));
+  clickEl(fDom, fDoc.querySelector(".rpe-checkin [data-info-tip='rpe']"));
+  await until(() => !fDoc.querySelector(".info-tip-panel"));
+  clickEl(fDom, fDoc.querySelector("[data-rpe-checkin='workday'][data-value='1']"));
+  clickEl(fDom, fDoc.querySelector("[data-rpe-checkin='energy'][data-value='10']"));
+  clickEl(fDom, fDoc.querySelector("[data-rpe-checkin='soreness'][data-value='1']"));
+  clickEl(fDom, fDoc.querySelector("[data-rpe-deploy]"));
+  await until(() => fDoc.querySelector(".circuit-move"));
+  clickEl(fDom, fDoc.querySelector(".rpe-band-banner [data-info-tip='band']"));
+  check("(g) Furnace deployed: the banner 'i' opens the tier explainer (the view renders the panel now)",
+    await until(() => fDoc.querySelector(".info-tip-panel")?.textContent.includes("HIGH is the full day")));
+  clickEl(fDom, fDoc.querySelector(".rpe-band-banner [data-info-tip='band']"));
+  check("(g) Furnace deployed: tapping it again closes the panel",
+    await until(() => !fDoc.querySelector(".info-tip-panel")));
+  fDom.window.close();
 } finally {
   server.close();
 }

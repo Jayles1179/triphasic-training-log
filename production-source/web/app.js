@@ -919,6 +919,7 @@ function furnaceMovementsHTML(session) {
     return `<section class="exercise circuit-move">
       <h3><span class="circuit-move-name">${escapeHTML(exercise.name)}</span></h3>
       <p class="prescription"><strong>${dose(exercise)}</strong> ${doseLabel} · ${escapeHTML(exercise.detail)}</p>
+      ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}
       ${how ? `
       ${how}` : ""}
       ${inlineSwapsHTML(exercise,original)}
@@ -959,6 +960,7 @@ function furnaceSessionHTML(session,saved) {
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}${info.minutes} min · ${info.formatLabel}</span></div>
     <p class="intro">${session.focus}</p>
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
+    ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
     ${furnaceTimerHTML(session,saved)}
     ${furnaceMovementsHTML(session)}
@@ -1563,6 +1565,13 @@ view.addEventListener("click",event=>{
     openInfoTip = openInfoTip===button.dataset.infoTip ? null : button.dataset.infoTip;
     render();
     view.querySelector(`[data-info-tip="${button.dataset.infoTip}"]`)?.focus({preventScroll:true});
+    // The one shared panel renders once, near the top of the session
+    // view — on a phone that can be screens away from the tapped
+    // button, which reads as "nothing happened" (owner report,
+    // 2026-12-03). Bring the opened panel to the member: scroll it
+    // into view, the same scroll + highlight language as the
+    // traffic-light advance.
+    if (openInfoTip) view.querySelector(".info-tip-panel")?.scrollIntoView({block:"center"});
   } else if (button.dataset.restChip!==undefined) {
     retargetRest(Number(button.dataset.restChip));
   } else if (button.dataset.restReady!==undefined) {

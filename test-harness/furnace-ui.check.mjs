@@ -102,6 +102,21 @@ try {
   check("the movement rows render with doses",
     doc.querySelectorAll(".circuit-move").length === 5 &&
     doc.querySelector(".circuit-moves").textContent.includes("Dumbbell thruster"));
+  check("every circuit movement renders a brief description under it",
+    [...doc.querySelectorAll(".circuit-move")].every(move =>
+      move.querySelector(".circuit-brief")?.textContent.trim().length > 20),
+    [...doc.querySelectorAll(".circuit-move")].map(m => m.querySelector(".circuit-move-name")?.textContent).join(", "));
+  check("photo toggles render only on verified-map movements (Ember: dead bug only)",
+    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(",") === "Dead bug",
+    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(", "));
+  check("the banner 'i' opens the tier explainer in the furnace view (v2 fix)",
+    (() => {
+      doc.querySelector(".rpe-band-banner [data-info-tip='band']").click();
+      const panel = doc.querySelector(".info-tip-panel");
+      const ok = !!panel && panel.textContent.includes("HIGH is the full day");
+      if (panel) doc.querySelector(".rpe-band-banner [data-info-tip='band']").click();
+      return ok;
+    })());
   check("the score panel asks for rounds + reps and sets the mark",
     !!doc.querySelector('[data-score="rounds"]') && !!doc.querySelector('[data-score="reps"]') &&
     doc.querySelector(".circuit-score").textContent.includes("sets the mark"));

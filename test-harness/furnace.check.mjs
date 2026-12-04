@@ -39,7 +39,7 @@ vm.runInContext(source + "\n" + swapsSource + `
   rpeHealthPayload, rpeHealthURL, swapChoices, swapOptionVisible, swaps,
   rpeCheckinScore, rpeCheckinResult, rpeDeployPlan, furGentlestAlternative,
   furApplySlotAction, furPlanAdaptations, rpeFatigueAreas, furCircuits,
-  furTierMinutes, furnaceScoreText, furLastScore, furCircuitFor };`, context);
+  furMovements, furTierMinutes, furnaceScoreText, furLastScore, furCircuitFor };`, context);
 const api = context.__api;
 const { getSession, journalExercises } = api;
 const finishedAt = "2026-12-03T15:00:00.000Z";
@@ -56,7 +56,7 @@ function rotation(...entries) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps furnace/v1", api.programMeta.program === "furnace" && api.programMeta.version === "v1");
+check("program stamps furnace/v2", api.programMeta.program === "furnace" && api.programMeta.version === "v2");
 check("17 rolling weeks x 4 circuit days", api.weeks.length === 17 && api.days.length === 4);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -70,6 +70,19 @@ check("library holds 10 circuits across all four formats",
   ["amrap", "fortime", "emom", "intervals"].every(format =>
     api.furCircuits.some(circuit => circuit.format === format)),
   api.furCircuits.map(c => `${c.id}:${c.format}`).join(" "));
+
+// --- Brief descriptions (v2): every movement, every tier variant ------------
+check("every catalog movement carries a brief description (1-2 plain sentences)",
+  Object.values(api.furMovements).every(def =>
+    typeof def.brief === "string" && def.brief.trim().length > 20 &&
+    (def.brief.match(/\./g) ?? []).length <= 2),
+  Object.entries(api.furMovements).filter(([, d]) => !d.brief).map(([id]) => id).join(", "));
+check("every built movement at every circuit x tier carries its brief",
+  api.furCircuits.every(circuit => ["high", "mid", "low"].every(band => {
+    const session = getSession(0, 0, { sets: {}, band, circuit: circuit.id });
+    return session.exercises.length > 0 &&
+      session.exercises.every(exercise => typeof exercise.brief === "string" && exercise.brief.length > 20);
+  })));
 
 // --- The picker is the first step -------------------------------------------
 rotation();
