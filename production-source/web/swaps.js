@@ -620,6 +620,128 @@ const swaps = {
   "ath-mb-throw":[
     alternative("Cable wood chop","Cable machine — rotate through the trunk.",{weighted:true,perSide:false,needs:"cables"}),
     body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
+  ],
+  // Furnace template (v1): circuit movements. The same house shape —
+  // loaded options first, a bodyweight fallback last (the fatigue
+  // hierarchy's gentlest substitute) — with jumping options carrying
+  // an explicit jump flag so the circuit adaptation steps can take
+  // the jumping out of a slot without guessing from names.
+  "fur-thruster":[
+    alternative("Kettlebell thruster","One bell at the chest — squat, stand and press in one motion.",{weighted:true}),
+    db("Dumbbell push press","Dip, drive, press — the legs start it, the arms finish it."),
+    body("Bodyweight squat","Full depth, fast and crisp — the thruster without the load.")
+  ],
+  "fur-goblet-squat":[
+    db("Double dumbbell front squat","One dumbbell on each shoulder, full depth."),
+    body("Bodyweight squat","Full depth, fast and crisp.")
+  ],
+  "fur-squat":[
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest.",{weighted:true}),
+    body("Sit-to-stand","From a chair or box — stand up fully each rep, sit back with control.")
+  ],
+  "fur-box-jump":[
+    alternative("Broad jump","Two-foot jump for distance, stick the landing.",{weighted:false,jump:1}),
+    alternative("Bodyweight squat jump","Squat to parallel and jump, land soft.",{weighted:false,jump:1}),
+    body("Step-up","Onto a box or sturdy step — drive through the whole foot, no jumping.")
+  ],
+  "fur-broad-jump":[
+    alternative("Box jump","Two-foot jump onto the box, stand tall, step down.",{weighted:false,jump:1,needs:"plyoBox"}),
+    alternative("Bodyweight squat jump","Squat to parallel and jump, land soft.",{weighted:false,jump:1}),
+    body("Bodyweight squat","The grounded version — full depth, no air time.")
+  ],
+  "fur-squat-jump":[
+    alternative("Tuck jump","Jump and pull the knees up, land soft on the same spot.",{weighted:false,jump:1}),
+    body("Bodyweight squat","The grounded version — full depth, no air time.")
+  ],
+  "fur-tuck-jump":[
+    alternative("Bodyweight squat jump","Squat to parallel and jump, land soft.",{weighted:false,jump:1}),
+    body("Bodyweight squat","The grounded version — full depth, no air time.")
+  ],
+  "fur-skaters":[
+    alternative("Jumping lunges","Split jump, switch legs in the air, land soft.",{weighted:false,jump:1}),
+    body("Lateral step-overs","Step side to side over a line, staying low — no air time.")
+  ],
+  "fur-step-overs":[
+    alternative("Skater hops","Leap side to side, landing on one foot.",{weighted:false,jump:1}),
+    body("Bodyweight reverse lunge","Step back, drive up through the front foot, alternate legs.")
+  ],
+  "fur-step-up":[
+    db("Dumbbell reverse lunge","Light dumbbells at your sides, step back and drive up."),
+    body("Bodyweight reverse lunge","Step back, drive up through the front foot, alternate legs.")
+  ],
+  "fur-jump-lunge":[
+    db("Dumbbell reverse lunge","Light dumbbells at your sides — the lunge without the jump."),
+    body("Bodyweight reverse lunge","Step back, drive up through the front foot, alternate legs.")
+  ],
+  "fur-reverse-lunge":[
+    db("Dumbbell reverse lunge","Light dumbbells at your sides."),
+    body("Bodyweight squat","Full depth, fast and crisp.")
+  ],
+  "fur-kb-swing":[
+    alternative("Dumbbell swing","One dumbbell held by one head, hinge and snap like the bell.",{weighted:true}),
+    body("Glute bridge","Feet flat, hips through, squeeze at the top — the hinge with no load and no swing.")
+  ],
+  "fur-db-snatch":[
+    db("Dumbbell hang clean","From the hang to the shoulders, fast elbows."),
+    alternative("Kettlebell swing","Hinge and snap — the bell floats from hip power.",{weighted:true}),
+    body("Glute bridge","Feet flat, hips through, squeeze at the top — the hinge with no load.")
+  ],
+  "fur-db-deadlift":[
+    alternative("Kettlebell swing","Hinge and snap — the bell floats from hip power.",{weighted:true}),
+    body("Glute bridge","Feet flat, hips through, squeeze at the top — the hinge with no load.")
+  ],
+  "fur-push-press":[
+    db("Dumbbell overhead press","Strict press, no leg drive — lighter than the push press."),
+    body("Incline push-up","Hands on a bench, box or wall — the press with no load.")
+  ],
+  "fur-push-up":[
+    body("Plyo push-up","Press up hard enough that the hands leave the floor."),
+    body("Incline push-up","Hands on a bench, box or wall — straight line, full range.")
+  ],
+  "fur-plyo-push-up":[
+    body("Push-up","Straight line from head to heels, chest to an inch off the floor."),
+    body("Incline push-up","Hands on a bench, box or wall — the gentlest press.")
+  ],
+  "fur-db-row":[
+    db("Chest-supported dumbbell row","Face down on an incline bench if you have one, row to the hips."),
+    body("Inverted row","Under a bar or sturdy table — adjust your foot position to scale it.")
+  ],
+  "fur-farmer":[
+    alternative("Suitcase carry","One side at a time — stay tall, don't lean away from the load.",{weighted:true,perHand:true}),
+    body("Bear crawl","Hands and feet, knees hovering — the carry pattern on the floor.")
+  ],
+  "fur-burpee":[
+    body("Walk-out burpee","Walk the feet back to a plank and stand tall — no jump."),
+    body("Mountain climbers","Plank position, fast feet, quiet hips.")
+  ],
+  "fur-walkout-burpee":[
+    alternative("Burpee","Chest to floor, jump and clap overhead.",{weighted:false,jump:1}),
+    body("Mountain climbers","Plank position, fast feet, quiet hips.")
+  ],
+  "fur-mountain-climbers":[
+    body("Bear crawl","Hands and feet, knees hovering, back flat."),
+    body("Dead bug","Slow, ribs down, no arch — the finisher at its gentlest.")
+  ],
+  "fur-bear-crawl":[
+    body("Mountain climbers","Plank position, fast feet, quiet hips."),
+    body("Dead bug","Slow, ribs down, no arch — the finisher at its gentlest.")
+  ],
+  "fur-russian-twist":[
+    body("Standing medicine-ball chop","Light ball, rotate the whole trunk — counts without a ball too, hands clasped."),
+    body("Dead bug","Slow, ribs down, no arch — rotation traded for control.")
+  ],
+  "fur-dead-bug":[
+    body("Plank","Forearms down, straight line, breathe behind the brace."),
+    body("Bird dog","Hands and knees, reach opposite arm and leg long without shifting the hips.")
+  ],
+  "fur-plank":[
+    body("Dead bug","Slow, ribs down, no arch."),
+    body("Side plank","On one forearm, stacked and tall — half the time each side.")
+  ],
+  "fur-mb-throw":[
+    alternative("Medicine-ball overhead throw","Slam the ball down from overhead at full intent.",{weighted:false,needs:"medBalls"}),
+    body("Plyo push-up","Press up hard enough that the hands leave the floor."),
+    body("Incline push-up","Hands on a bench, box or wall — the gentlest press.")
   ]
 };
 swaps["squat-primer"] = swaps.squat;
@@ -734,7 +856,9 @@ function renderSwaps() {
     </div>
     <div class="notice"><strong>In this workout · ${active.name}</strong>
     <div>${targetText(active)} · ${active.detail}${active.cap ? ` Effort cap RPE ${active.cap}.` : ""}</div>
-    <div>A swap fills the remaining sets for this exercise. Each variation keeps its own load history.</div>${activeHow ? `
+    <div>${typeof furnaceProgram !== "undefined" && furnaceProgram ?
+      "A swap changes the movement for the rest of this circuit. The circuit's dose — reps, metres or seconds — carries to the substitute." :
+      "A swap fills the remaining sets for this exercise. Each variation keeps its own load history."}</div>${activeHow ? `
     ${activeHow}` : ""}</div>
     <div class="swap-options">${swapChoices(original,sessionStyle()).filter(option => swapOptionVisible(option,activeKey)).filter((option,index) => index<3 || option.logKey===activeKey).map(option => { const how = howFor(option); return `<article class="set-card swap-option">
       <div><h3>${option.name}</h3><p>${targetText(option)} · ${option.detail}${option.cap ? ` Effort cap RPE ${option.cap}.` : ""}</p>${how ? `

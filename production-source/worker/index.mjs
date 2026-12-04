@@ -61,6 +61,18 @@ const session = value => safeRecord(value, {
   }),
   computedScore:value => metric(value) && Number(value) >= 3 && Number(value) <= 30,
   computedBand:value => ["high", "mid", "low"].includes(value),
+  // Furnace stamps (v1; only furnace records write them). The deployed
+  // circuit and its format, the circuit timer's clock fields (numeric,
+  // mirroring the workout clock's), and the journaled score — rounds
+  // and/or reps for AMRAP and capped for-time finishes, total reps for
+  // EMOM and intervals, a finish time in seconds for for-time. The
+  // field set stays closed for everyone.
+  circuit:value => ["ember", "anvil", "kindling", "bellows", "slag", "coal-bed", "draft", "scorch", "hearth", "wildfire"].includes(value),
+  format:value => ["amrap", "emom", "fortime", "intervals"].includes(value),
+  circuitStartedAt:numeric, circuitElapsedMs:numeric,
+  scoreRounds:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 99,
+  scoreReps:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 99999,
+  scoreSeconds:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 3600,
   adaptations:value => Array.isArray(value) && value.length <= 6 && value.every(entry => safeRecord(entry, {
     slot:value => ["squat", "hinge", "press", "pull", "carry", "finisher"].includes(value),
     step:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 4,
@@ -133,7 +145,13 @@ const PROGRAM_PAGES = {
     eyebrow:"ATHLETE TRAINING TEMPLATE", heading:"Built for Sport",
     blurb:"Total-body sessions built around Olympic lifts, jumps and one rotating anchor lift. Every day starts with a readiness check-in — the score deploys the tier, and the Olympic openers stay capped for speed and positions.",
     brand:'ATHLETE<span class="brand-light"> TRAINING</span>', brandLabel:"Athlete Training workouts",
-    themeColor:"#101318", attrs:""}
+    themeColor:"#101318", attrs:""},
+  furnace:{script:"program-furnace.js", title:"Furnace Training Log",
+    description:"Furnace timed total-body circuits for CGA Athletics members: AMRAP, EMOM, for-time and interval circuits scaled to the day by the readiness check-in.",
+    eyebrow:"FURNACE TRAINING TEMPLATE", heading:"Beat the Clock",
+    blurb:"Total-body circuits against the clock — the readiness check-in deploys the tier, and the tier sets the clock: HIGH 20 minutes, MID 15, LOW 10. Every circuit keeps score, and the score is the progression.",
+    brand:'FURNACE<span class="brand-light"> TRAINING</span>', brandLabel:"Furnace Training workouts",
+    themeColor:"#fd4d01", attrs:""}
 };
 // The member-template registry: the programs a member account can be
 // granted, in the order the station and the program picker list them.
@@ -144,7 +162,8 @@ const PROGRAM_PAGES = {
 // Forged) is NOT a member template and never appears here.
 const MEMBER_PROGRAMS = [
   {id:"rpe", name:"RPE Training", station:"RPE template — readiness-based full-body training"},
-  {id:"athlete", name:"Athlete", station:"Athlete template — power & athleticism for sport"}
+  {id:"athlete", name:"Athlete", station:"Athlete template — power & athleticism for sport"},
+  {id:"furnace", name:"FURNACE", station:"FURNACE template — timed total-body circuits"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -819,7 +838,7 @@ footer p{margin:0}
 <p class="lede">Real training programs, written out in advance. You show up, the plan is waiting, and every set gets logged as you go.</p>
 </section>
 <h2>The training on offer</h2>
-<p class="intro">Four programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
+<p class="intro">Five programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
 <h3><span>01</span>Forged Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
@@ -854,6 +873,15 @@ footer p{margin:0}
 <div><dt>Built around</dt><dd>Power &amp; athleticism</dd></div>
 <div><dt>Sessions</dt><dd>3–4 a week, 30–60 min</dd></div>
 <div><dt>Extras</dt><dd>Optional conditioning day</dd></div>
+</dl>
+</div>
+<div class="card">
+<h3><span>05</span>FURNACE</h3>
+<p>Total-body circuits against the clock — AMRAP, EMOM, for-time and interval formats built from light dumbbells, kettlebells, bodyweight work and jumps. The readiness check-in sets the tier, and the tier sets the clock: 20, 15 or 10 minutes. Every circuit keeps score, so when it comes around again, the mark to beat is your own.</p>
+<dl class="facts">
+<div><dt>Built around</dt><dd>The clock &amp; the score</dd></div>
+<div><dt>Sessions</dt><dd>10–20 min, 3–5 a week</dd></div>
+<div><dt>Extras</dt><dd>A different circuit every session</dd></div>
 </dl>
 </div>
 <section>

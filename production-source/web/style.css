@@ -282,3 +282,17 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 .superset-note{background:#252e3c;border-left:3px solid var(--orange);border-radius:3px;padding:9px 11px;color:#f5f7fa;font-size:.9rem}
 .superset-pair h3{margin-top:14px}
 .superset-pair h3:first-of-type{margin-top:4px}
+/* Furnace template (v1): the circuit timer panel, movement rows and
+   score entry. The timer is visual only — expiry is the red panel,
+   the EMOM minute rollover is a brief accent flash — and it reuses
+   the rest timer's expired palette so "time" reads the same way
+   everywhere in the app. */
+.circuit-timer{display:grid;gap:4px;justify-items:center;text-align:center;background:#252e3c;color:#f5f7fa;border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+.circuit-structure{color:#c0c9d6;font-size:.82rem}
+.circuit-timer output{font-size:2.6rem;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}
+#circuit-phase{font-size:.95rem;min-height:1.3em}
+.circuit-timer.circuit-expired{background:#57262e;border-color:#ff8790}
+.circuit-timer.circuit-flash{border-color:var(--orange);box-shadow:0 0 0 2px var(--orange)}
+.circuit-actions{margin-top:8px}
+.circuit-move .prescription{margin-top:2px}
+.circuit-score .conditioning-fields{margin-top:8px}

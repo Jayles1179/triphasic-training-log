@@ -31,6 +31,16 @@ function choicesFor(dateKey,week,entries) {
     return {plans,reason:[1,3,5].includes(weekday) ?
       reason+" Lifting day — keep it easy and short if you also lift today." : reason};
   }
+  // Furnace template: conditioning IS the program — the circuits on
+  // the workout days are the conditioning. The tab explains the three
+  // tier clocks and keeps its log for any extra conditioning on top.
+  if (typeof programMeta !== "undefined" && programMeta.program === "furnace") {
+    return {plans:[
+      ["HIGH tier — 20-minute circuit",20,8,"The fullest circuit: hardest variants, highest reps, jump work at full dose. Deployed when the check-in scores 21 or more."],
+      ["MID tier — 15-minute circuit",15,6,"Eased variants and fewer reps, jump dose roughly halved. Deployed on a 13–20 check-in — the middling-day default."],
+      ["LOW tier — 10-minute circuit",10,4,"Grounded variants only — no jumping — and the fewest reps. Deployed on a 12-or-under check-in; a LOW day still advances the rotation."]
+    ],reason:"Furnace template — the check-in on each workout day sets the tier, and the tier sets the circuit's clock. Train the circuits from the Workouts tab; use this log for any extra conditioning on top."};
+  }
   // Readiness templates (RPE and Athlete): the Conditioning tab serves the tiered mini-day plans —
   // the same readiness tiers as the lifting days (Template D) — instead of
   // the triphasic engine's plans. The plans follow the modality toggle on
@@ -92,7 +102,7 @@ function renderConditioning() {
   // list is exactly what it has always been.
   const types = typeof programMeta !== "undefined" && programMeta.program === "megan"
     ? ["Run","Run–walk","Walk","Bike","Other"]
-    : typeof programMeta !== "undefined" && ["rpe", "athlete"].includes(programMeta.program)
+    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace"].includes(programMeta.program)
     ? ["Run","Run–walk","Walk","Treadmill","Bike","Rowing","Other"]
     : ["Run","Run–walk","Walk","Treadmill","Other"];
   const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});

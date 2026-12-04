@@ -9,10 +9,13 @@ let workoutTick;
 const healthExportSelections = new Set();
 const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
 const athleteProgram = typeof programMeta !== "undefined" && programMeta.program === "athlete";
-// The readiness templates (RPE and Athlete) share the template chrome:
-// setup panel, check-in picker, band banner and modality toggle. The
-// Apple Health hand-off stays RPE-only (athlete v1 has none).
-const templateProgram = rpeProgram || athleteProgram;
+const furnaceProgram = typeof programMeta !== "undefined" && programMeta.program === "furnace";
+// The readiness templates (RPE, Athlete and Furnace) share the template
+// chrome: setup panel, check-in picker, band banner and modality
+// toggle. The Apple Health hand-off stays RPE-only (athlete v1 and
+// furnace v1 have none). Furnace sessions render through their own
+// circuit panel (timer + score) instead of the set-logging body.
+const templateProgram = rpeProgram || athleteProgram || furnaceProgram;
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
 // the setup panel (view state only — opened automatically the first time
@@ -39,6 +42,15 @@ function rpeDraft() {
 function rpeSetsLogged(record) {
   return Object.values(record?.sets ?? {}).some(sets =>
     Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load))));
+}
+// Furnace: the session counts as started — for the band banner's and
+// the fatigue editor's downgrade-only rules — once the circuit timer
+// has run or a score is on the record. Checked separately from logged
+// sets because a circuit logs a score, not sets; other programs'
+// records never carry these fields.
+function furnaceStarted(record) {
+  return !!(record?.circuitStartedAt || record?.circuitElapsedMs != null ||
+    validNumber(record?.scoreRounds) || validNumber(record?.scoreReps) || validNumber(record?.scoreSeconds));
 }
 
 function notify(message) {
@@ -159,6 +171,7 @@ function workoutClockHTML(record) {
 function sessionStatus(record) {
   if (record.finished) return "Finished";
   if (record.workoutStartedAt || record.workoutElapsedMs != null) return "In progress";
+  if (furnaceProgram && furnaceStarted(record)) return "In progress";
   const hasResults = Object.values(record.sets).some(sets =>
     Object.values(sets).some(row => validNumber(row.value) || validNumber(row.load)));
   return hasResults ? "In progress" : "Ready";
@@ -167,7 +180,9 @@ function workoutAction(status) {
   return status==="Finished" ? "View logged sets" : status==="In progress" ? "Resume workout" : "Start workout";
 }
 function weekPlanHTML() {
-  const finished = days.slice(0,3).filter((_,index) => recordFor(state.week,index).finished).length;
+  // Furnace counts all four days — every day is a circuit day there;
+  // the other programs keep the 3-lifting-day tally.
+  const finished = days.slice(0, furnaceProgram ? days.length : 3).filter((_,index) => recordFor(state.week,index).finished).length;
   const selectedPhase = phases.find(phase => state.week >= phase.start && state.week < phase.end);
   const selectedWeek = weeks[state.week];
   const oldUnload = legacyUnload(state.week,currentRecord());
@@ -194,7 +209,7 @@ function weekPlanHTML() {
         }).join("")}</div></div>`).join("")}</div>`).join("")}
     <p class="muted">${oldUnload ? weeks[unloadWeek].focus : selectedWeek.focus}</p>
     </details>
-    <p class="week-tally">${finished} of 3 lifting days finished</p>
+    <p class="week-tally">${furnaceProgram ? `${finished} of 4 circuit days finished` : `${finished} of 3 lifting days finished`}</p>
     <div class="days" role="group" aria-label="Training days">${days.map((day,index) => {
       const status = sessionStatus(recordFor(state.week,index));
       return `<button type="button" class="day" data-day="${index}" aria-pressed="${state.day===index}">
@@ -308,7 +323,7 @@ const touchedLoadFields = new Set();
 const loadTouchKey = (exercise,index) =>
   `${keyFor(state.week,state.day)}:${exerciseLogKey(exercise)}:${index}`;
 function inlineSwapsHTML(exercise,original) {
-  if (currentRecord().finished || state.day===3 || original.id==="broad-jump") return "";
+  if (currentRecord().finished || (state.day===3 && !furnaceProgram) || original.id==="broad-jump") return "";
   if (!swaps[original.id]?.length) return "";
   const choices = swapChoices(original,sessionStyle())
     .filter(option => swapOptionVisible(option, exercise.logKey ?? original.id))
@@ -527,7 +542,9 @@ function rpeModalityToggleHTML(session) {
 // the Deploy button arms once the three scores are answered.
 function rpeCheckinHTML(session) {
   const draft = rpeDraft();
-  const anchorLine = session.rpeAnchor === "conditioning" ?
+  const anchorLine = furnaceProgram && session.furnaceCircuit ?
+    `Next in the rotation: Circuit ${session.furnaceCircuit.number} — ${escapeHTML(session.furnaceCircuit.name)} (${session.furnaceCircuit.formatLabel}). The check-in picks the tier, and the tier sets the clock: HIGH 20 · MID 15 · LOW 10 minutes.` :
+    session.rpeAnchor === "conditioning" ?
     "Conditioning mini-day — it never touches the anchor rotation." :
     `${rpeAnchorTitles[session.rpeAnchor]} anchor · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning (caps one notch lower, one fewer anchor set)" : ""}`;
   const scoreRow = (field, label, hint) => `
@@ -579,23 +596,30 @@ function rpeFatigueEditorHTML(logged) {
     </div>`;
   }).join("")}</div>
   <p class="muted">${logged
-    ? "Sets are logged: you can add fatigue or mark an area as pain, but not take any away."
+    ? furnaceProgram
+      ? "The circuit has started: you can add fatigue or mark an area as pain, but not take any away."
+      : "Sets are logged: you can add fatigue or mark an area as pain, but not take any away."
     : "Applying re-deploys today's easings. Your check-in answers and computed band stay as recorded."}</p>
   <div class="rpe-band-actions"><button type="button" class="button primary" data-rpe-edit-done>Apply fatigue changes</button></div>`;
 }
 function rpeBandBannerHTML(session,saved) {
   const band = session.rpeBand;
   const order = {high:3, mid:2, low:1};
-  const logged = rpeSetsLogged(saved);
+  const logged = rpeSetsLogged(saved) || (furnaceProgram && furnaceStarted(saved));
   const options = ["high","mid","low"].filter(other => other!==band && (!logged || order[other]<order[band]));
   const anchorText = session.rpeAnchor==="conditioning" ? "Conditioning" : `${rpeAnchorTitles[session.rpeAnchor]} anchor`;
-  const bandActions = !saved.finished && options.length ? `<div class="rpe-band-actions"><span>${logged ? "Running on empty? Drop a tier:" : "Wrong tier? Change it before the first working set:"}</span>${options.map(other =>
+  // Furnace sessions carry a circuit instead of an anchor and a block:
+  // the banner's context names the circuit, its format and its clock.
+  const contextText = furnaceProgram && session.furnaceCircuit ?
+    `Circuit ${session.furnaceCircuit.number} · ${escapeHTML(session.furnaceCircuit.name)} · ${session.furnaceCircuit.formatLabel}` :
+    `${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}`;
+  const bandActions = !saved.finished && options.length ? `<div class="rpe-band-actions"><span>${logged ? "Running on empty? Drop a tier:" : furnaceProgram ? "Wrong tier? Change it before the circuit starts:" : "Wrong tier? Change it before the first working set:"}</span>${options.map(other =>
       `<button type="button" class="button" data-rpe-band="${other}">${rpeBandLabels[other]}</button>`).join("")}</div>` : "";
-  const downgradeLine = saved.downgrade ? `<br>Started ${saved.downgrade.replaceAll(">", " → ").toUpperCase()} — logged sets are kept.` : "";
+  const downgradeLine = saved.downgrade ? `<br>Started ${saved.downgrade.replaceAll(">", " → ").toUpperCase()} — ${furnaceProgram ? "the check-in and its easings stand." : "logged sets are kept."}` : "";
   if (!saved.checkin) {
     // Sessions deployed before v5 carry the single readiness number and
     // no check-in; their banner renders exactly as it always has.
-    return `<div class="notice rpe-band-banner"><strong>Readiness ${saved.readiness} · ${rpeBandLabels[band]} band</strong> · ${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}
+    return `<div class="notice rpe-band-banner"><strong>Readiness ${saved.readiness} · ${rpeBandLabels[band]} band</strong> · ${contextText}
     ${downgradeLine}
     ${bandActions}
   </div>`;
@@ -606,7 +630,7 @@ function rpeBandBannerHTML(session,saved) {
       : "none flagged"}</span>
     <button type="button" class="button" data-rpe-fatigue-edit aria-expanded="${rpeFatigueEditOpen}">${rpeFatigueEditOpen ? "Close editor" : "Edit fatigue"}</button></div>
     ${rpeFatigueEditOpen ? rpeFatigueEditorHTML(logged) : ""}` : "";
-  return `<div class="notice rpe-band-banner"><strong>${rpeBandLabels[band]} band</strong> · ${anchorText} · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning" : ""}
+  return `<div class="notice rpe-band-banner"><strong>${rpeBandLabels[band]} band</strong> · ${contextText}
     ${downgradeLine}
     ${saved.whyLine ? `<br><span class="rpe-whyline">${escapeHTML(saved.whyLine)}</span>` : ""}
     ${session.rpeCondNote ? `<br><strong>${escapeHTML(session.rpeCondNote)}</strong>` : ""}
@@ -722,6 +746,167 @@ async function sendSurvey() {
     if (current) current.textContent = surveyStatus;
   }
 }
+// ---- Furnace circuit panel ---------------------------------------------------
+//
+// A deployed furnace session renders its own body: the format-aware
+// circuit timer (visual only — this app never plays sound), the
+// movement rows with their Alternatives folds and how-to toggles, and
+// the score entry. The timer state lives on the record exactly like
+// the workout clock (circuitStartedAt / circuitElapsedMs), so leaving
+// mid-circuit and coming back loses nothing; the display is a pure
+// function of the elapsed time, computed the same way by the initial
+// render and by the 250 ms ticker.
+let circuitTick;
+function circuitElapsedMs(record,now=Date.now()) {
+  return (record.circuitElapsedMs ?? 0) +
+    (record.circuitStartedAt ? Math.max(0,now-record.circuitStartedAt) : 0);
+}
+function circuitDisplay(session,record,now=Date.now()) {
+  const info = session.furnaceCircuit;
+  const capMs = info.minutes*60000;
+  const elapsed = circuitElapsedMs(record,now);
+  const names = session.exercises.map(exercise => exercise.name);
+  if (info.format === "fortime") {
+    const remaining = Math.max(0,capMs-elapsed);
+    return { main: clockText(Math.ceil(remaining/1000)), expired: elapsed >= capMs && elapsed > 0, flash: false,
+      sub: elapsed >= capMs ? "Time — the clock wins. Record the rounds + reps you reached below." :
+        `${info.rounds} rounds for time · ${clockText(Math.floor(elapsed/1000))} elapsed` };
+  }
+  if (info.format === "emom") {
+    const minute = Math.min(info.minutes, Math.floor(elapsed/60000)+1);
+    const movement = names.length ? names[(minute-1)%names.length] : "";
+    return { main: clockText(Math.floor(Math.min(elapsed,capMs)/1000)), expired: elapsed >= capMs, flash: !!record.circuitStartedAt && elapsed > 0 && elapsed < capMs && (elapsed%60000) < 1000,
+      sub: elapsed >= capMs ? "Time — every minute is done. Record your total reps below." :
+        `Minute ${minute} of ${info.minutes} · ${movement}` };
+  }
+  if (info.format === "intervals") {
+    const cycle = info.workSec+info.restSec;
+    const stations = Math.max(1,names.length);
+    const totalSec = info.rounds*stations*cycle;
+    const elapsedSec = elapsed/1000;
+    if (elapsedSec >= totalSec) {
+      return { main: "0:00", expired: true, flash: false,
+        sub: "Time — every round is done. Record your total reps below." };
+    }
+    const position = Math.floor(elapsedSec/cycle);
+    const station = position%stations;
+    const round = Math.floor(position/stations)+1;
+    const phaseT = elapsedSec%cycle;
+    if (phaseT < info.workSec) {
+      return { main: clockText(Math.ceil(info.workSec-phaseT)), expired: false, flash: false,
+        sub: `WORK · Round ${round} of ${info.rounds} · Station ${station+1} of ${stations} — ${names[station] ?? ""}` };
+    }
+    const next = (station+1)%stations;
+    return { main: clockText(Math.ceil(cycle-phaseT)), expired: false, flash: false,
+      sub: `REST · Round ${round} of ${info.rounds} · Next — ${names[next] ?? ""}` };
+  }
+  // AMRAP: count up to the cap, then freeze on Time.
+  return { main: clockText(Math.floor(Math.min(elapsed,capMs)/1000)), expired: elapsed >= capMs, flash: false,
+    sub: elapsed >= capMs ? "Time — record your rounds + reps below." :
+      `AMRAP · ${info.minutes}:00 cap · ${clockText(Math.floor(Math.max(0,capMs-elapsed)/1000))} left` };
+}
+function syncCircuitClock() {
+  clearInterval(circuitTick);
+  const display = document.querySelector("#circuit-clock");
+  if (!display) return;
+  const record = currentRecord();
+  const session = getSession(state.week,state.day,record);
+  if (!session.furnaceCircuit) return;
+  session.exercises = activeExercises(session,record);
+  const phase = document.querySelector("#circuit-phase");
+  const panel = document.querySelector(".circuit-timer");
+  const update = () => {
+    const shown = circuitDisplay(session,record);
+    if (display.textContent!==shown.main) display.textContent = shown.main;
+    if (phase && phase.textContent!==shown.sub) phase.textContent = shown.sub;
+    if (panel) {
+      panel.classList.toggle("circuit-expired",shown.expired);
+      panel.classList.toggle("circuit-flash",shown.flash);
+    }
+  };
+  update();
+  if (record.circuitStartedAt) circuitTick = setInterval(update,250);
+}
+function furnaceTimerHTML(session,saved) {
+  const info = session.furnaceCircuit;
+  const shown = circuitDisplay(session,saved);
+  const running = !!saved.circuitStartedAt;
+  const started = running || saved.circuitElapsedMs != null;
+  const structure = info.format === "fortime" ? `${info.rounds} rounds for time · ${info.minutes} min cap` :
+    info.format === "intervals" ? `${info.rounds} rounds · ${info.workSec}s work / ${info.restSec}s rest` :
+    info.format === "emom" ? `${info.minutes} minutes · one movement on the minute` :
+    `${info.minutes} min cap · as many rounds as possible`;
+  return `<div class="circuit-timer${shown.expired ? " circuit-expired" : ""}">
+    <div class="circuit-structure">${structure}${info.contacts ? ` · Jump contacts ${info.contacts}${info.format === "amrap" ? " / round" : ""}` : ""}</div>
+    <output id="circuit-clock" aria-label="Circuit timer" aria-live="off">${shown.main}</output>
+    <div id="circuit-phase" aria-live="polite">${shown.sub}</div>
+    ${saved.finished ? "" : `<div class="actions circuit-actions">
+      ${running ? `<button type="button" class="button" data-circuit-timer="pause">Pause</button>` :
+        `<button type="button" class="button primary" data-circuit-timer="start">${started ? "Resume the clock" : "Start the clock"}</button>`}
+      ${started ? `<button type="button" class="button" data-circuit-timer="reset">Reset</button>` : ""}
+    </div>`}
+  </div>`;
+}
+function furnaceMovementsHTML(session) {
+  const originals = new Map(getSession(state.week,state.day,currentRecord()).exercises.map(exercise => [exercise.id,exercise]));
+  const info = session.furnaceCircuit;
+  const doseLabel = info.format === "emom" ? "per minute" : info.format === "intervals" ? "per work window" : "per round";
+  return `<div class="circuit-moves">${session.exercises.map(exercise => {
+    const original = originals.get(exercise.id) ?? exercise;
+    const how = howToHTML(exercise);
+    return `<section class="exercise circuit-move">
+      <h3><span class="circuit-move-name">${escapeHTML(exercise.name)}</span></h3>
+      <p class="prescription"><strong>${dose(exercise)}</strong> ${doseLabel} · ${escapeHTML(exercise.detail)}</p>
+      ${how ? `
+      ${how}` : ""}
+      ${inlineSwapsHTML(exercise,original)}
+    </section>`;
+  }).join("")}</div>`;
+}
+function furnaceScoreHTML(session,saved) {
+  const info = session.furnaceCircuit;
+  const readonly = saved.finished ? "readonly" : "";
+  const num = (field,label,value,max) =>
+    `<label class="field">${label}<input data-score="${field}" type="number" min="0" max="${max}" step="1" inputmode="numeric" value="${value ?? ""}" ${readonly}></label>`;
+  let fields = "";
+  if (info.format === "amrap") {
+    fields = num("rounds","Rounds completed",saved.scoreRounds,99) +
+      num("reps","Extra reps into the next round",saved.scoreReps,9999);
+  } else if (info.format === "fortime") {
+    const seconds = Number(saved.scoreSeconds);
+    const hasTime = Number.isFinite(seconds) && seconds > 0;
+    fields = num("minutes","Finish time — minutes",hasTime ? Math.floor(seconds/60) : "",59) +
+      num("secondsPart","Finish time — seconds",hasTime ? seconds%60 : "",59) +
+      `<p class="muted">Finished inside the ${info.minutes}:00 cap? Enter the finish time. The clock won instead? Leave the time blank and enter what you reached:</p>` +
+      num("rounds","Rounds completed (if capped)",saved.scoreRounds,99) +
+      num("reps","Extra reps (if capped)",saved.scoreReps,9999);
+  } else {
+    fields = num("reps","Total reps completed",saved.scoreReps,99999) +
+      `<p class="muted">Count every rep across the whole session — ${info.format === "emom" ? "every minute, every movement" : "every station, every round"}. Timed holds (the plank) don't count toward reps.</p>`;
+  }
+  return `<section class="exercise circuit-score"><h3>Your score</h3>
+    <div class="conditioning-fields">${fields}</div>
+    ${info.lastScore ? `<p class="muted">Last time (${rpeBandLabels[info.lastBand]}): ${escapeHTML(info.lastScore)}. Beat it.</p>` :
+      `<p class="muted">First time on this circuit at this tier — this score sets the mark.</p>`}
+  </section>`;
+}
+function furnaceSessionHTML(session,saved) {
+  const info = session.furnaceCircuit;
+  return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
+    <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}</p><h2>${session.name}</h2></div>
+    <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}${info.minutes} min · ${info.formatLabel}</span></div>
+    <p class="intro">${session.focus}</p>
+    <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
+    ${rpeBandBannerHTML(session,saved)}
+    ${furnaceTimerHTML(session,saved)}
+    ${furnaceMovementsHTML(session)}
+    ${furnaceScoreHTML(session,saved)}
+    <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="How the circuit felt, swaps or adjustments">${escapeHTML(saved.note)}</textarea></label>
+    ${finishBoxesHTML(saved)}
+    <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
+    ${surveyHTML()}
+    </section></div>`;
+}
 function renderSession() {
   const session = getSession(state.week,state.day,currentRecord());
   const saved = currentRecord();
@@ -733,6 +918,7 @@ function renderSession() {
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${rpeCheckinHTML(session)}
     </section></div>`;
+  if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
   return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
@@ -786,6 +972,21 @@ function resultHTML(exercise,index,row) {
 function workoutLogHTML(key,record,expanded=false) {
   const [week,day] = key.split("-").map(Number);
   const date = new Date(record.finished).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+  if (furnaceProgram && record.circuit) {
+    // A furnace log entry is the circuit, the tier and the score — the
+    // progression record — over the movement list, not set rows.
+    const session = getSession(week,day,record);
+    const info = session.furnaceCircuit;
+    const score = typeof furnaceScoreText === "function" ? furnaceScoreText(record) : null;
+    return `<details class="exercise-history workout-log" ${expanded ? "open" : ""}>
+    <summary>${info ? `Circuit ${info.number} · ${escapeHTML(info.name)}` : "Furnace circuit"} <small>${date}${record.band ? " · "+rpeBandLabels[record.band] : ""}${score ? ` · Score ${escapeHTML(score)}` : ""}${durationLabel(record) ? " · "+durationLabel(record) : ""}</small></summary>
+    <div class="workout-log-results">
+    ${info ? `<p>${info.formatLabel} · ${info.minutes} min clock${record.whyLine ? ` — ${escapeHTML(record.whyLine)}` : ""}</p>` : ""}
+    <p class="muted">${session.exercises.map(exercise => escapeHTML(exercise.name)).join(" · ")}</p>
+    ${record.note ? `<p class="logged-note">${escapeHTML(record.note)}</p>` : ""}
+    <button type="button" class="button" data-history="${key}">Open workout</button>
+    </div></details>`;
+  }
   const exercises = recordedExercises(week,day,record);
   const avgRpe = sessionAvgRpe(record);
   const dayTitle = templateProgram && record.anchor ?
@@ -939,10 +1140,11 @@ function activeTab() {
 }
 function render() {
   const tab = activeTab();
-  const count = completed().filter(([key])=>!key.endsWith("-3")).length;
-  document.querySelector("#hero-count").innerHTML = `${count}<span> / ${weeks.length*3}</span>`;
+  const count = completed().filter(([key])=>furnaceProgram || !key.endsWith("-3")).length;
+  const heroTotal = weeks.length * (furnaceProgram ? days.length : 3);
+  document.querySelector("#hero-count").innerHTML = `${count}<span> / ${heroTotal}</span>`;
   const blockProgress = document.querySelector("#block-progress");
-  blockProgress.max = weeks.length*3;
+  blockProgress.max = heroTotal;
   blockProgress.value = count;
   document.querySelectorAll("[data-tab]").forEach(link=>{
     if (link.dataset.tab===tab) link.setAttribute("aria-current","page");
@@ -958,6 +1160,7 @@ function render() {
   }
   updateTimer();
   syncWorkoutClock();
+  syncCircuitClock();
 }
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
@@ -1087,9 +1290,28 @@ function writeSetField(record,field) {
   row[property] = value;
   return row;
 }
+// Furnace score entry: rounds / reps land as their own fields; the
+// for-time finish time is two inputs (minutes + seconds) combined
+// into scoreSeconds. Clearing a field clears its stamp.
+function writeScoreField(record,field) {
+  const kind = field.dataset.score;
+  const value = field.value.trim() === "" ? null : Number(field.value);
+  if (kind === "rounds") {
+    if (value === null) delete record.scoreRounds;
+    else record.scoreRounds = value;
+  } else if (kind === "reps") {
+    if (value === null) delete record.scoreReps;
+    else record.scoreReps = value;
+  } else if (kind === "minutes" || kind === "secondsPart") {
+    const minutes = view.querySelector('[data-score="minutes"]')?.value ?? "";
+    const seconds = view.querySelector('[data-score="secondsPart"]')?.value ?? "";
+    if (minutes === "" && seconds === "") delete record.scoreSeconds;
+    else record.scoreSeconds = (Number(minutes) || 0)*60 + (Number(seconds) || 0);
+  }
+}
 view.addEventListener("input",event=>{
   const field = event.target;
-  if (!field.matches("[data-field],#notes,#duration") || currentRecord().finished) return;
+  if (!field.matches("[data-field],[data-score],#notes,#duration") || currentRecord().finished) return;
   if (field.validity && !field.validity.valid) {
     field.setAttribute("aria-invalid","true");
     return;
@@ -1101,6 +1323,7 @@ view.addEventListener("input",event=>{
   const record = mutateCurrent();
   if (field.id==="notes") record.note = field.value;
   else if (field.id==="duration") record.duration = field.value;
+  else if (field.dataset.score!==undefined) writeScoreField(record,field);
   else writeSetField(record,field);
   const saved = persist();
   if (field.dataset.field==="rpe") refreshAvgRpe();
@@ -1260,10 +1483,19 @@ view.addEventListener("click",event=>{
     record.computedScore = result.score;
     record.computedBand = result.band;
     record.band = result.band;
-    record.anchor = session.rpeAnchor;
-    if (session.rpeAnchor === "conditioning") record.modality = session.rpeModality;
-    record.block = session.rpeBlock;
-    record.blockWeek = session.rpeBlockWeek;
+    if (furnaceProgram) {
+      // Furnace stamps the circuit and its format instead of an anchor
+      // and a block — the deployed session never changes its circuit.
+      if (session.furnaceCircuit) {
+        record.circuit = session.furnaceCircuit.id;
+        record.format = session.furnaceCircuit.format;
+      }
+    } else {
+      record.anchor = session.rpeAnchor;
+      if (session.rpeAnchor === "conditioning") record.modality = session.rpeModality;
+      record.block = session.rpeBlock;
+      record.blockWeek = session.rpeBlockWeek;
+    }
     const plan = rpeDeployPlan(state.week, state.day, record);
     if (plan.adaptations.length) record.adaptations = plan.adaptations;
     else delete record.adaptations;
@@ -1286,7 +1518,7 @@ view.addEventListener("click",event=>{
     if (draft[area]) {
       // Downgrade-only once sets are logged: an area flagged at check-in
       // cannot be unflagged mid-session.
-      if (rpeSetsLogged(saved) && (saved.checkin?.fatigue ?? []).some(flag => flag.area === area)) {
+      if ((rpeSetsLogged(saved) || (furnaceProgram && furnaceStarted(saved))) && (saved.checkin?.fatigue ?? []).some(flag => flag.area === area)) {
         notify("Sets are logged — fatigue flagged at check-in can't be taken away now.");
         return;
       }
@@ -1299,7 +1531,7 @@ view.addEventListener("click",event=>{
     const area = button.dataset.area;
     const draft = rpeFatigueDraft ?? (rpeFatigueDraft = {});
     const original = (saved.checkin?.fatigue ?? []).find(flag => flag.area === area);
-    if (rpeSetsLogged(saved) && original?.kind === "pain" && button.dataset.rpeEditKind === "sore") {
+    if ((rpeSetsLogged(saved) || (furnaceProgram && furnaceStarted(saved))) && original?.kind === "pain" && button.dataset.rpeEditKind === "sore") {
       notify("Sets are logged — a pain flag can't soften to sore now.");
       return;
     }
@@ -1330,7 +1562,8 @@ view.addEventListener("click",event=>{
     const current = record.band;
     if (["high","mid","low"].includes(next) && next!==current) {
       const logged = Object.values(record.sets ?? {}).some(sets =>
-        Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load))));
+        Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load)))) ||
+        (furnaceProgram && furnaceStarted(record));
       const order = {high:3, mid:2, low:1};
       if (logged && order[next]>order[current]) {
         notify("Sets are logged — the band can only drop from here.");
@@ -1426,6 +1659,22 @@ view.addEventListener("click",event=>{
     const target = set?.querySelector("[data-next-set]") ?? view.querySelector("#workout-warmup");
     target.focus({preventScroll:true});
     (set ?? target).scrollIntoView({block:"start",behavior:"instant"});
+  } else if (button.dataset.circuitTimer!==undefined) {
+    // Furnace circuit timer: start / pause / reset, persisted on the
+    // record like the workout clock. Visual only — no sound, ever.
+    if (currentRecord().finished) return;
+    const record = mutateCurrent();
+    if (button.dataset.circuitTimer==="start" && !record.circuitStartedAt) {
+      record.circuitStartedAt = Date.now();
+    } else if (button.dataset.circuitTimer==="pause" && record.circuitStartedAt) {
+      record.circuitElapsedMs = circuitElapsedMs(record);
+      delete record.circuitStartedAt;
+    } else if (button.dataset.circuitTimer==="reset") {
+      delete record.circuitStartedAt;
+      delete record.circuitElapsedMs;
+    }
+    persist();
+    render();
   } else if (button.hasAttribute("data-next-set")) advanceSet(button);
   else if (button.id==="stop-rest") {
     stopRest();
@@ -1454,13 +1703,20 @@ view.addEventListener("click",event=>{
     }
     else {
       const hasSet = Object.values(record.sets).some(sets=>Object.values(sets).some(row=>validNumber(row.value)));
-      if (!hasSet && !record.workoutStartedAt && record.workoutElapsedMs == null) {
-        return notify("Start the workout or enter a set before finishing.");
+      if (!hasSet && !record.workoutStartedAt && record.workoutElapsedMs == null &&
+          !(furnaceProgram && furnaceStarted(record))) {
+        return notify(furnaceProgram ?
+          "Start the circuit clock or enter your score before finishing." :
+          "Start the workout or enter a set before finishing.");
       }
       const now = Date.now();
       if (record.workoutStartedAt) {
         record.workoutElapsedMs = workoutElapsed(record,now);
         delete record.workoutStartedAt;
+      }
+      if (furnaceProgram && record.circuitStartedAt) {
+        record.circuitElapsedMs = circuitElapsedMs(record,now);
+        delete record.circuitStartedAt;
       }
       const workoutPrefix = keyFor(state.week,state.day)+":";
       for (const key of restedSets) {
