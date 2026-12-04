@@ -30,7 +30,7 @@ const unloadWeek = 8;
 // Program identity (v23): journal.js stamps every saved journal with this
 // program's name and version, and shared modules read the optional globals
 // below to stay program-agnostic. None of this touches session content.
-const programMeta = {program:"triphasic", version:"v29"};
+const programMeta = {program:"triphasic", version:"v30"};
 const benchmarkExerciseId = "broad-jump";
 const isPowerWeek = week => (week>=4 && week<unloadWeek) || week>=15;
 const legacyUnload = (week,record) => week===7 && (record?.finished || Object.keys(record?.sets ?? {}).length) &&

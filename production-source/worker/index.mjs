@@ -106,14 +106,15 @@ const ACCOUNTS = [
   {id:"rpe", pinEnv:"RPE_PIN", program:"rpe"}
 ];
 // Per-program shell text: the served page loads the account's program
-// module and carries its titles. The triphasic values reproduce the
-// pre-multi-account page byte for byte.
+// module and carries its titles. The triphasic values reproduced the
+// pre-multi-account page byte for byte until v30, when Jason's program
+// was renamed Forged in these fills (title, brand, brand label, blurb).
 const PROGRAM_PAGES = {
-  triphasic:{script:"program.js", title:"Triphasic Training Log",
+  triphasic:{script:"program.js", title:"Forged Training Log",
     description:"Log and progress your 17-week strength and power program.",
     eyebrow:"17-WEEK TRAINING PLAN", heading:"Strength &amp; Power",
-    blurb:"Triphasic, unload, then hypertrophy, strength and power.",
-    brand:'TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>', brandLabel:"Triphasic workouts",
+    blurb:"Eccentric, isometric and concentric phases, an unload, then hypertrophy, strength and power.",
+    brand:'FORGED<span class="brand-light"> TRAINING</span>', brandLabel:"Forged Training workouts",
     themeColor:"#101318", attrs:""},
   megan:{script:"program-megan.js", title:"Megan's Training Log",
     description:"Log and progress your 8-week toning and strength program.",
@@ -180,9 +181,10 @@ async function accountForRequest(request, env) {
 // Megan's shell alone carries data-program="megan" on <html>, which is
 // what her light theme in style.css scopes to. The header brand is part
 // of the fill too (RPE v3): the RPE shell's brand reads "RPE TRAINING";
-// the triphasic and megan fills carry the original brand markup, so
-// their shells stay byte for byte what they were. The triphasic values
-// (empty attrs, #101318) reproduce the pre-theme shell byte for byte.
+// Megan's fill carries the original brand markup, so her shell stays
+// byte for byte what it was; Jason's fill carries the FORGED brand
+// since v30. The triphasic values (empty attrs, #101318) otherwise
+// reproduce the pre-theme shell byte for byte.
 function shellFor(account) {
   const page = PROGRAM_PAGES[account.program] ?? PROGRAM_PAGES.triphasic;
   return assets["/"]
@@ -610,7 +612,7 @@ footer p{margin:0}
 <h2>The training on offer</h2>
 <p class="intro">Four programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
-<h3><span>01</span>Triphasic Strength</h3>
+<h3><span>01</span>Forged Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
 <dl class="facts">
 <div><dt>Built around</dt><dd>Barbell lifts</dd></div>

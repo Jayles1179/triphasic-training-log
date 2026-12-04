@@ -175,7 +175,7 @@ function weekPlanHTML() {
   // module may supply its own (phaseGroups / day labels); Jason's program
   // supplies neither and gets the originals below, unchanged.
   const groups = typeof phaseGroups !== "undefined" ? phaseGroups :
-    [["Triphasic · Weeks 1–8",phases.slice(0,3)],["Unload · Week 9",phases.slice(3,4)],
+    [["Forged · Weeks 1–8",phases.slice(0,3)],["Unload · Week 9",phases.slice(3,4)],
       ["Periodized block · Weeks 10–17",phases.slice(4)]];
   const dayLabels = days.map((day,index) => day.label ?? ["Squat","Press","Hinge","Conditioning"][index]);
   return `<section class="panel week-plan" aria-label="Weekly training plan">

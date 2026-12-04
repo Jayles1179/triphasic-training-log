@@ -57,7 +57,7 @@ check("apex root serves 200 HTML", page.status === 200 &&
 check("page carries the tagline", body.includes("WHERE STRENGTH FINDS PURPOSE"));
 check("page carries the badge as a data URI", body.includes("data:image/jpeg;base64,"));
 check("page names all four programs",
-  body.includes("Triphasic Strength") && body.includes("Tone — 8-Week Program") &&
+  body.includes("Forged Strength") && body.includes("Tone — 8-Week Program") &&
   body.includes("Readiness Training") && body.includes("Athlete") &&
   body.includes("Four programs live here"));
 check("page has exactly one link", (body.match(/href=/g) ?? []).length === 1,

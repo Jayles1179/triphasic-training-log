@@ -12,8 +12,9 @@
 //      is byte-identical to the pre-theme shell (reconstructed from the
 //      repo tree's template with the worker's Jason fills, when that tree
 //      is readable). RPE v3 adds the header brand to the same per-program
-//      fill: Jason's and Megan's shells keep the original brand markup,
-//      the RPE shell's brand reads "RPE TRAINING";
+//      fill: Megan's shell keeps the original brand markup, Jason's
+//      reads "FORGED TRAINING" since v30, the RPE shell's brand reads
+//      "RPE TRAINING";
 //  (c) isolation: each account's journal starts empty, round-trips its own
 //      writes, and never shows the other account's data, in either
 //      direction, after both have written;
@@ -22,7 +23,7 @@
 //      root field is still rejected;
 //  (e) end to end in jsdom on a FRESH database: loading Megan's page and
 //      Jason's page with the real front end stamps each fresh journal
-//      from journal.js itself (megan/v4, triphasic/v29), Megan's page
+//      from journal.js itself (megan/v4, triphasic/v30), Megan's page
 //      renders her program (goblet squat opener, 24-workout hero), and
 //      her localStorage journal is namespaced to her account.
 //
@@ -138,7 +139,7 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       /name="journal-account" content="jason"/.test(jasonShell) &&
       /name="program-id" content="triphasic"/.test(jasonShell) &&
       /<script src="program\.js" defer>/.test(jasonShell) &&
-      /<title>Triphasic Training Log<\/title>/.test(jasonShell));
+      /<title>Forged Training Log<\/title>/.test(jasonShell));
     const meganShell = await (await fetch(origin + "/", { headers: { Cookie: megan.cookie } })).text();
     check("(b) Megan's shell: account + program + script",
       /name="journal-account" content="megan"/.test(meganShell) &&
@@ -162,42 +163,44 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       !jasonShell.includes("data-program") &&
       /name="theme-color" content="#101318"/.test(jasonShell) &&
       /<html lang="en">/.test(jasonShell));
-    check("(b2) header brand: Jason's and Megan's shells keep the original brand markup",
-      jasonShell.includes('TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>') &&
+    check("(b2) header brand: Jason's shell reads FORGED TRAINING (v30), Megan's keeps the original brand markup",
+      jasonShell.includes('FORGED<span class="brand-light"> TRAINING</span>') &&
+      !jasonShell.includes('TRIPHASIC<span class="brand-light">') &&
       meganShell.includes('TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>'));
     check("(b2) header brand: the RPE shell reads RPE TRAINING, never the Triphasic brand",
       rpeShell.includes('RPE<span class="brand-light"> TRAINING</span>') &&
       !rpeShell.includes('TRIPHASIC<span class="brand-light">'));
-    // Jason's shell unchanged by the theme work: rebuild the expected shell
+    // Jason's shell, rebuilt as expected: rebuild the expected shell
     // from the repo tree's template with the worker's Jason fills. (The
     // mirror tracks the shipped repo, so its template now carries the
     // __THEME_COLOR__ / __HTML_ATTRS__ placeholders too; Jason's fills are
     // the pre-theme values — no attribute, the dark theme color — which is
     // exactly the invariant: the theme adds nothing to his page. RPE v3
-    // adds the brand placeholders to the same chain: Jason's brand fill
-    // is the original brand markup, so the invariant covers the header
-    // too — his shell is still byte for byte the pre-v3 shell.)
+    // adds the brand placeholders to the same chain, and v30 renames his
+    // program inside the same fills — title, brand, brand label and hero
+    // blurb — so the invariant covers the header too: his shell is byte
+    // for byte what his current fills produce.)
     let v23Shell = null;
     try {
       const template = await readFile(new URL("../repo/production-source/web/index.html", import.meta.url), "utf8");
       v23Shell = template
         .replace("__HTML_ATTRS__", "")
-        .replace("__BRAND_LABEL__", "Triphasic workouts")
-        .replace("__BRAND__", 'TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>')
+        .replace("__BRAND_LABEL__", "Forged Training workouts")
+        .replace("__BRAND__", 'FORGED<span class="brand-light"> TRAINING</span>')
         .replace("__THEME_COLOR__", "#101318")
         .replace("__JOURNAL_ACCOUNT__", "jason")
         .replace("__PROGRAM_ID__", "triphasic")
         .replace("__PROGRAM_SCRIPT__", "program.js")
-        .replace("__APP_TITLE__", "Triphasic Training Log")
+        .replace("__APP_TITLE__", "Forged Training Log")
         .replace("__APP_DESCRIPTION__", "Log and progress your 17-week strength and power program.")
         .replace("__HERO_EYEBROW__", "17-WEEK TRAINING PLAN")
         .replace("__HERO_HEADING__", "Strength &amp; Power")
-        .replace("__HERO_BLURB__", "Triphasic, unload, then hypertrophy, strength and power.");
+        .replace("__HERO_BLURB__", "Eccentric, isometric and concentric phases, an unload, then hypertrophy, strength and power.");
     } catch { /* repo tree not beside this harness — skip the byte check */ }
     if (v23Shell !== null) {
-      check("(b2) Jason's shell is byte-identical to the pre-theme shell",
+      check("(b2) Jason's shell is byte-identical to the reconstruction from his fills",
         jasonShell === v23Shell,
-        jasonShell === v23Shell ? "" : `served ${jasonShell.length} bytes vs v23 ${v23Shell.length}`);
+        jasonShell === v23Shell ? "" : `served ${jasonShell.length} bytes vs reconstruction ${v23Shell.length}`);
     } else {
       console.log("SKIP  (b2) byte-identity vs v23 — repo template not readable from here");
     }
@@ -374,8 +377,8 @@ async function loadApp(origin, cookie) {
       !!jDom.window.document.querySelector(".finish-row [data-avg-rpe-toggle]") &&
       (jDom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     const jServer = await getJournal(origin, jason.cookie);
-    check("(e) the real front end stamped Jason's fresh journal triphasic/v29",
-      jServer.program === "triphasic" && jServer.programVersion === "v29");
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v30",
+      jServer.program === "triphasic" && jServer.programVersion === "v30");
     jDom.window.close();
   } finally {
     server.close();
@@ -631,7 +634,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       return fn();
     };
 
-    // ---- Jason (triphasic/v29) ----
+    // ---- Jason (triphasic/v30) ----
     const jasonNav = [];
     const jason = await signin(origin, JASON_PIN);
     // A workout finished before the avgRpe stamp existed: the log must
