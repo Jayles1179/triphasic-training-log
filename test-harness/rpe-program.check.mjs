@@ -47,7 +47,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v6", api.programMeta.program === "rpe" && api.programMeta.version === "v6");
+check("program stamps rpe/v7", api.programMeta.program === "rpe" && api.programMeta.version === "v7");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -93,7 +93,7 @@ check("squat MID: 4 straight main-lift sets + one accessory circuit x2 rounds, c
   ids(squatMid).join(", "));
 const squatLow = getSession(0, 0, { sets: {}, band: "low" });
 check("squat LOW: bodyweight circuit + mobility, cap 6",
-  ids(squatLow).join() === "rpe-db-box-squat,rpe-push-up,rpe-glute-bridge,rpe-mobility" && squatLow.duration === 28,
+  ids(squatLow).join() === "rpe-db-box-squat,rpe-push-up,rpe-glute-bridge,rpe-inverted-row,rpe-mobility" && squatLow.duration === 28,
   ids(squatLow).join(", "));
 rotation("0-0");
 const pressHigh = getSession(0, 1, { sets: {}, band: "high" });
@@ -105,7 +105,7 @@ check("press MID: DB bench main lift, cable row in the accessory circuit with ca
   pressMid.exercises[0].sets === 4 && pressMid.duration === 41, ids(pressMid).join(", "));
 const pressLow = getSession(0, 1, { sets: {}, band: "low" });
 check("press LOW: push-up / box squat / inverted row + mobility",
-  ids(pressLow).join() === "rpe-push-up,rpe-bw-box-squat,rpe-inverted-row,rpe-mobility", ids(pressLow).join(", "));
+  ids(pressLow).join() === "rpe-push-up,rpe-bw-box-squat,rpe-inverted-row,rpe-glute-bridge,rpe-mobility", ids(pressLow).join(", "));
 rotation("0-0", "0-1");
 const hingeHigh = getSession(0, 2, { sets: {}, band: "high" });
 check("hinge HIGH: deadlift 5x4 anchor, press second, farmer x2",
@@ -121,7 +121,7 @@ check("hinge MID: KB deadlift main lift (profile), pulldown + pallof in the circ
   hingeMid.duration === 42, ids(hingeMid).join(", "));
 const hingeLow = getSession(0, 2, { sets: {}, band: "low" });
 check("hinge LOW: pull-through with cables",
-  ids(hingeLow).join() === "rpe-pull-through,rpe-incline-push-up,rpe-dead-bug,rpe-mobility", ids(hingeLow).join(", "));
+  ids(hingeLow).join() === "rpe-pull-through,rpe-incline-push-up,rpe-dead-bug,rpe-bw-box-squat,rpe-mobility", ids(hingeLow).join(", "));
 
 // --- Equipment profile resolves the swap chains -------------------------------
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: false, dipBars: false, stabilityBall: false, medicineBall: false, kettlebells: false, treadmill: false } });
@@ -208,9 +208,9 @@ check("bands, no cables: hinge MID circuit pull is the band row, core the band P
 check("bands, no cables: press MID circuit pull is the band row",
   ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" }))[2] === "rpe-band-row",
   ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" })).join(", "));
-check("bands keep session math: press HIGH still 5 exercises, hinge LOW still 4",
+check("bands keep session math: press HIGH still 5 exercises, hinge LOW still 5 (v7: circuit + optional + mobility)",
   getSession(0, 1, { sets: {}, band: "high", anchor: "press" }).exercises.length === 5 &&
-  getSession(0, 2, { sets: {}, band: "low", anchor: "hinge" }).exercises.length === 4);
+  getSession(0, 2, { sets: {}, band: "low", anchor: "hinge" }).exercises.length === 5);
 api.rpeSaveSettings({ experience: "experienced", gear: bandsGear });
 check("bands + experienced: press MID accessory circuit gains the band pull-apart",
   ids(getSession(0, 1, { sets: {}, band: "mid", anchor: "press" })).includes("rpe-band-pull-apart"),

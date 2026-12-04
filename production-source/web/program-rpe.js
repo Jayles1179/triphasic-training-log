@@ -25,6 +25,16 @@
 // every easing applied, and the why-line are stamped at deploy — the
 // prediction stamps are never overwritten, and a check-in-driven easing
 // is never evidence for the load seeds (see rpeRecommendLift).
+// v7 (the first-client survey fixes) adds an optional fourth slot to LOW
+// days — one more exercise after the circuit, before the mobility flow,
+// drawn from the template's own pool to cover the pattern the day is
+// missing (see rpeLowOptional) — and takes the HIGH-day rest trim Jason's
+// own program got in his v28: anchor and second-lift rests 2 min -> 90
+// sec, the superset pair rest 90 -> 60 sec. MID's 90-second main-lift
+// rest and every 60-second circuit rest already sat inside that scheme
+// and are unchanged, as are warm-ups, mobility and conditioning.
+// The shared shell items (traffic-light set flow, next-set prefill,
+// rest chips, the info "i" explainers) live in app.js.
 //
 // A reusable template, not a fixed plan: every session is full-body, built
 // around one anchor lift that rotates squat -> press -> hinge per COMPLETED
@@ -43,7 +53,7 @@
 // anchor completions at or under cap step the load up. Equipment profile and
 // experience level are template settings, kept on the device (localStorage),
 // that resolve the preset swap chains and scale accessory volume.
-const programMeta = { program: "rpe", version: "v6" };
+const programMeta = { program: "rpe", version: "v7" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
@@ -510,17 +520,17 @@ function rpeHighSession(anchor, ctx) {
   // shorter anchor rest (2 min), keeping HIGH days inside the 60-minute
   // budget — the main lift and the second barbell lift never lose sets.
   const anchorSets = deload ? 4 : 5;
-  const pair = "Superset — alternate the two lifts, one set each. Rest 90 sec after each pair.";
+  const pair = "Superset — alternate the two lifts, one set each. Rest 60 sec after each pair.";
   if (anchor === "squat") return [
-    { ex: lift("rpe-squat", "Back squat", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 2 min between sets.", false, cap), role: "main" },
-    { ex: lift("rpe-bench", "Barbell bench press", 3, 6, "reps", "Second lift, still barbell. Rest 2 min between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-squat", "Back squat", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 90 sec between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-bench", "Barbell bench press", 3, 6, "reps", "Second lift, still barbell. Rest 90 sec between sets.", false, cap), role: "main" },
     { ex: lift("rpe-db-rdl", "Dumbbell Romanian deadlift", 3, 8, "reps", pair, false, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: lift("rpe-db-row", "One-arm dumbbell row", 3, 8, "reps", pair, true, cap, { group: "A" }), role: "accessory" },
     { ex: lift("rpe-farmer", "Farmer carry", 1, 50, "ft", "Finisher — one heavy trip, tall posture, full grip.", false, cap, { perHand: true }), role: "finisher" }
   ];
   if (anchor === "press") return [
-    { ex: lift("rpe-bench", "Barbell bench press", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 2 min between sets.", false, cap), role: "main" },
-    { ex: lift("rpe-squat", "Back squat", 3, 6, "reps", "Second lift, still barbell. Rest 2 min between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-bench", "Barbell bench press", anchorSets, 5, "reps", "The anchor — straight sets, full rest, the day's main work. Rest 90 sec between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-squat", "Back squat", 3, 6, "reps", "Second lift, still barbell. Rest 90 sec between sets.", false, cap), role: "main" },
     { ex: rpePick(settings, [
         { needs: "cables", make: () => lift("rpe-pulldown", "Cable lat pulldown", 3, 10, "reps", pair, false, cap, { group: "A" }) },
         { needs: "pullUp", make: () => item("rpe-pull-up", "Pull-up", 3, 8, "reps", `${pair} Full hang to chin over the bar. Submax — stop 2 reps shy of failure and log the reps you did.`, false, { group: "A" }) },
@@ -535,8 +545,8 @@ function rpeHighSession(anchor, ctx) {
       ]), role: "finisher" }
   ];
   return [
-    { ex: lift("rpe-deadlift", "Deadlift", anchorSets, 4, "reps", "The anchor — 4–5 reps per set, straight sets, full rest. Rest 2 min between sets.", false, cap), role: "main" },
-    { ex: lift("rpe-bb-press", "Barbell overhead press", 3, 6, "reps", "Second lift, still barbell. Rest 2 min between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-deadlift", "Deadlift", anchorSets, 4, "reps", "The anchor — 4–5 reps per set, straight sets, full rest. Rest 90 sec between sets.", false, cap), role: "main" },
+    { ex: lift("rpe-bb-press", "Barbell overhead press", 3, 6, "reps", "Second lift, still barbell. Rest 90 sec between sets.", false, cap), role: "main" },
     { ex: lift("rpe-split-squat", "Dumbbell split squat", 3, 8, "reps", pair, true, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: lift("rpe-cs-row", "Chest-supported dumbbell row", 3, 8, "reps", `${pair} Aim for 8–10 reps.`, false, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: lift("rpe-farmer", "Farmer carry", 2, 50, "ft", "Finisher — heavy carries, tall posture, full grip. Rest 60 sec between trips.", false, cap, { perHand: true }), role: "finisher" }
@@ -602,6 +612,23 @@ function rpeMidSession(anchor, ctx) {
 }
 
 const rpeMobilityDetail = "One easy pass, about a minute each: 90/90 hip switches → half-kneeling hip-flexor stretch → open books → wall slides → ankle rocks → easy squat hold. Breathe slowly; nothing passes RPE 4.";
+
+// The optional LOW-day slot (v7, the cousin's survey: LOW days felt too
+// light). After the bodyweight circuit's three exercises and before the
+// mobility flow the day offers ONE more slot, drawn from the template's
+// existing pool to cover the pattern the day is missing — a pull on
+// squat day, a hinge on press day, a squat pattern on hinge day — each
+// with its own Alternatives and a bodyweight fallback, like every other
+// slot. It is optional in the strong sense: it carries the `optional`
+// flag the shell labels, skipping it changes nothing (the day finishes,
+// counts and advances the rotation exactly as before, and no progression
+// evidence reads it), and logging it journals like any other slot.
+function rpeLowOptional(anchor) {
+  const detail = "Optional — add this only if you have more in the tank: two easy sets after the circuit, before the mobility flow. Skipping it changes nothing — the day counts in full either way.";
+  if (anchor === "squat") return { ex: item("rpe-inverted-row", "Inverted row", 2, 8, "reps", detail, false, { group: "A", optional: true }), role: "accessory" };
+  if (anchor === "press") return { ex: item("rpe-glute-bridge", "Glute bridge", 2, 10, "reps", detail, false, { group: "A", optional: true }), role: "accessory" };
+  return { ex: item("rpe-bw-box-squat", "Bodyweight box squat", 2, 8, "reps", detail, false, { group: "A", optional: true }), role: "accessory" };
+}
 function rpeLowSession(anchor, ctx) {
   const { cap, settings } = ctx;
   const circuit = names => `Bodyweight circuit — ${names}, one set each in rotation. Rest 60 sec between rounds — about 20 sec to the next station.`;
@@ -610,6 +637,7 @@ function rpeLowSession(anchor, ctx) {
     { ex: lift("rpe-db-box-squat", "Dumbbell box squat", 3, 8, "reps", circuit("dumbbell box squat → push-up → glute bridge"), false, cap, { group: "A" }), role: "main" },
     { ex: item("rpe-push-up", "Push-up", 3, 12, "reps", `${circuit("dumbbell box squat → push-up → glute bridge")} Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" }), role: "main" },
     { ex: item("rpe-glute-bridge", "Glute bridge", 3, 10, "reps", circuit("dumbbell box squat → push-up → glute bridge"), false, { group: "A" }), role: "main" },
+    rpeLowOptional(anchor),
     mobility
   ];
   if (anchor === "press") return [
@@ -618,6 +646,7 @@ function rpeLowSession(anchor, ctx) {
         : item("rpe-push-up", "Push-up", 3, 12, "reps", `${circuit("push-up → bodyweight box squat → inverted row")} Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" }), role: "main" },
     { ex: item("rpe-bw-box-squat", "Bodyweight box squat", 3, 8, "reps", circuit("push-up → bodyweight box squat → inverted row"), false, { group: "A" }), role: "main" },
     { ex: item("rpe-inverted-row", "Inverted row", 3, 8, "reps", circuit("push-up → bodyweight box squat → inverted row"), false, { group: "A" }), role: "main" },
+    rpeLowOptional(anchor),
     mobility
   ];
   return [
@@ -628,6 +657,7 @@ function rpeLowSession(anchor, ctx) {
       ]), role: "main" },
     { ex: item("rpe-incline-push-up", "Incline push-up", 3, 12, "reps", `${circuit("hinge → incline push-up → dead bug")} Hands on a bench or counter. Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" }), role: "main" },
     { ex: item("rpe-dead-bug", "Dead bug", 3, 6, "reps", circuit("hinge → incline push-up → dead bug"), true, { group: "A" }), role: "main" },
+    rpeLowOptional(anchor),
     mobility
   ];
 }

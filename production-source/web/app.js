@@ -5,6 +5,22 @@ const statusLine = document.querySelector("#status");
 let activeRest;
 let timerTick;
 const restedSets = new Set();
+// Traffic-light set flow (first-client survey fix, all programs): when
+// a set's Done lands, the completed set's card wears the resting
+// treatment (red — the rest timer's own color language) and the next
+// unlogged set in the page's sequence wears the up-next treatment
+// (green) and arrives pre-filled from its own exercise's last completed
+// set. The marks are view state keyed like the rest keys, so a
+// re-render re-applies them; the colors advance on the next Done — the
+// previous red card settles back to neutral then, while a card whose
+// rest expired keeps its own rest-expired treatment, unchanged. Focus
+// never moves into an input on the advance: on iOS that would pop the
+// keyboard uninvited, so the advance is scroll + highlight only (the
+// Done button keeps focus, as it always has).
+let flowRestingKey = null;
+let flowNextKey = null;
+const flowCardKey = card =>
+  `${keyFor(state.week,state.day)}:${card.dataset.rowLogKey}:${card.dataset.rowSet}`;
 let workoutTick;
 const healthExportSelections = new Set();
 const rpeProgram = typeof programMeta !== "undefined" && programMeta.program === "rpe";
@@ -28,6 +44,28 @@ let rpeHealthSetupOpen = false;
 // Whether the Avg RPE breakdown is expanded under the finish row (view
 // state only, shared by all three programs — nothing is journaled).
 let avgRpeBreakdownOpen = false;
+// Plain-language explainers (first-client survey fix, all programs):
+// the cousin forgot what RPE stood for mid-session, so the labels a
+// client can trip over — RPE on the set rows and the check-in's workday
+// row, the tier/band on the check-in and the deployed banner — carry a
+// small "i" button that opens one shared panel with the explanation.
+// The copy is static and lives here, once; which tip is open is view
+// state only, and a closed tip changes no layout.
+const infoTips = {
+  rpe: { title: "What is RPE?",
+    body: "RPE stands for Rate of Perceived Exertion — how hard a set feels, from 1 (very easy) to 10 (maximum effort: you could not have done one more rep). RPE 8 means about two good reps were left in the tank; RPE 7, about three. Log the set you just did, honestly — the number steers the next set's suggested weight and the next session's starting load. Each day also has an RPE cap (HIGH 8 · MID 7 · LOW 6): sets should stay at or under the cap, and the app eases the weight when one goes over." },
+  band: { title: "HIGH, MID and LOW days",
+    body: "Your check-in answers deploy one of three tiers. HIGH is the full day — the barbell anchor in straight sets under an RPE 8 cap. MID is the middle gear — a straight-set main lift, then a dumbbell/kettlebell circuit, cap 7. LOW is the gentle day — a bodyweight circuit plus a mobility flow, cap 6. A LOW day still counts: it advances the rotation and never counts as a failed day." }
+};
+let openInfoTip = null;
+function infoButtonHTML(tip) {
+  return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;
+}
+function infoPanelHTML() {
+  const tip = openInfoTip ? infoTips[openInfoTip] : null;
+  if (!tip) return "";
+  return `<div class="info-tip-panel" role="note"><strong>${tip.title}</strong><p>${tip.body}</p></div>`;
+}
 // RPE template (v5): the in-progress pre-workout check-in, held as view
 // state until the Deploy tap stamps it into the journal. Keyed to the
 // session slot, so moving between days starts each check-in fresh; the
@@ -170,6 +208,12 @@ function workoutClockHTML(record) {
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
       <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
     <button type="button" class="button clock-reset" id="stop-rest" hidden>Stop rest</button>
+    <div class="rest-chips" id="rest-chips" hidden>
+      <button type="button" class="rest-chip" data-rest-chip="30">30</button>
+      <button type="button" class="rest-chip" data-rest-chip="60">60</button>
+      <button type="button" class="rest-chip" data-rest-chip="90">90</button>
+      <button type="button" class="rest-chip ready" data-rest-ready>Ready →</button>
+    </div>
   </div>`;
 }
 function sessionStatus(record) {
@@ -231,7 +275,10 @@ function prescription(exercise) {
 }
 function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
   if (key === "value" && !["min","ft","in"].includes(exercise.unit)) step = 1;
-  return `<label>${label}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}></label>`;
+  // The RPE label carries the shared info button (survey fix): a client
+  // who forgets what RPE means is looking at exactly this label.
+  const labelHTML = key === "rpe" ? `<span class="field-label">${label} ${infoButtonHTML("rpe")}</span>` : label;
+  return `<label>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}></label>`;
 }
 const valueLabel = {reps:"Reps", ft:"Feet", in:"Inches", sec:"Seconds", min:"Minutes"};
 // Store broad jumps in inches so old journals and synced entries share one format.
@@ -258,7 +305,8 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   const restKey = `${keyFor(state.week,state.day)}:${exerciseLogKey(exercise)}:${index}`;
   const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
   const broadJump = exerciseLogKey(exercise)==="broad-jump";
-  return `<div class="set-card ${confirmed?"recorded":""}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
+  const flowClass = restKey===flowRestingKey ? " resting" : restKey===flowNextKey ? " up-next" : "";
+  return `<div class="set-card ${confirmed?"recorded":""}${flowClass}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
@@ -306,7 +354,7 @@ function howToHTML(exercise, compact = false) {
   const open = openHowTos.has(key);
   return `<div class="howto${compact ? " compact" : ""}">
     <button type="button" class="howto-toggle" data-howto="${escapeHTML(exercise.name)}" aria-expanded="${open}">
-      <span>How to do it</span>
+      <span>Show me how</span>
       <span class="swap-fold-chevron" aria-hidden="true">${open ? "▾" : "▸"}</span>
     </button>
     ${open ? `<div class="howto-panel">
@@ -324,6 +372,10 @@ function howToHTML(exercise, compact = false) {
 // while it is untouched; once the user types in it — including typing and
 // then clearing it — no render or Done-flow update may put a value back.
 const touchedLoadFields = new Set();
+// Same rule for RPE fields (survey fix): once the trainee types an RPE
+// — including typing then clearing — the Done-flow prefill never puts a
+// value back.
+const touchedRpeFields = new Set();
 const loadTouchKey = (exercise,index) =>
   `${keyFor(state.week,state.day)}:${exerciseLogKey(exercise)}:${index}`;
 function inlineSwapsHTML(exercise,original) {
@@ -370,7 +422,7 @@ function conditioningAlternativesHTML(exercise,original) {
 }
 function exerciseHTML(exercise,advice,original) {
   const how = howToHTML(exercise);
-  return `<section class="exercise"><h3>${swapLink(exercise)}</h3>${prescription(exercise)}${how ? `
+  return `<section class="exercise"><h3>${swapLink(exercise)}${exercise.optional ? ` <span class="optional-tag">Optional</span>` : ""}</h3>${prescription(exercise)}${how ? `
     ${how}` : ""}
     ${inlineSwapsHTML(exercise,original)}
     ${conditioningAlternativesHTML(exercise,original)}
@@ -552,7 +604,7 @@ function rpeCheckinHTML(session) {
     "Conditioning mini-day — it never touches the anchor rotation." :
     `${rpeAnchorTitles[session.rpeAnchor]} anchor · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning (caps one notch lower, one fewer anchor set)" : ""}`;
   const scoreRow = (field, label, hint) => `
-    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>${label}</strong><span>${hint}</span></div>
+    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>${label}</strong>${field==="workday" ? infoButtonHTML("rpe") : ""}<span>${hint}</span></div>
     <div class="rpe-scores">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(score =>
       `<button type="button" class="button rpe-score" data-rpe-checkin="${field}" data-value="${score}" aria-pressed="${draft[field] === score}">${score}</button>`).join("")}</div></div>`;
   const sleepValues = ["", ...Array.from({ length: 25 }, (_, index) => String(index / 2))];
@@ -560,7 +612,8 @@ function rpeCheckinHTML(session) {
   return `<div class="rpe-picker rpe-checkin">
     <h3>Pre-workout check-in</h3>
     <p class="muted">Fifteen seconds, answered honestly: how physical was the workday, what's left in the tank, and what's sore. The answers deploy today's tier. There is no wrong answer: a LOW day still advances the rotation and never counts as a failed day.</p>
-    <p><strong>${anchorLine}</strong></p>
+    ${infoPanelHTML()}
+    <p><strong>${anchorLine}</strong> ${infoButtonHTML("band")}</p>
     ${scoreRow("workday", "Workday RPE", "How physical was your day? 1 = desk day, 10 = brutal")}
     ${scoreRow("energy", "Energy", "How energized do you feel right now?")}
     ${scoreRow("soreness", "Soreness", "How sore are you, overall?")}
@@ -623,7 +676,7 @@ function rpeBandBannerHTML(session,saved) {
   if (!saved.checkin) {
     // Sessions deployed before v5 carry the single readiness number and
     // no check-in; their banner renders exactly as it always has.
-    return `<div class="notice rpe-band-banner"><strong>Readiness ${saved.readiness} · ${rpeBandLabels[band]} band</strong> · ${contextText}
+    return `<div class="notice rpe-band-banner"><strong>Readiness ${saved.readiness} · ${rpeBandLabels[band]} band</strong> ${infoButtonHTML("band")} · ${contextText}
     ${downgradeLine}
     ${bandActions}
   </div>`;
@@ -634,7 +687,7 @@ function rpeBandBannerHTML(session,saved) {
       : "none flagged"}</span>
     <button type="button" class="button" data-rpe-fatigue-edit aria-expanded="${rpeFatigueEditOpen}">${rpeFatigueEditOpen ? "Close editor" : "Edit fatigue"}</button></div>
     ${rpeFatigueEditOpen ? rpeFatigueEditorHTML(logged) : ""}` : "";
-  return `<div class="notice rpe-band-banner"><strong>${rpeBandLabels[band]} band</strong> · ${contextText}
+  return `<div class="notice rpe-band-banner"><strong>${rpeBandLabels[band]} band</strong> ${infoButtonHTML("band")} · ${contextText}
     ${downgradeLine}
     ${saved.whyLine ? `<br><span class="rpe-whyline">${escapeHTML(saved.whyLine)}</span>` : ""}
     ${session.rpeCondNote ? `<br><strong>${escapeHTML(session.rpeCondNote)}</strong>` : ""}
@@ -935,6 +988,7 @@ function renderSession() {
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${workoutClockHTML(saved)}
     <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.</p>
+    ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
     ${templateProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
@@ -1213,6 +1267,9 @@ function updateTimer() {
   if (restLabel.textContent!==label) restLabel.textContent = label;
   output.textContent = clockText(seconds);
   stop.hidden = !visible || visible.finished;
+  // The rest chips ride only while a rest is actually running.
+  const chips = banner.querySelector("#rest-chips");
+  if (chips) chips.hidden = !(visible && !visible.finished);
   banner.classList.toggle("rest-expired",Boolean(visible?.finished));
   for (const card of view.querySelectorAll("[data-rest-key]")) {
     card.classList.toggle("rest-expired",restedSets.has(card.dataset.restKey));
@@ -1223,6 +1280,27 @@ function stopRest() {
   timerTick = undefined;
   activeRest = undefined;
   updateTimer();
+}
+// Rest chips (first-client survey fix, all programs): while a rest is
+// running, the banner carries [30] [60] [90] [Ready →]. A number
+// RETARGETS the rest in progress — the countdown becomes that many
+// seconds from the tap — and Ready dismisses the rest and returns the
+// eye to the green up-next card. Chips touch only the rest in progress:
+// the program's prescribed rests and every later set's default rest are
+// exactly as authored, and rests are never journaled, so nothing here
+// writes to the journal.
+function retargetRest(seconds) {
+  if (!activeRest || activeRest.finished || activeRest.session!==keyFor(state.week,state.day)) return;
+  if (!Number.isFinite(seconds) || seconds<=0) return;
+  activeRest.end = Date.now() + seconds*1000;
+  if (!timerTick) timerTick = setInterval(updateTimer,250);
+  updateTimer();
+}
+function readyRest() {
+  if (!activeRest || activeRest.session!==keyFor(state.week,state.day)) return;
+  const next = view.querySelector(".set-card.up-next");
+  stopRest();
+  if (next) next.scrollIntoView({block:"start", behavior:"instant"});
 }
 function startSetRest(card) {
   const {restKey,restSeconds,restLabel} = card.dataset;
@@ -1329,6 +1407,9 @@ view.addEventListener("input",event=>{
   if (field.dataset.field==="load") {
     touchedLoadFields.add(`${keyFor(state.week,state.day)}:${field.dataset.exercise}:${field.dataset.set}`);
   }
+  if (field.dataset.field==="rpe") {
+    touchedRpeFields.add(`${keyFor(state.week,state.day)}:${field.dataset.exercise}:${field.dataset.set}`);
+  }
   const record = mutateCurrent();
   if (field.id==="notes") record.note = field.value;
   else if (field.id==="duration") record.duration = field.value;
@@ -1377,6 +1458,58 @@ function advanceSet(button) {
   button.focus({preventScroll:true});
   updateNextSet(card);
   if (saved) startSetRest(card);
+  if (saved) advanceFlow(card);
+}
+// The traffic-light advance (survey fix): the completed card turns
+// resting-red, the next unlogged set card in the page's sequence —
+// straight sets, interleaved superset pairs and contrast rounds alike,
+// since the sequence is simply the cards' document order — turns
+// up-next-green, opens its round if it sits in one, arrives pre-filled,
+// and scrolls into view.
+function advanceFlow(card) {
+  const cards = [...view.querySelectorAll(".set-card")];
+  const at = cards.indexOf(card);
+  const next = at >= 0 ? cards.slice(at + 1).find(item => !item.classList.contains("recorded")) ?? null : null;
+  flowRestingKey = flowCardKey(card);
+  flowNextKey = next ? flowCardKey(next) : null;
+  for (const item of cards) {
+    item.classList.toggle("resting", item === card);
+    item.classList.toggle("up-next", !!next && item === next);
+  }
+  if (!next) return;
+  const round = next.closest(".round");
+  if (round) round.open = true;
+  prefillNextCard(next);
+  next.scrollIntoView({block:"start", behavior:"instant"});
+}
+// The up-next card arrives pre-filled from its OWN exercise's most
+// recent logged set in this session (survey fix — the "too much
+// tapping" answer): a superset partner never inherits the other
+// exercise's numbers, because the values are read per exercise from
+// the record. Only empty, untouched fields are filled, and only when
+// the journal holds no value for that row — a prefill is a UI default,
+// and what the inputs hold when the set is confirmed is exactly what
+// journals, in the journal's existing shape.
+function prefillNextCard(next) {
+  const session = getSession(state.week,state.day,currentRecord());
+  const original = session.exercises.find(item=>item.id===next.dataset.rowExercise);
+  if (!original) return;
+  const exercise = substitutedExercise(original,next.dataset.rowLogKey);
+  const index = Number(next.dataset.rowSet);
+  const prior = loggedSetRow(currentRecord(),exercise,index);
+  if (!prior) return;
+  const touchKey = loadTouchKey(exercise,index);
+  const held = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
+  const loadInput = next.querySelector('input[data-field="load"]');
+  if (loadInput && exercise.weighted && validNumber(prior.load) && loadInput.value==="" &&
+      !touchedLoadFields.has(touchKey) && !validNumber(held.load)) {
+    loadInput.value = prior.load;
+  }
+  const rpeInput = next.querySelector('input[data-field="rpe"]');
+  if (rpeInput && validNumber(prior.rpe) && rpeInput.value==="" &&
+      !touchedRpeFields.has(touchKey) && !validNumber(held.rpe)) {
+    rpeInput.value = prior.rpe;
+  }
 }
 // Done does not re-render the session, so the within-session suggestion for
 // the next set of the same exercise is applied to its card in place: the
@@ -1423,7 +1556,18 @@ view.addEventListener("click",event=>{
   if (!button || activeTab()==="conditioning") return;
   const {week,day,history,openSwap,useSwap} = button.dataset;
   const {logDate:date,logMonth:month} = button.dataset;
-  if (button.dataset.swapFold!==undefined) {
+  if (button.dataset.infoTip!==undefined) {
+    // The info buttons sit inside set-row labels: keep the tap from
+    // activating the label (which would focus the input instead).
+    event.preventDefault();
+    openInfoTip = openInfoTip===button.dataset.infoTip ? null : button.dataset.infoTip;
+    render();
+    view.querySelector(`[data-info-tip="${button.dataset.infoTip}"]`)?.focus({preventScroll:true});
+  } else if (button.dataset.restChip!==undefined) {
+    retargetRest(Number(button.dataset.restChip));
+  } else if (button.dataset.restReady!==undefined) {
+    readyRest();
+  } else if (button.dataset.swapFold!==undefined) {
     const foldKey = `${keyFor(state.week,state.day)}:${button.dataset.swapFold}`;
     if (openSwapFolds.has(foldKey)) openSwapFolds.delete(foldKey);
     else openSwapFolds.add(foldKey);
@@ -1708,6 +1852,8 @@ view.addEventListener("click",event=>{
       return;
     }
     const record = mutateCurrent();
+    flowRestingKey = null;
+    flowNextKey = null;
     if (record.finished) {
       delete record.finished;
       // An unfinished session carries no final average — the stamp is

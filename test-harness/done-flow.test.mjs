@@ -184,9 +184,13 @@ async function functionalSuite(port) {
       window.document.querySelector("#stop-rest").hidden === false,
       `label=${JSON.stringify(restLabel)} timer=${restTimer}`);
 
-    // (b) missing RPE must not confirm
+    // (b) missing RPE must not confirm. Since the survey-fix prefill
+    // (triphasic/v31), set 2's RPE field arrives pre-filled from set 1 —
+    // so the missing-RPE case is now the trainee clearing that field:
+    // an EMPTY RPE field must still block Done, exactly as before.
     type(window, field(window, 1, "load"), "220");
     type(window, field(window, 1, "value"), "3");
+    type(window, field(window, 1, "rpe"), "");
     click(window, squatRow(window, 1).querySelector("[data-next-set]"));
     row = journalState(window).sessions["0-0"].sets.squat["1"];
     check("(b) Done with missing RPE does not confirm the set",

@@ -219,8 +219,9 @@ const deployCheckin = doc => {
     const doc = dom.window.document;
     const findSection = name => [...doc.querySelectorAll(".exercise")]
       .find(s => s.querySelector("h3")?.textContent.includes(name));
-    check("(d) Jason: the Back squat row carries a How to do it toggle",
-      !!findSection("Back squat")?.querySelector("[data-howto='Back squat']"));
+    check("(d) Jason: the Back squat row carries a Show me how toggle",
+      !!findSection("Back squat")?.querySelector("[data-howto='Back squat']") &&
+      findSection("Back squat")?.querySelector("[data-howto='Back squat'] span")?.textContent === "Show me how");
     check("(d) no photo is in the DOM before the first open (lazy)",
       !doc.querySelector(".howto-panel img") &&
       ![...doc.querySelectorAll("img")].some(img => img.src.includes("free-exercise-db")));
@@ -285,8 +286,8 @@ const deployCheckin = doc => {
       serverDoc = await (await fetch(origin + "/api/journal", { headers: { Cookie: rpe.cookie } })).json();
     }
     const sessionKeys = Object.keys(serverDoc.sessions?.["0-0"] ?? {}).sort();
-    check("(f) the journal stamps rpe/v6 and the session record gains no how-to field",
-      serverDoc.program === "rpe" && serverDoc.programVersion === "v6" &&
+    check("(f) the journal stamps rpe/v7 and the session record gains no how-to field",
+      serverDoc.program === "rpe" && serverDoc.programVersion === "v7" &&
       !JSON.stringify(serverDoc).includes("howto") &&
       sessionKeys.includes("checkin") && sessionKeys.includes("computedBand"),
       `program=${serverDoc.program} version=${serverDoc.programVersion} keys=${sessionKeys.join(",")}`);

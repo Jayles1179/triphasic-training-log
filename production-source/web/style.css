@@ -165,6 +165,27 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 .workout-clock.rest-expired{background:#57262e;border:1px solid #ff8790}
 .set-card.rest-expired{background:#42242d;border-color:#ff8790}
 
+/* First-client survey fixes (all programs): the traffic-light set flow,
+   the rest chips, the info "i" explainers and the Optional slot tag.
+   Both flow colors ride theme variables so Megan's light theme (the
+   scoped section below) re-points them to her palette; her resting red
+   matches her rest-expired red, and her up-next green is her success
+   green on a pale green wash. */
+:root{--set-resting:#ff8790;--set-resting-bg:#42242d;--set-next:#a3dfb8;--set-next-bg:#22382c}
+.set-card.resting{border-color:var(--set-resting);background:var(--set-resting-bg)}
+.set-card.up-next{border-color:var(--set-next);background:var(--set-next-bg);box-shadow:0 0 0 1px var(--set-next)}
+.rest-chips{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap}
+.rest-chips[hidden]{display:none}
+.rest-chip{min-height:44px;min-width:52px;padding:7px 14px;border-radius:22px;border:1px solid #718097;background:transparent;color:inherit;font:inherit;font-weight:750;cursor:pointer}
+.rest-chip.ready{border-color:var(--orange);color:var(--accent)}
+.info-tip-button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-height:22px;border-radius:50%;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:.78rem;font-weight:800;font-style:italic;padding:0;margin-left:2px;vertical-align:2px;cursor:pointer}
+.info-tip-panel{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:7px;padding:10px 12px;margin:10px 0;background:var(--panel)}
+.info-tip-panel p{margin:4px 0 0;color:var(--muted);font-size:.92rem}
+.optional-tag{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:5px;font-size:.72rem;font-weight:800;padding:1px 7px;letter-spacing:.06em;vertical-align:2px}
+html[data-program="megan"]{--set-resting:#f87171;--set-resting-bg:#fef2f2;--set-next:#15803d;--set-next-bg:#e6f6ec}
+html[data-program="megan"] .rest-chip{border-color:#e9d5ff}
+html[data-program="megan"] .rest-chip.ready{border-color:#f9a8d4;color:#fbcfe8}
+
 /* Megan's light theme (program "megan" v2). Every rule below is scoped to
    html[data-program="megan"], an attribute the worker puts on Megan's
    served shell only — Jason's shell carries no such attribute, so none of
