@@ -38,7 +38,7 @@
 // Settings live on the device under their own key, so an athlete
 // member's profile never touches an RPE member's. There is no Apple
 // Health hand-off in athlete v1: the payload functions return null.
-const programMeta = { program: "athlete", version: "v7" };
+const programMeta = { program: "athlete", version: "v8" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 

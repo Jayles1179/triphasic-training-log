@@ -3,7 +3,7 @@ const mediaTypes = {
   ".css":"text/css; charset=utf-8",
   "/":"text/html; charset=utf-8"
 };
-const sessionKeys = /^(?:[0-9]|1[0-6])-[0-3]$/;
+const sessionKeys = /^(?:[0-9]|1[0-6])-[0-4]$/; // week 0-16, day 0-4 (day 4 is the RPE template's circuit day, v12)
 const dateKeys = /^\d{4}-\d{2}-\d{2}$/;
 const exerciseKeys = /^[a-z][a-z0-9:-]{0,110}$/;
 const setKeys = /^\d{1,2}$/;
@@ -139,6 +139,10 @@ const maxPatchBytes = 512 * 1024;
 // account whose PIN secret is unset is skipped entirely — it cannot sign
 // in and its cookies do not validate — so the gate fails closed per
 // account, and if SESSION_SECRET is unset nothing validates at all.
+// Since v37 the session is sliding: every response to a request that
+// carries a valid cookie re-issues it at full length (see
+// withRenewedSession at the bottom of this file), so the 180 days run
+// from the member's last visit, not from their sign-in.
 // Jason's account id stays "jason" and his PIN stays APP_PIN, so his
 // existing cookie (HMAC of "jason") keeps working unchanged.
 const ACCOUNTS = [
@@ -1207,7 +1211,7 @@ footer p{margin:0}
 </body>
 </html>`;
 
-export default {
+const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
     // The gateway hosts answer before anything else: www folds into the
@@ -1328,5 +1332,58 @@ export default {
     }
     const type = url.pathname === "/" ? "/" : url.pathname.slice(url.pathname.lastIndexOf("."));
     return new Response(content, {headers:{...responseHeaders, "Content-Type":mediaTypes[type]}});
+  }
+};
+
+// --- Sliding session renewal (v37) ---------------------------------------
+// The session cookie used to be set only at sign-in (and the program
+// cookie only at selection), each with the full SESSION_MAX_AGE: a
+// member who signed in on day one was signed out on day 181 even if
+// they trained every week. Now every response to a request carrying a
+// VALID session cookie re-issues the cookie at full length — the value
+// the request itself presented (just validated by accountForRequest),
+// with the same flags — so the 180 days always run from the last
+// visit. No valid cookie, no renewal: the fail-closed account logic is
+// untouched, and a response that sets a cookie itself (sign-in,
+// program selection) is left exactly as it was — the next ordinary
+// request renews. The member program-selection cookie rides the same
+// pattern, renewed only when the selection the request presented is
+// the one that still resolves for the member. The gateway hosts never
+// see app cookies and are skipped outright.
+async function withRenewedSession(request, env, response) {
+  const url = new URL(request.url);
+  if (url.hostname === "www.cgaathletics.fit" || url.hostname === "cgaathletics.fit") return response;
+  const sessionValue = cookieValue(request, SESSION_COOKIE);
+  if (sessionValue === null) return response;
+  const setCookie = response.headers.get("Set-Cookie") ?? "";
+  if (setCookie.includes(SESSION_COOKIE + "=") || setCookie.includes(PROGRAM_COOKIE + "=")) return response;
+  const account = await accountForRequest(request, env);
+  if (!account) return response;
+  const headers = new Headers(response.headers);
+  let renewed = false;
+  headers.append("Set-Cookie", SESSION_COOKIE + "=" + sessionValue +
+    "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE);
+  renewed = true;
+  if (account.member) {
+    const raw = cookieValue(request, PROGRAM_COOKIE);
+    if (raw) {
+      const dot = raw.lastIndexOf(".");
+      const program = dot > 0 ? raw.slice(0, dot) : "";
+      let resolved = null;
+      try { resolved = await resolveMemberProgram(request, env, account); } catch { resolved = null; }
+      if (program && resolved?.kind === "one" && resolved.program === program) {
+        headers.append("Set-Cookie", PROGRAM_COOKIE + "=" + raw +
+          "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE);
+        renewed = true;
+      }
+    }
+  }
+  if (!renewed) return response;
+  return new Response(response.body,
+    {status:response.status, statusText:response.statusText, headers});
+}
+export default {
+  async fetch(request, env) {
+    return withRenewedSession(request, env, await worker.fetch(request, env));
   }
 };

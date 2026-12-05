@@ -47,7 +47,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v11", api.programMeta.program === "rpe" && api.programMeta.version === "v11");
+check("program stamps rpe/v12", api.programMeta.program === "rpe" && api.programMeta.version === "v12");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -631,7 +631,79 @@ const seedRec = api.rpeRecommendLift(easedSessions, 1, 0, easedView.exercises.fi
 check("v5 seed protection: an eased day never lowers the base lift's seed",
   seedRec !== null && seedRec.weight === 185 && seedRec.direction === "hold");
 
+// --- v12: the optional circuit day (Day 5) ------------------------------------
+rotation();
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: "treadmill" });
+check("v12: the week gains a fifth day slot — the conditioning circuit",
+  api.days.length === 5 && api.days[4].name === "Conditioning circuit");
+const circuitHigh = getSession(0, 4, { sets: {}, band: "high" });
+check("v12: the circuit day is optional, circuit-marked, and conditioning-anchored",
+  circuitHigh.optional === true && circuitHigh.rpeCircuit === true && circuitHigh.rpeAnchor === "conditioning");
+check("v12: the circuit day also opens on the readiness picker",
+  getSession(0, 4, { sets: {} }).rpePicker === true);
+check("v12 HIGH circuit: five stations at three rounds, then the treadmill sprint finisher",
+  ids(circuitHigh).join() === "rpe-goblet-squat,rpe-push-up,rpe-cable-row,rpe-glute-bridge,rpe-farmer,rpe-cond-sprints" &&
+  circuitHigh.exercises.slice(0, 5).every(exercise => exercise.sets === 3) && circuitHigh.duration === 25);
+const circuitMid = getSession(0, 4, { sets: {}, band: "mid" });
+check("v12 MID circuit: two rounds, gentler push, steady-walk finisher",
+  ids(circuitMid).join() === "rpe-goblet-squat,rpe-incline-push-up,rpe-cable-row,rpe-glute-bridge,rpe-cond-walk" &&
+  circuitMid.exercises.slice(0, 4).every(exercise => exercise.sets === 2) &&
+  circuitMid.exercises.at(-1).target === 12 && circuitMid.duration === 22);
+const circuitLow = getSession(0, 4, { sets: {}, band: "low" });
+check("v12 LOW circuit: bodyweight squat and push, two rounds, easy-walk finisher",
+  ids(circuitLow).join() === "rpe-bw-box-squat,rpe-incline-push-up,rpe-cable-row,rpe-glute-bridge,rpe-cond-walk" &&
+  circuitLow.exercises.at(-1).target === 10 && circuitLow.duration === 18);
+check("v12: no jumping or plyometric movement at any circuit tier",
+  [circuitHigh, circuitMid, circuitLow].every(session =>
+    session.exercises.every(exercise => !/jump|plyo/i.test(exercise.id + " " + exercise.name))));
+check("v12: the circuit day is lighter than the mini-day at every tier",
+  [circuitHigh, circuitMid, circuitLow].every((session, index) =>
+    session.duration < getSession(0, 3, { sets: {}, band: ["high", "mid", "low"][index] }).duration));
+// The row station resolves through the gear profile like the lifting circuits.
+api.rpeSaveSettings({ experience: "intermediate", gear: { ...fullGear, cables: false, bands: true }, conditioningModality: "treadmill" });
+check("v12: the circuit row is the band row when cables are off and bands are on",
+  getSession(0, 4, { sets: {}, band: "high" }).exercises.some(exercise => exercise.id === "rpe-band-row"));
+api.rpeSaveSettings({ experience: "intermediate", gear: { ...fullGear, cables: false, bands: false }, conditioningModality: "treadmill" });
+check("v12: the circuit row falls back to the inverted row with neither cables nor bands",
+  getSession(0, 4, { sets: {}, band: "high" }).exercises.some(exercise => exercise.id === "rpe-inverted-row"));
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: "treadmill" });
+// The conditioning tier rules gentle the circuit day exactly as the mini-day.
+const circuitPain = getSession(0, 4, v5rec("high", [{ area: "grip", kind: "pain" }]));
+check("v12: any pain flag deploys the gentlest circuit tier with the stop note",
+  circuitPain.duration === 18 && circuitPain.exercises[0].id === "rpe-bw-box-squat" &&
+  typeof circuitPain.rpeCondNote === "string" && circuitPain.rpeCondNote.includes("Stop and reassess"));
+const circuitSore = getSession(0, 4, v5rec("high", [{ area: "fullbody", kind: "sore" }]));
+check("v12: full-body soreness deploys the circuit one tier gentler",
+  circuitSore.duration === 22 && circuitSore.rpeCondNote.includes("one tier gentler"));
+// The finisher swaps with the modality toggle; the stations never do.
+for (const [modality, highFinisher, midFinisher] of [
+  ["treadmill", "rpe-cond-sprints", "rpe-cond-walk"],
+  ["bike", "rpe-cond-bike-sprints", "rpe-cond-bike"],
+  ["rower", "rpe-cond-row-sprints", "rpe-cond-row"]
+]) {
+  api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: modality });
+  const high = getSession(0, 4, { sets: {}, band: "high" });
+  const mid = getSession(0, 4, { sets: {}, band: "mid" });
+  check(`v12: the ${modality} finisher follows the modality toggle, stations unchanged`,
+    high.rpeModality === modality && high.exercises.at(-1).id === highFinisher &&
+    mid.exercises.at(-1).id === midFinisher &&
+    high.exercises.slice(0, -1).map(exercise => exercise.id).join() === ids(circuitHigh).slice(0, -1).join());
+}
+api.rpeSaveSettings({ experience: "intermediate", gear: fullGear, conditioningModality: "treadmill" });
+// Optional in the strong sense: finishing it moves nothing.
+rotation("0-4");
+check("v12: a finished circuit day does not advance the rotation",
+  getSession(1, 0, { sets: {} }).rpeAnchor === "squat");
+rotation("0-3", "0-4");
+check("v12: both conditioning days finished still leave the rotation at squat",
+  getSession(1, 0, { sets: {} }).rpeAnchor === "squat");
+rotation();
+check("v12: the circuit stations and finishers resolve through the journal catalog",
+  ["rpe-goblet-squat", "rpe-push-up", "rpe-inverted-row", "rpe-cond-bike-sprints", "rpe-cond-row"]
+    .every(id => journalExercises(0, 4, { sets: { [id]: { 0: { done: true } } } })
+      .some(exercise => exercise.id === id)));
+
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} rpe-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, Alternatives with per-variation history, the v3 pull-up bar (default-off, chain deployments, gated alternatives), and the v4 payload's fifth line carrying the stamped session average, plus v5: the pre-workout check-in (score bands, sleep adjustment, extreme-input caps, the novice boundary nudge), the localized-fatigue hierarchy (steps, floors, pain swaps and removals, conditioning rules), the why-line, and seed protection for eased days.");
+console.log("PASS  rpe program: picker-first sessions, rotation by completion, 9 tabled tiers, profile/experience resolution, deload + density levers, the % table, next-session seeding, v2 bands in the chains, correlated conditioning modalities, the Apple Health payload contract, HIGH 5-set mains and the MID straight-sets restructure, Alternatives with per-variation history, the v3 pull-up bar (default-off, chain deployments, gated alternatives), and the v4 payload's fifth line carrying the stamped session average, plus v5: the pre-workout check-in (score bands, sleep adjustment, extreme-input caps, the novice boundary nudge), the localized-fatigue hierarchy (steps, floors, pain swaps and removals, conditioning rules), the why-line, and seed protection for eased days, plus v12: the optional Day 5 circuit (tier-scaled stations, gear-resolved row, pain/soreness gentling, the modality-toggled finisher, and no rotation footprint).");

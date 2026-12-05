@@ -33,6 +33,18 @@
 // sec, the superset pair rest 90 -> 60 sec. MID's 90-second main-lift
 // rest and every 60-second circuit rest already sat inside that scheme
 // and are unchanged, as are warm-ups, mobility and conditioning.
+// v12 adds a second optional conditioning day (Day 5): a low-volume,
+// low-impact circuit drawn from the template's own movement pool,
+// deployed through the same check-in and gentled by the same
+// conditioning tier rules as the mini-day (rpeCondTier — pain deploys
+// the gentlest version, full-body soreness drops it a tier). The
+// circuit itself is movements only; the day closes with one short
+// conditioning finisher in the member's chosen modality — treadmill,
+// rower, or bike, picked with the same toggle the mini-day uses (the
+// no-bike rule is Jason's own FORGED program's, not this template's).
+// It is optional in the strong sense — it never touches the anchor
+// rotation, never counts toward the week, and skipping it blocks
+// nothing. The lifting days and the mini-day are unchanged.
 // The shared shell items (traffic-light set flow, next-set prefill,
 // rest chips, the info "i" explainers) live in app.js.
 //
@@ -53,7 +65,7 @@
 // anchor completions at or under cap step the load up. Equipment profile and
 // experience level are template settings, kept on the device (localStorage),
 // that resolve the preset swap chains and scale accessory volume.
-const programMeta = { program: "rpe", version: "v11" };
+const programMeta = { program: "rpe", version: "v12" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
@@ -133,7 +145,8 @@ const days = [
   { name: "Session 1", when: "Session 1", short: "Day 1", label: "Full-body" },
   { name: "Session 2", when: "Session 2", short: "Day 2", label: "Full-body" },
   { name: "Session 3", when: "Session 3", short: "Day 3", label: "Full-body" },
-  { name: "Conditioning", when: "Any day", short: "Day 4", label: "Conditioning" }
+  { name: "Conditioning", when: "Any day", short: "Day 4", label: "Conditioning" },
+  { name: "Conditioning circuit", when: "Any day", short: "Day 5", label: "Circuit" }
 ];
 
 const startingLoads = {
@@ -456,7 +469,7 @@ function rpeDeployPlan(weekIndex, dayIndex, record) {
   if (result.capsFired.length) notes.push(`capped at MID — ${result.capsFired.join(", ")}`);
   let adaptations = [];
   if (checkin && band) {
-    if (dayIndex === 3) {
+    if (dayIndex >= 3) {
       const fatigue = Array.isArray(checkin.fatigue) ? checkin.fatigue : [];
       if (fatigue.some(flag => flag?.kind === "pain")) {
         notes.push("pain flagged — gentlest conditioning today, stop and reassess");
@@ -749,6 +762,75 @@ const rpeCondFocus = {
     low: "An easy row — about 20 minutes. Blood flow, not work."
   }
 };
+// The second conditioning day (v12): a low-volume, low-impact circuit
+// built from the template's own movement pool — the same stations the
+// MID and LOW circuits already use — at clearly less volume than the
+// mini-day's 20–30 minutes of machine work. The tier comes from
+// rpeCondTier, exactly as the mini-day's does: HIGH takes three rounds
+// with the full push-up, MID two rounds a step gentler, LOW two rounds
+// of the bodyweight versions. No jumping or plyometrics at any tier.
+// The row station resolves through the equipment profile exactly like
+// the lifting circuits (cables, then bands, then the bodyweight row),
+// and every station carries its usual Alternatives in the shell.
+const rpeCircuitFocus = {
+  high: "A low-volume circuit — three easy rounds of the template's own stations plus a short conditioning finisher, about 25 minutes. Optional, and it never touches the anchor rotation.",
+  mid: "A low-volume circuit — two easy rounds of the template's own stations plus a short conditioning finisher, about 20 minutes. Optional, and it never touches the anchor rotation.",
+  low: "The gentlest circuit — two bodyweight rounds plus an easy conditioning finisher, about 15–18 minutes. Optional, and it never touches the anchor rotation."
+};
+const rpeCircuitFinisherFocus = {
+  treadmill: { high: "The finisher is a short set of treadmill sprints.", mid: "The finisher is a steady incline walk.", low: "The finisher is a light treadmill walk." },
+  bike: { high: "The finisher is a short set of bike sprints.", mid: "The finisher is a steady ride.", low: "The finisher is an easy spin." },
+  rower: { high: "The finisher is a short set of rowing sprints.", mid: "The finisher is a steady row.", low: "The finisher is an easy row." }
+};
+function rpeCircuitFinisher(tier, modality) {
+  // The circuit day's conditioning piece: one short finisher in the
+  // member's chosen modality, tier-scaled exactly like the mini-day's
+  // pieces and clearly smaller — HIGH gets four alactic efforts
+  // (the mini-day runs six plus a steady piece), MID a steady piece,
+  // LOW an easy one. The ids are the mini-day's own conditioning ids,
+  // so the journal, the catalog, and history treat the finisher
+  // exactly like the mini-day's work; the circuit stations above are
+  // identical whichever modality is chosen.
+  if (modality === "bike") {
+    if (tier === "high") return item("rpe-cond-bike-sprints", "Alactic bike sprints", 1, 8, "min", "Finisher: 4 × 15s hard / 85s easy spin, then spin it out. Log total minutes.", false, { group: "A" });
+    if (tier === "mid") return item("rpe-cond-bike", "Steady bike", 1, 12, "min", "Finisher: conversational pace, steady resistance. Log total minutes.", false, { group: "A" });
+    return item("rpe-cond-bike", "Easy spin", 1, 10, "min", "Finisher: very light resistance, relaxed pace. Log total minutes.", false, { group: "A" });
+  }
+  if (modality === "rower") {
+    if (tier === "high") return item("rpe-cond-row-sprints", "Alactic rowing sprints", 1, 8, "min", "Finisher: 4 × 15s hard / 85s easy rowing, then row it out. Log total minutes.", false, { group: "A" });
+    if (tier === "mid") return item("rpe-cond-row", "Steady row", 1, 12, "min", "Finisher: conversational pace, smooth strokes. Log total minutes.", false, { group: "A" });
+    return item("rpe-cond-row", "Easy row", 1, 10, "min", "Finisher: very easy pace, smooth strokes. Log total minutes.", false, { group: "A" });
+  }
+  if (tier === "high") return item("rpe-cond-sprints", "Alactic treadmill sprints", 1, 8, "min", "Finisher: 4 × 15s fast / 85s easy on a 12–15% grade, then walk it out. Log total minutes.", false, { group: "A" });
+  if (tier === "mid") return item("rpe-cond-walk", "Steady incline walk", 1, 12, "min", "Finisher: 12–15% grade at a conversational pace. Log total minutes.", false, { group: "A" });
+  return item("rpe-cond-walk", "Light treadmill walk", 1, 10, "min", "Finisher: flat or a gentle grade, easy pace. Log total minutes.", false, { group: "A" });
+}
+function rpeCircuitSession(tier, settings) {
+  const cap = rpeBandCaps[tier];
+  const rounds = tier === "high" ? 3 : 2;
+  const squat = tier === "low"
+    ? item("rpe-bw-box-squat", "Bodyweight box squat", rounds, 8, "reps", "", false, { group: "A" })
+    : lift("rpe-goblet-squat", "Goblet squat", rounds, tier === "high" ? 10 : 8, "reps", "", false, cap, { group: "A" });
+  const push = tier === "high"
+    ? item("rpe-push-up", "Push-up", rounds, 10, "reps", "", false, { group: "A" })
+    : item("rpe-incline-push-up", "Incline push-up", rounds, 10, "reps", "", false, { group: "A" });
+  const row = rpePick(settings, [
+    { needs: "cables", make: () => lift("rpe-cable-row", "Seated cable row", rounds, 10, "reps", "", false, cap, { group: "A" }) },
+    { needs: "bands", make: () => lift("rpe-band-row", "Band row", rounds, 10, "reps", "", false, cap, { group: "A" }) },
+    { make: () => item("rpe-inverted-row", "Inverted row", rounds, 8, "reps", "", false, { group: "A" }) }
+  ]);
+  const bridge = item("rpe-glute-bridge", "Glute bridge", rounds, 12, "reps", "", false, { group: "A" });
+  const stations = [squat, push, row, bridge];
+  if (tier === "high") {
+    stations.push(lift("rpe-farmer", "Farmer carry", rounds, 40, "ft", "", false, cap, { perHand: true, group: "A" }));
+  }
+  const names = stations.map(station => station.name.toLowerCase()).join(" → ");
+  const detail = `Low-volume circuit — ${names}, one set each in rotation. Rest 60 sec between rounds — about 20 sec to the next station. Keep it easy: blood flow with a pulse, not a second workout.`;
+  return stations.map(station => ({
+    ...station,
+    detail: station.id === "rpe-band-row" ? `${detail} Anchor the band at chest height and row to the ribs.` : detail
+  }));
+}
 // Apple Health workout types per modality (the "Log RPE Workout" Shortcut
 // maps these strings to Health workout types; lifting is always Strength).
 const rpeHealthTypes = { treadmill: "Walking", bike: "Cycling", rower: "Rowing" };
@@ -796,7 +878,7 @@ function rpeSessionBuild(weekIndex, dayIndex, record) {
   return { settings, band, deployed, deload, anchor, entries };
 }
 function getSession(weekIndex, dayIndex, record) {
-  const base = { ...days[dayIndex], optional: dayIndex === 3, focus: weeks[weekIndex].focus };
+  const base = { ...days[dayIndex], optional: dayIndex === 3 || dayIndex === 4, focus: weeks[weekIndex].focus };
   const block = Math.floor(weekIndex / 4) + 1;
   const blockWeek = (weekIndex % 4) + 1;
   const deload = blockWeek === 4;
@@ -804,6 +886,30 @@ function getSession(weekIndex, dayIndex, record) {
   const band = ["high", "mid", "low"].includes(record?.band) ? record.band : null;
   const deployed = band ?? "high";
   const stamps = { rpePicker: !band, rpeBand: deployed, rpeBlock: block, rpeBlockWeek: blockWeek, rpeDeload: deload };
+
+  if (dayIndex === 4) {
+    // v12: the low-volume circuit day. It deploys through the same
+    // check-in and the same conditioning tier rules as the mini-day
+    // (rpeCondTier). The stations are a movement circuit; the day's
+    // conditioning piece is one short finisher in the member's chosen
+    // modality (rpeCondModality — treadmill, rower, or bike, via the
+    // same toggle the mini-day uses). The record's anchor stays
+    // "conditioning" — the journal's closed field set is unchanged,
+    // with rpeCircuit marking the day for the shell and the Health
+    // payload (a circuit day is Strength, not Walking).
+    const cond = rpeCondTier(deployed, record);
+    const modality = rpeCondModality(settings);
+    return {
+      ...base, ...stamps, rpeAnchor: "conditioning", rpeModality: modality, rpeCircuit: true,
+      pickerRange: "18–25",
+      name: "Conditioning circuit",
+      warmup: "2–3 min of easy marching in place and gentle joint circles, then walk through the stations once at half effort.",
+      focus: `${rpeCircuitFocus[cond.tier]} ${rpeCircuitFinisherFocus[modality][cond.tier]}`,
+      duration: cond.tier === "high" ? 25 : cond.tier === "mid" ? 22 : 18,
+      rpeCondNote: cond.note,
+      exercises: [...rpeCircuitSession(cond.tier, settings), rpeCircuitFinisher(cond.tier, modality)]
+    };
+  }
 
   if (dayIndex === 3) {
     const modality = rpeCondModality(settings);
@@ -896,6 +1002,13 @@ function rpeExerciseCatalog() {
       gear: { cables: true, dipBars: true, stabilityBall: true, medicineBall: true, kettlebells: true, treadmill: true, bands: true } };
     for (const band of ["high", "mid", "low"]) {
       for (const ex of rpeConditioningSession(band, settings)) if (!catalog[ex.id]) catalog[ex.id] = ex;
+    }
+  }
+  // v12: the circuit day's stations under both catalog profiles, so a
+  // profile change never orphans a logged station.
+  for (const settings of profiles) {
+    for (const tier of ["high", "mid", "low"]) {
+      for (const ex of rpeCircuitSession(tier, settings)) if (!catalog[ex.id]) catalog[ex.id] = ex;
     }
   }
   rpeCatalogCache = catalog;
@@ -998,11 +1111,11 @@ function rpeHealthPayload(session, record) {
   const date = String(record.finished).slice(0, 10);
   const band = rpeBandLabels[session.rpeBand] ?? String(session.rpeBand ?? "").toUpperCase();
   let lines;
-  if (session.rpeAnchor === "conditioning") {
+  if (session.rpeAnchor === "conditioning" && !session.rpeCircuit) {
     const modality = rpeCondModality({ conditioningModality: session.rpeModality });
     lines = [rpeHealthTypes[modality], minutes, date, `${rpeModalityLabels[modality]} — ${band}`];
   } else {
-    lines = ["Strength", minutes, date, `${rpeAnchorTitles[session.rpeAnchor]} — ${band}`];
+    lines = ["Strength", minutes, date, session.rpeCircuit ? `Circuit — ${band}` : `${rpeAnchorTitles[session.rpeAnchor]} — ${band}`];
   }
   // v4: the session's average RPE rides along as a fifth line when the
   // finish stamped one (record.avgRpe). Lines 1–4 are byte-unchanged,

@@ -264,6 +264,55 @@ function sessionStatus(record) {
 function workoutAction(status) {
   return status==="Finished" ? "View logged sets" : status==="In progress" ? "Resume workout" : "Start workout";
 }
+// Auto-advance (v37): opening the app lands on the next workout — the
+// first slot in the program's own week/day order that is not finished.
+// A day started but not finished is resumed, never skipped; an
+// untouched OPTIONAL day (the conditioning mini-days, the RPE circuit
+// day, Tempered's test-week fourth day) never blocks the next required
+// day, though a started optional day resumes like any other. When
+// every required day is finished, the first untouched optional day is
+// the landing; a fully finished program lands on its last slot. The
+// scan only reads the journal and moves the view (state.week/day) —
+// it writes nothing to the journal.
+let landingTouched = false;
+function landingSlot() {
+  let firstOptional = null;
+  for (let week = 0; week < weeks.length; week++) {
+    for (let day = 0; day < days.length; day++) {
+      const record = recordFor(week, day);
+      if (record.finished) continue;
+      if (sessionStatus(record) === "In progress") return { week, day };
+      let optional = false;
+      try { optional = getSession(week, day, record).optional === true; } catch { optional = false; }
+      if (!optional) return { week, day };
+      firstOptional ??= { week, day };
+    }
+  }
+  return firstOptional ?? { week:weeks.length - 1, day:days.length - 1 };
+}
+function applyLanding() {
+  const slot = landingSlot();
+  state.week = slot.week;
+  state.day = slot.day;
+}
+// The boot landing reads the device cache; the first sync can correct
+// it (the journal may have moved on another device since). After that
+// first settle the position is the member's own — manual navigation
+// (which sets landingTouched) is never overridden.
+let landingSettled = false;
+let bootWeek = 0;
+let bootDay = 0;
+function settleLanding() {
+  if (landingSettled) return;
+  landingSettled = true;
+  if (landingTouched) return;
+  // Never override a position that has already moved away from the
+  // boot landing, however it got there — only a member still sitting
+  // on the boot slot is re-landed from the freshly synced journal.
+  if (state.week !== bootWeek || state.day !== bootDay) return;
+  applyLanding();
+  saveJournalCache();
+}
 function weekPlanHTML() {
   // Furnace counts all four days — every day is a circuit day there;
   // Conjugate counts its four lifting days; the other programs keep
@@ -691,6 +740,8 @@ function rpeCheckinHTML(session) {
     `Next up: ${session.conjDayLine}. The check-in can't move the day — it only guards it: pain swaps a movement, soreness eases the accessories, and the ramp itself is the real readiness test.` :
     furnaceProgram && session.furnaceCircuit ?
     `Next in the rotation: Circuit ${session.furnaceCircuit.number} — ${escapeHTML(session.furnaceCircuit.name)} (${session.furnaceCircuit.formatLabel}). The check-in picks the tier, and the tier sets the clock: HIGH 20 · MID 15 · LOW 10 minutes.` :
+    session.rpeCircuit ?
+    "Conditioning circuit day — a short, easy circuit plus a finisher on your chosen machine. It never touches the anchor rotation." :
     session.rpeAnchor === "conditioning" ?
     "Conditioning mini-day — it never touches the anchor rotation." :
     `${rpeAnchorTitles[session.rpeAnchor]} anchor · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning (caps one notch lower, one fewer anchor set)" : ""}`;
@@ -1072,7 +1123,7 @@ function renderSession() {
   const action = workoutAction(sessionStatus(saved));
   if (templateProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
-    <span class="badge">${session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
+    <span class="badge">${session.rpeCircuit ? (session.pickerRange ?? "12–20") : session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${rpeCheckinHTML(session)}
     </section></div>`;
@@ -1149,7 +1200,7 @@ function workoutLogHTML(key,record,expanded=false) {
   const exercises = recordedExercises(week,day,record);
   const avgRpe = sessionAvgRpe(record);
   const dayTitle = templateProgram && record.anchor ?
-    (record.anchor==="conditioning" ? `Conditioning mini-day${record.modality ? " · "+({treadmill:"Treadmill",bike:"Bike",rower:"Rower"})[record.modality] : ""}` : `${rpeAnchorTitles[record.anchor]} anchor session`) : days[day].name;
+    (record.anchor==="conditioning" ? `${day===4 ? "Conditioning circuit" : "Conditioning mini-day"}${record.modality ? " · "+({treadmill:"Treadmill",bike:"Bike",rower:"Rower"})[record.modality] : ""}` : `${rpeAnchorTitles[record.anchor]} anchor session`) : days[day].name;
   return `<details class="exercise-history workout-log" ${expanded ? "open" : ""}>
     <summary>${dayTitle} <small>${date}${durationLabel(record) ? " · "+durationLabel(record) : ""}${avgRpe !== null ? ` · Avg RPE ${avgRpe.toFixed(1)}` : ""}</small></summary>
     <div class="workout-log-results">
@@ -1299,7 +1350,7 @@ function activeTab() {
 }
 function render() {
   const tab = activeTab();
-  const count = completed().filter(([key])=>furnaceProgram || !key.endsWith("-3")).length;
+  const count = completed().filter(([key])=>furnaceProgram || (!key.endsWith("-3") && !(rpeProgram && key.endsWith("-4")))).length;
   const heroTotal = weeks.length * (furnaceProgram ? days.length : 3);
   document.querySelector("#hero-count").innerHTML = `${count}<span> / ${heroTotal}</span>`;
   const blockProgress = document.querySelector("#block-progress");
@@ -1933,7 +1984,7 @@ view.addEventListener("click",event=>{
     const settings = rpeSettings();
     settings.conditioningModality = button.dataset.rpeModality;
     rpeSaveSettings(settings);
-    if (state.day===3 && !currentRecord().finished && currentRecord().band) {
+    if ((state.day===3 || state.day===4) && !currentRecord().finished && currentRecord().band) {
       const record = mutateCurrent();
       record.modality = button.dataset.rpeModality;
       persist();
@@ -1976,11 +2027,13 @@ view.addEventListener("click",event=>{
   } else if (week!==undefined) {
     const selector = view.querySelector("#training-phases");
     if (selector) selector.open = false;
+    landingTouched = true;
     state.week = Number(week);
     persist();
     render();
     view.querySelector("#training-phases summary")?.focus({preventScroll:true});
   } else if (day!==undefined) {
+    landingTouched = true;
     state.day = Number(day);
     persist();
     render();
@@ -2021,6 +2074,7 @@ view.addEventListener("click",event=>{
     view.querySelector(".workout-clock").focus({preventScroll:true});
   }
   else if (history) {
+    landingTouched = true;
     [state.week,state.day] = history.split("-").map(Number);
     persist();
     location.hash = "workouts";
@@ -2155,6 +2209,7 @@ view.addEventListener("change",event=>{
     rpeDraft().sleep = input.value;
   } else if (["training-week","swap-day","swap-exercise"].includes(input.id)) {
     if (input.id!=="swap-exercise") {
+      landingTouched = true;
       if (input.id==="swap-day") state.day = Number(input.value);
       else state.week = Number(input.value);
       selectedSwapExercise = "";
@@ -2264,5 +2319,8 @@ try {
     document.querySelector(".top-inner")?.append(controlLink);
   }
 } catch { /* journal.js not loaded (harness) */ }
+applyLanding();
+bootWeek = state.week;
+bootDay = state.day;
 render();
 synchronizeJournal();

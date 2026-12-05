@@ -120,6 +120,10 @@ async function synchronizeJournal() {
     // saving, and overwrite the edits with the older server journal.
     journalBase = structuredClone(remote);
     journalReady = true;
+    // Auto-advance (v37, app.js): the first successful sync settles the
+    // landing day against the server's journal, in case it moved on
+    // another device since this device's cache was written.
+    settleLanding();
     saveJournalCache();
     journalStatus.textContent = Object.keys(pending).length ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();

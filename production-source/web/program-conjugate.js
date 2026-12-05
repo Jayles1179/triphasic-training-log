@@ -41,7 +41,7 @@
 // "conj" prefix. Settings (experience, gear, bests, weak points) live
 // on the device under their own key. There is no Apple Health hand-off
 // in conjugate v1: the payload functions return null.
-const programMeta = { program: "conjugate", version: "v4" };
+const programMeta = { program: "conjugate", version: "v5" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
