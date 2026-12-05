@@ -5,7 +5,12 @@
 // lifts and plyometrics sprinkled in, deployed by the same readiness
 // machinery as the RPE template — the v5 pre-workout check-in (workday
 // RPE, energy, soreness, optional sleep, localized fatigue) computes
-// the band, and the band deploys the tier. What differs is what each
+// the band, and the band deploys the tier. Since v9 every tier opens
+// with a dynamic power block (see athPowerBlock): rotated medicine-ball
+// throws and plyo / sprint primers on HIGH, reduced contacts on MID,
+// and throws plus single-leg balance work with no jumping on LOW —
+// fast, concentric-dominant work that potentiates the Olympic opener
+// and anchor behind it. What differs is what each
 // tier holds: HIGH is the full athletic day (barbell Olympic opener,
 // heavy anchor, contrast power work), MID shrinks the Olympic work to
 // hang positions and dumbbell derivatives, and LOW is technique drills,
@@ -38,7 +43,7 @@
 // Settings live on the device under their own key, so an athlete
 // member's profile never touches an RPE member's. There is no Apple
 // Health hand-off in athlete v1: the payload functions return null.
-const programMeta = { program: "athlete", version: "v8" };
+const programMeta = { program: "athlete", version: "v9" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
@@ -185,15 +190,19 @@ function athSlotBefore(key, week, day) {
   const [w, d] = key.split("-").map(Number);
   return w < week || (w === week && d < day);
 }
-// The anchor advances once per completed lifting session, regardless of
-// the calendar: count finished Day 1-3 sessions in earlier slots.
-function athAnchorFor(week, day, sessions) {
+// The anchor — and the power block's rotation — advance once per
+// completed lifting session, regardless of the calendar: count
+// finished Day 1-3 sessions in earlier slots.
+function athRotationIndex(week, day, sessions) {
   let completed = 0;
   for (const [key, record] of Object.entries(sessions ?? {})) {
     const [, d] = key.split("-").map(Number);
     if (d <= 2 && record?.finished && athSlotBefore(key, week, day)) completed += 1;
   }
-  return athAnchorOrder[completed % 3];
+  return completed;
+}
+function athAnchorFor(week, day, sessions) {
+  return athAnchorOrder[athRotationIndex(week, day, sessions) % 3];
 }
 function athExposuresBefore(week, day, sessions, exerciseId, exactKey = null) {
   let count = 0;
@@ -276,12 +285,14 @@ const athExerciseSlots = {
   "ath-squat": "squat", "ath-goblet-squat": "squat", "ath-db-box-squat": "squat",
   "ath-bw-box-squat": "squat", "ath-split-squat": "squat",
   "ath-broad-jump": "squat", "ath-box-jump": "squat", "ath-snatch-drill": "squat",
+  "ath-skater": "squat", "ath-cmj": "squat", "ath-wall-drive": "squat", "ath-balance-reach": "squat",
   "ath-benchmark-squat": "squat", "ath-benchmark-vjump": "squat", "ath-benchmark-bjump": "squat",
   "ath-deadlift": "hinge", "ath-db-deadlift": "hinge", "ath-db-rdl": "hinge",
   "ath-pull-through": "hinge", "ath-band-pull-through": "hinge", "ath-glute-bridge": "hinge",
   "ath-hang-clean": "hinge", "ath-bk-clean": "hinge", "ath-power-clean": "hinge",
   "ath-db-hang-clean": "hinge", "ath-tall-clean": "hinge",
   "ath-hang-snatch": "hinge", "ath-db-snatch": "hinge", "ath-benchmark-clean": "hinge",
+  "ath-mb-scoop": "hinge", "ath-mb-overhead": "hinge",
   "ath-bench": "press", "ath-bb-press": "press", "ath-db-bench": "press", "ath-stability-bench": "press",
   "ath-db-press": "press", "ath-push-up": "press", "ath-band-push-up": "press",
   "ath-incline-push-up": "press", "ath-push-press": "press", "ath-push-jerk": "press",
@@ -291,7 +302,7 @@ const athExerciseSlots = {
   "ath-inverted-row": "pull", "ath-db-pullover": "pull", "ath-band-pull-apart": "pull",
   "ath-farmer": "carry",
   "ath-pallof": "finisher", "ath-band-pallof": "finisher", "ath-dead-bug": "finisher",
-  "ath-mb-throw": "finisher", "ath-cable-chop": "finisher"
+  "ath-mb-throw": "finisher", "ath-cable-chop": "finisher", "ath-mb-rotational": "finisher"
 };
 function athEntrySlots(exercise, role) {
   const slots = [];
@@ -484,13 +495,14 @@ function athUnadapted(record) {
 
 // ---- Tier session builders -------------------------------------------------
 //
-// The tier table, from the design: HIGH deploys the full athletic day —
-// Olympic opener, heavy anchor, contrast power work, accessories; MID
+// The tier table, from the design: every tier leads with the dynamic
+// power block (athPowerBlock, v9). HIGH deploys the full athletic day —
+// power block, Olympic opener, heavy anchor, accessories; MID
 // keeps the skeleton but shrinks the Olympic work to hang positions
 // and dumbbell derivatives, keeps the anchor movement as straight
 // sets, and swaps the accessories for one density circuit; LOW is
-// technique and tissue — drill work, throws, bodyweight circuits and
-// mobility, no maximal jumping. The anchor entry of each day (the set
+// technique and tissue — a throws-and-balance primer, drill work,
+// bodyweight circuits and mobility, no maximal jumping. The anchor entry of each day (the set
 // floor's 2-set protection in the fatigue hierarchy) is flagged on the
 // entry: the squat on Day A, the deadlift on Day B, and the bench
 // press on Day C — Day C's anchor works third, behind the snatch and
@@ -568,14 +580,105 @@ function athJerkLift(ctx, sets, target) {
   return lift("ath-db-push-press", "Dumbbell push press", sets, 5, "reps", "Dumbbell derivative — dip, drive, press out. The barbell version waits in the Alternatives fold.", false, ctx.openerCap, { perHand: true });
 }
 
+// ---- The dynamic power block (v9) -------------------------------------------
+//
+// Every tier opens with a dynamic power block: fast, concentric-
+// dominant work — medicine-ball throws and plyo / sprint primers —
+// rotated by completed-session count (the same count that advances
+// the anchor), so the block never repeats monotonously, and sequenced
+// ahead of the Olympic opener and the anchor so the throws and jumps
+// potentiate the barbell work behind them. The coaching principles are
+// the published sports-performance basics, in the template's own words:
+// throwing is nearly all concentric, so it costs little soreness and
+// can open every session; a light ball thrown at maximum intent beats
+// a heavy ball thrown slowly, and the ball gets lighter the moment
+// positions break down; rotational power comes from the hips with the
+// head staying behind the ball; and power is trained in every plane —
+// sagittal throws and jumps, frontal-plane bounds, transverse-plane
+// rotational throws. HIGH takes the full block, MID keeps the throws
+// and halves the jumps, LOW takes throws and single-leg balance work
+// only — no jumping at all. Ground contacts stay inside the standing
+// caps by construction (HIGH <= 30, MID <= 16, LOW 0): the block's
+// primer is the only plyo-flagged entry in the block, at 3 sets of 3
+// (skater hops 3 x 6) on HIGH and 2 sets on MID. Throws need the
+// medBalls tick; without it the block leads with the wall drive, a
+// sprint-posture primer that needs no equipment at all. The block is
+// NOT trimmed on deload weeks — concentric power work is the cheapest
+// work in the session; the deload lever stays on the barbell work,
+// where it already was.
+
+function athThrowEntry(id, sets, block) {
+  if (id === "ath-mb-rotational") {
+    const momentum = block >= 2
+      ? " Block 2 layer: step behind with the back foot as you load the back hip, then unwind into the throw — momentum on top of the same positions."
+      : "";
+    return item("ath-mb-rotational", "Rotational med-ball throw", sets, 5, "reps/side",
+      `Power block — stand side-on to a wall, ball at your back hip. Load the back hip, rotate through your hips and throw hard into the wall, head staying behind the ball — the power comes from your hips, not your low back. Light ball (4–8 lb): maximum speed every rep, and go lighter the moment your positions break down.${momentum} Rest 60 sec between sets.`, true);
+  }
+  if (id === "ath-mb-scoop") return item("ath-mb-scoop", "Medicine-ball scoop toss", sets, 6, "reps",
+    "Power block — ball low between your feet: hinge, then extend hard through your hips and scoop the ball up and out for distance, or up against a wall. 6–10 lb ball, maximum intent every rep. Rest 60 sec between sets.");
+  if (id === "ath-mb-overhead") return item("ath-mb-overhead", "Medicine-ball overhead throw", sets, 5, "reps",
+    "Power block — squat down with the ball between your feet, then explode to full extension and throw it backward over your head for distance. 6–10 lb ball, tall finish every rep. Rest 60 sec between sets.");
+  return item("ath-mb-throw", "Med-ball chest throw", sets, 8, "reps",
+    "Power block — throw hard against a wall or to a partner, full effort every rep. Rest 60 sec between sets.");
+}
+
+// The primer rotation works across planes: the day's vertical jump
+// (box jump with the plyo-box tick, broad jump without), then lateral
+// bounds, then a countermovement jump.
+function athPrimerEntry(ctx, sets) {
+  const pool = [athPlyoPick(ctx.settings), ["ath-skater", "Skater hops"], ["ath-cmj", "Countermovement jump"]];
+  const [id, name] = pool[(ctx.rotation ?? 0) % pool.length];
+  if (id === "ath-skater") return item(id, name, sets, 6, "reps",
+    "Power block — bound side to side, landing on one foot and sticking for a breath before the next bound (3 bounds per side). Quiet, balanced landings. Rest 90 sec between sets.", false, { plyo: true });
+  if (id === "ath-cmj") return item(id, name, sets, 3, "reps",
+    "Power block — dip and jump as high as you can, land soft and reset fully between reps. Rest 90 sec between sets.", false, { plyo: true });
+  return item(id, name, sets, 3, "reps",
+    "Power block — crisp jumps, land soft and quiet, full recovery between sets. Rest 90 sec between sets.", false, { plyo: true });
+}
+function athWallDriveEntry() {
+  return item("ath-wall-drive", "Acceleration wall drive", 2, 6, "reps/side",
+    "Power block — lean into a wall at about 45 degrees, glutes tight, body in one line. Drive one knee up fast, pause, then punch that foot straight back down into the floor; switch sides. Sprint posture without the sprinting. Rest 60 sec between sets.", true);
+}
+function athBalanceEntry() {
+  return item("ath-balance-reach", "Single-leg balance reach", 2, 5, "reps/side",
+    "Power primer — stand on one leg, hinge and reach the free leg back while the same-side hand reaches toward the floor, then stand tall. Slow and steady beats fast; hold a wall for balance if you need it. Rest 45 sec between sets.", true);
+}
+
+// The throw rotation is anchored to the day's pattern: the squat day
+// leads with the sagittal scoop toss, the hinge day with the
+// rotational throw, the press day with the overhead throw, and the
+// rotation walks each pool forward a step per completed session.
+const athThrowPools = {
+  squat: ["ath-mb-scoop", "ath-mb-rotational", "ath-mb-overhead"],
+  hinge: ["ath-mb-rotational", "ath-mb-overhead", "ath-mb-scoop"],
+  press: ["ath-mb-overhead", "ath-mb-rotational", "ath-mb-throw"]
+};
+function athPowerBlock(anchor, band, ctx) {
+  if (band === "low") {
+    const entries = [];
+    if (ctx.settings.gear.medBalls) entries.push({ ex: athThrowEntry("ath-mb-rotational", 3, ctx.block), role: "main" });
+    entries.push({ ex: athBalanceEntry(), role: "main" });
+    return entries;
+  }
+  const entries = [];
+  if (ctx.settings.gear.medBalls) {
+    const throwId = athThrowPools[anchor][(ctx.rotation ?? 0) % 3];
+    entries.push({ ex: athThrowEntry(throwId, 3, ctx.block), role: "main" });
+  } else {
+    entries.push({ ex: athWallDriveEntry(), role: "main" });
+  }
+  entries.push({ ex: athPrimerEntry(ctx, band === "high" ? 3 : 2), role: "main" });
+  return entries;
+}
+
 function athHighSession(anchor, ctx) {
   const { cap, deload, settings } = ctx;
   const anchorSets = deload ? 4 : 5;
-  const [jumpId, jumpName] = athPlyoPick(settings);
   if (anchor === "squat") return [
-    { ex: athCleanOpener(ctx, 4, 3), role: "main" },
+    ...athPowerBlock(anchor, "high", ctx),
+    { ex: athCleanOpener(ctx, 3, 3), role: "main" },
     { ex: lift("ath-squat", "Back squat", anchorSets, 5, "reps", "The anchor — straight sets at the day's RPE cap. Rest 2 min between sets.", false, cap), role: "main", anchorEntry: true },
-    { ex: item(jumpId, jumpName, 3, 3, "reps", "Contrast pair — jump right after each of the first three squat sets, then rest fully. Land soft and quiet.", false, { plyo: true }), role: "main" },
     { ex: lift("ath-bench", "Barbell bench press", 3, 6, "reps", "Second lift — straight sets, full rest between them. Rest 90 sec.", false, cap), role: "main" },
     { ex: lift("ath-db-rdl", "Dumbbell Romanian deadlift", 3, 8, "reps", athPairText, false, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: lift("ath-db-row", "One-arm dumbbell row", 3, 8, "reps", athPairText, true, cap, { group: "A" }), role: "accessory" },
@@ -584,7 +687,7 @@ function athHighSession(anchor, ctx) {
         : athPallofChain(settings, cap), role: "finisher" }
   ];
   if (anchor === "hinge") return [
-    { ex: item(jumpId, jumpName, 3, 4, "reps", "Plyo primer — crisp jumps, full recovery between sets. Rest 90 sec.", false, { plyo: true }), role: "main" },
+    ...athPowerBlock(anchor, "high", ctx),
     { ex: lift("ath-deadlift", "Deadlift", anchorSets, 4, "reps", "The anchor — straight sets, every rep from a dead stop. Rest 2 min between sets.", false, cap), role: "main", anchorEntry: true },
     { ex: lift("ath-bb-press", "Barbell overhead press", 3, 6, "reps", "Second lift — strict press, straight sets. Rest 90 sec.", false, cap), role: "main" },
     { ex: lift("ath-split-squat", "Dumbbell split squat", 3, 8, "reps/side", athPairText, true, cap, { perHand: true, group: "A" }), role: "accessory" },
@@ -592,8 +695,9 @@ function athHighSession(anchor, ctx) {
     { ex: lift("ath-farmer", "Farmer's carry", 2, 50, "ft", "Finisher — heavy carries, tall posture, no leaning.", false, cap, { perHand: true }), role: "finisher" }
   ];
   return [
-    { ex: athSnatchOpener(ctx, 4, 3), role: "main" },
-    { ex: athJerkLift(ctx, 4, 3), role: "main" },
+    ...athPowerBlock(anchor, "high", ctx),
+    { ex: athSnatchOpener(ctx, 3, 3), role: "main" },
+    { ex: athJerkLift(ctx, 3, 3), role: "main" },
     { ex: lift("ath-bench", "Barbell bench press", anchorSets, 5, "reps", "The anchor — straight sets at the day's RPE cap. Rest 2 min between sets.", false, cap), role: "main", anchorEntry: true },
     { ex: lift("ath-split-squat", "Dumbbell split squat", 3, 8, "reps/side", athPairText, true, cap, { perHand: true, group: "A" }), role: "accessory" },
     { ex: lift("ath-db-rdl", "Dumbbell Romanian deadlift", 3, 8, "reps", athPairText, false, cap, { perHand: true, group: "A" }), role: "accessory" },
@@ -603,11 +707,11 @@ function athHighSession(anchor, ctx) {
   ];
 }
 
-// MID structure: the opener shrinks (3 sets, hang positions and
+// MID structure: the power block leads (throws in full, jumps halved
+// to 2 sets), the opener shrinks (3 sets, hang positions and
 // derivatives), the day's anchor movement leads as straight sets
 // (4 sets, 3 on the deload week) at MID loads under the RPE 7 cap,
-// followed by ONE accessory circuit of 2 rounds. Plyo is halved —
-// only the hinge day keeps a primer, at 8 contacts.
+// followed by ONE accessory circuit of 2 rounds.
 function athMidSession(anchor, ctx) {
   const { cap, deload, settings } = ctx;
   const mainSets = deload ? 3 : 4;
@@ -616,6 +720,7 @@ function athMidSession(anchor, ctx) {
   const hingeNames = "dumbbell overhead press → pull → glute bridge → anti-rotation core";
   const pressNames = "goblet squat → row → dumbbell overhead press → farmer's carry";
   if (anchor === "squat") return [
+    ...athPowerBlock(anchor, "mid", ctx),
     { ex: athCleanOpener(ctx, 3, 3), role: "main" },
     { ex: lift("ath-goblet-squat", "Goblet squat", mainSets, 8, "reps", athMidMainText, false, cap), role: "main", anchorEntry: true },
     { ex: athPick(settings, [
@@ -627,9 +732,8 @@ function athMidSession(anchor, ctx) {
     { ex: item("ath-dead-bug", "Dead bug", rounds, 8, "reps/side", athCircuitText(squatNames), true, { group: "A" }), role: "accessory" }
   ];
   if (anchor === "hinge") {
-    const [jumpId, jumpName] = athPlyoPick(settings);
     return [
-      { ex: item(jumpId, jumpName, 2, 4, "reps", "Plyo primer — halved today: crisp jumps, full recovery between sets. Rest 90 sec.", false, { plyo: true }), role: "main" },
+      ...athPowerBlock(anchor, "mid", ctx),
       { ex: settings.gear.kettlebells
           ? lift("ath-db-deadlift", "Kettlebell deadlift", mainSets, 8, "reps", athMidMainText, false, cap)
           : lift("ath-db-deadlift", "Dumbbell deadlift", mainSets, 8, "reps", athMidMainText, false, cap, { perHand: true }), role: "main", anchorEntry: true },
@@ -645,6 +749,7 @@ function athMidSession(anchor, ctx) {
     ];
   }
   return [
+    ...athPowerBlock(anchor, "mid", ctx),
     { ex: athSnatchOpener(ctx, 3, 3), role: "main" },
     { ex: lift("ath-db-bench", "Dumbbell bench press", mainSets, 8, "reps", athMidMainText, false, cap, { perHand: true }), role: "main", anchorEntry: true },
     { ex: lift("ath-goblet-squat", "Goblet squat", rounds, 8, "reps", athCircuitText(pressNames), false, cap, { group: "A" }), role: "accessory" },
@@ -667,6 +772,7 @@ function athLowSession(anchor, ctx) {
       ? "dumbbell box squat → push-up → med-ball throw → glute bridge"
       : "dumbbell box squat → push-up → glute bridge";
     return [
+      ...athPowerBlock(anchor, "low", ctx),
       { ex: lift("ath-tall-clean", "Tall clean drill", 3, 3, "reps", athDrillDetail, false, cap), role: "main" },
       { ex: lift("ath-db-box-squat", "Dumbbell box squat", 3, 8, "reps", athLowCircuitText(names), false, cap, { group: "A" }), role: "main" },
       { ex: item("ath-push-up", "Push-up", 3, 12, "reps", `${athLowCircuitText(names)} Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" }), role: "main" },
@@ -678,6 +784,7 @@ function athLowSession(anchor, ctx) {
     ];
   }
   if (anchor === "press") return [
+    ...athPowerBlock(anchor, "low", ctx),
     { ex: item("ath-snatch-drill", "Snatch balance drill", 3, 3, "reps", "Technique drill — dowel or empty bar: press yourself under into a full overhead squat. Positions over load."), role: "main" },
     { ex: settings.gear.bands && ctx.experienced
         ? item("ath-band-push-up", "Band-resisted push-up", 3, 10, "reps", `${athLowCircuitText("band-resisted push-up → bodyweight box squat → inverted row")} Band across the upper back, ends under the palms. Submax — stop 3–4 reps shy of failure and log the reps you did.`, false, { group: "A" })
@@ -687,6 +794,7 @@ function athLowSession(anchor, ctx) {
     mobility
   ];
   return [
+    ...athPowerBlock(anchor, "low", ctx),
     { ex: athPick(settings, [
         { needs: "cables", make: () => lift("ath-pull-through", "Cable pull-through", 3, 10, "reps", athLowCircuitText("cable pull-through → incline push-up → dead bug"), false, cap, { group: "A" }) },
         { needs: "bands", make: () => lift("ath-band-pull-through", "Band pull-through", 3, 10, "reps", `${athLowCircuitText("band pull-through → incline push-up → dead bug")} Anchor the band low behind you and hinge against it.`, false, cap, { group: "A" }) },
@@ -814,13 +922,13 @@ const athTierMinutes = {
   press: { high: 58, mid: 44, low: 28 }
 };
 const athTierFocus = {
-  high: "The full athletic day — Olympic opener, a heavy anchor, contrast power work, then accessories. Full rests; speed and positions stay honest.",
-  mid: "Derivatives and straight sets — the Olympic work shrinks to hang positions and dumbbells, the anchor movement leads, and one accessory circuit keeps the density up.",
-  low: "Technique and tissue — drill work, throws, bodyweight circuits and mobility. The day still counts: it advances the rotation and is never a failed day."
+  high: "The full athletic day — a dynamic power block of throws and jumps leads into the Olympic opener and a heavy anchor, then accessories. Full rests; speed and positions stay honest.",
+  mid: "The power block leads, then derivatives and straight sets — the Olympic work shrinks to hang positions and dumbbells, the anchor movement leads, and one accessory circuit keeps the density up.",
+  low: "Technique and tissue — a gentle power primer of throws and balance work, drill work, bodyweight circuits and mobility. The day still counts: it advances the rotation and is never a failed day."
 };
 const athWarmups = {
-  high: "5 min easy treadmill walk or marching in place, then ramp the opener: 2–3 light positional sets before the working weight.",
-  mid: "3–4 min easy walk or marching in place, one light set of the opener and the main lift, then a walk through the circuit stations.",
+  high: "5 min easy treadmill walk or marching in place, then the power block at full intent, and ramp the opener: 2–3 light positional sets before the working weight.",
+  mid: "3–4 min easy walk or marching in place, the power block, one light set of the opener and the main lift, then a walk through the circuit stations.",
   low: "2–3 min of easy marching in place and gentle joint circles. The mobility flow at the end is the cooldown."
 };
 
@@ -852,12 +960,14 @@ function athSessionBuild(weekIndex, dayIndex, record) {
   const settings = rpeSettings();
   const band = ["high", "mid", "low"].includes(record?.band) ? record.band : null;
   const deployed = band ?? "high";
-  const { blockWeek } = athBlockOf(weekIndex);
+  const { block, blockWeek } = athBlockOf(weekIndex);
   const deload = blockWeek === 4;
-  const anchor = athAnchorOrder.includes(record?.anchor) ? record.anchor : athAnchorFor(weekIndex, dayIndex, athJournalSessions());
+  const sessions = athJournalSessions();
+  const anchor = athAnchorOrder.includes(record?.anchor) ? record.anchor : athAnchorFor(weekIndex, dayIndex, sessions);
   const cap = athCap(deployed, deload);
   const ctx = {
-    cap, deload, settings, weekIndex,
+    cap, deload, settings, weekIndex, block,
+    rotation: athRotationIndex(weekIndex, dayIndex, sessions),
     openerCap: Math.min(7, cap),
     experienced: settings.experience === "experienced"
   };
@@ -946,12 +1056,14 @@ function athExerciseCatalog() {
   for (const settings of profiles) {
     for (const weekIndex of [0, 2, 4, 7]) {
       for (const anchor of athAnchorOrder) {
-        for (const band of ["high", "mid", "low"]) {
-          const cap = athBandCaps[band];
-          const ctx = { cap, openerCap: Math.min(7, cap), deload: false, settings, weekIndex, experienced: settings.experience === "experienced" };
-          const built = band === "high" ? athHighSession(anchor, ctx)
-            : band === "mid" ? athMidSession(anchor, ctx) : athLowSession(anchor, ctx);
-          for (const { ex } of built) add(ex);
+        for (const rotation of [0, 1, 2]) {
+          for (const band of ["high", "mid", "low"]) {
+            const cap = athBandCaps[band];
+            const ctx = { cap, openerCap: Math.min(7, cap), deload: false, settings, weekIndex, rotation, block: athBlockOf(weekIndex).block, experienced: settings.experience === "experienced" };
+            const built = band === "high" ? athHighSession(anchor, ctx)
+              : band === "mid" ? athMidSession(anchor, ctx) : athLowSession(anchor, ctx);
+            for (const { ex } of built) add(ex);
+          }
         }
       }
     }

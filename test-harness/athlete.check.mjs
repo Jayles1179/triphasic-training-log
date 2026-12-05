@@ -53,9 +53,10 @@ const ids = session => session.exercises.map(exercise => exercise.id);
 const contacts = session => session.exercises
   .filter(exercise => exercise.plyo)
   .reduce((total, exercise) => total + exercise.sets * (Number(exercise.target) || 0), 0);
+const byId = (session, id) => session.exercises.find(exercise => exercise.id === id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps athlete/v8", api.programMeta.program === "athlete" && api.programMeta.version === "v8");
+check("program stamps athlete/v9", api.programMeta.program === "athlete" && api.programMeta.version === "v9");
 check("8 weeks = 2 blocks of 4", api.weeks.length === 8);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -88,76 +89,80 @@ check("a stamped anchor on the record wins over derivation",
 // --- The 9 tabled sessions (default profile: intermediate, cables + KBs) -----
 rotation();
 const squatHigh = getSession(0, 0, { sets: {}, band: "high", anchor: "squat" });
-check("squat HIGH: DB clean opener, squat anchor 5x5 cap 8, contrast jumps, bench, pair, Pallof finisher",
-  ids(squatHigh).join() === "ath-db-hang-clean,ath-squat,ath-broad-jump,ath-bench,ath-db-rdl,ath-db-row,ath-pallof" &&
-  squatHigh.exercises[1].sets === 5 && squatHigh.exercises[1].target === 5 && squatHigh.exercises[1].cap === 8 &&
+check("squat HIGH: power block (wall drive + broad jump), DB clean opener, squat anchor 5x5 cap 8, bench, pair, Pallof finisher",
+  ids(squatHigh).join() === "ath-wall-drive,ath-broad-jump,ath-db-hang-clean,ath-squat,ath-bench,ath-db-rdl,ath-db-row,ath-pallof" &&
+  squatHigh.exercises[3].sets === 5 && squatHigh.exercises[3].target === 5 && squatHigh.exercises[3].cap === 8 &&
   squatHigh.duration === 57, ids(squatHigh).join(", "));
 const squatMid = getSession(0, 0, { sets: {}, band: "mid", anchor: "squat" });
-check("squat MID: opener + goblet main 4 straight sets + accessory circuit x2, cap 7",
-  ids(squatMid).join() === "ath-db-hang-clean,ath-goblet-squat,ath-db-bench,ath-db-rdl,ath-db-row,ath-dead-bug" &&
-  squatMid.exercises[1].sets === 4 && squatMid.exercises[1].group === undefined &&
-  squatMid.exercises.slice(2).every(exercise => exercise.sets === 2 && exercise.group === "A") &&
+check("squat MID: power block, opener + goblet main 4 straight sets + accessory circuit x2, cap 7",
+  ids(squatMid).join() === "ath-wall-drive,ath-broad-jump,ath-db-hang-clean,ath-goblet-squat,ath-db-bench,ath-db-rdl,ath-db-row,ath-dead-bug" &&
+  squatMid.exercises[3].sets === 4 && squatMid.exercises[3].group === undefined &&
+  squatMid.exercises.slice(4).every(exercise => exercise.sets === 2 && exercise.group === "A") &&
   squatMid.duration === 44, ids(squatMid).join(", "));
 const squatLow = getSession(0, 0, { sets: {}, band: "low", anchor: "squat" });
-check("squat LOW: tall clean drill + bodyweight circuit + mobility, cap 6",
-  ids(squatLow).join() === "ath-tall-clean,ath-db-box-squat,ath-push-up,ath-glute-bridge,ath-mobility" &&
+check("squat LOW: balance primer, tall clean drill + bodyweight circuit + mobility, cap 6",
+  ids(squatLow).join() === "ath-balance-reach,ath-tall-clean,ath-db-box-squat,ath-push-up,ath-glute-bridge,ath-mobility" &&
   squatLow.duration === 28, ids(squatLow).join(", "));
 const hingeHigh = getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" });
-check("hinge HIGH: plyo primer, deadlift anchor 5x4 cap 8, press second, pair, farmer finisher",
-  ids(hingeHigh).join() === "ath-broad-jump,ath-deadlift,ath-bb-press,ath-split-squat,ath-cs-row,ath-farmer" &&
-  hingeHigh.exercises[1].sets === 5 && hingeHigh.exercises[1].target === 4 && hingeHigh.exercises[1].cap === 8 &&
+check("hinge HIGH: power block, deadlift anchor 5x4 cap 8, press second, pair, farmer finisher",
+  ids(hingeHigh).join() === "ath-wall-drive,ath-broad-jump,ath-deadlift,ath-bb-press,ath-split-squat,ath-cs-row,ath-farmer" &&
+  hingeHigh.exercises[2].sets === 5 && hingeHigh.exercises[2].target === 4 && hingeHigh.exercises[2].cap === 8 &&
   hingeHigh.duration === 56, ids(hingeHigh).join(", "));
 const hingeMid = getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" });
-check("hinge MID: halved primer, KB deadlift main, circuit with pulldown + Pallof",
-  ids(hingeMid).join() === "ath-broad-jump,ath-db-deadlift,ath-db-press,ath-pulldown,ath-glute-bridge,ath-pallof" &&
-  hingeMid.exercises[1].name === "Kettlebell deadlift" && hingeMid.exercises[1].sets === 4 &&
+check("hinge MID: power block, KB deadlift main, circuit with pulldown + Pallof",
+  ids(hingeMid).join() === "ath-wall-drive,ath-broad-jump,ath-db-deadlift,ath-db-press,ath-pulldown,ath-glute-bridge,ath-pallof" &&
+  hingeMid.exercises[2].name === "Kettlebell deadlift" && hingeMid.exercises[2].sets === 4 &&
   hingeMid.duration === 43, ids(hingeMid).join(", "));
 const hingeLow = getSession(0, 0, { sets: {}, band: "low", anchor: "hinge" });
-check("hinge LOW: pull-through circuit + mobility, no jumps",
-  ids(hingeLow).join() === "ath-pull-through,ath-incline-push-up,ath-dead-bug,ath-mobility" &&
+check("hinge LOW: balance primer, pull-through circuit + mobility, no jumps",
+  ids(hingeLow).join() === "ath-balance-reach,ath-pull-through,ath-incline-push-up,ath-dead-bug,ath-mobility" &&
   hingeLow.duration === 27, ids(hingeLow).join(", "));
 const pressHigh = getSession(0, 0, { sets: {}, band: "high", anchor: "press" });
-check("press HIGH: DB snatch + DB push press openers, bench anchor 5x5, pair, chop finisher",
-  ids(pressHigh).join() === "ath-db-snatch,ath-db-push-press,ath-bench,ath-split-squat,ath-db-rdl,ath-cable-chop" &&
-  pressHigh.exercises[2].sets === 5 && pressHigh.exercises[2].cap === 8 &&
+check("press HIGH: power block, DB snatch + DB push press openers, bench anchor 5x5, pair, chop finisher",
+  ids(pressHigh).join() === "ath-wall-drive,ath-broad-jump,ath-db-snatch,ath-db-push-press,ath-bench,ath-split-squat,ath-db-rdl,ath-cable-chop" &&
+  pressHigh.exercises[4].sets === 5 && pressHigh.exercises[4].cap === 8 &&
   pressHigh.duration === 58, ids(pressHigh).join(", "));
 const pressMid = getSession(0, 0, { sets: {}, band: "mid", anchor: "press" });
-check("press MID: DB snatch lead-in, DB bench main 4 sets, circuit",
-  ids(pressMid).join() === "ath-db-snatch,ath-db-bench,ath-goblet-squat,ath-cable-row,ath-db-press,ath-farmer" &&
-  pressMid.exercises[1].sets === 4 && pressMid.duration === 44, ids(pressMid).join(", "));
+check("press MID: power block, DB snatch lead-in, DB bench main 4 sets, circuit",
+  ids(pressMid).join() === "ath-wall-drive,ath-broad-jump,ath-db-snatch,ath-db-bench,ath-goblet-squat,ath-cable-row,ath-db-press,ath-farmer" &&
+  pressMid.exercises[3].sets === 4 && pressMid.duration === 44, ids(pressMid).join(", "));
 const pressLow = getSession(0, 0, { sets: {}, band: "low", anchor: "press" });
-check("press LOW: snatch drill + bodyweight circuit + mobility",
-  ids(pressLow).join() === "ath-snatch-drill,ath-push-up,ath-bw-box-squat,ath-inverted-row,ath-mobility" &&
+check("press LOW: balance primer, snatch drill + bodyweight circuit + mobility",
+  ids(pressLow).join() === "ath-balance-reach,ath-snatch-drill,ath-push-up,ath-bw-box-squat,ath-inverted-row,ath-mobility" &&
   pressLow.duration === 28, ids(pressLow).join(", "));
 check("every tabled session inside the 30-60 min envelope (LOW technique days run short)",
   [squatHigh, squatMid, hingeHigh, hingeMid, pressHigh, pressMid].every(s => s.duration >= 30 && s.duration <= 60));
 
 // --- Olympic guardrails -------------------------------------------------------
 check("openers are capped at RPE 7 on HIGH while the anchor works at 8",
-  squatHigh.exercises[0].cap === 7 && pressHigh.exercises[0].cap === 7 && pressHigh.exercises[1].cap === 7);
+  byId(squatHigh, "ath-db-hang-clean").cap === 7 && byId(pressHigh, "ath-db-snatch").cap === 7 &&
+  byId(pressHigh, "ath-db-push-press").cap === 7);
 check("openers stay capped at 7 on MID too",
-  squatMid.exercises[0].cap === 7 && pressMid.exercises[0].cap === 7);
+  byId(squatMid, "ath-db-hang-clean").cap === 7 && byId(pressMid, "ath-db-snatch").cap === 7);
+check("HIGH openers trimmed to 3 sets behind the power block (v9 time envelope)",
+  byId(squatHigh, "ath-db-hang-clean").sets === 3 && byId(pressHigh, "ath-db-snatch").sets === 3 &&
+  byId(pressHigh, "ath-db-push-press").sets === 3);
 api.rpeSaveSettings({ experience: "experienced", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
 rotation();
 check("experienced: Block 1 weeks 1-2 deploy the hang power clean",
-  getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0].id === "ath-hang-clean" &&
-  getSession(1, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0].id === "ath-hang-clean");
+  !!byId(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-hang-clean") &&
+  !!byId(getSession(1, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-hang-clean"));
 check("experienced: Block 1 weeks 3-4 move below the knee",
-  getSession(2, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0].id === "ath-bk-clean");
+  !!byId(getSession(2, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-bk-clean"));
 check("experienced: Block 2 pulls from the floor",
-  getSession(4, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0].id === "ath-power-clean");
+  !!byId(getSession(4, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-power-clean"));
 check("experienced: push press in Block 1 becomes push jerk in Block 2",
-  getSession(0, 0, { sets: {}, band: "high", anchor: "press" }).exercises[1].id === "ath-push-press" &&
-  getSession(4, 0, { sets: {}, band: "high", anchor: "press" }).exercises[1].id === "ath-push-jerk");
+  !!byId(getSession(0, 0, { sets: {}, band: "high", anchor: "press" }), "ath-push-press") &&
+  !!byId(getSession(4, 0, { sets: {}, band: "high", anchor: "press" }), "ath-push-jerk"));
 check("experienced: the barbell snatch deploys on the press day",
-  getSession(0, 0, { sets: {}, band: "high", anchor: "press" }).exercises[0].id === "ath-hang-snatch");
+  !!byId(getSession(0, 0, { sets: {}, band: "high", anchor: "press" }), "ath-hang-snatch"));
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
 check("intermediate: the barbell clean waits in the derivative's Alternatives",
-  api.swapChoices(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0])
+  api.swapChoices(byId(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-db-hang-clean"))
     .some(choice => choice.name === "Hang power clean"));
 api.rpeSaveSettings({ experience: "novice", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
 check("novice: HIGH still deploys the dumbbell derivative opener",
-  getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0].id === "ath-db-hang-clean");
+  !!byId(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-db-hang-clean"));
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
 
 // --- Plyo ground-contact caps ---------------------------------------------------
@@ -173,56 +178,85 @@ for (const week of [0, 4]) for (const anchor of ["squat", "hinge", "press"]) {
 }
 check("plyo caps hold by construction: HIGH <= 30, MID <= 16, LOW no jumps",
   capProblems.length === 0, capProblems.join("; "));
-check("contrast pairs are HIGH-only: the squat MID day has no jump at all",
-  !squatMid.exercises.some(exercise => exercise.plyo) && squatHigh.exercises.some(exercise => exercise.plyo));
+check("the power block's primer is the only jump in the session; MID halves it to 2 sets",
+  squatHigh.exercises.filter(exercise => exercise.plyo).length === 1 &&
+  byId(squatMid, "ath-broad-jump").sets === 2 && contacts(squatMid) === 6 && contacts(squatHigh) === 9);
 
 // --- Equipment additions: plyo box + medicine balls ------------------------------
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: true, medBalls: true } });
 rotation();
-check("plyo box ticked: box jumps replace broad jumps in the presets",
-  getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[2].id === "ath-box-jump" &&
-  getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }).exercises[0].id === "ath-box-jump");
+check("plyo box ticked: box jumps replace broad jumps in the power block",
+  getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[1].id === "ath-box-jump" &&
+  getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }).exercises[1].id === "ath-box-jump");
+check("med balls ticked: the block leads with the day's throw (scoop on squat, rotational on hinge)",
+  getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0].id === "ath-mb-scoop" &&
+  getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }).exercises[0].id === "ath-mb-rotational" &&
+  getSession(0, 0, { sets: {}, band: "high", anchor: "press" }).exercises[0].id === "ath-mb-overhead");
 check("med balls ticked: the throw finisher and the LOW throw station deploy",
   getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises.at(-1).id === "ath-mb-throw" &&
   ids(getSession(0, 0, { sets: {}, band: "low", anchor: "squat" })).includes("ath-mb-throw"));
+check("med balls ticked: the LOW primer leads with the rotational throw, then balance work",
+  ids(getSession(0, 0, { sets: {}, band: "low", anchor: "squat" })).slice(0, 2).join() === "ath-mb-rotational,ath-balance-reach");
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
 check("both unticked: no box jump and no throw anywhere",
   ["squat", "hinge", "press"].every(anchor => ["high", "mid", "low"].every(band =>
-    !ids(getSession(0, 0, { sets: {}, band, anchor })).some(id => id === "ath-box-jump" || id === "ath-mb-throw"))));
+    !ids(getSession(0, 0, { sets: {}, band, anchor })).some(id =>
+      ["ath-box-jump", "ath-mb-throw", "ath-mb-scoop", "ath-mb-overhead", "ath-mb-rotational"].includes(id)))));
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true } });
 check("a profile saved without the new keys resolves plyoBox and medBalls OFF",
   api.rpeSettings().gear.plyoBox === false && api.rpeSettings().gear.medBalls === false);
 check("athlete settings carry no Apple Health key",
   api.rpeSettings().appleHealth === undefined);
 
+// --- The v9 power block: rotation by completed sessions -------------------------
+api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: true } });
+rotation("0-0");
+const rotatedOnce = getSession(1, 0, { sets: {}, band: "high", anchor: "squat" });
+check("power block rotation: one finished session walks the throw and primer forward",
+  rotatedOnce.exercises[0].id === "ath-mb-rotational" && rotatedOnce.exercises[1].id === "ath-skater" &&
+  contacts(rotatedOnce) === 18, ids(rotatedOnce).join(", "));
+rotation("0-0", "0-1");
+const rotatedTwice = getSession(1, 1, { sets: {}, band: "high", anchor: "squat" });
+check("power block rotation: two finished sessions reach the third throw and primer",
+  rotatedTwice.exercises[0].id === "ath-mb-overhead" && rotatedTwice.exercises[1].id === "ath-cmj",
+  ids(rotatedTwice).join(", "));
+rotation();
+check("power block rotation: Block 2 layers the step-behind momentum cue onto the rotational throw",
+  (byId(getSession(4, 0, { sets: {}, band: "high", anchor: "hinge" }), "ath-mb-rotational")?.detail ?? "").includes("step behind") &&
+  !(byId(getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }), "ath-mb-rotational")?.detail ?? "").includes("step behind"));
+check("power block: the rotational throw coaches a light ball and hip-driven rotation",
+  /4–8 lb/.test(byId(getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }), "ath-mb-rotational")?.detail ?? "") &&
+  /hips, not your low back/.test(byId(getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }), "ath-mb-rotational")?.detail ?? ""));
+api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
+
 // --- Chain resolution (bands / pull-up bar), as on the RPE template -------------
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: false, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: true, pullUp: false, plyoBox: false, medBalls: false } });
 rotation();
 check("bands, no cables: hinge MID pull is the band row, core the band Pallof",
-  ids(getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" }))[3] === "ath-band-row" &&
+  ids(getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" }))[4] === "ath-band-row" &&
   ids(getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" })).at(-1) === "ath-band-pallof");
-check("bands, no cables: hinge LOW opens with the band pull-through",
-  ids(getSession(0, 0, { sets: {}, band: "low", anchor: "hinge" }))[0] === "ath-band-pull-through");
+check("bands, no cables: hinge LOW leads with the band pull-through behind the primer",
+  ids(getSession(0, 0, { sets: {}, band: "low", anchor: "hinge" }))[1] === "ath-band-pull-through");
 api.rpeSaveSettings({ experience: "experienced", gear: { cables: false, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: true, pullUp: false, plyoBox: false, medBalls: false } });
 check("bands + experienced: press LOW push-up becomes the band-resisted push-up",
-  ids(getSession(0, 0, { sets: {}, band: "low", anchor: "press" }))[1] === "ath-band-push-up");
+  ids(getSession(0, 0, { sets: {}, band: "low", anchor: "press" }))[2] === "ath-band-push-up");
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: false, dipBars: false, stabilityBall: false, kettlebells: false, treadmill: true, bands: false, pullUp: true, plyoBox: false, medBalls: false } });
 check("pull-up bar, no cables: hinge MID pull is the pull-up",
-  ids(getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" }))[3] === "ath-pull-up");
+  ids(getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" }))[4] === "ath-pull-up");
 check("no kettlebells: hinge MID deadlift is the dumbbell version",
-  getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" }).exercises[1].name === "Dumbbell deadlift");
+  getSession(0, 0, { sets: {}, band: "mid", anchor: "hinge" }).exercises[2].name === "Dumbbell deadlift");
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
 
 // --- Deload-leaning week 4 ---------------------------------------------------------
 rotation();
 const deloadHigh = getSession(3, 0, { sets: {}, band: "high", anchor: "squat" });
 check("deload week: HIGH anchor drops 5 -> 4 sets and caps drop to 7",
-  deloadHigh.exercises[1].sets === 4 && deloadHigh.exercises[1].cap === 7 && deloadHigh.rpeDeload === true);
+  byId(deloadHigh, "ath-squat").sets === 4 && byId(deloadHigh, "ath-squat").cap === 7 && deloadHigh.rpeDeload === true);
 check("deload week: MID main lift drops 4 -> 3 sets, cap 6",
-  getSession(3, 0, { sets: {}, band: "mid", anchor: "squat" }).exercises[1].sets === 3 &&
-  getSession(3, 0, { sets: {}, band: "mid", anchor: "squat" }).exercises[1].cap === 6);
+  byId(getSession(3, 0, { sets: {}, band: "mid", anchor: "squat" }), "ath-goblet-squat").sets === 3 &&
+  byId(getSession(3, 0, { sets: {}, band: "mid", anchor: "squat" }), "ath-goblet-squat").cap === 6);
 check("deload week: LOW cap drops to 5",
-  getSession(3, 0, { sets: {}, band: "low", anchor: "squat" }).exercises[0].cap === 5);
+  byId(getSession(3, 0, { sets: {}, band: "low", anchor: "squat" }), "ath-tall-clean").cap === 5);
 
 // --- Week 8 benchmarks ----------------------------------------------------------------
 rotation();
@@ -329,7 +363,19 @@ for (const profile of [
     }
   }
 }
+// Rotations 1-2 deploy the rest of the v9 power block (skater hops,
+// countermovement jump, and each anchor's later throws) — collect
+// those too, so every rotated exercise is alternatives-checked.
 api.rpeSaveSettings({ experience: "experienced", gear: fullGear });
+for (const [finished, week, day] of [[["0-0"], 1, 0], [["0-0", "0-1"], 1, 1]]) {
+  rotation(...finished);
+  for (const anchor of ["squat", "hinge", "press"]) for (const band of ["high", "mid", "low"]) {
+    for (const exercise of getSession(week, day, { sets: {}, band, anchor }).exercises) {
+      if (exercise.id !== "ath-mobility") deployable.set(exercise.id, exercise);
+    }
+  }
+}
+rotation();
 const altProblems = [];
 for (const [id, exercise] of deployable) {
   const choices = api.swapChoices(exercise);
@@ -349,7 +395,7 @@ check("alternatives: the mobility flow, benchmarks and conditioning work get no 
   Object.keys(api.swaps).filter(id => id.startsWith("ath-cond")).length === 0);
 check("alternatives: the Olympic rows carry a derivative, a bodyweight power option and the med-ball throw",
   (() => {
-    const names = api.swapChoices(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }).exercises[0]).map(c => c.name);
+    const names = api.swapChoices(byId(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-hang-clean")).map(c => c.name);
     return names.join() === "Dumbbell hang clean,Broad jump,Med-ball chest throw";
   })());
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
@@ -477,4 +523,4 @@ check("seed protection: an eased day never lowers the base lift's seed",
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} athlete-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  athlete program: athlete/v2 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");
+console.log("PASS  athlete program: athlete/v9 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, the v9 dynamic power block (throws + primers rotated by completed sessions, Block 2 momentum cue, MID primer halved, LOW throws-and-balance only), Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");

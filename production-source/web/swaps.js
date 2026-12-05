@@ -468,6 +468,39 @@ const swaps = {
     alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
     body("Bodyweight box squat","Bodyweight — no equipment at all.")
   ],
+  // The v9 power block: throws, primers and the LOW balance primer.
+  // Same house shape — gated/loaded options first, the bodyweight
+  // fallback last (the fatigue hierarchy's gentlest substitute).
+  "ath-mb-rotational":[
+    alternative("Cable wood chop","Cable machine — rotate through the trunk instead of throwing.",{weighted:true,needs:"cables"}),
+    body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
+  ],
+  "ath-mb-scoop":[
+    alternative("Med-ball chest throw","Medicine balls — the chest pass instead of the scoop.",{weighted:false,needs:"medBalls"}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
+  "ath-mb-overhead":[
+    alternative("Med-ball chest throw","Medicine balls — the chest pass instead of the overhead throw.",{weighted:false,needs:"medBalls"}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-skater":[
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-cmj":[
+    alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-wall-drive":[
+    alternative("Skater hops","Leap side to side, landing on one foot.",{weighted:false}),
+    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+  ],
+  "ath-balance-reach":[
+    alternative("Single-leg glute bridge","One foot down, hips through, squeeze at the top.",{weighted:false}),
+    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+  ],
   "ath-squat":[
     alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
     alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false}),
