@@ -531,6 +531,68 @@ async function journal(request, env, userId, url) {
   return json(JSON.parse(row.data));
 }
 
+// --- Achievements (trophies, v39) ----------------------------------------
+// GET /api/achievements lists the signed-in journal's trophies; POST adds
+// awards. Achievements live in their own table, never in a training_logs
+// row (the Sunday-baselines scan reads every training_logs row as a
+// journal) and never in the journal document, so the journal format and
+// members' logged history are untouched. The table is created on first
+// use, like feedback. One award is keyed (journal id, session key, trophy
+// id) with INSERT OR IGNORE, and a second unique index on (journal id,
+// trophy id) means a trophy can only ever be held once however a session
+// is re-finished, edited or re-synced. Awards are only accepted for a
+// session the stored journal shows as finished, and nothing here deletes
+// or rewrites a row: trophies are retained permanently. The trophy
+// thresholds themselves live in web/trophies.js; the worker validates the
+// shape of an id, not its meaning.
+const ACHIEVEMENT_TABLE = `CREATE TABLE IF NOT EXISTS achievements (
+  user_id TEXT NOT NULL, session_key TEXT NOT NULL, trophy_id TEXT NOT NULL, awarded_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, session_key, trophy_id))`;
+const ACHIEVEMENT_INDEX = `CREATE UNIQUE INDEX IF NOT EXISTS achievements_one_per_trophy
+  ON achievements (user_id, trophy_id)`;
+const validAward = value => object(value) && typeof value.sessionKey === "string" &&
+  /^\d{1,2}-\d$/.test(value.sessionKey) && typeof value.trophyId === "string" &&
+  /^[a-z]{2,12}-\d{1,8}$/.test(value.trophyId);
+async function achievements(request, env, userId, url) {
+  await env.DB.prepare(ACHIEVEMENT_TABLE).run();
+  await env.DB.prepare(ACHIEVEMENT_INDEX).run();
+  const list = async () => {
+    const {results} = await env.DB.prepare(
+      "SELECT session_key, trophy_id, awarded_at FROM achievements WHERE user_id = ? ORDER BY awarded_at, trophy_id")
+      .bind(userId).all();
+    return json({trophies:results.map(row => ({sessionKey:row.session_key, trophyId:row.trophy_id, awardedAt:row.awarded_at}))});
+  };
+  if (request.method === "GET") return list();
+  if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  if (request.headers.get("Origin") !== url.origin ||
+      request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
+    return json({error:"Invalid request"}, 403);
+  }
+  const source = await request.text();
+  if (textEncoder.encode(source).length > 16384) return json({error:"Awards are too large"}, 413);
+  let body;
+  try {
+    body = JSON.parse(source);
+  } catch {
+    return json({error:"Invalid JSON"}, 400);
+  }
+  if (!object(body) || !Array.isArray(body.awards) || body.awards.length > 64 || !body.awards.every(validAward)) {
+    return json({error:"Invalid award fields"}, 400);
+  }
+  const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
+  const sessions = row ? (JSON.parse(row.data).sessions ?? {}) : {};
+  const now = new Date().toISOString();
+  let refused = 0;
+  for (const award of body.awards) {
+    if (!sessions[award.sessionKey]?.finished) { refused++; continue; }
+    await env.DB.prepare("INSERT OR IGNORE INTO achievements (user_id, session_key, trophy_id, awarded_at) VALUES (?, ?, ?, ?)")
+      .bind(userId, award.sessionKey, award.trophyId, now).run();
+  }
+  const listed = await list();
+  const payload = await listed.json();
+  return json({...payload, refused});
+}
+
 // --- Client survey (feedback) --------------------------------------------
 // POST /api/feedback stores one survey submission per call under the
 // signed-in account: the five tap answers (closed sets — the same lists
@@ -1422,6 +1484,24 @@ const worker = {
         return await journal(request, env, userId, url);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
+      }
+    }
+    if (url.pathname === "/api/achievements") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (account.member && account.underage) return json({error:"Account held by the age gate"}, 403);
+      try {
+        // Same program resolution as the journal: achievements belong to
+        // the journal id the request resolves to.
+        let userId = account.id;
+        if (account.member) {
+          const resolved = await resolveMemberProgram(request, env, account);
+          if (resolved.kind !== "one") return json({error:"Program not available"}, 403);
+          userId = journalIdFor(account, resolved.program);
+        }
+        return await achievements(request, env, userId, url);
+      } catch {
+        return json({error:"Achievements temporarily unavailable"}, 503);
       }
     }
     if (url.pathname === "/api/feedback") {

@@ -128,6 +128,10 @@ async function synchronizeJournal() {
     journalStatus.textContent = Object.keys(pending).length ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();
     if (Object.keys(pending).length) scheduleJournalSync(0);
+    // Trophies (v39): once the journal is saved, store any awards its
+    // finished sessions have earned (separate store; the journal is not
+    // touched). Awards the server cannot yet see are retried next sync.
+    else if (typeof syncAchievements === "function") syncAchievements();
   } catch (error) {
     // A 401 means the PIN session is gone (expired or signed out): send the
     // page to the worker's sign-in form. The pathname check keeps this from

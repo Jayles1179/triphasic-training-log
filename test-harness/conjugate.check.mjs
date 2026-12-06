@@ -63,7 +63,7 @@ const byId = (session, id) => session.exercises.find(exercise => exercise.id ===
 
 // --- Skeleton ---------------------------------------------------------------
 setSettings();
-check("program stamps conjugate/v6", api.programMeta.program === "conjugate" && api.programMeta.version === "v6");
+check("program stamps conjugate/v7", api.programMeta.program === "conjugate" && api.programMeta.version === "v7");
 check("8 weeks", api.weeks.length === 8);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
