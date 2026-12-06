@@ -1,0 +1,197 @@
+name: Claude mentions
+# Handoff only: the repository owner writes @claude in an issue or PR, and Claude works on a
+# claude/ branch and opens a DRAFT pull request. It never merges, deploys or starts other workflows.
+# Uses the owner's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN), not a paid API key.
+# Modeled line-for-line on options-bot's proven .github/workflows/claude.yml (live since
+# Nov 25, 2026), adapted for this repo: Node test-harness suites instead of the Python
+# suite, no Cloudflare Pages preview prefix, and the journal-safety instruction below.
+#
+# Install (one time, owner):
+#   1. GitHub repo Jayles1179/triphasic-training-log > Add file > Create new file >
+#      name it .github/workflows/claude.yml > paste this file exactly > Commit changes.
+#   2. The Claude GitHub App must have access to this repository
+#      (github.com/settings/installations > Claude > Configure > Repository access).
+#   3. Repo Settings > Secrets and variables > Actions: add CLAUDE_CODE_OAUTH_TOKEN
+#      with the same subscription token value options-bot uses. Secrets are owner-only;
+#      the value never passes through chat or any agent.
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+permissions: {}
+jobs:
+  claude:
+    # Only the owner's own account. Ren's automation token also acts as that account.
+    if: >-
+      github.actor == github.repository_owner && (
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude'))) ||
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: claude-mentions-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      id-token: write          # exchanged for the Claude GitHub App's short-lived token
+    steps:
+      - name: Check the Claude credential's format
+        # Reports only the kind of fault, never the value. A token copied from a terminal can pick
+        # up line breaks, which Claude Code rejects before contacting the API.
+        id: credential
+        env:
+          RAW: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        shell: bash
+        run: |
+          set +x
+          python3 - <<'PY'
+          import os
+          raw = os.environ["RAW"].lstrip(chr(0xFEFF))
+          token = "".join(raw.split())
+          if token != raw.strip():
+              print("Credential format: whitespace or a line break inside the value (removed for this run).")
+          elif token != raw:
+              print("Credential format: whitespace around the value (removed for this run).")
+          else:
+              print("Credential format: no whitespace.")
+          print("Expected subscription-token prefix: " + ("yes" if token.startswith("sk-ant-oat") else "no"))
+          if not token:
+              raise SystemExit("Credential format: the secret is empty.")
+          if not all("!" <= c <= "~" for c in token):
+              raise SystemExit("Credential format: non-ASCII or control character. Store the secret again.")
+          print(f"::add-mask::{token}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              print(f"token={token}", file=out)
+          PY
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false  # Let Claude configure Git with its installation token.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install the test-harness dependencies
+        run: npm --prefix test-harness ci --no-audit --no-fund
+      - name: Run Claude Code
+        id: claude
+        env:
+          HANDOFF_FETCH_TOKEN: ${{ github.token }}
+        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289
+        with:
+          claude_code_oauth_token: ${{ steps.credential.outputs.token }}
+          base_branch: main
+          branch_prefix: claude/
+          # Naming permissions keeps the App token to contents, issues, PRs and this one.
+          # Without "workflows" it cannot push changes to workflow files.
+          additional_permissions: |
+            actions: read
+          claude_args: |
+            --permission-mode acceptEdits
+            --max-turns 80
+            --allowedTools "Bash(gh pr create --draft:*),Bash(node --test:*),Bash(node test-harness/*),Bash(git status:*),Bash(git diff:*),Bash(git log:*)"
+            --disallowedTools "Edit(/.github/**),Write(/.github/**),Bash(gh pr merge:*),Bash(gh workflow:*),Bash(gh run:*),Bash(gh api:*),Bash(gh secret:*)"
+            --append-system-prompt "Read README.md and MIGRATION.md first. Make only the change requested. Work only on this claude/ branch: do not merge, deploy, or start workflows — the app deploys from main only after a merge you do not perform. Do not change anything in .github. The journal format and members' logged history are production data: do not change journal storage, program content or PIN handling unless the issue explicitly asks for exactly that. Run the affected test-harness suites (node test-harness/<name>.check.mjs, node --test for the .test.mjs files) and report their real results. If this run is for an issue and you commit a change, then after pushing you must open a draft pull request yourself instead of only giving a link: run gh pr create --draft --base main --head BRANCH --title TITLE --body BODY as one single-line command, with Refs and the issue number in the body, and put the pull request link in your comment."
+      - name: Classify Claude startup failure
+        if: failure() && steps.claude.outcome == 'failure'
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ.get("EXECUTION_FILE") or Path(os.environ["RUNNER_TEMP"]) / "claude-execution-output.json")
+          try:
+              output = path.read_text(encoding="utf-8")
+          except OSError:
+              print("Claude startup diagnostic: execution output unavailable.")
+              raise SystemExit(0)
+
+          try:
+              messages = json.loads(output)
+          except ValueError:
+              messages = []
+              for line in output.splitlines():
+                  try:
+                      messages.append(json.loads(line))
+                  except ValueError:
+                      continue
+
+          if isinstance(messages, dict):
+              messages = [messages]
+          if not isinstance(messages, list):
+              messages = []
+
+          reasons = {
+              400: "request rejected",
+              401: "authentication rejected",
+              403: "access denied",
+              404: "requested resource unavailable",
+              429: "rate or usage limit",
+              500: "Claude service error",
+              503: "Claude service unavailable",
+              529: "Claude service overloaded",
+          }
+          for message in reversed(messages):
+              if not isinstance(message, dict):
+                  continue
+              for field in ("api_error_status", "error_status", "status"):
+                  status = str(message.get(field))
+                  if status.isdecimal() and int(status) in reasons:
+                      code = int(status)
+                      print(f"Claude startup diagnostic: {code} ({reasons[code]}).")
+                      raise SystemExit(0)
+          # No API status: match the result text locally and print only a fixed label.
+          labels = (
+              ("line break", "credential contains a line break"),
+              ("non-ascii", "credential contains a non-ASCII character"),
+              ("invalid auth token", "credential is malformed"),
+              ("not logged in", "no usable credential"),
+              ("limit", "usage limit"),
+              ("model", "model unavailable"),
+              ("connect", "connection problem"),
+          )
+          for message in reversed(messages):
+              if isinstance(message, dict) and message.get("type") == "result":
+                  text = str(message.get("result") or message.get("errors") or "").lower()
+                  for needle, label in labels:
+                      if needle in text:
+                          print(f"Claude startup diagnostic: no API status; {label}.")
+                          raise SystemExit(0)
+          print("Claude startup diagnostic: no recognized API status in the execution output.")
+          PY
+      - name: Confirm an open draft pull request into main
+        # An issue request counts as done only with a pushed branch and an open draft PR into main.
+        # Requests on an existing PR push to that PR's branch, so they are not checked here.
+        if: always() && github.event.issue && !github.event.issue.pull_request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ steps.claude.outputs.branch_name }}
+        run: |
+          if [ -z "$BRANCH" ]; then
+            echo "::error::Handoff incomplete: Claude did not set up a branch."
+            exit 1
+          fi
+          if ! gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --silent; then
+            echo "::error::Handoff incomplete: no remote branch $BRANCH."
+            exit 1
+          fi
+          urls=$(gh pr list --head "$BRANCH" --base main --state open --json url,isDraft --jq '.[] | select(.isDraft) | .url')
+          if [ -z "$urls" ]; then
+            echo "::error::Handoff incomplete: no open draft pull request from $BRANCH into main."
+            exit 1
+          fi
+          echo "Draft pull request: $urls"
