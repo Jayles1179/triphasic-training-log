@@ -1,0 +1,52 @@
+name: PR tests
+# Test-on-PR for triphasic-training-log: builds the production bundle, boots
+# the disposable local preview (Node 24, in-memory SQLite, fixture identity),
+# and runs the full Node harness slate — every test-harness/*.check.mjs, the
+# *.test.mjs files under node --test, and the journal smoke — on every pull
+# request into main, so a PR (including Claude's draft PRs) carries a real
+# test result BEFORE merge. This is the run the auto-merge workflow gates on.
+# No secrets: the preview uses throwaway fixture credentials only.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, ready_for_review, reopened]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Build the production bundle
+        working-directory: production-source
+        run: node scripts/build.mjs
+      - name: Install the test-harness dependencies
+        run: npm --prefix test-harness ci --no-audit --no-fund
+      - name: Start the disposable local preview
+        working-directory: production-source
+        run: |
+          nohup node ../local-preview.mjs > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf -o /dev/null http://127.0.0.1:8765/; then break; fi
+            sleep 1
+          done
+          curl -sf -o /dev/null http://127.0.0.1:8765/
+      - name: Run the harness suites against the preview
+        run: |
+          fail=0
+          for f in test-harness/*.check.mjs; do
+            echo "=== $f ==="
+            node "$f" || fail=1
+          done
+          exit $fail
+      - name: Run the node --test suites
+        run: node --test test-harness/*.test.mjs
+      - name: Journal smoke against the preview
+        working-directory: production-source
+        run: node ../journal-smoke.mjs
