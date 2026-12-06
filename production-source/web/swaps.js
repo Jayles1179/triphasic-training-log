@@ -469,19 +469,31 @@ const swaps = {
     body("Bodyweight box squat","Bodyweight — no equipment at all.")
   ],
   // The v9 power block: throws, primers and the LOW balance primer.
-  // Same house shape — gated/loaded options first, the bodyweight
-  // fallback last (the fatigue hierarchy's gentlest substitute).
+  // The primer and balance lists keep the house shape — gated/loaded
+  // options first, the bodyweight fallback last (the fatigue
+  // hierarchy's gentlest substitute). The THROW lists break it on
+  // purpose (v11, Jason Dec 6): the throw is the block's main
+  // exercise, and its Alternatives are plyometric or med-ball work
+  // only — no strength or core substitutes. The rotational throw is
+  // the one throw that deploys on LOW, so its list is throws only:
+  // a LOW day can never swap its way into a jump. Jump options carry
+  // the primer's rep dose (3) instead of inheriting the throw's
+  // target, and every throw list ends with a throw, so the fatigue
+  // hierarchy's gentlest substitute is always a throw, never a jump.
   "ath-mb-rotational":[
-    alternative("Cable wood chop","Cable machine — rotate through the trunk instead of throwing.",{weighted:true,needs:"cables"}),
-    body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
+    alternative("Medicine-ball scoop toss","Medicine balls — the sagittal scoop instead of the rotation.",{weighted:false,needs:"medBalls"}),
+    alternative("Medicine-ball overhead throw","Medicine balls — overhead for distance instead of into the wall.",{weighted:false,needs:"medBalls"}),
+    alternative("Med-ball chest throw","Medicine balls — the chest pass; the gentlest throw of the family.",{weighted:false,needs:"medBalls"})
   ],
   "ath-mb-scoop":[
-    alternative("Med-ball chest throw","Medicine balls — the chest pass instead of the scoop.",{weighted:false,needs:"medBalls"}),
-    body("Glute bridge","Drive through your whole foot and squeeze at the top.")
+    alternative("Rotational med-ball throw","Medicine balls — transverse plane instead of sagittal.",{weighted:false,needs:"medBalls"}),
+    alternative("Broad jump","Plyometric — two-foot jump for distance, stick the landing.",{weighted:false,plyo:true,target:3}),
+    alternative("Med-ball chest throw","Medicine balls — the chest pass; power without leaving the ground.",{weighted:false,needs:"medBalls"})
   ],
   "ath-mb-overhead":[
-    alternative("Med-ball chest throw","Medicine balls — the chest pass instead of the overhead throw.",{weighted:false,needs:"medBalls"}),
-    body("Bodyweight box squat","Bodyweight — no equipment at all.")
+    alternative("Medicine-ball scoop toss","Medicine balls — the low scoop instead of the overhead throw.",{weighted:false,needs:"medBalls"}),
+    alternative("Countermovement jump","Plyometric — dip and jump as high as you can, land soft and reset fully.",{weighted:false,plyo:true,target:3}),
+    alternative("Med-ball chest throw","Medicine balls — the chest pass; power without leaving the ground.",{weighted:false,needs:"medBalls"})
   ],
   "ath-skater":[
     alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
@@ -650,9 +662,13 @@ const swaps = {
     alternative("Band Pallof press","Resistance bands — press out and resist the rotation.",{weighted:true,perSide:false,needs:"bands"}),
     body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
   ],
+  // The chest throw deploys as the HIGH finisher and a LOW circuit
+  // station; under the v11 throw rule its Alternatives are throws
+  // only (it deploys on LOW, so no jump may appear here either).
   "ath-mb-throw":[
-    alternative("Cable wood chop","Cable machine — rotate through the trunk.",{weighted:true,perSide:false,needs:"cables"}),
-    body("Dead bug","Bodyweight core — slow, ribs down, no arch.")
+    alternative("Rotational med-ball throw","Medicine balls — transverse plane instead of the chest pass.",{weighted:false,needs:"medBalls"}),
+    alternative("Medicine-ball overhead throw","Medicine balls — overhead for distance instead of the chest pass.",{weighted:false,needs:"medBalls"}),
+    alternative("Medicine-ball scoop toss","Medicine balls — the low scoop; the gentlest throw of the family.",{weighted:false,needs:"medBalls"})
   ],
   // Furnace template (v1): circuit movements. The same house shape —
   // loaded options first, a bodyweight fallback last (the fatigue

@@ -1,7 +1,12 @@
 // Athlete template program (v1) — a second member template on the RPE
 // template's buildout, geared for athletes in sport (design:
-// Athlete-Template-Design.md). Advanced high school athletes, college
-// kids and experienced adults: total-body sessions built around Olympic
+// Athlete-Template-Design.md). Adult athletes only in Phases 0–1 —
+// college competitors and experienced adults: the Dec 3 brief's
+// advanced-high-school audience is superseded by the Phase 0 Lock's
+// adult age gate (Card 1, approved and shipped 2026-12-06); under-18
+// accounts are held at screening, so no minor can be served this or
+// any template until an under-18 pathway is separately approved.
+// Total-body sessions built around Olympic
 // lifts and plyometrics sprinkled in, deployed by the same readiness
 // machinery as the RPE template — the v5 pre-workout check-in (workday
 // RPE, energy, soreness, optional sleep, localized fatigue) computes
@@ -43,7 +48,7 @@
 // Settings live on the device under their own key, so an athlete
 // member's profile never touches an RPE member's. There is no Apple
 // Health hand-off in athlete v1: the payload functions return null.
-const programMeta = { program: "athlete", version: "v10" };
+const programMeta = { program: "athlete", version: "v11" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;
 
@@ -606,6 +611,17 @@ function athJerkLift(ctx, sets, target) {
 // NOT trimmed on deload weeks — concentric power work is the cheapest
 // work in the session; the deload lever stays on the barbell work,
 // where it already was.
+//
+// v11 (Jason, Dec 6): the throw is the block's MAIN exercise and
+// carries 4-5 sets — 5 on HIGH, 4 on MID, 4 on LOW (the floor of the
+// range: on a low-readiness day the throws are the day's only power
+// stimulus and its cheapest work, so the main exercise keeps the
+// range's floor while everything around it shrinks). Throws add no
+// ground contacts at any set count, so the caps above are untouched.
+// The throws' Alternatives are plyometric or med-ball work only (see
+// swaps.js): the rotational throw — the one throw that deploys on
+// LOW — swaps to other throws only, so a LOW day can never swap its
+// way into a jump.
 
 function athThrowEntry(id, sets, block) {
   if (id === "ath-mb-rotational") {
@@ -657,14 +673,14 @@ const athThrowPools = {
 function athPowerBlock(anchor, band, ctx) {
   if (band === "low") {
     const entries = [];
-    if (ctx.settings.gear.medBalls) entries.push({ ex: athThrowEntry("ath-mb-rotational", 3, ctx.block), role: "main" });
+    if (ctx.settings.gear.medBalls) entries.push({ ex: athThrowEntry("ath-mb-rotational", 4, ctx.block), role: "main" });
     entries.push({ ex: athBalanceEntry(), role: "main" });
     return entries;
   }
   const entries = [];
   if (ctx.settings.gear.medBalls) {
     const throwId = athThrowPools[anchor][(ctx.rotation ?? 0) % 3];
-    entries.push({ ex: athThrowEntry(throwId, 3, ctx.block), role: "main" });
+    entries.push({ ex: athThrowEntry(throwId, band === "high" ? 5 : 4, ctx.block), role: "main" });
   } else {
     entries.push({ ex: athWallDriveEntry(), role: "main" });
   }
@@ -707,8 +723,8 @@ function athHighSession(anchor, ctx) {
   ];
 }
 
-// MID structure: the power block leads (throws in full, jumps halved
-// to 2 sets), the opener shrinks (3 sets, hang positions and
+// MID structure: the power block leads (throws at 4 of HIGH's 5 sets,
+// jumps halved to 2 sets), the opener shrinks (3 sets, hang positions and
 // derivatives), the day's anchor movement leads as straight sets
 // (4 sets, 3 on the deload week) at MID loads under the RPE 7 cap,
 // followed by ONE accessory circuit of 2 rounds.

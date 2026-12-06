@@ -56,7 +56,7 @@ const contacts = session => session.exercises
 const byId = (session, id) => session.exercises.find(exercise => exercise.id === id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps athlete/v10", api.programMeta.program === "athlete" && api.programMeta.version === "v10");
+check("program stamps athlete/v11", api.programMeta.program === "athlete" && api.programMeta.version === "v11");
 check("8 weeks = 2 blocks of 4", api.weeks.length === 8);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -227,6 +227,47 @@ check("power block rotation: Block 2 layers the step-behind momentum cue onto th
 check("power block: the rotational throw coaches a light ball and hip-driven rotation",
   /4–8 lb/.test(byId(getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }), "ath-mb-rotational")?.detail ?? "") &&
   /hips, not your low back/.test(byId(getSession(0, 0, { sets: {}, band: "high", anchor: "hinge" }), "ath-mb-rotational")?.detail ?? ""));
+
+// --- v11: the throw is the main exercise (Jason, Dec 6) -------------------------
+// 4-5 sets by tier, and its Alternatives are plyometric or med-ball
+// work only. Settings here: medBalls ticked, plyoBox unticked.
+rotation();
+check("v11: the main throw carries 5 sets on HIGH, 4 on MID, 4 on LOW",
+  byId(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-mb-scoop").sets === 5 &&
+  byId(getSession(0, 0, { sets: {}, band: "mid", anchor: "squat" }), "ath-mb-scoop").sets === 4 &&
+  byId(getSession(0, 0, { sets: {}, band: "low", anchor: "squat" }), "ath-mb-rotational").sets === 4 &&
+  byId(getSession(0, 0, { sets: {}, band: "high", anchor: "press" }), "ath-mb-overhead").sets === 5);
+check("v11: the extra throw sets add no ground contacts (caps arithmetic unchanged)",
+  contacts(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" })) === 9 &&
+  contacts(getSession(0, 0, { sets: {}, band: "mid", anchor: "squat" })) === 6 &&
+  contacts(getSession(0, 0, { sets: {}, band: "low", anchor: "squat" })) === 0);
+const MB_SWAPS = ["Med-ball chest throw", "Medicine-ball scoop toss", "Medicine-ball overhead throw", "Rotational med-ball throw"];
+const PLYO_SWAPS = ["Broad jump", "Box jump", "Skater hops", "Countermovement jump"];
+const throwExercises = {
+  "ath-mb-scoop": byId(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-mb-scoop"),
+  "ath-mb-overhead": byId(getSession(0, 0, { sets: {}, band: "high", anchor: "press" }), "ath-mb-overhead"),
+  "ath-mb-rotational": byId(getSession(0, 0, { sets: {}, band: "low", anchor: "squat" }), "ath-mb-rotational"),
+  "ath-mb-throw": byId(getSession(0, 0, { sets: {}, band: "high", anchor: "squat" }), "ath-mb-throw")
+};
+const swapProblems = [];
+for (const [id, exercise] of Object.entries(throwExercises)) {
+  const choices = api.swapChoices(exercise);
+  if (choices.length < 3) swapProblems.push(`${id}: only ${choices.length} alternatives`);
+  for (const choice of choices)
+    if (!MB_SWAPS.includes(choice.name) && !PLYO_SWAPS.includes(choice.name))
+      swapProblems.push(`${id}: "${choice.name}" is neither med-ball nor plyometric`);
+  if (!MB_SWAPS.includes(choices.at(-1)?.name)) swapProblems.push(`${id}: gentlest (last) alternative is not a throw`);
+}
+check("v11: every throw Alternative is a med-ball throw or a plyometric jump, gentlest last is a throw",
+  swapProblems.length === 0, swapProblems.join("; "));
+check("v11: the LOW-deployed throws (rotational, chest) offer no jump swap — LOW stays jump-free",
+  ["ath-mb-rotational", "ath-mb-throw"].every(id =>
+    api.swapChoices(throwExercises[id]).every(choice => MB_SWAPS.includes(choice.name) && !choice.plyo)));
+check("v11: HIGH/MID-only throws may swap to a jump, dosed at the primer's 3 reps and plyo-flagged",
+  ["ath-mb-scoop", "ath-mb-overhead"].every(id => {
+    const jumps = api.swapChoices(throwExercises[id]).filter(choice => PLYO_SWAPS.includes(choice.name));
+    return jumps.length === 1 && jumps[0].plyo === true && jumps[0].target === 3;
+  }));
 api.rpeSaveSettings({ experience: "intermediate", gear: { cables: true, dipBars: false, stabilityBall: false, kettlebells: true, treadmill: true, bands: false, pullUp: false, plyoBox: false, medBalls: false } });
 
 // --- Chain resolution (bands / pull-up bar), as on the RPE template -------------
@@ -523,4 +564,4 @@ check("seed protection: an eased day never lowers the base lift's seed",
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} athlete-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  athlete program: athlete/v10 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, the v9 dynamic power block (throws + primers rotated by completed sessions, Block 2 momentum cue, MID primer halved, LOW throws-and-balance only), Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");
+console.log("PASS  athlete program: athlete/v11 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, the v9 dynamic power block (throws + primers rotated by completed sessions, Block 2 momentum cue, MID primer halved, LOW throws-and-balance only), the v11 main-throw rule (5/4/4 sets by tier, throw Alternatives plyometric or med-ball only, LOW throws swap to throws only), Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");

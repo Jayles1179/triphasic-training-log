@@ -164,8 +164,20 @@ try {
   doc2.querySelector(`[data-rpe-checkin='soreness'][data-value='1']`).click();
   doc2.querySelector("[data-rpe-deploy]").click();
   await until(() => doc2.querySelector(".circuit-score"));
+  // The deploy renders synchronously from the client's in-memory
+  // journal, which on a fresh page (empty localStorage) does not yet
+  // hold the server's finishes — the "last time" line only appears
+  // once the in-flight journal sync merges and re-renders (the app's
+  // designed settle, ~50ms here). Asserting the text at first paint
+  // raced that settle and failed intermittently on a correct render.
+  // Wait for the line itself, the same settle-wait this suite uses
+  // for every other async boundary; if it never appears, until()
+  // times out and the check fails on the text actually rendered.
+  const lastLineShown = await until(() =>
+    doc2.querySelector(".circuit-score")?.textContent.includes("Last time (HIGH): 7 rounds + 12 reps"));
   check("the deployed Ember shows the last HIGH score to beat",
-    doc2.querySelector(".circuit-score").textContent.includes("Last time (HIGH): 7 rounds + 12 reps"));
+    lastLineShown,
+    `score panel rendered: ${JSON.stringify(doc2.querySelector(".circuit-score")?.textContent.trim() ?? "(none)")}`);
   dom.window.close(); dom2.window.close();
 
   // --- The validator stays closed ------------------------------------------------
