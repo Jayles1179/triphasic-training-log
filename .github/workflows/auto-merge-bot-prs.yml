@@ -1,0 +1,285 @@
+name: Auto-merge authorized bot PRs
+# Closes the last manual step of the @claude development cycle. Claude's own
+# workflow (claude.yml) is forbidden to merge by design; Jason's merge tap was
+# the remaining per-PR approval. This workflow merges a Claude PR with the
+# repo's own GITHUB_TOKEN — no connector, no approval card — but ONLY when
+# every safeguard below holds at evaluation time. Any failure leaves the PR
+# untouched and (except for the silent cases noted) comments the reason on it.
+#
+# SECURITY REVISION — Dec 6, 2026 (adversarial review; supersedes the Dec 5
+# draft's rules 4 and merge step):
+#   FIX A (authorization integrity): the REN-AUTHORIZED marker is valid ONLY
+#     in the body of the commissioning issue — the issue whose number is in
+#     the branch name (claude/issue-<N>-...) — and ONLY when that issue's
+#     author is the repository owner. The earlier draft also accepted the
+#     marker from the PR body, but claude[bot] authors the PR body, so the
+#     bot could have authorized itself. PR-body markers are now ignored
+#     entirely. Issues in this repo are authored only by the owner or by
+#     Ren's scoped token, which acts AS the owner (a fine-grained PAT carries
+#     its owner's identity), so the owner-author check binds the marker to
+#     exactly the two identities allowed to commission work — and the
+#     code-writing bot is neither.
+#   FIX B (tested-SHA-at-merge race): the merge is executed through the REST
+#     merge endpoint with its `sha` parameter set to the exact head SHA that
+#     was evaluated and test-verified. If the head has moved by merge time,
+#     GitHub rejects the merge (409) instead of merging untested code. The
+#     head SHA is also re-read and compared in the same step, immediately
+#     before the merge call.
+#   FIX C (file-list truncation): the .github/** check pages through the
+#     full PR file list via the API; `gh pr view --json files` silently
+#     caps at 100 files and could have hidden a workflow change past #100.
+#   FIX D (comment dedupe): failure comments are keyed to reason code AND
+#     head SHA and are deduped against ALL existing auto-merge comments,
+#     not just the latest one (a human comment in between used to defeat
+#     the old latest-only check and re-spam the same reason).
+#   FIX E (mergeable UNKNOWN): GitHub often reports mergeable=UNKNOWN for a
+#     few seconds after an event; the evaluator now retries briefly instead
+#     of posting a spurious "not mergeable" failure.
+#   FIX F (double-evaluation race): two triggers can evaluate the same PR
+#     concurrently (their concurrency groups can differ). The SHA-pinned
+#     merge makes the loser fail safe, and a merge call that loses to an
+#     already-merged PR is treated as success, not commented as a failure.
+#   FIX G (bot author login spelling — found live, Dec 6, PR #98): rule 2
+#     originally compared the PR author login to the REST spelling
+#     "claude[bot]", but `gh pr view` reads the GraphQL author login, which
+#     spells the same Claude app "app/claude". The first live evaluation
+#     declined PR #98 on exactly this ("the author is 'app/claude', not the
+#     Claude bot") — fail-safe, but a false refusal. Rule 2 now accepts
+#     exactly those two spellings and no others: both are GitHub-assigned
+#     names for the one Claude app (no user can register either), so the
+#     author binding is unchanged in strength.
+#   FIX H (REST file field name — found live, Dec 6, PR #98): rule 5 read
+#     ".path" from the REST pulls/files response, but that endpoint names
+#     the field "filename" ("path" is the GraphQL spelling). jq errored on
+#     every null and the unguarded substitution killed the step silently
+#     (exit 1, no comment) on the second live evaluation. The filter now
+#     uses ".filename", and the read is guarded: a failure declines loudly
+#     with a "files-unreadable" comment instead of dying mute.
+#
+# ALL of these must hold, or nothing merges:
+#   1. PR is open, targets main, and its head branch matches claude/*.
+#   2. PR author is the Claude GitHub App bot — login "claude[bot]" (REST)
+#      or "app/claude" (GraphQL, what gh reads); Fix G. A human or any
+#      other bot cannot ride this path, even on a claude/ branch.
+#   3. The head branch lives in THIS repository (no forks).
+#   4. The branch names its commissioning issue (claude/issue-<N>-...), that
+#      issue's author is the repository owner, and REN-AUTHORIZED appears on
+#      its own line in that issue's body. (Fix A — see above.)
+#   5. No changed file touches .github/** — a bot PR can never alter the
+#      workflows that govern it, including this one. Full paginated list.
+#   6. The PR tests workflow (pr-tests.yml: Python Test_*.py suite AND the
+#      Node cloudflare suite, one job) has a completed, SUCCESSFUL run for
+#      the PR's exact current head SHA, from a pull_request event. A stale
+#      green run on an older commit does not count: any new push re-runs the
+#      suites and this evaluation re-fires on that run's completion.
+#   7. GitHub reports the PR mergeable (no conflicts), after the Fix E
+#      retry window for UNKNOWN.
+# A draft PR that passes everything is marked ready by this workflow first
+# (allowed only because the marker is already proven — rule 4 runs before
+# this) and then merged through the SHA-pinned merge call; the branch is
+# deleted. A draft PR WITHOUT the marker is the normal waiting state of an
+# unauthorized bot PR: it is left silently alone, so an ordinary @claude
+# experiment never spams anyone.
+#
+# This workflow never checks out PR code: it only calls the GitHub API via
+# gh. Nothing in a bot PR is executed by this workflow.
+#
+# Known platform behaviour, stated plainly: merges made with GITHUB_TOKEN do
+# not trigger further workflow runs, so tests.yml (push to main) will NOT fire
+# for an auto-merge. The pre-merge PR run in rule 6 is therefore the test
+# gate; nothing is lost, but nobody should expect a post-merge run to appear.
+#
+# Install: Ren installs this file unattended via the scoped token's
+# put-workflow command (contents API) once the token carries Contents +
+# Workflows write. No manual paste. Requires pr-tests.yml to be installed
+# too (rule 6 has nothing to read without it). If branch protection on main
+# ever requires a human review, the merge call fails and the failure path
+# comments that reason on the PR — Jason's tap remains the fallback.
+# Rollback: delete this one file (or disable the workflow in the Actions
+# tab) and auto-merge stops instantly; nothing else depends on it.
+on:
+  workflow_run:
+    workflows: ["PR tests"]
+    types: [completed]
+  pull_request:
+    types: [ready_for_review, reopened]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number to evaluate"
+        required: true
+        type: string
+permissions:
+  contents: write        # merge + branch delete
+  pull-requests: write   # mark ready, merge, comment
+  issues: write          # read the commissioning issue, comment on the PR
+  actions: read          # verify the PR tests run for the head SHA
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || inputs.pr || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate one bot PR against every safeguard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_FROM_EVENT: ${{ github.event.pull_request.number }}
+          PR_FROM_RUN: ${{ github.event.workflow_run.pull_requests[0].number }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_FROM_INPUT: ${{ inputs.pr }}
+        run: |
+          set -u
+          fail_silent() { echo "STOP (silent): $1"; exit 0; }
+          # Resolve which PR to evaluate.
+          PR="${PR_FROM_EVENT:-}"
+          [ -z "$PR" ] && PR="${PR_FROM_RUN:-}"
+          if [ -z "$PR" ] && [ -n "${RUN_HEAD_SHA:-}" ]; then
+            PR=$(gh pr list --state open --json number,headRefOid \
+                  --jq "[.[] | select(.headRefOid == \"$RUN_HEAD_SHA\")][0].number // \"\"")
+          fi
+          [ -z "$PR" ] && PR="${PR_FROM_INPUT:-}"
+          [ -z "$PR" ] && fail_silent "no pull request resolved from this event"
+
+          gh pr view "$PR" --json number,state,isDraft,author,baseRefName,headRefName,headRefOid,mergeable,url \
+            > pr.json || fail_silent "PR $PR unreadable"
+          BRANCH=$(jq -r .headRefName pr.json)
+          BASE=$(jq -r .baseRefName pr.json)
+          AUTHOR=$(jq -r .author.login pr.json)
+          DRAFT=$(jq -r .isDraft pr.json)
+          SHA=$(jq -r .headRefOid pr.json)
+          echo "Evaluating PR #$PR: branch=$BRANCH base=$BASE author=$AUTHOR draft=$DRAFT sha=${SHA:0:7}"
+
+          # A workflow_run trigger must be about THIS PR's head: if the run's
+          # SHA and the PR's current head disagree, the event is stale for
+          # this PR (a newer push is already being tested) — stay silent.
+          if [ "$EVENT_NAME" = "workflow_run" ] && [ -n "${RUN_HEAD_SHA:-}" ] && [ "$RUN_HEAD_SHA" != "$SHA" ]; then
+            fail_silent "workflow_run head ${RUN_HEAD_SHA:0:7} != PR head ${SHA:0:7}"
+          fi
+
+          comment_fail() {
+            # $1 = stable reason code, $2 = human text. Deduped per reason
+            # code AND head SHA against every existing auto-merge comment
+            # (Fix D): the same failure on the same commit is posted once,
+            # a new commit earns a fresh notice.
+            local tag="auto-merge-bot-prs: $1 @${SHA:0:7}"
+            local seen
+            seen=$(gh pr view "$PR" --json comments \
+                    --jq "[.comments[].body | select(contains(\"$tag\"))] | length")
+            if [ "${seen:-0}" != "0" ]; then echo "Already commented: $tag"; return; fi
+            gh pr comment "$PR" --body "<!-- $tag -->Auto-merge declined: $2 This PR was left untouched." >/dev/null \
+              && echo "Commented reason: $tag"
+          }
+          fail_loud() {
+            # Draft PRs without a marker are the normal unauthorized waiting
+            # state: never loud. Everything else explains itself once.
+            if [ "$DRAFT" = "true" ] && [ "${MARKER:-0}" != "1" ]; then
+              fail_silent "$2 (draft, no marker)"
+            fi
+            comment_fail "$1" "$2"
+            echo "STOP: $2"
+            exit 0
+          }
+
+          # Rule 4, computed first (silently) so every later fail_loud knows
+          # whether this PR is authorized: the marker counts ONLY in the
+          # commissioning issue named by the branch, authored by the repo
+          # owner (Fix A). PR-body markers are ignored entirely.
+          MARKER=0
+          ISSUE_NO=$(printf '%s' "$BRANCH" | sed -n 's|^claude/issue-\([0-9][0-9]*\)-.*|\1|p')
+          OWNER_LOGIN="${GH_REPO%%/*}"
+          if [ -n "$ISSUE_NO" ]; then
+            if ISSUE_JSON=$(gh issue view "$ISSUE_NO" --json author,body 2>/dev/null); then
+              ISSUE_AUTHOR=$(printf '%s' "$ISSUE_JSON" | jq -r .author.login)
+              if [ "$ISSUE_AUTHOR" = "$OWNER_LOGIN" ] \
+                 && printf '%s' "$ISSUE_JSON" | jq -r .body | grep -qx "REN-AUTHORIZED"; then
+                MARKER=1
+              fi
+            fi
+          fi
+
+          # Rule 1: open, into main, from a claude/ branch.
+          [ "$(jq -r .state pr.json)" = "OPEN" ] || fail_silent "PR is not open"
+          [ "$BASE" = "main" ] || fail_loud "base-branch" "the base branch is '$BASE', not main."
+          case "$BRANCH" in claude/*) ;; *) fail_silent "head branch '$BRANCH' is not a claude/ branch";; esac
+
+          # Rule 2: authored by the Claude bot. gh reads the GraphQL login,
+          # which spells the app "app/claude"; the REST spelling is
+          # "claude[bot]". Both name the same GitHub-assigned app (Fix G).
+          case "$AUTHOR" in
+            "claude[bot]"|"app/claude") ;;
+            *) fail_loud "author" "the author is '$AUTHOR', not the Claude bot." ;;
+          esac
+
+          # Rule 3: head branch lives in this repo (no forks).
+          HEAD_REPO=$(gh pr view "$PR" --json headRepositoryOwner --jq .headRepositoryOwner.login)
+          [ "$HEAD_REPO" = "$OWNER_LOGIN" ] || fail_loud "fork" "the head branch lives in '$HEAD_REPO', not this repository."
+
+          # Rule 4: the marker, from the commissioning issue only (Fix A).
+          [ "$MARKER" = "1" ] || fail_loud "no-marker" "no REN-AUTHORIZED marker in an owner-authored commissioning issue (branch names issue #${ISSUE_NO:-none}; markers in the PR body do not count)."
+
+          # Rule 5: no workflow files in the diff — full paginated list (Fix C).
+          # The REST files endpoint names the field "filename", not "path"
+          # (Fix H); a failed read declines loudly instead of dying mute.
+          GH_COUNT=$(gh api "repos/$GH_REPO/pulls/$PR/files" --paginate \
+                      --jq '[.[].filename | select(startswith(".github/"))] | length') \
+            || fail_loud "files-unreadable" "the PR file list could not be read, so the .github/** check cannot be proven."
+          echo "Changed files touching .github/: $GH_COUNT"
+          [ "$GH_COUNT" = "0" ] \
+            || fail_loud "workflow-files" "the diff touches .github/**, which bot PRs may never change."
+
+          # Rule 6: PR tests green for THIS head SHA (both suites, one job).
+          RUN=$(gh api "repos/$GH_REPO/actions/workflows/pr-tests.yml/runs?head_sha=$SHA&event=pull_request&per_page=5" \
+                  --jq '[.workflow_runs[] | select(.status == "completed")] | first // empty')
+          [ -n "$RUN" ] || fail_loud "tests-pending" "no completed PR tests run for head ${SHA:0:7} yet."
+          CONCLUSION=$(printf '%s' "$RUN" | jq -r .conclusion)
+          [ "$CONCLUSION" = "success" ] \
+            || fail_loud "tests-$CONCLUSION" "the PR tests run for head ${SHA:0:7} concluded '$CONCLUSION', not success."
+
+          # Rule 7: mergeable, with a short retry window for UNKNOWN (Fix E).
+          MERGEABLE=$(jq -r .mergeable pr.json)
+          TRIES=0
+          while [ "$MERGEABLE" = "UNKNOWN" ] && [ "$TRIES" -lt 6 ]; do
+            sleep 5
+            MERGEABLE=$(gh pr view "$PR" --json mergeable --jq .mergeable)
+            TRIES=$((TRIES + 1))
+          done
+          echo "mergeable=$MERGEABLE (after $TRIES retries)"
+          [ "$MERGEABLE" = "MERGEABLE" ] \
+            || fail_loud "not-mergeable" "GitHub reports mergeable=$MERGEABLE."
+
+          # All safeguards hold. A draft is marked ready only now — the
+          # marker (rule 4) and green suites (rule 6) are already proven.
+          if [ "$DRAFT" = "true" ]; then
+            gh pr ready "$PR" || { comment_fail "ready-failed" "marking the PR ready failed."; exit 0; }
+            echo "Marked PR #$PR ready (marker present, suites green)."
+          fi
+
+          # Merge, pinned to the evaluated head (Fix B): re-read the head in
+          # this same step, then call the merge endpoint with sha=$SHA. If
+          # the head moved after evaluation, the API rejects the merge
+          # instead of landing untested code.
+          NOW_SHA=$(gh pr view "$PR" --json headRefOid --jq .headRefOid)
+          [ "$NOW_SHA" = "$SHA" ] \
+            || fail_loud "head-moved" "the PR head moved from ${SHA:0:7} to ${NOW_SHA:0:7} during evaluation; the new head must pass its own evaluation."
+          if gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge" \
+               -f merge_method=squash -f sha="$SHA" \
+               -f commit_title="Auto-merge PR #$PR (REN-AUTHORIZED, tests green for ${SHA:0:7})" >/dev/null; then
+            gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" >/dev/null 2>&1 \
+              || echo "Note: branch $BRANCH was not deleted (already gone or protected)."
+            gh pr comment "$PR" --body "<!-- auto-merge-bot-prs: merged @${SHA:0:7} -->Auto-merged: claude/ branch, REN-AUTHORIZED marker in the owner-authored commissioning issue, PR tests green for head ${SHA:0:7}, no .github/** changes. Squash-merged via the SHA-pinned merge call; branch deleted." >/dev/null || true
+            echo "MERGED PR #$PR at ${SHA:0:7}"
+          else
+            # A concurrent evaluation may have merged first (Fix F): that is
+            # success, not a failure worth commenting.
+            NOW_STATE=$(gh pr view "$PR" --json state --jq .state 2>/dev/null || echo "")
+            if [ "$NOW_STATE" = "MERGED" ]; then
+              echo "PR #$PR is already MERGED (concurrent evaluation won); nothing to do."
+              exit 0
+            fi
+            comment_fail "merge-failed" "every safeguard passed but the SHA-pinned merge call failed (branch protection or a moved head are the usual causes). A human merge tap remains the fallback."
+            exit 0
+          fi
