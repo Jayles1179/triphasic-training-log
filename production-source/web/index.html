@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="journal-account" content="__JOURNAL_ACCOUNT__">
 <meta name="program-id" content="__PROGRAM_ID__">
+<meta name="screening" content="__SCREENING__">
 <meta name="theme-color" content="__THEME_COLOR__">
 <meta name="description" content="__APP_DESCRIPTION__">
 <title>__APP_TITLE__</title>
@@ -13,6 +14,7 @@
 <script src="conditioning.js" defer></script>
 <script src="swaps.js" defer></script>
 <script src="progression.js" defer></script>
+<script src="screening.js" defer></script>
 <script src="exercise-media.js" defer></script>
 <script src="journal.js" defer></script>
 <script src="app.js" defer></script>
@@ -20,6 +22,7 @@
 <body>
 <header class="top"><div class="shell top-inner"><a class="brand" href="#workouts" aria-label="__BRAND_LABEL__"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> __BRAND__</a>__PROGRAMS_LINK__<span class="local" id="journal-status" role="status">Loading your saved log…</span></div></header>
 <main class="shell">
+<div id="screening-root"></div>
 <section class="hero"><div class="hero-copy"><p class="eyebrow">__HERO_EYEBROW__</p><h1>__HERO_HEADING__</h1><p>__HERO_BLURB__</p></div><div class="hero-stat"><strong id="hero-count">0<span> / 51</span></strong><span>Workouts finished</span><progress id="block-progress" max="51" value="0" aria-label="Workouts finished"></progress></div></section>
 <nav class="tabs" aria-label="Training log"><a href="#workouts" data-tab="workouts">Workouts</a><a href="#conditioning" data-tab="conditioning">Conditioning</a><a href="#swaps" data-tab="swaps">Exercise Swaps</a><a href="#progress" data-tab="progress">Progress</a></nav>
 <div id="view"></div>

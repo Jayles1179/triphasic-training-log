@@ -265,6 +265,7 @@ function shellFor(account, fill = {}) {
     // slugs and program ids are registry keys, so the suffixed form
     // ("member:athlete") is attribute-safe as it stands.
     .replace("__JOURNAL_ACCOUNT__", fill.journalId ?? account.id)
+    .replace("__SCREENING__", () => esc(fill.screening ?? ""))
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
     .replace("__PROGRAM_SCRIPT__", page.script)
@@ -398,6 +399,76 @@ const noProgramsPage = account => `<!doctype html>
 </main>
 </body>
 </html>`;
+
+// --- Member safety screening + age gate (Phase 1, Card 1) ------------------
+// A member's screening state rides into the shell as JSON (the front
+// end's screening.js reads it from the meta tag and enforces the caps):
+// the status, the coach-clearance flag, the stored birth YEAR (the only
+// birth data ever stored — the full date is entered on the member's
+// device, the age computed there, and only the year is submitted), and
+// the 45+ flag derived from that year. An account under the age-gate
+// hold never reaches the shell at all: it gets the blocked page below
+// and its journal API calls are refused, because CGA programs are
+// adult-only in Phases 0–1.
+const screeningFillFor = account => JSON.stringify({
+  status: account.screenStatus ?? "unscreened",
+  coachCleared: !!account.coachCleared,
+  birthYear: account.birthYear ?? null,
+  over45: account.birthYear ? (new Date().getFullYear() - account.birthYear) >= 45 : false
+});
+const underagePage = account => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101318">
+<title>Adults only · CGA Athletics</title>
+<style>${pickerStyle}</style>
+</head>
+<body>
+<main>
+<h1>Adults only</h1>
+<p>The birth date entered for this account puts it under 18, and CGA Athletics programs are for adults. The account is on hold — talk to Jason in person and he’ll sort it out. Nothing is wrong with your PIN.</p>
+</main>
+</body>
+</html>`;
+// POST /api/screening: the member's attestation. The seven PAR-Q+
+// answers arrive as booleans; the outcome is the PAR-Q+'s own rule —
+// any "yes" is pending_clearance until the coach clears it at the
+// station, all "no" is cleared. Only the outcome, the birth year and
+// the attestation time are stored, never the answers themselves. A
+// coach clearance already given is never undone by re-attesting.
+async function screeningSubmit(request, env, account) {
+  if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  let body = null;
+  try {
+    body = await request.json();
+  } catch {
+    body = null;
+  }
+  const year = new Date().getFullYear();
+  const birthYear = Number(body?.birthYear);
+  const answers = body?.answers;
+  if (!Number.isInteger(birthYear) || birthYear < 1900 || birthYear > year ||
+      !Array.isArray(answers) || answers.length !== 7 ||
+      !answers.every(answer => typeof answer === "boolean") ||
+      body?.attested !== true) {
+    return json({error:"Invalid screening submission"}, 400);
+  }
+  await ensureAccounts(env);
+  // The device computed the exact age from the full birth date; the
+  // year alone also proves the hold whenever the gap is 17 or less.
+  if (body?.underage === true || year - birthYear <= 17) {
+    await env.DB.prepare("UPDATE accounts SET birth_year = ?, underage = 1 WHERE user_id = ?")
+      .bind(birthYear, account.id).run();
+    return json({ok:true, status:"underage"});
+  }
+  const status = account.coachCleared ? "cleared"
+    : answers.some(Boolean) ? "pending_clearance" : "cleared";
+  await env.DB.prepare(
+    "UPDATE accounts SET birth_year = ?, screen_status = ?, screened_at = ?, underage = 0 WHERE user_id = ?")
+    .bind(birthYear, status, new Date().toISOString(), account.id).run();
+  return json({ok:true, status});
+}
 async function programsRoute(request, env, account, url) {
   if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
   if (!account.member) return Response.redirect(new URL("/", url));
@@ -532,6 +603,17 @@ async function ensureAccounts(env) {
     created_at TEXT NOT NULL, disabled INTEGER NOT NULL DEFAULT 0)`).run();
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS accounts_pin_hash ON accounts (pin_hash)").run();
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS accounts_session_hash ON accounts (session_hash)").run();
+  // Screening (Phase 1, Card 1): birth year, screening status, the
+  // attestation time, the coach-clearance flag, and the age-gate hold.
+  // Columns are added in place; existing rows default to unscreened,
+  // which is the truth for every member issued before the gate existed.
+  const accountColumns = await env.DB.prepare("PRAGMA table_info(accounts)").all();
+  const haveColumn = name => accountColumns.results.some(row => row.name === name);
+  if (!haveColumn("birth_year")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN birth_year INTEGER").run();
+  if (!haveColumn("screen_status")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN screen_status TEXT NOT NULL DEFAULT 'unscreened'").run();
+  if (!haveColumn("screened_at")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN screened_at TEXT").run();
+  if (!haveColumn("coach_cleared")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN coach_cleared INTEGER NOT NULL DEFAULT 0").run();
+  if (!haveColumn("underage")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN underage INTEGER NOT NULL DEFAULT 0").run();
   // Entitlements (Dec 3): the set of member templates each member
   // account has been granted — one program per purchase, granted and
   // revoked by Jason from the station. The accounts.program column
@@ -554,19 +636,27 @@ async function ensureAccounts(env) {
   accountsEnsured = true;
 }
 const pinHash = (secret, pin) => sessionCookieValue(secret, "pin:" + pin);
+const memberFromRow = row => row ? {
+  id: row.user_id, home: row.program, name: row.display_name, member: true,
+  birthYear: row.birth_year ?? null,
+  screenStatus: row.screen_status ?? "unscreened",
+  screenedAt: row.screened_at ?? null,
+  coachCleared: !!row.coach_cleared,
+  underage: !!row.underage
+} : null;
 async function memberForPin(env, pin) {
   await ensureAccounts(env);
   const row = await env.DB.prepare(
-    "SELECT user_id, program, display_name FROM accounts WHERE pin_hash = ? AND disabled = 0")
+    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage FROM accounts WHERE pin_hash = ? AND disabled = 0")
     .bind(await pinHash(env.SESSION_SECRET, pin)).first();
-  return row ? {id:row.user_id, home:row.program, name:row.display_name, member:true} : null;
+  return memberFromRow(row);
 }
 async function memberForSession(env, value) {
   await ensureAccounts(env);
   const row = await env.DB.prepare(
-    "SELECT user_id, program, display_name FROM accounts WHERE session_hash = ? AND disabled = 0")
+    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage FROM accounts WHERE session_hash = ? AND disabled = 0")
     .bind(value).first();
-  return row ? {id:row.user_id, home:row.program, name:row.display_name, member:true} : null;
+  return memberFromRow(row);
 }
 // The member's granted programs, in registry order (a granted program
 // that has left the registry keeps its place at the end, by grant date,
@@ -638,7 +728,7 @@ function memberSlug(name, taken) {
   return id;
 }
 const SURVEY_LABELS = {feel:"Feel", match:"Energy match", goal:"Goal progress", length:"Session length", rest:"Rest times"};
-const membersPage = (members, entitlements, survey, notice) => `<!doctype html>
+const membersPage = (members, entitlements, survey, notice, numbers) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -692,8 +782,13 @@ ${MEMBER_PROGRAMS.map((program, index) => `<label><input type="radio" name="prog
 ${members.length ? members.map(member => {
   const held = entitlements.get(member.user_id) ?? [];
   const heldNames = held.map(id => memberProgram(id)?.name ?? id);
+  const screenText = member.underage ? "AGE GATE HOLD — under 18"
+    : member.screen_status === "cleared" ? (member.coach_cleared ? "screened · coach cleared" : "screened · cleared")
+    : member.screen_status === "pending_clearance" ? "screening PENDING clearance — capped"
+    : "UNSCREENED — capped";
+  const ageText = member.birth_year ? ` · born ${member.birth_year}${(new Date().getFullYear() - member.birth_year) >= 45 ? " · 45+" : ""}` : "";
   return `<div class="member">
-<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · programs: ${heldNames.length ? esc(heldNames.join(" · ")) : "none yet"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"}</span></div>
+<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · programs: ${heldNames.length ? esc(heldNames.join(" · ")) : "none yet"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"} · ${esc(screenText)}${esc(ageText)}</span></div>
 <div class="member-actions">
 ${MEMBER_PROGRAMS.map(program => held.includes(program.id)
   ? `<form method="post" action="/members"><input type="hidden" name="action" value="revoke"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><input type="hidden" name="program" value="${program.id}"><button type="submit" class="quiet">Revoke ${esc(program.name)}</button></form>`
@@ -702,8 +797,14 @@ ${MEMBER_PROGRAMS.map(program => held.includes(program.id)
 <div class="member-actions">
 <form method="post" action="/members"><input type="hidden" name="action" value="newpin"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">New PIN</button></form>
 <form method="post" action="/members"><input type="hidden" name="action" value="${member.disabled ? "enable" : "disable"}"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">${member.disabled ? "Enable" : "Disable"}</button></form>
+</div>
+<div class="member-actions">
+${member.screen_status !== "cleared" || !member.coach_cleared ? `<form method="post" action="/members"><input type="hidden" name="action" value="screenclear"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">Clear screening</button></form>` : ""}
+${member.screen_status !== "unscreened" || member.coach_cleared ? `<form method="post" action="/members"><input type="hidden" name="action" value="screenreset"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">Reset screening</button></form>` : ""}
 </div></div>`;
 }).join("") : '<p class="empty">No member accounts yet.</p>'}
+<h2>Sunday numbers</h2>
+${numbers ?? '<p class="empty">No journal data yet.</p>'}
 <h2>Recent survey answers</h2>
 ${survey.length ? survey.map(row => {
   let answers = {};
@@ -781,6 +882,26 @@ async function membersStation(request, env) {
           .bind(id, program).run();
         notice = `${esc(row.display_name)} no longer has ${esc(entry.name)}. Their journal in it is kept, and comes back if you grant it again.`;
       }
+    } else if (action === "screenclear" || action === "screenreset") {
+      const id = String(form.get("user_id") ?? "");
+      const row = await env.DB.prepare("SELECT user_id, display_name FROM accounts WHERE user_id = ?").bind(id).first();
+      if (!row) {
+        notice = "That account no longer exists.";
+      } else if (action === "screenclear") {
+        // Coach clearance: the status becomes cleared and the flag
+        // lifts every cap, including the 45+ ceiling. It also releases
+        // an age-gate hold when the hold was a data-entry mistake —
+        // the birth year on file stays visible above for the check.
+        await env.DB.prepare(
+          "UPDATE accounts SET screen_status = 'cleared', coach_cleared = 1, underage = 0 WHERE user_id = ?")
+          .bind(id).run();
+        notice = `${esc(row.display_name)} is cleared — their training caps are lifted.`;
+      } else {
+        await env.DB.prepare(
+          "UPDATE accounts SET screen_status = 'unscreened', screened_at = NULL, coach_cleared = 0 WHERE user_id = ?")
+          .bind(id).run();
+        notice = `${esc(row.display_name)}'s screening is reset — they attest again in the app, capped until then.`;
+      }
     } else if (action === "newpin" || action === "disable" || action === "enable") {
       const id = String(form.get("user_id") ?? "");
       const row = await env.DB.prepare("SELECT user_id, display_name FROM accounts WHERE user_id = ?").bind(id).first();
@@ -806,7 +927,7 @@ async function membersStation(request, env) {
     return json({error:"Method not allowed"}, 405);
   }
   const list = await env.DB.prepare(
-    "SELECT user_id, display_name, program, created_at, disabled FROM accounts ORDER BY created_at").all();
+    "SELECT user_id, display_name, program, created_at, disabled, birth_year, screen_status, screened_at, coach_cleared, underage FROM accounts ORDER BY created_at").all();
   const grants = await env.DB.prepare(
     "SELECT user_id, program FROM entitlements ORDER BY granted_at, program").all();
   const entitlements = new Map();
@@ -821,7 +942,43 @@ async function membersStation(request, env) {
   }
   const survey = await env.DB.prepare(
     "SELECT user_id, created_at, answers, opinion FROM feedback ORDER BY id DESC LIMIT 20").all();
-  return new Response(membersPage(list.results, entitlements, survey.results, notice),
+  // Sunday numbers (Phase 1, Card 2): three of the four baselines are
+  // computable from the journal documents alone and are rendered live
+  // here by the shared baselines module (web/baselines.js, inlined by
+  // the build). Rep prediction needs the program tables, so it is
+  // computed by scripts/sunday-baselines.mjs over journal exports and
+  // reported in the master record instead.
+  const journalRows = await env.DB.prepare("SELECT user_id, data FROM training_logs").all();
+  const homeOf = new Map(list.results.map(member => [member.user_id, member.program]));
+  const journals = [];
+  for (const row of journalRows.results) {
+    let doc = null;
+    try { doc = JSON.parse(row.data); } catch { doc = null; }
+    if (!doc) continue;
+    let program = {jason:"triphasic", megan:"megan", rpe:"rpe"}[row.user_id];
+    let userId = row.user_id;
+    if (!program) {
+      const colon = row.user_id.indexOf(":");
+      userId = colon > 0 ? row.user_id.slice(0, colon) : row.user_id;
+      program = colon > 0 ? row.user_id.slice(colon + 1) : (homeOf.get(userId) ?? "");
+    }
+    journals.push({userId, program, doc});
+  }
+  const baselines = cgaBaselines(journals, {
+    accounts: list.results.map(member => ({userId: member.user_id, createdAt: member.created_at})),
+    now: new Date().toISOString()
+  });
+  const pct = value => value === null ? "—" : `${Math.round(value)}%`;
+  const numbers = `<div class="survey-row"><span>RPE gap (RPE journals)</span><br>${
+    baselines.rpeGap.value === null ? "No RPE sets logged yet."
+      : `Average ${baselines.rpeGap.value.toFixed(2)} under the cap across ${baselines.rpeGap.sets} sets (bar: ≤ 1.0)`}</div>
+<div class="survey-row"><span>Session completion</span><br>${baselines.sessionCompletion.finished} of ${baselines.sessionCompletion.started} started sessions finished (${pct(baselines.sessionCompletion.pct)})</div>
+<div class="survey-row"><span>Retention to date</span><br>${
+    baselines.retention.eligible
+      ? `${baselines.retention.retained} of ${baselines.retention.eligible} members 7+ days old trained in the last 7 days (${pct(baselines.retention.pct)})`
+      : `No member account is 7 days old yet (${baselines.retention.accounts} accounts, ${baselines.retention.activeAccounts} with a finished session)`}</div>
+<div class="survey-row"><span>Rep prediction</span><br>Computed from journal exports by the Sunday baselines script — see the master record.</div>`;
+  return new Response(membersPage(list.results, entitlements, survey.results, notice, numbers),
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
@@ -1172,7 +1329,7 @@ footer p{margin:0}
 </div>
 <div class="card">
 <h3><span>04</span>Athlete</h3>
-<p>Readiness-based power &amp; strength for athletes in sport — built mainly for advanced high school athletes, college kids, and experienced adults. Olympic lifts and jumps are sprinkled through total-body sessions, the same readiness check-in scales each day, and the power work stays capped so speed and positions never turn into grinding.</p>
+<p>Readiness-based power &amp; strength for adult athletes in sport — college competitors and experienced adults. Olympic lifts and jumps are sprinkled through total-body sessions, the same readiness check-in scales each day, and the power work stays capped so speed and positions never turn into grinding.</p>
 <dl class="facts">
 <div><dt>Built around</dt><dd>Power &amp; athleticism</dd></div>
 <div><dt>Sessions</dt><dd>3–4 a week, 30–60 min</dd></div>
@@ -1236,9 +1393,20 @@ const worker = {
         return json({error:"Programs temporarily unavailable"}, 503);
       }
     }
+    if (url.pathname === "/api/screening") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (!account.member) return json({error:"Screening is for member accounts"}, 403);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      try {
+        return await screeningSubmit(request, env, account);
+      } catch {
+        return json({error:"Screening temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/api/journal") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (account.member && account.underage) return json({error:"Account held by the age gate"}, 403);
       try {
         // A member's journal is per program: the request's resolved
         // program picks the row (the home program's row is the bare
@@ -1305,11 +1473,17 @@ const worker = {
     if (url.pathname === "/" && !account.member) {
       content = shellFor(account);
     } else if (url.pathname === "/") {
-      // The member's landing: no grants → the no-programs page; several
-      // grants and no valid selection → the picker; otherwise the
-      // resolved program's shell, filled with that program's journal
-      // id (so the device cache stays per program) and — only when the
-      // member holds more than one program — the My programs link.
+      // The member's landing: an age-gate hold → the blocked page; no
+      // grants → the no-programs page; several grants and no valid
+      // selection → the picker; otherwise the resolved program's shell,
+      // filled with that program's journal id (so the device cache
+      // stays per program), the member's screening state, and — only
+      // when the member holds more than one program — the My programs
+      // link.
+      if (account.underage) {
+        return new Response(underagePage(account),
+          {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+      }
       let resolved;
       try {
         resolved = await resolveMemberProgram(request, env, account);
@@ -1326,6 +1500,7 @@ const worker = {
       }
       content = shellFor({id:account.id, program:resolved.program}, {
         journalId:journalIdFor(account, resolved.program),
+        screening:screeningFillFor(account),
         programsLink:resolved.entitlements.length > 1
           ? '<a class="members-link" href="/programs">My programs</a>' : ""
       });

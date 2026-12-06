@@ -341,3 +341,20 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 .circuit-move .prescription{margin-top:2px}
 .circuit-brief{margin:4px 0 0;color:var(--muted);font-size:.92rem}
 .circuit-score .conditioning-fields{margin-top:8px}
+/* Member safety screening (Phase 1): the banner + attestation form the
+   screening module renders above the hero for member accounts. Capped
+   and unscreened members always see where they stand; cleared members
+   see nothing. */
+.screening-banner{background:#252e3c;border-left:3px solid var(--orange);border-radius:3px;padding:12px 14px;margin:14px 0;color:#f5f7fa}
+.screening-banner p{margin:0 0 10px}
+.screening-banner p:last-child{margin-bottom:0}
+.screening-banner button{min-height:44px;border-radius:6px;border:1px solid var(--orange);background:var(--orange);color:#151922;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
+.screening-form{display:grid;gap:12px;margin-top:12px}
+.screening-form label{display:grid;gap:6px;color:#c0c9d6;font-size:.92rem}
+.screening-form input[type="date"]{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
+.screening-q{border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin:0}
+.screening-q legend{color:#f5f7fa;font-size:.94rem;padding:0 4px}
+.screening-q label{display:inline-flex;gap:6px;align-items:center;margin-right:18px;color:#f5f7fa}
+.screening-attest{display:flex;gap:8px;align-items:flex-start;color:#f5f7fa}
+.screening-attest input{margin-top:3px}
+.screening-error{color:#ff998a;margin:0}

@@ -47,7 +47,7 @@ function rotation(...finishedKeys) {
 const ids = session => session.exercises.map(exercise => exercise.id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps rpe/v12", api.programMeta.program === "rpe" && api.programMeta.version === "v12");
+check("program stamps rpe/v13", api.programMeta.program === "rpe" && api.programMeta.version === "v13");
 check("16 weeks = 4 blocks of 4", api.weeks.length === 16);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));

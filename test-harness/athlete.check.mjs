@@ -56,7 +56,7 @@ const contacts = session => session.exercises
 const byId = (session, id) => session.exercises.find(exercise => exercise.id === id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps athlete/v9", api.programMeta.program === "athlete" && api.programMeta.version === "v9");
+check("program stamps athlete/v10", api.programMeta.program === "athlete" && api.programMeta.version === "v10");
 check("8 weeks = 2 blocks of 4", api.weeks.length === 8);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));
@@ -523,4 +523,4 @@ check("seed protection: an eased day never lowers the base lift's seed",
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} athlete-program checks passed.`);
 if (failed.length) process.exit(1);
-console.log("PASS  athlete program: athlete/v9 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, the v9 dynamic power block (throws + primers rotated by completed sessions, Block 2 momentum cue, MID primer halved, LOW throws-and-balance only), Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");
+console.log("PASS  athlete program: athlete/v10 stamps, picker-first sessions, rotation squat -> hinge -> press by completion, the 9 tabled tiers, the v9 dynamic power block (throws + primers rotated by completed sessions, Block 2 momentum cue, MID primer halved, LOW throws-and-balance only), Olympic guardrails (cap 7 openers, hang -> below-knee -> floor cleans, push press -> push jerk, experience gating with the barbell in the fold), plyo contact caps by construction, plyoBox/medBalls equipment (default off, preset + Alternatives gating), deload levers, week-8 benchmarks, correlated conditioning modalities, the % table and next-session seeding, Alternatives with bodyweight always present, and the v5 check-in machinery (score bands, sleep, extreme caps, novice nudge, fatigue hierarchy, pain swaps, conditioning rules, why-line, seed protection).");
