@@ -56,7 +56,7 @@ const contacts = session => session.exercises
 const byId = (session, id) => session.exercises.find(exercise => exercise.id === id);
 
 // --- Skeleton ---------------------------------------------------------------
-check("program stamps athlete/v11", api.programMeta.program === "athlete" && api.programMeta.version === "v11");
+check("program stamps athlete/v12", api.programMeta.program === "athlete" && api.programMeta.version === "v12");
 check("8 weeks = 2 blocks of 4", api.weeks.length === 8);
 check("every week resolves a phase", api.weeks.every((_, week) =>
   api.phases.some(phase => week >= phase.start && week < phase.end)));

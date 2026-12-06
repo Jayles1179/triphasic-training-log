@@ -1,0 +1,200 @@
+// Progress dashboard, session recap and achievements (v39).
+//
+// A persistent training log whose every figure is derived from the journal
+// on each render (stats.js), so it cannot disagree with history. Nothing in
+// this file writes to the journal. The only thing stored is the achievement
+// collection, kept apart from the journal rows in its own D1 table behind
+// /api/achievements and mirrored in a separate browser key. Awards are
+// keyed (journal, session key, trophy id), so syncing the same award any
+// number of times stores it once.
+//
+// Copy rules (see stats.js): a lower number is context, never a verdict; no
+// "beat last week", no streak-loss wording, no load-chasing. Members under
+// the screening caps see completion and consistency milestones only.
+
+let dashFrame = "week";
+const DASH_FRAMES = [["session", "Session"], ["week", "Week"], ["month", "Month"], ["block", "Block"], ["lifetime", "Lifetime"]];
+const DASH_BAR_COUNT = 12;
+const dashLb = value => Math.round(value).toLocaleString("en-US") + " lb";
+const dashEscape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const dashCapped = () => typeof screeningCaps !== "undefined" && !!screeningCaps && !!screeningCaps.bodyweightOnly;
+
+// ---- Achievement store (client side) ----------------------------------------
+let achievementStored = [];
+let achievementsLoaded = false;
+let achievementSyncing = false;
+const achievementCacheKey = () =>
+  "triphasic-achievements-v1:" + document.querySelector('meta[name="journal-account"]').content;
+(function readAchievementCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(achievementCacheKey()));
+    if (Array.isArray(cached)) achievementStored = cached.filter(item => item && item.trophyId && item.sessionKey);
+  } catch { /* no cache yet */ }
+})();
+function achievementSaveCache() {
+  try { localStorage.setItem(achievementCacheKey(), JSON.stringify(achievementStored)); } catch { /* storage unavailable */ }
+}
+
+// Every trophy to show: the stored awards (permanent) plus anything derived
+// from the journal that has not been stored yet. A stored award always wins
+// over a re-derived one, so editing history can move nothing already earned.
+function achievementsMerged(history) {
+  const {trophies, metrics} = trophyDerive(history);
+  const byId = new Map(achievementStored.map(item => [item.trophyId, {id: item.trophyId, sessionKey: item.sessionKey,
+    finishedAt: item.awardedAt ?? null, stored: true}]));
+  for (const trophy of trophies) if (!byId.has(trophy.id)) byId.set(trophy.id, {...trophy, stored: false});
+  return {earned: [...byId.values()], derived: trophies, metrics};
+}
+
+async function syncAchievements() {
+  if (previewActive() || achievementSyncing || !journalReady) return;
+  achievementSyncing = true;
+  try {
+    if (!achievementsLoaded) {
+      const response = await fetch("/api/achievements", {cache: "no-store"});
+      if (!response.ok) return;
+      const listed = (await response.json()).trophies ?? [];
+      const have = new Set(achievementStored.map(item => item.trophyId));
+      for (const item of listed) if (!have.has(item.trophyId)) achievementStored.push(item);
+      achievementsLoaded = true;
+    }
+    const stored = new Set(achievementStored.map(item => item.trophyId));
+    const awards = trophyDerive(statsHistory(state.sessions)).trophies
+      .filter(trophy => !stored.has(trophy.id)).map(trophy => ({sessionKey: trophy.sessionKey, trophyId: trophy.id}));
+    if (awards.length) {
+      const response = await fetch("/api/achievements", {
+        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({awards: awards.slice(0, 64)})
+      });
+      // A refused award (the journal has not synced the finish yet) is
+      // simply retried after the next journal sync.
+      if (response.ok) achievementStored = (await response.json()).trophies ?? achievementStored;
+    }
+    achievementSaveCache();
+  } catch { /* offline: derived trophies still show, storing retries on the next sync */ }
+  finally { achievementSyncing = false; }
+}
+
+// ---- Session volume and recap -----------------------------------------------
+
+function dashSessionSummary(record) {
+  return statsSessionSummary(keyFor(state.week, state.day), record, statsDefaultContext());
+}
+function sessionVolumeBoxHTML(record) {
+  const summary = dashSessionSummary(record);
+  return `<div class="volume-box"><span>Volume</span><span class="volume-value" id="session-volume">${summary.tonnage > 0 ? dashLb(summary.tonnage) : "—"}</span></div>`;
+}
+function dashTalliesLine(totals) {
+  const parts = [];
+  if (totals.bodyweight.sets) parts.push(`Bodyweight ${totals.bodyweight.sets} ${totals.bodyweight.sets === 1 ? "set" : "sets"} · ${totals.bodyweight.reps} reps`);
+  if (totals.timed.sets) parts.push(`Timed ${totals.timed.sets} ${totals.timed.sets === 1 ? "set" : "sets"} · ${Math.round(totals.timed.seconds / 6) / 10} min`);
+  if (totals.explosive.sets) parts.push(`Explosive ${totals.explosive.sets} ${totals.explosive.sets === 1 ? "set" : "sets"} · ${totals.explosive.reps} reps`);
+  for (const [unit, value] of Object.entries(totals.distance)) parts.push(`Distance ${Math.round(value * 10) / 10} ${unit}`);
+  return parts.length ? `<p class="muted dash-tallies">${parts.join(" · ")} <small>(not counted in volume)</small></p>` : "";
+}
+
+// The recap under a finished workout's notes: the session's volume tallies,
+// the trophies it earned (kept permanently — they show again on every visit
+// to the finished session), and progress toward the next milestones.
+function sessionRecapHTML(record) {
+  if (!record?.finished) return "";
+  const key = keyFor(state.week, state.day);
+  const history = statsHistory(state.sessions);
+  const summary = history.find(session => session.key === key);
+  if (!summary) return "";
+  const {earned, metrics} = achievementsMerged(history);
+  const mine = earned.filter(trophy => trophy.sessionKey === key);
+  const framing = STATS_FRAMING_NOTES[summary.context];
+  const earnedIds = new Set(earned.map(trophy => trophy.id));
+  const progress = trophyProgress(metrics, earnedIds, {capped: dashCapped()});
+  return `<div class="session-recap" id="session-recap">
+    <h3>Session summary</h3>
+    <p><strong>${summary.tonnage > 0 ? dashLb(summary.tonnage) : "No loaded volume"}</strong> total volume · ${summary.completedSets} completed ${summary.completedSets === 1 ? "set" : "sets"}</p>
+    ${dashTalliesLine(summary)}
+    ${framing ? `<p class="dash-context">${framing}</p>` : ""}
+    ${mine.length ? `<div class="trophy-new"><h4>Trophies earned</h4><ul class="trophy-list">${mine.map(trophy => dashTrophyItem(trophy)).join("")}</ul></div>` : ""}
+    ${progress.length ? `<div class="trophy-progress"><h4>Progress toward your next milestones</h4>${progress.map(dashProgressLine).join("")}</div>` : ""}
+    <p><a href="#achievements">View all achievements</a></p>
+  </div>`;
+}
+function dashTrophyItem(trophy) {
+  const def = trophyById(trophy.id);
+  if (!def) return "";
+  return `<li class="trophy" data-trophy="${dashEscape(trophy.id)}"><strong>${dashEscape(def.title)}</strong><small>${dashEscape(def.detail)}</small></li>`;
+}
+function dashProgressLine(line) {
+  return `<div class="trophy-line"><span>${dashEscape(line.text)}</span><progress max="100" value="${line.percent}" aria-label="${dashEscape(line.title)}"></progress></div>`;
+}
+
+// ---- Progress dashboard -----------------------------------------------------
+
+function dashBarsHTML(periods) {
+  const shown = periods.slice(-DASH_BAR_COUNT);
+  const max = Math.max(1, ...shown.map(period => period.totals.tonnage));
+  return `<div class="dash-bars" role="img" aria-label="Volume by ${dashEscape(dashFrame)}">${shown.map(period =>
+    `<div class="dash-bar ${period.kinds.length ? "lighter" : ""}" title="${dashEscape(period.label)}: ${dashLb(period.totals.tonnage)}">
+      <i style="height:${Math.round(period.totals.tonnage / max * 100)}%"></i><span>${dashEscape(period.label.replace(/^Week /, "W").replace(/ · Day /, "·D"))}</span></div>`).join("")}</div>`;
+}
+function dashExerciseHTML(progress) {
+  const items = Object.values(progress).sort((a, b) => b.tonnage - a.tonnage);
+  if (!items.length) return `<p class="muted">Per-exercise progress appears once you finish a workout with loaded sets.</p>`;
+  return items.map(item => {
+    const shown = item.points.slice(-DASH_BAR_COUNT);
+    const max = Math.max(1, ...shown.map(point => point.tonnage));
+    return `<details class="dash-exercise"><summary>${dashEscape(item.name)} <small>${item.bestSet ? `best ${item.bestSet.load} lb × ${item.bestSet.value}` : ""}${item.records.length ? ` · ${item.records.length} PR${item.records.length === 1 ? "" : "s"}` : ""}</small></summary>
+      <p class="muted">Estimated top performance ${item.bestEstimate ? dashLb(item.bestEstimate) : "—"} · total volume ${dashLb(item.tonnage)}</p>
+      <div class="dash-bars small" role="img" aria-label="Volume over time for ${dashEscape(item.name)}">${shown.map(point =>
+        `<div class="dash-bar" title="${dashEscape(point.session)}: ${dashLb(point.tonnage)}"><i style="height:${Math.round(point.tonnage / max * 100)}%"></i></div>`).join("")}</div>
+      ${item.records.length ? `<ul class="history">${item.records.slice(-5).map(record =>
+        `<li><span>Personal record · est. ${dashLb(record.estimate)}<small>Week ${Number(record.session.split("-")[0]) + 1} · up from ${dashLb(record.previous)}</small></span></li>`).join("")}</ul>` : ""}
+    </details>`;
+  }).join("");
+}
+function progressDashboardHTML() {
+  const history = statsHistory(state.sessions);
+  if (!history.length) return `<section class="panel dashboard"><h2>Training volume</h2><p class="muted">Finish a workout and your volume, personal records and trophies will build here automatically.</p></section>`;
+  const periods = statsPeriods(history, dashFrame);
+  const current = periods[periods.length - 1];
+  const framing = statsFramingFor(current);
+  const progress = statsExerciseProgress(history);
+  const lifetime = statsTotals(history);
+  return `<section class="panel dashboard"><h2>Training volume</h2>
+    <div class="dash-frames" role="group" aria-label="Time frame">${DASH_FRAMES.map(([id, label]) =>
+      `<button type="button" class="button ${id === dashFrame ? "primary" : ""}" data-dash-frame="${id}" aria-pressed="${id === dashFrame}">${label}</button>`).join("")}</div>
+    <div class="summary-grid dash-metrics">
+      <div class="metric"><span>${dashEscape(current.label)}</span><strong>${dashLb(current.totals.tonnage)}</strong></div>
+      <div class="metric"><span>Cumulative</span><strong>${dashLb(current.cumulative)}</strong><small>through this period</small></div>
+      <div class="metric"><span>Lifetime</span><strong>${dashLb(lifetime.tonnage)}</strong><small>${lifetime.sessions} ${lifetime.sessions === 1 ? "workout" : "workouts"}</small></div>
+    </div>
+    <p class="dash-change">${framing.changeText ? dashEscape(framing.changeText) : ""}</p>
+    ${framing.lines.map(line => `<p class="dash-context">${dashEscape(line)}</p>`).join("")}
+    ${dashFrame === "lifetime" ? "" : dashBarsHTML(periods)}
+    ${dashTalliesLine(current.totals)}
+    <h3>By exercise</h3>${dashExerciseHTML(progress)}
+    <p><a href="#achievements">Achievements</a></p>
+  </section>`;
+}
+
+// ---- Achievements view ------------------------------------------------------
+
+function renderAchievements() {
+  const history = statsHistory(state.sessions);
+  const {earned, metrics} = achievementsMerged(history);
+  const earnedIds = new Set(earned.map(trophy => trophy.id));
+  const progress = trophyProgress(metrics, earnedIds, {capped: dashCapped()});
+  const order = trophyDefinitions().map(def => def.id);
+  const sorted = [...earned].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return `<section class="panel achievements"><div class="session-head"><div><p class="eyebrow">ACHIEVEMENTS</p><h2>Your trophies</h2></div>
+    <a class="button" href="#progress">Back to progress</a></div>
+    <p class="intro">Trophies are earned automatically when you finish workouts and are kept permanently. Showing up and finishing counts as much as the weight on the bar.</p>
+    ${sorted.length ? `<ul class="trophy-list">${sorted.map(trophy => dashTrophyItem(trophy)).join("")}</ul>` :
+      `<p class="muted">Your first trophy arrives when you finish a workout.</p>`}
+    ${progress.length ? `<div class="trophy-progress"><h3>Next milestones</h3>${progress.map(dashProgressLine).join("")}</div>` : ""}
+  </section>`;
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest?.("[data-dash-frame]");
+  if (!button) return;
+  dashFrame = button.dataset.dashFrame;
+  render();
+});

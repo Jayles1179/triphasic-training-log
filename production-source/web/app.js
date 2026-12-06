@@ -877,6 +877,7 @@ function finishBoxesHTML(saved) {
     <button type="button" class="avg-rpe-box" data-avg-rpe-toggle aria-expanded="${avgRpeBreakdownOpen}">
       <span>Avg RPE</span><span class="avg-rpe-value">${average}</span>
     </button>
+    ${typeof sessionVolumeBoxHTML === "function" ? sessionVolumeBoxHTML(saved) : ""}
   </div>${breakdown}`;
 }
 // Typing a set and tapping Done do not re-render the session, so the
@@ -1142,6 +1143,7 @@ function renderSession() {
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
+    ${typeof sessionRecapHTML === "function" ? sessionRecapHTML(saved) : ""}
     ${!saved.finished && !session.optional && (typeof healthExportEnabled === "undefined" || healthExportEnabled) ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
       ${healthExportOptOuts.has(keyFor(state.week,state.day)) ? "" : "checked"}>
       <span><strong>Send to Apple Health on finish</strong><small>Requires the Log Triphasic Workout iPhone Shortcut. Skip if your Watch recorded this session.</small></span></label>` : ""}
@@ -1338,7 +1340,7 @@ function renderProgress() {
     <div class="metric"><span>Week ${retestWeek}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?
@@ -1346,7 +1348,7 @@ function renderProgress() {
 }
 function activeTab() {
   const hash = location.hash.slice(1);
-  return ["progress","conditioning","swaps"].includes(hash) ? hash : "workouts";
+  return ["progress","conditioning","swaps","achievements"].includes(hash) ? hash : "workouts";
 }
 function render() {
   const tab = activeTab();
@@ -1357,12 +1359,12 @@ function render() {
   blockProgress.max = heroTotal;
   blockProgress.value = count;
   document.querySelectorAll("[data-tab]").forEach(link=>{
-    if (link.dataset.tab===tab) link.setAttribute("aria-current","page");
+    if (link.dataset.tab===(tab==="achievements" ? "progress" : tab)) link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
   });
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
-  view.innerHTML = tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession();
+  view.innerHTML = tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession();
   const phasesPanel = view.querySelector("#training-phases");
   if (phasesPanel && previousPhases?.open) phasesPanel.open = true;
   for (const round of view.querySelectorAll("[data-round]")) {
@@ -2153,6 +2155,7 @@ view.addEventListener("click",event=>{
     const saved = persist();
     render();
     scheduleJournalSync(0);
+    if (record.finished && typeof syncAchievements === "function") syncAchievements();
     if (saved) notify(record.finished ? "Workout saved to your weekly and monthly logs." : "Workout reopened.");
     document.querySelector("#finish").focus({preventScroll:true});
     if (sendToHealth && saved && !previewActive()) {
