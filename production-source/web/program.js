@@ -30,7 +30,7 @@ const unloadWeek = 8;
 // Program identity (v23): journal.js stamps every saved journal with this
 // program's name and version, and shared modules read the optional globals
 // below to stay program-agnostic. None of this touches session content.
-const programMeta = {program:"triphasic", version:"v39"};
+const programMeta = {program:"triphasic", version:"v40"};
 const benchmarkExerciseId = "broad-jump";
 const isPowerWeek = week => (week>=4 && week<unloadWeek) || week>=15;
 const legacyUnload = (week,record) => week===7 && (record?.finished || Object.keys(record?.sets ?? {}).length) &&
@@ -60,7 +60,25 @@ const contrastDrills = [
   {...item("db-jump","Light DB squat jump",3,3,"10–15 lb per hand or bodyweight. Rest 20–30 sec before the next drill.","reps",true), low:10, high:15},
   item("assisted","Band-assisted vertical jump or pogos",3,3,"Use 3 assisted jumps with a secure, practiced setup or 4 low pogos. Rest 90 sec before the next round.")
 ];
+// The first eight weeks keep every primary lift, power drill, and dose.
+// Only one accessory slot per lifting day rotates, using the existing
+// swap identities so its logged sets and PRs remain exercise-specific.
+// The unload and the subsequent block deliberately remain unchanged.
+const triphasicAccessoryRotation = {
+  0: { id:"ring-row", keys:[null,"inverted-barbell-row","seated-cable-row","chest-supported-dumbbell-row"] },
+  1: { id:"lunge", keys:[null,"dumbbell-split-squat","supported-reverse-lunge","low-dumbbell-step-up"] },
+  2: { id:"pulldown", keys:[null,"pull-up","chin-up","single-arm-cable-pulldown"] }
+};
 function getSession(weekIndex, dayIndex, record) {
+  const session = getBaseTriphasicSession(weekIndex,dayIndex,record);
+  const rotation = triphasicAccessoryRotation[dayIndex];
+  if (!rotation || weekIndex<0 || weekIndex>=8 || legacyUnload(weekIndex,record)) return session;
+  const key = rotation.keys[Math.floor(weekIndex/2)];
+  if (!key) return session;
+  return {...session, exercises:session.exercises.map(exercise =>
+    exercise.id===rotation.id ? {...exercise, plannedSwap:rotation.id+":"+key} : exercise)};
+}
+function getBaseTriphasicSession(weekIndex, dayIndex, record) {
   const n = weekIndex + 1;
   const oldUnload = legacyUnload(weekIndex,record);
   const w = weeks[oldUnload ? unloadWeek : weekIndex];

@@ -1141,8 +1141,25 @@ function swapOptionVisible(option, activeKey) {
   } catch { return false; }
 }
 const substitutedExercise = (exercise,key) => swapChoices(exercise).find(option => option.logKey===key) ?? exercise;
+// Preserve the exact prescription of any workout already underway at
+// release. New sessions stamp their planned defaults before the first
+// journal mutation; an explicit manual selection (including the base id)
+// always wins. No historic rows are renamed or migrated.
+function plannedExerciseKey(exercise,record) {
+  if (Object.hasOwn(record?.swaps ?? {},exercise.id)) return record.swaps[exercise.id];
+  if (record?.finished || record?.workoutStartedAt || Object.keys(record?.sets ?? {}).length) return undefined;
+  return exercise.plannedSwap;
+}
+function stampPlannedExerciseDefaults(session,record) {
+  if (record.finished || record.workoutStartedAt || Object.keys(record.sets ?? {}).length) return;
+  for (const exercise of session.exercises) {
+    if (!exercise.plannedSwap || Object.hasOwn(record.swaps ?? {},exercise.id)) continue;
+    if (!swapChoices(exercise).some(option=>option.logKey===exercise.plannedSwap)) continue;
+    (record.swaps ??= {})[exercise.id] = exercise.plannedSwap;
+  }
+}
 function activeExercises(session,record) {
-  return session.exercises.map(exercise => substitutedExercise(exercise,record.swaps?.[exercise.id]));
+  return session.exercises.map(exercise => substitutedExercise(exercise,plannedExerciseKey(exercise,record)));
 }
 
 let selectedSwapExercise = "";
@@ -1157,8 +1174,8 @@ function renderSwaps() {
   const original = session.exercises.find(exercise => exercise.id===selectedSwapExercise) ?? session.exercises[0];
   selectedSwapExercise = original.id;
   const record = currentRecord();
-  const activeKey = record.swaps?.[original.id];
-  const active = substitutedExercise(original,activeKey);
+  const active = substitutedExercise(original,plannedExerciseKey(original,record));
+  const activeKey = active.logKey;
   const howFor = exercise => typeof howToHTML === "function" ? howToHTML(exercise) : "";
   const activeHow = howFor(active);
   return `<div class="workout-layout"><section class="panel swap-panel">
