@@ -508,12 +508,10 @@ const loadTouchKey = (exercise,index) =>
 function inlineSwapsHTML(exercise,original) {
   if (currentRecord().finished || (state.day===3 && !furnaceProgram) || original.id==="broad-jump") return "";
   if (!swaps[original.id]?.length) return "";
-  const choices = swapChoices(original,sessionStyle())
-    .filter(option => swapOptionVisible(option, exercise.logKey ?? original.id))
-    .filter((option,index) => index<3 || option.logKey===exercise.logKey);
+  const choices = displayedSwapChoices(original,exercise,sessionStyle());
   const foldKey = `${keyFor(state.week,state.day)}:${original.id}`;
   const open = openSwapFolds.has(foldKey);
-  return `<div class="inline-swaps" role="group" aria-label="Alternatives to ${original.name}">
+  return `<div class="inline-swaps" role="group" aria-label="Alternatives to ${original.plannedSwap ? exercise.name : original.name}">
     <button type="button" class="swap-fold" data-swap-fold="${original.id}" aria-expanded="${open}">
       <span class="swap-fold-label">Alternatives</span>
       ${exercise.logKey ? `<span class="swap-fold-active">${exercise.name}</span>` : ""}
@@ -522,14 +520,14 @@ function inlineSwapsHTML(exercise,original) {
     ${open ? `<div class="inline-swap-options">${choices.map(option=>{
       const suggestion = recommendLift(state.sessions,state.week,state.day,option);
       const load = loadTarget(option,suggestion) || "Bodyweight";
-      const button = `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="${option.logKey}"
-        aria-pressed="${exerciseLogKey(exercise)===option.logKey}">
+      const button = `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="${exerciseLogKey(option)}"
+        aria-pressed="${exerciseLogKey(exercise)===exerciseLogKey(option)}">
         <strong>${option.name}</strong><small>${dose(option)} · ${load}</small>
       </button>`;
       const how = howToHTML(option,true);
       return how ? `<div class="swap-option-cell">${button}${how}</div>` : button;
     }).join("")}</div>
-    ${exercise.logKey ? `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="">Restore ${original.name}</button>` : ""}` : ""}
+    ${exercise.logKey && !original.plannedSwap ? `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="">Restore ${original.name}</button>` : ""}` : ""}
     </div>`;
 }
 function conditioningAlternativesHTML(exercise,original) {
