@@ -31,7 +31,7 @@ for(let w=0;w<17;w++) for(let d=0;d<4;d++){
     const slot=active.find(e=>e.id===id);
     check(slot.name===expected,"prescribed variation");
     if(w>=2){
-      const saved={sets:{}};
+      const saved={sets:{},volumeVersion:3};
       stampPlannedExerciseDefaults(session,saved);
       check(saved.swaps[id]===slot.logKey,"default persisted");
       saved.workoutStartedAt=1;
