@@ -377,8 +377,8 @@ async function loadApp(origin, cookie) {
       !!jDom.window.document.querySelector(".finish-row [data-avg-rpe-toggle]") &&
       (jDom.window.document.querySelector("[data-avg-rpe-toggle]")?.textContent ?? "").includes("—"));
     const jServer = await getJournal(origin, jason.cookie);
-    check("(e) the real front end stamped Jason's fresh journal triphasic/v39",
-      jServer.program === "triphasic" && jServer.programVersion === "v39");
+    check("(e) the real front end stamped Jason's fresh journal triphasic/v40",
+      jServer.program === "triphasic" && jServer.programVersion === "v40");
     jDom.window.close();
   } finally {
     server.close();

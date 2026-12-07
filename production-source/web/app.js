@@ -1377,6 +1377,8 @@ function render() {
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
+  if (triphasicProgram && !record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
+    stampPlannedExerciseDefaults(getSession(state.week,state.day,record),record);
   if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
   return record;
 }
@@ -1718,6 +1720,8 @@ function selectWorkoutSwap(id,key) {
   const record = mutateCurrent();
   record.swaps ??= {};
   if (key) record.swaps[id] = key;
+  else if (triphasicProgram && getSession(state.week,state.day,record).exercises.some(exercise=>exercise.id===id && exercise.plannedSwap))
+    record.swaps[id] = id; // Explicit restore of the original rather than re-applying the planned rotation.
   else delete record.swaps[id];
   persist();
 }

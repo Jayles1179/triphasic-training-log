@@ -136,9 +136,9 @@ try {
     `found ${pairs.length}`);
   check("(b) pair 1 is A row / B lunge, interleaved A,B,A,B,A,B",
     JSON.stringify(pairHeads(pairs[0]).map(h => h.replace(/\s+/g, " "))) ===
-      JSON.stringify(["A Chest-supported DB row", "B DB reverse lunge"]) &&
+      JSON.stringify(["A Chest-supported DB row", "B Supported reverse lunge"]) &&
     JSON.stringify(orderOf(pairs[0])) === JSON.stringify(
-      ["row#0:A", "lunge#0:B", "row#1:A", "lunge#1:B", "row#2:A", "lunge#2:B"]),
+      ["row#0:A", "lunge:supported-reverse-lunge#0:B", "row#1:A", "lunge:supported-reverse-lunge#1:B", "row#2:A", "lunge:supported-reverse-lunge#2:B"]),
     orderOf(pairs[0]).join(" "));
   check("(b) pair 2 is A DB Romanian deadlift (3 sets) / B side plank with rotation (2), then the deadlift finishes straight",
     JSON.stringify(orderOf(pairs[1])) === JSON.stringify(
@@ -164,7 +164,7 @@ try {
     doc.querySelector("#rest-label")?.textContent.includes("Chest-supported DB row"),
     doc.querySelector("#rest-label")?.textContent);
   check("(h) the next card after A set 1 is B set 1 — the rotation is the page order",
-    orderOf(pairs[0])[1] === "lunge#0:B");
+    orderOf(pairs[0])[1] === "lunge:supported-reverse-lunge#0:B");
 
   // (c)+(d) Week 5 Monday (index 4, day 0): practice drills + squat
   // straight; ring row (3 sets) pairs with side plank (2 sets); calf is
@@ -178,9 +178,9 @@ try {
     !!squat && !squat.classList.contains("superset-pair") && !squat.querySelector(".pair-tag"));
   const dayPairs = pairSections();
   const plankPair = dayPairs.find(s => s.querySelector('[data-row-log-key="plank"]'));
-  check("(c) ring row / side plank interleave, then ring row finishes straight",
+  check("(c) rotated cable row / side plank interleave, then cable row finishes straight",
     !!plankPair && JSON.stringify(orderOf(plankPair)) === JSON.stringify(
-      ["ring-row#0:A", "plank#0:B", "ring-row#1:A", "plank#1:B", "ring-row#2:A"]),
+      ["ring-row:seated-cable-row#0:A", "plank#0:B", "ring-row:seated-cable-row#1:A", "plank#1:B", "ring-row:seated-cable-row#2:A"]),
     plankPair ? orderOf(plankPair).join(" ") : "pair not found");
   const calf = sectionFor("calf");
   check("(d) the odd accessory (calf raise) renders straight, unpaired",
@@ -188,9 +188,10 @@ try {
 
   // (f) pairing stability: week 1 Monday pairs the same accessories
   go(0, 0);
-  const w1Pairs = pairSections().map(s => pairHeads(s).join(" + "));
-  check("(f) week 1 Monday pairs match week 5 Monday's pairing",
-    JSON.stringify(w1Pairs) === JSON.stringify(dayPairs.map(s => pairHeads(s).join(" + "))),
+  const slotOrder = section => orderOf(section).map(key => key.replace(/:[^#]+(?=#)/g,""));
+  const w1Pairs = pairSections().map(slotOrder);
+  check("(f) week 1 and week 5 Monday preserve pairing order by slot despite variation",
+    JSON.stringify(w1Pairs) === JSON.stringify(dayPairs.map(slotOrder)),
     w1Pairs.join(" | "));
 
   // (e) contrast week + hinge day + Day 4
