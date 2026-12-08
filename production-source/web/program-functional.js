@@ -198,7 +198,7 @@ const athExerciseSlots = {
  "fp-jump":"squat","fp-bound":"squat","fp-hop":"squat","fp-march":"squat","fp-balance":"squat",
  "fp-slrdl":"hinge","fp-kickstand":"hinge","fp-bridge":"hinge","fp-slider":"hinge","fp-walkout":"hinge",
  "fp-dbbench":"press","fp-floor":"press","fp-kneelpress":"press","fp-incline":"press","fp-push":"press",
- "fp-row":"pull","fp-csrow":"pull","fp-pulldown":"pull","fp-pullup":"pull",
+ "fp-prone":"pull","fp-row":"pull","fp-csrow":"pull","fp-pulldown":"pull","fp-pullup":"pull",
  "fp-carry":"carry","fp-slam":"finisher","fp-rotation":"finisher","fp-deadbug":"finisher","fp-side":"finisher","fp-pallof":"finisher"
 };
 
@@ -419,8 +419,8 @@ function fpSession(anchor,ctx,band){
   if(settings.gear.medBalls) add(body("fp-slam","Medicine-ball slam",plyoSets,5,false,"P","Use a light slam-rated ball, no wall required. Fast reps; reset each time. Rest 90 sec."));
   else add(body("fp-march","Fast standing march",plyoSets,6,true,"P","Drive the knee quickly; stay grounded. Rest 90 sec."));
  }
- const row=(sets,group)=>q%2===0?weighted("fp-row","One-arm dumbbell row",sets,8,true,false,group,fpPair):weighted("fp-csrow","Chest-supported dumbbell row",sets,8,false,true,group,fpPair);
- const pull=(sets,group)=>settings.gear.pullUp&&q%2===1?body("fp-pullup","Pull-up",sets,5,false,group,"Use assistance as needed; no grinding. "+fpPair):settings.gear.cables?weighted("fp-pulldown","Lat pulldown",sets,8,false,false,group,fpPair):row(sets,group);
+ const row=(sets,group)=>low?body("fp-prone","Prone W raise",sets,8,false,group,"No load; squeeze shoulder blades gently. "+fpPair):q%2===0?weighted("fp-row","One-arm dumbbell row",sets,8,true,false,group,fpPair):weighted("fp-csrow","Chest-supported dumbbell row",sets,8,false,true,group,fpPair);
+ const pull=(sets,group)=>low?row(sets,group):settings.gear.pullUp&&q%2===1?body("fp-pullup","Pull-up",sets,5,false,group,"Use assistance as needed; no grinding. "+fpPair):settings.gear.cables?weighted("fp-pulldown","Lat pulldown",sets,8,false,false,group,fpPair):row(sets,group);
  const split=(sets,target,group)=>low?body("fp-supported","Supported split squat",sets,target,true,group,fpPair):weighted("fp-split","Dumbbell split squat",sets,target,true,true,group,fpPair);
  const hinge=(sets,target,group)=>low?body("fp-bridge","Single-leg glute bridge",sets,target,true,group,fpPair):novice?weighted("fp-kickstand","Dumbbell kickstand Romanian deadlift",sets,target,true,true,group,fpPair):weighted("fp-slrdl","Single-leg dumbbell Romanian deadlift",sets,target,true,false,group,fpPair);
  const press=(sets,target,group)=>low?body("fp-incline","Incline push-up",sets,target,false,group,fpPair):weighted("fp-dbbench","Dumbbell bench press",sets,target,false,true,group,fpPair);
@@ -440,7 +440,7 @@ function fpSession(anchor,ctx,band){
   add(low?body("fp-supported","Supported split squat",n,8,true,"B",fpPair):weighted("fp-lateral","Dumbbell lateral lunge",n,8,true,false,"B",fpPair),"accessory");
   add(ham(n,"B"),"accessory");add(core("B"),"accessory");
  }
- if(!low) add(lift("fp-carry","Suitcase carry",n,30,"ft/side","Walk tall without leaning. Use one dumbbell; log distance per side. Rest 60 sec.",true,cap),"finisher");
+ if(!low) add(lift("fp-carry","Suitcase carry",n,30,"ft","Walk tall without leaning. Use one dumbbell; log distance per side. Rest 60 sec.",true,cap),"finisher");
  return result;
 }
 function athHighSession(a,c){return fpSession(a,c,"high")}
@@ -469,33 +469,33 @@ function athTreadmillSession(band,onMachine){
 
 function athBikeSession(band) {
   if (band === "high") return [
-    item("ath-cond-bike-sprints", "Alactic bike sprints", 1, 10, "min",
+    item("fp-cond-bike-sprints", "Alactic bike sprints", 1, 10, "min",
       "Warm up inside the first minutes, then 6 × 15 seconds hard in a big gear with 85 seconds easy spinning between — the bike's version of the treadmill's 12–15% grade. Start each effort from a near-stop, stay seated, and spin the gear down instead of braking hard. Crisp and powerful, never all-out. Log total minutes."),
-    item("ath-cond-bike", "Steady bike", 1, 15, "min",
+    item("fp-cond-bike", "Steady bike", 1, 15, "min",
       "A steady gear at a conversational pace throughout — you should be able to speak in full sentences.")
   ];
   if (band === "mid") return [
-    item("ath-cond-bike", "Steady bike", 1, 28, "min",
+    item("fp-cond-bike", "Steady bike", 1, 28, "min",
       "A steady gear at a conversational pace throughout — you should be able to speak in full sentences.")
   ];
   return [
-    item("ath-cond-bike", "Easy spin", 1, 20, "min",
+    item("fp-cond-bike", "Easy spin", 1, 20, "min",
       "The lightest gear, no pressure — just turn the pedals over. Today is about blood flow, not work.")
   ];
 }
 function athRowerSession(band) {
   if (band === "high") return [
-    item("ath-cond-row-sprints", "Alactic rowing sprints", 1, 10, "min",
+    item("fp-cond-row-sprints", "Alactic rowing sprints", 1, 10, "min",
       "Warm up inside the first minutes, then 6 × 15 seconds of hard strokes with 85 seconds easy rowing between — the rower's version of the treadmill's 12–15% grade. Start each effort from a dead stop, drive with the legs, and let the recovery stay slow. Crisp and powerful, never all-out. Log total minutes."),
-    item("ath-cond-row", "Steady row", 1, 15, "min",
+    item("fp-cond-row", "Steady row", 1, 15, "min",
       "Smooth strokes at a conversational pace throughout — you should be able to speak in full sentences.")
   ];
   if (band === "mid") return [
-    item("ath-cond-row", "Steady row", 1, 28, "min",
+    item("fp-cond-row", "Steady row", 1, 28, "min",
       "Smooth strokes at a conversational pace throughout — you should be able to speak in full sentences.")
   ];
   return [
-    item("ath-cond-row", "Easy row", 1, 20, "min",
+    item("fp-cond-row", "Easy row", 1, 20, "min",
       "Gentle strokes, fully conversational. Today is about blood flow, not work.")
   ];
 }

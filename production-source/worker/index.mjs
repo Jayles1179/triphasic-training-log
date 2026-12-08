@@ -1424,6 +1424,11 @@ footer p{margin:0}
 <div><dt>Extras</dt><dd>Optional extra work day</dd></div>
 </dl>
 </div>
+<div class="card">
+<h3><span>07</span>Functional Performance</h3>
+<p>Eight weeks of single-leg strength, movement quality, athletic power and trunk stability, with effort scaled to your readiness. Three full-body sessions and optional conditioning each week.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
+</div>
 <section>
 <h2>Already a member?</h2>
 <p class="member-note">Your PIN is your key. It opens your own program and your own training journal — and nothing else.</p>

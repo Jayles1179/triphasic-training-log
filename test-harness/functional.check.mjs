@@ -13,7 +13,7 @@ for(let w=0;w<8;w++)for(const anchor of ["squat","hinge","press"])for(const band
  assert.equal(new Set(s.exercises.map(e=>e.id)).size,s.exercises.length);
  assert.ok(s.exercises.every(e=>Number.isInteger(e.sets)&&e.sets>0));
  assert.ok(s.exercises.filter(e=>e.weighted).every(e=>e.cap<=({high:8,mid:7,low:6}[band]-(w%4===3?1:0))));
- if(band==="low")assert.ok(s.exercises.every(e=>!e.plyo));
+ if(band==="low")assert.ok(s.exercises.every(e=>!e.plyo&&!e.weighted));
  if(w%4===3)assert.ok(s.exercises.every(e=>e.sets<=2));
 }
 assert.ok(run('getSession(0,0,{anchor:"squat",band:"high"}).exercises.some(e=>e.id==="fp-split")'));
