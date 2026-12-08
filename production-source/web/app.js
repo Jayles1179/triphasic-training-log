@@ -44,7 +44,8 @@ const conjugateProgram = typeof programMeta !== "undefined" && programMeta.progr
 // the module's sessions never restructure by band), with its own
 // setup section, ME panel and A/B accessory pairing below, every piece
 // gated on conjugateProgram so the other programs render untouched.
-const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram;
+const functionalProgram = typeof programMeta !== "undefined" && programMeta.program === "functional";
+const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram;
 // Control-room preview shells (journal.js sets previewMode there): the
 // app renders the real template, but nothing leaves the page — no survey
 // send, no Apple Health hand-off, and the journal layer stays in memory.
@@ -93,6 +94,7 @@ const infoTips = {
 // program module; they join the shared map only when that module is
 // the loaded one, so the other programs' tip map is exactly as before.
 if (typeof conjInfoTips !== "undefined") Object.assign(infoTips, conjInfoTips);
+if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
   return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;

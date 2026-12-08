@@ -77,6 +77,10 @@ function choicesFor(dateKey,week,entries) {
       ["Light treadmill walk",20,2,"Flat to 3% grade, fully conversational. Low-readiness days still move."]
     ],reason:templateName + " — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady incline walk when middling, an easy walk when running low. No treadmill? Take the same tiers outdoors."};
   }
+  if (typeof programMeta !== "undefined" && programMeta.program === "functional") {
+    const settings=rpeSettings();
+    return {plans:["high","mid","low"].map((band,i)=>[["Brisk intervals + recovery","Steady aerobic work","Easy recovery"][i],[30,28,20][i],[7,4,2][i],athConditioningSession(week%4===3&&band==="high"?"mid":band,settings).map(ex=>ex.detail).join(" ")]),reason:"Functional Performance — match conditioning to readiness; weeks 4 and 8 reduce intensity. Skip if pain is present."};
+  }
   const {plans,reason} = recommendedConditioning(week);
   // Deload week: the engine already answers with the recovery plans.
   if (week===unloadWeek) return {plans,reason};
@@ -114,7 +118,7 @@ function renderConditioning() {
   // list is exactly what it has always been.
   const types = typeof programMeta !== "undefined" && programMeta.program === "megan"
     ? ["Run","Run–walk","Walk","Bike","Other"]
-    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace"].includes(programMeta.program)
+    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "functional"].includes(programMeta.program)
     ? ["Run","Run–walk","Walk","Treadmill","Bike","Rowing","Other"]
     : ["Run","Run–walk","Walk","Treadmill","Other"];
   const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
