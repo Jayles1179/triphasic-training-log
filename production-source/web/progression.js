@@ -54,7 +54,7 @@ function recommendLift(sessions, week, day, exercise) {
   // The readiness templates (RPE, Athlete and Conjugate) run their own
   // percentage-table progression (defined in their program modules);
   // every other program takes the stock path below.
-  if (typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "conjugate"].includes(programMeta.program) &&
+  if (typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "conjugate", "functional"].includes(programMeta.program) &&
       typeof rpeRecommendLift === "function") return rpeRecommendLift(sessions, week, day, exercise);
   if (!exercise.weighted || !progressiveLifts.has(exercise.id)) return null;
   const last = previousLiftRecord(sessions,week,day,exercise);
@@ -149,7 +149,7 @@ function nextSetSuggestion(exercise, set) {
   // The readiness templates (RPE, Athlete and Conjugate) run their own
   // percentage-table suggestion (defined in their program modules);
   // every other program takes the stock path below.
-  if (typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "conjugate"].includes(programMeta.program) &&
+  if (typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "conjugate", "functional"].includes(programMeta.program) &&
       typeof rpeNextSetSuggestion === "function") return rpeNextSetSuggestion(exercise, set);
   if (!exercise?.weighted || !progressiveLifts.has(exercise.id)) return null;
   if (!validNumber(set?.load) || !validNumber(set?.reps) || !validNumber(set?.rpe)) return null;
