@@ -31,6 +31,20 @@ for(let w=0;w<17;w++) for(let d=0;d<4;d++){
     const slot=active.find(e=>e.id===id);
     check(slot.name===expected,"prescribed variation");
     if(w>=2){
+      const original=session.exercises.find(e=>e.id===id);
+      const variants=[original,...swapChoices(original)];
+      check(variants.length===4,"four legitimate variations");
+      for(const selected of variants){
+        const options=displayedSwapChoices(original,selected,"power");
+        const keys=options.map(exerciseLogKey);
+        check(keys.length===3 && new Set(keys).size===3,"three unique alternatives");
+        check(!keys.includes(exerciseLogKey(selected)),"current movement is excluded");
+        check(variants.every(e=>exerciseLogKey(e)===exerciseLogKey(selected)||keys.includes(exerciseLogKey(e))),"every other movement available");
+        for(const option of options){
+          check(option.sets===original.sets && option.target===original.target && option.cap===original.cap && option.unit===original.unit,"alternative retains prescription");
+          check(exerciseLogKey(substitutedExercise(original,exerciseLogKey(option)))===exerciseLogKey(option),"alternative resolves to its own journal key");
+        }
+      }
       const saved={sets:{},volumeVersion:3};
       stampPlannedExerciseDefaults(session,saved);
       check(saved.swaps[id]===slot.logKey,"default persisted");

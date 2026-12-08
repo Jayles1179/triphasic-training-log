@@ -1140,6 +1140,16 @@ function swapOptionVisible(option, activeKey) {
     return typeof rpeSettings === "function" && !!rpeSettings()?.gear?.[option.needs];
   } catch { return false; }
 }
+// A rotated slot has four legitimate movements. Show the other three,
+// including the original when it is not active. This is display-only:
+// the catalog, log keys, and manual swap resolution remain unchanged.
+function displayedSwapChoices(original,active,style) {
+  const activeKey = exerciseLogKey(active);
+  const choices = swapChoices(original,style).filter(option=>swapOptionVisible(option,activeKey));
+  if (original.plannedSwap) return [original,...choices]
+    .filter(option=>exerciseLogKey(option)!==activeKey).slice(0,3);
+  return choices.filter((option,index)=>index<3 || option.logKey===active.logKey);
+}
 const substitutedExercise = (exercise,key) => swapChoices(exercise).find(option => option.logKey===key) ?? exercise;
 // Preserve the exact prescription of any workout already underway at
 // release. New sessions stamp their planned defaults before the first
@@ -1187,7 +1197,7 @@ function renderSwaps() {
       <label class="field">Workout day<select id="swap-day">${days.map((day,index) =>
         `<option value="${index}" ${index===state.day ? "selected" : ""}>${"Day "+(index+1)} · ${day.name}</option>`).join("")}</select></label>
       <label class="field">Exercise<select id="swap-exercise">${session.exercises.map(exercise =>
-        `<option value="${exercise.id}" ${exercise.id===original.id ? "selected" : ""}>${exercise.name}</option>`).join("")}</select></label>
+        `<option value="${exercise.id}" ${exercise.id===original.id ? "selected" : ""}>${(exercise.plannedSwap ? substitutedExercise(exercise,plannedExerciseKey(exercise,record)) : exercise).name}</option>`).join("")}</select></label>
     </div>
     <div class="notice"><strong>In this workout · ${active.name}</strong>
     <div>${targetText(active)} · ${active.detail}${active.cap ? ` Effort cap RPE ${active.cap}.` : ""}</div>
@@ -1195,12 +1205,12 @@ function renderSwaps() {
       "A swap changes the movement for the rest of this circuit. The circuit's dose — reps, metres or seconds — carries to the substitute." :
       "A swap fills the remaining sets for this exercise. Each variation keeps its own load history."}</div>${activeHow ? `
     ${activeHow}` : ""}</div>
-    <div class="swap-options">${swapChoices(original,sessionStyle()).filter(option => swapOptionVisible(option,activeKey)).filter((option,index) => index<3 || option.logKey===activeKey).map(option => { const how = howFor(option); return `<article class="set-card swap-option">
+    <div class="swap-options">${displayedSwapChoices(original,active,sessionStyle()).map(option => { const how = howFor(option); return `<article class="set-card swap-option">
       <div><h3>${option.name}</h3><p>${targetText(option)} · ${option.detail}${option.cap ? ` Effort cap RPE ${option.cap}.` : ""}</p>${how ? `
       ${how}` : ""}</div>
-      <button class="button ${activeKey===option.logKey ? "" : "primary"}" type="button" data-use-swap="${option.logKey}"
+      <button class="button ${activeKey===option.logKey ? "" : "primary"}" type="button" data-use-swap="${exerciseLogKey(option)}"
         aria-label="${activeKey===option.logKey ? "Selected" : "Swap to"} ${option.name}" ${activeKey===option.logKey ? "disabled" : ""}>${activeKey===option.logKey ? "Selected" : "Swap in"}</button>
     </article>`; }).join("")}</div>
-    ${activeKey ? `<div class="actions"><button class="button" type="button" data-use-swap="">Restore ${original.name}</button></div>` : ""}
+    ${activeKey && !original.plannedSwap ? `<div class="actions"><button class="button" type="button" data-use-swap="">Restore ${original.name}</button></div>` : ""}
     </section></div>`;
 }
