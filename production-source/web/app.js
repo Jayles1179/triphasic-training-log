@@ -424,6 +424,13 @@ function rpeChallengeChoices(id,index) {
 }
 function rpeChallengeSelected(exercise,index) {
   if (!rpeProgram) return exercise;
+  const record = currentRecord();
+  // Resolve an already-started challenge draft even after reload. Do not
+  // discard its entered weight/reps/RPE or let a normal swap overwrite it.
+  const draft = swapChoices(exercise).find(option => option.challengeOnly &&
+    Object.values(record.sets?.[option.logKey]?.[index] ?? {}).some(value =>
+      value !== "" && value != null && value !== false));
+  if (draft) return draft;
   const key = rpeChallengeSelection.get(rpeChallengeKey(exercise.id,index));
   if (!key) return exercise;
   return rpeChallengeChoices(exercise.id,index).find(option => option.logKey === key) ?? exercise;
@@ -478,7 +485,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
       (rpeProgram && exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
-    <div class="log-row ${exercise.weighted ? "" : "loadless"}">
+    <div class="log-row ${exercise.weighted || (rpeProgram && exercise.challengeOnly) ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
     ${logField(exercise,index,"value",valueLabel[exercise.unit],displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
