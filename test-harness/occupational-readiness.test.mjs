@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {scoreReadiness,baselineFor} from '../production-source/readiness/scoring.mjs';
+import {prescribe} from '../production-source/readiness/prescription.mjs';
+import {validateExerciseLibrary} from '../production-source/readiness/library.mjs';
+const fixtures=[
+  {
+    "jobTier": 1,
+    "shift": "normal",
+    "stress": 1,
+    "soreness": 5,
+    "acutePain": true,
+    "painAreas": [
+      "knee"
+    ],
+    "feelingSick": false,
+    "sleepHours": 8,
+    "biometric": {
+      "source": "apple",
+      "hrvType": "SDNN",
+      "hrv": 50,
+      "rhr": 55,
+      "sleepHours": 8
+    },
+    "baseline": {
+      "source": "apple",
+      "hrvType": "SDNN",
+      "nights": 30,
+      "hrvMean": 50,
+      "hrvSD": 10,
+      "rhrMean": 55
+    }
+  },
+  {
+    "jobTier": 3,
+    "shift": "normal",
+    "stress": 2,
+    "soreness": 2,
+    "acutePain": false,
+    "painAreas": [],
+    "feelingSick": false,
+    "sleepHours": 8,
+    "biometric": {
+      "source": "apple",
+      "hrvType": "SDNN",
+      "hrv": 50,
+      "rhr": 55,
+      "sleepHours": 6.8
+    },
+    "baseline": {
+      "source": "apple",
+      "hrvType": "SDNN",
+      "nights": 30,
+      "hrvMean": 50,
+      "hrvSD": 10,
+      "rhrMean": 55
+    }
+  },
+  {
+    "jobTier": 2,
+    "shift": "brutal",
+    "stress": 3,
+    "soreness": 3,
+    "acutePain": false,
+    "painAreas": [],
+    "feelingSick": false,
+    "sleepHours": 8,
+    "biometric": {
+      "source": "apple",
+      "hrvType": "SDNN",
+      "hrv": 50,
+      "rhr": 55,
+      "sleepHours": 8
+    },
+    "baseline": {
+      "source": "apple",
+      "hrvType": "SDNN",
+      "nights": 30,
+      "hrvMean": 50,
+      "hrvSD": 10,
+      "rhrMean": 55
+    }
+  },
+  {
+    "jobTier": 1,
+    "shift": "normal",
+    "stress": 4,
+    "soreness": 2,
+    "acutePain": false,
+    "painAreas": [],
+    "feelingSick": false,
+    "sleepHours": 6,
+    "biometric": null,
+    "baseline": null
+  }
+];
+for(const [index,total,tier] of [[0,88,3],[1,74,2],[2,65,3],[3,64,2]])test('fixture '+['A','B','C (written conflict rule)','D'][index],()=>{const r=scoreReadiness(fixtures[index]);assert.equal(r.total,total);assert.equal(r.tier,tier);});
+test('fixture C requested Tier 2 contradicts hard override 4', {todo:'Specification expects Tier 2; 50 percentage point conflict requires Tier 3'},()=>assert.equal(scoreReadiness(fixtures[2]).tier,2));
+test('missing autonomic is not zero',()=>assert.equal(scoreReadiness(fixtures[3]).pillars.autonomic,null));
+test('source and HRV metric isolation',()=>{const x=structuredClone(fixtures[0]);x.baseline.hrvType='RMSSD';assert.equal(scoreReadiness(x).pillars.autonomic,null);});
+test('sick cannot be upgraded by conflict',()=>assert.equal(scoreReadiness({...fixtures[0],feelingSick:true}).tier,4));
+test('early users use 75-point denominator',()=>assert.equal(scoreReadiness({...fixtures[0],daysSinceStart:14}).availableMax,75));
+test('step threshold drops one shift row',()=>assert.equal(scoreReadiness({...fixtures[1],nonGymSteps:1500,workdayAverageSteps:1000}).effectiveShift,'hard'));
+test('baseline rejects mixed sources, future dates and duplicates',()=>{const cur={date:'2026-12-09',source:'apple',hrvType:'SDNN'};const h=Array.from({length:14},(_,i)=>({date:new Date(Date.UTC(2026,11,8-i)).toISOString().slice(0,10),source:'apple',hrvType:'SDNN',hrv:50,rhr:55}));assert.equal(baselineFor([...h,h[0],{...h[0],source:'other',hrv:500}],cur).nights,14);assert.equal(baselineFor(h.slice(1),cur),null);});
+const meta=(pattern,areas,swap=null)=>({movement_pattern:pattern,cns_demand:1,axial_load:1,equipment_tier:'bodyweight',swap_tier3_id:swap,swap_tier4_id:swap,body_area_loaded:areas,laterality:'bilateral',skill_level:'beginner',default_rpe_range:[5,8],est_set_time_sec:120,video_url:null,cue_setup:'Stand tall with feet comfortably apart',cue_execution:'Move smoothly through a comfortable range',cue_tempo:'Keep each repetition slow and controlled'});
+test('pain loaded exercise cannot survive without a safe swap',()=>{const lib={squat:meta('squat',['knee'],'box'),box:meta('squat',['knee'])};assert.deepEqual(validateExerciseLibrary(lib),[]);const p=prescribe({exercises:[{id:'squat',sets:4}]},scoreReadiness(fixtures[0]),lib,{resolveSwap:()=>({id:'box'})});assert.equal(p.session.exercises.length,0);});
+test('screening cap preserved, planned sets only',()=>{const lib={row:meta('pull_h',[])};const session={exercises:[{id:'row',sets:4,cap:8}]};const p=prescribe(session,{tier:2},lib,{screeningCap:5});assert.equal(p.session.exercises[0].cap,5);assert.equal(p.session.exercises[0].sets,4);assert.equal(session.exercises[0].cap,8);assert.equal(prescribe(session,{tier:2},lib,{started:true}).session,session);});
+test('time overflow blocked pending specified trimming order',()=>{const lib={row:meta('pull_h',[])};const p=prescribe({exercises:[{id:'row',sets:4}]},{tier:1},lib,{minutes:6});assert.equal(p.ready,false);assert.equal(p.requiresTimeTrim,true);});

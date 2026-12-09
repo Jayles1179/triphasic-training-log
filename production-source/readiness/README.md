@@ -1,0 +1,9 @@
+# Occupational readiness foundation (disabled)
+This additive branch does not change the active templates, journal, screening or deployment. Modules are ES modules outside the currently bundled web directory; wire them into the build only once acceptance is resolved.
+- Migration uses separate account-scoped tables, not program-scoped journal IDs. Do not run the migration until the authenticated route, schema integration and tests are ready.
+- Scoring separates source and HRV metric. Missing autonomic is excluded from the denominator, and the conflict rule is skipped without autonomic. Inputs use fractions for efficiency, numeric hours, and explicit pain/sickness answers.
+- Pre-shift: conservatively use worse of yesterday and scheduled shift until clarified. RHR fractional changes between +2 and +3 use middle band. Zero-SD lower HRV is treated as below baseline.
+- Fixture C conflicts with hard rule 4; actual Tier 3. Requested Tier 2 assertion remains a TODO, not a passing acceptance.
+- Prescription never mutates input, does not elevate existing template or screening caps, omits an unsafe or unknown exercise rather than inventing a replacement, and refuses to mark over-time workouts ready. Tier 3 provisional RPE ceiling 7; tier 4 30-minute ceiling. Volume rounded across working sets. The time trimming order is absent from the submitted prompt; do not activate until specified.
+- Exercise metadata validator supplied; full curated mapping to existing IDs and swap log keys not yet supplied. Existing RPE catalog and swapChoices are authoritative for log identity. In-session and completed workouts must remain untouched. Timed circuits require separate adapter, not fake sets.
+- Apple Health export remains untouched; no biometric import, user interface, authenticated endpoints, migration execution, or live enablement included in this foundation. No raw health data is included.
