@@ -1116,8 +1116,30 @@ function sessionStyle() {
   return phase?.style ?? "strength";
 }
 
+
+ // RPE adaptive challenges are resolvable for history, but never offered by the
+ // ordinary swap picker or fatigue substitutions. They are one-set choices.
+const rpeChallengeSwaps = {
+  "rpe-push-up":[
+    alternative("Tempo push-up","Lower for three seconds; stop before form or effort exceeds the day's cap.",{weighted:false,target:8,challengeOnly:true}),
+    alternative("Step-back push-up burpee","Step back to plank, perform a controlled push-up, step forward and stand. No jump; stop at the day's effort cap.",{weighted:false,target:6,challengeOnly:true,experiencedOnly:true})],
+  "rpe-incline-push-up":[alternative("Tempo incline push-up","Use a stable surface; lower for three seconds and keep two or more reps in reserve.",{weighted:false,target:8,challengeOnly:true})],
+  "rpe-band-push-up":[alternative("Tempo band-resisted push-up","Use the same light band; lower for three seconds.",{weighted:false,target:6,challengeOnly:true,needs:"bands"})],
+  "rpe-bw-box-squat":[alternative("Paused bodyweight squat","Pause for two seconds at a comfortable depth; stand smoothly.",{weighted:false,target:8,challengeOnly:true})],
+  "rpe-db-box-squat":[alternative("Paused dumbbell box squat","Use a lighter load if needed; pause briefly above the box without rocking.",{weighted:true,target:6,challengeOnly:true})],
+  "rpe-glute-bridge":[alternative("Paused glute bridge","Hold the top position for three seconds, pelvis level.",{weighted:false,target:8,challengeOnly:true})],
+  "rpe-inverted-row":[alternative("Tempo inverted row","Keep your body straight and lower for three seconds.",{weighted:false,target:6,challengeOnly:true})],
+  "rpe-dead-bug":[alternative("Paused dead bug","Hold each extension for two seconds; keep the low back still.",{weighted:false,perSide:true,target:6,challengeOnly:true})],
+  "rpe-db-row":[alternative("Tempo dumbbell row","Use a manageable weight and lower for three seconds.",{weighted:true,target:6,challengeOnly:true})],
+  "rpe-cs-row":[alternative("Paused chest-supported row","Pause at the top for two seconds; keep the chest supported.",{weighted:true,target:6,challengeOnly:true})],
+  "rpe-db-rdl":[alternative("Tempo dumbbell RDL","Lower for three seconds with a light load and neutral spine.",{weighted:true,target:6,challengeOnly:true})],
+  "rpe-split-squat":[alternative("Paused split squat","Use a lighter load if needed; pause for two seconds at comfortable depth.",{weighted:true,perSide:true,target:6,challengeOnly:true})],
+  "rpe-goblet-squat":[alternative("Paused goblet squat","Use a light load and pause for two seconds at comfortable depth.",{weighted:true,target:6,challengeOnly:true})],
+  "rpe-db-press":[alternative("Paused dumbbell overhead press","Pause briefly at shoulder height without arching; use a lighter load.",{weighted:true,perHand:true,target:6,challengeOnly:true})]
+};
+
 function swapChoices(exercise, style) {
-  const choices = (swaps[exercise.id] ?? []).map(option => {
+  const choices = [...(swaps[exercise.id] ?? []), ...(rpeChallengeSwaps[exercise.id] ?? [])].map(option => {
     const logKey = exercise.id + ":" + option.name.toLowerCase().replace(/[^a-z0-9]+/g,"-");
     const rest = exercise.detail.match(/Rest [^.]+\./)?.[0];
     const keepDetails = ["squat","squat-primer","bench","deadlift"].includes(exercise.id);
@@ -1163,6 +1185,7 @@ const exerciseLogKey = exercise => exercise.logKey ?? exercise.id;
 // still resolves after it is unticked. The active swap is never hidden.
 // No Jason/Megan option carries a need, so their lists are untouched.
 function swapOptionVisible(option, activeKey) {
+  if (option.challengeOnly) return false;
   if (!option.needs || option.logKey === activeKey) return true;
   try {
     return typeof rpeSettings === "function" && !!rpeSettings()?.gear?.[option.needs];
