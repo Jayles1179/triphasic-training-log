@@ -328,8 +328,13 @@ const deployCheckin = doc => {
     // in the section body, not the head) — switch to it for the proof.
     doc.querySelector("[data-day='1']").click();
     const rotatedShown = await until(() => doc.body.textContent.includes("Side plank with rotation"));
-    check("(d) an unmapped row renders with no toggle",
-      rotatedShown && !doc.querySelector("[data-howto='Side plank with rotation']"));
+    check("(d) formerly unmapped row has a local movement guide",
+      rotatedShown && !!doc.querySelector("[data-howto='Side plank with rotation']"));
+    doc.querySelector("[data-howto='Side plank with rotation']")?.click();
+    check("(d) the movement guide opens with actual local SVG images and cues",
+      await until(() => !!doc.querySelector(".howto-diagrams img")) &&
+      [...doc.querySelectorAll(".howto-diagrams img")].every(img => img.src.startsWith("data:image/svg+xml")) &&
+      doc.querySelectorAll(".howto-panel .howto-steps li").length >= 2);
     doc.querySelector("[data-day='0']").click();
     await until(() => findSection("Back squat"));
     // Alternatives fold on the squat row: mapped + unmapped options.
@@ -342,9 +347,8 @@ const deployCheckin = doc => {
       .find(b => b.textContent.includes("Safety squat bar squat"));
     check("(d) a mapped Alternatives option carries the compact toggle in its cell",
       foldReady && !!frontSquatBtn?.closest(".swap-option-cell")?.querySelector("[data-howto='Barbell front squat']"));
-    check("(d) an unmapped Alternatives option stays unwrapped, with no toggle",
-      !!safetyBtn && !safetyBtn.closest(".swap-option-cell") &&
-      !section.querySelector("[data-howto='Safety squat bar squat']"));
+    check("(d) previously unmapped Alternatives option now carries its own movement guide",
+      !!safetyBtn?.closest(".swap-option-cell")?.querySelector("[data-howto='Safety squat bar squat']"));
     check("(d) the folded survey is still on Jason's page", !!doc.querySelector("#survey-fold"));
     dom.window.close();
 
