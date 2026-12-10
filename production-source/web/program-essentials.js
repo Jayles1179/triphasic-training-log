@@ -71,7 +71,7 @@ const phaseGroups = [0, 1].map(block => [
 const unloadWeek = -1;
 const isPowerWeek = () => false;
 const legacyUnload = () => false;
-const progressLifts = [["fp-split", 0], ["fp-slrdl", 1], ["fp-dbbench", 2]];
+const progressLifts = [["fp-split", 0], ["fp-kickstand", 1], ["fp-dbbench", 2]];
 
 const days = [
   { name: "Session 1", when: "Session 1", short: "Day 1", label: "Full-body" },
@@ -80,7 +80,7 @@ const days = [
   { name: "Conditioning", when: "Any day", short: "Day 4", label: "Conditioning" }
 ];
 
-const startingLoads = Object.fromEntries(["fp-split","fp-slrdl","fp-dbbench","fp-step","fp-lateral","fp-row","fp-csrow","fp-reverse","fp-floor","fp-kneelpress","fp-pulldown","fp-carry","fp-kickstand"].map(id=>[id,"Start with a load you can control for the prescribed reps at RPE 5–6."]));
+const startingLoads = Object.fromEntries(["fp-split","fp-slrdl","fp-dbbench","fp-step","fp-lateral","fp-row","fp-csrow","fp-reverse","fp-floor","fp-kneelpress","fp-pulldown","fp-carry","fp-kickstand"].map(id=>[id,"Start with a load you can control for the prescribed reps at RPE 4–5."]));
 
 // ---- Exercise factories (same shape as the other program modules) ---------
 
@@ -120,10 +120,10 @@ function athExposuresBefore(week, day, sessions, exerciseId, exactKey = null) {
   for (const [key, record] of Object.entries(sessions ?? {})) {
     if (!record?.finished || !athSlotBefore(key, week, day)) continue;
     if (exactKey) {
-      if ((record.sets?.[exactKey] ?? []).some(Boolean)) count += 1;
+      if (Object.values(record.sets?.[exactKey] ?? {}).some(row => row?.done)) count += 1;
       continue;
     }
-    if (Object.keys(record.sets ?? {}).some(logKey => logKey === exerciseId || logKey.startsWith(exerciseId + ":"))) count += 1;
+    if (Object.entries(record.sets ?? {}).some(([logKey, rows]) => (logKey === exerciseId || logKey.startsWith(exerciseId + ":")) && Object.values(rows ?? {}).some(row => row?.done))) count += 1;
   }
   return count;
 }
@@ -239,13 +239,13 @@ function athApplySlotAction(exercise, action, isAnchor) {
     if (action?.kind === "pain") {
       return { ...gentlest, detail: `${gentlest.detail} Pain swap — this replaces the ${exercise.name.toLowerCase()} today: stop and reassess, and end the session if the pain persists or sharpens.` };
     }
-    return gentlest;
+    return { ...gentlest, sets: exercise.sets, cap: Number.isFinite(gentlest.cap) ? Math.min(gentlest.cap, exercise.cap) : exercise.cap };
   }
   if (step === 1 || step === 2) {
     let next = exercise;
-    if (Number.isFinite(next.cap) && next.cap > 6) next = { ...next, cap: next.cap - 1 };
+    if (Number.isFinite(next.cap) && next.cap > 4) next = { ...next, cap: next.cap - 1 };
     if (step === 2) {
-      const floor = isAnchor ? 2 : 1;
+      const floor = 1;
       if (next.sets > floor) next = { ...next, sets: next.sets - 1 };
     }
     return next;
@@ -619,8 +619,10 @@ function athLoadFloor(exercise) {
 }
 function athAdjustment(exercise, set) {
   if (!exercise?.weighted || !(Number(set?.load) > 0)) return null;
-  const reps = Number(set?.reps), rpe = Number(set?.rpe);
-  if (!Number.isFinite(reps) || !Number.isFinite(rpe) || !Number.isFinite(exercise.cap)) return null;
+  const rawReps = set?.reps ?? set?.value, rawRpe = set?.rpe;
+  if (rawReps == null || rawReps === "" || rawRpe == null || rawRpe === "") return null;
+  const reps = Number(rawReps), rpe = Number(rawRpe);
+  if (!Number.isFinite(reps) || reps < 0 || !Number.isFinite(rpe) || rpe < 1 || rpe > 10 || !Number.isFinite(exercise.cap)) return null;
   const target = Number(exercise.target) || reps;
   const missed = Math.max(0, target - reps);
   if (missed >= 3 || rpe >= 10) return { pct: -10, reason: missed >= 3 ? `missed ${missed} of ${target} reps` : "RPE 10 — an all-out set" };
@@ -646,7 +648,7 @@ function rpeNextSetSuggestion(exercise, set) {
     return { weight: load, units: " lb", pct: 0, direction: "hold", reason: `${adjustment.reason} — same weight next set` };
   }
   let reason = adjustment.reason;
-  if (adjustment.pct === -10 && exercise.cap <= 6) reason += " — on a LOW day, skip this exercise's last set";
+  if (adjustment.pct === -10) reason += " — rest, and skip remaining sets if form or comfort is compromised";
   return {
     weight: athApplyAdjustment(load, exercise, adjustment.pct), units: " lb",
     pct: adjustment.pct, direction: adjustment.pct > 0 ? "up" : "down", reason
@@ -669,12 +671,11 @@ function athLoggedRows(record, exercise) {
   const rows = [];
   for (const [logKey, sets] of Object.entries(record?.sets ?? {})) {
     if (logKey !== key) continue;
-    (sets ?? []).forEach((set, index) => { if (set) rows.push({ ...set, index }); });
+    Object.entries(sets ?? {}).forEach(([index, set]) => { if (set) rows.push({ ...set, index: Number(index) }); });
   }
   return rows.sort((a, b) => a.index - b.index);
 }
 
-const athAnchorLiftIds = { squat: "fp-split", hinge: "fp-kickstand", press: "fp-dbbench" };
 function rpeRecommendLift(sessions, week, day, exercise) {
   if (!exercise?.weighted) return null;
   const keys = Object.keys(sessions ?? {})
@@ -684,8 +685,6 @@ function rpeRecommendLift(sessions, week, day, exercise) {
       const [bw, bd] = b.split("-").map(Number);
       return bw - aw || bd - ad;
     });
-  const settings = rpeSettings();
-  const window = athCalibrationWindow(settings.experience);
   for (const key of keys) {
     const record = sessions[key];
     if (!record?.finished) continue;
@@ -707,23 +706,8 @@ function rpeRecommendLift(sessions, week, day, exercise) {
     if (!Number.isFinite(deployed.cap)) return null;
     const last = rows[rows.length - 1];
     const lastLoad = Number(last.load);
-    const adjustment = athAdjustment(deployed, last);
+    const adjustment = athAdjustment({ ...deployed, cap: Number.isFinite(exercise.cap) ? Math.min(exercise.cap, deployed.cap) : deployed.cap }, last);
     if (!adjustment) return null;
-    const exposures = athExposuresBefore(week, day, sessions, exercise.id, exercise.logKey ?? null);
-    // HIGH-day step rule: the anchor lift itself (never a swapped
-    // variation of it), every set at the top of the rep range at or
-    // under cap, steps up by the experience step — but only once the
-    // calibration window has closed.
-    const isAnchorLift = !exercise.logKey && athAnchorLiftIds[record.anchor] === exercise.id;
-    const cleanHighDay = false && record.band === "high" && isAnchorLift &&
-      rows.every(row => Number(row.reps) >= deployed.target && Number(row.rpe) <= deployed.cap);
-    if (cleanHighDay && exposures >= window) {
-      const step = exercise.perHand ? 2.5 : (settings.experience === "novice" ? 2.5 : 5);
-      return {
-        weight: lastLoad + step, units: " lb", direction: "up", attempted: lastLoad, week: priorWeek + 1,
-        reason: `clean HIGH day in week ${priorWeek + 1} — every set at the top of the range, at or under the RPE ${deployed.cap} cap`
-      };
-    }
     if (adjustment.pct === 0) {
       return {
         weight: lastLoad, units: " lb", direction: "hold", attempted: lastLoad, week: priorWeek + 1,
