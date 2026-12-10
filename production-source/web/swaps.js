@@ -1143,19 +1143,20 @@ const rpeChallengeSwaps = {
 // preserve side/hand semantics. Only the named slots are eligible.
 const sharedChallengeSources = {
   "triphasic":{"row":"rpe-cs-row","db-rdl":"rpe-db-rdl"},
-  "megan":{"push-up":"rpe-push-up","dead-bug":"rpe-dead-bug","glute-bridge":"rpe-glute-bridge","goblet-squat":"rpe-goblet-squat","db-rdl":"rpe-db-rdl","row":"rpe-cs-row","press":"rpe-db-press","split-squat":"rpe-split-squat"},
-  "functional":{"fp-incline":"rpe-incline-push-up","fp-push":"rpe-push-up","fp-deadbug":"rpe-dead-bug","fp-row":"rpe-db-row","fp-csrow":"rpe-cs-row","fp-split":"rpe-split-squat"},
+  "megan":{"push-up":"rpe-push-up","glute-bridge":"rpe-glute-bridge","db-rdl":"rpe-db-rdl","press":"rpe-db-press"},
+  "functional":{"fp-incline":"rpe-incline-push-up","fp-push":"rpe-push-up","fp-deadbug":"rpe-dead-bug","fp-row":"rpe-db-row","fp-csrow":"rpe-cs-row"},
+  "athlete":{"ath-db-rdl":"rpe-db-rdl","ath-db-row":"rpe-db-row","ath-cs-row":"rpe-cs-row","ath-inverted-row":"rpe-inverted-row","ath-dead-bug":"rpe-dead-bug","ath-glute-bridge":"rpe-glute-bridge","ath-db-press":"rpe-db-press","ath-incline-push-up":"rpe-incline-push-up","ath-push-up":"rpe-push-up"},
   "conjugate":{"conj-db-rdl":"rpe-db-rdl","conj-split-squat":"rpe-split-squat","conj-db-row":"rpe-db-row","conj-cs-row":"rpe-cs-row","conj-db-press":"rpe-db-press","conj-dead-bug":"rpe-dead-bug"}
 };
 function challengeVariantsFor(exercise) {
   if (!exercise) return [];
   const program = typeof programMeta === "undefined" ? "rpe" : programMeta.program;
   if (program === "rpe") return rpeChallengeSwaps[exercise.id] ?? [];
-  const source = program === "athlete" ? exercise.id.replace(/^ath-/, "rpe-") :
-    sharedChallengeSources[program]?.[exercise.id];
+  const source = sharedChallengeSources[program]?.[exercise.id];
   if (!source) return [];
   return (rpeChallengeSwaps[source] ?? []).filter(option =>
-    option.weighted === exercise.weighted).map(option => ({
+    option.weighted === exercise.weighted && !option.experiencedOnly &&
+    !swapChoices(exercise).some(existing=>existing.name===option.name)).map(option => ({
       ...option, perHand: !!exercise.perHand, perSide: !!exercise.perSide,
       target: Math.min(option.target, exercise.target),
       cap: Math.min(6, Number.isFinite(exercise.cap) ? exercise.cap : 6),
@@ -1167,7 +1168,8 @@ function sharedChallengeOptions(record, session, original, index, settings = {},
       session?.rpePicker || session?.rpeDeload || session?.screeningCaps ||
       session?.rpeAnchor === "conditioning" || session?.furnaceCircuit ||
       session?.optional || original.unit?.startsWith("reps") !== true ||
-      original.conjMain || original.conjMe || original.fastWork ||
+      original.conjMain || original.conjMe || original.fastWork || original.tempoGuidance ||
+      /Calibration set:|benchmark|retest|speed work|explosive|ballistic|max intent/i.test(original.detail??"") ||
       original.logKey || original.plannedSwap || record.swaps?.[original.id] ||
       record.adaptations?.length || record.checkin?.fatigue?.length ||
       index < 1 || index >= original.sets ||
