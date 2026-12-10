@@ -402,13 +402,66 @@ function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
   // who forgets what RPE means is looking at exactly this label.
   const labelHTML = key === "rpe" ? `<span class="field-label">${label} ${infoButtonHTML("rpe")}</span>` : label;
   const hintHTML = key === "rpe" ? rpeStripHTML(value) : "";
-  return `<label>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
+  return `<label>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && rpeBodyweightChallengeSource(exercise) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
 const valueLabel = {reps:"Reps", ft:"Feet", in:"Inches", sec:"Seconds", min:"Minutes"};
 // Store broad jumps in inches so old journals and synced entries share one format.
 const jumpInchesToFeet = inches => Number((Number(inches) / 12).toFixed(2));
 const displayResult = (exercise,value) => exerciseLogKey(exercise)==="broad-jump" && validNumber(value) ?
   jumpInchesToFeet(value) : value;
+
+ // Adaptive Challenge selections are temporary until the chosen set is
+ // logged under its own existing swap key. Completed and draft rows are
+ // resolved through performedExercise; abandoning a selection changes no data.
+const rpeChallengeSelection = new Map();
+// Optional self-reported effort on ordinary bodyweight sets; never prefill this effort.
+function rpeBodyweightChallengeSource(exercise) {
+  return rpeProgram && !exercise.weighted && !exercise.logKey && !!rpeChallengeSwaps[exercise.id]?.length;
+}
+function rpeChallengeKey(id,index) { return keyFor(state.week,state.day) + ":" + id + ":" + index; }
+function rpeChallengeChoices(id,index) {
+  if (!rpeProgram || typeof rpeChallengeOptions !== "function") return [];
+  const record = currentRecord();
+  const session = getSession(state.week,state.day,record);
+  const original = session.exercises.find(item => item.id === id);
+  return rpeChallengeOptions(record,session,original,index);
+}
+function rpeChallengeSelected(exercise,index) {
+  if (!rpeProgram) return exercise;
+  const record = currentRecord();
+  // Resolve an already-started challenge draft even after reload. Do not
+  // discard its entered weight/reps/RPE or let a normal swap overwrite it.
+  const draft = performedSwapChoices(exercise).find(option => option.challengeOnly &&
+    Object.values(record.sets?.[option.logKey]?.[index] ?? {}).some(value =>
+      value !== "" && value != null && value !== false));
+  if (draft) return draft;
+  const key = rpeChallengeSelection.get(rpeChallengeKey(exercise.id,index));
+  if (!key) return exercise;
+  return rpeChallengeChoices(exercise.id,index).find(option => option.logKey === key) ?? exercise;
+}
+function rpeChallengePanel(id,index) {
+  const options = rpeChallengeChoices(id,index);
+  if (!options.length) return "";
+  const key = rpeChallengeSelection.get(rpeChallengeKey(id,index));
+  const selected = options.find(option => option.logKey === key);
+  return '<div class="notice"><strong>Adaptive Challenge</strong><p class="muted">' +
+    (selected ? escapeHTML(selected.note) : "Feeling stronger? Only choose a challenge if the previous set felt easy and pain-free. Keep today's effort cap.") +
+    '</p><div class="inline-swap-options">' + options.map(option =>
+    '<button type="button" class="button" data-rpe-challenge="' + escapeHTML(option.logKey) +
+    '" data-challenge-id="' + escapeHTML(id) + '" data-challenge-index="' + index +
+    '" aria-pressed="' + (key === option.logKey) + '"><strong>' + escapeHTML(option.name) +
+    '</strong><small>' + escapeHTML(dose(option)) + ' · RPE ≤ ' + option.cap + '</small></button>').join("") +
+    (selected ? '<button type="button" class="button" data-rpe-challenge="" data-challenge-id="' +
+      escapeHTML(id) + '" data-challenge-index="' + index + '">Restore original set</button>' : "") + '</div></div>';
+}
+function refreshRpeChallenges() {
+  if (!rpeProgram) return;
+  for (const panel of view.querySelectorAll("[data-rpe-challenge-panel]")) {
+    const card = panel.closest(".set-card");
+    if (card) panel.innerHTML = rpeChallengePanel(card.dataset.rowExercise,Number(card.dataset.rowSet));
+  }
+}
+
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
@@ -435,17 +488,18 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
-      "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
-    <div class="log-row ${exercise.weighted ? "" : "loadless"}">
+      (rpeProgram && exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
+    ${alreadyLogged || (rpeProgram && exercise.challengeOnly) ? howToHTML(exercise,true) : ""}
+    <div class="log-row ${exercise.weighted || (rpeProgram && exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise) ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
     ${logField(exercise,index,"value",valueLabel[exercise.unit],displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
-    ${exercise.weighted ? logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1) : ""}
+    ${(exercise.weighted || (rpeProgram && exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise)) ? logField(exercise,index,"rpe",rpeBodyweightChallengeSource(exercise) ? "RPE (optional)" : "RPE",values.rpe,10,0.5,"1–10",1) : ""}
     <button type="button" class="button set-done" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Done with ${exercise.name}, set ${index+1}">Done</button>
     </div><div class="set-footer">
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
       <small class="set-status" aria-live="polite">${confirmed ? "Set logged" : recorded ? "Draft saved" : ""}</small>
-    </div></div>`;
+    </div>${rpeProgram && index>0 ? `<div data-rpe-challenge-panel>${rpeChallengePanel(exercise.id,index)}</div>` : ""}</div>`;
 }
 function adviceHTML(advice) {
   if (!advice) return "";
@@ -456,7 +510,7 @@ function adviceHTML(advice) {
 function performedExercise(active,index,original) {
   const results = currentRecord().sets;
   if (setRecorded(active,results[exerciseLogKey(active)]?.[index])) return active;
-  return [original,...swapChoices(original)].find(option =>
+  return [original,...performedSwapChoices(original)].find(option =>
     setRecorded(option,results[exerciseLogKey(option)]?.[index])) ?? active;
 }
 // Which exercises' Alternatives folds are expanded, keyed by session and
@@ -476,23 +530,25 @@ const openSwapFolds = new Set();
 // the credit line says which.
 const openHowTos = new Set();
 function howToHTML(exercise, compact = false) {
-  const media = typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
+  const photo = typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
+  const drawing = !photo && typeof cgaMovementDiagrams !== "undefined" ? cgaMovementDiagrams.get(exercise.name) : null;
+  const media = photo || drawing;
   if (!media) return "";
   const key = `${keyFor(state.week,state.day)}:${exercise.name}`;
   const open = openHowTos.has(key);
   const steps = media.desc || media.steps;
+  const labels = media.labels || ["Start","Finish"];
   return `<div class="howto${compact ? " compact" : ""}">
     <button type="button" class="howto-toggle" data-howto="${escapeHTML(exercise.name)}" aria-expanded="${open}">
       <span>Show me how</span>
       <span class="swap-fold-chevron" aria-hidden="true">${open ? "▾" : "▸"}</span>
     </button>
     ${open ? `<div class="howto-panel">
-      <div class="howto-photos">
-        <figure><img src="${media.images[0]}" alt="${escapeHTML(exercise.name)} — starting position" loading="lazy"><figcaption>Start</figcaption></figure>
-        <figure><img src="${media.images[1]}" alt="${escapeHTML(exercise.name)} — second position" loading="lazy"><figcaption>Finish</figcaption></figure>
+      <div class="howto-photos${drawing ? " howto-diagrams" : ""}">
+        ${media.images.map((src,i)=>`<figure><img src="${escapeHTML(src)}" alt="${escapeHTML(exercise.name)} — ${escapeHTML(labels[i])}" loading="lazy"><figcaption>${escapeHTML(labels[i])}</figcaption></figure>`).join("")}
       </div>
       <ol class="howto-steps">${steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
-      <p class="howto-credit">${media.desc ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
+      <p class="howto-credit">${drawing ? escapeHTML(drawing.credit) : media.desc ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
     </div>` : ""}
   </div>`;
 }
@@ -540,10 +596,10 @@ function conditioningAlternativesHTML(exercise,original) {
     <span class="muted">Recommended for this week · ${cond.reason}</span>
     <div class="inline-swap-options">${cond.plans.map(plan=>{
       const key = conditioningPlanKey(plan);
-      return `<button type="button" class="button" data-cond-plan="${key}"
+      return `<div class="swap-option-cell"><button type="button" class="button" data-cond-plan="${key}"
         aria-pressed="${exercise.name===plan[0]}">
         <strong>${plan[0]}</strong><small>${plan[1]} min · RPE ${plan[2]}</small>
-      </button>`;
+      </button>${howToHTML({name:plan[0]},true)}</div>`;
     }).join("")}</div>
     </div>`;
 }
@@ -557,8 +613,9 @@ function exerciseHTML(exercise,advice,original) {
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
     ${adviceHTML(advice)}${exercise.conjMe && typeof conjugateMePanelHTML === "function" ? conjugateMePanelHTML(exercise,original) : ""}
     ${Array.from({length:exercise.sets},(_,index)=>{
-      const performed = performedExercise(exercise,index,original);
-      return logRow(performed,index,false,advice,performed!==exercise);
+      const planned = rpeChallengeSelected(exercise,index);
+      const performed = performedExercise(planned,index,original);
+      return logRow(performed,index,false,performed===exercise ? advice : null,performed!==planned || (!!performed.challengeOnly && !!currentRecord().sets?.[exerciseLogKey(performed)]?.[index]?.done));
     }).join("")}</section>`;
 }
 function drillGroup(session,advice,originals) {
@@ -567,6 +624,7 @@ function drillGroup(session,advice,originals) {
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
     <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
     ${session.contrast ? `<h4>${drills[0].name}</h4>${howToHTML(drills[0])}${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
+    ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${escapeHTML(item.name)}</h4>${howToHTML(item,true)}</div>`).join("")}
     ${adviceHTML(advice.squat)}
     ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
       const performed = performedExercise(item,index,originals.get(item.id));
@@ -849,7 +907,7 @@ function rpeBandBannerHTML(session,saved) {
 // owns the logged rows, in the session's exercise order.
 function avgRpeBreakdownLines(week, day, record) {
   return journalExercises(week, day, record).flatMap(original =>
-    [original, ...swapChoices(original)].flatMap(exercise => {
+    [original, ...performedSwapChoices(original)].flatMap(exercise => {
       const values = Object.entries(record.sets?.[exerciseLogKey(exercise)] ?? {})
         .sort(([a], [b]) => Number(a) - Number(b))
         .map(([, row]) => row)
@@ -1135,7 +1193,7 @@ function renderSession() {
     <p class="intro">${session.focus}${(state.week===unloadWeek || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${workoutClockHTML(saved)}
-    <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.</p>
+    <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${rpeProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p>
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
@@ -1169,7 +1227,7 @@ let logDate = "";
 
 function recordedExercises(week,day,record) {
   return journalExercises(week,day,record).flatMap(original =>
-    [original,...swapChoices(original)].flatMap(exercise=>{
+    [original,...performedSwapChoices(original)].flatMap(exercise=>{
       const rows = Object.entries(record.sets[exerciseLogKey(exercise)] ?? {})
         .filter(([,row])=>setRecorded(exercise,row));
       return rows.length ? [{exercise,rows}] : [];
@@ -1496,7 +1554,7 @@ function exportCSV() {
   for (const [key,entry] of completed()) {
     const [week,day] = key.split("-").map(Number);
     let first = true;
-    for (const exercise of journalExercises(week,day,entry).flatMap(item => [item,...swapChoices(item)])) {
+    for (const exercise of journalExercises(week,day,entry).flatMap(item => [item,...performedSwapChoices(item)])) {
       for (const [index,row] of Object.entries(entry.sets[exerciseLogKey(exercise)] ?? {})) {
         if (!setRecorded(exercise,row)) continue;
         rows.push([week+1,days[day].when,exercise.name,Number(index)+1,row.load,displayResult(exercise,row.value),exercise.unit,row.rpe,entry.finished,durationMinutes(entry),first ? entry.note : ""]);
@@ -1592,7 +1650,7 @@ function advanceSet(button) {
   const card = button.closest(".set-card");
   const fields = [...card.querySelectorAll("input")];
   if (currentRecord().finished || !fields.length) return;
-  const missing = fields.find(field=>!field.validity.valid || field.value==="");
+  const missing = fields.find(field=>!field.validity.valid || (field.value==="" && !field.hasAttribute("data-optional-rpe")));
   const status = card.querySelector(".set-status");
   if (missing) {
     status.textContent = missing.validity.valid ? `Enter ${missing.dataset.field==="rpe" ? "your RPE" :
@@ -1615,6 +1673,7 @@ function advanceSet(button) {
   updateNextSet(card);
   if (saved) startSetRest(card);
   if (saved) advanceFlow(card);
+  if (saved && rpeProgram) refreshRpeChallenges();
   // Conjugate: the ME panel — top set so far, the two-miss shutdown
   // line, the Week 8 save-my-best button — is live state, refreshed
   // in place from the record the way the traffic-light flow above
@@ -1671,7 +1730,7 @@ function prefillNextCard(next) {
   const session = getSession(state.week,state.day,currentRecord());
   const original = session.exercises.find(item=>item.id===next.dataset.rowExercise);
   if (!original) return;
-  const exercise = substitutedExercise(original,next.dataset.rowLogKey);
+  const exercise = performedSwapChoices(original).find(option => option.logKey===next.dataset.rowLogKey) ?? original;
   const index = Number(next.dataset.rowSet);
   const prior = loggedSetRow(currentRecord(),exercise,index);
   if (!prior) return;
@@ -1683,7 +1742,7 @@ function prefillNextCard(next) {
     loadInput.value = prior.load;
   }
   const rpeInput = next.querySelector('input[data-field="rpe"]');
-  if (rpeInput && validNumber(prior.rpe) && rpeInput.value==="" &&
+  if (rpeInput && !rpeBodyweightChallengeSource(exercise) && !exercise.challengeOnly && validNumber(prior.rpe) && rpeInput.value==="" &&
       !touchedRpeFields.has(touchKey) && !validNumber(held.rpe)) {
     rpeInput.value = prior.rpe;
     paintRpeHint(rpeInput);
@@ -1701,7 +1760,7 @@ function updateNextSet(card) {
   const session = getSession(state.week,state.day,currentRecord());
   const original = session.exercises.find(item=>item.id===next.dataset.rowExercise);
   if (!original) return;
-  const exercise = substitutedExercise(original,next.dataset.rowLogKey);
+  const exercise = performedSwapChoices(original).find(option => option.logKey===next.dataset.rowLogKey) ?? original;
   const index = Number(next.dataset.rowSet);
   const within = nextSetAdvice(exercise,index);
   const hint = next.querySelector(".load-hint");
@@ -1776,7 +1835,18 @@ view.addEventListener("click",event=>{
     if (openHowTos.has(howKey)) openHowTos.delete(howKey);
     else openHowTos.add(howKey);
     render();
-    view.querySelector(`[data-howto="${button.dataset.howto}"]`)?.focus({preventScroll:true});
+    [...view.querySelectorAll("[data-howto]")].find(el=>el.dataset.howto===button.dataset.howto)?.focus({preventScroll:true});
+  } else if (rpeProgram && button.dataset.rpeChallenge!==undefined) {
+    const {challengeId,challengeIndex,rpeChallenge} = button.dataset;
+    const index = Number(challengeIndex);
+    const choices = rpeChallengeChoices(challengeId,index);
+    if (!choices.length || (rpeChallenge && !choices.some(option=>option.logKey===rpeChallenge))) return;
+    const key = rpeChallengeKey(challengeId,index);
+    if (rpeChallenge) rpeChallengeSelection.set(key,rpeChallenge);
+    else rpeChallengeSelection.delete(key);
+    render();
+    const target = view.querySelector(`[data-row-exercise="${CSS.escape(challengeId)}"][data-row-set="${index}"]`);
+    target?.scrollIntoView({block:"center"});
   } else if (button.dataset.inlineSwap!==undefined) {
     if (currentRecord().finished) return;
     const {lift,inlineSwap} = button.dataset;
