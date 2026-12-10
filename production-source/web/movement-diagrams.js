@@ -110,6 +110,14 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  abduction:[80,44,80,78,60,61,60,78,68,106,65,132,100,61,100,78,116,103,137,124],
  hipExtension:[80,44,80,78,105,57,124,57,82,104,82,132,73,61,73,77,50,98,24,119],
  singleStand:[80,44,80,78,86,61,87,77,82,104,82,132,73,61,73,77,61,95,63,110],
+ bikeA:[90,52,66,78,111,66,130,66,91,94,86,121,103,69,125,69,61,97,55,111],
+ bikeB:[90,52,66,78,111,66,130,66,61,97,55,111,103,69,125,69,91,94,86,121],
+ rowerCatch:[95,60,66,85,111,67,133,71,100,85,120,118,105,71,128,75,94,89,115,118],
+ rowerFinish:[51,51,65,85,28,70,57,70,94,102,120,118,34,74,62,74,89,105,115,118],
+ hipSwitchA:[80,48,80,107,58,74,36,107,110,105,110,132,101,74,124,107,50,105,50,132],
+ hipSwitchB:[80,48,80,107,58,74,36,107,106,129,133,129,101,74,124,107,54,129,27,129],
+ toeStand:[80,44,80,78,86,61,87,77,82,104,82,132,73,61,73,77,74,104,74,132],
+ toeUp:[80,44,80,78,86,61,87,77,82,104,82,132,73,61,73,77,74,104,74,132],
  rollStart:[80,55,80,89,105,73,123,84,82,131,49,132,98,77,116,87,74,131,41,132],
  rollEnd:[111,81,79,95,128,87,145,96,82,131,49,132,121,91,138,99,74,131,41,132]
  };
@@ -201,7 +209,7 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Suitcase carry|Dumbbell suitcase carry|Light suitcase carry|Suitcase hold","stand stand","Weight at one side|Stay upright","Hold one dumbbell at side.|For carries walk with even steps; for hold remain still.|Resist side bending and switch sides.","oneDb");
  add("Suitcase march","marchA marchB","March one knee|Alternate","Hold one weight at side and brace.|Lift alternating knees with slow controlled steps.|Keep pelvis level and switch loaded side.","oneDb");
  add("Bent-knee calf raise|Supported single-leg calf raise","stand calf stand","Heel down|Rise onto toes|Lower","Keep knees softly bent; use support and one leg if prescribed.|Raise heel through comfortable range.|Lower slowly without bouncing.");
- add("Heel walk|Standing toe raise with support","stand stand","Heels grounded|Lift toes","Hold support if prescribed and keep heels grounded.|Lift toes toward shins; for heel walk take short steps on heels.|Lower toes under control.");
+ add("Heel walk|Standing toe raise with support","toeStand toeUp","Heels grounded|Lift toes","Hold support if prescribed and keep heels grounded.|Lift toes toward shins; for heel walk take short steps on heels.|Lower toes under control.");
  add("Seated ankle dorsiflexion|Seated toe raise","seated seated","Heels down|Lift toes","Sit with feet flat.|Keep heels grounded and lift toes toward shins.|Lower slowly.","seat");
  add("Standing ankle rock|Half-kneeling ankle rock","ankleA ankleB ankleA","Heel planted|Knee travels forward|Return","Set split stance or half-kneeling stance as prescribed.|Guide front knee forward over toes without lifting heel.|Return gently.");
  add("Supported single-leg stance","singleStand singleStand","One foot planted|Hold balance","Hold a stable support as needed.|Stand on one leg with soft knee and pelvis level.|Hold without hopping, then switch sides.","support");
@@ -212,11 +220,26 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  catalog["standing fast arm drive"].cues=["Stand in a stable stance with soft knees.","Drive alternating arms forward and back from shoulders with elbows bent.","Keep feet grounded and trunk still."];
  add("Seated march|Seated fast march","seated seatMarch seated","Sit tall|Lift one knee|Lower","Sit on stable chair with feet flat.|Lift alternating knees to a comfortable height at prescribed speed.|Keep trunk tall and feet controlled.","seat");
  add("Stability-ball rollout","rollStart rollEnd rollStart","Kneel at ball|Roll forward|Return","Kneel with forearms on stability ball and brace.|Roll ball forward without sagging through low back.|Draw ball back using trunk control.","rollball");
- add("Mobility flow","seated kneel quadUnder wallLean","Hip switch|Hip-flexor stretch|Upper-back rotation|Wall reach","Use the exact sequence and duration in the workout prescription.|Move gently through hip switches, half-kneeling hip-flexor stretch and upper-back rotation.|Finish with the prescribed wall movement, avoiding forced range.");
+ add("Mobility flow","hipSwitchA kneel quadUnder wallLean","Hip switch|Hip-flexor stretch|Upper-back rotation|Wall reach","Use the exact sequence and duration in the workout prescription.|Move gently through hip switches, half-kneeling hip-flexor stretch and upper-back rotation.|Finish with the prescribed wall movement, avoiding forced range.");
  add("Alactic treadmill sprints","runA runB","Sprint stride|Alternate stride","Warm up and set prescribed grade/speed only if experienced with treadmill sprinting.|Use short controlled sprint intervals; never jump onto a moving belt.|Recover at safe walking speed.","treadmill");
  add("Conversational run|Easy outdoor run–walk","runA runB","Easy running stride|Alternate stride","Start with easy walking or jogging.|Run at conversational effort; alternate walking when prescribed.|Slow to cool down.");
  add("Brisk treadmill walk|Easy incline treadmill walk|Easy treadmill walk|Gentle treadmill walk|Light treadmill walk|Slow treadmill walk|Steady incline walk|Treadmill test · 15 min at 4% incline|Treadmill walk · intervals|Treadmill walk · steady","walkA walkB","Walking stride|Alternate stride","Set treadmill speed and incline to the prescription, starting easy.|Walk with natural arm swing and stable posture.|Slow gradually before stepping off.","treadmill");
  add("Brisk walking intervals|Easy walk|Easy walk outdoors|Recovery walk|Relaxed outdoor walk|Steady brisk walk","walkA walkB","Walking stride|Alternate stride","Start with comfortable steps and relaxed shoulders.|Adjust pace and intervals to the prescription.|Finish at an easy pace.");
+ 
+ add("Alactic bike sprints|Steady bike|Easy spin|Alactic bike sprints + steady ride","bikeA bikeB","Pedal stroke|Alternate","Adjust saddle and resistance before starting.|Pedal smoothly, using the prescribed effort and interval duration.|Slow to an easy cadence before stopping.","bike");
+ add("Alactic rowing sprints|Steady row|Easy row|Alactic rowing sprints + steady row","rowerCatch rowerFinish rowerCatch","Catch|Leg drive then pull|Recovery","Set feet securely and begin at the catch with arms long.|Drive with legs, then open hips slightly and pull handle to lower ribs.|Recover arms, body, then knees; follow prescribed pace.","rower");
+ add("Alactic treadmill sprints + steady walk","runA runB walkA walkB","Sprint stride|Alternate stride|Steady walk|Alternate stride","Warm up before sprinting and choose a safe treadmill speed.|Follow the prescribed sprint and walking intervals; never jump onto a moving belt.|Finish with steady walking.","treadmill");
+ add("Aerobic run–walk|Short run–walk","runA runB walkA walkB","Easy jog|Jog stride|Walk recovery|Walk stride","Alternate easy jogging and walking at the prescribed effort.|Use comfortable strides and relaxed shoulders.|Finish with an easy walk.");
+ add("Easy mobility walk|Flat walk|Brisk intervals + recovery|Easy recovery","walkA walkB","Walking stride|Alternate stride","Start easy and match the written pace and intervals.|Keep a comfortable stride and posture.|For mobility or recovery work follow the rest of the written session.");
+ add("Steady aerobic work","walkA walkB","Example: steady walking|Alternate stride","Use the modality specified in the session plan.|Maintain the prescribed sustainable aerobic effort.|Cool down gradually.");
+ add("Gentle mobility","hipSwitchA hipSwitchB kneel quadUnder","Seated hip switches|Switch sides|Half-kneeling mobility|Upper-back rotation","Use a comfortable range and follow the written sequence.|Move slowly through the prescribed mobility drills.|Avoid forcing positions.");
+ add("Extra Work Day — carries + incline walk","stand walkA walkB","Carry posture|Incline walk|Alternate stride","Use the prescribed carry and walking intervals.|Hold the assigned weight close with upright posture.|Walk at the written incline and pace.","");
+ add("Extra Work Day — incline walk + band work","walkA rowOut rowIn","Incline walk|Example band row: reach|Row to ribs","Follow the exact incline and band movements listed in the session.|Use a secure anchor for band work.|Keep repetitions controlled.");
+ add("Extra Work Day — easy walk + mobility","walkA hipSwitchA kneel quadUnder","Easy walk|Hip mobility|Half-kneeling mobility|Upper-back rotation","Follow the prescribed easy walking and mobility sequence.|Move gently and keep breathing steady.|Use comfortable range rather than forcing a stretch.");
+ // Circuit tiers are session choices, not a single prescribed exercise. The
+ // actual station cards have their own individual illustrations.
+ add("HIGH tier — 20-minute circuit|MID tier — 15-minute circuit|LOW tier — 10-minute circuit","stand squatHands stand","Example station: stand|Squat|Reset","This is a circuit selection, not a specific movement.|Open the assigned station cards for their individual exercise demonstrations.|Follow the prescribed interval and readiness tier.");
+
  // Additional movement labels from related program aliases.
  const h=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function gearFor(name,gear){if(gear)return gear;const n=name.toLowerCase();return n.includes("dumbbell")||n.includes(" db ")?"db":n.includes("goblet")?"goblet":n.includes("kettlebell")?"kb":n.includes("medicine-ball")||n.includes("med-ball")?"medball":n.includes("cable")?"cable":n.includes("supported")?"support":""}
@@ -228,7 +251,10 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  const line=(x1,y1,x2,y2,color,w=2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
  const bell=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-8 0H8" stroke="#f5b55c" stroke-width="3"/><rect x="-10" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/><rect x="5" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/></g>`;
  let equipment="",weights="";
+ if(gear==="bike")equipment='<path d="M30 132H145M53 132L66 82L111 120L84 120L66 82M111 120L130 66M59 80H78M121 66H137" fill="none" stroke="#6c8193" stroke-width="5" stroke-linejoin="round"/><circle cx="111" cy="120" r="12" fill="none" stroke="#6c8193" stroke-width="3"/>';
+ if(gear==="rower")equipment='<path d="M24 120H140M32 120L25 132M132 120L140 132M132 120V72" fill="none" stroke="#6c8193" stroke-width="5"/><circle cx="132" cy="83" r="13" fill="#526879"/>';
  if(gear==="treadmill")equipment='<path d="M22 137H143L150 132H29Z" fill="#6c8193"/><path d="M139 132L145 52H116" fill="none" stroke="#6c8193" stroke-width="4"/>';
+ if(gear==="rower")weights=line(132,72,wx,wy,"#f5b55c",2);
  if(gear==="step")equipment='<rect x="104" y="96" width="43" height="36" rx="3" fill="#526879"/>';
  if(gear==="seat"||gear==="oneDbSeat"||gear==="medballSeat"||gear==="highCable")equipment='<path d="M61 83H104M67 84V132M98 84V132" stroke="#6c8193" stroke-width="5" fill="none"/>';
  if(gear==="benchDb"||gear==="bench"){if(profile.poses[index].startsWith("benchPress"))equipment='<path d="M36 88H110M52 90V132M99 90V132" stroke="#6c8193" stroke-width="7" fill="none"/>';else if(profile.poses[index].startsWith("benchRow"))equipment='<path d="M54 102L112 58M77 87V132" stroke="#6c8193" stroke-width="7" fill="none"/>';else equipment='<path d="M26 106H64M31 106V132M58 106V132" stroke="#6c8193" stroke-width="6" fill="none"/>';}
@@ -238,14 +264,14 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  if(gear==="wall"||gear==="support")equipment='<path d="M137 20V132" stroke="#6c8193" stroke-width="5"/>';
  if(gear==="pullup")equipment='<path d="M18 132V10H142V132" stroke="#6c8193" stroke-width="3" fill="none"/>';
  if(gear==="pins"||gear==="ssb")equipment='<path d="M22 132V22M138 132V22M22 105H47M113 105H138" stroke="#6c8193" stroke-width="4"/>';
- if(/Cable|Band|^cable$|^band$/.test(gear)){const high=gear.startsWith("high"),low=gear.startsWith("low"),a=high?12:low?129:55;equipment+=`<path d="M145 12V132" stroke="#6c8193" stroke-width="3"/><circle cx="145" cy="${a}" r="4" fill="#f5b55c"/>`;weights=line(145,a,gear==="lowCable"?ax2:gear==="lowBand"?ay===132?ax:ax:wx,gear==="lowCable"?ay2:gear==="lowBand"?ay:wy,"#f5b55c",2)}
+ if(/Cable|Band|^cable$|^band$/.test(gear)){const high=gear.startsWith("high"),low=gear.startsWith("low"),a=high?12:low?129:55;equipment+=`<path d="M145 12V132" stroke="#6c8193" stroke-width="3"/><circle cx="145" cy="${a}" r="4" fill="#f5b55c"/>`;weights=line(145,a,gear==="lowCable"?ax2:gear==="lowBand"?ax:wx,gear==="lowCable"?ay2:gear==="lowBand"?ay:wy,"#f5b55c",2)}
  if(["db","benchDb"].includes(gear))weights=bell(wx,wy)+bell(wx2,wy2);
  if(["oneDb","oneDbSeat"].includes(gear))weights=bell(wx,wy);
  if(gear==="kb"||gear==="goblet")weights=`<path d="M${wx-5} ${wy-1}q5 -9 10 0" fill="none" stroke="#f5b55c" stroke-width="3"/><circle cx="${wx}" cy="${wy+7}" r="8" fill="#f5b55c"/>`;
  if(gear.startsWith("medball"))weights=`<circle cx="${wx}" cy="${wy}" r="8" fill="#f5b55c"/>`;
  if(gear==="bag")weights=`<rect x="${sx+5}" y="${sy+2}" width="28" height="29" rx="7" fill="#f5b55c"/>`;
  if(["ssb","pins","bar"].includes(gear)){const y=gear==="bar"?wy:sy;weights=line(sx-29,y,sx+29,y,"#f5b55c",4)+`<rect x="${sx-34}" y="${y-8}" width="7" height="16" rx="2" fill="#f5b55c"/><rect x="${sx+27}" y="${y-8}" width="7" height="16" rx="2" fill="#f5b55c"/>`;if(gear==="ssb")weights+=`<path d="M${sx-12} ${sy}q12 -9 24 0l8 15m-32 -15l-8 15" stroke="#f5b55c" stroke-width="5" fill="none"/>`}
- const body=poly([pt(hx,hy),pt(kx2,ky2),pt(ax2,ay2)],dark)+poly([pt(sx,sy),pt(ex2,ey2),pt(wx2,wy2)],dark)+poly([pt(hx,hy),pt(kx,ky),pt(ax,ay)],light,6)+poly([pt(hx,hy),pt(sx,sy)],light,8)+poly([pt(sx,sy),pt(ex,ey),pt(wx,wy)],accent,5)+line(ax,ay,ax+7,ay,light,4)+line(ax2,ay2,ax2+7,ay2,dark,4)+`<circle cx="${headX}" cy="${headY}" r="9" fill="${light}"/><circle cx="${hx}" cy="${hy}" r="3.5" fill="${accent}"/>`;
+ const body=poly([pt(hx,hy),pt(kx2,ky2),pt(ax2,ay2)],dark)+poly([pt(sx,sy),pt(ex2,ey2),pt(wx2,wy2)],dark)+poly([pt(hx,hy),pt(kx,ky),pt(ax,ay)],light,6)+poly([pt(hx,hy),pt(sx,sy)],light,8)+poly([pt(sx,sy),pt(ex,ey),pt(wx,wy)],accent,5)+line(ax,ay,ax+7,profile.poses[index]==="toeUp"?ay-8:ay,light,4)+line(ax2,ay2,ax2+7,profile.poses[index]==="toeUp"?ay2-8:ay2,dark,4)+`<circle cx="${headX}" cy="${headY}" r="9" fill="${light}"/><circle cx="${hx}" cy="${hy}" r="3.5" fill="${accent}"/>`;
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 160 153"><rect x="0" y="-8" width="160" height="153" rx="8" fill="#15222a"/><path d="M8 133H152" stroke="#526879" stroke-width="2"/>${equipment}${body}${weights}</svg>`;
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
  }
