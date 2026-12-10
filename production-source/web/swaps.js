@@ -1163,7 +1163,7 @@ function challengeVariantsFor(exercise) {
       note: option.note + (exercise.weighted ? " Use no more than the previous set's load." : "")
     }));
 }
-function sharedChallengeOptions(record, session, original, index, settings = {}, week = 0) {
+function sharedChallengeAllowed(record, session, original, index, week = 0) {
   if (!original || !record || record.finished || record.downgrade ||
       session?.rpePicker || session?.rpeDeload || session?.screeningCaps ||
       session?.rpeAnchor === "conditioning" || session?.furnaceCircuit ||
@@ -1175,11 +1175,15 @@ function sharedChallengeOptions(record, session, original, index, settings = {},
       index < 1 || index >= original.sets ||
       (typeof unloadWeek !== "undefined" && week === unloadWeek) ||
       (typeof legacyUnload === "function" && legacyUnload(week,record)) ||
-      (typeof phases !== "undefined" && phases.some(p=>p.style==="unloading" && week>=p.start && week<p.end))) return [];
+      (typeof phases !== "undefined" && phases.some(p=>p.style==="unloading" && week>=p.start && week<p.end))) return false;
   const checkin=record.checkin;
   if (checkin && (Number(checkin.energy)<=2 || Number(checkin.soreness)>=9 ||
-      Number(checkin.workdayRpe)===10 || (checkin.sleepHours!=null && Number(checkin.sleepHours)<5))) return [];
-  if (session?.rpeBand && !["low","mid","high"].includes(record.band)) return [];
+      Number(checkin.workdayRpe)===10 || (checkin.sleepHours!=null && Number(checkin.sleepHours)<5))) return false;
+  if (session?.rpeBand && !["low","mid","high"].includes(record.band)) return false;
+  return challengeVariantsFor(original).length > 0;
+}
+function sharedChallengeOptions(record, session, original, index, settings = {}, week = 0) {
+  if (!sharedChallengeAllowed(record,session,original,index,week)) return [];
   const bandCap = {low:6,mid:7,high:8}[record.band] ?? 6;
   const cap=Math.min(6,bandCap,Number.isFinite(original.cap)?original.cap:6);
   const prior=record.sets?.[original.id]?.[index-1];
