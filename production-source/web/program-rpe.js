@@ -1041,14 +1041,14 @@ function rpeChallengeOptions(record, session, original, index, settings = rpeSet
   const cap = Math.min(original.cap ?? rpeBandCaps[record.band], rpeBandCaps[record.band]);
   if (!Number.isFinite(cap) || !prior?.done || !Number.isFinite(Number(prior.value ?? prior.reps)) ||
       Number(prior.value ?? prior.reps) < original.target) return [];
-  if (original.weighted && (prior.rpe == null || prior.rpe === "" || Number(prior.rpe) < 1 ||
-      !Number.isFinite(Number(prior.rpe)) || Number(prior.rpe) > cap - 1)) return [];
+  if (prior.rpe == null || prior.rpe === "" || Number(prior.rpe) < 1 ||
+      !Number.isFinite(Number(prior.rpe)) || Number(prior.rpe) > cap - 1) return [];
   // A typed draft or completed set is never overwritten by an alternative.
   const used = Object.entries(record.sets ?? {}).some(([key, rows]) =>
     (key === original.id || key.startsWith(original.id + ":")) &&
     Object.values(rows?.[index] ?? {}).some(value => value !== "" && value != null && value !== false));
   if (used) return [];
-  return swapChoices(original).filter(option => option.challengeOnly &&
+  return performedSwapChoices(original).filter(option => option.challengeOnly &&
     (!option.needs || settings.gear?.[option.needs]) &&
     (!option.experiencedOnly || settings.experience === "experienced"))
     .map(option => ({...option, cap: Math.min(option.cap ?? cap, cap)}));
@@ -1204,7 +1204,7 @@ function rpeRecommendLift(sessions, week, day, exercise) {
     const original = journalExercises(priorWeek, priorDay, rpeUnadapted(record)).find(entry => entry.id === exercise.id);
     if (!original) return null;
     const deployed = exercise.logKey && typeof swapChoices === "function"
-      ? (swapChoices(original).find(option => option.logKey === exercise.logKey) ?? original)
+      ? ((typeof performedSwapChoices === "function" ? performedSwapChoices(original) : swapChoices(original)).find(option => option.logKey === exercise.logKey) ?? original)
       : original;
     if (!Number.isFinite(deployed.cap)) return null;
     const last = rows[rows.length - 1];

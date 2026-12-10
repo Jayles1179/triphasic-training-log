@@ -1460,6 +1460,25 @@ const worker = {
     }
     if (url.pathname === "/signin") return signin(request, env, url);
     const account = await accountForRequest(request, env);
+    // Custom training is a separate account-scoped local module; existing
+    // program journals, entitlement routing and screening are untouched.
+    if (url.pathname === "/library" || url.pathname === "/builder" ||
+        url.pathname === "/workouts" || url.pathname.startsWith("/workout/") ||
+        url.pathname === "/custom-training.html") {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      if (request.method !== "GET") return new Response("Method not allowed", {status:405, headers:responseHeaders});
+      if (account.member) {
+        if (account.underage) return new Response(underagePage(account), {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+        // Free-text custom prescriptions cannot enforce the existing RPE
+        // cap, so require coach clearance rather than bypass screening.
+        if (account.screenStatus !== "cleared" || !account.coachCleared) {
+          return new Response("Custom training requires coach clearance. Return to your assigned program.", {status:403,headers:responseHeaders});
+        }
+        const resolved = await resolveMemberProgram(request, env, account);
+        if (resolved.kind !== "one") return Response.redirect(new URL("/",url));
+      }
+      return new Response(assets["/custom-training.html"].replace("__CUSTOM_ACCOUNT__",esc(account.id)), {headers:{...responseHeaders,"Content-Type":"text/html; charset=utf-8"}});
+    }
     if (url.pathname === "/programs") {
       if (!account) return Response.redirect(new URL("/signin", url));
       try {
@@ -1543,7 +1562,7 @@ const worker = {
     // never shadows the gated preview pages handled next.
     if (url.pathname.startsWith("/control/preview/")) {
       const assetPath = "/" + url.pathname.slice("/control/preview/".length);
-      if (Object.hasOwn(assets, assetPath)) {
+      if (Object.hasOwn(assets, assetPath) && assetPath !== "/custom-training.html") {
         const type = assetPath.slice(assetPath.lastIndexOf("."));
         return new Response(assets[assetPath],
           {headers:{...responseHeaders, "Content-Type":mediaTypes[type]}});

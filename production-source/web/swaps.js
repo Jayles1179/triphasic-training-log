@@ -1131,15 +1131,15 @@ const rpeChallengeSwaps = {
   "rpe-inverted-row":[alternative("Tempo inverted row","Keep your body straight and lower for three seconds.",{weighted:false,target:6,challengeOnly:true})],
   "rpe-dead-bug":[alternative("Paused dead bug","Hold each extension for two seconds; keep the low back still.",{weighted:false,perSide:true,target:6,challengeOnly:true})],
   "rpe-db-row":[alternative("Tempo dumbbell row","Use a manageable weight and lower for three seconds.",{weighted:true,target:6,challengeOnly:true})],
-  "rpe-cs-row":[alternative("Paused chest-supported row","Pause at the top for two seconds; keep the chest supported.",{weighted:true,target:6,challengeOnly:true})],
-  "rpe-db-rdl":[alternative("Tempo dumbbell RDL","Lower for three seconds with a light load and neutral spine.",{weighted:true,target:6,challengeOnly:true})],
-  "rpe-split-squat":[alternative("Paused split squat","Use a lighter load if needed; pause for two seconds at comfortable depth.",{weighted:true,perSide:true,target:6,challengeOnly:true})],
+  "rpe-cs-row":[alternative("Paused chest-supported row","Pause at the top for two seconds; keep the chest supported.",{weighted:true,perHand:true,target:6,challengeOnly:true})],
+  "rpe-db-rdl":[alternative("Tempo dumbbell RDL","Lower for three seconds with a light load and neutral spine.",{weighted:true,perHand:true,target:6,challengeOnly:true})],
+  "rpe-split-squat":[alternative("Paused split squat","Use a lighter load if needed; pause for two seconds at comfortable depth.",{weighted:true,perHand:true,perSide:true,target:6,challengeOnly:true})],
   "rpe-goblet-squat":[alternative("Paused goblet squat","Use a light load and pause for two seconds at comfortable depth.",{weighted:true,target:6,challengeOnly:true})],
   "rpe-db-press":[alternative("Paused dumbbell overhead press","Pause briefly at shoulder height without arching; use a lighter load.",{weighted:true,perHand:true,target:6,challengeOnly:true})]
 };
 
-function swapChoices(exercise, style) {
-  const choices = [...(swaps[exercise.id] ?? []), ...(rpeChallengeSwaps[exercise.id] ?? [])].map(option => {
+function swapChoices(exercise, style, includeChallenges = false) {
+  const choices = [...(swaps[exercise.id] ?? []), ...(includeChallenges ? rpeChallengeSwaps[exercise.id] ?? [] : [])].map(option => {
     const logKey = exercise.id + ":" + option.name.toLowerCase().replace(/[^a-z0-9]+/g,"-");
     const rest = exercise.detail.match(/Rest [^.]+\./)?.[0];
     const keepDetails = ["squat","squat-primer","bench","deadlift"].includes(exercise.id);
@@ -1174,6 +1174,8 @@ function swapChoices(exercise, style) {
   }
   return choices;
 }
+// Historical lookup includes one-set challenges; ordinary swap catalogs remain unchanged.
+const performedSwapChoices = exercise => swapChoices(exercise, undefined, true);
 const exerciseLogKey = exercise => exercise.logKey ?? exercise.id;
 // Gear-gated alternatives (RPE template v3): an option may name the
 // equipment tick it needs ("needs" — today only the pull-up bar). Such an
