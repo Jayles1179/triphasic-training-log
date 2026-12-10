@@ -1377,7 +1377,7 @@ footer p{margin:0}
 <p class="lede">Real training programs, written out in advance. You show up, the plan is waiting, and every set gets logged as you go.</p>
 </section>
 <h2>The training on offer</h2>
-<p class="intro">Six programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
+<p class="intro">Eight programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
 <h3><span>01</span>Forged Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
