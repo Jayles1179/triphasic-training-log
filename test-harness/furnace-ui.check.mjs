@@ -106,9 +106,13 @@ try {
     [...doc.querySelectorAll(".circuit-move")].every(move =>
       move.querySelector(".circuit-brief")?.textContent.trim().length > 20),
     [...doc.querySelectorAll(".circuit-move")].map(m => m.querySelector(".circuit-move-name")?.textContent).join(", "));
-  check("photo toggles render only on verified-map movements (Ember: push-up + dead bug under the loosened standard; the dumbbell thruster stays unmapped)",
-    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(",") === "Push-up,Dead bug",
+  check("all five Ember movements render their own photo or illustration toggle",
+    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(",") === "Dumbbell thruster,Burpee,Kettlebell swing,Push-up,Dead bug",
     [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(", "));
+  doc.querySelector("[data-howto='Dumbbell thruster']").click();
+  check("the thruster now opens an offline movement sequence, not an unrelated photo",
+    !!doc.querySelector(".howto-diagrams img") && [...doc.querySelectorAll(".howto-diagrams img")].every(img=>img.src.startsWith("data:image/svg+xml")));
+  doc.querySelector("[data-howto='Dumbbell thruster']").click();
   check("the banner 'i' opens the tier explainer in the furnace view (v2 fix)",
     (() => {
       doc.querySelector(".rpe-band-banner [data-info-tip='band']").click();
