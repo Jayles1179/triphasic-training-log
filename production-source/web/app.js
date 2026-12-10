@@ -416,7 +416,11 @@ const displayResult = (exercise,value) => exerciseLogKey(exercise)==="broad-jump
 const rpeChallengeSelection = new Map();
 // Optional self-reported effort on ordinary bodyweight sets; never prefill this effort.
 function rpeBodyweightChallengeSource(exercise) {
-  return !furnaceProgram && !exercise.weighted && !exercise.logKey && challengeVariantsFor(exercise).length>0;
+  if (furnaceProgram || exercise.weighted || exercise.logKey || !challengeVariantsFor(exercise).length) return false;
+  if (rpeProgram) return true;
+  const record=currentRecord();
+  const session=getSession(state.week,state.day,record);
+  return sharedChallengeAllowed(record,session,exercise,1,state.week);
 }
 function rpeChallengeKey(id,index) { return keyFor(state.week,state.day) + ":" + id + ":" + index; }
 function rpeChallengeChoices(id,index) {
@@ -501,7 +505,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     </div><div class="set-footer">
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
       <small class="set-status" aria-live="polite">${confirmed ? "Set logged" : recorded ? "Draft saved" : ""}</small>
-    </div>${!furnaceProgram && index>0 ? `<div data-rpe-challenge-panel>${rpeChallengePanel(exercise.id,index)}</div>` : ""}</div>`;
+    </div>${!furnaceProgram && index>0 && (exercise.challengeOnly || challengeVariantsFor(exercise).length) ? `<div data-rpe-challenge-panel>${rpeChallengePanel(exercise.id,index)}</div>` : ""}</div>`;
 }
 function adviceHTML(advice) {
   if (!advice) return "";
