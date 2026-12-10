@@ -45,7 +45,8 @@ const conjugateProgram = typeof programMeta !== "undefined" && programMeta.progr
 // setup section, ME panel and A/B accessory pairing below, every piece
 // gated on conjugateProgram so the other programs render untouched.
 const functionalProgram = typeof programMeta !== "undefined" && programMeta.program === "functional";
-const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram;
+const essentialsProgram = typeof programMeta !== "undefined" && programMeta.program === "essentials";
+const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram;
 // Control-room preview shells (journal.js sets previewMode there): the
 // app renders the real template, but nothing leaves the page — no survey
 // send, no Apple Health hand-off, and the journal layer stays in memory.
@@ -94,6 +95,7 @@ const infoTips = {
 // program module; they join the shared map only when that module is
 // the loaded one, so the other programs' tip map is exactly as before.
 if (typeof conjInfoTips !== "undefined") Object.assign(infoTips, conjInfoTips);
+if (essentialsProgram) infoTips.band.body = "HIGH: up to two controlled sets, RPE 7 maximum. MID: up to two sets at RPE 6. LOW: one easy bodyweight set. Pain overrides training; never train to failure.";
 if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
