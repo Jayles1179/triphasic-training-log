@@ -13,7 +13,7 @@ export function prescribe(session,result,library,options={},c=CONFIG){
    const m=getMeta(e);
    if(!m){decisions.push({id:e.id,reason:"unclassified"});return [];}
    const hard=result.tier===3&&(m.cns_demand>=rule.swapDemand||m.axial_load>=rule.swapDemand);
-   const gentle=result.tier===4;
+   const gentle=result.tier===4&&(m.cns_demand>1||m.axial_load>1||m.equipment_tier!=="bodyweight");
    const required=hard||gentle||!canUse(m);
    let picked=e,meta=m;
    if(required){
@@ -21,7 +21,7 @@ export function prescribe(session,result,library,options={},c=CONFIG){
      const replacement=key?options.resolveSwap?.(e,key):null;
      const next=library[key];
      const safe=canUse(next)&&next.movement_pattern===m.movement_pattern&&(!hard||(next.cns_demand<rule.swapDemand&&next.axial_load<rule.swapDemand))&&(!gentle||(next.cns_demand<=1&&next.axial_load<=1));
-     if(!replacement||!safe){decisions.push({id:e.id,reason:"no_safe_compatible_swap"});return [];}
+     if(!replacement||!safe||(replacement.logKey??replacement.id)!==key){decisions.push({id:e.id,reason:"no_safe_compatible_swap"});return [];}
      picked=replacement;meta=next;decisions.push({id:e.id,replacement:key,reason:"readiness_swap"});
    }
    const sets=Number(e.sets);
