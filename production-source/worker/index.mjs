@@ -191,6 +191,12 @@ const PROGRAM_PAGES = {
     blurb:"Three full-body sessions and optional conditioning. Dynamic preparation, crisp power, paired strength and trunk stability — scaled by readiness.",
     brand:'FUNCTIONAL<span class="brand-light"> PERFORMANCE</span>', brandLabel:"Functional Performance workouts",
     themeColor:"#101318", attrs:""},
+  essentials:{script:"program-essentials.js", title:"CGA Essentials Training Log",
+    description:"Eight weeks of time-efficient full-body strength for busy adults.",
+    eyebrow:"8-WEEK ESSENTIALS", heading:"Strength That Fits Your Life",
+    blurb:"Two nonconsecutive strength days; an optional third when recovered. Four stable movement patterns in 15–30 minutes, scaled to readiness.",
+    brand:'CGA<span class="brand-light"> ESSENTIALS</span>', brandLabel:"CGA Essentials workouts",
+    themeColor:"#101318", attrs:""},
   conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
     description:"Tempered training for CGA Athletics members: heavy days and speed days in the same week, a max-effort lift that rotates weekly, waved speed work off tested bests, and accessories programmed to build the main lifts.",
     eyebrow:"TEMPERED TRAINING TEMPLATE", heading:"Heavy & Speed",
@@ -210,7 +216,8 @@ const MEMBER_PROGRAMS = [
   {id:"athlete", name:"Athlete", station:"Athlete template — power & athleticism for sport"},
   {id:"furnace", name:"FURNACE", station:"FURNACE template — timed total-body circuits"},
   {id:"conjugate", name:"Tempered", station:"Tempered template — heavy & speed barbell training"},
-  {id:"functional", name:"Functional Performance", station:"Functional Performance — unilateral strength, power & movement quality"}
+  {id:"functional", name:"Functional Performance", station:"Functional Performance — unilateral strength, power & movement quality"},
+  {id:"essentials", name:"CGA Essentials", station:"CGA Essentials — time-efficient full-body strength"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -1075,7 +1082,7 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
 // Megan's program. "template" marks the readiness-check-in programs,
 // whose previews deploy at a chosen band; the week counts are the
 // program modules' own shapes, stated once here for the seed builder.
-const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8};
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8};
 const CONTROL_PROGRAMS = [
   {id:"triphasic", name:"Forged", template:false},
   ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
@@ -1113,7 +1120,7 @@ function previewBootScript(entry, band) {
     low:{workdayRpe:8, energy:3, soreness:8}
   };
   const scores = {high:26, mid:18, low:9};
-  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"]};
+  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"]};
   const circuits = ["ember", "anvil", "kindling", "bellows", "slag",
     "coal-bed", "draft", "scorch", "hearth", "wildfire"];
   const gear = {
@@ -1122,12 +1129,13 @@ function previewBootScript(entry, band) {
     athlete:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true},
     furnace:{plyoBox:true, medBalls:true},
+    essentials:{cables:false, dipBars:false, stabilityBall:false, kettlebells:false, treadmill:true,bands:false,pullUp:false,plyoBox:false,medBalls:false},
     functional:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     conjugate:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true}
   };
   const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
-    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:"};
+    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:"};
   const settings = entry.template
     ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
         gear:gear[entry.id], conditioningModality:"treadmill",
@@ -1428,6 +1436,11 @@ footer p{margin:0}
 <h3><span>07</span>Functional Performance</h3>
 <p>Eight weeks of single-leg strength, movement quality, athletic power and trunk stability, with effort scaled to your readiness. Three full-body sessions and optional conditioning each week.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
+</div>
+<div class="card">
+<h3><span>08</span>CGA Essentials</h3>
+<p>Eight weeks of approachable full-body strength. Two nonconsecutive days per week, an optional third, and conservative readiness-based effort.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Time-efficient strength</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 15–30 min</dd></div><div><dt>Extras</dt><dd>Optional easy conditioning</dd></div></dl>
 </div>
 <section>
 <h2>Already a member?</h2>
