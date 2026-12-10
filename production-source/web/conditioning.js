@@ -134,6 +134,7 @@ function renderConditioning() {
     <section class="exercise"><h3>Choose one session</h3><p>${reason}</p><div class="conditioning-choices">
       ${plans.map(([name,minutes,rpe,steps],index)=>`<article class="set-card choice">
         <div class="set-target"><strong>${name}</strong><span>${minutes} min · RPE ${rpe}/10</span></div><p>${steps}</p>
+        ${typeof howToHTML === "function" ? howToHTML({name},true) : ""}
         <button class="button" type="button" data-plan="${index}" aria-label="Select ${name}" aria-pressed="${log.plan===name}">${log.plan===name?"Selected":"Select"}</button></article>`).join("")}
     </div></section>
     <section class="exercise" id="conditioning-log"><h3>Log what you did</h3>

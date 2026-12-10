@@ -436,6 +436,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
       "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
+    ${alreadyLogged ? howToHTML(exercise,true) : ""}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
     ${logField(exercise,index,"value",valueLabel[exercise.unit],displayResult(exercise,values.value),
@@ -476,23 +477,25 @@ const openSwapFolds = new Set();
 // the credit line says which.
 const openHowTos = new Set();
 function howToHTML(exercise, compact = false) {
-  const media = typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
+  const photo = typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
+  const drawing = !photo && typeof cgaMovementDiagrams !== "undefined" ? cgaMovementDiagrams.get(exercise.name) : null;
+  const media = photo || drawing;
   if (!media) return "";
   const key = `${keyFor(state.week,state.day)}:${exercise.name}`;
   const open = openHowTos.has(key);
   const steps = media.desc || media.steps;
+  const labels = media.labels || ["Start","Finish"];
   return `<div class="howto${compact ? " compact" : ""}">
     <button type="button" class="howto-toggle" data-howto="${escapeHTML(exercise.name)}" aria-expanded="${open}">
       <span>Show me how</span>
       <span class="swap-fold-chevron" aria-hidden="true">${open ? "▾" : "▸"}</span>
     </button>
     ${open ? `<div class="howto-panel">
-      <div class="howto-photos">
-        <figure><img src="${media.images[0]}" alt="${escapeHTML(exercise.name)} — starting position" loading="lazy"><figcaption>Start</figcaption></figure>
-        <figure><img src="${media.images[1]}" alt="${escapeHTML(exercise.name)} — second position" loading="lazy"><figcaption>Finish</figcaption></figure>
+      <div class="howto-photos${drawing ? " howto-diagrams" : ""}">
+        ${media.images.map((src,i)=>`<figure><img src="${escapeHTML(src)}" alt="${escapeHTML(exercise.name)} — ${escapeHTML(labels[i])}" loading="lazy"><figcaption>${escapeHTML(labels[i])}</figcaption></figure>`).join("")}
       </div>
       <ol class="howto-steps">${steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
-      <p class="howto-credit">${media.desc ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
+      <p class="howto-credit">${drawing ? escapeHTML(drawing.credit) : media.desc ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
     </div>` : ""}
   </div>`;
 }
@@ -540,10 +543,10 @@ function conditioningAlternativesHTML(exercise,original) {
     <span class="muted">Recommended for this week · ${cond.reason}</span>
     <div class="inline-swap-options">${cond.plans.map(plan=>{
       const key = conditioningPlanKey(plan);
-      return `<button type="button" class="button" data-cond-plan="${key}"
+      return `<div class="swap-option-cell"><button type="button" class="button" data-cond-plan="${key}"
         aria-pressed="${exercise.name===plan[0]}">
         <strong>${plan[0]}</strong><small>${plan[1]} min · RPE ${plan[2]}</small>
-      </button>`;
+      </button>${howToHTML({name:plan[0]},true)}</div>`;
     }).join("")}</div>
     </div>`;
 }
@@ -567,6 +570,7 @@ function drillGroup(session,advice,originals) {
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
     <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
     ${session.contrast ? `<h4>${drills[0].name}</h4>${howToHTML(drills[0])}${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
+    ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${escapeHTML(item.name)}</h4>${howToHTML(item,true)}</div>`).join("")}
     ${adviceHTML(advice.squat)}
     ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
       const performed = performedExercise(item,index,originals.get(item.id));
@@ -1776,7 +1780,7 @@ view.addEventListener("click",event=>{
     if (openHowTos.has(howKey)) openHowTos.delete(howKey);
     else openHowTos.add(howKey);
     render();
-    view.querySelector(`[data-howto="${button.dataset.howto}"]`)?.focus({preventScroll:true});
+    [...view.querySelectorAll("[data-howto]")].find(el=>el.dataset.howto===button.dataset.howto)?.focus({preventScroll:true});
   } else if (button.dataset.inlineSwap!==undefined) {
     if (currentRecord().finished) return;
     const {lift,inlineSwap} = button.dataset;
