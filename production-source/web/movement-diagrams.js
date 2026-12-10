@@ -110,6 +110,10 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  abduction:[80,44,80,78,60,61,60,78,68,106,65,132,100,61,100,78,116,103,137,124],
  hipExtension:[80,44,80,78,105,57,124,57,82,104,82,132,73,61,73,77,50,98,24,119],
  singleStand:[80,44,80,78,86,61,87,77,82,104,82,132,73,61,73,77,61,95,63,110],
+ dipTop:[80,39,80,73,82,65,82,91,80,100,85,127,73,65,73,91,74,100,79,127],
+ dipBottom:[84,66,84,100,64,79,82,91,89,117,71,127,58,79,74,91,81,117,63,127],
+ latRaise:[80,44,80,78,110,46,139,48,82,104,82,132,50,46,21,48,74,104,74,132],
+ bandAbduct:[80,44,80,78,60,61,60,78,68,106,65,132,100,61,100,78,115,103,137,124],
  bikeA:[90,52,66,78,111,66,130,66,91,94,86,121,103,69,125,69,61,97,55,111],
  bikeB:[90,52,66,78,111,66,130,66,61,97,55,111,103,69,125,69,91,94,86,121],
  rowerCatch:[95,60,66,85,111,67,133,71,100,85,120,118,105,71,128,75,94,89,115,118],
@@ -240,6 +244,10 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  // actual station cards have their own individual illustrations.
  add("HIGH tier — 20-minute circuit|MID tier — 15-minute circuit|LOW tier — 10-minute circuit","stand squatHands stand","Example station: stand|Squat|Reset","This is a circuit selection, not a specific movement.|Open the assigned station cards for their individual exercise demonstrations.|Follow the prescribed interval and readiness tier.");
 
+ add("Single-leg Romanian deadlift","singleStand singleHinge singleStand","Balance|Hip hinge|Return","Stand on one leg with soft knee; use the prescribed load if any.|Hinge as the free leg reaches back, keeping hips square.|Stand tall and reset.");
+ add("Dips","dipTop dipBottom dipTop","Support on bars|Lower with control|Press up","Support yourself on stable parallel bars with shoulders down.|Bend elbows to a comfortable depth without forcing shoulder extension.|Press up until arms straighten without shrugging.","dipbars");
+ add("Lateral raise","frontStand latRaise frontStand","Weights by sides|Raise to sides|Lower","Hold dumbbells at sides with elbows slightly bent.|Raise arms out to about shoulder height without swinging or shrugging.|Lower under control.","db");
+ add("Banded abduction","frontStand bandAbduct frontStand","Band around legs|Move leg outward|Return","Loop a light band around the legs and use support if needed.|Move one leg sideways without leaning or rotating the hips.|Control the return and switch sides.","loopband");
  // Additional movement labels from related program aliases.
  const h=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function gearFor(name,gear){if(gear)return gear;const n=name.toLowerCase();return n.includes("dumbbell")||n.includes(" db ")?"db":n.includes("goblet")?"goblet":n.includes("kettlebell")?"kb":n.includes("medicine-ball")||n.includes("med-ball")?"medball":n.includes("cable")?"cable":n.includes("supported")?"support":""}
@@ -251,6 +259,8 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  const line=(x1,y1,x2,y2,color,w=2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
  const bell=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-8 0H8" stroke="#f5b55c" stroke-width="3"/><rect x="-10" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/><rect x="5" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/></g>`;
  let equipment="",weights="";
+ if(gear==="dipbars")equipment='<path d="M48 91H115M48 91V132M115 91V132M40 86H107" fill="none" stroke="#6c8193" stroke-width="5"/>';
+ if(gear==="loopband")weights=line(kx,ky,kx2,ky2,"#f5b55c",4);
  if(gear==="bike")equipment='<path d="M30 132H145M53 132L66 82L111 120L84 120L66 82M111 120L130 66M59 80H78M121 66H137" fill="none" stroke="#6c8193" stroke-width="5" stroke-linejoin="round"/><circle cx="111" cy="120" r="12" fill="none" stroke="#6c8193" stroke-width="3"/>';
  if(gear==="rower")equipment='<path d="M24 120H140M32 120L25 132M132 120L140 132M132 120V72" fill="none" stroke="#6c8193" stroke-width="5"/><circle cx="132" cy="83" r="13" fill="#526879"/>';
  if(gear==="treadmill")equipment='<path d="M22 137H143L150 132H29Z" fill="#6c8193"/><path d="M139 132L145 52H116" fill="none" stroke="#6c8193" stroke-width="4"/>';
