@@ -416,18 +416,20 @@ const displayResult = (exercise,value) => exerciseLogKey(exercise)==="broad-jump
 const rpeChallengeSelection = new Map();
 // Optional self-reported effort on ordinary bodyweight sets; never prefill this effort.
 function rpeBodyweightChallengeSource(exercise) {
-  return rpeProgram && !exercise.weighted && !exercise.logKey && !!rpeChallengeSwaps[exercise.id]?.length;
+  return !furnaceProgram && !exercise.weighted && !exercise.logKey && challengeVariantsFor(exercise).length>0;
 }
 function rpeChallengeKey(id,index) { return keyFor(state.week,state.day) + ":" + id + ":" + index; }
 function rpeChallengeChoices(id,index) {
-  if (!rpeProgram || typeof rpeChallengeOptions !== "function") return [];
+  if (furnaceProgram) return [];
   const record = currentRecord();
   const session = getSession(state.week,state.day,record);
   const original = session.exercises.find(item => item.id === id);
-  return rpeChallengeOptions(record,session,original,index);
+  return rpeProgram && typeof rpeChallengeOptions === "function"
+    ? rpeChallengeOptions(record,session,original,index)
+    : sharedChallengeOptions(record,session,original,index,typeof rpeSettings === "function" ? rpeSettings() : {},state.week);
 }
 function rpeChallengeSelected(exercise,index) {
-  if (!rpeProgram) return exercise;
+  if (furnaceProgram) return exercise;
   const record = currentRecord();
   // Resolve an already-started challenge draft even after reload. Do not
   // discard its entered weight/reps/RPE or let a normal swap overwrite it.
@@ -455,7 +457,7 @@ function rpeChallengePanel(id,index) {
       escapeHTML(id) + '" data-challenge-index="' + index + '">Restore original set</button>' : "") + '</div></div>';
 }
 function refreshRpeChallenges() {
-  if (!rpeProgram) return;
+  if (furnaceProgram) return;
   for (const panel of view.querySelectorAll("[data-rpe-challenge-panel]")) {
     const card = panel.closest(".set-card");
     if (card) panel.innerHTML = rpeChallengePanel(card.dataset.rowExercise,Number(card.dataset.rowSet));
@@ -488,18 +490,18 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
-      (rpeProgram && exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
-    ${alreadyLogged || (rpeProgram && exercise.challengeOnly) ? howToHTML(exercise,true) : ""}
-    <div class="log-row ${exercise.weighted || (rpeProgram && exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise) ? "" : "loadless"}">
+      (exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
+    ${alreadyLogged || (exercise.challengeOnly) ? howToHTML(exercise,true) : ""}
+    <div class="log-row ${exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise) ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
     ${logField(exercise,index,"value",valueLabel[exercise.unit],displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
-    ${(exercise.weighted || (rpeProgram && exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise)) ? logField(exercise,index,"rpe",rpeBodyweightChallengeSource(exercise) ? "RPE (optional)" : "RPE",values.rpe,10,0.5,"1–10",1) : ""}
+    ${(exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise)) ? logField(exercise,index,"rpe",rpeBodyweightChallengeSource(exercise) ? "RPE (optional)" : "RPE",values.rpe,10,0.5,"1–10",1) : ""}
     <button type="button" class="button set-done" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Done with ${exercise.name}, set ${index+1}">Done</button>
     </div><div class="set-footer">
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
       <small class="set-status" aria-live="polite">${confirmed ? "Set logged" : recorded ? "Draft saved" : ""}</small>
-    </div>${rpeProgram && index>0 ? `<div data-rpe-challenge-panel>${rpeChallengePanel(exercise.id,index)}</div>` : ""}</div>`;
+    </div>${!furnaceProgram && index>0 ? `<div data-rpe-challenge-panel>${rpeChallengePanel(exercise.id,index)}</div>` : ""}</div>`;
 }
 function adviceHTML(advice) {
   if (!advice) return "";
@@ -678,8 +680,9 @@ function accessoryPairHTML(a, b, advice, originals) {
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
     ${adviceHTML(advice[exercise.id])}`; };
   const cards = (exercise,tag) => Array.from({length:exercise.sets},(_,index)=>{
-    const performed = performedExercise(exercise,index,originals.get(exercise.id));
-    return logRow(performed,index,true,advice[exercise.id],performed!==exercise,tag);
+    const planned = rpeChallengeSelected(exercise,index);
+    const performed = performedExercise(planned,index,originals.get(exercise.id));
+    return logRow(performed,index,true,performed===exercise ? advice[exercise.id] : null,performed!==planned || (!!performed.challengeOnly && !!currentRecord().sets?.[exerciseLogKey(performed)]?.[index]?.done),tag);
   });
   const aCards = cards(a,"A");
   const bCards = cards(b,"B");
@@ -1193,7 +1196,7 @@ function renderSession() {
     <p class="intro">${session.focus}${(state.week===unloadWeek || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${workoutClockHTML(saved)}
-    <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${rpeProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p>
+    <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p>
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
@@ -1673,7 +1676,7 @@ function advanceSet(button) {
   updateNextSet(card);
   if (saved) startSetRest(card);
   if (saved) advanceFlow(card);
-  if (saved && rpeProgram) refreshRpeChallenges();
+  if (saved && !furnaceProgram) refreshRpeChallenges();
   // Conjugate: the ME panel — top set so far, the two-miss shutdown
   // line, the Week 8 save-my-best button — is live state, refreshed
   // in place from the record the way the traffic-light flow above
@@ -1836,7 +1839,7 @@ view.addEventListener("click",event=>{
     else openHowTos.add(howKey);
     render();
     [...view.querySelectorAll("[data-howto]")].find(el=>el.dataset.howto===button.dataset.howto)?.focus({preventScroll:true});
-  } else if (rpeProgram && button.dataset.rpeChallenge!==undefined) {
+  } else if (!furnaceProgram && button.dataset.rpeChallenge!==undefined) {
     const {challengeId,challengeIndex,rpeChallenge} = button.dataset;
     const index = Number(challengeIndex);
     const choices = rpeChallengeChoices(challengeId,index);
