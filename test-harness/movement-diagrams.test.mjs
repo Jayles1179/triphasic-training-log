@@ -11,10 +11,11 @@ const gear={cables:true,dipBars:true,stabilityBall:true,medicineBall:true,kettle
 test("Every enumerated program exercise, alternative and conditioning plan has an actual image sequence",()=>{
  const names=new Set(),plans=new Set(),counts={};for(const p of files){
   const store=new Map();const ctx=vm.createContext({console,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)},state:{week:0,day:0,sessions:{}}});
-  vm.runInContext([p,"engine.js","conditioning.js","swaps.js"].map(read).join("\n")+";globalThis.__api={getSession,weeks,swaps,swapChoices,choicesFor,furMovements:typeof furMovements!=='undefined'?furMovements:null,rpeSaveSettings:typeof rpeSaveSettings!=='undefined'?rpeSaveSettings:()=>{}};",ctx);
+  vm.runInContext([p,"engine.js","conditioning.js","swaps.js"].map(read).join("\n")+";globalThis.__api={getSession,weeks,swaps,swapChoices,choicesFor,furMovements:typeof furMovements!=='undefined'?furMovements:null,rpeSaveSettings:typeof rpeSaveSettings!=='undefined'?rpeSaveSettings:()=>{},catalog:typeof conjExerciseCatalog!=='undefined'?conjExerciseCatalog:typeof furExerciseCatalog!=='undefined'?furExerciseCatalog:typeof athExerciseCatalog!=='undefined'?athExerciseCatalog:typeof rpeExerciseCatalog!=='undefined'?rpeExerciseCatalog:()=>({})};",ctx);
   const api=ctx.__api;let n=0;
   for(const options of Object.values(api.swaps))for(const e of options)names.add(e.name);
   if(api.furMovements)for(const e of Object.values(api.furMovements))names.add(e.name);
+  for(const e of Object.values(api.catalog()))if(e.name)names.add(e.name);
   for(const experience of ["novice","intermediate","experienced"])for(const g of [{},gear])for(const modality of ["treadmill","bike","rower"]){
    api.rpeSaveSettings({experience,gear:g,conditioningModality:modality,maxes:{squat:315,bench:225,deadlift:405},maxKinds:{squat:"single",bench:"single",deadlift:"single"},weakPoints:{squat:"floor",bench:"chest",deadlift:"lockout"}});
    for(let w=0;w<api.weeks.length;w++){
@@ -30,7 +31,7 @@ test("Every enumerated program exercise, alternative and conditioning plan has a
  assert.ok(Object.values(counts).every(n=>n>0),JSON.stringify(counts));
  const missing=[...new Set([...names,...plans])].filter(n=>!photo[n]&&!diagram.get(n));assert.deepEqual(missing,[]);
  let illustrated=0;for(const n of names)if(!photo[n])illustrated++;
- assert.ok(names.size>=329);assert.ok(plans.size>=29);
+ assert.ok(names.size>=333);assert.ok(plans.size>=29);
  console.log("CGA visual coverage: "+names.size+" exercise names ("+illustrated+" local illustrations, "+(names.size-illustrated)+" existing photos), "+plans.size+" conditioning plan names; no missing media.");
  for(const entry of Object.values(diagram.catalog)){
    const m=diagram.get(entry.name);assert.ok(m.images.length>=2);assert.equal(m.images.length,m.labels.length);assert.ok(m.desc.length>=2);
