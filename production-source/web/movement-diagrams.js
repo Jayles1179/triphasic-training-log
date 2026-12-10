@@ -248,7 +248,25 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Dips","dipTop dipBottom dipTop","Support on bars|Lower with control|Press up","Support yourself on stable parallel bars with shoulders down.|Bend elbows to a comfortable depth without forcing shoulder extension.|Press up until arms straighten without shrugging.","dipbars");
  add("Lateral raise","frontStand latRaise frontStand","Weights by sides|Raise to sides|Lower","Hold dumbbells at sides with elbows slightly bent.|Raise arms out to about shoulder height without swinging or shrugging.|Lower under control.","db");
  add("Banded abduction","frontStand bandAbduct frontStand","Band around legs|Move leg outward|Return","Loop a light band around the legs and use support if needed.|Move one leg sideways without leaning or rotating the hips.|Control the return and switch sides.","loopband");
- // Additional movement labels from related program aliases.
+ // Exact challenge variations: reuse verified base movement photos with specific cues.
+ const challengePhotoAliases={
+    "tempo push-up":["Push-up","Lower for three seconds; maintain a straight body."],
+    "tempo incline push-up":["Incline push-up","Use a stable elevated surface and lower for three seconds."],
+    "tempo band-resisted push-up":["Band-resisted push-up","Secure the light band across the upper back under both palms; lower for three seconds."],
+    "paused bodyweight squat":["Bodyweight squat","Pause for two seconds at comfortable depth before standing."],
+    "paused dumbbell box squat":["Dumbbell box squat","Pause just above the stable box; do not rock backward."],
+    "paused glute bridge":["Glute bridge","Hold the top position for three seconds with pelvis level."],
+    "tempo inverted row":["Inverted row","Use a stable bar and lower for three seconds."],
+    "paused dead bug":["Dead bug","Hold each extension for two seconds without arching."],
+    "tempo dumbbell row":["One-arm dumbbell row","Lower the dumbbell for three seconds."],
+    "paused chest-supported row":["Chest-supported dumbbell row","Pause at the top for two seconds."],
+    "tempo dumbbell rdl":["Dumbbell Romanian deadlift","Lower for three seconds with soft knees and a neutral spine."],
+    "paused split squat":["Dumbbell split squat","Pause for two seconds at a comfortable depth."],
+    "paused goblet squat":["Goblet squat","Pause for two seconds at a comfortable depth."],
+    "paused dumbbell overhead press":["Dumbbell overhead press","Pause briefly at shoulder height; keep the ribs down."]
+  };
+  add("Step-back push-up burpee","stand squatHands plank pushLow plank squatHands stand","Stand|Hands down|Step back|Controlled push-up|Press up|Step forward|Stand","Squat and place hands on the floor, stepping one foot at a time into plank.|Perform a controlled push-up, keeping the body aligned.|Step forward and stand without jumping; stop at the day's effort cap.");
+  // Additional movement labels from related program aliases.
  const h=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  function gearFor(name,gear){if(gear)return gear;const n=name.toLowerCase();return n.includes("dumbbell")||n.includes(" db ")?"db":n.includes("goblet")?"goblet":n.includes("kettlebell")?"kb":n.includes("medicine-ball")||n.includes("med-ball")?"medball":n.includes("cable")?"cable":n.includes("supported")?"support":""}
  function draw(name,profile,index){
@@ -285,6 +303,10 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 160 153"><rect x="0" y="-8" width="160" height="153" rx="8" fill="#15222a"/><path d="M8 133H152" stroke="#526879" stroke-width="2"/>${equipment}${body}${weights}</svg>`;
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
  }
- function get(name){const p=catalog[String(name).toLowerCase()];if(!p)return null;return {type:"image",images:p.poses.map((_,i)=>draw(name,p,i)),labels:p.labels,desc:p.cues,credit:"CGA Athletics · schematic movement illustration"}}
+ function get(name){const key=String(name).toLowerCase();const alias=challengePhotoAliases[key];if(alias){
+   const base=typeof exerciseMedia!=="undefined"?exerciseMedia[alias[0]]:null;
+   if(base)return {type:"image",images:base.images,labels:base.labels||["Start","Finish"],desc:[alias[1],...(base.desc||base.steps||[])],credit:"Free Exercise DB · base movement photos with CGA variation cues"};
+   if(key==="paused split squat"){const split=catalog["dumbbell split squat"];return {type:"image",images:split.poses.map((_,i)=>draw(name,split,i)),labels:split.labels,desc:[alias[1],...split.cues],credit:"CGA Athletics · schematic movement illustration"};}
+  }const p=catalog[key];if(!p)return null;return {type:"image",images:p.poses.map((_,i)=>draw(name,p,i)),labels:p.labels,desc:p.cues,credit:"CGA Athletics · schematic movement illustration"}}
  return {get,catalog};
 })();

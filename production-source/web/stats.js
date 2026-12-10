@@ -59,6 +59,7 @@ function statsPerHand(exercise) {
   // explicit perHand:true entries in swaps.js. An original is per hand when
   // its definition says so or when progression.js lists it (the rule the
   // load prescriptions use).
+  if (exercise.challengeOnly) return exercise.perHand === true;
   if (exercise.logKey) {
     const option = (typeof swaps !== "undefined" ? swaps[exercise.id] ?? [] : []).find(candidate =>
       exercise.id + ":" + candidate.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === exercise.logKey);
@@ -83,7 +84,7 @@ function statsDefaultContext() {
       const found = new Map();
       for (const original of journalExercises(week, day, record)) {
         found.set(exerciseLogKey(original), original);
-        for (const option of swapChoices(original)) found.set(exerciseLogKey(option), option);
+        for (const option of (typeof performedSwapChoices === "function" ? performedSwapChoices(original) : swapChoices(original))) found.set(exerciseLogKey(option), option);
       }
       return found;
     },
