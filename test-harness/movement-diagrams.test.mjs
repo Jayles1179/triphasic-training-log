@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 const web=new URL("../production-source/web/",import.meta.url);
 const read=p=>readFileSync(new URL(p,web),"utf8");
-const files=["program.js","program-megan.js","program-rpe.js","program-athlete.js","program-furnace.js","program-functional.js","program-conjugate.js"];
+const files=["program.js","program-megan.js","program-rpe.js","program-athlete.js","program-furnace.js","program-functional.js","program-conjugate.js","program-essentials.js"];
 const context=vm.createContext({console});vm.runInContext(read("exercise-media.js")+"\n"+read("movement-diagrams.js")+"\n;globalThis.__media={exerciseMedia,cgaMovementDiagrams};",context);
 const {exerciseMedia:photo,cgaMovementDiagrams:diagram}=context.__media;
 const gear={cables:true,dipBars:true,stabilityBall:true,medicineBall:true,kettlebells:true,treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true};
