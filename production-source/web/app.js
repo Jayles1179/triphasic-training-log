@@ -1516,6 +1516,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
     ?? remaining[0];
   const active=!record.finished && !!(record.workoutStartedAt || completed.length || sessionStatus(record)==="In progress");
   const focus=active && !cgaFullWorkout && !!next;
+  const previousFocusCard=document.activeElement?.closest('.set-card');
   panel.classList.add("cga-flow");
   panel.classList.toggle("cga-focus",focus);
   let toolbar=panel.querySelector("#cga-workout-flow");
@@ -1597,6 +1598,9 @@ function cgaApplyWorkoutFocus(scroll=false) {
     if (focus) {
       const round=next.closest(".round");
       if (round) round.open=true;
+    }
+    if (focus && previousFocusCard && previousFocusCard!==next) {
+      next.querySelector("[data-next-set]")?.focus({preventScroll:true});
     }
     if (scroll && focus && typeof next.scrollIntoView==="function") next.scrollIntoView({block:"start",behavior:"instant"});
   }
