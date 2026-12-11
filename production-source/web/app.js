@@ -285,6 +285,21 @@ function workoutAction(status) {
 // it writes nothing to the journal.
 let landingTouched = false;
 function landingSlot() {
+  // Resume an explicitly started workout before an untouched earlier slot.
+  // Legacy draft-only records retain the existing program-order landing.
+  const started=[];
+  for (let week=0;week<weeks.length;week++) {
+    for (let day=0;day<days.length;day++) {
+      const record=recordFor(week,day);
+      if (!record.finished && (record.workoutStartedAt || record.circuitStartedAt)) {
+        started.push({week,day,at:Number(record.workoutStartedAt || record.circuitStartedAt)||0});
+      }
+    }
+  }
+  if (started.length) {
+    const {week,day}=started.sort((a,b)=>b.at-a.at)[0];
+    return {week,day};
+  }
   let firstOptional = null;
   for (let week = 0; week < weeks.length; week++) {
     for (let day = 0; day < days.length; day++) {
@@ -1474,6 +1489,7 @@ function cgaReducedLoad(base,suggested,increment,floor,reduction) {
   return Math.min(base,Number.isFinite(suggested)?suggested:base,limit);
 }
 let cgaFullWorkout = false;
+let cgaFocusSession = null;
 let cgaResumePending = true;
 function cgaCardExercise(card) {
   const original=getSession(state.week,state.day,currentRecord()).exercises.find(x=>x.id===card.dataset.rowExercise);
@@ -1485,6 +1501,11 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const cards=[...panel.querySelectorAll(".set-card")];
   if (!cards.length) return; // Timed/scored circuits retain their own timer and structure.
   const record=currentRecord();
+  const sessionKey=keyFor(state.week,state.day);
+  if (cgaFocusSession!==sessionKey) {
+    cgaFullWorkout=false;
+    cgaFocusSession=sessionKey;
+  }
   const completed=cards.filter(card=>card.classList.contains("recorded"));
   const next=cards.find(card=>!card.classList.contains("recorded"));
   const active=!record.finished && !!(record.workoutStartedAt || completed.length || sessionStatus(record)==="In progress");
@@ -2537,6 +2558,12 @@ view.addEventListener("input",event=>{
 view.addEventListener("toggle",event=>{
   if (event.target.id === "survey-fold") surveyOpen = event.target.open;
 },true);
+document.addEventListener("visibilitychange",()=>{
+  if (document.visibilityState==="visible" && !cgaFullWorkout &&
+      !document.activeElement?.matches("#view input,#view textarea,#view select")) {
+    cgaApplyWorkoutFocus(true);
+  }
+});
 window.addEventListener("hashchange",()=>{
   notify("");
   render();
