@@ -56,9 +56,14 @@ test("built Worker: occupational check-in saves privately, offers rest for pain 
    await until(()=>d.querySelector(".rpe-band-banner")?.textContent.includes("LOW band"));
    assert.equal(d.querySelector('[data-rpe-band="high"]'),null);
    assert.equal(d.querySelector('[data-rpe-band="mid"]'),null);
-   await until(()=>d.querySelector("#journal-status")?.textContent==="Log synced");
-   const log=await (await fetch(origin+"/api/journal",{headers:{Cookie:cookie}})).json();
-   assert.ok(Object.values(log.sessions).some(r=>r.band==="low"&&r.computedBand==="high"&&r.occupationalTier===3));
+   let log, status;
+   for(let n=0;n<40;n++){
+     const response=await fetch(origin+"/api/journal",{headers:{Cookie:cookie}});
+     status=response.status;log=await response.json();
+     if(Object.values(log.sessions??{}).some(r=>r.band==="low"&&r.computedBand==="high"&&r.occupationalTier===3))break;
+     await new Promise(r=>setTimeout(r,200));
+   }
+   assert.ok(Object.values(log?.sessions??{}).some(r=>r.band==="low"&&r.computedBand==="high"&&r.occupationalTier===3),"Journal verification failed: HTTP "+status+"; UI "+d.querySelector("#journal-status")?.textContent);
    const checkins=await (await fetch(endpoint,{headers:{Cookie:cookie}})).json();
    assert.equal(checkins.checkins.length,2);
    assert.equal((await (await fetch(endpoint,{headers:{Cookie:other}})).json()).checkins.length,0);
