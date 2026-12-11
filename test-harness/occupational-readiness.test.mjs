@@ -95,7 +95,7 @@ const fixtures=[
   }
 ];
 for(const [index,total,tier] of [[0,88,3],[1,74,2],[2,65,3],[3,64,2]])test('fixture '+['A','B','C (written conflict rule)','D'][index],()=>{const r=scoreReadiness(fixtures[index]);assert.equal(r.total,total);assert.equal(r.tier,tier);});
-test('fixture C requested Tier 2 contradicts hard override 4', {todo:'Specification expects Tier 2; 50 percentage point conflict requires Tier 3'},()=>assert.equal(scoreReadiness(fixtures[2]).tier,2));
+test('fixture C: safety override takes precedence over base tier 2',()=>{const r=scoreReadiness(fixtures[2]);assert.equal(r.baseTier,2);assert.equal(r.tier,3);assert.ok(r.overrides.includes("subjective_objective_conflict"));});
 test('missing autonomic is not zero',()=>assert.equal(scoreReadiness(fixtures[3]).pillars.autonomic,null));
 test('source and HRV metric isolation',()=>{const x=structuredClone(fixtures[0]);x.baseline.hrvType='RMSSD';assert.equal(scoreReadiness(x).pillars.autonomic,null);});
 test('sick cannot be upgraded by conflict',()=>assert.equal(scoreReadiness({...fixtures[0],feelingSick:true}).tier,4));
@@ -105,9 +105,19 @@ test('baseline rejects mixed sources, future dates and duplicates',()=>{const cu
 const meta=(pattern,areas,swap=null)=>({movement_pattern:pattern,cns_demand:1,axial_load:1,equipment_tier:'bodyweight',swap_tier3_id:swap,swap_tier4_id:swap,body_area_loaded:areas,laterality:'bilateral',skill_level:'beginner',default_rpe_range:[5,8],est_set_time_sec:120,video_url:null,cue_setup:'Stand tall with feet comfortably apart',cue_execution:'Move smoothly through a comfortable range',cue_tempo:'Keep each repetition slow and controlled'});
 test('pain loaded exercise cannot survive without a safe swap',()=>{const lib={squat:meta('squat',['knee'],'box'),box:meta('squat',['knee'])};assert.deepEqual(validateExerciseLibrary(lib),[]);const p=prescribe({exercises:[{id:'squat',sets:4}]},scoreReadiness(fixtures[0]),lib,{resolveSwap:()=>({id:'box'})});assert.equal(p.session.exercises.length,0);});
 test('screening cap preserved, planned sets only',()=>{const lib={row:meta('pull_h',[])};const session={exercises:[{id:'row',sets:4,cap:8}]};const p=prescribe(session,{tier:2},lib,{screeningCap:5});assert.equal(p.session.exercises[0].cap,5);assert.equal(p.session.exercises[0].sets,4);assert.equal(session.exercises[0].cap,8);assert.equal(prescribe(session,{tier:2},lib,{started:true}).session,session);});
-test('time overflow blocked pending specified trimming order',()=>{const lib={row:meta('pull_h',[])};const p=prescribe({exercises:[{id:'row',sets:4}]},{tier:1},lib,{minutes:6});assert.equal(p.ready,false);assert.equal(p.requiresTimeTrim,true);});
+test('required work cannot be rushed to fit an impossible time budget',()=>{const lib={row:meta('pull_h',[])};const p=prescribe({exercises:[{id:'row',sets:4}]},{tier:1},lib,{minutes:6});assert.equal(p.ready,false);assert.equal(p.requiresTimeTrim,true);});
 
 import { RPE_LIBRARY } from '../production-source/readiness/rpe-library.mjs';
 test('curated RPE metadata is valid',()=>assert.deepEqual(validateExerciseLibrary(RPE_LIBRARY),[]));
 test('tier 4 keeps already-gentle movements',()=>{const p=prescribe({exercises:[{id:'rpe-dead-bug',sets:4}]},{tier:4},RPE_LIBRARY);assert.equal(p.session.exercises[0].sets,2);assert.equal(p.session.exercises[0].cap,5);});
 test('knee flagged in fixture A removes knee-loaded squat',()=>{const p=prescribe({exercises:[{id:'rpe-squat',sets:4},{id:'rpe-dead-bug',sets:4}]},scoreReadiness(fixtures[0]),RPE_LIBRARY,{equipmentTier:'full_gym',skillLevel:'advanced',gear:['barbell','rack'],resolveSwap:(e,k)=>({id:k})});assert.ok(p.session.exercises.every(e=>!RPE_LIBRARY[e.id].body_area_loaded.includes('knee')));assert.ok(p.decisions.some(d=>d.id==='rpe-squat'));});
+
+test('optional work trims before accessory sets; required work and groups stay intact',()=>{
+ const library={main:meta('squat',[]),extra:meta('pull_h',[]),optional:meta('core',[])};
+ const original={exercises:[{id:'main',sets:2},{id:'extra',sets:3,role:'accessory'},{id:'optional',sets:2,optional:true}]};
+ const p=prescribe(original,{tier:1},library,{minutes:13});
+ assert.equal(p.ready,true);assert.deepEqual(p.session.exercises.map(e=>[e.id,e.sets]),[['main',2],['extra',2]]);
+ assert.equal(original.exercises[2].sets,2);
+ const grouped={exercises:[{id:'main',sets:2},{id:'extra',sets:3,role:'accessory',group:'A'}]};
+ assert.equal(prescribe(grouped,{tier:1},library,{minutes:9}).ready,false);
+});

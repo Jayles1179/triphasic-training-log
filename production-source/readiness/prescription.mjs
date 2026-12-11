@@ -28,7 +28,7 @@ export function prescribe(session,result,library,options={},c=CONFIG){
    if(!Number.isInteger(sets)||sets<1){decisions.push({id:e.id,reason:"unsupported_set_structure"});return [];}
    const cap=Math.min(finite(e.cap)?e.cap:rule.cap,finite(picked.cap)?picked.cap:rule.cap,rule.cap,finite(options.screeningCap)?options.screeningCap:rule.cap,meta.default_rpe_range[1]);
    if(options.bodyweightOnly&&picked.weighted){decisions.push({id:e.id,reason:"screening_bodyweight_only"});return [];}
-   return [{exercise:{...picked,sets,cap},meta,originalSets:sets}];
+   return [{exercise:{...picked,sets,cap},meta,originalSets:sets,role:e.optional?"optional":e.role??"required"}];
  });
  const target=Math.floor(candidates.reduce((n,x)=>n+x.originalSets,0)*rule.fraction+0.5);
  let allocated=0;
@@ -39,7 +39,21 @@ export function prescribe(session,result,library,options={},c=CONFIG){
  const minutes=options.minutes;
  const budget=Math.min(finite(minutes)&&minutes>0?minutes:Infinity,rule.maxMinutes??Infinity);
  const warmup=rule.warmupMinutes??c.defaultWarmupMinutes;
- const estimate=warmup+kept.reduce((s,x)=>s+x.exercise.sets*x.meta.est_set_time_sec/60,0);
+ const duration=()=>warmup+kept.reduce((s,x)=>s+x.exercise.sets*x.meta.est_set_time_sec/60,0);
+ // Preserve required slots and prescribed rests. Trim only explicitly
+ // classified optional work, then standalone accessories above their floor.
+ // Grouped movements are not independently trimmed (contrast/circuit order).
+ for(const roles of [c.timeTrim.optionalRoles,c.timeTrim.accessoryRoles]){
+   for(const x of [...kept].reverse()){
+     if(duration()<=budget)break;
+     if(!roles.includes(x.role)||x.exercise.group||x.exercise.conjMain||x.exercise.power||x.exercise.tempoGuidance)continue;
+     const floor=c.timeTrim.optionalRoles.includes(x.role)?0:c.timeTrim.minimumAccessorySets;
+     const before=x.exercise.sets;
+     while(duration()>budget&&x.exercise.sets>floor)x.exercise.sets--;
+     if(x.exercise.sets<before)decisions.push({id:x.exercise.id,reason:"time_trim",removedSets:before-x.exercise.sets});
+   }
+ }
+ const estimate=duration(), remaining=kept.filter(x=>x.exercise.sets>0);
  const requiresTimeTrim=estimate>budget;
- return {session:{...session,exercises:kept.map(x=>x.exercise),warmupMinutes:warmup},decisions,estimatedMinutes:estimate,requiresTimeTrim,ready:!requiresTimeTrim&&kept.length>0&&!decisions.some(x=>["unclassified","unsupported_set_structure"].includes(x.reason)),budgetMinutes:Number.isFinite(budget)?budget:null};
+ return {session:{...session,exercises:remaining.map(x=>x.exercise),warmupMinutes:warmup},decisions,estimatedMinutes:estimate,requiresTimeTrim,ready:!requiresTimeTrim&&remaining.length>0&&!decisions.some(x=>["unclassified","unsupported_set_structure"].includes(x.reason)),budgetMinutes:Number.isFinite(budget)?budget:null};
 }

@@ -133,6 +133,7 @@ export const CONFIG = {
     }
   },
   "defaultWarmupMinutes": 5,
+  "timeTrim": {"optionalRoles":["optional","finisher"],"accessoryRoles":["accessory"],"minimumAccessorySets":1},
   "equipment": [
     "bodyweight",
     "dumbbells",
