@@ -561,7 +561,8 @@ const openSwapFolds = new Set();
 const openHowTos = new Set();
 function howToHTML(exercise, compact = false) {
   const useLowStepDiagram = essentialsProgram && exercise.name === "Low dumbbell step-up";
-  const photo = !useLowStepDiagram && typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
+  const preferSpecificDiagram = typeof cgaMovementDiagrams !== "undefined" && cgaMovementDiagrams.prefersIllustration(exercise.name);
+  const photo = !useLowStepDiagram && !preferSpecificDiagram && typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
   const drawing = !photo && typeof cgaMovementDiagrams !== "undefined" ? cgaMovementDiagrams.get(exercise.name) : null;
   const media = photo || drawing;
   if (!media) return "";

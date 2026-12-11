@@ -166,6 +166,7 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  rollStart:[80,55,80,89,105,73,123,84,82,131,49,132,98,77,116,87,74,131,41,132],
  rollEnd:[111,81,79,95,128,87,145,96,82,131,49,132,121,91,138,99,74,131,41,132]
  };
+ Object.assign(P,{"boxSit":[94,72,63,103,111,81,124,83,101,105,104,132,105,85,119,87,94,105,97,132],"chairStand":[101,66,76,97,118,79,132,83,107,112,104,132,112,82,128,86,100,112,97,132],"standingLunge":[80,44,80,78,86,61,87,77,82,104,82,132,73,61,73,77,74,104,74,132],"reverseLunge":[82,67,78,101,89,85,89,101,108,101,108,132,74,85,73,101,48,128,26,123],"dbDip":[81,55,79,89,100,72,88,54,89,109,82,132,62,72,72,54,81,109,74,132],"highPush":[43,82,91,99,43,105,43,132,115,115,137,132,50,105,50,132,109,115,130,132],"bandCrunchUp":[73,54,73,88,94,67,79,53,73,131,44,132,85,67,70,53,67,129,38,130],"bandCrunchDown":[106,98,73,89,121,111,106,99,73,131,44,132,115,115,99,100,67,129,38,130],"facePullStart":[70,44,70,78,98,43,125,43,72,104,72,132,94,48,121,48,64,104,64,132],"facePullEnd":[70,44,70,78,53,50,77,39,72,104,72,132,87,53,69,35,64,104,64,132],"bandThruHinge":[108,65,61,79,88,83,70,101,78,105,82,132,82,83,65,101,70,104,74,132],"bandThruTall":[80,44,80,78,86,61,85,83,82,104,82,132,74,61,78,83,74,104,74,132],"bandDownStart":[79,44,79,78,84,68,109,65,81,104,81,132,76,68,101,65,73,104,73,132],"bandDownEnd":[79,44,79,78,84,68,87,94,81,104,81,132,76,68,79,94,73,104,73,132],"blockPullLow":[103,68,62,96,105,89,105,109,96,111,82,132,98,89,98,109,88,111,74,132],"blockPullTop":[80,44,80,78,86,61,86,91,82,104,82,132,74,61,74,91,74,104,74,132],"assistedHang":[80,44,80,79,86,27,86,10,87,105,87,132,74,27,74,10,77,105,77,132],"assistedTop":[80,17,80,52,107,38,86,10,87,78,87,105,53,38,74,10,77,78,77,105]});
  const catalog=Object.create(null);
  const add=(names,poses,labels,cues,gear="")=>{for(const name of names.split("|")){if(catalog[name.toLowerCase()])throw Error("Duplicate demo "+name);catalog[name.toLowerCase()]={name,poses:poses.split(" "),labels:labels.split("|"),cues:cues.split("|"),gear}}};
  add("Dumbbell hang clean","hinge pullHigh quarter rack","Mid-thigh hinge|Triple extension|Quarter-squat catch|Stand","Hinge to mid-thigh with dumbbells close and back neutral.|Drive hips, knees and ankles tall before pulling elbows high.|Rotate elbows under, catch in a quarter squat and stand.","db");
@@ -230,13 +231,13 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Band row","rowOut rowIn rowOut","Arms extended|Row to ribs|Return","Anchor band at chest height and step back securely.|Drive elbows toward ribs and keep torso still.|Return with control.","band");
  add("Band pulldown","pulldownUp pulldownDown pulldownUp","Arms overhead|Pull elbows down|Return","Secure band overhead.|Pull elbows down toward ribs without arching.|Control the return.","highBand");
  add("Lat pulldown|Neutral-grip pulldown","pulldownUp pulldownDown pulldownUp","Reach overhead|Pull toward chest|Return","Sit securely under cable and select prescribed grip.|Drive elbows down toward ribs; avoid swinging backward.|Return to a comfortable overhead reach.","highCable");
- add("Assisted pull-up","hang pullUp hang","Hang with assistance|Pull up|Lower","Use a stable assisted pull-up machine or correctly anchored band.|Pull elbows down until chin approaches bar; keep motion controlled.|Lower fully without dropping.","pullup");
+ add("Assisted pull-up","assistedHang assistedTop assistedHang","Band-assisted hang|Pull up|Lower","Secure a suitable assistance band to the bar and place a foot in its loop; follow the equipment instructions.|Pull elbows down until chin approaches the bar; keep motion controlled.|Lower under control and dismount safely.","assistedBand");
  add("Hanging knee raise","hang hangKnee hang","Hang|Raise knees|Lower","Hang from a secure bar and brace.","pullup");
  // Replace the single-string cue above with the complete movement-specific sequence.
  catalog["hanging knee raise"].cues=["Hang from a secure bar and brace.","Raise knees toward chest without swinging.","Lower under control and reset."];
  add("Incline chest-supported dumbbell row","benchRowOut benchRowIn benchRowOut","Bench support|Row toward ribs|Lower","Support chest on incline bench or one hand on stable bench as prescribed.|Pull dumbbell toward ribs with elbow close; keep back steady.|Lower with control.","benchDb");
  add("Bent-over dumbbell row","rowHingeOut rowHingeIn rowHingeOut","Hip hinge|Row|Lower","Hinge with knees soft and neutral spine.|Row dumbbells toward ribs without raising torso.|Lower slowly.","db");
- add("Stability-ball dumbbell bench press","benchPressIn benchPressOut benchPressIn","Weights near chest|Press up|Lower","Support upper back on stable bench or stability ball as prescribed; neutral grip where specified.|Press weights above chest with wrists stacked.|Lower under control.","benchDb");
+ add("Stability-ball dumbbell bench press","benchPressIn benchPressOut benchPressIn","Weights near chest|Press up|Lower","Support your upper back on a suitably sized stability ball with both feet planted; keep the hips stable.|Press weights above chest with wrists stacked.|Lower under control.","benchDb");
  add("Neutral-grip dumbbell bench press","neutralPressBottom neutralPressTop neutralPressBottom","Palms face in|Press over chest|Lower with palms facing in","Lie on a flat bench with feet planted and palms facing each other.|Press above the chest with wrists over elbows.|Lower with the same grip.","neutralBenchDb");
  add("Bench-supported dumbbell row","benchOneRowOut benchOneRowIn benchOneRowOut","Chest supported, one weight|Row to ribs|Lower","Keep your chest against an incline bench and hold one dumbbell.|Drive the elbow back toward the ribs.|Lower slowly and repeat on the other side.","benchOneDb");
  add("Counter push-up","counterPress counterLower counterPress","Hands on counter|Lower chest|Press away","Place both hands on a stable waist-high countertop.|Bend the elbows, bringing the chest toward the edge with the trunk braced.|Press away without letting the hips drop.","counterSupport");
@@ -304,6 +305,17 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Lateral raise","frontStand latRaise frontStand","Weights by sides|Raise to sides|Lower","Hold dumbbells at sides with elbows slightly bent.|Raise arms out to about shoulder height without swinging or shrugging.|Lower under control.","db");
  add("Banded abduction","frontStand bandAbduct frontStand","Band around legs|Move leg outward|Return","Loop a light band around the legs and use support if needed.|Move one leg sideways without leaning or rotating the hips.|Control the return and switch sides.","loopband");
  // Exact challenge variations: reuse verified base movement photos with specific cues.
+ add("Bodyweight box squat","stand boxSit stand","Start standing|Sit back to box|Stand","Stand in front of a stable box with feet planted.|Sit back until the hips lightly contact the box; stay braced.|Drive through the whole foot to stand.","boxSeat");
+ add("Sit-to-stand","boxSit chairStand stand","Seated|Shift forward and rise|Stand","Begin seated on a stable chair with feet flat.|Lean slightly forward from the hips, then push through both feet.|Stand tall and lower back to the chair under control.","boxSeat");
+ add("Bodyweight reverse lunge","standingLunge reverseLunge standingLunge","Stand|Step back and lower|Return","Stand without external load.|Step back and lower both knees, keeping the front foot planted.|Push through the front foot and return to standing.","bodyweight");
+ add("Dumbbell push press","rack dbDip overhead rack","Front rack|Knee dip|Leg drive overhead|Reset","Hold two dumbbells at shoulder height.|Make a shallow vertical knee and hip dip; drive through the legs.|Finish with weights overhead; lower to shoulders under control.","db");
+ add("Band push-up|Band-resisted push-up","highPush pushLow highPush","Band secured, arms extended|Chest lowers|Press away","Loop a light band across the upper back, trapping both ends under the palms.|Lower the chest with trunk braced.|Press against the band to return; stop if the band slips.","pushBand");
+ add("Band crunch","bandCrunchUp bandCrunchDown bandCrunchUp","Tall kneeling|Curl ribs toward pelvis|Return","Secure a band overhead and kneel facing the anchor.|Hold the band beside the head and curl the trunk without shifting the hips.|Return slowly under control.","crunchBand");
+ add("Band face pull","facePullStart facePullEnd facePullStart","Arms extended|Pull toward face|Return","Anchor a band at face height and stand securely.|Pull both ends toward the face, elbows out and hands beside the ears.|Return without leaning back.","faceBand");
+ add("Band pull-through","bandThruTall bandThruHinge bandThruTall","Stand facing away from anchor|Hinge|Extend hips","Anchor a band low behind you and hold both ends between the legs.|Hinge with soft knees and a neutral trunk.|Stand by extending the hips; avoid pulling with the arms.","throughBand");
+ add("Band pushdown","bandDownStart bandDownEnd bandDownStart","Elbows bent|Straighten elbows|Return","Anchor a band overhead and grip both ends.|Keep elbows beside ribs and extend the forearms downward.|Return slowly without moving the upper arms.","downBand");
+ add("Barbell block pull","blockPullLow blockPullTop blockPullLow","Bar on blocks|Stand tall|Return to blocks","Set matching stable blocks beneath the loaded bar plates.|Brace, push through the floor and stand without leaning back.|Lower the bar to the blocks under control.","blockBar");
+ add("Supported step-up","supportedStepSetup supportedStepTop supportedStepSetup","Plant foot and hold rail|Stand on step|Step down","Plant the whole leading foot on a stable step and hold a fixed rail.|Stand by pushing through the lead foot; use the rail only for balance.|Step down slowly.","lowStepSupport");
  const challengePhotoAliases={
     "tempo push-up":["Push-up","Lower for three seconds; maintain a straight body."],
     "tempo incline push-up":["Incline push-up","Use a stable elevated surface and lower for three seconds."],
@@ -334,6 +346,19 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  const line=(x1,y1,x2,y2,color,w=2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
  const bell=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-8 0H8" stroke="#f5b55c" stroke-width="3"/><rect x="-10" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/><rect x="5" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/></g>`;
  let equipment="",weights="";
+ if(gear==="boxSeat")equipment='<rect x="27" y="108" width="48" height="25" rx="2" fill="#536f81"/><path d="M27 108H75" stroke="#dce7ef" stroke-width="2"/>';
+ if(gear==="assistedBand"){equipment='<path d="M18 132V10H142V132" stroke="#6c8193" stroke-width="3" fill="none"/>';weights='<path d="M92 10L'+(ax+4)+' '+ay+'Q'+ax+' '+(ay+5)+' '+(ax-4)+' '+ay+'L87 10" stroke="#f5b55c" stroke-width="2.5" fill="none"/>';}
+ if(gear==="pushBand")weights='<path d="M'+wx+' '+wy+' Q'+(sx-12)+' '+(sy-5)+' '+sx+' '+(sy-7)+' Q'+(sx+8)+' '+(sy-5)+' '+wx2+' '+wy2+'" fill="none" stroke="#f5b55c" stroke-width="3"/>';
+ if(["crunchBand","faceBand","throughBand","downBand"].includes(gear)){
+   const [anchorX,anchorY]=gear==="throughBand"?[17,129]:gear==="faceBand"?[145,43]:[145,12];
+   equipment='<path d="M'+anchorX+' 10V133" stroke="#8295a1" stroke-width="4"/><circle cx="'+anchorX+'" cy="'+anchorY+'" r="4" fill="#dce7ef"/>';
+   weights=line(anchorX,anchorY,wx,wy,"#f5b55c",2.5)+line(anchorX,anchorY,wx2,wy2,"#f5b55c",2.5);
+ }
+ if(gear==="blockBar"){
+   equipment='<rect x="65" y="121" width="27" height="12" rx="1" fill="#536f81"/><rect x="113" y="121" width="27" height="12" rx="1" fill="#536f81"/>';
+   weights=line(wx-26,wy,wx+26,wy,"#f5b55c",3)+'<rect x="'+(wx-31)+'" y="'+(wy-12)+'" width="8" height="24" rx="2" fill="#f5b55c"/><rect x="'+(wx+23)+'" y="'+(wy-12)+'" width="8" height="24" rx="2" fill="#f5b55c"/>';
+ }
+
  if(gear==="lowStepDb"||gear==="lowStepSupport")equipment='<rect x="100" y="115" width="46" height="18" rx="2" fill="#526879"/>';
  if(gear==="lowStepSupport")equipment+='<path d="M137 43V133" stroke="#8295a1" stroke-width="4"/>';
  if(gear==="supportedDb")equipment='<path d="M137 31V133" stroke="#8295a1" stroke-width="4"/>';
@@ -361,7 +386,7 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  if(gear==="step")equipment='<rect x="104" y="96" width="43" height="36" rx="3" fill="#526879"/>';
  if(gear==="seat"||gear==="oneDbSeat"||gear==="medballSeat"||gear==="highCable")equipment='<path d="M61 83H104M67 84V132M98 84V132" stroke="#6c8193" stroke-width="5" fill="none"/>';
  if(gear==="benchDb"||gear==="bench"){if(profile.poses[index].startsWith("benchPress"))equipment='<path d="M36 88H110M52 90V132M99 90V132" stroke="#6c8193" stroke-width="7" fill="none"/>';else if(profile.poses[index].startsWith("benchRow"))equipment='<path d="M54 102L112 58M77 87V132" stroke="#6c8193" stroke-width="7" fill="none"/>';else equipment='<path d="M26 106H64M31 106V132M58 106V132" stroke="#6c8193" stroke-width="6" fill="none"/>';}
- if(name.toLowerCase().includes("stability-ball dumbbell"))equipment='<circle cx="76" cy="102" r="31" fill="#4f7180"/>';
+ if(name.toLowerCase().includes("stability-ball dumbbell"))equipment='<circle cx="57" cy="106" r="27" fill="#4f7180" stroke="#8295a1" stroke-width="2"/>';
  if(gear==="rollball")equipment=`<circle cx="${Math.min(wx,140)}" cy="110" r="23" fill="#4f7180"/>`;
  if(gear==="ball")equipment='<circle cx="75" cy="84" r="19" fill="#4f7180"/>';
  if(gear==="wall"||gear==="support")equipment='<path d="M137 20V132" stroke="#6c8193" stroke-width="5"/>';
@@ -410,10 +435,13 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -19 176 165" role="img" aria-label="${h(name)} — ${h(profile.labels[index])}"><defs><linearGradient id="cga-bg" x2="0" y2="1"><stop stop-color="#273946"/><stop offset="1" stop-color="#101b24"/></linearGradient></defs><rect x="-8" y="-19" width="176" height="165" rx="7" fill="url(#cga-bg)"/>${floor}${mat}${equipment}${body}${weights}${alignment}${liftGuide}${poly([pt(6,138),pt(154,138)],"#526879",.6)}</svg>`;
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
  }
+ const preferredIllustrations=new Set(["bodyweight box squat","sit-to-stand","bodyweight reverse lunge","dumbbell push press","band push-up","band-resisted push-up","band crunch","band face pull","band pull-through","band pushdown","barbell block pull","supported step-up"]);
+ function prefersIllustration(name){return preferredIllustrations.has(String(name).toLowerCase());}
  function get(name){const key=String(name).toLowerCase();const alias=challengePhotoAliases[key];if(alias){
+   if(prefersIllustration(alias[0])){const base=get(alias[0]);return {...base,desc:[alias[1],...base.desc]};}
    const base=typeof exerciseMedia!=="undefined"?exerciseMedia[alias[0]]:null;
    if(base)return {type:"image",images:base.images,labels:base.labels||["Start","Finish"],desc:[alias[1],...(base.desc||base.steps||[])],credit:"Free Exercise DB · base movement photos with CGA variation cues"};
    if(key==="paused split squat"){const split=catalog["dumbbell split squat"];return {type:"image",images:split.poses.map((_,i)=>draw(name,split,i)),labels:split.labels,desc:[alias[1],...split.cues],credit:"CGA Athletics · instructional illustration"};}
   }const p=catalog[key];if(!p)return null;return {type:"image",images:p.poses.map((_,i)=>draw(name,p,i)),labels:p.labels,desc:p.cues,credit:"CGA Athletics · instructional illustration"}}
- return {get,catalog};
+ return {get,catalog,prefersIllustration};
 })();
