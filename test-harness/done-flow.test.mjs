@@ -238,11 +238,18 @@ async function functionalSuite(port) {
       field(window, 0, "load").value === "215" && field(window, 0, "value").value === "3" &&
       field(window, 0, "rpe").value === "7" && statusOf(window, 0) === "Set logged");
     const active = window.document.activeElement;
-    check("(e) focus is restored to the focused row's Done button after the redraw",
+    check("(e) focus is restored to the visible next row's Done button after the redraw",
       active?.hasAttribute?.("data-next-set") &&
-      active.closest(".set-card")?.dataset.rowSet === "2",
+      active.closest(".set-card")?.dataset.rowSet === "3" &&
+      !active.closest(".set-card").hidden,
       `active=${active?.tagName}.${active?.className} row=${active?.closest?.(".set-card")?.dataset.rowSet}`);
 
+    // Focus mode collapses completed rows, and the full view restores editing.
+    check("(g) completed rows are collapsed and the next set stays visible",
+      squatRow(window,0).hidden && squatRow(window,2).hidden && !squatRow(window,3).hidden);
+    click(window,window.document.querySelector("[data-cga-full]"));
+    check("(g) full-workout toggle reveals completed rows for editing",
+      !squatRow(window,0).hidden && !squatRow(window,2).hidden);
     // (f) correcting a logged value returns the row to draft until reconfirmed
     type(window, field(window, 0, "rpe"), "7.5");
     row = journalState(window).sessions["0-0"].sets.squat["0"];
