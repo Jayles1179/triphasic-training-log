@@ -53,3 +53,30 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "3"
           command: deploy --config wrangler.toml
+
+      - name: Verify deployed application assets
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          base="https://app.cgaathletics.fit"
+          for asset in app.js swaps.js program.js program-rpe.js program-megan.js program-athlete.js program-functional.js program-conjugate.js program-furnace.js movement-diagrams.js; do
+            verified=false
+            for attempt in 1 2 3 4 5 6; do
+              if curl --fail --silent --show-error --connect-timeout 10 --max-time 20 -H 'Cache-Control: no-cache' "$base/$asset?commit=$GITHUB_SHA&attempt=$attempt" -o "$temp/$asset" &&
+                 cmp -s "production-source/web/$asset" "$temp/$asset"; then
+                verified=true
+                break
+              fi
+              sleep 5
+            done
+            if [ "$verified" != true ]; then
+              echo "::error::Production asset $asset does not match tested source"
+              exit 1
+            fi
+            printf 'LIVE HTTP 200 /%s SHA256 ' "$asset"
+            sha256sum "$temp/$asset" | cut -d' ' -f1
+          done
+          echo "Verified production assets against tested commit $GITHUB_SHA"

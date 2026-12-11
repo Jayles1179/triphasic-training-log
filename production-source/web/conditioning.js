@@ -77,6 +77,15 @@ function choicesFor(dateKey,week,entries) {
       ["Light treadmill walk",20,2,"Flat to 3% grade, fully conversational. Low-readiness days still move."]
     ],reason:templateName + " — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady incline walk when middling, an easy walk when running low. No treadmill? Take the same tiers outdoors."};
   }
+  if (typeof programMeta !== "undefined" && programMeta.program === "essentials") {
+    const settings = rpeSettings();
+    const plans = ["mid", "low"].map(band => {
+      const [exercise] = athConditioningSession(band, settings);
+      return [exercise.name, exercise.target, band === "low" ? 2 : 3, exercise.detail];
+    });
+    plans.push(["Recovery walk", 15, 2, foundryExerciseCues["Recovery walk"].join(" ")]);
+    return {plans, reason:"Foundry Strength — optional conversational conditioning. Choose walking, a stationary bike or a rowing machine on Day 4. Skip conditioning if pain is present."};
+  }
   if (typeof programMeta !== "undefined" && programMeta.program === "functional") {
     const settings=rpeSettings();
     return {plans:["high","mid","low"].map((band,i)=>[["Brisk intervals + recovery","Steady aerobic work","Easy recovery"][i],[30,28,20][i],[7,4,2][i],athConditioningSession(week%4===3&&band==="high"?"mid":band,settings).map(ex=>ex.detail).join(" ")]),reason:"Functional Performance — match conditioning to readiness; weeks 4 and 8 reduce intensity. Skip if pain is present."};
@@ -118,7 +127,7 @@ function renderConditioning() {
   // list is exactly what it has always been.
   const types = typeof programMeta !== "undefined" && programMeta.program === "megan"
     ? ["Run","Run–walk","Walk","Bike","Other"]
-    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "functional"].includes(programMeta.program)
+    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "functional", "essentials"].includes(programMeta.program)
     ? ["Run","Run–walk","Walk","Treadmill","Bike","Rowing","Other"]
     : ["Run","Run–walk","Walk","Treadmill","Other"];
   const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});

@@ -1138,8 +1138,72 @@ const rpeChallengeSwaps = {
   "rpe-db-press":[alternative("Paused dumbbell overhead press","Pause briefly at shoulder height without arching; use a lighter load.",{weighted:true,perHand:true,target:6,challengeOnly:true})]
 };
 
+// Shared, curated same-pattern challenges for the set-logging programs.
+// Keep the ordinary swap catalog stable; use the original equipment and
+// preserve side/hand semantics. Only the named slots are eligible.
+const sharedChallengeSources = {
+  "triphasic":{"row":"rpe-cs-row","db-rdl":"rpe-db-rdl"},
+  "megan":{"push-up":"rpe-push-up","glute-bridge":"rpe-glute-bridge","db-rdl":"rpe-db-rdl","press":"rpe-db-press"},
+  "functional":{"fp-incline":"rpe-incline-push-up","fp-push":"rpe-push-up","fp-deadbug":"rpe-dead-bug","fp-row":"rpe-db-row","fp-csrow":"rpe-cs-row"},
+  "athlete":{"ath-db-rdl":"rpe-db-rdl","ath-db-row":"rpe-db-row","ath-cs-row":"rpe-cs-row","ath-inverted-row":"rpe-inverted-row","ath-dead-bug":"rpe-dead-bug","ath-glute-bridge":"rpe-glute-bridge","ath-db-press":"rpe-db-press","ath-incline-push-up":"rpe-incline-push-up","ath-push-up":"rpe-push-up"},
+  "conjugate":{"conj-db-rdl":"rpe-db-rdl","conj-split-squat":"rpe-split-squat","conj-db-row":"rpe-db-row","conj-cs-row":"rpe-cs-row","conj-db-press":"rpe-db-press","conj-dead-bug":"rpe-dead-bug"}
+};
+function challengeVariantsFor(exercise) {
+  if (!exercise) return [];
+  const program = typeof programMeta === "undefined" ? "rpe" : programMeta.program;
+  if (program === "rpe") return rpeChallengeSwaps[exercise.id] ?? [];
+  const source = sharedChallengeSources[program]?.[exercise.id];
+  if (!source) return [];
+  return (rpeChallengeSwaps[source] ?? []).filter(option =>
+    option.weighted === exercise.weighted && !option.experiencedOnly &&
+    !swapChoices(exercise).some(existing=>existing.name===option.name)).map(option => ({
+      ...option, perHand: !!exercise.perHand, perSide: !!exercise.perSide,
+      target: Math.min(option.target, exercise.target),
+      cap: Math.min(6, Number.isFinite(exercise.cap) ? exercise.cap : 6),
+      note: option.note + (exercise.weighted ? " Use no more than the previous set's load." : "")
+    }));
+}
+function sharedChallengeAllowed(record, session, original, index, week = 0) {
+  if (!original || !record || record.finished || record.downgrade ||
+      session?.rpePicker || session?.rpeDeload || session?.screeningCaps ||
+      session?.rpeAnchor === "conditioning" || session?.furnaceCircuit ||
+      session?.optional || original.unit?.startsWith("reps") !== true ||
+      original.conjMain || original.conjMe || original.fastWork || original.tempoGuidance ||
+      /Calibration set:|benchmark|retest|speed work|explosive|ballistic|max intent/i.test(original.detail??"") ||
+      original.logKey || original.plannedSwap || record.swaps?.[original.id] ||
+      record.adaptations?.length || record.checkin?.fatigue?.length ||
+      index < 1 || index >= original.sets ||
+      (typeof unloadWeek !== "undefined" && week === unloadWeek) ||
+      (typeof legacyUnload === "function" && legacyUnload(week,record)) ||
+      (typeof phases !== "undefined" && phases.some(p=>p.style==="unloading" && week>=p.start && week<p.end))) return false;
+  const checkin=record.checkin;
+  if (checkin && (Number(checkin.energy)<=2 || Number(checkin.soreness)>=9 ||
+      Number(checkin.workdayRpe)===10 || (checkin.sleepHours!=null && Number(checkin.sleepHours)<5))) return false;
+  if (session?.rpeBand && !["low","mid","high"].includes(record.band)) return false;
+  return challengeVariantsFor(original).length > 0;
+}
+function sharedChallengeOptions(record, session, original, index, settings = {}, week = 0) {
+  if (!sharedChallengeAllowed(record,session,original,index,week)) return [];
+  const bandCap = {low:6,mid:7,high:8}[record.band] ?? 6;
+  const cap=Math.min(6,bandCap,Number.isFinite(original.cap)?original.cap:6);
+  const prior=record.sets?.[original.id]?.[index-1];
+  if (!prior?.done || !Number.isFinite(original.target) || Number(prior.value ?? prior.reps)<original.target ||
+      !Number.isFinite(Number(prior.value ?? prior.reps)) ||
+      prior.rpe==null || prior.rpe==="" || !Number.isFinite(Number(prior.rpe)) ||
+      Number(prior.rpe)<1 || Number(prior.rpe)>cap-1 ||
+      (original.weighted && (prior.load==null || prior.load==="" || !Number.isFinite(Number(prior.load)) || Number(prior.load)<0))) return [];
+  const used=Object.entries(record.sets??{}).some(([key,rows])=>
+    (key===original.id || key.startsWith(original.id+":")) &&
+    Object.values(rows?.[index]??{}).some(value=>value!=="" && value!=null && value!==false));
+  if(used)return [];
+  return performedSwapChoices(original).filter(option=>option.challengeOnly &&
+    (!option.needs || settings.gear?.[option.needs]) &&
+    (!option.experiencedOnly || settings.experience==="experienced"))
+    .map(option=>({...option,cap:Math.min(option.cap??cap,cap)}));
+}
+
 function swapChoices(exercise, style, includeChallenges = false) {
-  const choices = [...(swaps[exercise.id] ?? []), ...(includeChallenges ? rpeChallengeSwaps[exercise.id] ?? [] : [])].map(option => {
+  const choices = [...(swaps[exercise.id] ?? []), ...(includeChallenges ? challengeVariantsFor(exercise) : [])].map(option => {
     const logKey = exercise.id + ":" + option.name.toLowerCase().replace(/[^a-z0-9]+/g,"-");
     const rest = exercise.detail.match(/Rest [^.]+\./)?.[0];
     const keepDetails = ["squat","squat-primer","bench","deadlift"].includes(exercise.id);
@@ -1152,14 +1216,16 @@ function swapChoices(exercise, style, includeChallenges = false) {
     // and silently dropped the tempo instruction.)
     const tempoCue = exercise.detail.match(
       /Control the lowering phase\.|Keep each rep smooth and leave at least \d+ reps in reserve\.|Pause briefly at the top\./)?.[0];
-    const cue = option.cue ?? (keepDetails ? exercise.detail :
+    const foundry = typeof foundryExerciseCues !== "undefined" && foundryExerciseCues[option.name];
+    const cue = foundry ? foundryLiftingDetail(option.name) : option.cue ?? (keepDetails ? exercise.detail :
       [tempoCue,rest].filter(Boolean).join(" ") || undefined);
     const low = option.starterFactor && exercise.low ? Math.max(5,Math.floor(exercise.low*option.starterFactor/5)*5) : undefined;
     const target = option.target ?? (option.repOffset && !exercise.fastWork && exercise.cap ?
       exercise.target+option.repOffset : exercise.target);
     return {...exercise, ...option, logKey, low, high:undefined, target,
       weighted:option.weighted ?? exercise.weighted,
-      detail:[option.note,cue].filter(Boolean).join(" ")};
+      ...(foundry && option.weighted === false ? {perHand:false} : {}),
+      detail:foundry ? cue : [option.note,cue].filter(Boolean).join(" ")};
   });
   // When a style is given, rank the choices to fit the day: alternatives
   // tagged for the day's style first, neutral ones next, and alternatives
