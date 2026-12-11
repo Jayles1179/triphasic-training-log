@@ -61,6 +61,11 @@ const session = value => safeRecord(value, {
   }),
   computedScore:value => metric(value) && Number(value) >= 3 && Number(value) <= 30,
   computedBand:value => ["high", "mid", "low"].includes(value),
+  occupationalTier:value=>Number.isInteger(value)&&value>=1&&value<=4,
+  occupationalScore:value=>typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=100,
+  occupationalCheckin:value=>typeof value==="string"&&/^[a-f0-9-]{36}$/.test(value),
+  occupationalHold:value=>typeof value==="boolean",
+  occupationalDate:value=>typeof value==="string"&&dateKeys.test(value),
   // Furnace stamps (v1; only furnace records write them). The deployed
   // circuit and its format, the circuit timer's clock fields (numeric,
   // mirroring the workout clock's), and the journaled score — rounds
@@ -1509,6 +1514,15 @@ const worker = {
       } catch {
         return json({error:"Screening temporarily unavailable"}, 503);
       }
+    }
+    if (url.pathname === "/api/occupational-readiness") {
+      if (!account) return json({error:"Sign-in required"},401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"},403);
+      if (account.member && account.underage) return json({error:"Account held by the age gate"},403);
+      try {
+        if(account.member && (await resolveMemberProgram(request,env,account)).kind!=="one")return json({error:"Program not available"},403);
+        return await occupationalReadiness.readinessRoute(request,env.DB,account.id,url,json,occupationalReadinessSchema);
+      } catch { return json({error:"Readiness temporarily unavailable"},503); }
     }
     if (url.pathname === "/api/journal") {
       if (!account) return json({error:"Sign-in required"}, 401);

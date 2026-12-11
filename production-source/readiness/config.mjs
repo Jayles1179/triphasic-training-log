@@ -1,7 +1,7 @@
-// Central tuning configuration; disabled until integration and regression review.
+// Central tuning configuration; manual occupational readiness is opt-in.
 export const CONFIG = {
   "version": "occupational-v1",
-  "enabled": false,
+  "enabled": true,
   "pillarMax": {
     "autonomic": 25,
     "sleep": 25,

@@ -121,3 +121,19 @@ test('optional work trims before accessory sets; required work and groups stay i
  const grouped={exercises:[{id:'main',sets:2},{id:'extra',sets:3,role:'accessory',group:'A'}]};
  assert.equal(prescribe(grouped,{tier:1},library,{minutes:9}).ready,false);
 });
+
+import {validateReadinessInput,readinessBandLimit,readinessHold,conservativeBand} from '../production-source/readiness/api.mjs';
+test('manual API requires explicit answers; rejects foreign account and forged baseline',()=>{
+ const good={date:'2026-12-11',jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
+ assert.equal(validateReadinessInput(good),true);
+ assert.equal(validateReadinessInput({...good,userId:'other'}),false);
+ assert.equal(validateReadinessInput({...good,baseline:{nights:30}}),false);
+ assert.equal(validateReadinessInput({...good,acutePain:true}),false);
+ assert.equal(validateReadinessInput({...good,date:'2026-02-31'}),false);
+ assert.equal(validateReadinessInput({...good,biometric:{source:'apple',hrvType:'SDNN',hrv:50,rhr:55}}),true);
+});
+test('occupational band is downgrade-only and pain or illness offers rest',()=>{
+ assert.equal(readinessBandLimit(3),'low');assert.equal(conservativeBand('high',3),'low');
+ assert.equal(conservativeBand('low',1),'low');assert.equal(readinessHold({acutePain:true},{tier:1}),true);
+ assert.equal(readinessHold({feelingSick:true},{tier:1}),true);assert.equal(readinessHold({},{tier:4}),true);
+});

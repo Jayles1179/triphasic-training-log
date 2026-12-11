@@ -16,5 +16,9 @@ const worker = await readFile(join(root, "worker", "index.mjs"), "utf8");
 // numbers with the very code the harness suites and the baselines
 // script test (web/baselines.js is the single source).
 const baselines = await readFile(join(webDir, "baselines.js"), "utf8");
+// Bundle the same tested readiness functions into the Worker; keep web assets byte-identical.
+const readinessModules = await Promise.all(["config.mjs","scoring.mjs","api.mjs"].map(name=>readFile(join(root,"readiness",name),"utf8")));
+const readinessSchema = await readFile(join(root,"drizzle","0001_occupational_readiness.sql"),"utf8");
+const readinessBundle = "const occupationalReadiness = (()=>{\n"+readinessModules.map(source=>source.replace(/^import .*;\s*$/gm,"").replace(/^export /gm,"")).join("\n")+"\nreturn {readinessRoute};\n})();\nconst occupationalReadinessSchema = "+JSON.stringify(readinessSchema)+";\n";
 await mkdir(join(root, "dist", "server"), {recursive:true});
-await writeFile(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\n" + baselines + "\n" + worker);
+await writeFile(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\n" + baselines + "\n" + readinessBundle + "\n" + worker);
