@@ -388,3 +388,15 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 
 /* Local illustrated movement sequences retain responsive two-up layout. */
 .howto-photos.howto-diagrams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.howto-diagrams figure{margin:0;min-width:0}.howto-diagrams img{width:100%;height:auto;aspect-ratio:160/153;object-fit:contain}.howto-diagrams figcaption{font-size:.85rem;line-height:1.3}.drill-demo{margin:.5rem 0}.drill-demo h4{margin:.25rem 0}
+
+/* Shared workout focus: completed sets remain editable in Full workout. */
+.cga-workout-flow{position:sticky;top:0;z-index:25;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:12px 0;box-shadow:0 3px 12px #0003}
+.cga-workout-flow small{display:block;color:var(--muted);margin-top:4px}
+.cga-workout-flow [data-cga-fatigue]{flex:1 0 100%;color:var(--ink);border-left:3px solid #e28c45;padding:8px;margin:0;background:var(--field-bg)}
+.cga-flow .set-card.recorded{border-left:3px solid #e35b65;border-color:#e35b65}
+.cga-focus .set-card.up-next{min-height:clamp(230px,45vh,470px);display:flex;flex-direction:column;justify-content:center;scroll-margin-top:140px}
+.cga-focus .set-card.up-next .set-target{font-size:1.12rem}
+.cga-focus .set-card.up-next .log-row{margin-block:14px}
+.cga-focus .set-card.up-next .set-footer{margin-top:10px}
+.cga-focus .set-card[hidden],.cga-focus .exercise[hidden],.cga-focus .round[hidden],.cga-focus .drill[hidden]{display:none!important}
+@media(max-width:450px){.cga-workout-flow .button{font-size:.8rem;padding-inline:9px}.cga-focus .set-card.up-next{min-height:40vh;scroll-margin-top:160px}}
