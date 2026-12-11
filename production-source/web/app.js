@@ -447,6 +447,7 @@ function rpeBodyweightChallengeSource(exercise) {
 }
 function rpeChallengeKey(id,index) { return keyFor(state.week,state.day) + ":" + id + ":" + index; }
 function rpeChallengeChoices(id,index) {
+  if (currentRecord().occupationalTier>=3) return [];
   if (furnaceProgram) return [];
   const record = currentRecord();
   const session = getSession(state.week,state.day,record);
@@ -829,6 +830,63 @@ function rpeModalityToggleHTML(session) {
 // optional sleep select, and optional multi-select localized fatigue
 // with a sore/pain follow-up per flagged area. Nothing is pre-selected;
 // the Deploy button arms once the three scores are answered.
+// Optional occupational check-in: no changes to an existing workout, no
+// implicit wearable data, and no path that raises an authored/screening cap.
+function occupationalLimit(tier){return ({1:"high",2:"mid",3:"low",4:"low"})[tier]??null;}
+function occupationalBand(band,record){
+  const limit=occupationalLimit(record?.occupationalTier), order={low:1,mid:2,high:3};
+  return limit&&order[band]>order[limit]?limit:band;
+}
+function occupationalDay(){
+  const d=new Date();
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+}
+function occupationalCurrent(record){
+  return record?.occupationalDate===occupationalDay() || Boolean(record?.band);
+}
+function occupationalResultHTML(record){
+  if(!record.occupationalTier||!occupationalCurrent(record))return "";
+  return '<div class="notice"><strong>Occupational readiness · Tier '+record.occupationalTier+' · '+Math.round(record.occupationalScore)+'/100</strong><p>'+
+    (record.occupationalHold?'Rest or reschedule today. If pain or illness persists, seek qualified advice.':"Today's existing program and screening limits still apply. Maximum band: "+occupationalLimit(record.occupationalTier).toUpperCase()+".")+'</p></div>';
+}
+function occupationalCheckinHTML(draft,record){
+  if(previewActive())return "";
+  const v=draft.occInputs??{},pick=(key,label,values)=>'<label class="field">'+label+'<select data-occ-input="'+key+'"><option value="">Select</option>'+values.map(([value,text])=>'<option value="'+value+'" '+(String(v[key]??"")===String(value)?"selected":"")+'>'+text+'</option>').join("")+'</select></label>';
+  const rating=[[1,"1 · Very low"],[2,"2 · Low"],[3,"3 · Moderate"],[4,"4 · High"],[5,"5 · Very high"]];
+  return '<details id="occupational-checkin" '+(draft.occOpen||record.occupationalTier?"open":"")+'><summary>Occupational readiness (optional)</summary><p class="muted">Record today’s work demands, sleep and how you feel. Saving stores these answers privately with your signed-in account; no automatic wearable data is assumed.</p>'+
+    pick("jobTier","Usual job demands",[[1,"Mostly seated"],[2,"Mixed physical work"],[3,"Heavy physical work"]])+
+    pick("shift","Today’s work",["off","light","normal","hard","brutal"].map(x=>[x,x]))+
+    pick("stress","Stress",rating)+pick("soreness","Soreness",rating)+
+    '<label class="field">Sleep last night (hours)<input data-occ-input="sleepHours" type="number" min="0" max="24" step=".5" value="'+escapeHTML(String(v.sleepHours??draft.sleep??""))+'"></label>'+
+    pick("acutePain","New or acute pain",[["no","No"],["yes","Yes"]])+pick("painArea","Pain area (if yes)",[["knee","Knee"],["low_back","Low back"],["shoulder","Shoulder"],["elbow_wrist","Elbow / wrist"],["hip","Hip"]])+
+    pick("feelingSick","Feeling ill",[["no","No"],["yes","Yes"]])+
+    '<button type="button" class="button" data-occ-save '+(draft.occPending?"disabled":"")+'>'+(draft.occPending?"Saving…":"Save readiness")+'</button>'+
+    (draft.occError?'<p role="alert">'+escapeHTML(draft.occError)+'</p>':"")+
+    occupationalResultHTML(record)+'</details>';
+}
+async function occupationalSave(button){
+  const draft=rpeDraft(),key=draft.key,record=currentRecord();
+  if(record.finished||record.band||record.workoutStartedAt||rpeSetsLogged(record)||previewActive()||draft.occPending)return;
+  const fields=Object.fromEntries([...view.querySelectorAll("[data-occ-input]")].map(el=>[el.dataset.occInput,el.value]));
+  draft.occInputs=fields;draft.occOpen=true;
+  if(["jobTier","shift","stress","soreness","sleepHours","acutePain","feelingSick"].some(k=>fields[k]==="")||(fields.acutePain==="yes"&&!fields.painArea)){
+    draft.occError="Answer every required readiness field and select the pain area if applicable.";render();return;
+  }
+  draft.occPending=true;draft.occError="";button.disabled=true;button.textContent="Saving…";
+  const deploy=view.querySelector("[data-rpe-deploy]");if(deploy)deploy.disabled=true;
+  try{
+    const payload={date:occupationalDay(),jobTier:Number(fields.jobTier),shift:fields.shift,stress:Number(fields.stress),soreness:Number(fields.soreness),sleepHours:Number(fields.sleepHours),acutePain:fields.acutePain==="yes",painAreas:fields.acutePain==="yes"?[fields.painArea]:[],feelingSick:fields.feelingSick==="yes"};
+    const response=await fetch("/api/occupational-readiness",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    if(!response.ok)throw Error("save");
+    const result=await response.json();
+    if(![1,2,3,4].includes(result.tier)||!Number.isFinite(result.total)||typeof result.hold!=="boolean"||typeof result.id!=="string")throw Error("response");
+    if(rpeCheckinDraft!==draft||key!==keyFor(state.week,state.day)||currentRecord().band||currentRecord().finished)return;
+    const saved=mutateCurrent();
+    Object.assign(saved,{occupationalTier:result.tier,occupationalScore:result.total,occupationalHold:result.hold,occupationalCheckin:result.id,occupationalDate:payload.date});
+    persist();
+  }catch{draft.occError="Readiness could not be saved. Retry before using this result.";}
+  finally{draft.occPending=false;if(rpeCheckinDraft===draft)render();}
+}
 function rpeCheckinHTML(session) {
   const draft = rpeDraft();
   const anchorLine = session.conjDayLine ?
@@ -845,7 +903,9 @@ function rpeCheckinHTML(session) {
     <div class="rpe-scores">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(score =>
       `<button type="button" class="button rpe-score" data-rpe-checkin="${field}" data-value="${score}" aria-pressed="${draft[field] === score}">${score}</button>`).join("")}</div></div>`;
   const sleepValues = ["", ...Array.from({ length: 25 }, (_, index) => String(index / 2))];
-  const ready = draft.workday !== null && draft.energy !== null && draft.soreness !== null;
+  const record=currentRecord();
+  const occupationalHold=occupationalCurrent(record)&&record.occupationalHold;
+  const ready = draft.workday !== null && draft.energy !== null && draft.soreness !== null && !occupationalHold && !draft.occPending;
   return `<div class="rpe-picker rpe-checkin">
     <h3>Pre-workout check-in</h3>
     <p class="muted">Fifteen seconds, answered honestly: how physical was the workday, what's left in the tank, and what's sore. The answers deploy today's tier. There is no wrong answer: a LOW day still advances the rotation and never counts as a failed day.</p>
@@ -868,8 +928,9 @@ function rpeCheckinHTML(session) {
       </div>`;
     }).join("")}</div>
     <p class="muted">Sore eases the matching part of the workout a step. Pain is different: the movement is swapped out entirely, and the day carries a stop-and-reassess note.</p></div>
+    ${occupationalCheckinHTML(draft,record)}
     <div class="actions"><button type="button" class="button primary" data-rpe-deploy ${ready ? "" : "disabled"}>Deploy my day</button></div>
-    ${ready ? "" : `<p class="muted">Answer workday, energy and soreness to deploy the day.</p>`}
+    ${ready ? "" : occupationalHold ? '<p class="muted">Today’s readiness check-in recommends rest. Recheck on your next training day.</p>' : '<p class="muted">Answer workday, energy and soreness to deploy the day.</p>'}
   </div>`;
 }
 // The fatigue editor inside the band banner (v5): the flagged areas can
@@ -900,7 +961,7 @@ function rpeBandBannerHTML(session,saved) {
   const band = session.rpeBand;
   const order = {high:3, mid:2, low:1};
   const logged = rpeSetsLogged(saved) || (furnaceProgram && furnaceStarted(saved));
-  const options = ["high","mid","low"].filter(other => other!==band && (!logged || order[other]<order[band]));
+  const options = ["high","mid","low"].filter(other => other!==band && (!logged || order[other]<order[band]) && occupationalBand(other,saved)===other);
   const anchorText = session.rpeAnchor==="conditioning" ? "Conditioning" : `${rpeAnchorTitles[session.rpeAnchor]} anchor`;
   // Furnace sessions carry a circuit instead of an anchor and a block:
   // the banner's context names the circuit, its format and its clock.
@@ -929,6 +990,7 @@ function rpeBandBannerHTML(session,saved) {
     ${rpeFatigueEditOpen ? rpeFatigueEditorHTML(logged) : ""}` : "";
   return `<div class="notice rpe-band-banner"><strong>${rpeBandLabels[band]} band</strong> ${infoButtonHTML("band")} · ${contextText}
     ${downgradeLine}
+    ${occupationalResultHTML(saved)}
     ${saved.whyLine ? `<br><span class="rpe-whyline">${escapeHTML(saved.whyLine)}</span>` : ""}
     ${session.rpeCondNote ? `<br><strong>${escapeHTML(session.rpeCondNote)}</strong>` : ""}
     ${bandActions}
@@ -1544,6 +1606,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const trend=nextExercise?.unit==="reps" && nextExercise.weighted ? cgaPerformanceTrend(state.sessions,exerciseLogKey(nextExercise),cgaFatigueConfig):null;
   const warning=toolbar.querySelector("[data-cga-fatigue]");
   const warnings=[];
+  if (record.occupationalTier>=3) warnings.push("Occupational readiness: reduced effort today; no optional harder-set challenges.");
   if (fatigue.active) warnings.push("Sustained high effort: use a lighter load, allow extra rest and keep the prescribed effort cap. Stop if technique deteriorates.");
   if (trend) warnings.push("Performance trend: "+trend.drop+"% fewer reps at the same load across three comparable sessions, with RPE up "+trend.rpeRise+". Consider a lighter session.");
   warning.textContent=warnings.join(" ");
@@ -1812,6 +1875,7 @@ function writeScoreField(record,field) {
 }
 view.addEventListener("input",event=>{
   const field = event.target;
+  if(field.dataset.occInput!==undefined){const draft=rpeDraft();(draft.occInputs??={})[field.dataset.occInput]=field.value;draft.occOpen=true;return;}
   if (!field.matches("[data-field],[data-score],#notes,#duration") || currentRecord().finished) return;
   if (field.validity && !field.validity.valid) {
     field.setAttribute("aria-invalid","true");
@@ -2004,6 +2068,7 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (button.hasAttribute("data-occ-save")) { void occupationalSave(button); return; }
   if (button.hasAttribute("data-cga-full")) {
     cgaFullWorkout=!cgaFullWorkout;
     cgaApplyWorkoutFocus(!cgaFullWorkout);
@@ -2096,7 +2161,7 @@ view.addEventListener("click",event=>{
     // gone from new deploys — the three inputs are the record now.
     if (currentRecord().finished) return;
     const draft = rpeDraft();
-    if (draft.workday === null || draft.energy === null || draft.soreness === null) return;
+    if (draft.workday === null || draft.energy === null || draft.soreness === null || draft.occPending || (occupationalCurrent(currentRecord())&&currentRecord().occupationalHold)) return;
     const session = getSession(state.week, state.day, currentRecord());
     const checkin = {
       workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness,
@@ -2108,7 +2173,8 @@ view.addEventListener("click",event=>{
     record.checkin = checkin;
     record.computedScore = result.score;
     record.computedBand = result.band;
-    record.band = result.band;
+    if(!occupationalCurrent(record))for(const key of ["occupationalTier","occupationalScore","occupationalHold","occupationalCheckin","occupationalDate"])delete record[key];
+    record.band = occupationalBand(result.band,record);
     if (furnaceProgram) {
       // Furnace stamps the circuit and its format instead of an anchor
       // and a block — the deployed session never changes its circuit.
@@ -2194,7 +2260,7 @@ view.addEventListener("click",event=>{
     const next = button.dataset.rpeBand;
     const record = mutateCurrent();
     const current = record.band;
-    if (["high","mid","low"].includes(next) && next!==current) {
+    if (["high","mid","low"].includes(next) && next!==current && occupationalBand(next,record)===next) {
       const logged = Object.values(record.sets ?? {}).some(sets =>
         Object.values(sets ?? {}).some(row => row && (validNumber(row?.value) || validNumber(row?.load)))) ||
         (furnaceProgram && furnaceStarted(record));
