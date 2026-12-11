@@ -27,4 +27,4 @@ assert.equal(api.rpeNextSetSuggestion(ex,{load:20,value:8,rpe:9}).direction,"dow
 assert.equal(api.rpeNextSetSuggestion(ex,{load:20,value:8,rpe:""}),null);
 const rows=api.athLoggedRows({sets:{[ex.id]:{0:{load:20,value:8,rpe:5,done:true}}}},ex);
 assert.equal(rows.length,1);
-console.log("Essentials: readiness, eight weeks, optional sessions, pain, and journal progression passed.");
+console.log("Foundry Strength: readiness, eight weeks, optional sessions, pain, and journal progression passed.");

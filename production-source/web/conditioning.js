@@ -79,7 +79,7 @@ function choicesFor(dateKey,week,entries) {
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "essentials") {
     const settings=rpeSettings();
-    return {plans:["mid","low","low"].map((band,i)=>[[ "Steady aerobic work","Easy recovery","Recovery walk"][i],band==="low"?15:20,band==="low"?2:3,i===2?"Walk gently on a comfortable route, or rest.":athConditioningSession(band,settings).map(ex=>ex.detail).join(" ")]),reason:"Essentials — optional conversational conditioning; no intervals. Skip if pain is present."};
+    return {plans:["mid","low","low"].map((band,i)=>[[ "Steady aerobic work","Easy recovery","Recovery walk"][i],band==="low"?15:20,band==="low"?2:3,i===2?"Walk gently on a comfortable route, or rest.":athConditioningSession(band,settings).map(ex=>ex.detail).join(" ")]),reason:"Foundry Strength — optional conversational conditioning; no intervals. Skip if pain is present."};
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "functional") {
     const settings=rpeSettings();

@@ -1,4 +1,4 @@
-// CGA Essentials — eight weeks of time-efficient full-body resistance training for screened adults. Evidence and design assumptions: docs/research/2026-12-10-essentials.md.
+// Foundry Strength — eight weeks of time-efficient full-body resistance training for screened adults. Evidence and design assumptions: docs/research/2026-12-10-essentials.md.
 const programMeta = { program: "essentials", version: "v1" };
 const benchmarkExerciseId = null;
 const healthExportEnabled = false;

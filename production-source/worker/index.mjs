@@ -191,11 +191,11 @@ const PROGRAM_PAGES = {
     blurb:"Three full-body sessions and optional conditioning. Dynamic preparation, crisp power, paired strength and trunk stability — scaled by readiness.",
     brand:'FUNCTIONAL<span class="brand-light"> PERFORMANCE</span>', brandLabel:"Functional Performance workouts",
     themeColor:"#101318", attrs:""},
-  essentials:{script:"program-essentials.js", title:"CGA Essentials Training Log",
-    description:"Eight weeks of time-efficient full-body strength for busy adults.",
-    eyebrow:"8-WEEK ESSENTIALS", heading:"Strength That Fits Your Life",
+  essentials:{script:"program-essentials.js", title:"Foundry Strength Training Log",
+    description:"Eight weeks of full-body strength for adults getting started or returning to lifting.",
+    eyebrow:"8-WEEK STRENGTH FOUNDATION", heading:"Strength That Fits Your Life",
     blurb:"Two nonconsecutive strength days; an optional third when recovered. Four stable movement patterns in 15–30 minutes, scaled to readiness.",
-    brand:'CGA<span class="brand-light"> ESSENTIALS</span>', brandLabel:"CGA Essentials workouts",
+    brand:'FOUNDRY<span class="brand-light"> STRENGTH</span>', brandLabel:"Foundry Strength workouts",
     themeColor:"#101318", attrs:""},
   conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
     description:"Tempered training for CGA Athletics members: heavy days and speed days in the same week, a max-effort lift that rotates weekly, waved speed work off tested bests, and accessories programmed to build the main lifts.",
@@ -217,7 +217,7 @@ const MEMBER_PROGRAMS = [
   {id:"furnace", name:"FURNACE", station:"FURNACE template — timed total-body circuits"},
   {id:"conjugate", name:"Tempered", station:"Tempered template — heavy & speed barbell training"},
   {id:"functional", name:"Functional Performance", station:"Functional Performance — unilateral strength, power & movement quality"},
-  {id:"essentials", name:"CGA Essentials", station:"CGA Essentials — time-efficient full-body strength"}
+  {id:"essentials", name:"Foundry Strength", station:"Foundry Strength — entry-level full-body strength"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -1438,8 +1438,8 @@ footer p{margin:0}
 <dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
 </div>
 <div class="card">
-<h3><span>08</span>CGA Essentials</h3>
-<p>Eight weeks of approachable full-body strength. Two nonconsecutive days per week, an optional third, and conservative readiness-based effort.</p>
+<h3><span>08</span>Foundry Strength</h3>
+<p>Start here if you’re new to lifting or getting back to it. Build full-body strength over eight weeks with two nonconsecutive sessions per week, an optional third, and effort scaled to your readiness.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Time-efficient strength</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 15–30 min</dd></div><div><dt>Extras</dt><dd>Optional easy conditioning</dd></div></dl>
 </div>
 <section>

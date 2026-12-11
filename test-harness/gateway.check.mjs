@@ -60,7 +60,7 @@ check("page names all eight programs",
   body.includes("Forged Strength") && body.includes("Tone — 8-Week Program") &&
   body.includes("Readiness Training") && body.includes("Athlete") &&
   body.includes("FURNACE") && body.includes("Tempered") &&
-  body.includes("Functional Performance") && body.includes("CGA Essentials") &&
+  body.includes("Functional Performance") && body.includes("Foundry Strength") &&
   body.includes("Eight programs live here"));
 check("conjugate is card 06 (Tempered)", body.includes("<span>06</span>Tempered"));
 check("page has exactly one link", (body.match(/href=/g) ?? []).length === 1,
