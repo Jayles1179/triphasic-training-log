@@ -422,7 +422,7 @@ const foundryExerciseCues = {
   "Prone W raise": ["Lie face down with both elbows bent and hands near shoulder height, forming a W with your arms.", "Lift both arms a little without shrugging or arching. Lower them slowly."],
   "Prone T raise": ["Lie face down and reach both arms straight out to the sides in a T.", "Lift both arms slightly without shrugging, then lower them slowly."],
   "Prone Y raise": ["Lie face down and reach both arms diagonally overhead in a Y.", "Lift both arms a little without arching your back, then lower slowly."],
-  "Standing scapular retraction": ["Stand tall with your arms relaxed at your sides.", "Gently draw both shoulder blades back without lifting your shoulders, then release slowly."],
+  "Standing scapular retraction": ["Stand tall and reach both arms forward at a comfortable height.", "Gently draw both shoulder blades back while keeping elbows straight and shoulders down, then release slowly."],
   "Steady brisk walk": ["Choose a comfortable outdoor route or a treadmill and start at an easy pace.", "Build to a steady pace at which you can speak in full sentences. Ease down before stopping."],
   "Easy walk": ["Choose a flat, comfortable route or a treadmill set to an easy speed.", "Walk at a relaxed pace with easy breathing throughout."],
   "Steady bike": ["Set the seat on a stationary bike so your knee stays slightly bent at the bottom of each pedal stroke.", "Pedal smoothly at a resistance that lets you talk comfortably. Ease down before stopping."],

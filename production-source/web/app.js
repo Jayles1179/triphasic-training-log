@@ -543,7 +543,8 @@ const openSwapFolds = new Set();
 // the credit line says which.
 const openHowTos = new Set();
 function howToHTML(exercise, compact = false) {
-  const photo = typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
+  const useLowStepDiagram = essentialsProgram && exercise.name === "Low dumbbell step-up";
+  const photo = !useLowStepDiagram && typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
   const drawing = !photo && typeof cgaMovementDiagrams !== "undefined" ? cgaMovementDiagrams.get(exercise.name) : null;
   const media = photo || drawing;
   if (!media) return "";
