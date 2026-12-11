@@ -1507,7 +1507,13 @@ function cgaApplyWorkoutFocus(scroll=false) {
     cgaFocusSession=sessionKey;
   }
   const completed=cards.filter(card=>card.classList.contains("recorded"));
-  const next=cards.find(card=>!card.classList.contains("recorded"));
+  const remaining=cards.filter(card=>!card.classList.contains("recorded"));
+  const cursorKey="cga-workout-cursor:"+ (typeof journalAccount!=="undefined"?journalAccount:"local")+":"+ (typeof programMeta!=="undefined"?programMeta.program:"default")+":"+sessionKey;
+  let storedCursor=null;
+  try { if (!previewActive()) storedCursor=localStorage.getItem(cursorKey); } catch {}
+  const next=remaining.find(card=>flowCardKey(card)===flowNextKey)
+    ?? remaining.find(card=>flowCardKey(card)===storedCursor)
+    ?? remaining[0];
   const active=!record.finished && !!(record.workoutStartedAt || completed.length || sessionStatus(record)==="In progress");
   const focus=active && !cgaFullWorkout && !!next;
   panel.classList.add("cga-flow");
@@ -1582,8 +1588,12 @@ function cgaApplyWorkoutFocus(scroll=false) {
     }
     for (const drill of section.querySelectorAll(".drill")) drill.hidden=focus && !drill.contains(next);
   }
+  if (!next || record.finished) {
+    try { if (!previewActive()) localStorage.removeItem(cursorKey); } catch {}
+  }
   if (next && active) {
     flowNextKey=flowCardKey(next);
+    try { if (!previewActive()) localStorage.setItem(cursorKey,flowNextKey); } catch {}
     if (focus) {
       const round=next.closest(".round");
       if (round) round.open=true;
