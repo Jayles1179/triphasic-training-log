@@ -3,6 +3,45 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  // Anatomical silhouette illustrations; coordinates: shoulder, hip, near elbow, near hand, near knee, near ankle,
  // far elbow, far hand, far knee, far ankle. Front/side views are schematic.
  const P={
+ supportedSplitStand:[88,44,86,78,94,61,94,77,107,105,123,132,110,55,137,55,66,105,50,132],
+ supportedSplitLow:[88,66,86,99,95,82,95,99,117,99,123,132,109,63,137,55,61,126,50,132],
+ supportedSplitShallow:[88,54,86,87,94,72,94,88,111,104,123,132,110,60,137,55,65,112,50,132],
+ supportedLungeStand:[98,44,97,78,104,61,104,77,113,104,123,132,115,55,137,55,104,103,113,132],
+ supportedStepSetup:[78,45,76,79,82,62,82,78,79,105,78,132,108,69,137,69,101,99,119,114],
+ supportedStepTop:[110,27,110,61,116,44,116,60,115,87,119,114,125,48,137,69,106,86,109,114],
+ lowStepSetup:[78,45,76,79,83,62,83,78,79,105,78,132,71,61,71,77,101,99,119,114],
+ lowStepTop:[110,27,110,61,116,44,116,60,115,87,119,114,105,44,105,60,106,86,109,114],
+ kickStand:[80,44,80,78,85,62,85,78,83,105,86,132,74,61,74,77,69,105,65,132],
+ kickHingeShallow:[98,52,71,76,99,75,98,99,81,103,86,132,90,75,89,99,68,104,65,132],
+ kickHingeFull:[110,65,65,80,108,90,104,115,80,105,86,132,101,90,97,113,65,106,65,132],
+ supportedHingeStand:[95,43,91,78,98,62,98,80,91,105,90,132,116,56,137,64,78,98,76,112],
+ supportedHingeLow:[106,65,63,79,105,91,102,116,83,105,90,132,123,66,137,64,37,84,9,89],
+ staggeredBridgeDown:[48,122,94,122,73,129,98,132,111,98,123,132,66,129,91,132,126,98,149,132],
+ staggeredBridgeUp:[48,122,92,91,73,129,98,132,108,94,123,132,66,129,91,132,125,91,149,132],
+ singleBridgeStart:[48,122,94,122,73,129,98,132,118,94,135,132,66,129,91,132,89,77,115,71],
+ singleBridgeShort:[48,122,92,109,73,129,98,132,115,93,135,132,66,129,91,132,87,67,113,62],
+ supportedHipStand:[96,44,93,78,116,54,137,54,94,104,94,132,113,59,137,60,86,104,85,132],
+ supportedHipReach:[96,44,93,78,116,54,137,54,94,104,94,132,113,59,137,60,66,99,47,118],
+ highInclinePress:[57,33,87,72,47,54,35,75,104,103,130,132,54,57,46,75,110,103,137,132],
+ highInclineLower:[49,58,83,84,50,78,35,75,106,107,130,132,56,80,46,75,112,107,137,132],
+ counterPress:[51,50,87,84,43,72,35,94,108,110,130,132,52,73,46,94,115,110,137,132],
+ counterLower:[48,77,87,96,49,97,35,94,110,114,130,132,57,99,46,94,116,114,137,132],
+ proneTopW:[80,36,80,83,115,53,119,30,89,108,89,135,45,53,41,30,71,108,71,135],
+ proneTopT:[80,36,80,83,113,36,139,36,89,108,89,135,47,36,21,36,71,108,71,135],
+ proneTopY:[80,36,80,83,105,19,124,0,89,108,89,135,55,19,36,0,71,108,71,135],
+ proneTopSingleW:[80,36,80,83,115,53,119,30,89,108,89,135,63,64,58,84,71,108,71,135],
+ scapulaReach:[86,44,80,78,109,54,134,55,82,104,82,132,106,58,131,58,74,104,74,132],
+ scapulaSet:[80,44,80,78,104,54,129,55,82,104,82,132,101,58,126,58,74,104,74,132],
+ benchOneRowOut:[105,58,63,96,110,82,114,108,56,111,42,132,98,79,91,77,66,113,56,132],
+ benchOneRowIn:[105,58,63,96,78,77,94,91,56,111,42,132,98,79,91,77,66,113,56,132],
+ neutralPressBottom:[51,79,97,82,53,98,55,72,117,100,124,132,68,92,70,68,109,100,116,132],
+ neutralPressTop:[51,79,97,82,54,53,57,28,117,100,124,132,68,52,72,27,109,100,116,132],
+ bikePedalDown:[94,52,64,78,111,62,131,61,89,93,88,122,107,62,127,62,96,84,105,96],
+ bikePedalUp:[94,52,64,78,111,62,131,61,96,84,105,96,107,62,127,62,89,93,88,122],
+ rowSeatCatch:[103,64,75,105,122,73,142,81,108,82,124,114,118,76,139,84,103,85,121,114],
+ rowSeatDrive:[69,69,57,105,94,74,120,79,91,102,124,114,90,77,116,82,86,104,121,114],
+ rowSeatFinish:[40,67,55,105,22,84,54,83,88,107,124,114,17,87,50,86,85,109,121,114],
+ rowSeatRecover:[59,67,55,105,83,74,107,79,88,107,124,114,80,77,103,83,85,109,121,114],
  stand:[80,44,80,78,86,61,87,77,82,104,82,132,73,61,73,77,74,104,74,132],
  rack:[80,44,80,78,100,62,88,43,82,104,82,132,62,62,72,43,74,104,74,132],
  overhead:[80,44,80,78,86,26,86,8,82,104,82,132,74,26,74,8,74,104,74,132],
@@ -134,14 +173,21 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Double dumbbell front squat","rack squat rack","Front rack|Squat|Stand","Hold a dumbbell at each shoulder.|Sit between hips with heels grounded and knees tracking toes.|Drive through the whole foot to stand.","db");
  add("Safety squat bar squat","rack squat rack","Set the padded yoke|Squat|Stand","Set the safety bar on upper back and hold its handles.|Brace and descend between hips; use rack safeties.|Drive through the whole foot to stand.","ssb");
  add("Squat to pins","rack squat rack","Brace|Dead stop on pins|Stand","Set both rack pins to the prescribed depth.|Lower the bar to the pins under control and settle briefly.|Rebrace and drive up without bouncing.","pins");
- add("Dumbbell split squat|Bodyweight split squat|Split squat|Supported split squat|Shallow supported split squat","splitStand splitLow splitStand","Split stance|Lower straight down|Rise","Plant both feet in a split stance; use support if prescribed.|Bend both knees to a comfortable depth; keep front foot planted.|Drive through the front foot; feet stay in place.");
- add("Goblet reverse lunge|Supported reverse lunge","stand splitLow stand","Stand|Step back and lower|Return","Stand tall, holding a goblet load or support as prescribed.|Step backward and lower both knees under control.|Push through front foot and bring rear foot forward.");
+ add("Dumbbell split squat|Bodyweight split squat|Split squat","splitStand splitLow splitStand","Split stance|Lower straight down|Rise","Plant both feet in a split stance; use support if prescribed.|Bend both knees to a comfortable depth; keep front foot planted.|Drive through the front foot; feet stay in place.");
+ add("Goblet reverse lunge","stand splitLow stand","Stand|Step back and lower|Return","Stand tall, holding a goblet load or support as prescribed.|Step backward and lower both knees under control.|Push through front foot and bring rear foot forward.");
  add("Dumbbell lateral lunge|Goblet lateral lunge|Supported lateral lunge|Supported lateral weight shift","frontStand lateralLow frontStand","Center|Shift hips sideways|Return","Start with feet apart or step sideways as prescribed.|Shift hips back over the working leg; keep opposite leg long.|Push through the working foot to return; use support where prescribed.");
- add("Dumbbell lateral step-up|Supported low step-up|Low alternating step taps|Supported toe tap","stepStart stepEnd stepStart","Place foot on low step|Step or tap|Return","Use a stable low step; stand beside it for lateral work.|For step-ups drive through the whole planted foot; for taps touch lightly without stepping fully up.|Return under control; use support if needed.","step");
+ add("Dumbbell lateral step-up|Low alternating step taps|Supported toe tap","stepStart stepEnd stepStart","Place foot on low step|Step or tap|Return","Use a stable low step; stand beside it for lateral work.|For step-ups drive through the whole planted foot; for taps touch lightly without stepping fully up.|Return under control; use support if needed.","step");
+ add("Supported split squat","supportedSplitStand supportedSplitLow supportedSplitStand","Set split stance|Lower with support|Rise","Use a fixed rail for balance.|Lower through both knees with the front foot planted.|Press through the front foot to stand.","support");
+ add("Shallow supported split squat","supportedSplitStand supportedSplitShallow supportedSplitStand","Set split stance|Shallow dip|Rise","Use a fixed rail for balance.|Bend both knees only a few inches.|Keep your front foot down as you rise.","support");
+ add("Supported reverse lunge","supportedLungeStand supportedSplitLow supportedLungeStand","Hold rail|Step back and lower|Return","Use one hand lightly on a fixed rail.|Step back with one foot and bend both knees.|Push through the front foot to return.","support");
+ add("Supported low step-up","supportedStepSetup supportedStepTop supportedStepSetup","Plant foot and hold rail|Stand on low step|Step down","Place the whole leading foot on a low step and hold the rail.|Drive through the planted foot and stand tall.|Step down slowly.","lowStepSupport");
+ add("Low dumbbell step-up","lowStepSetup lowStepTop lowStepSetup","Plant foot on low step|Stand tall|Step down","Hold one dumbbell in each hand and plant the whole leading foot on the low step.|Drive through the planted foot to stand.|Step down under control.","lowStepDb");
  add("Dumbbell deadlift|Kettlebell deadlift","deadliftLow stand deadliftLow","Weights low|Stand tall|Reset","Set feet securely and hinge with knees bent; keep weights close.|Push through feet and extend hips and knees together.|Lower under control and reset each rep.");
  add("Kettlebell Romanian deadlift","stand hingeLow stand","Stand|Hip hinge|Stand","Hold kettlebell close to thighs.|Push hips back with soft knees and neutral spine.|Stop at hamstring tension, then drive hips forward.","kb");
- add("Dumbbell kickstand RDL, shorter range|Dumbbell kickstand Romanian deadlift|Kickstand dumbbell RDL","splitStand kickHinge splitStand","Kickstand stance|Hinge|Return","Set rear toes just behind front foot for balance.|Keep most weight over front leg and hinge; shorten range if prescribed.|Drive hips forward without twisting.","db");
- add("Single-leg dumbbell Romanian deadlift|Supported single-leg dumbbell RDL|Single-leg balance reach|Supported single-leg balance reach","singleStand singleHinge singleStand","Balance|Hinge and reach|Return","Stand on one leg; use stable support if prescribed.|Hinge as free leg reaches back, keeping hips square.|Return to tall balance slowly.");
+ add("Dumbbell kickstand Romanian deadlift|Kickstand dumbbell RDL","kickStand kickHingeFull kickStand","Rear toes lightly down|Hinge|Return","Place rear toes just behind the front foot.|Keep most of your weight on the front leg and push your hips back.|Stand tall without twisting.","db");
+ add("Dumbbell kickstand RDL, shorter range","kickStand kickHingeShallow kickStand","Rear toes lightly down|Short hip hinge|Return","Place rear toes just behind the front foot.|Push hips back a short distance with soft knees.|Stand back up slowly.","db");
+ add("Single-leg dumbbell Romanian deadlift|Single-leg balance reach|Supported single-leg balance reach","singleStand singleHinge singleStand","Balance|Hinge and reach|Return","Stand on one leg; use stable support if prescribed.|Hinge as free leg reaches back, keeping hips square.|Return to tall balance slowly.");
+ add("Supported single-leg dumbbell RDL","supportedHingeStand supportedHingeLow supportedHingeStand","One weight, hand on rail|Hinge on one leg|Stand tall","Hold a single weight and brace the free hand on fixed support.|Hinge as the free leg reaches back; keep hips square.|Return to standing on the planted leg.","supportedDb");
  add("Dumbbell swing|Kettlebell swing","backswing swing backswing","Hinge|Hip snap to chest height|Hinge","Hinge and guide the weight between thighs.|Snap hips forward and let the weight float to chest height; arms guide it.|Let it return into the next hinge.");
  add("Kettlebell high pull","backswing pullHigh backswing","Hinge|Hip drive and high elbow|Return","Hinge with the bell close.|Drive hips and guide elbow up as bell floats toward shoulder height.|Extend arm and guide bell into the hinge.","kb");
  add("Dumbbell snatch","hingeLow pullHigh singleOH stand","Hinge|Drive and pull|Overhead catch|Reset","Start with one dumbbell close to the body.|Drive hips and knees, then pull the dumbbell up close.|Punch under to a stable overhead finish; lower under control.","oneDb");
@@ -162,8 +208,9 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Stability-ball dead bug","supine deadbug supine","Hold ball between limbs|Opposite reach|Return","Press opposite hand and thigh into the stability ball.|Extend the free arm and leg without arching the back.|Return slowly and switch sides.","ball");
  add("Supine alternating march","supine heelTap supine","Tabletop|Lower one foot|Return","Lie on back with knees bent and ribs down.|Alternate lowering one foot with pelvis steady.|Keep the movement controlled.");
  add("Hamstring walkout|Short-range hamstring walkout","bridgeUp bridgeWalk bridgeUp","Bridge|Walk heels out|Walk back","Lift hips into a bridge and keep pelvis level.|Take small heel steps away; shorten range as prescribed.|Walk heels back without dropping hips.");
- add("Heel-dig bridge|Staggered glute bridge|Frog pump","bridgeDown bridgeUp bridgeDown","Set feet|Lift hips|Lower","Lie on back and set feet as prescribed: heels digging, staggered stance, or soles together for frog pump.|Drive hips upward without arching the lower back.|Lower under control; use a small range for frog pumps.");
- add("Single-leg bridge, shorter range","bridgeDown bridgeSingle bridgeDown","Set one foot|Lift hips|Lower","Plant one foot and lift the other leg.|Drive through planted heel and keep pelvis level.|Lower through the prescribed short range.");
+ add("Heel-dig bridge|Frog pump","bridgeDown bridgeUp bridgeDown","Set feet|Lift hips|Lower","Lie on back and set feet as prescribed: heels digging, staggered stance, or soles together for frog pump.|Drive hips upward without arching the lower back.|Lower under control; use a small range for frog pumps.");
+ add("Staggered glute bridge","staggeredBridgeDown staggeredBridgeUp staggeredBridgeDown","One foot closer|Lift hips with both feet down|Lower","Place one foot nearer your hips than the other.|Press mainly through the nearer heel, leaving both feet down.|Lower with the pelvis level.");
+ add("Single-leg bridge, shorter range","singleBridgeStart singleBridgeShort singleBridgeStart","One foot planted|Small hip lift|Lower","Keep the nonworking knee raised throughout.|Lift only a few inches through the planted heel.|Lower the hips without putting the raised foot down.");
  add("Bent-knee side plank","sideBent sideBent","Knee-supported plank|Hold","Set elbow under shoulder and knees bent.|Lift hips into a straight shoulder-to-knee line.|Hold without rolling backward.");
  add("Bent-knee side plank reach-through","sideBent sideBentUnder sideBent","Knee-supported plank|Reach under|Open","Set elbow under shoulder and support on bent knees.|Reach free arm under trunk while maintaining hip height.|Rotate open slowly.");
  add("Side plank with rotation","sidePlank sideUnder sidePlank","Side plank|Reach under|Open","Set elbow under shoulder, legs extended or bent as prescribed.|Reach free arm beneath trunk without losing hip height.|Rotate open under control.");
@@ -171,14 +218,15 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Elevated side plank","sideElevated sideElevated","Elevated elbow|Hold","Place elbow on a stable bench, feet on floor.|Lift hips into a straight line.|Hold without rolling or sagging.","bench");
  add("Side-lying abduction","sideLie sideLift sideLie","Side-lying start|Lift top leg|Lower","Lie on side with hips stacked.|Lift top leg slowly without rolling pelvis backward.|Lower with control.");
  add("Cable hip abduction","frontStand abduction frontStand","Stand side-on|Move leg outward|Return","Attach low cable to working ankle and hold stable support.|Move leg out to side without leaning or twisting.|Return slowly against cable.","lowCable");
- add("Supported hip extension","stand hipExtension stand","Stand supported|Move leg back|Return","Hold a stable support.|Move one leg backward from hip, keeping ribs and pelvis steady.|Return slowly without arching back.","support");
+ add("Supported hip extension","supportedHipStand supportedHipReach supportedHipStand","Stand supported|Move leg back|Return","Hold a stable support.|Move one leg backward from hip, keeping ribs and pelvis steady.|Return slowly without arching back.","support");
  add("Prone glute squeeze","prone proneHip prone","Face down|Small leg lift|Lower","Lie face down and brace gently.|Squeeze glute to lift one leg a small amount without arching.|Lower and alternate.");
  add("Prone band hamstring curl","prone proneCurl prone","Face down|Bend knee|Lower","Secure a light band at ankle level.|Bend knee against band while keeping thigh down.|Return slowly through comfortable range.","lowBand");
- add("Prone T raise","prone proneT prone","Face down|Arms form T|Lower","Lie face down with forehead supported if needed.|Lift straight arms to sides in a T shape without shrugging.|Lower slowly.");
- add("Prone Y raise","prone proneY prone","Face down|Arms form Y|Lower","Lie face down with ribs supported.|Reach arms diagonally overhead in a Y and lift slightly.|Lower without arching.");
- add("Prone W raise|Prone single-arm W raise","prone proneW prone","Face down|Bent-elbow W|Lower","Lie face down with elbows bent.|Lift arms into a W, one arm at a time if prescribed, without shrugging.|Lower slowly.");
+ add("Prone T raise","proneTopT proneTopT proneTopT","Face down, arms out|Lift both arms slightly|Lower","Lie face down with both arms out in a T.|Lift both arms without shrugging.|Lower slowly.");
+ add("Prone Y raise","proneTopY proneTopY proneTopY","Face down, arms in a Y|Lift both arms slightly|Lower","Lie face down with both arms diagonally overhead.|Lift both arms slightly while keeping ribs down.|Lower slowly.");
+ add("Prone W raise","proneTopW proneTopW proneTopW","Face down, arms in a W|Lift both arms slightly|Lower","Form a W with bent elbows while lying face down.|Lift both arms slightly without shrugging.|Lower slowly.");
+ add("Prone single-arm W raise","proneTopSingleW proneTopSingleW proneTopSingleW","One arm forms half a W|Lift the bent arm only|Lower and switch sides","Lie face down and bend one arm, leaving the other relaxed.|Lift the bent arm slightly and keep your torso still.|Lower and repeat on the other side.");
  add("Prone snow angel","prone proneT proneY prone","Arms by hips|Sweep out|Sweep overhead|Return","Lie face down with arms near hips.|Lift arms slightly and sweep out toward overhead.|Return along the same arc with trunk still.");
- add("Standing scapular retraction","rowOut rowIn rowOut","Arms forward|Shoulder blades back|Release","Stand tall with arms relaxed or reaching forward.|Draw shoulder blades gently back without shrugging.|Release slowly; avoid forcing range.");
+ add("Standing scapular retraction","scapulaReach scapulaSet scapulaReach","Reach forward|Glide shoulder blades back|Release","Stand tall with arms extended comfortably at chest height.|Draw shoulder blades back gently while keeping elbows straight.|Release slowly without leaning.");
  add("Band row","rowOut rowIn rowOut","Arms extended|Row to ribs|Return","Anchor band at chest height and step back securely.|Drive elbows toward ribs and keep torso still.|Return with control.","band");
  add("Band pulldown","pulldownUp pulldownDown pulldownUp","Arms overhead|Pull elbows down|Return","Secure band overhead.|Pull elbows down toward ribs without arching.|Control the return.","highBand");
  add("Lat pulldown|Neutral-grip pulldown","pulldownUp pulldownDown pulldownUp","Reach overhead|Pull toward chest|Return","Sit securely under cable and select prescribed grip.|Drive elbows down toward ribs; avoid swinging backward.|Return to a comfortable overhead reach.","highCable");
@@ -186,10 +234,13 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Hanging knee raise","hang hangKnee hang","Hang|Raise knees|Lower","Hang from a secure bar and brace.","pullup");
  // Replace the single-string cue above with the complete movement-specific sequence.
  catalog["hanging knee raise"].cues=["Hang from a secure bar and brace.","Raise knees toward chest without swinging.","Lower under control and reset."];
- add("Bench-supported dumbbell row|Incline chest-supported dumbbell row","benchRowOut benchRowIn benchRowOut","Bench support|Row toward ribs|Lower","Support chest on incline bench or one hand on stable bench as prescribed.|Pull dumbbell toward ribs with elbow close; keep back steady.|Lower with control.","benchDb");
+ add("Incline chest-supported dumbbell row","benchRowOut benchRowIn benchRowOut","Bench support|Row toward ribs|Lower","Support chest on incline bench or one hand on stable bench as prescribed.|Pull dumbbell toward ribs with elbow close; keep back steady.|Lower with control.","benchDb");
  add("Bent-over dumbbell row","rowHingeOut rowHingeIn rowHingeOut","Hip hinge|Row|Lower","Hinge with knees soft and neutral spine.|Row dumbbells toward ribs without raising torso.|Lower slowly.","db");
- add("Neutral-grip dumbbell bench press|Stability-ball dumbbell bench press","benchPressIn benchPressOut benchPressIn","Weights near chest|Press up|Lower","Support upper back on stable bench or stability ball as prescribed; neutral grip where specified.|Press weights above chest with wrists stacked.|Lower under control.","benchDb");
- add("Counter push-up|High-incline push-up","inclinePlank inclineLow inclinePlank","Hands elevated|Lower chest|Press","Place hands on a stable counter or elevated support.|Lower chest toward support, maintaining a straight trunk.|Press away without sagging.","bench");
+ add("Stability-ball dumbbell bench press","benchPressIn benchPressOut benchPressIn","Weights near chest|Press up|Lower","Support upper back on stable bench or stability ball as prescribed; neutral grip where specified.|Press weights above chest with wrists stacked.|Lower under control.","benchDb");
+ add("Neutral-grip dumbbell bench press","neutralPressBottom neutralPressTop neutralPressBottom","Palms face in|Press over chest|Lower with palms facing in","Lie on a flat bench with feet planted and palms facing each other.|Press above the chest with wrists over elbows.|Lower with the same grip.","neutralBenchDb");
+ add("Bench-supported dumbbell row","benchOneRowOut benchOneRowIn benchOneRowOut","Chest supported, one weight|Row to ribs|Lower","Keep your chest against an incline bench and hold one dumbbell.|Drive the elbow back toward the ribs.|Lower slowly and repeat on the other side.","benchOneDb");
+ add("Counter push-up","counterPress counterLower counterPress","Hands on counter|Lower chest|Press away","Place both hands on a stable waist-high countertop.|Bend the elbows, bringing the chest toward the edge with the trunk braced.|Press away without letting the hips drop.","counterSupport");
+ add("High-incline push-up","highInclinePress highInclineLower highInclinePress","Hands on high support|Lower chest|Press away","Place both hands on a fixed chest-height support.|Bring the chest toward the support while keeping the body in line.|Press away under control.","highPressSupport");
  add("Wall push-up|Single-arm wall press","wallStand wallLean wallStand","Hands on wall|Lean toward wall|Press away","Place one or both hands on wall as prescribed.|Bend elbow(s) and lean forward with body aligned.|Press away gently.","wall");
  add("Pike push-up","pike pikeLow pike","Hips high|Lower head between hands|Press","Start in an inverted V with hips high.|Bend elbows to lower head toward floor between hands.|Press away while keeping hips high.");
  add("Burpee","stand squatHands plank pushLow plank squatHands hop stand","Stand|Squat and place hands|Step or jump back|Chest toward floor|Plank|Feet in|Jump|Land","Squat and place hands on floor; step or jump back into plank.|Lower chest as prescribed, press up and return feet toward hands.|Stand or jump as prescribed, land softly and reset.");
@@ -232,8 +283,10 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Brisk treadmill walk|Easy incline treadmill walk|Easy treadmill walk|Gentle treadmill walk|Light treadmill walk|Slow treadmill walk|Steady incline walk|Treadmill test · 15 min at 4% incline|Treadmill walk · intervals|Treadmill walk · steady","walkA walkB","Walking stride|Alternate stride","Set treadmill speed and incline to the prescription, starting easy.|Walk with natural arm swing and stable posture.|Slow gradually before stepping off.","treadmill");
  add("Brisk walking intervals|Easy walk|Easy walk outdoors|Recovery walk|Relaxed outdoor walk|Steady brisk walk","walkA walkB","Walking stride|Alternate stride","Start with comfortable steps and relaxed shoulders.|Adjust pace and intervals to the prescription.|Finish at an easy pace.");
  
- add("Alactic bike sprints|Steady bike|Easy spin|Alactic bike sprints + steady ride","bikeA bikeB","Pedal stroke|Alternate","Adjust saddle and resistance before starting.|Pedal smoothly, using the prescribed effort and interval duration.|Slow to an easy cadence before stopping.","bike");
- add("Alactic rowing sprints|Steady row|Easy row|Alactic rowing sprints + steady row","rowerCatch rowerFinish rowerCatch","Catch|Leg drive then pull|Recovery","Set feet securely and begin at the catch with arms long.|Drive with legs, then open hips slightly and pull handle to lower ribs.|Recover arms, body, then knees; follow prescribed pace.","rower");
+ add("Alactic bike sprints|Alactic bike sprints + steady ride","bikeA bikeB","Pedal stroke|Alternate","Adjust saddle and resistance before starting.|Pedal smoothly, using the prescribed effort and interval duration.|Slow to an easy cadence before stopping.","bike");
+ add("Alactic rowing sprints|Alactic rowing sprints + steady row","rowerCatch rowerFinish rowerCatch","Catch|Leg drive then pull|Recovery","Set feet securely and begin at the catch with arms long.|Drive with legs, then open hips slightly and pull handle to lower ribs.|Recover arms, body, then knees; follow prescribed pace.","rower");
+ add("Steady bike|Easy spin","bikePedalDown bikePedalUp","Left pedal down|Right pedal down","Adjust the stationary bike seat and set a comfortable resistance.|Keep both feet on the pedals, with a slight knee bend at the bottom.|Pedal smoothly at the prescribed effort.","stationaryBike");
+ add("Steady row|Easy row","rowSeatCatch rowSeatDrive rowSeatFinish rowSeatRecover","Catch|Leg drive, arms long|Finish at ribs|Hands away first","Keep feet attached to the machine and sit on the sliding seat.|Drive the seat back with your legs before pulling to your ribs.|Extend arms first, tip forward from the hips, then bend the knees.","slidingRower");
  add("Alactic treadmill sprints + steady walk","runA runB walkA walkB","Sprint stride|Alternate stride|Steady walk|Alternate stride","Warm up before sprinting and choose a safe treadmill speed.|Follow the prescribed sprint and walking intervals; never jump onto a moving belt.|Finish with steady walking.","treadmill");
  add("Aerobic run–walk|Short run–walk","runA runB walkA walkB","Easy jog|Jog stride|Walk recovery|Walk stride","Alternate easy jogging and walking at the prescribed effort.|Use comfortable strides and relaxed shoulders.|Finish with an easy walk.");
  add("Easy mobility walk|Flat walk|Brisk intervals + recovery|Easy recovery","walkA walkB","Walking stride|Alternate stride","Start easy and match the written pace and intervals.|Keep a comfortable stride and posture.|For mobility or recovery work follow the rest of the written session.");
@@ -273,7 +326,7 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  function gearFor(name,gear){if(gear)return gear;const n=name.toLowerCase();return n.includes("dumbbell")||n.includes(" db ")?"db":n.includes("goblet")?"goblet":n.includes("kettlebell")?"kb":n.includes("medicine-ball")||n.includes("med-ball")?"medball":n.includes("cable")?"cable":n.includes("supported")?"support":""}
  function draw(name,profile,index){
  const pose=P[profile.poses[index]], gear=gearFor(name,profile.gear),[sx,sy,hx,hy,ex,ey,wx,wy,kx,ky,ax,ay,ex2,ey2,wx2,wy2,kx2,ky2,ax2,ay2]=pose;
- const poseName=profile.poses[index];
+ const poseName=profile.poses[index], overheadProne=poseName.startsWith("proneTop");
  const len=Math.hypot(sx-hx,sy-hy)||1,ux=(sx-hx)/len,uy=(sy-hy)/len,nx=-uy,ny=ux;
  const headX=sx+ux*14,headY=sy+uy*14;
  const poly=(pts,color,w=5)=>`<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -281,6 +334,24 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  const line=(x1,y1,x2,y2,color,w=2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
  const bell=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-8 0H8" stroke="#f5b55c" stroke-width="3"/><rect x="-10" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/><rect x="5" y="-5" width="5" height="10" rx="1" fill="#f5b55c"/></g>`;
  let equipment="",weights="";
+ if(gear==="lowStepDb"||gear==="lowStepSupport")equipment='<rect x="100" y="115" width="46" height="18" rx="2" fill="#526879"/>';
+ if(gear==="lowStepSupport")equipment+='<path d="M137 43V133" stroke="#8295a1" stroke-width="4"/>';
+ if(gear==="supportedDb")equipment='<path d="M137 31V133" stroke="#8295a1" stroke-width="4"/>';
+ if(gear==="counterSupport"||gear==="highPressSupport"){
+  const surface=gear==="counterSupport"?95:76;
+  equipment=`<path d="M4 ${surface}H47M12 ${surface}V132M43 ${surface}V132" stroke="#8295a1" stroke-width="5" fill="none"/>`;
+ }
+ if(gear==="neutralBenchDb")equipment='<path d="M34 87H105M49 88V132M98 88V132" stroke="#8295a1" stroke-width="6" fill="none"/>';
+ if(gear==="benchOneDb")equipment='<path d="M61 101L109 63M77 90V132M101 71V132" stroke="#8295a1" stroke-width="6" fill="none"/>';
+ if(gear==="stationaryBike"){
+  equipment='<path d="M42 133H146M48 132L63 83L97 109L132 65L141 133M53 81H72M124 62H139" stroke="#8295a1" stroke-width="4" fill="none" stroke-linejoin="round"/><circle cx="97" cy="109" r="15" fill="#435a6b" stroke="#8295a1" stroke-width="2"/>';
+  equipment+=line(ax,ay+2,ax2,ay2+2,"#dce7ef",2)+line(ax-4,ay+2,ax+9,ay+2,"#dce7ef",2)+line(ax2-4,ay2+2,ax2+9,ay2+2,"#dce7ef",2);
+ }
+ if(gear==="slidingRower"){
+  equipment='<path d="M15 120H146M25 121L18 133M132 121L141 133" stroke="#8295a1" stroke-width="4" fill="none"/><path d="M115 117L130 101" stroke="#dce7ef" stroke-width="5"/><circle cx="150" cy="92" r="11" fill="#536f81"/>';
+  equipment+=`<rect x="${hx-10}" y="109" width="23" height="7" rx="3" fill="#8295a1"/>`;
+  weights=line(150,86,wx,wy,"#f5b55c",2);
+ }
  if(gear==="dipbars")equipment='<path d="M48 91H115M48 91V132M115 91V132M40 86H107" fill="none" stroke="#6c8193" stroke-width="5"/>';
  if(gear==="loopband")weights=line(kx,ky,kx2,ky2,"#f5b55c",4);
  if(gear==="bike")equipment='<path d="M30 132H145M53 132L66 82L111 120L84 120L66 82M111 120L130 66M59 80H78M121 66H137" fill="none" stroke="#6c8193" stroke-width="5" stroke-linejoin="round"/><circle cx="111" cy="120" r="12" fill="none" stroke="#6c8193" stroke-width="3"/>';
@@ -297,8 +368,8 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  if(gear==="pullup")equipment='<path d="M18 132V10H142V132" stroke="#6c8193" stroke-width="3" fill="none"/>';
  if(gear==="pins"||gear==="ssb")equipment='<path d="M22 132V22M138 132V22M22 105H47M113 105H138" stroke="#6c8193" stroke-width="4"/>';
  if(/Cable|Band|^cable$|^band$/.test(gear)){const high=gear.startsWith("high"),low=gear.startsWith("low"),a=high?12:low?129:55;equipment+=`<path d="M145 12V132" stroke="#6c8193" stroke-width="3"/><circle cx="145" cy="${a}" r="4" fill="#f5b55c"/>`;weights=line(145,a,gear==="lowCable"?ax2:gear==="lowBand"?ax:wx,gear==="lowCable"?ay2:gear==="lowBand"?ay:wy,"#f5b55c",2)}
- if(["db","benchDb"].includes(gear))weights=bell(wx,wy)+bell(wx2,wy2);
- if(["oneDb","oneDbSeat"].includes(gear))weights=bell(wx,wy);
+ if(["db","benchDb","lowStepDb","neutralBenchDb"].includes(gear))weights=bell(wx,wy)+bell(wx2,wy2);
+ if(["oneDb","oneDbSeat","supportedDb","benchOneDb"].includes(gear))weights=bell(wx,wy);
  if(gear==="kb"||gear==="goblet")weights=`<path d="M${wx-5} ${wy-1}q5 -9 10 0" fill="none" stroke="#f5b55c" stroke-width="3"/><circle cx="${wx}" cy="${wy+7}" r="8" fill="#f5b55c"/>`;
  if(gear.startsWith("medball"))weights=`<circle cx="${wx}" cy="${wy}" r="8" fill="#f5b55c"/>`;
  if(gear==="bag")weights=`<rect x="${sx+5}" y="${sy+2}" width="28" height="29" rx="7" fill="#f5b55c"/>`;
@@ -314,22 +385,29 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  };
  const arm=(eX,eY,wX,wY,far=false)=>{
   const shade=far?skinShade:skin, sleeve=far?"#35515f":shirt;
-  const midX=sx+(eX-sx)*.42,midY=sy+(eY-sy)*.42;
-  return segment(midX,midY,eX,eY,3.8,3,shade)+segment(eX,eY,wX,wY,3,2.3,shade)+segment(sx,sy,midX,midY,5,4,sleeve)+`<ellipse cx="${wX}" cy="${wY}" rx="3.3" ry="2.5" fill="${shade}" stroke="${ink}" stroke-width=".8"/>`;
+  const shoulderX=overheadProne?sx+(far?-8:8):sx;
+  const midX=shoulderX+(eX-shoulderX)*.42,midY=sy+(eY-sy)*.42;
+  return segment(midX,midY,eX,eY,3.8,3,shade)+segment(eX,eY,wX,wY,3,2.3,shade)+segment(shoulderX,sy,midX,midY,5,4,sleeve)+`<ellipse cx="${wX}" cy="${wY}" rx="3.3" ry="2.5" fill="${shade}" stroke="${ink}" stroke-width=".8"/>`;
  };
  const leg=(kX,kY,aX,aY,far=false)=>{
   const shade=far?skinShade:skin, pants=far?"#253845":shorts;
   const midX=hx+(kX-hx)*.58,midY=hy+(kY-hy)*.58;
+  const rearToe=far&&/^(kick|split|supportedSplit)/i.test(poseName);
+  const heelY=rearToe?aY-5:aY-1;
   const tipY=/^(toeUp|seatedToe)$/.test(poseName)?aY-6:aY;
-  return segment(midX,midY,kX,kY,5,4,shade)+segment(kX,kY,aX,aY,4,2.6,shade)+segment(hx,hy,midX,midY,7,5.5,pants)+segment(aX-2,aY-1,aX+7,tipY-1,3.4,2.4,far?"#7a8f9c":shoe)+line(aX-2,aY+1,aX+7,tipY+1,"#405563",1.4);
+  return segment(midX,midY,kX,kY,5,4,shade)+segment(kX,kY,aX,aY,4,2.6,shade)+segment(hx,hy,midX,midY,7,5.5,pants)+segment(aX-2,heelY,aX+7,tipY-1,3.4,2.4,far?"#7a8f9c":shoe)+line(aX-2,heelY+2,aX+7,tipY+1,"#405563",1.4);
  };
  const torso=`<path d="M${fmt(sx+nx*8)} ${fmt(sy+ny*8)} Q${fmt(sx-ux*17+nx*8)} ${fmt(sy-uy*17+ny*8)} ${fmt(hx+nx*6)} ${fmt(hy+ny*6)} Q${hx} ${hy} ${fmt(hx-nx*6)} ${fmt(hy-ny*6)} Q${fmt(sx-ux*17-nx*8)} ${fmt(sy-uy*17-ny*8)} ${fmt(sx-nx*8)} ${fmt(sy-ny*8)} Q${fmt(sx+ux*5)} ${fmt(sy+uy*5)} ${fmt(sx+nx*8)} ${fmt(sy+ny*8)}Z" fill="${shirt}" stroke="${ink}" stroke-width="1.1"/>`;
  const neck=segment(sx,sy,sx+ux*9,sy+uy*9,3.7,3,skin);
  const head=`<g transform="translate(${fmt(headX)} ${fmt(headY)}) rotate(${fmt(Math.atan2(uy,ux)*180/Math.PI+90)})"><ellipse cx="0" cy="0" rx="6.5" ry="8" fill="${skin}" stroke="${ink}" stroke-width="1"/><path d="M-6 0Q-9 -9 0 -9Q7 -9 6 -2L3 -4Q-2 -6 -6 0Z" fill="#302d2a"/><path d="M4 0l2 2-2 1M2 4h2" fill="none" stroke="#875a49" stroke-width=".75" stroke-linecap="round"/></g>`;
- const body=leg(kx2,ky2,ax2,ay2,true)+arm(ex2,ey2,wx2,wy2,true)+leg(kx,ky,ax,ay)+neck+torso+arm(ex,ey,wx,wy)+head;
+ const backOfHead=`<ellipse cx="${headX}" cy="${headY}" rx="7" ry="9" fill="#302d2a" stroke="#14212c"/>`;
+ const body=leg(kx2,ky2,ax2,ay2,true)+arm(ex2,ey2,wx2,wy2,true)+leg(kx,ky,ax,ay)+neck+torso+arm(ex,ey,wx,wy)+(overheadProne?backOfHead:head);
  const alignment=poseName==="sidePlank"||poseName==="sideStaggered"?poly([pt(sx,sy),pt(hx,hy),pt(kx,ky),pt(ax,ay)],"#8ee4ca",1.2):"";
- const mat=/^(side|supine|deadbug|heelTap|bridge|prone|plank|push|quad|bird|bear)/.test(poseName)?'<rect x="15" y="131" width="135" height="3" rx="1.5" fill="#627784"/>':"";
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -19 176 165" role="img" aria-label="${h(name)} — ${h(profile.labels[index])}"><defs><linearGradient id="cga-bg" x2="0" y2="1"><stop stop-color="#273946"/><stop offset="1" stop-color="#101b24"/></linearGradient></defs><rect x="-8" y="-19" width="176" height="165" rx="7" fill="url(#cga-bg)"/><path d="M0 134H160" stroke="#4d6474" stroke-width="1"/><ellipse cx="80" cy="135" rx="65" ry="3" fill="#0b141c" opacity=".65"/>${mat}${equipment}${body}${weights}${alignment}${poly([pt(6,138),pt(154,138)],"#526879",.6)}</svg>`;
+ const liftMarker=(x,y)=>`<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#8ee4ca" stroke-width="2"/><circle cx="${x}" cy="${y}" r="2" fill="#8ee4ca"/>`;
+ const liftGuide=overheadProne&&index===1?liftMarker(wx,wy)+(poseName==="proneTopSingleW"?"":liftMarker(wx2,wy2)):"";
+ const mat=overheadProne?'<rect x="32" y="-9" width="96" height="151" rx="5" fill="#314958"/>':/^(side|supine|deadbug|heelTap|bridge|prone|plank|push|quad|bird|bear)/.test(poseName)?'<rect x="15" y="131" width="135" height="3" rx="1.5" fill="#627784"/>':"";
+ const floor=overheadProne?"":'<path d="M0 134H160" stroke="#4d6474" stroke-width="1"/><ellipse cx="80" cy="135" rx="65" ry="3" fill="#0b141c" opacity=".65"/>';
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -19 176 165" role="img" aria-label="${h(name)} — ${h(profile.labels[index])}"><defs><linearGradient id="cga-bg" x2="0" y2="1"><stop stop-color="#273946"/><stop offset="1" stop-color="#101b24"/></linearGradient></defs><rect x="-8" y="-19" width="176" height="165" rx="7" fill="url(#cga-bg)"/>${floor}${mat}${equipment}${body}${weights}${alignment}${liftGuide}${poly([pt(6,138),pt(154,138)],"#526879",.6)}</svg>`;
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
  }
  function get(name){const key=String(name).toLowerCase();const alias=challengePhotoAliases[key];if(alias){
