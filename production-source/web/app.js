@@ -320,6 +320,7 @@ function settleLanding() {
   // on the boot slot is re-landed from the freshly synced journal.
   if (state.week !== bootWeek || state.day !== bootDay) return;
   applyLanding();
+  cgaResumePending=true;
   saveJournalCache();
 }
 function weekPlanHTML() {
@@ -1429,6 +1430,147 @@ function activeTab() {
   const hash = location.hash.slice(1);
   return ["progress","conditioning","swaps","achievements"].includes(hash) ? hash : "workouts";
 }
+
+// CGA shared workout focus and performance monitoring. All limits are
+// conservative training heuristics, not a diagnosis of overtraining.
+const cgaFatigueConfig = Object.freeze({"triggerRpe":8,"triggerSets":5,"recoveryRpe":7,"recoverySets":2,"reduction":0.05,"declineReduction":0.1,"trendDays":28,"trendDrop":0.1,"trendRpeRise":1});
+function cgaFatigueState(rows, config) {
+  let streak=0, movements=new Set(), active=false, recovery=0, severity=0;
+  for (const row of rows) {
+    if (!row.done) continue;
+    const rpe=row.rpe==="" || row.rpe==null ? NaN : Number(row.rpe);
+    if (Number.isFinite(rpe) && rpe>=config.triggerRpe) {
+      streak++; movements.add(row.movement); recovery=0;
+      if (streak>=config.triggerSets && movements.size>=2) active=true;
+      if (active) severity=Math.max(severity, rpe>=9 || row.missed ? config.declineReduction : config.reduction);
+    } else {
+      streak=0; movements.clear();
+      if (Number.isFinite(rpe) && rpe<=config.recoveryRpe && !row.missed) recovery++;
+      else recovery=0;
+      if (recovery>=config.recoverySets) {active=false; severity=0;}
+    }
+  }
+  return {active,streak,reduction:active?severity:0};
+}
+function cgaPerformanceTrend(sessions, logKey, config) {
+  const finished=Object.values(sessions).filter(s=>s.finished && Number.isFinite(Date.parse(s.finished)))
+    .sort((a,b)=>Date.parse(a.finished)-Date.parse(b.finished));
+  if (!finished.length) return null;
+  const cutoff=Date.parse(finished.at(-1).finished)-config.trendDays*86400000;
+  const summaries=finished.filter(s=>Date.parse(s.finished)>=cutoff).map(s=>{
+    const rows=Object.values(s.sets?.[logKey]??{}).filter(row=>row.done && row.load!=="" && row.load!=null && row.value!=="" && row.value!=null && row.rpe!=="" && row.rpe!=null && [row.load,row.value,row.rpe].every(v=>Number.isFinite(Number(v))));
+    if (!rows.length || !rows.every(row=>Number(row.load)===Number(rows[0].load))) return null;
+    return {load:Number(rows[0].load),count:rows.length,reps:rows.reduce((n,row)=>n+Number(row.value),0),rpe:rows.reduce((n,row)=>n+Number(row.rpe),0)/rows.length};
+  }).filter(Boolean);
+  const recent=summaries.slice(-3);
+  if (recent.length!==3 || !recent.every(s=>s.load===recent[0].load && s.count===recent[0].count)) return null;
+  const [a,b,c]=recent;
+  if (a.reps>0 && b.reps<a.reps && c.reps<b.reps && c.reps<=a.reps*(1-config.trendDrop) && b.rpe>=a.rpe && c.rpe>=b.rpe && c.rpe-a.rpe>=config.trendRpeRise) return {drop:Math.round(100*(a.reps-c.reps)/a.reps),rpeRise:Number((c.rpe-a.rpe).toFixed(1))};
+  return null;
+}
+function cgaReducedLoad(base,suggested,increment,floor,reduction) {
+  if (!Number.isFinite(base) || base<=0 || !Number.isFinite(increment) || increment<=0) return null;
+  const limit=Math.max(floor,Math.floor((base*(1-reduction)+1e-8)/increment)*increment);
+  return Math.min(base,Number.isFinite(suggested)?suggested:base,limit);
+}
+let cgaFullWorkout = false;
+let cgaResumePending = true;
+function cgaCardExercise(card) {
+  const original=getSession(state.week,state.day,currentRecord()).exercises.find(x=>x.id===card.dataset.rowExercise);
+  return original ? substitutedExercise(original,card.dataset.rowLogKey) : null;
+}
+function cgaApplyWorkoutFocus(scroll=false) {
+  const panel=view.querySelector(".workout-panel");
+  if (!panel || activeTab()!=="workouts") return;
+  const cards=[...panel.querySelectorAll(".set-card")];
+  if (!cards.length) return; // Timed/scored circuits retain their own timer and structure.
+  const record=currentRecord();
+  const completed=cards.filter(card=>card.classList.contains("recorded"));
+  const next=cards.find(card=>!card.classList.contains("recorded"));
+  const active=!record.finished && !!(record.workoutStartedAt || completed.length || sessionStatus(record)==="In progress");
+  const focus=active && !cgaFullWorkout && !!next;
+  panel.classList.add("cga-flow");
+  panel.classList.toggle("cga-focus",focus);
+  let toolbar=panel.querySelector("#cga-workout-flow");
+  if (!toolbar) {
+    toolbar=document.createElement("div");
+    toolbar.id="cga-workout-flow";
+    toolbar.className="cga-workout-flow";
+    toolbar.innerHTML='<div><strong data-cga-progress></strong><small data-cga-movement></small></div><button class="button" type="button" data-cga-full aria-pressed="false">Full workout</button><p data-cga-fatigue role="status" hidden></p>';
+    panel.querySelector(".exercise")?.before(toolbar);
+  }
+  toolbar.querySelector("[data-cga-progress]").textContent=completed.length+" / "+cards.length+" sets completed";
+  const toggle=toolbar.querySelector("[data-cga-full]");
+  toggle.textContent=focus?"Full workout / edit sets":active?"Focus mode":"Full workout";
+  toggle.setAttribute("aria-pressed",String(!focus));
+  toggle.disabled=!active || !next;
+  const nextExercise=next?cgaCardExercise(next):null;
+  toolbar.querySelector("[data-cga-movement]").textContent=nextExercise?"Up next: "+nextExercise.name: "All sets complete";
+  const rows=cards.map(card=>{
+    const row=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet];
+    const ex=cgaCardExercise(card);
+    return {done:!!row?.done && card.classList.contains("recorded"),movement:card.dataset.rowExercise,rpe:row?.rpe,
+      missed:ex?.unit==="reps" && validNumber(row?.value) && validNumber(ex.target) && Number(row.value)<Number(ex.target)};
+  });
+  const fatigue=cgaFatigueState(rows,cgaFatigueConfig);
+  const trend=nextExercise?.unit==="reps" && nextExercise.weighted ? cgaPerformanceTrend(state.sessions,exerciseLogKey(nextExercise),cgaFatigueConfig):null;
+  const warning=toolbar.querySelector("[data-cga-fatigue]");
+  const warnings=[];
+  if (fatigue.active) warnings.push("Sustained high effort: use a lighter load, allow extra rest and keep the prescribed effort cap. Stop if technique deteriorates.");
+  if (trend) warnings.push("Performance trend: "+trend.drop+"% fewer reps at the same load across three comparable sessions, with RPE up "+trend.rpeRise+". Consider a lighter session.");
+  warning.textContent=warnings.join(" ");
+  warning.hidden=!warnings.length;
+  for (const card of cards) {
+    card.hidden=focus && card!==next;
+    card.classList.toggle("up-next",card===next && active);
+    // Never overwrite a saved draft, completed set, or user-entered load.
+    if (card.classList.contains("recorded")) continue;
+    const ex=cgaCardExercise(card);
+    const input=card.querySelector('input[data-field="load"]');
+    const hint=card.querySelector(".load-hint");
+    const index=Number(card.dataset.rowSet);
+    if (!input || !hint || !ex || !ex.weighted || ex.unit!=="reps") continue;
+    const held=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet];
+    const touched=touchedLoadFields.has(loadTouchKey(ex,index)) || validNumber(held?.load);
+    // Restore the original hint/default before recomputing; no compound reductions.
+    if (card.dataset.cgaBaseHint!==undefined) {
+      hint.textContent=card.dataset.cgaBaseHint;
+      if (!touched) input.value=card.dataset.cgaBaseValue??"";
+      delete card.dataset.cgaBaseHint; delete card.dataset.cgaBaseValue;
+    }
+    if (!fatigue.active || ex.conjMe || (ex.conjMain && !ex.cap)) continue;
+    const prior=loggedSetRow(record,ex,index);
+    const suggestion=nextSetAdvice(ex,index) ?? recommendLift(state.sessions,state.week,state.day,ex);
+    const base=prior?.load>0?prior.load:validNumber(suggestion?.weight)?Number(suggestion.weight):validNumber(ex.low)?Number(ex.low):validNumber(ex.high)?Number(ex.high):NaN;
+    const perHand=ex.perHand || perHandLifts.has(ex.id);
+    const increment=perHand?2.5:5;
+    const floor=!ex.logKey && ["squat","bench","deadlift"].includes(ex.id)?45:increment;
+    const reduced=cgaReducedLoad(base,validNumber(suggestion?.weight)?Number(suggestion.weight):NaN,increment,floor,fatigue.reduction);
+    card.dataset.cgaBaseHint=hint.textContent;
+    card.dataset.cgaBaseValue=input.value;
+    hint.textContent=reduced==null?" · Fatigue: choose a "+Math.round(fatigue.reduction*100)+"% lighter load":" · Fatigue-adjusted: "+reduced+" lb"+(perHand?" per hand":"");
+    if (!touched && reduced!=null) input.value=String(reduced);
+  }
+  for (const section of panel.querySelectorAll(".exercise")) {
+    const sectionCards=[...section.querySelectorAll(".set-card")];
+    if (!sectionCards.length) continue;
+    section.hidden=focus && !section.contains(next);
+    for (const round of section.querySelectorAll(".round")) {
+      round.hidden=focus && !round.contains(next);
+      if (focus && round.contains(next)) round.open=true;
+    }
+    for (const drill of section.querySelectorAll(".drill")) drill.hidden=focus && !drill.contains(next);
+  }
+  if (next && active) {
+    flowNextKey=flowCardKey(next);
+    if (focus) {
+      const round=next.closest(".round");
+      if (round) round.open=true;
+    }
+    if (scroll && focus && typeof next.scrollIntoView==="function") next.scrollIntoView({block:"start",behavior:"instant"});
+  }
+}
+
 function render() {
   const tab = activeTab();
   const count = completed().filter(([key])=>furnaceProgram || (!key.endsWith("-3") && !(rpeProgram && key.endsWith("-4")))).length;
@@ -1452,6 +1594,8 @@ function render() {
   updateTimer();
   syncWorkoutClock();
   syncCircuitClock();
+  cgaApplyWorkoutFocus(cgaResumePending);
+  cgaResumePending=false;
 }
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
@@ -1693,7 +1837,7 @@ function advanceSet(button) {
   button.focus({preventScroll:true});
   updateNextSet(card);
   if (saved) startSetRest(card);
-  if (saved) advanceFlow(card);
+  if (saved) { advanceFlow(card); cgaApplyWorkoutFocus(true); }
   if (saved && !furnaceProgram) refreshRpeChallenges();
   // Conjugate: the ME panel — top set so far, the two-miss shutdown
   // line, the Week 8 save-my-best button — is live state, refreshed
@@ -1825,6 +1969,11 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (button.hasAttribute("data-cga-full")) {
+    cgaFullWorkout=!cgaFullWorkout;
+    cgaApplyWorkoutFocus(!cgaFullWorkout);
+    return;
+  }
   const {week,day,history,openSwap,useSwap} = button.dataset;
   const {logDate:date,logMonth:month} = button.dataset;
   if (button.dataset.infoTip!==undefined) {
@@ -2147,6 +2296,7 @@ view.addEventListener("click",event=>{
     const round = set?.closest(".round");
     if (round) round.open = true;
     const target = set?.querySelector("[data-next-set]") ?? view.querySelector("#workout-warmup");
+    cgaApplyWorkoutFocus(false);
     target.focus({preventScroll:true});
     (set ?? target).scrollIntoView({block:"start",behavior:"instant"});
   } else if (button.dataset.circuitTimer!==undefined) {
