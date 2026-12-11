@@ -45,7 +45,7 @@ export async function readinessRoute(request,db,userId,url,json,schema){
    // A local date may be one day ahead/behind the Worker UTC date.
    if(Math.abs(Date.parse(input.date+"T00:00:00Z")-Date.now())>2*86400000)return json({error:"Check in for today"},400);
  }
- for(const statement of schema.split(";").map(x=>x.trim()).filter(Boolean))await db.prepare(statement).run();
+ for(const statement of schema.replace(/^\s*--[^\n]*$/gm,"").split(";").map(x=>x.trim()).filter(Boolean))await db.prepare(statement).run();
  if(request.method==="GET"){
    const {results}=await db.prepare("SELECT c.checkin_id,c.local_date,r.result FROM daily_readiness_checkins c JOIN daily_readiness_results r ON r.user_id=c.user_id AND r.checkin_id=c.checkin_id WHERE c.user_id=? ORDER BY c.created_at DESC LIMIT 30").bind(userId).all();
    return json({checkins:results.map(r=>({id:r.checkin_id,date:r.local_date,...JSON.parse(r.result)}))});

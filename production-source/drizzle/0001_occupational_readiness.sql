@@ -1,4 +1,4 @@
--- Additive only; intentionally not wired to production deployment yet.
+-- Additive only. The authenticated readiness endpoint initializes this schema on first use.
 CREATE TABLE IF NOT EXISTS readiness_profiles (
  user_id TEXT PRIMARY KEY NOT NULL,
  job_tier INTEGER CHECK(job_tier IN (1,2,3)),

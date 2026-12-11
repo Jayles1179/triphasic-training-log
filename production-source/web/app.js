@@ -845,7 +845,7 @@ function occupationalCurrent(record){
   return record?.occupationalDate===occupationalDay() || Boolean(record?.band);
 }
 function occupationalResultHTML(record){
-  if(!record.occupationalTier)return "";
+  if(!record.occupationalTier||!occupationalCurrent(record))return "";
   return '<div class="notice"><strong>Occupational readiness · Tier '+record.occupationalTier+' · '+Math.round(record.occupationalScore)+'/100</strong><p>'+
     (record.occupationalHold?'Rest or reschedule today. If pain or illness persists, seek qualified advice.':"Today's existing program and screening limits still apply. Maximum band: "+occupationalLimit(record.occupationalTier).toUpperCase()+".")+'</p></div>';
 }

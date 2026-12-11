@@ -137,3 +137,25 @@ test('occupational band is downgrade-only and pain or illness offers rest',()=>{
  assert.equal(conservativeBand('low',1),'low');assert.equal(readinessHold({acutePain:true},{tier:1}),true);
  assert.equal(readinessHold({feelingSick:true},{tier:1}),true);assert.equal(readinessHold({},{tier:4}),true);
 });
+
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {readinessRoute} from '../production-source/readiness/api.mjs';
+test('real SQLite persistence isolates accounts, prevents forged identity and stores checkin plus result atomically',async()=>{
+ const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');
+ const db={prepare(source){const statement=sql.prepare(source);const wrap=(args)=>({run:async()=>statement.run(...args),all:async()=>({results:statement.all(...args)})});return {...wrap([]),bind:(...args)=>wrap(args)};},async batch(statements){sql.exec('BEGIN');try{for(const statement of statements)await statement.run();sql.exec('COMMIT');}catch(e){sql.exec('ROLLBACK');throw e;}}};
+ const schema=readFileSync(new URL('../production-source/drizzle/0001_occupational_readiness.sql',import.meta.url),'utf8');
+ const url=new URL('https://cga.test/api/occupational-readiness'),json=(data,status=200)=>Response.json(data,{status});
+ const input={date:new Date().toISOString().slice(0,10),jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
+ const post=(payload,origin=url.origin)=>new Request(url,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ assert.equal((await readinessRoute(post({...input,userId:'bob'}),db,'alice',url,json,schema)).status,400);
+ assert.equal((await readinessRoute(post(input,'https://foreign.test'),db,'alice',url,json,schema)).status,403);
+ const response=await readinessRoute(post(input),db,'alice',url,json,schema);assert.equal(response.status,200);
+ const result=await response.json();assert.ok(result.id);assert.ok([1,2,3,4].includes(result.tier));
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM daily_readiness_checkins').get().n,1);
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM daily_readiness_results').get().n,1);
+ assert.equal((await (await readinessRoute(new Request(url),db,'bob',url,json,schema)).json()).checkins.length,0);
+ const own=(await (await readinessRoute(new Request(url),db,'alice',url,json,schema)).json()).checkins;assert.equal(own[0].id,result.id);assert.equal(own[0].inputs,undefined);
+ const pain=await (await readinessRoute(post({...input,acutePain:true,painAreas:['knee']}),db,'alice',url,json,schema)).json();assert.equal(pain.hold,true);
+ sql.close();
+});
