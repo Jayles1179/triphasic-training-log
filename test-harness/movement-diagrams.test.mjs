@@ -1,10 +1,10 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,readdirSync} from "node:fs";
 import vm from "node:vm";
 const web=new URL("../production-source/web/",import.meta.url);
 const read=p=>readFileSync(new URL(p,web),"utf8");
-const files=["program.js","program-megan.js","program-rpe.js","program-athlete.js","program-furnace.js","program-functional.js","program-conjugate.js","program-essentials.js"];
+const files=readdirSync(web).filter(name=>/^program(?:-[a-z0-9-]+)?\.js$/.test(name)).sort();
 const context=vm.createContext({console});vm.runInContext(read("exercise-media.js")+"\n"+read("movement-diagrams.js")+"\n;globalThis.__media={exerciseMedia,cgaMovementDiagrams};",context);
 const {exerciseMedia:photo,cgaMovementDiagrams:diagram}=context.__media;
 const gear={cables:true,dipBars:true,stabilityBall:true,medicineBall:true,kettlebells:true,treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true};
@@ -35,6 +35,15 @@ test("Every enumerated program exercise, alternative and conditioning plan has a
  console.log("CGA visual coverage: "+names.size+" exercise names ("+illustrated+" local illustrations, "+(names.size-illustrated)+" existing photos), "+plans.size+" conditioning plan names; no missing media.");
  for(const entry of Object.values(diagram.catalog)){
    const m=diagram.get(entry.name);assert.ok(m.images.length>=2);assert.equal(m.images.length,m.labels.length);assert.ok(m.desc.length>=2);
-   for(const url of m.images){const svg=decodeURIComponent(url.slice("data:image/svg+xml;charset=utf-8,".length));assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));assert.ok(svg.endsWith("</svg>"));assert.ok(svg.includes("<polyline"));assert.ok(!/NaN|undefined/.test(svg));}
+   for(const url of m.images){const svg=decodeURIComponent(url.slice("data:image/svg+xml;charset=utf-8,".length));assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));assert.ok(svg.endsWith("</svg>"));assert.ok(svg.includes('role="img"'));assert.ok(svg.includes('aria-label="'));assert.ok(svg.includes("<polyline"));assert.ok(svg.includes("<ellipse"));assert.ok((svg.match(/<path /g)||[]).length>=12);assert.ok(!/NaN|undefined/.test(svg));}
  }
 });
+
+ test("Side plank rotation has a distinct reach-under phase and correct support geometry",()=>{
+ const m=diagram.get("Side plank with rotation");
+ assert.deepEqual(Array.from(m.labels),["Side plank","Reach under","Open"]);
+ assert.notEqual(m.images[0],m.images[1]);
+ const setup=decodeURIComponent(m.images[0]);
+ assert.ok(setup.includes('points="44,96 88,110 115,119 143,130"'));
+ assert.ok(setup.includes('aria-label="Side plank with rotation — Side plank"'));
+ });

@@ -1,6 +1,6 @@
 const cgaMovementDiagrams = (function diagramLibrary(){
  // Each profile explicitly assigns an authored exercise to a movement sequence.
- // Coordinates: shoulder, hip, near elbow, near hand, near knee, near ankle,
+ // Anatomical silhouette illustrations; coordinates: shoulder, hip, near elbow, near hand, near knee, near ankle,
  // far elbow, far hand, far knee, far ankle. Front/side views are schematic.
  const P={
  stand:[80,44,80,78,86,61,87,77,82,104,82,132,73,61,73,77,74,104,74,132],
@@ -81,11 +81,13 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  bridgeUp:[48,122,89,88,73,129,98,132,118,86,135,132,66,129,91,132,111,86,128,132],
  bridgeSingle:[48,122,89,88,73,129,98,132,118,86,135,132,66,129,91,132,109,65,134,48],
  bridgeWalk:[48,122,89,88,73,129,98,132,123,108,151,132,66,129,91,132,115,104,143,132],
- sidePlank:[43,74,91,96,43,108,67,132,118,114,143,132,43,46,43,17,112,109,137,128],
- sideBent:[43,74,91,96,43,108,67,132,118,132,145,132,43,46,43,17,112,128,139,132],
- sideUnder:[43,80,91,96,43,108,67,132,118,114,143,132,71,91,94,115,112,109,137,128],
- sideBentUnder:[43,80,91,96,43,108,67,132,118,132,145,132,71,91,94,115,112,128,139,132],
- sideElevated:[43,47,91,78,43,71,43,96,118,104,143,132,43,20,43,0,112,99,137,128],
+ sideStaggered:[44,96,88,110,44,130,67,130,115,119,143,130,44,65,44,43,109,119,131,130],
+ seatedToe:[80,44,80,78,86,61,87,77,110,80,110,132,73,61,73,77,102,80,102,132],
+ sidePlank:[44,96,88,110,44,130,67,130,115,119,143,130,44,65,44,43,112,116,141,126],
+ sideBent:[44,94,86,110,44,130,67,130,112,130,91,130,44,65,44,43,108,126,87,126],
+ sideUnder:[46,99,88,110,44,130,67,130,115,119,143,130,70,113,91,126,112,116,141,126],
+ sideBentUnder:[46,97,86,110,44,130,67,130,112,130,91,130,70,113,90,125,108,126,87,126],
+ sideElevated:[44,72,87,95,44,104,64,104,115,113,143,130,44,43,44,18,112,109,141,126],
  sideLie:[43,120,91,120,58,129,75,132,118,120,145,120,43,96,64,110,112,126,139,126],
  sideLift:[43,120,91,120,58,129,75,132,116,94,140,68,43,96,64,110,112,126,139,126],
  prone:[43,122,91,122,62,129,80,132,118,122,145,122,55,126,73,132,112,127,139,127],
@@ -165,7 +167,7 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Bent-knee side plank","sideBent sideBent","Knee-supported plank|Hold","Set elbow under shoulder and knees bent.|Lift hips into a straight shoulder-to-knee line.|Hold without rolling backward.");
  add("Bent-knee side plank reach-through","sideBent sideBentUnder sideBent","Knee-supported plank|Reach under|Open","Set elbow under shoulder and support on bent knees.|Reach free arm under trunk while maintaining hip height.|Rotate open slowly.");
  add("Side plank with rotation","sidePlank sideUnder sidePlank","Side plank|Reach under|Open","Set elbow under shoulder, legs extended or bent as prescribed.|Reach free arm beneath trunk without losing hip height.|Rotate open under control.");
- add("Side plank with staggered feet","sidePlank sidePlank","Staggered feet|Hold","Place top foot slightly in front of bottom foot.|Lift hips into a straight side plank.|Hold trunk steady.");
+ add("Side plank with staggered feet","sideStaggered sideStaggered","Staggered feet|Hold","Place top foot slightly in front of bottom foot.|Lift hips into a straight side plank.|Hold trunk steady.");
  add("Elevated side plank","sideElevated sideElevated","Elevated elbow|Hold","Place elbow on a stable bench, feet on floor.|Lift hips into a straight line.|Hold without rolling or sagging.","bench");
  add("Side-lying abduction","sideLie sideLift sideLie","Side-lying start|Lift top leg|Lower","Lie on side with hips stacked.|Lift top leg slowly without rolling pelvis backward.|Lower with control.");
  add("Cable hip abduction","frontStand abduction frontStand","Stand side-on|Move leg outward|Return","Attach low cable to working ankle and hold stable support.|Move leg out to side without leaning or twisting.|Return slowly against cable.","lowCable");
@@ -214,7 +216,7 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  add("Suitcase march","marchA marchB","March one knee|Alternate","Hold one weight at side and brace.|Lift alternating knees with slow controlled steps.|Keep pelvis level and switch loaded side.","oneDb");
  add("Bent-knee calf raise|Supported single-leg calf raise","stand calf stand","Heel down|Rise onto toes|Lower","Keep knees softly bent; use support and one leg if prescribed.|Raise heel through comfortable range.|Lower slowly without bouncing.");
  add("Heel walk|Standing toe raise with support","toeStand toeUp","Heels grounded|Lift toes","Hold support if prescribed and keep heels grounded.|Lift toes toward shins; for heel walk take short steps on heels.|Lower toes under control.");
- add("Seated ankle dorsiflexion|Seated toe raise","seated seated","Heels down|Lift toes","Sit with feet flat.|Keep heels grounded and lift toes toward shins.|Lower slowly.","seat");
+ add("Seated ankle dorsiflexion|Seated toe raise","seated seatedToe","Heels down|Lift toes","Sit with feet flat.|Keep heels grounded and lift toes toward shins.|Lower slowly.","seat");
  add("Standing ankle rock|Half-kneeling ankle rock","ankleA ankleB ankleA","Heel planted|Knee travels forward|Return","Set split stance or half-kneeling stance as prescribed.|Guide front knee forward over toes without lifting heel.|Return gently.");
  add("Supported single-leg stance","singleStand singleStand","One foot planted|Hold balance","Hold a stable support as needed.|Stand on one leg with soft knee and pelvis level.|Hold without hopping, then switch sides.","support");
  add("Tandem stance reach","splitStand pressOut splitStand","Tandem stance|Reach forward|Return","Stand with feet nearly in line and maintain balance.|Reach forward slowly without shifting feet.|Return and switch lead foot.");
@@ -271,7 +273,9 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  function gearFor(name,gear){if(gear)return gear;const n=name.toLowerCase();return n.includes("dumbbell")||n.includes(" db ")?"db":n.includes("goblet")?"goblet":n.includes("kettlebell")?"kb":n.includes("medicine-ball")||n.includes("med-ball")?"medball":n.includes("cable")?"cable":n.includes("supported")?"support":""}
  function draw(name,profile,index){
  const pose=P[profile.poses[index]], gear=gearFor(name,profile.gear),[sx,sy,hx,hy,ex,ey,wx,wy,kx,ky,ax,ay,ex2,ey2,wx2,wy2,kx2,ky2,ax2,ay2]=pose;
- const horizontal=/^(supine|deadbug|heelTap|bridge|prone|sideLie|sideLift|benchPress)/.test(profile.poses[index]);const headX=horizontal?sx-14:sx,headY=horizontal?sy-3:sy-17;
+ const poseName=profile.poses[index];
+ const len=Math.hypot(sx-hx,sy-hy)||1,ux=(sx-hx)/len,uy=(sy-hy)/len,nx=-uy,ny=ux;
+ const headX=sx+ux*14,headY=sy+uy*14;
  const poly=(pts,color,w=5)=>`<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
  const pt=(x,y)=>`${x},${y}`,dark="#6c8193",light="#dce7ef",accent="#70d8b3";
  const line=(x1,y1,x2,y2,color,w=2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
@@ -299,14 +303,39 @@ const cgaMovementDiagrams = (function diagramLibrary(){
  if(gear.startsWith("medball"))weights=`<circle cx="${wx}" cy="${wy}" r="8" fill="#f5b55c"/>`;
  if(gear==="bag")weights=`<rect x="${sx+5}" y="${sy+2}" width="28" height="29" rx="7" fill="#f5b55c"/>`;
  if(["ssb","pins","bar"].includes(gear)){const y=gear==="bar"?wy:sy;weights=line(sx-29,y,sx+29,y,"#f5b55c",4)+`<rect x="${sx-34}" y="${y-8}" width="7" height="16" rx="2" fill="#f5b55c"/><rect x="${sx+27}" y="${y-8}" width="7" height="16" rx="2" fill="#f5b55c"/>`;if(gear==="ssb")weights+=`<path d="M${sx-12} ${sy}q12 -9 24 0l8 15m-32 -15l-8 15" stroke="#f5b55c" stroke-width="5" fill="none"/>`}
- const body=poly([pt(hx,hy),pt(kx2,ky2),pt(ax2,ay2)],dark)+poly([pt(sx,sy),pt(ex2,ey2),pt(wx2,wy2)],dark)+poly([pt(hx,hy),pt(kx,ky),pt(ax,ay)],light,6)+poly([pt(hx,hy),pt(sx,sy)],light,8)+poly([pt(sx,sy),pt(ex,ey),pt(wx,wy)],accent,5)+line(ax,ay,ax+7,profile.poses[index]==="toeUp"?ay-8:ay,light,4)+line(ax2,ay2,ax2+7,profile.poses[index]==="toeUp"?ay2-8:ay2,dark,4)+`<circle cx="${headX}" cy="${headY}" r="9" fill="${light}"/><circle cx="${hx}" cy="${hy}" r="3.5" fill="${accent}"/>`;
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 160 153"><rect x="0" y="-8" width="160" height="153" rx="8" fill="#15222a"/><path d="M8 133H152" stroke="#526879" stroke-width="2"/>${equipment}${body}${weights}</svg>`;
+ // Anatomical silhouette: separate upper/lower limbs, tapered torso, hands,
+ // shoes and clothing. Far-side limbs are subdued, not omitted. The
+ // supporting forearm is drawn on the floor for side-plank positions.
+ const ink="#14212c",skin="#d9a885",skinShade="#a87358",shirt="#527385",shorts="#34495a",shoe="#dce5e9";
+ const fmt=n=>Number(n.toFixed(2));
+ const segment=(x1,y1,x2,y2,a,b,fill,outline=ink)=>{
+  const d=Math.hypot(x2-x1,y2-y1)||1,px=-(y2-y1)/d,py=(x2-x1)/d;
+  return `<path d="M${fmt(x1+px*a)} ${fmt(y1+py*a)} L${fmt(x2+px*b)} ${fmt(y2+py*b)} Q${fmt(x2+(x2-x1)/d*b)} ${fmt(y2+(y2-y1)/d*b)} ${fmt(x2-px*b)} ${fmt(y2-py*b)} L${fmt(x1-px*a)} ${fmt(y1-py*a)} Q${fmt(x1-(x2-x1)/d*a)} ${fmt(y1-(y2-y1)/d*a)} ${fmt(x1+px*a)} ${fmt(y1+py*a)}Z" fill="${fill}" stroke="${outline}" stroke-width="0.9" stroke-linejoin="round"/>`;
+ };
+ const arm=(eX,eY,wX,wY,far=false)=>{
+  const shade=far?skinShade:skin, sleeve=far?"#35515f":shirt;
+  const midX=sx+(eX-sx)*.42,midY=sy+(eY-sy)*.42;
+  return segment(midX,midY,eX,eY,3.8,3,shade)+segment(eX,eY,wX,wY,3,2.3,shade)+segment(sx,sy,midX,midY,5,4,sleeve)+`<ellipse cx="${wX}" cy="${wY}" rx="3.3" ry="2.5" fill="${shade}" stroke="${ink}" stroke-width=".8"/>`;
+ };
+ const leg=(kX,kY,aX,aY,far=false)=>{
+  const shade=far?skinShade:skin, pants=far?"#253845":shorts;
+  const midX=hx+(kX-hx)*.58,midY=hy+(kY-hy)*.58;
+  const tipY=/^(toeUp|seatedToe)$/.test(poseName)?aY-6:aY;
+  return segment(midX,midY,kX,kY,5,4,shade)+segment(kX,kY,aX,aY,4,2.6,shade)+segment(hx,hy,midX,midY,7,5.5,pants)+segment(aX-2,aY-1,aX+7,tipY-1,3.4,2.4,far?"#7a8f9c":shoe)+line(aX-2,aY+1,aX+7,tipY+1,"#405563",1.4);
+ };
+ const torso=`<path d="M${fmt(sx+nx*8)} ${fmt(sy+ny*8)} Q${fmt(sx-ux*17+nx*8)} ${fmt(sy-uy*17+ny*8)} ${fmt(hx+nx*6)} ${fmt(hy+ny*6)} Q${hx} ${hy} ${fmt(hx-nx*6)} ${fmt(hy-ny*6)} Q${fmt(sx-ux*17-nx*8)} ${fmt(sy-uy*17-ny*8)} ${fmt(sx-nx*8)} ${fmt(sy-ny*8)} Q${fmt(sx+ux*5)} ${fmt(sy+uy*5)} ${fmt(sx+nx*8)} ${fmt(sy+ny*8)}Z" fill="${shirt}" stroke="${ink}" stroke-width="1.1"/>`;
+ const neck=segment(sx,sy,sx+ux*9,sy+uy*9,3.7,3,skin);
+ const head=`<g transform="translate(${fmt(headX)} ${fmt(headY)}) rotate(${fmt(Math.atan2(uy,ux)*180/Math.PI+90)})"><ellipse cx="0" cy="0" rx="6.5" ry="8" fill="${skin}" stroke="${ink}" stroke-width="1"/><path d="M-6 0Q-9 -9 0 -9Q7 -9 6 -2L3 -4Q-2 -6 -6 0Z" fill="#302d2a"/><path d="M4 0l2 2-2 1M2 4h2" fill="none" stroke="#875a49" stroke-width=".75" stroke-linecap="round"/></g>`;
+ const body=leg(kx2,ky2,ax2,ay2,true)+arm(ex2,ey2,wx2,wy2,true)+leg(kx,ky,ax,ay)+neck+torso+arm(ex,ey,wx,wy)+head;
+ const alignment=poseName==="sidePlank"||poseName==="sideStaggered"?poly([pt(sx,sy),pt(hx,hy),pt(kx,ky),pt(ax,ay)],"#8ee4ca",1.2):"";
+ const mat=/^(side|supine|deadbug|heelTap|bridge|prone|plank|push|quad|bird|bear)/.test(poseName)?'<rect x="15" y="131" width="135" height="3" rx="1.5" fill="#627784"/>':"";
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -19 176 165" role="img" aria-label="${h(name)} — ${h(profile.labels[index])}"><defs><linearGradient id="cga-bg" x2="0" y2="1"><stop stop-color="#273946"/><stop offset="1" stop-color="#101b24"/></linearGradient></defs><rect x="-8" y="-19" width="176" height="165" rx="7" fill="url(#cga-bg)"/><path d="M0 134H160" stroke="#4d6474" stroke-width="1"/><ellipse cx="80" cy="135" rx="65" ry="3" fill="#0b141c" opacity=".65"/>${mat}${equipment}${body}${weights}${alignment}${poly([pt(6,138),pt(154,138)],"#526879",.6)}</svg>`;
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
  }
  function get(name){const key=String(name).toLowerCase();const alias=challengePhotoAliases[key];if(alias){
    const base=typeof exerciseMedia!=="undefined"?exerciseMedia[alias[0]]:null;
    if(base)return {type:"image",images:base.images,labels:base.labels||["Start","Finish"],desc:[alias[1],...(base.desc||base.steps||[])],credit:"Free Exercise DB · base movement photos with CGA variation cues"};
-   if(key==="paused split squat"){const split=catalog["dumbbell split squat"];return {type:"image",images:split.poses.map((_,i)=>draw(name,split,i)),labels:split.labels,desc:[alias[1],...split.cues],credit:"CGA Athletics · schematic movement illustration"};}
-  }const p=catalog[key];if(!p)return null;return {type:"image",images:p.poses.map((_,i)=>draw(name,p,i)),labels:p.labels,desc:p.cues,credit:"CGA Athletics · schematic movement illustration"}}
+   if(key==="paused split squat"){const split=catalog["dumbbell split squat"];return {type:"image",images:split.poses.map((_,i)=>draw(name,split,i)),labels:split.labels,desc:[alias[1],...split.cues],credit:"CGA Athletics · instructional illustration"};}
+  }const p=catalog[key];if(!p)return null;return {type:"image",images:p.poses.map((_,i)=>draw(name,p,i)),labels:p.labels,desc:p.cues,credit:"CGA Athletics · instructional illustration"}}
  return {get,catalog};
 })();
