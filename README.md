@@ -18,3 +18,7 @@ The journal data does **not** live in this repo. It lives in a Cloudflare D1
 database (`triphasic-training-log`, bound to the Worker as `DB`; schema in
 `production-source/drizzle/`). The sign-in PIN and session secret are
 Cloudflare Worker secrets — they are never stored in the repo.
+
+## Operating policy
+
+Read [PROJECT_RULES.txt](PROJECT_RULES.txt) before any work package. The master queue, production-proof standard and work-in-progress limit apply across repositories.

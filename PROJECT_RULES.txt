@@ -1,0 +1,7 @@
+# Owner operating policy — 2026-12-11
+
+Default to execution: implement approved work, repair bugs, inspect logs, test, merge verified PRs and close verified issues without repeated owner approval. Ask only before deleting production data/dropping tables, loosening live risk beyond hard limits, changing core architecture boundaries, or purchasing paid services/exposing credentials. Preserve clinical/training safety rules, privacy, no secrets in code, existing platform permissions and release gates.
+
+Definition of done: implement, test exact head, merge, verify production/logs, close issue, update master queue with proof. Never auto-close before production proof. Do not hand routine verification back to owner. Stop only at genuine external blockers or high-risk gates.
+
+Single master intake: https://github.com/Jayles1179/options-bot/blob/main/TASK_QUEUE.md. Log each distinct request there with GitHub issue/PR links immediately. Reconcile real issue/PR and production evidence, deduplicate scope. At most two active tasks globally: one Options Desk/Bot and one CGA. Finish and verify before pulling another in the same workstream.
