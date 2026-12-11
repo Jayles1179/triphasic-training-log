@@ -392,6 +392,48 @@ function athUnadapted(record) {
   return copy;
 }
 
+// Foundry-specific setup and technique, shared by prescriptions and Show me how.
+const foundryExerciseCues = {
+  "Dumbbell split squat": ["Hold a dumbbell in each hand at your sides and plant your feet in a split stance.", "Bend both knees to lower, then stand through the whole front foot. Keep your feet in place and repeat on both sides."],
+  "Dumbbell reverse lunge": ["Stand holding a dumbbell in each hand at your sides.", "Step back and bend both knees. Push through the whole front foot to return to standing. Repeat on both sides."],
+  "Low dumbbell step-up": ["Hold a dumbbell in each hand and place one whole foot on a low, stable step.", "Drive through the foot on the step to stand tall. Lower under control and repeat on both sides."],
+  "Supported split squat": ["Use one hand on a wall or sturdy rail and plant your feet in a split stance.", "Bend both knees to lower, then press through the front foot to rise. Keep your feet in place and repeat on both sides."],
+  "Supported reverse lunge": ["Stand beside a wall or sturdy rail and hold it lightly with one hand.", "Step back, lower through both knees and push through the front foot to return. Repeat on both sides."],
+  "Supported low step-up": ["Place one whole foot on a low, stable step and hold a sturdy rail for balance.", "Drive through the foot on the step to stand tall. Step down slowly and repeat on both sides."],
+  "Shallow supported split squat": ["Set a split stance and hold a wall or sturdy rail for balance.", "Bend both knees a few inches, keeping the front foot planted. Rise slowly and repeat on both sides."],
+  "Dumbbell kickstand Romanian deadlift": ["Hold a dumbbell in each hand and set the toes of one foot slightly behind the other for balance.", "Keep most of your weight on the front leg. Push hips back with soft knees, then stand tall. Repeat on both sides."],
+  "Dumbbell kickstand RDL, shorter range": ["Hold a dumbbell in each hand and use your back toes as a kickstand.", "Push your hips back a short distance with most of your weight on the front leg. Stand back up and repeat on both sides."],
+  "Supported single-leg dumbbell RDL": ["Hold one dumbbell and use your free hand on a sturdy support. Stand on one leg with a soft knee.", "Hinge at the hip as the free leg reaches back. Keep hips square, stand up slowly and repeat on both sides."],
+  "Single-leg glute bridge": ["Lie on your back with one foot flat and the other knee lifted.", "Press through the planted heel to lift your hips without arching your back. Keep the pelvis level and repeat on both sides."],
+  "Staggered glute bridge": ["Lie on your back with both feet flat and one foot slightly farther from your hips.", "Press mostly through the nearer heel, keeping both feet down and hips level. Switch which foot is closer after your reps."],
+  "Single-leg bridge, shorter range": ["Lie on your back with one foot flat and the other knee lifted.", "Lift your hips a few inches through the planted heel, keeping them level. Lower slowly and repeat on both sides."],
+  "Supported hip extension": ["Stand with both hands on a sturdy support and keep a soft bend in the standing knee.", "Reach the free leg backward from the hip without tipping forward or arching your back. Return slowly and switch sides."],
+  "Dumbbell bench press": ["Lie on a flat bench with feet planted and a dumbbell in each hand at chest level.", "Press above your chest with wrists stacked over elbows, then lower both weights under control."],
+  "Dumbbell floor press": ["Lie on the floor with feet flat and a dumbbell in each hand above your chest.", "Lower until your upper arms touch the floor lightly, then press up without bouncing."],
+  "Neutral-grip dumbbell bench press": ["Lie on a flat bench with feet planted and hold a dumbbell in each hand, palms facing each other.", "Press above your chest and lower under control, keeping your palms facing each other the whole time."],
+  "Incline push-up": ["Set both hands on a stable elevated surface and step back into a straight body line.", "Lower your chest toward the support, then press back up without letting your hips sag."],
+  "Wall push-up": ["Place both palms on a wall at shoulder height and step back slightly.", "Bend both elbows to bring your chest toward the wall. Press away while keeping your body straight."],
+  "High-incline push-up": ["Set both hands on a fixed rail or sturdy surface near chest height and step back.", "Lower your chest toward your hands, then press away with shoulders, hips and ankles in line."],
+  "Counter push-up": ["Place both hands on a stable, roughly waist-high countertop and step back.", "Lower your chest toward the edge, then press up while keeping your body straight."],
+  "One-arm dumbbell row": ["Brace one hand and knee on a stable bench and hold one dumbbell in the free hand.", "Pull the dumbbell toward your ribs without turning your trunk. Lower under control and repeat on both sides."],
+  "Bench-supported dumbbell row": ["Support your chest on an incline bench, with feet planted and one dumbbell in hand.", "Pull your elbow toward your ribs while keeping your chest on the pad. Lower slowly and repeat on both sides."],
+  "Single-arm cable row": ["Sit at a low cable with feet braced and a single handle in one hand.", "Pull the handle toward your lower ribs without leaning or rotating. Return slowly and repeat on both sides."],
+  "Prone single-arm W raise": ["Lie face down and bend one arm to form half a W. Keep the other arm relaxed.", "Lift the bent arm slightly without shrugging or rolling your trunk. Lower slowly and repeat on both sides."],
+  "Prone W raise": ["Lie face down with both elbows bent and hands near shoulder height, forming a W with your arms.", "Lift both arms a little without shrugging or arching. Lower them slowly."],
+  "Prone T raise": ["Lie face down and reach both arms straight out to the sides in a T.", "Lift both arms slightly without shrugging, then lower them slowly."],
+  "Prone Y raise": ["Lie face down and reach both arms diagonally overhead in a Y.", "Lift both arms a little without arching your back, then lower slowly."],
+  "Standing scapular retraction": ["Stand tall with your arms relaxed at your sides.", "Gently draw both shoulder blades back without lifting your shoulders, then release slowly."],
+  "Steady brisk walk": ["Choose a comfortable outdoor route or a treadmill and start at an easy pace.", "Build to a steady pace at which you can speak in full sentences. Ease down before stopping."],
+  "Easy walk": ["Choose a flat, comfortable route or a treadmill set to an easy speed.", "Walk at a relaxed pace with easy breathing throughout."],
+  "Steady bike": ["Set the seat on a stationary bike so your knee stays slightly bent at the bottom of each pedal stroke.", "Pedal smoothly at a resistance that lets you talk comfortably. Ease down before stopping."],
+  "Easy spin": ["Adjust the stationary bike seat and set light resistance.", "Pedal easily with relaxed breathing throughout."],
+  "Steady row": ["Secure your feet on the rowing machine and start with arms long.", "Push with legs, open the hips slightly, then pull the handle toward the lower ribs. Return arms, body, then knees at a conversational pace."],
+  "Easy row": ["Secure your feet on the rowing machine and use light resistance.", "Drive legs, body, then arms. Return arms, body, then legs with smooth, easy strokes."],
+  "Recovery walk": ["Use a flat route or a slow treadmill speed.", "Keep the walk easy throughout, or take a rest day."]
+};
+const foundryLiftingDetail = name =>
+  `${foundryExerciseCues[name][1]} Stop at the effort cap or sooner if technique changes. Rest 60–90 sec (up to 2 min if needed).`;
+
 // Four stable patterns, ordered by the anchor. Two nonconsecutive sessions per week;
 // a third is optional only if recovered. No power drills or failure sets.
 function athBlockOf(w){return {block:Math.floor(w/4)+1,blockWeek:w%4+1};}
@@ -399,9 +441,8 @@ function fpSession(anchor,ctx,band){
  const {weekIndex:w,cap,settings,deload}=ctx, low=band==="low", novice=settings.experience==="novice";
  const sets=low||deload||(novice&&w<2)?1:2;
  const target=low?6:w<2?8:10;
- const detail="Controlled range; stop at the effort cap or earlier if technique changes. Rest 60–90 sec (up to 2 min if needed).";
- const body=(id,name,side=false)=>item(id,name,sets,target,side?"reps/side":"reps",detail,side,{cap});
- const weighted=(id,name,side=false,perHand=false)=>lift(id,name,sets,target,side?"reps/side":"reps",detail,side,cap,{perHand});
+ const body=(id,name,side=false)=>item(id,name,sets,target,side?"reps/side":"reps",foundryLiftingDetail(name),side,{cap});
+ const weighted=(id,name,side=false,perHand=false)=>lift(id,name,sets,target,side?"reps/side":"reps",foundryLiftingDetail(name),side,cap,{perHand});
  const movements={
   squat:low?body("fp-supported","Supported split squat",true):weighted("fp-split","Dumbbell split squat",true,true),
   hinge:low?body("fp-bridge","Single-leg glute bridge",true):weighted("fp-kickstand","Dumbbell kickstand Romanian deadlift",true,true),
@@ -419,29 +460,21 @@ function athBenchmarks(){return []}
 
 // ---- Conditioning day (Day 4) ----------------------------------------------
 //
-// The same tiered conditioning mini-day as the RPE template, in three
-// correlated versions — treadmill, stationary bike, rower — behind the
-// same modality toggle. The correlation is exact: same band structure,
-// same minutes, same intent. The HIGH day is always 6 × 15-second
-// alactic efforts on an 85-second easy interval plus a 15-minute
-// steady piece; MID is the 28-minute steady piece; LOW is the
-// 20-minute easy piece.
-
-function athCondModality(settings) {
+// Each modality uses the same duration and conversational effort for the band.
+function athCondModality(settings, recordedModality) {
+  if (athConditioningModalities.includes(recordedModality)) return recordedModality;
   return athConditioningModalities.includes(settings?.conditioningModality) ? settings.conditioningModality : "treadmill";
 }
-function athTreadmillSession(band,onMachine){
- return [item("fp-cond-walk",band==="low"?"Easy walk":"Steady brisk walk",1,band==="low"?15:20,"min","Keep a conversational pace. Choose comfortable terrain or treadmill speed; no intervals.")];
-}
-function athBikeSession(band) {
- return [item("fp-cond-bike",band==="low"?"Easy spin":"Steady bike",1,band==="low"?15:20,"min","Conversational pace, comfortable resistance.")];
-}
-function athRowerSession(band) {
- return [item("fp-cond-row",band==="low"?"Easy row":"Steady row",1,band==="low"?15:20,"min","Conversational pace; use smooth controlled strokes.")];
-}
-function athConditioningSession(band,settings){
- const modality=athCondModality(settings);
- return modality==="bike"?athBikeSession(band):modality==="rower"?athRowerSession(band):athTreadmillSession(band,!!settings?.gear?.treadmill);
+const foundryConditioningMovements = {
+  treadmill: ["fp-cond-walk", "Steady brisk walk", "Easy walk"],
+  bike: ["fp-cond-bike", "Steady bike", "Easy spin"],
+  rower: ["fp-cond-row", "Steady row", "Easy row"]
+};
+function athConditioningSession(band, settings, recordedModality) {
+  const [id, steadyName, easyName] = foundryConditioningMovements[athCondModality(settings, recordedModality)];
+  const easy = band === "low";
+  const name = easy ? easyName : steadyName;
+  return [item(id, name, 1, easy ? 15 : 20, "min", foundryExerciseCues[name].join(" "))];
 }
 const athCondFocus=Object.fromEntries(athConditioningModalities.map(m=>[m,{high:"Optional 20 minutes at conversational pace.",mid:"Optional 20 minutes at conversational pace.",low:"Optional 15 minutes easy, or rest."}]));
 const athTierMinutes=Object.fromEntries(athAnchorOrder.map(a=>[a,{high:30,mid:25,low:15}]));
@@ -493,7 +526,7 @@ function getSession(weekIndex, dayIndex, record) {
   const stamps = { rpePicker: !band, rpeBand: deployed, rpeBlock: block, rpeBlockWeek: blockWeek, rpeDeload: deload, pickerRange: "15–30" };
 
   if (dayIndex === 3) {
-    const modality = athCondModality(settings);
+    const modality = athCondModality(settings, record?.modality);
     // Pain and full-body soreness gentle the conditioning day (see
     // athCondTier); the record's band — and its stamps — stay as deployed.
     const cond = athCondTier(deployed, record);
@@ -506,7 +539,7 @@ function getSession(weekIndex, dayIndex, record) {
       focus: athCondFocus[modality][cond.tier],
       duration: cond.tier === "low" ? 15 : 20,
       rpeCondNote: cond.note,
-      exercises: athConditioningSession(cond.tier, settings)
+      exercises: athConditioningSession(cond.tier, settings, modality)
     };
   }
 

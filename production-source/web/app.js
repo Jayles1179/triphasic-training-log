@@ -95,7 +95,12 @@ const infoTips = {
 // program module; they join the shared map only when that module is
 // the loaded one, so the other programs' tip map is exactly as before.
 if (typeof conjInfoTips !== "undefined") Object.assign(infoTips, conjInfoTips);
-if (essentialsProgram) infoTips.band.body = "HIGH: up to two controlled sets, RPE 7 maximum. MID: up to two sets at RPE 6. LOW: one easy bodyweight set. Pain overrides training; never train to failure.";
+if (essentialsProgram) {
+  infoTips.band.body = "HIGH: up to two controlled sets, RPE 7 maximum. MID: up to two sets at RPE 6. LOW: one easy bodyweight set at RPE 5 or less. Weeks 4 and 8 lower the caps by one point. Skip training when the check-in records pain.";
+  infoTips.rpe.bodyHTML = `<p>RPE is Rate of Perceived Exertion, a 1–10 rating of how hard a set feels. RPE 7 means about three good reps left, RPE 6 about four, and RPE 5 about five or more.</p>
+<p>Stay within the cap shown for this exercise. The next-set suggestion holds or lowers your load based on your reps and effort. Consider the smallest available increase only after two comfortable sessions.</p>
+<p>Keep optional conditioning at a pace that lets you speak in full sentences.</p>`;
+}
 if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
@@ -544,7 +549,7 @@ function howToHTML(exercise, compact = false) {
   if (!media) return "";
   const key = `${keyFor(state.week,state.day)}:${exercise.name}`;
   const open = openHowTos.has(key);
-  const steps = media.desc || media.steps;
+  const steps = (essentialsProgram && foundryExerciseCues[exercise.name]) || media.desc || media.steps;
   const labels = media.labels || ["Start","Finish"];
   return `<div class="howto${compact ? " compact" : ""}">
     <button type="button" class="howto-toggle" data-howto="${escapeHTML(exercise.name)}" aria-expanded="${open}">
@@ -556,7 +561,7 @@ function howToHTML(exercise, compact = false) {
         ${media.images.map((src,i)=>`<figure><img src="${escapeHTML(src)}" alt="${escapeHTML(exercise.name)} — ${escapeHTML(labels[i])}" loading="lazy"><figcaption>${escapeHTML(labels[i])}</figcaption></figure>`).join("")}
       </div>
       <ol class="howto-steps">${steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
-      <p class="howto-credit">${drawing ? escapeHTML(drawing.credit) : media.desc ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
+      <p class="howto-credit">${drawing ? escapeHTML(drawing.credit) : (essentialsProgram || media.desc) ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
     </div>` : ""}
   </div>`;
 }
@@ -588,7 +593,7 @@ function inlineSwapsHTML(exercise,original) {
       const load = loadTarget(option,suggestion) || "Bodyweight";
       const button = `<button type="button" class="button" data-lift="${original.id}" data-inline-swap="${exerciseLogKey(option)}"
         aria-pressed="${exerciseLogKey(exercise)===exerciseLogKey(option)}">
-        <strong>${option.name}</strong><small>${dose(option)} · ${load}</small>
+        <strong>${option.name}</strong><small>${dose(option)} · ${load}</small>${essentialsProgram ? `<small>${escapeHTML(foundryExerciseCues[option.name][0])}</small>` : ""}
       </button>`;
       const how = howToHTML(option,true);
       return how ? `<div class="swap-option-cell">${button}${how}</div>` : button;
@@ -613,7 +618,8 @@ function conditioningAlternativesHTML(exercise,original) {
 }
 function exerciseHTML(exercise,advice,original) {
   const how = howToHTML(exercise);
-  return `<section class="exercise"><h3>${swapLink(exercise)}${exercise.optional ? ` <span class="optional-tag">Optional</span>` : ""}</h3>${prescription(exercise)}${how ? `
+  const title = essentialsProgram && state.day === 3 ? escapeHTML(exercise.name) : swapLink(exercise);
+  return `<section class="exercise"><h3>${title}${exercise.optional ? ` <span class="optional-tag">Optional</span>` : ""}</h3>${prescription(exercise)}${how ? `
     ${how}` : ""}
     ${inlineSwapsHTML(exercise,original)}
     ${conditioningAlternativesHTML(exercise,original)}
@@ -756,7 +762,9 @@ function rpeSetupPanelHTML() {
   const expLabels = {novice:"Novice", intermediate:"Intermediate", experienced:"Experienced"};
   return `<section class="panel rpe-setup" aria-label="Template setup">
     <h2>Template setup</h2>
-    <p class="muted">Experience and equipment resolve the preset swap chains and scale accessory volume. Pre-ticked for a full basement gym — untick anything you don't have. Barbell, bench and dumbbells are always assumed; bodyweight is the floor.</p>
+    <p class="muted">${essentialsProgram
+      ? "Weighted sessions use dumbbells and a stable bench. Every lifting exercise has a bodyweight alternative. Turn on cable access only if you have a cable machine."
+      : "Experience and equipment resolve the preset swap chains and scale accessory volume. Pre-ticked for a full basement gym — untick anything you don't have. Barbell, bench and dumbbells are always assumed; bodyweight is the floor."}</p>
     <div class="rpe-setup-row"><span>Experience</span><div class="rpe-setup-buttons">${Object.entries(expLabels).map(([value,label]) =>
       `<button type="button" class="button" data-rpe-exp="${value}" aria-pressed="${settings.experience===value}">${label}</button>`).join("")}</div></div>
     <div class="rpe-setup-row"><span>Equipment</span><div class="rpe-gear">${Object.entries(gearLabels).map(([key,label]) =>
@@ -791,9 +799,12 @@ function rpeHealthSetupHTML() {
   </div>`;
 }
 function rpeModalityToggleHTML(session) {
-  const options = [["treadmill","Treadmill"],["bike","Bike"],["rower","Rower"]];
+  const options = essentialsProgram
+    ? [["treadmill","Outdoor or treadmill walk"],["bike","Stationary bike"],["rower","Rowing machine"]]
+    : [["treadmill","Treadmill"],["bike","Bike"],["rower","Rower"]];
+  const locked = essentialsProgram && currentRecord().finished;
   return `<div class="rpe-modality"><span>Modality</span><div class="rpe-setup-buttons">${options.map(([value,label]) =>
-    `<button type="button" class="button" data-rpe-modality="${value}" aria-pressed="${session.rpeModality===value}">${label}</button>`).join("")}</div></div>`;
+    `<button type="button" class="button" data-rpe-modality="${value}" aria-pressed="${session.rpeModality===value}"${locked ? " disabled" : ""}>${label}</button>`).join("")}</div></div>`;
 }
 // The v5 pre-workout check-in — the session's first screen, replacing
 // the single readiness tap in the same place in the flow. Three score

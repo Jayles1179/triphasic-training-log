@@ -78,8 +78,13 @@ function choicesFor(dateKey,week,entries) {
     ],reason:templateName + " — conditioning tiers by the same readiness score as the lifting days: sprints when fresh, a steady incline walk when middling, an easy walk when running low. No treadmill? Take the same tiers outdoors."};
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "essentials") {
-    const settings=rpeSettings();
-    return {plans:["mid","low","low"].map((band,i)=>[[ "Steady aerobic work","Easy recovery","Recovery walk"][i],band==="low"?15:20,band==="low"?2:3,i===2?"Walk gently on a comfortable route, or rest.":athConditioningSession(band,settings).map(ex=>ex.detail).join(" ")]),reason:"Foundry Strength — optional conversational conditioning; no intervals. Skip if pain is present."};
+    const settings = rpeSettings();
+    const plans = ["mid", "low"].map(band => {
+      const [exercise] = athConditioningSession(band, settings);
+      return [exercise.name, exercise.target, band === "low" ? 2 : 3, exercise.detail];
+    });
+    plans.push(["Recovery walk", 15, 2, foundryExerciseCues["Recovery walk"].join(" ")]);
+    return {plans, reason:"Foundry Strength — optional conversational conditioning. Choose walking, a stationary bike or a rowing machine on Day 4. Skip conditioning if pain is present."};
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "functional") {
     const settings=rpeSettings();

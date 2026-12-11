@@ -1216,14 +1216,16 @@ function swapChoices(exercise, style, includeChallenges = false) {
     // and silently dropped the tempo instruction.)
     const tempoCue = exercise.detail.match(
       /Control the lowering phase\.|Keep each rep smooth and leave at least \d+ reps in reserve\.|Pause briefly at the top\./)?.[0];
-    const cue = option.cue ?? (keepDetails ? exercise.detail :
+    const foundry = typeof foundryExerciseCues !== "undefined" && foundryExerciseCues[option.name];
+    const cue = foundry ? foundryLiftingDetail(option.name) : option.cue ?? (keepDetails ? exercise.detail :
       [tempoCue,rest].filter(Boolean).join(" ") || undefined);
     const low = option.starterFactor && exercise.low ? Math.max(5,Math.floor(exercise.low*option.starterFactor/5)*5) : undefined;
     const target = option.target ?? (option.repOffset && !exercise.fastWork && exercise.cap ?
       exercise.target+option.repOffset : exercise.target);
     return {...exercise, ...option, logKey, low, high:undefined, target,
       weighted:option.weighted ?? exercise.weighted,
-      detail:[option.note,cue].filter(Boolean).join(" ")};
+      ...(foundry && option.weighted === false ? {perHand:false} : {}),
+      detail:foundry ? cue : [option.note,cue].filter(Boolean).join(" ")};
   });
   // When a style is given, rank the choices to fit the day: alternatives
   // tagged for the day's style first, neutral ones next, and alternatives
