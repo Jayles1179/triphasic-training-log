@@ -10,9 +10,20 @@
 # or anywhere else in the repo.
 name = "triphasic-training-log"
 main = "production-source/dist/server/index.js"
+
 compatibility_date = "2026-11-26"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "triphasic-training-log"
 database_id = "eb3b7aa7-9719-4dc7-822f-4fbd6b17a0a9"
+
+# Build the bundle from source on EVERY deploy, whoever runs it: the GitHub
+# "Deploy Triphasic Training Log" workflow and Cloudflare's own Git builder
+# (Workers Builds) both call `wrangler deploy`, and wrangler runs this first.
+# Without it, Cloudflare's builder shipped whatever bundle was committed,
+# which had fallen 376 lines behind the source (found 2026-12-12), and the
+# two deployers raced each other. build.mjs uses only Node built-ins and
+# resolves paths from its own location, so it works from any directory.
+[build]
+command = "node production-source/scripts/build.mjs"

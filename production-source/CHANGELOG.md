@@ -1,5 +1,9 @@
 # Triphasic Training Log changelog
 
+## 2026-12-12 — Every deploy builds from source
+
+Cloudflare's own Git builder (Workers Builds) and the GitHub "Deploy Triphasic Training Log" workflow both deploy on every push to `main`. The builder shipped the committed bundle `production-source/dist/server/index.js`, which had fallen 376 lines behind the source (a fresh build of `main` differs by +376/−7). Whichever deployer finished last decided what went live. On 2026-12-11 the builder finished about 2 minutes after the verified GitHub deploy of 6c48ee7. `wrangler.toml` now has a `[build]` section, so every `wrangler deploy` (both deployers) runs `production-source/scripts/build.mjs` first. The stale bundle is no longer tracked, since `.gitignore` already listed `dist/`. Verified with `wrangler deploy --dry-run` from a clean checkout: the custom build ran, it produced the current bundle (1191 KiB), and the D1 binding was intact. The live-asset verification step in the deploy workflow is unchanged.
+
 This history summarizes existing Sites source commits. Dates are Eastern. Carry this file forward at the repository root when making the next app change.
 
 ## How this changelog is organized (since v23)

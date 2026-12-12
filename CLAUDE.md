@@ -12,3 +12,7 @@ Implement → test the exact commit → merge → deploy → verify actual produ
 - A CGA row in the master queue may read `done` only as `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/<run id>`. The options-bot build rejects anything else, and its queue worker re-checks the cited run on every tick.
 - Never close a tracking issue or mark a row done by hand without that evidence. Use "Refs #N" in pull requests, not "Closes"/"Fixes".
 - Existing safety, security and $0-cost restrictions are unchanged. Already verified work is not rebuilt.
+
+## Build before you run or test
+
+The Worker bundle `production-source/dist/server/index.js` is build output and is not committed (a committed copy fell 376 lines behind the source). Run `node production-source/scripts/build.mjs` before `local-preview.mjs` or the test harness. `wrangler deploy` runs the same build itself (the `[build]` section in `wrangler.toml`), so the GitHub deploy and Cloudflare's own builder always ship the current source.
