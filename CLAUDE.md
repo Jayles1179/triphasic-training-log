@@ -1,0 +1,14 @@
+# CGA Athletics (triphasic-training-log) — standing rules for Claude Code
+
+The master task queue for CGA Athletics and the Options Desk/Bot is `TASK_QUEUE.md` in Jayles1179/options-bot. Its `PROJECT_RULES.txt` rules 11–14 apply here too.
+
+## Definition of done — no exceptions (Jason, 2026-12-11; options-bot PROJECT_RULES.txt rule 14)
+
+Implement → test the exact commit → merge → deploy → verify actual production functionality → close the issue → update the master queue and changelog.
+
+- A passing test, a merge or a deploy alone never makes a task done.
+- Production evidence for CGA is a successful **Deploy Triphasic Training Log** run on `main` for code that includes the change. Its "Verify deployed application assets" step checks the live site. Add any task-specific live check the task needs to that verification.
+- Without that evidence the task stays `awaiting verification` in the master queue, with the exact reason and what will clear it. Move on to the next actionable task, and come back when the evidence exists. If verification fails, reopen the task for repair and retest.
+- A CGA row in the master queue may read `done` only as `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/<run id>`. The options-bot build rejects anything else, and its queue worker re-checks the cited run on every tick.
+- Never close a tracking issue or mark a row done by hand without that evidence. Use "Refs #N" in pull requests, not "Closes"/"Fixes".
+- Existing safety, security and $0-cost restrictions are unchanged. Already verified work is not rebuilt.
