@@ -153,7 +153,8 @@ const maxPatchBytes = 512 * 1024;
 const ACCOUNTS = [
   {id:"jason", pinEnv:"APP_PIN", program:"triphasic"},
   {id:"megan", pinEnv:"MEGAN_PIN", program:"megan"},
-  {id:"rpe", pinEnv:"RPE_PIN", program:"rpe"}
+  {id:"rpe", pinEnv:"RPE_PIN", program:"rpe"},
+  {id:"cga-production-test", pinEnv:"CGA_TEST_PIN", program:"rpe"}
 ];
 // Per-program shell text: the served page loads the account's program
 // module and carries its titles. The triphasic values reproduced the
