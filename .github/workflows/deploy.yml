@@ -80,3 +80,9 @@ jobs:
             sha256sum "$temp/$asset" | cut -d' ' -f1
           done
           echo "Verified production assets against tested commit $GITHUB_SHA"
+
+      - name: Verify authenticated production readiness
+        if: github.ref == 'refs/heads/main'
+        env:
+          CGA_TEST_PIN: ${{ secrets.CGA_TEST_PIN }}
+        run: node production-readiness-smoke.mjs
