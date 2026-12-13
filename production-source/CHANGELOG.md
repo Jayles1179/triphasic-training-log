@@ -1,12 +1,13 @@
 # Triphasic Training Log changelog
 
-## 2026-12-13 — Custom Training link removed from member pages (builder kept for later)
+## 2026-12-13 — Custom Training link removed from member pages (builder kept for later); Pause on clock-less in-progress days
 
 Jason: the "Custom Exercise Library & Workout Builder →" link under the tabs could confuse members, and most members can't open it anyway (it needs screening clearance plus coach clearance). Members should stay within the structure of their program; the Swap exercise button on each set card (PR #34) covers switching to the listed alternatives.
 
 - The link is removed from the program page (`web/index.html`) on every template.
 - The builder is unchanged and kept for a later release: `custom-training.html`, `custom-training.js`, its routes (`/library`, `/builder`, `/workouts`, `/workout/…`) and the coach-clearance gate all stay, so it still opens at app.cgaathletics.fit/library for the owner and cleared members.
 - `test-harness/custom-training.check.mjs` now checks that the program page has no `/library` link; its route and builder checks are unchanged.
+- **Fix to Restart day (PR #34):** a day with logged sets whose workout clock never started (older days, or sets entered before Start workout) opened in the set card with no Pause button, so Restart day could not be reached. Pause now shows there too; tapping it leaves the card (clock held at 0:00, "Paused"), where Resume and Restart day are available. `restart-swap.check.mjs` gains 2 checks for this.
 
 ## 2026-12-13 — Restart day, old-plan Day 1 reset, Swap exercise on the set card, low-profile timer bar (every template)
 

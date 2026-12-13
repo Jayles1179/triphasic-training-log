@@ -252,7 +252,7 @@ function restRecommendation(exercise) {
 function workoutClockHTML(record) {
   return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
     <div><span>${!record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
-    ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null) ? `<button type="button" class="button clock-pause" data-workout-pause aria-pressed="${!record.workoutStartedAt}">${record.workoutStartedAt ? "Pause" : "Resume"}</button>` : ""}
+    ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" data-workout-pause aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
       <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
     <button type="button" class="button clock-reset" id="stop-rest" hidden>Stop rest</button>
@@ -1745,6 +1745,10 @@ function cgaPauseToggle() {
   if (record.workoutStartedAt) {
     record.workoutElapsedMs=workoutElapsed(record);
     delete record.workoutStartedAt;
+  } else if (record.workoutElapsedMs == null) {
+    // Sets logged but the clock never started (older days): Pause still
+    // leaves the card, so Resume and Restart day are reachable.
+    record.workoutElapsedMs=0;
   } else {
     record.workoutStartedAt=Date.now();
     cgaLookBack=false;
