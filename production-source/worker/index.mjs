@@ -54,6 +54,9 @@ const session = value => safeRecord(value, {
     energy:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10,
     soreness:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 10,
     sleepHours:value => metric(value) && Number(value) >= 0 && Number(value) <= 12,
+    // The check-in's "neck check" (2026-12-13): a head cold is recorded;
+    // whole-body illness never deploys a day, so it is never stored.
+    illness:value => value === "above",
     fatigue:value => Array.isArray(value) && value.length <= 9 && value.every(flag => safeRecord(flag, {
       area:value => ["quads", "hamstrings", "lowback", "chest", "shoulders", "upperback", "grip", "calves", "fullbody"].includes(value),
       kind:value => ["sore", "pain"].includes(value)

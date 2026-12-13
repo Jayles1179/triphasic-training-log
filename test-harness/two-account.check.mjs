@@ -429,8 +429,8 @@ async function loadRpeApp(origin, cookie) {
     };
     check("(f) the RPE page opens on the pre-workout check-in (no set cards yet)",
       !!doc.querySelector("[data-rpe-checkin='energy']") && !doc.querySelector(".set-card"));
-    check("(f) the check-in names the squat anchor for the first session",
-      doc.querySelector(".rpe-picker")?.textContent.includes("Squat anchor"),
+    check("(f) the check-in names the squat day for the first session",
+      doc.querySelector(".rpe-picker")?.textContent.includes("Today: Squat"),
       doc.querySelector(".rpe-picker")?.textContent.slice(0, 80));
     check("(f) the RPE hero counts the cycle's 24 workouts (8 weeks x 3)",
       doc.querySelector("#hero-count").innerHTML.includes("/ 24"),

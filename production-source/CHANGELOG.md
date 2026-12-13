@@ -1,5 +1,25 @@
 # Triphasic Training Log changelog
 
+## 2026-12-13 — Readiness check-in: clearer, shorter, with a "neck check" (queue task 51)
+
+Jason asked for a design pass on the readiness check-in (issue #32). Review of the old screen at phone size (390×844): 1,629 px tall (about two screens, nearly three with the optional form open), 43 buttons, jargon ("anchor", "deploy-leaning", "Deploy my day"), soreness and sleep asked twice when the optional form was used, a 49-line sleep dropdown, and no way to say "I'm sick" before the plan started. Research basis: short single-item self-reports (soreness, energy/fatigue, sleep) track readiness at least as well as objective measures (Saw, Main & Gastin 2016, Br J Sports Med 50:281); the "neck check" (symptoms only above the neck — light exercise is OK; fever, chest, stomach or whole-body symptoms — rest) is the standard sports-medicine rule for training while ill.
+
+What changes (all six check-in templates — Forged readiness, RPE, Tempered/conjugate, Functional, Essentials, FURNACE):
+
+- **Neck check first:** "Feeling sick?" No (already chosen) · Head cold only · Fever, chest, stomach or body aches. A head cold keeps today's level at LOW (new `web/readiness.js`, one shared rule wrapped around every template's `rpeCheckinResult`; the score itself is unchanged and the reason is shown). Fever/chest/stomach/body aches shows "Rest today" and the start button stays off — nothing is stored for that day.
+- **Plain words:** heading "Today's check-in", a one-line intro, the day line in plain words ("Today: Squat + power day · Block 1, week 1"), words under every 1–10 scale (1 · Desk or day off … 10 · Brutal; 1 · Empty … 10 · Fully charged; 1 · None … 10 · Very sore), and the button "Start today's plan".
+- **Sleep:** four quick choices (Under 5½ h · 5½–7 h · 7–8 h · 8 h or more, stored as 5 / 6.5 / 7.5 / 8.5 hours, the same scoring bands); tap again to clear.
+- **Sore or painful areas:** a compact three-across grid; Sore / Pain sit under the chosen area.
+- **Live "Today's level" box** before starting (HIGH — the full plan; MID — a step easier; LOW — a lighter day that still counts), with the reason when a cap or the neck check holds it down, and the level "i" explainer.
+- **Optional form** renamed "Work, stress and pain details (optional)" and pre-filled from the main answers (soreness, feeling sick), so nothing is asked twice.
+- **Server:** the check-in accepts `illness: "above"` only (a whole-body illness never deploys a day).
+
+Result at phone size: 1,372 px tall up to the start button area (about 1.6 screens, down from 1.9; the old one was 2.8 with the optional form open), every page exactly 390 px wide, no page errors.
+
+Files: `web/readiness.js` (new), `web/index.html`, `web/app.js`, `web/style.css`, `worker/index.mjs`, `test-harness/readiness-checkin.check.mjs` (new, 36 checks: the head-cold rule in all six templates, the signed-in app end to end, the server allowlist), and two checks updated for the plain wording (`conjugate-ui`: "Your answers can't change the day's lifts"; `two-account`: "Today: Squat").
+
+Tested: every `test-harness/*.check.mjs` passed (39/39), `node --test test-harness/*.test.mjs` 33/33, journal smoke passed.
+
 ## 2026-12-13 — 8-week cycles on every template, with an accessory pivot each cycle
 
 Jason's decisions (Dec 13): every template runs 8-week cycles; Forged becomes "Triphasic 8"; when a new cycle starts the accessories rotate and the main lifts stay; members past week 8 continue in cycle 2; the next cycle appears when one ends.
