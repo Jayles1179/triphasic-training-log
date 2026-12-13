@@ -468,3 +468,7 @@ body.cga-takeover.cga-circuit .circuit-move .prescription strong{font-size:1rem;
 body.cga-takeover.cga-circuit .circuit-move>:not(h3):not(.prescription){display:none!important}
 body.cga-circuit.cga-lookback .workout-panel>:not(#cga-lookback){display:none!important}
 .cga-lookback-bar .button{white-space:nowrap}
+
+/* Shared unload weeks (2026-12-13): unload weeks are marked in the week picker. */
+.phase-week[data-unload="true"]{border-style:dashed;position:relative}
+.phase-week[data-unload="true"]::after{content:"Unload";position:absolute;left:50%;bottom:-1.25em;transform:translateX(-50%);font-size:.58rem;font-weight:750;letter-spacing:.04em;color:var(--muted);white-space:nowrap}

@@ -828,15 +828,18 @@ const swaps = {
   // different bar path).
   "conj-box-squat":[
     alternative("High-bar back squat","The safety-bar stand-in in this gym: high-bar position, same box if you like. Work up the same way."),
-    alternative("Barbell front squat","Upright torso, honest depth. Work up the same way.")
+    alternative("Barbell front squat","Upright torso, honest depth. Work up the same way."),
+    alternative("Goblet squat","Unload-week easier version: one dumbbell or kettlebell at the chest; log the total load.",{weighted:true,perHand:false})
   ],
   "conj-deficit-deadlift":[
     alternative("Deadlift","Off the floor — drop the deficit if the position hurts. Work up the same way."),
-    alternative("Barbell block pull","A shorter pull off blocks. Work up the same way.")
+    alternative("Barbell block pull","A shorter pull off blocks. Work up the same way."),
+    db("Dumbbell Romanian deadlift","Unload-week easier version: hinge with a dumbbell in each hand; log load per hand.")
   ],
   "conj-good-morning":[
     alternative("Barbell Romanian deadlift","A hinge for reps — the gentler posterior-chain swap. Still never a single."),
-    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top."),
+    db("Dumbbell Romanian deadlift","Unload-week easier version: hinge with a dumbbell in each hand; log load per hand.")
   ],
   "conj-front-squat":[
     alternative("High-bar back squat","Same squat pattern, bar on the back. Work up the same way."),
@@ -844,15 +847,18 @@ const swaps = {
   ],
   "conj-pin-squat":[
     alternative("Box squat","The same sit-back pattern, off a box instead of pins."),
-    alternative("High-bar back squat","Full squats, worked up the same way.")
+    alternative("High-bar back squat","Full squats, worked up the same way."),
+    alternative("Goblet squat","Unload-week easier version: one dumbbell or kettlebell at the chest; log the total load.",{weighted:true,perHand:false})
   ],
   "conj-rack-pull":[
     alternative("Sumo deadlift","Your stance — the week's other lockout pull. Work up the same way."),
-    alternative("Barbell block pull","Blocks instead of pins, same short pull.")
+    alternative("Barbell block pull","Blocks instead of pins, same short pull."),
+    db("Dumbbell Romanian deadlift","Unload-week easier version: hinge with a dumbbell in each hand; log load per hand.")
   ],
   "conj-good-morning-wide":[
     alternative("Good morning","The standard-stance version. Still never a single."),
-    alternative("Barbell Romanian deadlift","A hinge for reps — the gentler posterior-chain swap.")
+    alternative("Barbell Romanian deadlift","A hinge for reps — the gentler posterior-chain swap."),
+    db("Dumbbell Romanian deadlift","Unload-week easier version: hinge with a dumbbell in each hand; log load per hand.")
   ],
   "conj-test-squat":[
     alternative("Box squat","If the test isn't there today, a box-squat top set is the honest stand-in.")
@@ -867,7 +873,8 @@ const swaps = {
   ],
   "conj-pin-press":[
     alternative("Barbell floor press","Alone-safe — the floor is the safety."),
-    alternative("Paused bench press","A full 3-second pause on the chest instead of the pins.")
+    alternative("Paused bench press","A full 3-second pause on the chest instead of the pins."),
+    db("Dumbbell bench press","Unload-week easier version: log load per hand.")
   ],
   "conj-incline-press":[
     alternative("Close-grip bench press","Flat, closer grip — triceps carry more of it."),
@@ -875,7 +882,8 @@ const swaps = {
   ],
   "conj-board-press":[
     alternative("Pin press","The second pin height — the rack version of the same lockout work."),
-    alternative("Close-grip bench press","Flat, closer grip — triceps carry more of it.")
+    alternative("Close-grip bench press","Flat, closer grip — triceps carry more of it."),
+    db("Dumbbell bench press","Unload-week easier version: log load per hand.")
   ],
   "conj-paused-bench":[
     alternative("Close-grip bench press","Flat, closer grip — triceps carry more of it."),
@@ -911,7 +919,8 @@ const swaps = {
   "conj-gm-reps":[
     alternative("Barbell Romanian deadlift","The same hinge with the bar in front."),
     alternative("Stability-ball back extension","Over the ball, hinge at the hips.",{weighted:false,needs:"stabilityBall"}),
-    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top.")
+    body("Glute bridge","Bodyweight hinge — slow reps, hard squeeze at the top."),
+    db("Dumbbell Romanian deadlift","Unload-week easier version: hinge with a dumbbell in each hand; log load per hand.")
   ],
   "conj-block-pull":[
     alternative("Rack pull","Pins just below the knee instead of blocks."),

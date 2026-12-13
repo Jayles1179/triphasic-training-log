@@ -1,5 +1,24 @@
 # Triphasic Training Log changelog
 
+## 2026-12-13 — Shared unload rules on every template
+
+Jason asked for an unload week around week 4 on every template, with weights dropped automatically and heavy exercises changed to reduce load, and for programs of 8+ weeks to have multiple unload weeks per the research. Research basis: deloads are generally planned every 4–6 weeks for about a week (Bell et al. 2023 Delphi consensus, Sports Med Open 9:87; 4–8 weeks in Bell et al.'s practical recommendations), cutting volume (sets and reps) and load while keeping how often you train (Rogerson et al. 2024 survey, Sports Med Open 10:26); exercise selection may change to suit recovery. Jason's choices: 75% of the last working weight, half the sets, heavy barbell lifts swapped for easier versions.
+
+New `web/unload.js` (loaded after the program script, `swaps.js` and `progression.js`) wraps the active template's `getSession` and `recommendLift`:
+
+- **Unload weeks:** every 4th week — weeks 4 and 8 on Athlete, Tempered, Foundry, Functional and Megan; 4/8/12/16 on RPE and FURNACE; Forged keeps its built-in week-9 unload, so 4, 9, 13 and 17. Unload weeks are marked "Unload" in the week picker, and each unload session opens with a plain-words note.
+- **Weights:** a weighted lift's starting suggestion is 75% of its last working weight (the heaviest load in the most recent normal-week session), rounded down to 5 lb (2.5 lb per hand). Unload-week sessions never feed later progression, so week 5 starts from week 3's weights.
+- **Sets:** every exercise shows half the sets (rounded up, at least 1) with "(unload week — normally N)". Sets already logged are never hidden. Weeks that were already an unload in the template (Forged week 9, Megan week 8) keep their own reduced volume rather than halving again.
+- **Easier versions:** heavy barbell lifts start as a planned swap — back squat → goblet squat, bench → dumbbell bench, deadlift → dumbbell deadlift (Forged), RPE/Athlete squat and bench, and the Tempered max-effort, good-morning, rack-pull, pin/board-press and barbell-row slots → goblet squat, dumbbell RDL, dumbbell bench/floor press or one-arm dumbbell row. The swap keeps its own log key and history; members can switch back from the swap list. `swaps.js` gains the missing easier options on nine Tempered slots.
+- **Benchmarks and tests** (Megan, Athlete, the Tempered week-8 tests) are never changed.
+- **FURNACE** has no loads: unload weeks deploy the circuit's LOW level (shorter clock, fewer rounds) at an easy pace.
+
+The 8-week cycle restructure for the longer templates (Forged, RPE, FURNACE) and the exercise pivot between cycles are not in this change.
+
+Files: `web/unload.js` (new), `web/index.html`, `web/swaps.js`, `web/app.js` (set-count note, week-picker marker), `web/style.css`, `test-harness/unload-rules.check.mjs` (new, 66 checks across all eight templates), `test-harness/superset-flow.check.mjs` (its hinge-day example moved from week 13, now an unload week, to week 14, which has the same layout).
+
+Tested: full harness 45/45 suites; the unload test fails if the load factor is changed to 85% (2 failures) or the set halving is removed (6 failures). Phone-size (390×844) Playwright run on Forged, Athlete and Tempered week 4 with a seeded week-3 history: unload note shown, "Unload" marks on the right weeks, half sets with "normally N", easier swaps in place, dumbbell bench suggested at 32.5 lb from a 45 lb working weight, no page errors.
+
 ## 2026-12-12 — The new workout screen on FURNACE circuit days
 
 Jason asked for the new workout screen on every workout template. Forged, Megan, RPE, Athlete, Tempered, Functional Performance and Foundry Strength already had it (they log set cards); FURNACE runs timed circuits with no set cards, so `cgaApplyWorkoutFocus()` now hands FURNACE days to a new `cgaApplyCircuitFocus()`. Once the circuit clock starts, the screen shows the same slim top bar (**Whole workout** · WORKOUT · **Finish**) with the circuit's name and move count, the circuit clock enlarged with its own Pause / Resume the clock / Reset (pausing keeps the screen; the clock is the point of a circuit), a compact list of the round's moves (name and dose on one line; brief, how-to and alternatives hidden), and a Next line: "When the clock ends, tap Finish and enter your score". **Whole workout** opens a read-only sheet (a numbered move table, then each move's full description) with **Back to clock**; **Finish** goes to the score and Finish workout section. Works for all four formats (AMRAP, for time, EMOM, intervals). No data, score, timer or server change.
