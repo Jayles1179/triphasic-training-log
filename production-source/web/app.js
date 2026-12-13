@@ -160,7 +160,8 @@ const currentRecord = () => recordFor(state.week,state.day);
 const dose = exercise => exercise.id === "assisted" && !exercise.logKey ? "3 jumps or 4 pogos" :
   exercise.target === undefined ? "Max distance" : `${exercise.target} ${exercise.unit}`;
 const targetText = exercise => exercise.target === undefined ?
-  `${exercise.sets} attempts` : `${exercise.sets} ${exercise.sets === 1 ? "set" : "sets"} × ${dose(exercise)}`;
+  `${exercise.sets} attempts` : `${exercise.sets} ${exercise.sets === 1 ? "set" : "sets"} × ${dose(exercise)}` +
+  (exercise.unloadFromSets ? ` (unload week — normally ${exercise.unloadFromSets})` : "");
 // The within-session suggestion for one set row (v21): keyed off the last
 // set actually logged for this exercise in the current record, via
 // progression.js. Null when there is nothing to base one on.
@@ -366,7 +367,7 @@ function weekPlanHTML() {
         <div class="phase-weeks">${weeks.slice(phase.start,phase.end).map((week,offset) => {
           const index = phase.start + offset;
           return `<button type="button" class="phase-week" aria-label="Week ${index+1}, ${week.phase}"
-            data-week="${index}" aria-pressed="${state.week===index}">W${index+1}</button>`;
+            data-week="${index}" aria-pressed="${state.week===index}"${typeof cgaIsUnloadWeek==="function" && cgaIsUnloadWeek(index) ? ' data-unload="true" title="Unload week"' : ""}>W${index+1}</button>`;
         }).join("")}</div></div>`).join("")}</div>`).join("")}
     <p class="muted">${oldUnload ? weeks[unloadWeek].focus : selectedWeek.focus}</p>
     </details>
