@@ -1,5 +1,17 @@
 # Triphasic Training Log changelog
 
+## 2026-12-12 — Workout screen v2: plain top bar, Next line, Pause / Resume, read-only look-back
+
+Jason's review of the card takeover: a client with music on will not know what "focus mode" means, so the progress box and its "Full workout / edit sets" button are gone (the box now appears only to carry a fatigue or readiness safety warning). Ideas taken from the Volt app's workout screen, in CGA's own look. During a started workout the screen shows: a slim top bar with **Whole workout** (left), WORKOUT, and **Finish** (right); an orange progress strip with one segment per exercise; a line such as "Exercise 2 of 7 · Set 2 of 4"; the exercise name and prescription; the current set card with larger number boxes and an orange Done; a **Next** line naming the following set; and the bottom timer bar.
+
+- **Pause / Resume** (bottom timer bar, `data-workout-pause`): Pause moves the running time into the existing `workoutElapsedMs` field and clears `workoutStartedAt`, so the clock freezes and reads "Paused", and the normal page shows (to leave, change day, or finish). Resume, or the Resume workout button, restarts the clock from the frozen time and returns to the same set. No new journal field.
+- **Whole workout** opens a read-only look-back (`#cga-lookback`): each exercise's sets as a table (weight, result, RPE), scroll only, "Up next" on the current set, **Back to my set** to return. Logged sets carry **Fix**, which reopens that one set as the card ("fixing a logged set"); Done re-saves it and the workout returns to the next unlogged set.
+- **Finish** leaves the card for the notes and Finish workout section; Resume workout returns to the card.
+
+Files: `web/app.js` (timer-bar button, look-back and top-bar painters in `cgaApplyWorkoutFocus`, click handlers), `web/style.css`, `test-harness/card-takeover.check.mjs` (now 23 checks). FURNACE circuit days have no set cards and are unchanged. No data, log key, load, target or server change.
+
+Tested: full harness 44/44 suites; the card test covers the top bar, the hidden old box, Whole workout (no input boxes), Fix and re-save, Pause freezing the clock, Resume, Finish and Resume workout. A phone-size (390×844) Playwright walkthrough on Forged showed each step with no page errors (clock frozen at 0:08 across 2.5 s while paused; same set after a reload), and all seven set-card templates show one card on one screen with no errors.
+
 ## 2026-12-12 — The current set card takes over the screen
 
 Focus mode used to hide only the other set cards, so the header, plan banner, tabs, week and day picker, template setup, warm-up, how-to, notes, Finish and survey stayed on the page and the card sat about two phone screens down. Now, while a workout is under way, `cgaApplyWorkoutFocus()` in `web/app.js` also sets a `cga-takeover` class on the page body (and clears it whenever focus ends, the workout tab is left, or a day has no set cards). New rules at the end of `web/style.css` use that class to hide everything except the timer bar, the progress bar with the **Full workout / edit sets** button, and the current exercise's name, prescription and set card, which grows to fill one phone screen. **Full workout** brings the whole page back, and **Resume workout** returns to the card. To change day mid-workout, tap Full workout first. FURNACE circuit days have no set cards and are unchanged. No data, log key, load or target changed.

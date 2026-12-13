@@ -250,7 +250,8 @@ function restRecommendation(exercise) {
 }
 function workoutClockHTML(record) {
   return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
-    <div><span>Workout time</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
+    <div><span>${!record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
+    ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null) ? `<button type="button" class="button clock-pause" data-workout-pause aria-pressed="${!record.workoutStartedAt}">${record.workoutStartedAt ? "Pause" : "Resume"}</button>` : ""}
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
       <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
     <button type="button" class="button clock-reset" id="stop-rest" hidden>Stop rest</button>
@@ -1551,11 +1552,102 @@ function cgaReducedLoad(base,suggested,increment,floor,reduction) {
   return Math.min(base,Number.isFinite(suggested)?suggested:base,limit);
 }
 let cgaFullWorkout = false;
+// Workout screen v2 (Jason, 2026-12-12): Whole workout opens a read-only
+// look-back; Fix reopens one logged set; Finish leaves the card for the
+// finish section; Pause freezes the clock and shows the normal page.
+let cgaLookBack = false;
+let cgaFinishing = false;
+let cgaFixKey = null;
 let cgaFocusSession = null;
 let cgaResumePending = true;
 function cgaCardExercise(card) {
   const original=getSession(state.week,state.day,currentRecord()).exercises.find(x=>x.id===card.dataset.rowExercise);
   return original ? substitutedExercise(original,card.dataset.rowLogKey) : null;
+}
+function cgaSetLabel(card) {
+  const ex=cgaCardExercise(card);
+  return ex?.id==="broad-jump" ? "Attempt" : "Set";
+}
+function cgaExerciseGroups(cards) {
+  const groups=new Map();
+  for (const card of cards) {
+    const key=card.dataset.rowLogKey;
+    if (!groups.has(key)) groups.set(key,{ex:cgaCardExercise(card),cards:[]});
+    groups.get(key).cards.push(card);
+  }
+  return [...groups.values()];
+}
+function cgaPaintWorkBar(panel,cards,completed,next,focus) {
+  let bar=panel.querySelector("#cga-work-bar");
+  if (!bar) {
+    bar=document.createElement("div");
+    bar.id="cga-work-bar";
+    bar.className="cga-work-bar";
+    panel.prepend(bar);
+  }
+  let line=panel.querySelector(".cga-next-line");
+  if (!focus || !next) { bar.hidden=true; line?.remove(); return; }
+  bar.hidden=false;
+  const groups=cgaExerciseGroups(cards);
+  const index=groups.findIndex(group=>group.cards.includes(next));
+  const group=groups[index];
+  const setIndex=group.cards.indexOf(next);
+  const segments=groups.map(g=>{
+    const done=g.cards.filter(card=>card.classList.contains("recorded")).length;
+    return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%"></i></span>`;
+  }).join("");
+  bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+    <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
+    <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
+  const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
+    ?? cards.slice(0,cards.indexOf(next)).find(card=>!card.classList.contains("recorded"));
+  if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
+  const afterEx=after ? cgaCardExercise(after) : null;
+  line.innerHTML=after ? `<span>Next</span>${escapeHTML(afterEx?.name ?? "")} · ${cgaSetLabel(after)} ${Number(after.dataset.rowSet)+1}` :
+    `<span>Next</span>${cgaFixKey ? "Back to your workout" : "Last set — then Finish"}`;
+  next.after(line);
+}
+function cgaPaintLookBack(panel,cards,record,next,lookBack) {
+  let page=panel.querySelector("#cga-lookback");
+  if (!lookBack) { page?.remove(); return; }
+  if (!page) {
+    page=document.createElement("div");
+    page.id="cga-lookback";
+    page.className="cga-lookback";
+    panel.prepend(page);
+  }
+  const done=cards.filter(card=>card.classList.contains("recorded")).length;
+  const sections=cgaExerciseGroups(cards).map(({ex,cards:group})=>{
+    const weighted=!!ex?.weighted;
+    const hasRpe=group.some(card=>card.querySelector('input[data-field="rpe"]'));
+    const rows=group.map(card=>{
+      const row=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet] ?? {};
+      const logged=card.classList.contains("recorded");
+      const show=value=>logged && validNumber(value) ? escapeHTML(String(value)) : "—";
+      const result=logged && validNumber(row.value) && ex ? escapeHTML(String(displayResult(ex,row.value))) : "—";
+      const action=logged ? `<button type="button" class="cga-fix" data-cga-fix="${escapeHTML(flowCardKey(card))}">Fix</button>` :
+        card===next ? '<span class="cga-up">Up next</span>' : "";
+      return `<tr class="${logged ? "done" : card===next ? "current" : "todo"}"><td>${Number(card.dataset.rowSet)+1}</td>${weighted ? `<td>${show(row.load)}</td>` : ""}<td>${result}</td>${hasRpe ? `<td>${show(row.rpe)}</td>` : ""}<td>${action}</td></tr>`;
+    }).join("");
+    return `<section class="cga-lb-ex"><h3>${escapeHTML(ex?.name ?? "")}</h3><table><thead><tr><th>${cgaSetLabel(group[0])}</th>${weighted ? "<th>Weight (lb)</th>" : ""}<th>${escapeHTML(valueLabel[ex?.unit] ?? "Result")}</th>${hasRpe ? "<th>RPE</th>" : ""}<th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  }).join("");
+  page.innerHTML=`<div class="cga-lookback-bar"><div><strong>Whole workout</strong><small>View only · ${done} of ${cards.length} sets logged</small></div><button type="button" class="button primary" data-cga-back>Back to my set</button></div>${sections}`;
+}
+function cgaPauseToggle() {
+  if (currentRecord().finished) return;
+  const record=mutateCurrent();
+  if (record.workoutStartedAt) {
+    record.workoutElapsedMs=workoutElapsed(record);
+    delete record.workoutStartedAt;
+  } else {
+    record.workoutStartedAt=Date.now();
+    cgaLookBack=false;
+    cgaFinishing=false;
+  }
+  persist();
+  if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
+  render();
+  window.scrollTo?.(0,0);
 }
 function cgaApplyWorkoutFocus(scroll=false) {
   const panel=view.querySelector(".workout-panel");
@@ -1567,6 +1659,9 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const sessionKey=keyFor(state.week,state.day);
   if (cgaFocusSession!==sessionKey) {
     cgaFullWorkout=false;
+    cgaLookBack=false;
+    cgaFinishing=false;
+    cgaFixKey=null;
     cgaFocusSession=sessionKey;
   }
   const completed=cards.filter(card=>card.classList.contains("recorded"));
@@ -1574,16 +1669,23 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const cursorKey="cga-workout-cursor:"+ (typeof journalAccount!=="undefined"?journalAccount:"local")+":"+ (typeof programMeta!=="undefined"?programMeta.program:"default")+":"+sessionKey;
   let storedCursor=null;
   try { if (!previewActive()) storedCursor=localStorage.getItem(cursorKey); } catch {}
-  const next=remaining.find(card=>flowCardKey(card)===flowNextKey)
+  const fixCard=cgaFixKey ? cards.find(card=>flowCardKey(card)===cgaFixKey) : null;
+  if (cgaFixKey && !fixCard) cgaFixKey=null;
+  const next=fixCard ?? remaining.find(card=>flowCardKey(card)===flowNextKey)
     ?? remaining.find(card=>flowCardKey(card)===storedCursor)
     ?? remaining[0];
   const active=!record.finished && !!(record.workoutStartedAt || completed.length || sessionStatus(record)==="In progress");
-  const focus=active && !cgaFullWorkout && !!next;
+  const paused=!record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null;
+  const focus=active && !paused && !cgaFullWorkout && !cgaLookBack && !cgaFinishing && !!next;
+  const lookBack=active && cgaLookBack;
   const previousFocusCard=document.activeElement?.closest('.set-card');
   panel.classList.add("cga-flow");
   panel.classList.toggle("cga-focus",focus);
   // Card takeover: while focused, the current set fills the screen and the rest of the page is hidden.
   document.body.classList.toggle("cga-takeover",focus);
+  document.body.classList.toggle("cga-lookback",lookBack);
+  cgaPaintWorkBar(panel,cards,completed,next,focus);
+  cgaPaintLookBack(panel,cards,record,next,lookBack);
   let toolbar=panel.querySelector("#cga-workout-flow");
   if (!toolbar) {
     toolbar=document.createElement("div");
@@ -1614,6 +1716,9 @@ function cgaApplyWorkoutFocus(scroll=false) {
   if (trend) warnings.push("Performance trend: "+trend.drop+"% fewer reps at the same load across three comparable sessions, with RPE up "+trend.rpeRise+". Consider a lighter session.");
   warning.textContent=warnings.join(" ");
   warning.hidden=!warnings.length;
+  // The old progress box and Full workout button are gone; the box stays
+  // only to carry a safety warning when there is one.
+  toolbar.hidden=!warnings.length;
   for (const card of cards) {
     card.hidden=focus && card!==next;
     card.classList.toggle("up-next",card===next && active);
@@ -1658,7 +1763,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
   if (!next || record.finished) {
     try { if (!previewActive()) localStorage.removeItem(cursorKey); } catch {}
   }
-  if (next && active) {
+  if (next && active && !fixCard) {
     flowNextKey=flowCardKey(next);
     try { if (!previewActive()) localStorage.setItem(cursorKey,flowNextKey); } catch {}
     if (focus) {
@@ -2072,6 +2177,31 @@ view.addEventListener("click",event=>{
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
   if (button.hasAttribute("data-occ-save")) { void occupationalSave(button); return; }
+  if (button.hasAttribute("data-workout-pause")) { cgaPauseToggle(); return; }
+  if (button.hasAttribute("data-cga-lookback")) {
+    cgaLookBack=true; cgaFixKey=null;
+    cgaApplyWorkoutFocus(false);
+    window.scrollTo?.(0,0);
+    return;
+  }
+  if (button.hasAttribute("data-cga-back")) {
+    cgaLookBack=false;
+    cgaApplyWorkoutFocus(false);
+    window.scrollTo?.(0,0);
+    return;
+  }
+  if (button.hasAttribute("data-cga-fix")) {
+    cgaLookBack=false; cgaFixKey=button.dataset.cgaFix;
+    cgaApplyWorkoutFocus(false);
+    window.scrollTo?.(0,0);
+    return;
+  }
+  if (button.hasAttribute("data-cga-finish")) {
+    cgaFinishing=true; cgaFixKey=null;
+    cgaApplyWorkoutFocus(false);
+    view.querySelector(".finish-row")?.scrollIntoView({block:"center",behavior:"instant"});
+    return;
+  }
   if (button.hasAttribute("data-cga-full")) {
     cgaFullWorkout=!cgaFullWorkout;
     cgaApplyWorkoutFocus(!cgaFullWorkout);
@@ -2389,6 +2519,7 @@ view.addEventListener("click",event=>{
     render();
     view.querySelector(`[data-day="${day}"]`).focus({preventScroll:true});
   } else if (button.id==="start-workout") {
+    cgaLookBack=false; cgaFinishing=false; cgaFixKey=null;
     const status = sessionStatus(currentRecord());
     if (status!=="Finished" && !currentRecord().workoutStartedAt) {
       mutateCurrent().workoutStartedAt = Date.now();
@@ -2419,7 +2550,11 @@ view.addEventListener("click",event=>{
     }
     persist();
     render();
-  } else if (button.hasAttribute("data-next-set")) advanceSet(button);
+  } else if (button.hasAttribute("data-next-set")) {
+    const fixing=cgaFixKey && flowCardKey(button.closest(".set-card"))===cgaFixKey;
+    advanceSet(button);
+    if (fixing && button.closest(".set-card")?.classList.contains("recorded")) { cgaFixKey=null; cgaApplyWorkoutFocus(true); }
+  }
   else if (button.id==="stop-rest") {
     stopRest();
     view.querySelector(".workout-clock").focus({preventScroll:true});
