@@ -5,7 +5,7 @@ for(const path of ['/library','/builder','/workouts','/workout/power']){
  const res=await fetch(base+path);assert.equal(res.status,200);assert.match(await res.text(),/Custom Training/);
  const no=await fetch(base+path,{headers:{'x-preview-no-auth':'1'},redirect:'manual'});assert.equal(no.status,302);assert.match(no.headers.get('location'),/signin/);
 }
-const main=await (await fetch(base+'/')).text();assert.match(main,/href="\/library"/);
+const main=await (await fetch(base+'/')).text();assert.doesNotMatch(main,/href="\/library"/); // link removed 2026-12-13 (Jason): builder kept for a later release, reachable at /library only
 const html=await(await fetch(base+'/library')).text(), script=await(await fetch(base+'/custom-training.js')).text();
 const cache=new Map();const errors=[];const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
 function open(path){const dom=new JSDOM(html,{url:base+path,runScripts:'outside-only',virtualConsole:vc,pretendToBeVisual:true});const w=dom.window;
