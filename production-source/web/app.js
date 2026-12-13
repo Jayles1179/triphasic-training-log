@@ -1559,6 +1559,7 @@ function cgaCardExercise(card) {
 }
 function cgaApplyWorkoutFocus(scroll=false) {
   const panel=view.querySelector(".workout-panel");
+  document.body.classList.remove("cga-takeover");
   if (!panel || activeTab()!=="workouts") return;
   const cards=[...panel.querySelectorAll(".set-card")];
   if (!cards.length) return; // Timed/scored circuits retain their own timer and structure.
@@ -1581,6 +1582,8 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const previousFocusCard=document.activeElement?.closest('.set-card');
   panel.classList.add("cga-flow");
   panel.classList.toggle("cga-focus",focus);
+  // Card takeover: while focused, the current set fills the screen and the rest of the page is hidden.
+  document.body.classList.toggle("cga-takeover",focus);
   let toolbar=panel.querySelector("#cga-workout-flow");
   if (!toolbar) {
     toolbar=document.createElement("div");
