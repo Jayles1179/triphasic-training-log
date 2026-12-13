@@ -132,7 +132,7 @@ for (const [file, week] of [["program.js", 8], ["program-megan.js", 7]]) {
   const history = { "2-0": finishedWith("squat", 225) };
   const pick = u.recommendLift(history, 3, 0, squat);
   check("unload week: the starting weight is 75% of the last working weight, rounded down to 5 lb",
-    pick?.weight === 165 && pick?.direction === "down" && /75%/.test(pick?.reason ?? ""), JSON.stringify(pick));
+    pick?.weight === 165 && pick?.direction === "Lighter (unload week)" && pick?.week === 3 && pick?.attempted === 225 && /75%/.test(pick?.reason ?? ""), JSON.stringify(pick));
   const perHand = { ...squat, id: "x-db", perHand: true };
   const pick2 = u.recommendLift({ "2-0": finishedWith("x-db", 45) }, 3, 0, perHand);
   check("unload week: a per-hand dumbbell rounds down to 2.5 lb", pick2?.weight === 32.5, JSON.stringify(pick2));
