@@ -1,5 +1,13 @@
 # Triphasic Training Log changelog
 
+## 2026-12-12 — The new workout screen on FURNACE circuit days
+
+Jason asked for the new workout screen on every workout template. Forged, Megan, RPE, Athlete, Tempered, Functional Performance and Foundry Strength already had it (they log set cards); FURNACE runs timed circuits with no set cards, so `cgaApplyWorkoutFocus()` now hands FURNACE days to a new `cgaApplyCircuitFocus()`. Once the circuit clock starts, the screen shows the same slim top bar (**Whole workout** · WORKOUT · **Finish**) with the circuit's name and move count, the circuit clock enlarged with its own Pause / Resume the clock / Reset (pausing keeps the screen; the clock is the point of a circuit), a compact list of the round's moves (name and dose on one line; brief, how-to and alternatives hidden), and a Next line: "When the clock ends, tap Finish and enter your score". **Whole workout** opens a read-only sheet (a numbered move table, then each move's full description) with **Back to clock**; **Finish** goes to the score and Finish workout section. Works for all four formats (AMRAP, for time, EMOM, intervals). No data, score, timer or server change.
+
+Files: `web/app.js`, `web/style.css` (circuit takeover rules; the set-card hide rule now skips circuit days), `test-harness/furnace-ui.check.mjs` (+7 checks: takeover on start, top bar, Next line, pause keeps the screen, read-only sheet of five moves, Back to clock, Finish to the score), `test-harness/card-takeover.check.mjs` (selector update).
+
+Tested: full harness 44/44 suites (furnace-ui 29 pass / 0 fail; removing the FURNACE hand-off makes it fail). Phone-size (390×844) Playwright: Ember (AMRAP), Anvil (for time), Kindling (EMOM) and Bellows (intervals) each show the workout screen on exactly one screen with no page errors; Whole workout, Back to clock, a reload and Finish behaved as described.
+
 ## 2026-12-12 — Workout screen v2: plain top bar, Next line, Pause / Resume, read-only look-back
 
 Jason's review of the card takeover: a client with music on will not know what "focus mode" means, so the progress box and its "Full workout / edit sets" button are gone (the box now appears only to carry a fatigue or readiness safety warning). Ideas taken from the Volt app's workout screen, in CGA's own look. During a started workout the screen shows: a slim top bar with **Whole workout** (left), WORKOUT, and **Finish** (right); an orange progress strip with one segment per exercise; a line such as "Exercise 2 of 7 · Set 2 of 4"; the exercise name and prescription; the current set card with larger number boxes and an orange Done; a **Next** line naming the following set; and the bottom timer bar.

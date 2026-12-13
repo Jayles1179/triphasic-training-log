@@ -130,6 +130,34 @@ try {
   check("starting the clock stamps circuitStartedAt through the validator",
     typeof started["0-0"]?.circuitStartedAt === "number" && started["0-0"]?.circuit === "ember" &&
     started["0-0"]?.format === "amrap" && started["0-0"]?.computedBand === "high");
+  // --- Workout screen on FURNACE (2026-12-12) ----------------------------------
+  await until(() => doc.body.classList.contains("cga-takeover"));
+  const bar = doc.querySelector("#cga-work-bar");
+  check("starting the clock turns the circuit workout screen on",
+    doc.body.classList.contains("cga-takeover") && doc.body.classList.contains("cga-circuit") && !!bar && !bar.hidden);
+  check("the circuit top bar has Whole workout and Finish and names the circuit",
+    !!bar.querySelector("[data-cga-lookback]") && !!bar.querySelector("[data-cga-finish]") &&
+    bar.querySelector(".cga-where").textContent === "Circuit 1 · Ember · 5 moves", bar.querySelector(".cga-where")?.textContent);
+  check("the Next line tells the member to finish and score when the clock ends",
+    /tap Finish and enter your score/.test(doc.querySelector(".cga-next-line")?.textContent ?? ""));
+  doc.querySelector("[data-circuit-timer='pause']").click();
+  await until(() => doc.querySelector("[data-circuit-timer='start']"));
+  check("pausing the circuit clock keeps the workout screen",
+    doc.body.classList.contains("cga-takeover") && doc.querySelector("[data-circuit-timer='start']").textContent === "Resume the clock");
+  doc.querySelector("[data-circuit-timer='start']").click();
+  await until(() => doc.querySelector("[data-circuit-timer='pause']"));
+  doc.querySelector("[data-cga-lookback]").click();
+  await until(() => doc.body.classList.contains("cga-lookback"));
+  check("Whole workout opens a read-only sheet of the five moves",
+    doc.body.classList.contains("cga-lookback") && !doc.body.classList.contains("cga-takeover") &&
+    doc.querySelectorAll("#cga-lookback tbody tr").length === 5 && !doc.querySelector("#cga-lookback input"));
+  doc.querySelector("[data-cga-back]").click();
+  await until(() => doc.body.classList.contains("cga-takeover"));
+  check("Back to clock returns to the workout screen", doc.body.classList.contains("cga-takeover") && !doc.querySelector("#cga-lookback"));
+  doc.querySelector("[data-cga-finish]").click();
+  await until(() => !doc.body.classList.contains("cga-takeover"));
+  check("Finish leaves the workout screen for the score section",
+    !doc.body.classList.contains("cga-takeover") && !doc.body.classList.contains("cga-circuit") && !!doc.querySelector('[data-score="rounds"]'));
   const setInput = (selector, value) => {
     const input = doc.querySelector(selector);
     input.value = value;

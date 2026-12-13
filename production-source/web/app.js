@@ -1649,12 +1649,76 @@ function cgaPauseToggle() {
   render();
   window.scrollTo?.(0,0);
 }
+// FURNACE workout screen (Jason, 2026-12-12: the new workout screen on every
+// template). Once the circuit clock has started, the top bar, the circuit
+// clock (with its own Pause / Resume the clock / Reset) and a compact list of
+// the round's moves fill the screen. Whole workout opens a read-only sheet of
+// the circuit; Finish goes to the score and Finish workout section.
+function cgaApplyCircuitFocus(panel) {
+  const record=currentRecord();
+  const sessionKey=keyFor(state.week,state.day);
+  if (cgaFocusSession!==sessionKey) {
+    cgaLookBack=false; cgaFinishing=false; cgaFixKey=null;
+    cgaFocusSession=sessionKey;
+  }
+  const timer=panel.querySelector(".circuit-timer");
+  const moves=panel.querySelector(".circuit-moves");
+  if (!timer || !moves) return;
+  const started=!record.finished && !!(record.circuitStartedAt || record.circuitElapsedMs != null);
+  const focus=started && !cgaLookBack && !cgaFinishing;
+  const lookBack=started && cgaLookBack;
+  document.body.classList.toggle("cga-takeover",focus);
+  document.body.classList.toggle("cga-circuit",focus || lookBack);
+  document.body.classList.toggle("cga-lookback",lookBack);
+  panel.classList.toggle("cga-focus",focus);
+  const structure=timer.querySelector(".circuit-structure")?.textContent ?? "";
+  const moveList=[...moves.querySelectorAll(".circuit-move")].map(section=>({
+    name:section.querySelector(".circuit-move-name")?.textContent ?? "",
+    dose:section.querySelector(".prescription strong")?.textContent ?? "",
+    detail:section.querySelector(".prescription")?.textContent ?? "",
+    brief:section.querySelector(".circuit-brief")?.textContent ?? ""
+  }));
+  let bar=panel.querySelector("#cga-work-bar");
+  if (!bar) {
+    bar=document.createElement("div");
+    bar.id="cga-work-bar";
+    bar.className="cga-work-bar";
+    panel.prepend(bar);
+  }
+  let line=panel.querySelector(".cga-next-line");
+  if (!focus) { bar.hidden=true; line?.remove(); }
+  else {
+    bar.hidden=false;
+    bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+      <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;
+    if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
+    line.innerHTML="<span>Next</span>When the clock ends, tap Finish and enter your score";
+    moves.after(line);
+  }
+  let page=panel.querySelector("#cga-lookback");
+  if (!lookBack) page?.remove();
+  else {
+    if (!page) {
+      page=document.createElement("div");
+      page.id="cga-lookback";
+      page.className="cga-lookback";
+      panel.prepend(page);
+    }
+    page.innerHTML=`<div class="cga-lookback-bar"><div><strong>Whole workout</strong><small>View only · ${escapeHTML(structure)}</small></div><button type="button" class="button primary" data-cga-back>Back to clock</button></div>
+      <section class="cga-lb-ex"><table><thead><tr><th>#</th><th>Move</th><th>Dose</th></tr></thead><tbody>${moveList.map((move,i)=>
+        `<tr class="done"><td>${i+1}</td><td>${escapeHTML(move.name)}</td><td>${escapeHTML(move.dose)}</td></tr>`).join("")}</tbody></table></section>
+      ${moveList.map(move=>`<section class="cga-lb-ex"><h3>${escapeHTML(move.name)}</h3><p class="muted">${escapeHTML(move.detail)}</p>${move.brief?`<p class="muted">${escapeHTML(move.brief)}</p>`:""}</section>`).join("")}`;
+  }
+}
 function cgaApplyWorkoutFocus(scroll=false) {
   const panel=view.querySelector(".workout-panel");
-  document.body.classList.remove("cga-takeover");
+  document.body.classList.remove("cga-takeover","cga-lookback","cga-circuit");
   if (!panel || activeTab()!=="workouts") return;
   const cards=[...panel.querySelectorAll(".set-card")];
-  if (!cards.length) return; // Timed/scored circuits retain their own timer and structure.
+  if (!cards.length) { // FURNACE circuits: the clock and the round's moves take over instead.
+    if (furnaceProgram) cgaApplyCircuitFocus(panel);
+    return;
+  }
   const record=currentRecord();
   const sessionKey=keyFor(state.week,state.day);
   if (cgaFocusSession!==sessionKey) {
@@ -2199,7 +2263,7 @@ view.addEventListener("click",event=>{
   if (button.hasAttribute("data-cga-finish")) {
     cgaFinishing=true; cgaFixKey=null;
     cgaApplyWorkoutFocus(false);
-    view.querySelector(".finish-row")?.scrollIntoView({block:"center",behavior:"instant"});
+    (view.querySelector(".circuit-score") ?? view.querySelector(".finish-row"))?.scrollIntoView({block:"start",behavior:"instant"});
     return;
   }
   if (button.hasAttribute("data-cga-full")) {
