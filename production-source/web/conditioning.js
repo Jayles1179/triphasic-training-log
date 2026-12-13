@@ -15,7 +15,7 @@ function choicesFor(dateKey,week,entries) {
   // caution — with her recovery plans in place of the engine's.
   if (typeof programMeta !== "undefined" && programMeta.program === "megan") {
     const {plans,reason} = meganConditioningPlans(week);
-    if (week===unloadWeek) return {plans,reason};
+    if (typeof cgaTemplateUnload === "function" ? cgaTemplateUnload(week) : week===unloadWeek) return {plans,reason};
     const previous = new Date(dateKey+"T12:00:00");
     let recentHard = false;
     for (let day=0;day<2;day++) {
@@ -92,7 +92,7 @@ function choicesFor(dateKey,week,entries) {
   }
   const {plans,reason} = recommendedConditioning(week);
   // Deload week: the engine already answers with the recovery plans.
-  if (week===unloadWeek) return {plans,reason};
+  if (typeof cgaTemplateUnload === "function" ? cgaTemplateUnload(week) : week===unloadWeek) return {plans,reason};
   const previous = new Date(dateKey+"T12:00:00");
   let recentHard = false;
   for (let day=0;day<2;day++) {
@@ -138,8 +138,7 @@ function renderConditioning() {
       '<p class="muted">Saved conditioning sessions will appear here.</p>'}</aside>
     <section class="panel"><div class="session-head"><div><p class="eyebrow">${dateLabel}</p><h2>Conditioning</h2></div></div>
     <div class="conditioning-filters"><label class="field">Session date<input id="conditioning-date" type="date" min="2000-01-01" max="2100-12-31" value="${conditioningDate}"></label>
-    <label class="field">Training week<select id="conditioning-week">${weeks.map((item,index)=>
-      `<option value="${index}" ${week===index?"selected":""}>Week ${index+1} · ${item.phase}</option>`).join("")}</select></label></div>
+    <label class="field">Training week<select id="conditioning-week">${typeof cgaCycleWeekOptions === "function" ? cgaCycleWeekOptions(week) : weeks.map((item,index)=>`<option value="${index}" ${week===index?"selected":""}>Week ${index+1} · ${item.phase}</option>`).join("")}</select></label></div>
     <section class="exercise"><h3>Choose one session</h3><p>${reason}</p><div class="conditioning-choices">
       ${plans.map(([name,minutes,rpe,steps],index)=>`<article class="set-card choice">
         <div class="set-target"><strong>${name}</strong><span>${minutes} min · RPE ${rpe}/10</span></div><p>${steps}</p>

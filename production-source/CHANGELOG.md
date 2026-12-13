@@ -1,5 +1,24 @@
 # Triphasic Training Log changelog
 
+## 2026-12-13 — 8-week cycles on every template, with an accessory pivot each cycle
+
+Jason's decisions (Dec 13): every template runs 8-week cycles; Forged becomes "Triphasic 8"; when a new cycle starts the accessories rotate and the main lifts stay; members past week 8 continue in cycle 2; the next cycle appears when one ends.
+
+New `web/cycles.js` (loaded after the shared scripts, before `unload.js`):
+
+- **Cycles:** up to 6 cycles of 8 weeks (48 weeks). Day keys stay the real week (`<week>-<day>`, now 0-47), so nothing logged moves. A real week is translated to the template's own week at the shared entry points that read week tables (`getSession`, `rpeDeployPlan`, the Tempered deploy/finish stamps and max-effort row, Megan's conditioning plans, the conditioning engine's week profile and recommendation, and `liftMethod`), with a guard so a template's internal calls are never translated twice.
+- **Forged = Triphasic 8:** weeks 1-2 eccentric, 3-4 isometric (4 is an unload), 5 concentric, 6-7 power, 8 unload + broad-jump retest — the original weeks 1, 2, 3, 4, 5, 7, 8 and 9. The picker shows Tempo Strength (1-2), Strength Capacity (3-4), Explosive Power (5-7) and Unload + retest (8). French Contrast and the 17-week hypertrophy/strength/power block are no longer scheduled. The other templates use their own first eight weeks.
+- **Existing members:** a day already started or finished under the old plan keeps the old plan's week (no unload or pivot changes); every new day is stamped `cycleVersion: 1` (the server accepts the field and weeks 0-47). Someone past week 8 lands in cycle 2.
+- **Pivot (research: systematic, not random, variation — Kassiano et al. 2022):** from cycle 2, each accessory starts as one of its listed alternatives (cycle 2 the first allowed one, cycle 3 the next, …) through the planned-swap mechanism; members can switch back. Main lifts, Olympic and power work, jumps, benchmarks and tests stay. Foundry (beginners) keeps all four lifts; Functional keeps its paired strength lifts and power drills. A new cycle never swaps in a barbell or Olympic lift for an accessory that was not one.
+- **Unload weeks** (`unload.js`) are now weeks 4 and 8 of every cycle on every template; Forged's week 8 is its built-in unload + retest, so it keeps its own volume.
+- **App:** the week picker shows the viewed cycle with a button per cycle ("Cycle 2 · Week 1 · Tempo Strength"); history, the exercise log, next suggested loads and the Exercise Swaps and Conditioning week lists label later cycles "Cycle N · Week K"; the hero counts the current cycle's workouts (24 for three lifting days); the broad-jump summary uses the latest cycle's retest; landing scans all cycles. Weight suggestions carry across cycles.
+- **Fix found while checking at phone size:** a long swapped exercise name in the Alternatives row could not wrap and widened the page; it now wraps.
+- Forged's description reads "8-week strength and power cycles".
+
+Files: `web/cycles.js` (new), `web/index.html`, `web/app.js`, `web/unload.js`, `web/progression.js`, `web/stats.js`, `web/swaps.js`, `web/conditioning.js`, `web/style.css`, `worker/index.mjs`, `test-harness/cycles.check.mjs` (new, 37 checks), `test-harness/unload-rules.check.mjs`, and four tests updated for the cycle design (`auto-advance`: 48 weeks; `control-room`: the Forged preview switches to week 5; `superset-flow`: the old strength-block hinge day is checked on an old-plan day; `two-account`: the RPE hero counts the cycle's 24 workouts).
+
+Tested: every `test-harness/*.check.mjs` passed, `node --test test-harness/*.test.mjs` 33/33, journal smoke passed. All 48 weeks of all eight templates build, log, suggest weights and deploy without an error. Phone-size (390×844) Playwright: Forged cycles 1 and 2 (picker, cycle buttons, pivoted accessories) and the other seven templates at weeks 1, 9, 12, 16 and 24 plus the Conditioning, Exercise Swaps and Progress tabs — no page errors, every page exactly 390 px wide.
+
 ## 2026-12-13 — Unload weight box: plain wording and the right week
 
 Found while verifying the shared unload rules live (deploy run 49132719094): the unload-week weight suggestion had the right number (75% of the last working weight) but the shared weight box showed it as "down · Start at 32.5 lb — Week undefined top logged load: 45 lb", because the unload suggestion did not carry the week it came from and used a raw direction word. `recommendLift` in `web/unload.js` now returns the week of the last working weight and the direction "Lighter (unload week)", so the box reads "Lighter (unload week) · Start at 32.5 lb — Week 3 top logged load: 45 lb. Unload week: start at 75% of that weight, rounded down." `test-harness/unload-rules.check.mjs` now checks the direction, the week (3) and the source weight (225 lb). Weights and rules are unchanged.

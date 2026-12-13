@@ -199,15 +199,19 @@ try {
   check("(e) French Contrast week: the contrast group renders and accessories still pair",
     doc.querySelector(".workout-panel")?.textContent.includes("French Contrast") &&
     pairSections().length === 2);
-  go(13, 2); // week 14: week 13 became an unload week (shared unload rules, 2026-12-13)
+  // The 17-week plan's strength-block hinge day (swing ×5 with step-up ×3)
+  // now only appears on a day started under the old plan (8-week cycles,
+  // 2026-12-13): seed week 14 day 3 as an old-plan day with one logged
+  // warm-up row, then view it.
+  window.eval(`state.sessions["13-2"] = {sets:{"rotation-chop":{"0":{"value":"20"}}},note:"",volumeVersion:3}; state.week=13; state.day=2; render();`);
   const swingPair = pairSections().find(s => s.querySelector('[data-row-log-key="kb-swing"]'));
-  check("(c) week 14 hinge day: swing (5 sets) pairs with step-up (3) and finishes straight",
+  check("(c) old-plan week 14 hinge day: swing (5 sets) pairs with step-up (3) and finishes straight",
     !!swingPair && JSON.stringify(orderOf(swingPair)) === JSON.stringify(
       ["kb-swing#0:A", "step-up#0:B", "kb-swing#1:A", "step-up#1:B", "kb-swing#2:A", "step-up#2:B",
        "kb-swing#3:A", "kb-swing#4:A"]),
     swingPair ? orderOf(swingPair).join(" ") : "pair not found");
   const deadlift = sectionFor("deadlift");
-  check("(a) week 14 hinge day: deadlift standalone, no pair tags",
+  check("(a) old-plan week 14 hinge day: deadlift standalone, no pair tags",
     !!deadlift && !deadlift.classList.contains("superset-pair") && !deadlift.querySelector(".pair-tag"));
   go(4, 3);
   check("(e) Day 4 conditioning carries no pair markup at all",

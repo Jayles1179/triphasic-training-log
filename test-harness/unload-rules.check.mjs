@@ -21,7 +21,7 @@ function load(program) {
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) }
   });
   context.globalThis = context; context.window = context;
-  const source = ["engine.js", program, "swaps.js", "progression.js", "unload.js"]
+  const source = [program, "engine.js", "conditioning.js", "swaps.js", "progression.js", "cycles.js", "unload.js"]
     .map(name => readFileSync(WEB + name, "utf8")).join("\n;\n");
   vm.runInContext(source + `
 ;globalThis.__u = { getSession, recommendLift, cgaTemplateGetSession, cgaIsUnloadWeek, cgaUnloadWeekList,
@@ -33,21 +33,23 @@ const finishedWith = (logKey, load, sets = 3) => ({
   sets: { [logKey]: Object.fromEntries(Array.from({ length: sets }, (_, i) => [i, { load, value: 5, rpe: 7, done: true }])) }
 });
 
+// Since the 8-week cycles (task 50): weeks 4 and 8 of every cycle, all templates.
+const CYCLE_UNLOADS = [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47];
 const templates = {
-  "program.js": { name: "triphasic", weeks: 17, unload: [3, 8, 12, 16] },
-  "program-megan.js": { name: "megan", weeks: 8, unload: [3, 7] },
-  "program-rpe.js": { name: "rpe", weeks: 16, unload: [3, 7, 11, 15] },
-  "program-athlete.js": { name: "athlete", weeks: 8, unload: [3, 7] },
-  "program-conjugate.js": { name: "conjugate", weeks: 8, unload: [3, 7] },
-  "program-functional.js": { name: "functional", weeks: 8, unload: [3, 7] },
-  "program-essentials.js": { name: "essentials", weeks: 8, unload: [3, 7] },
-  "program-furnace.js": { name: "furnace", weeks: 17, unload: [3, 7, 11, 15] }
+  "program.js": { name: "triphasic", weeks: 17, unload: CYCLE_UNLOADS },
+  "program-megan.js": { name: "megan", weeks: 8, unload: CYCLE_UNLOADS },
+  "program-rpe.js": { name: "rpe", weeks: 16, unload: CYCLE_UNLOADS },
+  "program-athlete.js": { name: "athlete", weeks: 8, unload: CYCLE_UNLOADS },
+  "program-conjugate.js": { name: "conjugate", weeks: 8, unload: CYCLE_UNLOADS },
+  "program-functional.js": { name: "functional", weeks: 8, unload: CYCLE_UNLOADS },
+  "program-essentials.js": { name: "essentials", weeks: 8, unload: CYCLE_UNLOADS },
+  "program-furnace.js": { name: "furnace", weeks: 17, unload: CYCLE_UNLOADS }
 };
 
 for (const [file, expect] of Object.entries(templates)) {
   const u = load(file);
   const label = expect.name;
-  check(`${label}: unload weeks are ${expect.unload.map(w => w + 1).join(", ")}`,
+  check(`${label}: unload weeks are weeks 4 and 8 of every cycle (${expect.unload.slice(0, 4).map(w => w + 1).join(", ")}, …)`,
     JSON.stringify(u.cgaUnloadWeekList()) === JSON.stringify(expect.unload), JSON.stringify(u.cgaUnloadWeekList().map(w => w + 1)));
   if (label === "furnace") continue;
   // Half the sets on a normal unload week, benchmarks untouched.
@@ -89,8 +91,9 @@ for (const [file, expect] of Object.entries(templates)) {
   check("sets already logged in an unload week stay visible", wrapped.sets === ex.sets, `${wrapped.sets} of ${ex.sets}`);
 }
 
-// Built-in unload weeks keep their own volume (Forged week 9, Megan week 8).
-for (const [file, week] of [["program.js", 8], ["program-megan.js", 7]]) {
+// Built-in unload weeks keep their own volume (Forged's unload + retest, now
+// cycle week 8, and Megan week 8).
+for (const [file, week] of [["program.js", 7], ["program-megan.js", 7]]) {
   const u = load(file);
   let same = true;
   for (let day = 0; day < 3; day++) {
@@ -98,7 +101,7 @@ for (const [file, week] of [["program.js", 8], ["program-megan.js", 7]]) {
     const out = u.getSession(week, day, { sets: {} });
     raw.exercises.forEach((ex, i) => { if (out.exercises[i].sets !== ex.sets) same = false; });
   }
-  check(`${file === "program.js" ? "Forged week 9" : "Megan week 8"} (already an unload) keeps its own set counts`, same);
+  check(`${file === "program.js" ? "Forged week 8 (its unload + retest)" : "Megan week 8"} (already an unload) keeps its own set counts`, same);
 }
 
 // Heavy barbell lifts start as the easier version (planned swap).

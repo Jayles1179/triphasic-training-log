@@ -261,15 +261,15 @@ async function loadPreview(path) {
 }
 const viewText = dom => dom.window.document.querySelector("#view")?.textContent ?? "";
 
-// Forged: the full 17 weeks, week/day selectors switching content.
+// Forged: one 8-week cycle (Triphasic 8, 2026-12-13), week/day selectors switching content.
 {
   const dom = await loadPreview("/control/preview/triphasic");
   check("preview forged: week 1 day 1 renders the squat day",
     await until(() => viewText(dom).includes("Back squat")));
   const firstText = viewText(dom);
-  dom.window.document.querySelector('[data-week="9"]')?.click();
-  check("preview forged: week selector switches to week 10",
-    await until(() => viewText(dom) !== firstText && viewText(dom).includes("Week 10 · Hypertrophy")));
+  dom.window.document.querySelector('[data-week="4"]')?.click();
+  check("preview forged: week selector switches to week 5 (concentric, Explosive Power)",
+    await until(() => viewText(dom) !== firstText && viewText(dom).includes("Week 5 · Explosive Power")));
   const toggle = dom.window.document.querySelector(".howto-toggle");
   check("preview forged: a How to do it toggle is offered", !!toggle);
   toggle?.click();

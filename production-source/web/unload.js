@@ -7,16 +7,16 @@
 // train; exercise selection may change to suit recovery.
 //
 // The rules, applied on top of each template's own plan:
-//  * Unload weeks: every 4th week — weeks 4 and 8 of an 8-week program,
-//    4/8/12/16 of the 16- and 17-week ones. Forged keeps its built-in
-//    week-9 unload, so its unload weeks are 4, 9, 13 and 17.
+//  * Unload weeks: weeks 4 and 8 of every 8-week cycle (cycles.js), on
+//    every template.
 //  * Weights start lighter automatically: 75% of the last working weight
 //    (the heaviest load from the most recent normal-week session of that
 //    lift), rounded down to the plate step. Unload-week loads never feed
 //    later progression, so week 5 picks up from week 3, not week 4.
 //  * Half the sets (rounded up, at least 1). Weeks that were already an
 //    unload in the template (Forged week 9, Megan week 8) keep their own
-//    reduced volume rather than halving it again. Sets already logged are
+//    reduced volume rather than halving it again (Forged's week 8 is its
+//    original unload + retest week). Sets already logged are
 //    never hidden.
 //  * Heavy barbell lifts start as an easier version through the existing
 //    planned-swap mechanism (own log key, own history; the member can
@@ -52,18 +52,18 @@ const cgaUnloadSwapNames = {
 function cgaProgramName() {
   return typeof programMeta !== "undefined" && programMeta?.program ? programMeta.program : "triphasic";
 }
+// Since the 8-week cycles (task 50): weeks 4 and 8 of every cycle.
 function cgaUnloadWeekList() {
-  const total = typeof weeks !== "undefined" && Array.isArray(weeks) ? weeks.length : 8;
-  if (cgaProgramName() === "triphasic") return [3, 8, 12, 16].filter(week => week < total);
+  const total = typeof CGA_TOTAL_WEEKS !== "undefined" ? CGA_TOTAL_WEEKS : 8;
   const list = [];
-  for (let week = 3; week < total; week += 4) list.push(week);
+  for (let week = 0; week < total; week++) if (week % 8 === 3 || week % 8 === 7) list.push(week);
   return list;
 }
-function cgaIsUnloadWeek(week) { return cgaUnloadWeekList().includes(Number(week)); }
-// Weeks the template already built as an unload keep their own volume.
-function cgaBuiltInUnload(week) {
-  const program = cgaProgramName();
-  return (program === "triphasic" && week === 8) || (program === "megan" && week === 7);
+function cgaIsUnloadWeek(week) { const w = Number(week); return Number.isFinite(w) && w >= 0 && (w % 8 === 3 || w % 8 === 7); }
+// Weeks the template already built as an unload (Forged's unload + retest,
+// Megan's week 8) keep their own reduced volume.
+function cgaBuiltInUnload(week, record) {
+  return typeof cgaTemplateUnload === "function" ? cgaTemplateUnload(week, record) : false;
 }
 function cgaIsTestExercise(exercise) {
   const id = String(exercise?.id ?? "");
@@ -84,8 +84,10 @@ function cgaUnloadNote(program) {
 }
 function cgaUnloadSession(session, week, record) {
   if (!session || !Array.isArray(session.exercises) || !cgaIsUnloadWeek(week)) return session;
+  // A day already started under the old plan keeps exactly what it had.
+  if (typeof cgaLegacyRecord === "function" && cgaLegacyRecord(week, record)) return session;
   const program = cgaProgramName();
-  const halve = !cgaBuiltInUnload(week) && program !== "furnace";
+  const halve = !cgaBuiltInUnload(week, record) && program !== "furnace";
   const exercises = session.exercises.map(exercise => {
     if (cgaIsTestExercise(exercise)) return exercise;
     let next = exercise;

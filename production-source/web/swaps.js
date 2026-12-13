@@ -1121,7 +1121,7 @@ swaps["p-pogos"] = swaps.assisted;
 // The training style of the week being viewed, resolved from the phase
 // table the same way the week-plan header resolves its phase.
 function sessionStyle() {
-  const phase = phases.find(p => state.week >= p.start && state.week < p.end);
+  const phase = typeof cgaPhaseFor === "function" ? cgaPhaseFor(state.week) : phases.find(p => state.week >= p.start && state.week < p.end);
   return phase?.style ?? "strength";
 }
 
@@ -1182,9 +1182,10 @@ function sharedChallengeAllowed(record, session, original, index, week = 0) {
       original.logKey || original.plannedSwap || record.swaps?.[original.id] ||
       record.adaptations?.length || record.checkin?.fatigue?.length ||
       index < 1 || index >= original.sets ||
-      (typeof unloadWeek !== "undefined" && week === unloadWeek) ||
+      (typeof cgaIsUnloadWeek === "function" && cgaIsUnloadWeek(week)) ||
+      (typeof cgaTemplateUnload === "function" ? cgaTemplateUnload(week,record) : typeof unloadWeek !== "undefined" && week === unloadWeek) ||
       (typeof legacyUnload === "function" && legacyUnload(week,record)) ||
-      (typeof phases !== "undefined" && phases.some(p=>p.style==="unloading" && week>=p.start && week<p.end))) return false;
+      (typeof cgaPhaseFor === "function" ? cgaPhaseFor(week)?.style==="unloading" : typeof phases !== "undefined" && phases.some(p=>p.style==="unloading" && week>=p.start && week<p.end))) return false;
   const checkin=record.checkin;
   if (checkin && (Number(checkin.energy)<=2 || Number(checkin.soreness)>=9 ||
       Number(checkin.workdayRpe)===10 || (checkin.sleepHours!=null && Number(checkin.sleepHours)<5))) return false;
@@ -1317,11 +1318,10 @@ function renderSwaps() {
   const howFor = exercise => typeof howToHTML === "function" ? howToHTML(exercise) : "";
   const activeHow = howFor(active);
   return `<div class="workout-layout"><section class="panel swap-panel">
-    <div class="session-head"><div><p class="eyebrow">WEEK ${state.week+1} · ${session.name.toUpperCase()}</p><h2>Exercise swaps</h2></div>
+    <div class="session-head"><div><p class="eyebrow">${(typeof cgaWeekLabel === "function" ? cgaWeekLabel(state.week) : "Week "+(state.week+1)).toUpperCase()} · ${session.name.toUpperCase()}</p><h2>Exercise swaps</h2></div>
     <a class="button" href="#workouts">Back to workout</a></div>
     <div class="swap-selectors">
-      <label class="field">Training week<select id="training-week">${weeks.map((week,index) =>
-        `<option value="${index}" ${index===state.week ? "selected" : ""}>Week ${index+1} · ${week.phase}</option>`).join("")}</select></label>
+      <label class="field">Training week<select id="training-week">${typeof cgaCycleWeekOptions === "function" ? cgaCycleWeekOptions(state.week) : weeks.map((week,index) => `<option value="${index}" ${index===state.week ? "selected" : ""}>Week ${index+1} · ${week.phase}</option>`).join("")}</select></label>
       <label class="field">Workout day<select id="swap-day">${days.map((day,index) =>
         `<option value="${index}" ${index===state.day ? "selected" : ""}>${"Day "+(index+1)} · ${day.name}</option>`).join("")}</select></label>
       <label class="field">Exercise<select id="swap-exercise">${session.exercises.map(exercise =>

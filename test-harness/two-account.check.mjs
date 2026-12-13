@@ -432,8 +432,8 @@ async function loadRpeApp(origin, cookie) {
     check("(f) the check-in names the squat anchor for the first session",
       doc.querySelector(".rpe-picker")?.textContent.includes("Squat anchor"),
       doc.querySelector(".rpe-picker")?.textContent.slice(0, 80));
-    check("(f) the RPE hero counts 48 workouts (16 weeks x 3)",
-      doc.querySelector("#hero-count").innerHTML.includes("/ 48"),
+    check("(f) the RPE hero counts the cycle's 24 workouts (8 weeks x 3)",
+      doc.querySelector("#hero-count").innerHTML.includes("/ 24"),
       doc.querySelector("#hero-count").innerHTML);
     deployCheckin(1, 10, 1);
     const deployed = await until(() => doc.querySelector(".set-card"), 8000);

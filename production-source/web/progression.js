@@ -15,7 +15,7 @@ const originalMainSets = [
 function previousLiftRecord(sessions, week, day, current) {
   const searchDays = [day,...[0,1,2].filter(index=>index!==day)];
   for (let prior = week - 1; prior >= 0; prior--) {
-    if (prior===unloadWeek) continue;
+    if (typeof cgaTemplateUnload === "function" ? cgaTemplateUnload(prior,sessions[`${prior}-${day}`]) : prior===unloadWeek) continue;
     for (const priorDay of searchDays) {
       const session = sessions[`${prior}-${priorDay}`];
       if (!session?.finished || legacyUnload(prior,session)) continue;
@@ -92,7 +92,7 @@ function recommendLift(sessions, week, day, exercise) {
   }
 
   const roundDown = load => Math.floor(load/increment)*increment;
-  if (week===unloadWeek) {
+  if (typeof cgaTemplateUnload === "function" ? cgaTemplateUnload(week) : week===unloadWeek) {
     const deloadLimit = roundDown((best ?? attempted) * 0.85);
     weight = Math.min(weight,deloadLimit,exercise.high ?? exercise.low ?? Infinity);
     if (id==="step-up" && !exercise.logKey) weight = 0;

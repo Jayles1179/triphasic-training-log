@@ -123,7 +123,7 @@ await landingCase("(e) a started optional Day 4 is resumed",
   { "0-0": finishedRecord(), "0-1": finishedRecord(), "0-2": finishedRecord(), "0-3": partialRecord() }, "0-3");
 {
   const all = {};
-  for (let week = 0; week <= 16; week++)
+  for (let week = 0; week <= 47; week++) // six 8-week cycles (2026-12-13)
     for (let day = 0; day <= 2; day++) all[`${week}-${day}`] = finishedRecord();
   await landingCase("(f) with every required day finished, the first optional day is the landing", all, "0-3");
 }
@@ -133,12 +133,12 @@ await landingCase("(e) a started optional Day 4 is resumed",
   const origin = `http://127.0.0.1:${port}`;
   try {
     const all = {};
-    for (let week = 0; week <= 16; week++)
+    for (let week = 0; week <= 47; week++) // six 8-week cycles (2026-12-13)
       for (let day = 0; day <= 3; day++) all[`${week}-${day}`] = finishedRecord();
     await seed(origin, all);
     const window = await loadPage(origin);
     check("(g) a fully finished program lands on its last slot",
-      window.eval("state.week === weeks.length - 1 && state.day === days.length - 1") === true,
+      window.eval("state.week === CGA_TOTAL_WEEKS - 1 && state.day === days.length - 1") === true,
       window.eval("state.week + '-' + state.day"));
     window.close();
   } finally {

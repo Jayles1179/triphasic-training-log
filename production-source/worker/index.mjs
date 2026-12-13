@@ -3,7 +3,7 @@ const mediaTypes = {
   ".css":"text/css; charset=utf-8",
   "/":"text/html; charset=utf-8"
 };
-const sessionKeys = /^(?:[0-9]|1[0-6])-[0-4]$/; // week 0-16, day 0-4 (day 4 is the RPE template's circuit day, v12)
+const sessionKeys = /^(?:[0-9]|[1-3][0-9]|4[0-7])-[0-4]$/; // week 0-47 (six 8-week cycles, 2026-12-13), day 0-4 (day 4 is the RPE template's circuit day, v12)
 const dateKeys = /^\d{4}-\d{2}-\d{2}$/;
 const exerciseKeys = /^[a-z][a-z0-9:-]{0,110}$/;
 const setKeys = /^\d{1,2}$/;
@@ -23,7 +23,7 @@ const exercise = value => dictionary(value, setKeys, set);
 const session = value => safeRecord(value, {
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
-  note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric,
+  note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
   // RPE-template session stamps (optional; only the rpe program writes
   // them). The field set stays closed for everyone: unknown fields are
   // still rejected.
@@ -117,7 +117,7 @@ const session = value => safeRecord(value, {
 });
 const conditioning = value => safeRecord(value, {
   plan:text, activity:text, minutes:metric, miles:metric, rpe:metric, note:text, finished:date,
-  week:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) < 17
+  week:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) < 48
 });
 const validPatch = value => members(value, (key, entry) =>
   key === "sessions" ? dictionary(entry, sessionKeys, session) :
@@ -162,9 +162,9 @@ const ACCOUNTS = [
 // was renamed Forged in these fills (title, brand, brand label, blurb).
 const PROGRAM_PAGES = {
   triphasic:{script:"program.js", title:"Forged Training Log",
-    description:"Log and progress your 17-week strength and power program.",
-    eyebrow:"17-WEEK TRAINING PLAN", heading:"Strength &amp; Power",
-    blurb:"Eccentric, isometric and concentric phases, an unload, then hypertrophy, strength and power.",
+    description:"Log and progress your 8-week strength and power cycles.",
+    eyebrow:"8-WEEK TRAINING CYCLES", heading:"Strength &amp; Power",
+    blurb:"Eccentric, isometric and concentric phases, then power, an unload and a retest — repeated in 8-week cycles with fresh accessories.",
     brand:'FORGED<span class="brand-light"> TRAINING</span>', brandLabel:"Forged Training workouts",
     themeColor:"#101318", attrs:""},
   megan:{script:"program-megan.js", title:"Megan's Training Log",
