@@ -123,11 +123,14 @@ async function synchronizeJournal() {
     // Auto-advance (v37, app.js): the first successful sync settles the
     // landing day against the server's journal, in case it moved on
     // another device since this device's cache was written.
+    // One-time cleanup (app.js): old-plan days with only a running clock.
+    const cleared = typeof cgaClearOldPlanStarts === "function" && cgaClearOldPlanStarts();
+    if (cleared) renderSyncedJournal = true;
     settleLanding();
     saveJournalCache();
     journalStatus.textContent = Object.keys(pending).length ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();
-    if (Object.keys(pending).length) scheduleJournalSync(0);
+    if (Object.keys(pending).length || cleared) scheduleJournalSync(0);
     // Trophies (v39): once the journal is saved, store any awards its
     // finished sessions have earned (separate store; the journal is not
     // touched). Awards the server cannot yet see are retried next sync.

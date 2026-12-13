@@ -607,7 +607,7 @@ function inlineSwapsHTML(exercise,original) {
   const open = openSwapFolds.has(foldKey);
   return `<div class="inline-swaps" role="group" aria-label="Alternatives to ${original.plannedSwap ? exercise.name : original.name}">
     <button type="button" class="swap-fold" data-swap-fold="${original.id}" aria-expanded="${open}">
-      <span class="swap-fold-label">Alternatives</span>
+      <span class="swap-fold-label">Swap exercise</span>
       ${exercise.logKey ? `<span class="swap-fold-active">${exercise.name}</span>` : ""}
       <span class="swap-fold-chevron" aria-hidden="true">${open ? "▾" : "▸"}</span>
     </button>
@@ -1333,6 +1333,7 @@ function renderSession() {
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${workoutClockHTML(saved)}
+    ${restartDayHTML(saved)}
     <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p>
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
@@ -1678,6 +1679,62 @@ function cgaPaintLookBack(panel,cards,record,next,lookBack) {
     return `<section class="cga-lb-ex"><h3>${escapeHTML(ex?.name ?? "")}</h3><table><thead><tr><th>${cgaSetLabel(group[0])}</th>${weighted ? "<th>Weight (lb)</th>" : ""}<th>${escapeHTML(valueLabel[ex?.unit] ?? "Result")}</th>${hasRpe ? "<th>RPE</th>" : ""}<th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }).join("");
   page.innerHTML=`<div class="cga-lookback-bar"><div><strong>Whole workout</strong><small>View only · ${done} of ${cards.length} sets logged</small></div><button type="button" class="button primary" data-cga-back>Back to my set</button></div>${sections}`;
+}
+// Restart day (Jason, 2026-12-13): a started day that is not finished can
+// be cleared back to "Start workout" — clock, logged sets, swaps and notes
+// for that one day. Two taps (the first arms it) so a stray tap never wipes
+// a workout. The deletion syncs as a null patch, which the worker removes.
+let cgaRestartArmed=null;
+function cgaRestartable(record) {
+  return !!record && !record.finished && (!!record.workoutStartedAt || record.workoutElapsedMs != null ||
+    Object.values(record.sets ?? {}).some(rows=>Object.values(rows ?? {}).some(row=>validNumber(row?.value) || validNumber(row?.load) || row?.done)));
+}
+function cgaRestartDay() {
+  const key=keyFor(state.week,state.day);
+  if (!cgaRestartable(state.sessions[key])) return;
+  if (activeRest?.session===key) stopRest();
+  for (const rest of [...restedSets]) if (rest.startsWith(key+":")) restedSets.delete(rest);
+  try {
+    const prefix="cga-workout-cursor:";
+    for (let i=localStorage.length-1;i>=0;i--) {
+      const item=localStorage.key(i);
+      if (item?.startsWith(prefix) && item.endsWith(":"+key)) localStorage.removeItem(item);
+    }
+  } catch {}
+  delete state.sessions[key];
+  cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false;
+  persist();
+  if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
+  render();
+  notify("Day restarted — it now uses the current plan. Tap Start workout when you're ready.");
+  window.scrollTo?.(0,0);
+}
+function restartDayHTML(record) {
+  if (!cgaRestartable(record)) return "";
+  const armed=cgaRestartArmed===keyFor(state.week,state.day);
+  return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to clear this day" : "Restart day"}</button>
+    <small>${armed ? "Clears the clock and every set logged today. This can't be undone." : "Clears the clock and today's logged sets so you can start fresh."}</small></div>`;
+}
+// One-time cleanup (Jason, 2026-12-13): a day whose clock was started under
+// the old plan (before 8-week cycles stamped cycleVersion) but that has
+// nothing logged is cleared, so the clock stops running and the day picks up
+// the current plan. Days with any logged set, score, check-in or finish are
+// never touched.
+function cgaClearOldPlanStarts() {
+  if (typeof previewActive==="function" && previewActive()) return false;
+  let cleared=false;
+  for (const [key,record] of Object.entries(state.sessions ?? {})) {
+    if (!record || record.finished || record.cycleVersion===1) continue;
+    const clockOnly=record.workoutStartedAt || record.workoutElapsedMs != null || record.circuitStartedAt || record.circuitElapsedMs != null;
+    if (!clockOnly) continue;
+    const logged=Object.values(record.sets ?? {}).some(rows=>Object.values(rows ?? {}).some(row=>validNumber(row?.value) || validNumber(row?.load) || row?.done));
+    const other=record.band || validNumber(record.scoreRounds) || validNumber(record.scoreReps) || validNumber(record.scoreSeconds) ||
+      (typeof record.note==="string" && record.note.trim()) || record.meResult || record.occ;
+    if (logged || other) continue;
+    delete state.sessions[key];
+    cleared=true;
+  }
+  return cleared;
 }
 function cgaPauseToggle() {
   if (currentRecord().finished) return;
@@ -2293,6 +2350,13 @@ view.addEventListener("click",event=>{
   if (!button || activeTab()==="conditioning") return;
   if (button.hasAttribute("data-occ-save")) { void occupationalSave(button); return; }
   if (button.hasAttribute("data-workout-pause")) { cgaPauseToggle(); return; }
+  if (button.hasAttribute("data-restart-day")) {
+    const key=keyFor(state.week,state.day);
+    if (cgaRestartArmed===key) cgaRestartDay();
+    else { cgaRestartArmed=key; render(); view.querySelector("[data-restart-day]")?.focus({preventScroll:true}); }
+    return;
+  }
+  if (cgaRestartArmed) cgaRestartArmed=null;
   if (button.hasAttribute("data-cga-lookback")) {
     cgaLookBack=true; cgaFixKey=null;
     cgaApplyWorkoutFocus(false);
@@ -2369,6 +2433,7 @@ view.addEventListener("click",event=>{
     if (currentRecord().finished) return;
     const {lift,inlineSwap} = button.dataset;
     selectWorkoutSwap(lift,inlineSwap);
+    if (document.body.classList.contains("cga-takeover")) openSwapFolds.delete(`${keyFor(state.week,state.day)}:${lift}`);
     render();
     const selector = inlineSwap ? `[data-inline-swap="${inlineSwap}"]` : `[data-lift="${lift}"]`;
     view.querySelector(selector)?.focus({preventScroll:true});

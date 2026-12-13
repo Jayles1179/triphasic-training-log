@@ -404,7 +404,10 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 /* Card takeover: during a started workout only the timer bar, the progress bar with the Full workout button, and the current set show. */
 body.cga-takeover header.top,body.cga-takeover #screening-root,body.cga-takeover .hero,body.cga-takeover nav.tabs,body.cga-takeover main.shell>p,body.cga-takeover .workout-layout>:not(.workout-panel){display:none!important}
 body.cga-takeover:not(.cga-circuit) .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise):not(#cga-work-bar){display:none!important}
-body.cga-takeover .workout-panel .exercise>.howto,body.cga-takeover .workout-panel .exercise>.inline-swaps{display:none!important}
+body.cga-takeover .workout-panel .exercise>.howto{display:none!important}
+body.cga-takeover .workout-panel .exercise>.inline-swaps{margin:2px 0 10px}
+body.cga-takeover .workout-panel .exercise>.inline-swaps .swap-fold{min-height:48px;border-color:var(--orange)}
+body.cga-takeover .workout-panel .exercise>.inline-swaps .swap-fold-label{color:var(--orange);font-weight:700;font-size:.95rem}
 body.cga-takeover .workout-layout{display:block}
 body.cga-takeover .workout-panel{min-height:100dvh;display:flex;flex-direction:column;border:0;border-radius:0;padding:12px 14px calc(96px + env(safe-area-inset-bottom))}
 body.cga-takeover main.shell{padding:0;margin:0;width:100%;max-width:none}
@@ -508,3 +511,8 @@ body.cga-circuit.cga-lookback .workout-panel>:not(#cga-lookback){display:none!im
 .cga-level-low{border-left-color:#8fb3e0}
 .cga-level-rest{border-left-color:#e07a7a}
 .cga-level-waiting{border-left-color:var(--line)}
+
+/* Restart day (2026-12-13): clears a started, unfinished day */
+.restart-day{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 4px}
+.restart-day small{color:var(--muted);flex:1 1 180px}
+.restart-day .button.danger{background:#b3261e;border-color:#b3261e;color:#fff}
