@@ -1,0 +1,119 @@
+// Restart day, old-plan cleanup and the Swap exercise button on the set card
+// (Jason, 2026-12-13). Drives the REAL app (served by ../local-preview.mjs
+// from the production build) in jsdom.
+// Run from the repo root after building:  node test-harness/restart-swap.check.mjs
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
+
+const SOURCE_DIR = new URL("../production-source/", import.meta.url).pathname;
+const PORT = 8781;
+let failed = 0;
+function check(name, condition, detail = "") {
+  if (!condition) failed++;
+  console.log(`${condition ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`);
+}
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(fn, timeout = 6000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) { if (fn()) return true; await sleep(25); }
+  return fn();
+}
+
+// --- Stylesheet: low-profile timer bar, swap button on every card ---------
+const css = readFileSync(new URL("../production-source/web/style.css", import.meta.url), "utf8");
+check("rest chips stay in one row (not stacked into a column)", css.includes(".workout-clock .rest-chips{display:flex;flex-direction:row;flex-wrap:nowrap"));
+check("the timer bar steps aside while typing in a set", css.includes("body.cga-takeover:has(.set-card input:focus) .workout-clock{display:none!important}"));
+check("FURNACE circuit moves keep their Swap exercise button", css.includes(".circuit-move>:not(h3):not(.prescription):not(.inline-swaps){display:none!important}"));
+
+// --- The real app ----------------------------------------------------------
+const server = await new Promise((resolve, reject) => {
+  const child = spawn("node", ["../local-preview.mjs", String(PORT)], { cwd: SOURCE_DIR });
+  let out = "";
+  child.stdout.on("data", chunk => { out += chunk; if (out.includes(`127.0.0.1:${PORT}`)) resolve(child); });
+  child.on("exit", code => reject(new Error(`preview exited early (${code})`)));
+  setTimeout(() => reject(new Error("preview did not start in time")), 10000);
+});
+try {
+  const origin = `http://127.0.0.1:${PORT}`;
+  const nodeFetch = globalThis.fetch;
+  const html = await (await nodeFetch(origin + "/")).text();
+  const dom = new JSDOM(html, {
+    url: origin + "/#workouts", resources: "usable", runScripts: "dangerously", pretendToBeVisual: true,
+    beforeParse(window) {
+      window.structuredClone = value => globalThis.structuredClone(value);
+      window.CSS = window.CSS || {};
+      window.CSS.escape = window.CSS.escape || (v => String(v).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c));
+      if (!window.Element.prototype.scrollIntoView) window.Element.prototype.scrollIntoView = () => {};
+      window.scrollTo = () => {};
+      window.fetch = (input, init = {}) => {
+        const url = new URL(typeof input === "string" ? input : input.url, origin + "/");
+        const headers = new Headers(init.headers || {});
+        if (!headers.has("Origin")) headers.set("Origin", origin);
+        return nodeFetch(url, { ...init, headers });
+      };
+    }
+  });
+  const { window } = dom;
+  const doc = window.document;
+  const click = el => el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  const takeover = () => doc.body.classList.contains("cga-takeover");
+  const journal = () => nodeFetch(origin + "/api/journal", { headers: { Origin: origin } }).then(r => r.json());
+  await until(() => doc.querySelector("#start-workout"), 8000);
+
+  // --- Old-plan cleanup: a day started before 8-week cycles, nothing logged ---
+  window.eval("state").sessions["0-0"] = { sets: {}, note: "", volumeVersion: 3, workoutStartedAt: Date.now() - 3 * 86400000 };
+  window.eval("state").sessions["0-1"] = { sets: { "press": { 0: { value: 5, load: 95, done: true } } }, note: "", workoutStartedAt: Date.now() - 86400000 };
+  check("cleanup clears an old-plan day with only a running clock, keeps a day with a logged set",
+    window.cgaClearOldPlanStarts() === true && !window.eval("state").sessions["0-0"] && !!window.eval("state").sessions["0-1"]);
+  window.eval("state").sessions["0-2"] = { sets: {}, note: "", cycleVersion: 1, workoutStartedAt: Date.now() };
+  check("cleanup never touches a day started under the current plan",
+    window.cgaClearOldPlanStarts() === false && !!window.eval("state").sessions["0-2"]);
+  delete window.eval("state").sessions["0-1"]; delete window.eval("state").sessions["0-2"];
+  window.persist(); window.render();
+  await sleep(1500);
+
+  // --- Swap exercise on the set card -----------------------------------------
+  click(doc.querySelector("#start-workout"));
+  await until(takeover);
+  check("Start workout stamps the current plan on the day", window.eval("state").sessions["0-0"]?.cycleVersion === 1);
+  for (let i = 0; i < 3; i++) {
+    const card = doc.querySelector(".set-card.up-next");
+    for (const input of card.querySelectorAll("input")) { input.value = "7"; input.dispatchEvent(new window.Event("input", { bubbles: true })); }
+    click(card.querySelector("[data-next-set]"));
+    await until(() => card.classList.contains("recorded"));
+  }
+  const ex = () => doc.querySelector(".set-card.up-next").closest(".exercise");
+  const fold = () => ex().querySelector(".inline-swaps .swap-fold");
+  check("the set card shows a Swap exercise button", !!fold() && /Swap exercise/.test(fold().textContent));
+  const before = ex().querySelector("h3").textContent.trim();
+  click(fold());
+  await until(() => ex().querySelector("[data-inline-swap]"));
+  const option = [...ex().querySelectorAll("[data-inline-swap]")].find(b => b.getAttribute("aria-pressed") !== "true" && b.dataset.inlineSwap);
+  const choice = option.querySelector("strong").textContent.trim();
+  click(option);
+  await until(() => ex()?.querySelector("h3")?.textContent.trim() === choice);
+  check("tapping an alternative switches the exercise on the card", ex().querySelector("h3").textContent.trim() === choice && choice !== before, `${before} -> ${choice}`);
+  check("after the swap the card stays in focus with the list closed",
+    takeover() && !ex().querySelector(".inline-swap-options") && [...doc.querySelectorAll(".set-card")].filter(c => !c.hidden && !c.closest("[hidden]")).length >= 1);
+
+  // --- Restart day ------------------------------------------------------------
+  click(doc.querySelector("[data-workout-pause]"));
+  await until(() => doc.querySelector("[data-restart-day]"));
+  check("Restart day shows on a started, unfinished day", /Restart day/.test(doc.querySelector("[data-restart-day]").textContent));
+  click(doc.querySelector("[data-restart-day]"));
+  await until(() => /Tap again/.test(doc.querySelector("[data-restart-day]")?.textContent ?? ""));
+  check("the first tap only arms it", !!window.eval("state").sessions["0-0"]);
+  click(doc.querySelector("[data-restart-day]"));
+  await until(() => !window.eval("state").sessions["0-0"]);
+  await sleep(1500);
+  const saved = await journal();
+  check("the second tap clears the day here and on the server",
+    !window.eval("state").sessions["0-0"] && !saved.sessions?.["0-0"] && doc.querySelector("#start-workout").textContent.trim() === "Start workout" && !doc.querySelector("[data-restart-day]"));
+  check("the workout clock is back to 0:00", doc.querySelector("#workout-clock").textContent === "0:00");
+  window.close();
+} finally {
+  server.kill();
+}
+console.log(failed ? `${failed} check(s) failed` : "All restart-day and swap-button checks passed");
+process.exit(failed ? 1 : 0);

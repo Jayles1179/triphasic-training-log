@@ -34,8 +34,8 @@ check("CSS hides the week/day picker and template setup",
   rule("body.cga-takeover .workout-layout>:not(.workout-panel)"));
 check("CSS keeps only the timer bar, progress bar and exercise inside the workout",
   rule("body.cga-takeover:not(.cga-circuit) .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise)"));
-check("CSS hides how-to and alternatives next to the card",
-  rule("body.cga-takeover .workout-panel .exercise>.howto") && rule("body.cga-takeover .workout-panel .exercise>.inline-swaps"));
+check("CSS hides how-to next to the card but keeps the Swap exercise button",
+  rule("body.cga-takeover .workout-panel .exercise>.howto{display:none!important}") && !rule(".exercise>.inline-swaps{display:none"));
 
 // --- The real app ----------------------------------------------------------
 const server = await new Promise((resolve, reject) => {
