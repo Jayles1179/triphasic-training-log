@@ -47,3 +47,14 @@ test("Every enumerated program exercise, alternative and conditioning plan has a
  assert.ok(setup.includes('points="44,96 88,110 115,119 143,130"'));
  assert.ok(setup.includes('aria-label="Side plank with rotation — Side plank"'));
  });
+
+ test("Specific exercise variants override nonmatching legacy photographs",()=>{
+  for(const name of ["Bodyweight box squat","Sit-to-stand","Bodyweight reverse lunge","Dumbbell push press","Band push-up","Band-resisted push-up","Band crunch","Band face pull","Band pull-through","Band pushdown","Barbell block pull","Supported step-up"]){
+    assert.equal(diagram.prefersIllustration(name),true,name);
+    const m=diagram.get(name);assert.ok(m&&m.images.length>=3,name);
+    assert.ok(m.images.every(x=>x.startsWith("data:image/svg+xml")),name);
+    assert.notEqual(m.images[0],m.images[1],name);
+  }
+  assert.ok(!diagram.prefersIllustration("Barbell bench press"));
+  assert.ok(diagram.get("Tempo band-resisted push-up").images.every(x=>x.startsWith("data:image/svg+xml")));
+ });
