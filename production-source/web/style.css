@@ -403,7 +403,7 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 
 /* Card takeover: during a started workout only the timer bar, the progress bar with the Full workout button, and the current set show. */
 body.cga-takeover header.top,body.cga-takeover #screening-root,body.cga-takeover .hero,body.cga-takeover nav.tabs,body.cga-takeover main.shell>p,body.cga-takeover .workout-layout>:not(.workout-panel){display:none!important}
-body.cga-takeover .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise){display:none!important}
+body.cga-takeover .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise):not(#cga-work-bar){display:none!important}
 body.cga-takeover .workout-panel .exercise>.howto,body.cga-takeover .workout-panel .exercise>.inline-swaps{display:none!important}
 body.cga-takeover .workout-layout{display:block}
 body.cga-takeover .workout-panel{min-height:100dvh;display:flex;flex-direction:column;border:0;border-radius:0;padding:12px 14px calc(96px + env(safe-area-inset-bottom))}
@@ -416,3 +416,41 @@ body.cga-takeover .exercise>.prescription{font-size:.95rem}
 body.cga-takeover .set-card.up-next{flex:1;min-height:0;scroll-margin-top:0}
 body.cga-takeover .set-card.up-next .set-target{font-size:1.25rem}
 body.cga-takeover .set-card.up-next input{font-size:1.25rem;min-height:56px}
+
+/* Workout screen v2 (2026-12-12): slim top bar, progress strip, Next line, Pause/Resume, read-only look-back. */
+.cga-workout-flow>div:first-child,.cga-workout-flow [data-cga-full]{display:none!important}
+.cga-work-bar,.cga-next-line{display:none}
+body.cga-takeover .cga-work-bar:not([hidden]){display:block;margin:0 0 6px}
+.cga-work-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.cga-work-row strong{font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.cga-work-row .button{min-height:40px;padding:6px 12px;font-size:.88rem}
+.cga-work-row [data-cga-lookback]{justify-self:start}
+.cga-work-row [data-cga-finish]{justify-self:end}
+.cga-progress{display:flex;gap:4px;margin:10px 0 8px}
+.cga-progress span{flex:1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.cga-progress span.here{outline:1px solid var(--orange);outline-offset:1px}
+.cga-progress i{display:block;height:100%;background:var(--orange)}
+.cga-where{margin:0;color:var(--muted);font-size:.74rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+body.cga-takeover .cga-next-line{display:flex;gap:10px;align-items:baseline;margin:10px 0 0;padding:10px 2px 0;border-top:1px solid var(--line);font-weight:700}
+.cga-next-line span{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+body.cga-takeover .set-card.up-next input{font-size:1.6rem;min-height:62px;font-weight:780;text-align:center}
+body.cga-takeover .set-card.up-next .set-done{min-height:62px;font-size:1.1rem;background:var(--orange);border-color:var(--orange);color:#151922}
+.clock-pause{min-height:39px;font-size:.86rem;padding:6px 12px}
+/* Read-only look-back: the whole workout as a frozen sheet, scroll only. */
+body.cga-lookback header.top,body.cga-lookback #screening-root,body.cga-lookback .hero,body.cga-lookback nav.tabs,body.cga-lookback main.shell>p,body.cga-lookback .workout-layout>:not(.workout-panel){display:none!important}
+body.cga-lookback .workout-panel>:not(#cga-lookback):not(.workout-clock){display:none!important}
+body.cga-lookback main.shell{padding:0;margin:0;width:100%;max-width:none}
+body.cga-lookback .workout-panel{border:0;border-radius:0;padding:0 14px calc(96px + env(safe-area-inset-bottom))}
+.cga-lookback-bar{position:sticky;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;background:var(--panel);border-bottom:1px solid var(--line)}
+.cga-lookback-bar strong{display:block;font-size:1.15rem}
+.cga-lookback-bar small{color:var(--muted)}
+.cga-lb-ex{padding:14px 0 4px;border-bottom:1px solid var(--line)}
+.cga-lb-ex h3{margin:0 0 8px;font-size:1.02rem}
+.cga-lb-ex table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cga-lb-ex th{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:4px 6px;font-weight:700}
+.cga-lb-ex td{padding:8px 6px;border-top:1px solid var(--line)}
+.cga-lb-ex tr.todo td{color:var(--muted)}
+.cga-lb-ex tr.current td{color:var(--accent);font-weight:750}
+.cga-lb-ex td:last-child{text-align:right}
+.cga-fix{min-height:34px;padding:4px 12px;border-radius:6px;border:1px solid #718097;background:transparent;color:var(--ink);font:inherit;font-size:.82rem;font-weight:750}
+.cga-up{font-size:.78rem}

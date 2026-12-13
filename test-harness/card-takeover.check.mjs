@@ -1,8 +1,9 @@
 // Card takeover: once a workout starts, the current set card takes over the
 // screen. The header, plan banner, tabs, week/day picker, template setup,
 // warm-up, how-to, alternatives, notes, finish and survey are hidden; only the
-// timer bar, the progress bar with the "Full workout / edit sets" button and
-// the current set stay. "Full workout" brings the whole page back.
+// top bar (Whole workout, Finish, progress), the current set, a Next line and
+// the timer bar (with Pause / Resume) stay. Whole workout opens a read-only
+// look-back with Fix on logged sets.
 // Drives the REAL app (served by ../local-preview.mjs from the production
 // build) in jsdom, then checks the stylesheet rules that do the hiding.
 // Run from the repo root after building:  node test-harness/card-takeover.check.mjs
@@ -72,26 +73,58 @@ try {
   await until(() => doc.querySelector(".set-card") && doc.querySelector("#start-workout"), 8000);
   const total = doc.querySelectorAll(".set-card").length;
 
+  const shown = el => { for (let n = el; n && n !== doc.documentElement; n = n.parentElement) if (n.hidden) return false; return !!el; };
+  const lookBack = () => doc.body.classList.contains("cga-lookback");
   check("before Start workout the page is normal", !body() && shownCards() === total, `${shownCards()}/${total} sets shown`);
   click(doc.querySelector("#start-workout"));
   await until(body);
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
-  const toggle = doc.querySelector("[data-cga-full]");
-  check("the Full workout / edit sets button is there", toggle?.textContent === "Full workout / edit sets", toggle?.textContent);
+  const bar = doc.querySelector("#cga-work-bar");
+  check("the top bar has Whole workout and Finish", shown(bar) && !!bar.querySelector("[data-cga-lookback]") && !!bar.querySelector("[data-cga-finish]"));
+  check("the old progress box is gone (no safety warning today)", doc.querySelector("#cga-workout-flow")?.hidden === true);
+  check("the top bar says where you are", /^Exercise 1 of \d+ · (Set|Attempt) 1 of \d+/.test(bar.querySelector(".cga-where")?.textContent ?? ""), bar.querySelector(".cga-where")?.textContent);
+  check("a Next line sits under the card", /^Next/.test(doc.querySelector(".cga-next-line")?.textContent ?? ""));
 
-  click(toggle);
-  await until(() => !body());
-  check("Full workout turns the takeover off", !body());
-  check("Full workout shows every set again", shownCards() === total, `${shownCards()}/${total}`);
-
-  click(doc.querySelector("[data-cga-full]"));
+  // Log the first set, then look back.
+  const first = doc.querySelector(".set-card.up-next");
+  for (const input of first.querySelectorAll("input")) { input.value = input.dataset.field === "rpe" ? "7" : "5"; input.dispatchEvent(new window.Event("input", { bubbles: true })); }
+  click(first.querySelector("[data-next-set]"));
+  await until(() => first.classList.contains("recorded"));
+  click(doc.querySelector("[data-cga-lookback]"));
+  await until(lookBack);
+  check("Whole workout opens the read-only look-back", lookBack() && !body());
+  check("the look-back is view only (no input boxes)", !doc.querySelector("#cga-lookback input"));
+  check("the logged set has a Fix button", doc.querySelectorAll("#cga-lookback [data-cga-fix]").length === 1);
+  click(doc.querySelector("[data-cga-fix]"));
   await until(body);
-  check("Focus mode turns the takeover back on", body() && shownCards() === 1);
+  check("Fix reopens that logged set as the card", body() && doc.querySelector(".set-card.up-next") === first && /fixing/.test(doc.querySelector(".cga-where").textContent));
+  click(first.querySelector("[data-next-set]"));
+  await until(() => doc.querySelector(".set-card.up-next") !== first);
+  check("after Fix + Done the next unlogged set returns", doc.querySelector(".set-card.up-next") !== first && shownCards() === 1);
+
+  // Pause freezes the clock and shows the normal page; Resume returns to the card.
+  await sleep(1100); // let the clock pass a second so a freeze is visible
+  click(doc.querySelector("[data-workout-pause]"));
+  await until(() => !body());
+  const frozen = doc.querySelector("#workout-clock").textContent;
+  await sleep(1300);
+  check("Pause shows the normal page", !body() && shownCards() === total);
+  check("Pause freezes the workout clock", doc.querySelector("#workout-clock").textContent === frozen && doc.querySelector("[data-workout-pause]").textContent === "Resume" && frozen !== "0:00", frozen);
+  click(doc.querySelector("[data-workout-pause]"));
+  await until(body);
+  check("Resume brings the card back", body() && shownCards() === 1 && doc.querySelector("[data-workout-pause]").textContent === "Pause");
+
+  click(doc.querySelector("[data-cga-finish]"));
+  await until(() => !body());
+  check("Finish leaves the card for the finish section", !body() && shownCards() === total);
+  click(doc.querySelector("#start-workout"));
+  await until(body);
+  check("Resume workout goes back to the card", body() && shownCards() === 1);
 
   window.location.hash = "#progress";
   await until(() => !body());
-  check("leaving the Workouts tab ends the takeover", !body());
+  check("leaving the Workouts tab ends the takeover", !body() && !lookBack());
   window.close();
 } finally {
   server.kill();
