@@ -136,7 +136,7 @@ function cgaLastWorkingLoad(sessions, week, day, exercise) {
     const record = sessions[key];
     if (!record?.finished) continue;
     const loads = Object.values(record.sets?.[logKey] ?? {}).map(row => Number(row?.load)).filter(load => load > 0);
-    if (loads.length) return Math.max(...loads);
+    if (loads.length) return { load: Math.max(...loads), week: Number(key.split("-")[0]) + 1 };
   }
   return null;
 }
@@ -149,7 +149,9 @@ recommendLift = function (sessions, week, day, exercise) {
   const last = cgaLastWorkingLoad(history, week, day, exercise);
   if (!last) return null;
   const step = exercise.perHand ? 2.5 : 5;
-  const weight = Math.max(step, Math.floor(last * CGA_UNLOAD_LOAD / step) * step);
-  return { weight, units: " lb", direction: "down", attempted: last, unload: true,
-    reason: `unload week — 75% of your last working weight (${last} lb)` };
+  const weight = Math.max(step, Math.floor(last.load * CGA_UNLOAD_LOAD / step) * step);
+  // Shape matches the templates' own suggestions (the weight box shows
+  // "<direction> · Start at <weight>" and "Week <week> top logged load").
+  return { weight, units: " lb", direction: "Lighter (unload week)", attempted: last.load, week: last.week, unload: true,
+    reason: "Unload week: start at 75% of that weight, rounded down." };
 };

@@ -1,5 +1,9 @@
 # Triphasic Training Log changelog
 
+## 2026-12-13 — Unload weight box: plain wording and the right week
+
+Found while verifying the shared unload rules live (deploy run 49132719094): the unload-week weight suggestion had the right number (75% of the last working weight) but the shared weight box showed it as "down · Start at 32.5 lb — Week undefined top logged load: 45 lb", because the unload suggestion did not carry the week it came from and used a raw direction word. `recommendLift` in `web/unload.js` now returns the week of the last working weight and the direction "Lighter (unload week)", so the box reads "Lighter (unload week) · Start at 32.5 lb — Week 3 top logged load: 45 lb. Unload week: start at 75% of that weight, rounded down." `test-harness/unload-rules.check.mjs` now checks the direction, the week (3) and the source weight (225 lb). Weights and rules are unchanged.
+
 ## 2026-12-13 — Shared unload rules on every template
 
 Jason asked for an unload week around week 4 on every template, with weights dropped automatically and heavy exercises changed to reduce load, and for programs of 8+ weeks to have multiple unload weeks per the research. Research basis: deloads are generally planned every 4–6 weeks for about a week (Bell et al. 2023 Delphi consensus, Sports Med Open 9:87; 4–8 weeks in Bell et al.'s practical recommendations), cutting volume (sets and reps) and load while keeping how often you train (Rogerson et al. 2024 survey, Sports Med Open 10:26); exercise selection may change to suit recovery. Jason's choices: 75% of the last working weight, half the sets, heavy barbell lifts swapped for easier versions.
