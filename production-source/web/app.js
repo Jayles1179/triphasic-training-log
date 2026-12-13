@@ -173,11 +173,11 @@ function loadTarget(exercise, advice) {
   if (advice) return advice.weight ? `start at ${advice.weight}${advice.units}` : "bodyweight";
   if (exercise.logKey) {
     if (!exercise.weighted) return "";
-    const effort = (state.week===unloadWeek || legacyUnload(state.week,currentRecord())) ? "light effort" : exercise.cap ? `RPE ${exercise.cap} or less` : "a comfortable load";
+    const effort = ((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) ? "light effort" : exercise.cap ? `RPE ${exercise.cap} or less` : "a comfortable load";
     if (exercise.low) return `try ~${exercise.low} lb${exercise.perHand ? " per hand" : ""} · ${effort}`;
     return exercise.perHand ? `per hand · choose ${effort}` : `choose ${effort}`;
   }
-  if (exercise.id === "step-up" && (state.week===unloadWeek || legacyUnload(state.week,currentRecord()))) return "Bodyweight";
+  if (exercise.id === "step-up" && ((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord()))) return "Bodyweight";
   if (exercise.tempoGuidance && exercise.low) return `~${exercise.low} lb start · RPE 6–7`;
   if (exercise.high) return `${exercise.low}–${exercise.high} lb${exercise.id === "db-jump" ? " per hand or bodyweight" : ""}`;
   if (exercise.low) return exercise.cap ? `~${exercise.low} lb start` : `${exercise.low} lb`;
@@ -290,7 +290,8 @@ function landingSlot() {
   // Resume an explicitly started workout before an untouched earlier slot.
   // Legacy draft-only records retain the existing program-order landing.
   const started=[];
-  for (let week=0;week<weeks.length;week++) {
+  const totalWeeks = typeof CGA_TOTAL_WEEKS !== "undefined" ? CGA_TOTAL_WEEKS : weeks.length;
+  for (let week=0;week<totalWeeks;week++) {
     for (let day=0;day<days.length;day++) {
       const record=recordFor(week,day);
       if (!record.finished && (record.workoutStartedAt || record.circuitStartedAt)) {
@@ -303,7 +304,7 @@ function landingSlot() {
     return {week,day};
   }
   let firstOptional = null;
-  for (let week = 0; week < weeks.length; week++) {
+  for (let week = 0; week < totalWeeks; week++) {
     for (let day = 0; day < days.length; day++) {
       const record = recordFor(week, day);
       if (record.finished) continue;
@@ -314,7 +315,7 @@ function landingSlot() {
       firstOptional ??= { week, day };
     }
   }
-  return firstOptional ?? { week:weeks.length - 1, day:days.length - 1 };
+  return firstOptional ?? { week:totalWeeks - 1, day:days.length - 1 };
 }
 function applyLanding() {
   const slot = landingSlot();
@@ -345,31 +346,33 @@ function weekPlanHTML() {
   // Conjugate counts its four lifting days; the other programs keep
   // the 3-lifting-day tally.
   const finished = days.slice(0, (furnaceProgram || conjugateProgram) ? days.length : 3).filter((_,index) => recordFor(state.week,index).finished).length;
-  const selectedPhase = phases.find(phase => state.week >= phase.start && state.week < phase.end);
-  const selectedWeek = weeks[state.week];
+  const cycleIndex = cgaCycleOf(state.week);
+  const cycleStart = cycleIndex * CGA_CYCLE_WEEKS;
+  const selectedPhase = cgaPhaseFor(state.week) ?? {name:""};
+  const selectedWeek = cgaWeekInfo(state.week,currentRecord());
   const oldUnload = legacyUnload(state.week,currentRecord());
-  // Phase groupings and day sublabels are program presentation: a program
-  // module may supply its own (phaseGroups / day labels); Jason's program
-  // supplies neither and gets the originals below, unchanged.
-  const groups = typeof phaseGroups !== "undefined" ? phaseGroups :
-    [["Forged · Weeks 1–8",phases.slice(0,3)],["Unload · Week 9",phases.slice(3,4)],
-      ["Periodized block · Weeks 10–17",phases.slice(4)]];
+  const cyclePhases = cgaCyclePhases();
+  const visibleCycles = cgaVisibleCycles(state.sessions,state.week);
   const dayLabels = days.map((day,index) => day.label ?? ["Squat","Press","Hinge","Conditioning"][index]);
+  // Every template runs 8-week cycles (2026-12-13): the picker shows the
+  // viewed cycle's weeks, grouped by phase, with a button per cycle.
   return `<section class="panel week-plan" aria-label="Weekly training plan">
     <details id="training-phases" class="training-phases">
-    <summary><strong>Week ${state.week+1} · ${oldUnload ? "Unload (earlier plan)" : selectedPhase.name}</strong>
+    <summary><strong>${visibleCycles.length > 1 || cycleIndex > 0 ? `Cycle ${cycleIndex+1} · ` : ""}Week ${cgaCycleWeek(state.week)+1} · ${oldUnload ? "Unload (earlier plan)" : selectedPhase.name}</strong>
       <span>Training phases</span></summary>
-    ${groups.map(([name,group])=>`
-      <h3 class="block-heading">${name}</h3>
-      <div class="phase-timeline" data-phase-count="${group.length}">${group.map(phase => `
+    ${visibleCycles.length > 1 ? `<div class="cycle-picker" role="group" aria-label="Training cycles">${visibleCycles.map(cycle =>
+      `<button type="button" class="phase-week cycle-button" data-week="${cycle*CGA_CYCLE_WEEKS + cgaCycleWeek(state.week)}" aria-pressed="${cycle===cycleIndex}" aria-label="Cycle ${cycle+1}">Cycle ${cycle+1}</button>`).join("")}</div>` : ""}
+      <h3 class="block-heading">Cycle ${cycleIndex+1} · Weeks ${cycleStart+1}–${cycleStart+CGA_CYCLE_WEEKS}</h3>
+      <div class="phase-timeline" data-phase-count="${cyclePhases.length}">${cyclePhases.map(phase => `
       <div class="phase-group" data-phase="${phase.style}" role="group" aria-label="${phase.name}">
         <h4>${phase.name}</h4>
-        <div class="phase-weeks">${weeks.slice(phase.start,phase.end).map((week,offset) => {
-          const index = phase.start + offset;
-          return `<button type="button" class="phase-week" aria-label="Week ${index+1}, ${week.phase}"
-            data-week="${index}" aria-pressed="${state.week===index}"${typeof cgaIsUnloadWeek==="function" && cgaIsUnloadWeek(index) ? ' data-unload="true" title="Unload week"' : ""}>W${index+1}</button>`;
-        }).join("")}</div></div>`).join("")}</div>`).join("")}
-    <p class="muted">${oldUnload ? weeks[unloadWeek].focus : selectedWeek.focus}</p>
+        <div class="phase-weeks">${Array.from({length:phase.end-phase.start},(_,offset) => {
+          const index = cycleStart + phase.start + offset;
+          const info = cgaWeekInfo(index,recordFor(index,0));
+          return `<button type="button" class="phase-week" aria-label="${cgaWeekLabel(index)}, ${info.phase ?? phase.name}"
+            data-week="${index}" aria-pressed="${state.week===index}"${typeof cgaIsUnloadWeek==="function" && cgaIsUnloadWeek(index) ? ' data-unload="true" title="Unload week"' : ""}>W${phase.start+offset+1}</button>`;
+        }).join("")}</div></div>`).join("")}</div>
+    <p class="muted">${oldUnload ? weeks[unloadWeek].focus : selectedWeek.focus ?? ""}</p>
     </details>
     <p class="week-tally">${furnaceProgram ? `${finished} of 4 circuit days finished` : conjugateProgram ? `${finished} of 4 lifting days finished` : `${finished} of 3 lifting days finished`}</p>
     <div class="days" role="group" aria-label="Training days">${days.map((day,index) => {
@@ -1291,7 +1294,7 @@ function renderSession() {
   return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
-    <p class="intro">${session.focus}${(state.week===unloadWeek || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
+    <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${workoutClockHTML(saved)}
     <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p>
@@ -1391,10 +1394,10 @@ function overallRpeHTML(finished) {
     </div>`;
 }
 function weeklyLogHTML(finished) {
-  const grouped = weeks.map((_,week)=>finished.filter(([key])=>key.startsWith(week+"-")));
+  const grouped = Array.from({length:CGA_TOTAL_WEEKS},(_,week)=>finished.filter(([key])=>key.startsWith(week+"-")));
   const latestWeek = Number(finished[0]?.[0].split("-")[0]);
   return `<h2>Weekly log</h2>${finished.length ? grouped.map((entries,week)=>entries.length ?
-    `<details class="exercise-history" ${week===latestWeek ? "open" : ""}><summary>Week ${week+1}
+    `<details class="exercise-history" ${week===latestWeek ? "open" : ""}><summary>${cgaWeekLabel(week)}
       <small>${entries.length} ${entries.length===1 ? "workout" : "workouts"}</small></summary>
       ${entries.slice().sort(([a],[b])=>a.localeCompare(b)).map(([key,record])=>workoutLogHTML(key,record)).join("")}</details>` : "").join("") :
     '<p class="muted">Finished workouts appear here by training week.</p>'}`;
@@ -1444,7 +1447,7 @@ function nextLoadsHTML() {
     [["squat",0],["bench",1],["deadlift",2]];
   const suggestions = liftDays.map(([lift,day])=>{
     let next;
-    for (let week=0;week<weeks.length;week++) {
+    for (let week=0;week<CGA_TOTAL_WEEKS;week++) {
       const record = recordFor(week,day);
       const exercise = activeExercises(getSession(week,day,record),record).find(item=>item.id===lift);
       if (!exercise) continue;
@@ -1457,7 +1460,7 @@ function nextLoadsHTML() {
       if (!next && advice) next = {week,exercise,advice};
     }
     if (!next) return "";
-    return `<li><div><strong>${next.exercise.name}</strong><small>Next unlogged workout · Week ${next.week+1}</small>
+    return `<li><div><strong>${next.exercise.name}</strong><small>Next unlogged workout · ${cgaWeekLabel(next.week)}</small>
       ${adviceHTML(next.advice)}</div><a class="button" href="#workouts" data-next-workout="${next.week}-${day}">Open workout</a></li>`;
   }).filter(Boolean);
   return `<h2>Next suggested loads</h2>${suggestions.length ?
@@ -1471,7 +1474,7 @@ function exerciseLogHTML() {
     for (const {exercise,rows} of recordedExercises(week,day,record)) {
       const logKey = exerciseLogKey(exercise);
       const entries = exercises.get(logKey) ?? {name:exercise.name, workouts:[]};
-      entries.workouts.push(`<li><div><strong>Week ${week+1} · ${days[day].name}</strong>
+      entries.workouts.push(`<li><div><strong>${cgaWeekLabel(week)} · ${days[day].name}</strong>
         <small>${rows.map(([index,row])=>resultHTML(exercise,index,row)).join("<br>")}</small></div>
         <button class="button" type="button" data-history="${key}">Open log</button></li>`);
       exercises.set(logKey,entries);
@@ -1485,9 +1488,15 @@ function exerciseLogHTML() {
 }
 function renderProgress() {
   const initial = bestJump(0,0);
-  const currentRetest = bestJump(unloadWeek,2);
-  const retest = currentRetest ?? bestJump(7,2);
-  const retestWeek = currentRetest===null && retest!==null ? 8 : unloadWeek+1;
+  // 8-week cycles: each cycle's week 8 is Forged's unload + retest; the
+  // latest one with a jump wins, then the old plan's week 9 and week 8.
+  let retest = null, retestLabel = "";
+  for (let cycle = CGA_MAX_CYCLES - 1; cycle >= 0 && retest === null; cycle--) {
+    const week = cycle * CGA_CYCLE_WEEKS + CGA_CYCLE_WEEKS - 1;
+    const jump = bestJump(week,2);
+    if (jump !== null) { retest = jump; retestLabel = cgaWeekLabel(week); }
+  }
+  if (retest === null && bestJump(unloadWeek,2) !== null) { retest = bestJump(unloadWeek,2); retestLabel = `Week ${unloadWeek+1}`; }
   const delta = initial != null && retest != null ? retest - initial : null;
   const finished = completed();
   // The standing broad-jump summary belongs to programs whose benchmark
@@ -1496,7 +1505,7 @@ function renderProgress() {
   const jumpSummary = typeof benchmarkExerciseId !== "undefined" && benchmarkExerciseId==="broad-jump" ? `
     <h2>Standing broad jump</h2><div class="summary-grid">
     <div class="metric"><span>Week 1</span><strong>${initial==null ? "—" : jumpInchesToFeet(initial)+" ft"}</strong></div>
-    <div class="metric"><span>Week ${retestWeek}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
+    <div class="metric"><span>${retestLabel || "Retest"}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
   return `${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
@@ -1844,8 +1853,10 @@ function cgaApplyWorkoutFocus(scroll=false) {
 
 function render() {
   const tab = activeTab();
-  const count = completed().filter(([key])=>furnaceProgram || (!key.endsWith("-3") && !(rpeProgram && key.endsWith("-4")))).length;
-  const heroTotal = weeks.length * (furnaceProgram ? days.length : 3);
+  const viewedCycle = cgaCycleOf(state.week);
+  const count = completed().filter(([key])=>cgaCycleOf(Number(key.split("-")[0]))===viewedCycle &&
+    (furnaceProgram || (!key.endsWith("-3") && !(rpeProgram && key.endsWith("-4"))))).length;
+  const heroTotal = CGA_CYCLE_WEEKS * (furnaceProgram ? days.length : 3);
   document.querySelector("#hero-count").innerHTML = `${count}<span> / ${heroTotal}</span>`;
   const blockProgress = document.querySelector("#block-progress");
   blockProgress.max = heroTotal;
@@ -1874,6 +1885,9 @@ function mutateCurrent() {
   if (triphasicProgram && !record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
     stampPlannedExerciseDefaults(getSession(state.week,state.day,record),record);
   if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
+  // 8-week cycles (2026-12-13): a day first touched under the cycle plan is
+  // stamped, so it keeps the cycle plan; older started days keep theirs.
+  if (!record.finished && !record.workoutStartedAt && !record.circuitStartedAt && !Object.keys(record.sets ?? {}).length) record.cycleVersion ??= 1;
   return record;
 }
 function syncWorkoutClock() {

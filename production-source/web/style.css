@@ -472,3 +472,12 @@ body.cga-circuit.cga-lookback .workout-panel>:not(#cga-lookback){display:none!im
 /* Shared unload weeks (2026-12-13): unload weeks are marked in the week picker. */
 .phase-week[data-unload="true"]{border-style:dashed;position:relative}
 .phase-week[data-unload="true"]::after{content:"Unload";position:absolute;left:50%;bottom:-1.25em;transform:translateX(-50%);font-size:.58rem;font-weight:750;letter-spacing:.04em;color:var(--muted);white-space:nowrap}
+/* 8-week cycles (2026-12-13): one button per cycle above the cycle's weeks. */
+.cycle-picker{--phase-color:var(--orange);display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.cycle-picker .cycle-button{flex:0 0 auto;min-width:0;padding:6px 12px;font-size:.86rem}
+.training-phases,.training-phases summary{min-width:0;max-width:100%}
+.training-phases summary strong{overflow-wrap:anywhere}
+.week-plan{min-width:0;max-width:100%;overflow-x:clip}
+/* A long swapped exercise name wraps instead of widening the page (exposed by the cycle pivot, 2026-12-13). */
+.swap-fold-active{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.workout-layout{grid-template-columns:minmax(0,1fr)}

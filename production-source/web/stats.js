@@ -89,13 +89,16 @@ function statsDefaultContext() {
       return found;
     },
     phaseStyle(week) {
+      if (typeof cgaPhaseFor === "function") return cgaPhaseFor(week)?.style ?? "strength";
       return phases.find(phase => week >= phase.start && week < phase.end)?.style ?? "strength";
     },
     phaseName(week) {
+      if (typeof cgaPhaseFor === "function") return cgaPhaseFor(week)?.name ?? "";
       return phases.find(phase => week >= phase.start && week < phase.end)?.name ?? "";
     },
     isDeloadWeek(week, record) {
-      return (typeof unloadWeek !== "undefined" && week === unloadWeek) ||
+      return (typeof cgaIsUnloadWeek === "function" && cgaIsUnloadWeek(week)) ||
+        (typeof cgaTemplateUnload === "function" ? cgaTemplateUnload(week, record) : typeof unloadWeek !== "undefined" && week === unloadWeek) ||
         (typeof legacyUnload === "function" && !!legacyUnload(week, record));
     },
     blocks() { return statsBlocks(); },
