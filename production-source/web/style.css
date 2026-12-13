@@ -481,3 +481,30 @@ body.cga-circuit.cga-lookback .workout-panel>:not(#cga-lookback){display:none!im
 /* A long swapped exercise name wraps instead of widening the page (exposed by the cycle pivot, 2026-12-13). */
 .swap-fold-active{white-space:normal;overflow-wrap:anywhere;min-width:0}
 .workout-layout{grid-template-columns:minmax(0,1fr)}
+/* Readiness check-in redesign (2026-12-13): word labels, neck check, quick sleep, compact areas, live level. */
+.cga-checkin h3{margin-bottom:4px}
+.cga-checkin .cga-ci-next{margin:8px 0 4px;font-size:.95rem}
+.cga-scale-words{display:flex;justify-content:space-between;gap:6px;margin-top:4px;font-size:.72rem;color:var(--muted)}
+.cga-scale-words span:nth-child(2){text-align:center}
+.cga-scale-words span:last-child{text-align:right}
+.cga-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+.cga-choices .button{min-height:44px;padding:6px 8px;font-size:.86rem;line-height:1.2;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.cga-choices .button small{font-size:.68rem;font-weight:500;color:var(--muted)}
+.cga-choices .button[aria-pressed="true"] small{color:inherit;opacity:.85}
+.cga-ill{grid-template-columns:1fr 1fr 1fr}
+.cga-sleep{grid-template-columns:repeat(4,1fr)}
+.cga-areas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cga-areas .rpe-fatigue-item{display:flex;flex-direction:column;gap:4px;min-width:0}
+.cga-areas .rpe-area{width:100%;min-height:42px;padding:6px 4px;font-size:.8rem;line-height:1.15}
+.cga-areas .rpe-kind{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%;margin:0}
+.cga-areas .rpe-kind .button{width:100%;min-width:0;min-height:34px;padding:4px 2px;font-size:.76rem}
+.cga-level-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cga-ci-note{font-size:.8rem;margin-top:6px}
+.cga-level{display:grid;gap:2px;margin:12px 0 8px;padding:10px 12px;border:1px solid var(--line);border-left-width:4px;border-radius:8px;background:#1b222c}
+.cga-level strong{font-size:1rem}
+.cga-level span{font-size:.86rem;color:var(--muted)}
+.cga-level-high{border-left-color:#7fd0a2}
+.cga-level-mid{border-left-color:#e9c46a}
+.cga-level-low{border-left-color:#8fb3e0}
+.cga-level-rest{border-left-color:#e07a7a}
+.cga-level-waiting{border-left-color:var(--line)}

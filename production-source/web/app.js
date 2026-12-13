@@ -123,7 +123,7 @@ let rpeFatigueDraft = null;
 function rpeDraft() {
   const key = keyFor(state.week, state.day);
   if (!rpeCheckinDraft || rpeCheckinDraft.key !== key) {
-    rpeCheckinDraft = { key, workday: null, energy: null, soreness: null, sleep: "", fatigue: {} };
+    rpeCheckinDraft = { key, workday: null, energy: null, soreness: null, sleep: "", fatigue: {}, illness: "none" };
   }
   return rpeCheckinDraft;
 }
@@ -856,9 +856,11 @@ function occupationalResultHTML(record){
 }
 function occupationalCheckinHTML(draft,record){
   if(previewActive())return "";
-  const v=draft.occInputs??{},pick=(key,label,values)=>'<label class="field">'+label+'<select data-occ-input="'+key+'"><option value="">Select</option>'+values.map(([value,text])=>'<option value="'+value+'" '+(String(v[key]??"")===String(value)?"selected":"")+'>'+text+'</option>').join("")+'</select></label>';
+  // Pre-filled from the main check-in (2026-12-13) so nothing is asked twice.
+  const v={soreness:draft.soreness!==null&&draft.soreness!==undefined?Math.ceil(draft.soreness/2):undefined,
+    feelingSick:draft.illness&&draft.illness!=="none"?"yes":undefined,...(draft.occInputs??{})},pick=(key,label,values)=>'<label class="field">'+label+'<select data-occ-input="'+key+'"><option value="">Select</option>'+values.map(([value,text])=>'<option value="'+value+'" '+(String(v[key]??"")===String(value)?"selected":"")+'>'+text+'</option>').join("")+'</select></label>';
   const rating=[[1,"1 · Very low"],[2,"2 · Low"],[3,"3 · Moderate"],[4,"4 · High"],[5,"5 · Very high"]];
-  return '<details id="occupational-checkin" '+(draft.occOpen||record.occupationalTier?"open":"")+'><summary>Occupational readiness (optional)</summary><p class="muted">Record today’s work demands, sleep and how you feel. Saving stores these answers privately with your signed-in account; no automatic wearable data is assumed.</p>'+
+  return '<details id="occupational-checkin" '+(draft.occOpen||record.occupationalTier?"open":"")+'><summary>Work, stress and pain details (optional)</summary><p class="muted">For people with physical jobs: adds your usual job demands, today’s shift and stress. Your answers above are already filled in. Saved privately to your account.</p>'+
     pick("jobTier","Usual job demands",[[1,"Mostly seated"],[2,"Mixed physical work"],[3,"Heavy physical work"]])+
     pick("shift","Today’s work",["off","light","normal","hard","brutal"].map(x=>[x,x]))+
     pick("stress","Stress",rating)+pick("soreness","Soreness",rating)+
@@ -893,49 +895,83 @@ async function occupationalSave(button){
   finally{draft.occPending=false;if(rpeCheckinDraft===draft)render();}
 }
 function rpeCheckinHTML(session) {
+  // Readiness check-in, redesigned 2026-12-13 (queue task 51): the same
+  // 1-10 answers and scoring, in plain words — an illness "neck check"
+  // first, word labels on every scale, quick sleep choices, compact sore
+  // areas, and today's level shown live before the start button.
   const draft = rpeDraft();
   const anchorLine = session.conjDayLine ?
-    `Next up: ${session.conjDayLine}. The check-in can't move the day — it only guards it: pain swaps a movement, soreness eases the accessories, and the ramp itself is the real readiness test.` :
+    `Next up: ${session.conjDayLine}. Your answers can't change the day's lifts — pain swaps a movement, soreness eases the extras, and the warm-up sets are the real test.` :
     furnaceProgram && session.furnaceCircuit ?
-    `Next in the rotation: Circuit ${session.furnaceCircuit.number} — ${escapeHTML(session.furnaceCircuit.name)} (${session.furnaceCircuit.formatLabel}). The check-in picks the tier, and the tier sets the clock: HIGH 20 · MID 15 · LOW 10 minutes.` :
+    `Next: Circuit ${session.furnaceCircuit.number} — ${escapeHTML(session.furnaceCircuit.name)} (${session.furnaceCircuit.formatLabel}). Your level sets the clock: HIGH 20 · MID 15 · LOW 10 minutes.` :
     session.rpeCircuit ?
-    "Conditioning circuit day — a short, easy circuit plus a finisher on your chosen machine. It never touches the anchor rotation." :
+    "Conditioning circuit day — a short, easy circuit plus a finisher on your chosen machine." :
     session.rpeAnchor === "conditioning" ?
-    "Conditioning mini-day — it never touches the anchor rotation." :
-    `${rpeAnchorTitles[session.rpeAnchor]} anchor · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · deload-leaning (caps one notch lower, one fewer anchor set)" : ""}`;
+    "Conditioning day." :
+    `Today: ${rpeAnchorTitles[session.rpeAnchor]} day · Block ${session.rpeBlock}, week ${session.rpeBlockWeek}${session.rpeDeload ? " · a lighter week" : ""}`;
+  const scaleWords = {
+    workday: ["Desk or day off", "Moderate", "Brutal"],
+    energy: ["Empty", "OK", "Fully charged"],
+    soreness: ["None", "Some", "Very sore"]
+  };
   const scoreRow = (field, label, hint) => `
     <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>${label}</strong>${field==="workday" ? infoButtonHTML("rpe") : ""}<span>${hint}</span></div>
     <div class="rpe-scores">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(score =>
-      `<button type="button" class="button rpe-score" data-rpe-checkin="${field}" data-value="${score}" aria-pressed="${draft[field] === score}">${score}</button>`).join("")}</div></div>`;
-  const sleepValues = ["", ...Array.from({ length: 25 }, (_, index) => String(index / 2))];
-  const record=currentRecord();
-  const occupationalHold=occupationalCurrent(record)&&record.occupationalHold;
-  const ready = draft.workday !== null && draft.energy !== null && draft.soreness !== null && !occupationalHold && !draft.occPending;
-  return `<div class="rpe-picker rpe-checkin">
-    <h3>Pre-workout check-in</h3>
-    <p class="muted">Fifteen seconds, answered honestly: how physical was the workday, what's left in the tank, and what's sore. The answers deploy today's tier. There is no wrong answer: a LOW day still advances the rotation and never counts as a failed day.</p>
+      `<button type="button" class="button rpe-score" data-rpe-checkin="${field}" data-value="${score}" aria-pressed="${draft[field] === score}"${draft[field] === score ? ` aria-label="${score} selected"` : ""}>${score}</button>`).join("")}</div>
+    <div class="cga-scale-words" aria-hidden="true"><span>1 · ${scaleWords[field][0]}</span><span>5 · ${scaleWords[field][1]}</span><span>10 · ${scaleWords[field][2]}</span></div></div>`;
+  const sleepChoices = [["5", "Under 5½ h"], ["6.5", "5½–7 h"], ["7.5", "7–8 h"], ["8.5", "8 h or more"]];
+  const record = currentRecord();
+  const occupationalHold = occupationalCurrent(record) && record.occupationalHold;
+  const sickRest = draft.illness === "below";
+  const answered = draft.workday !== null && draft.energy !== null && draft.soreness !== null;
+  const ready = answered && !occupationalHold && !draft.occPending && !sickRest;
+  // Today's level, live: the same rule the start button stamps.
+  let levelHTML = `<div class="cga-level cga-level-waiting"><div class="cga-level-head"><strong>Today's level</strong>${infoButtonHTML("band")}</div><span>Answer the three questions above to see it.</span></div>`;
+  if (sickRest) {
+    levelHTML = `<div class="cga-level cga-level-rest" role="status"><strong>Rest today</strong><span>Fever, chest, stomach or whole-body symptoms mean rest — the "neck check" doctors use. Your workout stays here for when you feel better. If you're unsure, check with your doctor.</span></div>`;
+  } else if (answered && typeof rpeCheckinResult === "function") {
+    const preview = { workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness, fatigue: [] };
+    if (draft.sleep !== "") preview.sleepHours = Number(draft.sleep);
+    if (draft.illness === "above") preview.illness = "above";
+    const result = rpeCheckinResult(preview, rpeSettings().experience);
+    const band = occupationalBand(result.band, record);
+    const meaning = { high: "The full plan.", mid: "The plan, a step easier.", low: "A lighter day — it still counts and keeps you moving forward." }[band] ?? "";
+    const capWords = { energy: "very low energy", soreness: "heavy soreness", workday: "a brutal day" };
+    const why = [
+      ...(result.capsFired ?? []).map(cap => cap === "head-cold symptoms" ? cap : capWords[cap.split(" ")[0]] ?? cap),
+      ...(band !== result.band ? ["your work and pain details"] : [])
+    ];
+    levelHTML = `<div class="cga-level cga-level-${band}" role="status"><div class="cga-level-head"><strong>Today's level: ${rpeBandLabels[band] ?? band}</strong>${infoButtonHTML("band")}</div><span>${meaning}${why.length ? ` Kept lower for ${why.join(" and ")}.` : ""}</span></div>`;
+  }
+  return `<div class="rpe-picker rpe-checkin cga-checkin">
+    <h3>Today's check-in</h3>
+    <p class="muted">About 15 seconds. Honest answers pick today's level — an easier day still counts and never sets you back.</p>
     ${infoPanelHTML()}
-    <p><strong>${anchorLine}</strong> ${infoButtonHTML("band")}</p>
-    ${scoreRow("workday", "Workday RPE", "How physical was your day? 1 = desk day, 10 = brutal")}
-    ${scoreRow("energy", "Energy", "How energized do you feel right now?")}
-    ${scoreRow("soreness", "Soreness", "How sore are you, overall?")}
-    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Sleep</strong><span>Optional — hours slept last night</span></div>
-    <select id="rpe-sleep-hours" aria-label="Hours slept last night">${sleepValues.map(value =>
-      `<option value="${value}" ${draft.sleep === value ? "selected" : ""}>${value === "" ? "Not entered" : `${value} hours`}</option>`).join("")}</select></div>
-    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Where are you beat up?</strong><span>Optional — tap any that apply</span></div>
-    <div class="rpe-fatigue">${rpeFatigueAreas.map(area => {
+    <p class="cga-ci-next"><strong>${anchorLine}</strong></p>
+    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Feeling sick?</strong><span>The "neck check"</span></div>
+    <div class="cga-choices cga-ill">${[["none", "No"], ["above", "Head cold only", "Runny nose, sneezing, mild sore throat"], ["below", "Fever, chest, stomach or body aches"]].map(([value, label, sub]) =>
+      `<button type="button" class="button" data-cga-ill="${value}" aria-pressed="${draft.illness === value}">${label}${sub ? `<small>${sub}</small>` : ""}</button>`).join("")}</div></div>
+    ${scoreRow("workday", "How physical was your day?", "Your job or day so far")}
+    ${scoreRow("energy", "Energy right now?", "")}
+    ${scoreRow("soreness", "Overall soreness?", "")}
+    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Sleep last night</strong><span>Optional</span></div>
+    <div class="cga-choices cga-sleep">${sleepChoices.map(([value, label]) =>
+      `<button type="button" class="button" data-cga-sleep="${value}" aria-pressed="${draft.sleep === value}">${label}</button>`).join("")}</div></div>
+    <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Anything sore or painful?</strong><span>Optional — tap an area</span></div>
+    <div class="rpe-fatigue cga-areas">${rpeFatigueAreas.map(area => {
       const kind = draft.fatigue[area.id];
-      return `<div class="rpe-fatigue-item">
+      return `<div class="rpe-fatigue-item${kind ? " is-flagged" : ""}">
         <button type="button" class="button rpe-area" data-rpe-area="${area.id}" aria-pressed="${!!kind}">${area.label}</button>
         ${kind ? `<span class="rpe-kind" role="group" aria-label="${area.label} — sore or pain?">
           <button type="button" class="button" data-rpe-kind="sore" data-area="${area.id}" aria-pressed="${kind === "sore"}">Sore</button>
           <button type="button" class="button" data-rpe-kind="pain" data-area="${area.id}" aria-pressed="${kind === "pain"}">Pain</button></span>` : ""}
       </div>`;
     }).join("")}</div>
-    <p class="muted">Sore eases the matching part of the workout a step. Pain is different: the movement is swapped out entirely, and the day carries a stop-and-reassess note.</p></div>
+    <p class="muted cga-ci-note">Sore eases that part of the workout. Pain swaps the movement out and adds a stop-and-check note.</p></div>
+    ${levelHTML}
+    <div class="actions"><button type="button" class="button primary" data-rpe-deploy ${ready ? "" : "disabled"}>Start today's plan</button></div>
+    ${ready || sickRest ? "" : occupationalHold ? '<p class="muted">Your work and pain details recommend rest today. Check in again on your next training day.</p>' : ""}
     ${occupationalCheckinHTML(draft,record)}
-    <div class="actions"><button type="button" class="button primary" data-rpe-deploy ${ready ? "" : "disabled"}>Deploy my day</button></div>
-    ${ready ? "" : occupationalHold ? '<p class="muted">Today’s readiness check-in recommends rest. Recheck on your next training day.</p>' : '<p class="muted">Answer workday, energy and soreness to deploy the day.</p>'}
   </div>`;
 }
 // The fatigue editor inside the band banner (v5): the flagged areas can
@@ -2351,6 +2387,17 @@ view.addEventListener("click",event=>{
       draft[field] = draft[field] === value ? null : value;
       render();
     }
+  } else if (button.dataset.cgaIll !== undefined) {
+    // Check-in "neck check" (2026-12-13).
+    if (currentRecord().finished) return;
+    rpeDraft().illness = ["none", "above", "below"].includes(button.dataset.cgaIll) ? button.dataset.cgaIll : "none";
+    render();
+  } else if (button.dataset.cgaSleep !== undefined) {
+    // Quick sleep choices; tapping the chosen one again clears it.
+    if (currentRecord().finished) return;
+    const draft = rpeDraft();
+    draft.sleep = draft.sleep === button.dataset.cgaSleep ? "" : button.dataset.cgaSleep;
+    render();
   } else if (button.dataset.rpeArea !== undefined) {
     // Flagging an area defaults it to sore; the sore/pain follow-up is
     // always one tap away, so the distinction is never left ambiguous.
@@ -2373,13 +2420,14 @@ view.addEventListener("click",event=>{
     // gone from new deploys — the three inputs are the record now.
     if (currentRecord().finished) return;
     const draft = rpeDraft();
-    if (draft.workday === null || draft.energy === null || draft.soreness === null || draft.occPending || (occupationalCurrent(currentRecord())&&currentRecord().occupationalHold)) return;
+    if (draft.workday === null || draft.energy === null || draft.soreness === null || draft.occPending || draft.illness === "below" || (occupationalCurrent(currentRecord())&&currentRecord().occupationalHold)) return;
     const session = getSession(state.week, state.day, currentRecord());
     const checkin = {
       workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness,
       fatigue: Object.entries(draft.fatigue).map(([area, kind]) => ({ area, kind }))
     };
     if (draft.sleep !== "") checkin.sleepHours = Number(draft.sleep);
+    if (draft.illness === "above") checkin.illness = "above";
     const result = rpeCheckinResult(checkin, rpeSettings().experience);
     const record = mutateCurrent();
     record.checkin = checkin;

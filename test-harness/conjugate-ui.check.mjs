@@ -125,7 +125,7 @@ try {
   doc.querySelector(`[data-conj-weak="deadlift"][data-value="floor"]`).click();
   check("the check-in names the day in plain language",
     viewText().includes("Next up: Heavy Day: Legs · Max Effort Lower · Week 1 of 8") &&
-    viewText().includes("The check-in can't move the day"));
+    viewText().includes("Your answers can't change the day's lifts"));
   doc.querySelector(`[data-rpe-checkin='workday'][data-value='3']`).click();
   doc.querySelector(`[data-rpe-checkin='energy'][data-value='9']`).click();
   doc.querySelector(`[data-rpe-checkin='soreness'][data-value='2']`).click();
