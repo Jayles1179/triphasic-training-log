@@ -1307,6 +1307,7 @@ function furnaceSessionHTML(session,saved) {
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
     ${furnaceTimerHTML(session,saved)}
+    ${restartDayHTML(saved)}
     ${furnaceMovementsHTML(session)}
     ${furnaceScoreHTML(session,saved)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="How the circuit felt, swaps or adjustments">${escapeHTML(saved.note)}</textarea></label>
@@ -1687,6 +1688,8 @@ function cgaPaintLookBack(panel,cards,record,next,lookBack) {
 let cgaRestartArmed=null;
 function cgaRestartable(record) {
   return !!record && !record.finished && (!!record.workoutStartedAt || record.workoutElapsedMs != null ||
+    !!record.circuitStartedAt || record.circuitElapsedMs != null ||
+    validNumber(record.scoreRounds) || validNumber(record.scoreReps) || validNumber(record.scoreSeconds) ||
     Object.values(record.sets ?? {}).some(rows=>Object.values(rows ?? {}).some(row=>validNumber(row?.value) || validNumber(row?.load) || row?.done)));
 }
 function cgaRestartDay() {

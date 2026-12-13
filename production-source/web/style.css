@@ -468,7 +468,11 @@ body.cga-takeover.cga-circuit .workout-panel .circuit-move:not([hidden]){flex:no
 body.cga-takeover.cga-circuit .circuit-move h3{margin:0;font-size:1.05rem}
 body.cga-takeover.cga-circuit .circuit-move .prescription{margin:0;font-size:0;white-space:nowrap}
 body.cga-takeover.cga-circuit .circuit-move .prescription strong{font-size:1rem;color:var(--accent)}
-body.cga-takeover.cga-circuit .circuit-move>:not(h3):not(.prescription){display:none!important}
+body.cga-takeover.cga-circuit .circuit-move>:not(h3):not(.prescription):not(.inline-swaps){display:none!important}
+body.cga-takeover.cga-circuit .workout-panel .circuit-move:not([hidden]){flex-wrap:wrap}
+body.cga-takeover.cga-circuit .circuit-move>.inline-swaps{flex:1 0 100%;margin:2px 0 0}
+body.cga-takeover.cga-circuit .circuit-move>.inline-swaps .swap-fold{min-height:38px;padding:5px 10px;border-color:var(--orange)}
+body.cga-takeover.cga-circuit .circuit-move>.inline-swaps .swap-fold-label{color:var(--orange);font-weight:700}
 body.cga-circuit.cga-lookback .workout-panel>:not(#cga-lookback){display:none!important}
 .cga-lookback-bar .button{white-space:nowrap}
 
@@ -516,3 +520,21 @@ body.cga-circuit.cga-lookback .workout-panel>:not(#cga-lookback){display:none!im
 .restart-day{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 4px}
 .restart-day small{color:var(--muted);flex:1 1 180px}
 .restart-day .button.danger{background:#b3261e;border-color:#b3261e;color:#fff}
+
+/* Low-profile timer bar (Jason, 2026-12-13: the bar covered the next set,
+   and with the keyboard up the rest chips stacked into a tall column).
+   One slim row; rest chips stay in a single row; while typing in a set
+   the bar hides. */
+.workout-clock{padding:4px 8px;gap:4px 10px;flex-wrap:wrap;border-radius:10px}
+.workout-clock>div{display:flex;flex-direction:column;gap:0}
+.workout-clock span{font-size:.7rem;line-height:1.1}
+.workout-clock output{font-size:.98rem;line-height:1.1}
+.workout-clock .clock-pause,.workout-clock .clock-reset{min-height:32px;padding:3px 10px;font-size:.8rem}
+.workout-clock .rest-chips{display:flex;flex-direction:row;flex-wrap:nowrap;gap:5px;margin-left:auto}
+.workout-clock .rest-chips[hidden]{display:none}
+.workout-clock .rest-chip{min-height:30px;min-width:34px;padding:2px 9px;font-size:.8rem}
+.workout-clock .banner-rest{flex:1 1 auto}
+.workout-clock .banner-rest span{max-width:30vw}
+/* While typing in a set (phone keyboard up) the bar steps aside so it never
+   sits on the card; it returns as soon as the keyboard closes. */
+body.cga-takeover:has(.set-card input:focus) .workout-clock{display:none!important}

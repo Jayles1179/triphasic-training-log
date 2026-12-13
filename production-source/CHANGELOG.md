@@ -1,6 +1,6 @@
 # Triphasic Training Log changelog
 
-## 2026-12-13 — Restart day, old-plan Day 1 reset, and Swap exercise on the set card
+## 2026-12-13 — Restart day, old-plan Day 1 reset, Swap exercise on the set card, low-profile timer bar (every template)
 
 Jason's report: he tapped Start workout on Triphasic Day 1 while looking the program over, there was no Pause / Resume, and the clock kept running, so the day's workout time was wrong. He asked for Day 1 to be reset with the new changes in place, and for an alternate-exercise button on the main set card.
 
@@ -9,7 +9,12 @@ Jason's report: he tapped Start workout on Triphasic Day 1 while looking the pro
 - **Old-plan Day 1 reset:** a day whose clock was started before the 8-week cycles (no `cycleVersion` stamp) and that has nothing logged — no set, score, check-in, note or finish — is cleared automatically on the next sync, so the clock stops and the day picks up the current plan (Triphasic 8, unload rules, new check-in). Days with anything logged are never touched; Restart day handles those.
 - **Swap exercise on the set card:** during the workout the card now shows a "Swap exercise" button (it was hidden in the card takeover). It opens the exercise's alternatives; tapping one switches the exercise, closes the list and keeps you on the card. The same fold is labelled "Swap exercise" (was "Alternatives") everywhere.
 
-Files: `web/app.js`, `web/journal.js`, `web/style.css`, `test-harness/restart-swap.check.mjs` (new, 10 checks), `test-harness/card-takeover.check.mjs` (the takeover CSS now keeps the swap button).
+- **Low-profile timer bar:** Jason's phone screenshot showed the bar covering the next set, with the 30 / 60 / 90 / Ready chips stacked into a tall column (a general `.workout-clock div` grid rule caught the chips' row). The chips now stay in one row and the bar is slimmer (about 45 px, 78 px during a rest). While typing in a set — phone keyboard up — the bar steps aside entirely, and it returns when the keyboard closes (Done moves focus to the button).
+- **Every template:** Triphasic 8 (Forged), RPE, Athlete, FURNACE, Functional, Foundry, Tempered and Megan's all share this workout screen. FURNACE circuit days also get Restart day (it clears the circuit clock and score too) and a Swap exercise button under each move in the circuit list. Custom Training has no workout timer and is unchanged.
+
+Checked at phone size (390×844) through the control-room preview of all eight templates (FURNACE on two circuit days): the card takeover, a visible Swap exercise button, a working swap, the chips in one row, the bar hidden while typing, Restart day after Pause, every page 390 px wide, no page errors.
+
+Files: `web/app.js`, `web/journal.js`, `web/style.css`, `test-harness/restart-swap.check.mjs` (new, 13 checks), `test-harness/card-takeover.check.mjs` (the takeover CSS now keeps the swap button).
 
 ## 2026-12-13 — Readiness check-in: clearer, shorter, with a "neck check" (queue task 51)
 

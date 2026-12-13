@@ -20,6 +20,12 @@ async function until(fn, timeout = 6000) {
   return fn();
 }
 
+// --- Stylesheet: low-profile timer bar, swap button on every card ---------
+const css = readFileSync(new URL("../production-source/web/style.css", import.meta.url), "utf8");
+check("rest chips stay in one row (not stacked into a column)", css.includes(".workout-clock .rest-chips{display:flex;flex-direction:row;flex-wrap:nowrap"));
+check("the timer bar steps aside while typing in a set", css.includes("body.cga-takeover:has(.set-card input:focus) .workout-clock{display:none!important}"));
+check("FURNACE circuit moves keep their Swap exercise button", css.includes(".circuit-move>:not(h3):not(.prescription):not(.inline-swaps){display:none!important}"));
+
 // --- The real app ----------------------------------------------------------
 const server = await new Promise((resolve, reject) => {
   const child = spawn("node", ["../local-preview.mjs", String(PORT)], { cwd: SOURCE_DIR });
