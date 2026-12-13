@@ -111,6 +111,15 @@ try {
   check("the second tap clears the day here and on the server",
     !window.eval("state").sessions["0-0"] && !saved.sessions?.["0-0"] && doc.querySelector("#start-workout").textContent.trim() === "Start workout" && !doc.querySelector("[data-restart-day]"));
   check("the workout clock is back to 0:00", doc.querySelector("#workout-clock").textContent === "0:00");
+  // --- A day with a logged set but no clock (older data) can still pause ----
+  window.eval("state").sessions["0-0"] = { sets: { squat: { 0: { load: "215", value: "3", rpe: "6.5", done: true } } }, note: "" };
+  window.render();
+  await until(() => doc.querySelector("[data-workout-pause]"));
+  check("a day with sets but no clock shows Pause", doc.querySelector("[data-workout-pause]")?.textContent === "Pause");
+  click(doc.querySelector("[data-workout-pause]"));
+  await until(() => doc.querySelector("[data-restart-day]"));
+  check("Pause there leaves the card and shows Restart day and Resume",
+    !takeover() && !!doc.querySelector("[data-restart-day]") && doc.querySelector("[data-workout-pause]")?.textContent === "Resume");
   window.close();
 } finally {
   server.kill();
