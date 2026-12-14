@@ -184,8 +184,10 @@ try {
   check("(f) New PIN shows a fresh PIN", !!samPin2 && samPin2 !== samPin);
   check("(f) the old PIN no longer signs in", (await signin(samPin)).status === 401);
   const sam2 = await signin(samPin2);
+  check("(f) renewal (New PIN) ends the old session — the member enters the new PIN once",
+    (await getJournal(sam.cookie)).error === "Sign-in required");
   check("(f) the new PIN signs in to the same account and journal",
-    sam2.status === 303 && sam2.cookie === sam.cookie &&
+    sam2.status === 303 && sam2.cookie !== sam.cookie &&
     (await getJournal(sam2.cookie)).sessions["0-0"].note === "sam was here");
 
   await postMembers(jason.cookie, { action: "disable", user_id: "sam-carter" });
@@ -234,7 +236,7 @@ try {
     (await patchJournal(pat.cookie, { sessions: { "0-0": { note: "pat was here" } } })).status === 200 &&
     (await getJournal(pat.cookie)).sessions["0-0"].note === "pat was here");
   check("(i) the RPE member's journal never shows the athlete member's data",
-    (await getJournal(sam.cookie)).sessions["0-0"].note === "sam was here");
+    (await getJournal(sam2.cookie)).sessions["0-0"].note === "sam was here");
   const bogus = await (await postMembers(jason.cookie,
     { action: "create", name: "Default Dan", program: "nonsense" })).text();
   const danRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'default-dan'").get();

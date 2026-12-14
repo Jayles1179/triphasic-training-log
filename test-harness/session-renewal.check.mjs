@@ -40,7 +40,7 @@ const MEGAN_PIN = "megan-test-pin";
 const RPE_PIN = "rpe-test-pin";
 const SECRET = "renewal-test-secret";
 const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64url");
-const MAX_AGE = "Max-Age=15552000";
+const MAX_AGE = "Max-Age=34560000";
 
 const database = new DatabaseSync(":memory:");
 database.exec(schema);
@@ -109,10 +109,13 @@ try {
   await call("/members", { method: "POST", cookie: jasonCookie,
     form: { action: "grant", user_id: "ren-tester", program: "athlete" } });
   const memberSignin = await call("/signin", { method: "POST", form: { pin: memberPin } });
-  const memberCookie = `triphasic_session=${hmac("ren-tester")}`;
+  // The grant gave her a fresh session value (a new program asks for the
+  // PIN once — Jason, 2026-12-14), so the cookie is what sign-in issued.
+  const memberCookie = (cookiesOf(memberSignin)[0] ?? "").split(";")[0];
   const picker = await (await call("/", { cookie: memberCookie })).text();
-  check("(d) the two-program member signs in with her own HMAC session and lands on the picker",
-    memberSignin.status === 303 && cookiesOf(memberSignin)[0]?.startsWith(`${memberCookie};`) &&
+  check("(d) the two-program member signs in with her own session and lands on the picker",
+    memberSignin.status === 303 && memberCookie.startsWith("triphasic_session=") &&
+    memberCookie !== `triphasic_session=${hmac("ren-tester")}` && flagsOk(cookiesOf(memberSignin)[0]) &&
     picker.includes('href="/programs?p=athlete"'));
   const selection = await call("/programs?p=athlete", { cookie: memberCookie });
   const selectionCookies = cookiesOf(selection);
