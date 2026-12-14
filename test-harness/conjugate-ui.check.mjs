@@ -288,7 +288,9 @@ try {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jasonCookie },
     body: new URLSearchParams({ action: "grant", user_id: memberId, program: "rpe" }), redirect: "manual"
   });
-  const picker = await (await fetch(origin + "/", { headers: { Cookie: memberCookie } })).text();
+  // A new program asks for the PIN once (Jason, 2026-12-14): sign in again.
+  const pickerCookie = await signin(pin);
+  const picker = await (await fetch(origin + "/", { headers: { Cookie: pickerCookie } })).text();
   check("a two-program member's picker lists Tempered",
     picker.includes("Your programs") && picker.includes("Tempered") && picker.includes("RPE Training"));
 } catch (error) {

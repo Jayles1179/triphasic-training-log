@@ -1,5 +1,15 @@
 # Triphasic Training Log changelog
 
+## 2026-12-14 — Stay signed in: enter the PIN once, until renewal or a new program
+
+Jason's cousin (RPE template member) had to find and type his PIN every time he opened the app. Jason's rule: after the first time, a member is not asked again until they renew the service or get a new program.
+
+- **The cause:** the website's "Members — enter with your PIN" door, and any bookmark or Home Screen icon saved from it, opens `/signin` — and `/signin` always showed the PIN form, even when the member's 180-day session was still good.
+- **Fixed:** opening `/signin` with a good session now goes straight into the app (for members and the fixed accounts). Signed out, a forged cookie, or a disabled member still get the PIN form.
+- **No time limit while they use it:** the session cookie is now 400 days (the longest any browser keeps one) and is renewed on every visit, so an active member never sees the PIN again.
+- **The two times it asks again, on purpose:** renewal — the station's **New PIN (renewal)** button now signs the member out everywhere; they enter the new PIN once. **A new program** — granting one signs them out; they enter their same PIN once and the new program is there. Each member's session value is now stored per account and replaced at those two moments; screening, revoking a program and a duplicate grant leave them signed in. Existing members stay signed in through this deploy (their stored session value is unchanged).
+- **Tests:** new `test-harness/stay-signed-in.check.mjs` (22 checks; with the old sign-in page it fails 7, asking for the PIN 10 times out of 10). Members, entitlements, session-renewal and Tempered suites updated to sign in once after a new PIN or program. The deploy's live production check now also proves the 400-day cookie and that a signed-in `/signin` goes straight to the app.
+
 ## 2026-12-14 — Exercise demo videos replace the "Show me how" photos (standing rule: every exercise, every template)
 
 Jason asked to get rid of the "Show me how" pictures: tapping an exercise (e.g. bench press) should open a video of how it's done — and made it a standing rule for every exercise on every template.

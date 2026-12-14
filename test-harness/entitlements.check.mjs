@@ -157,7 +157,7 @@ try {
   const jason = await signin(JASON_PIN);
 
   // (a) Migration: the pre-entitlement member keeps everything.
-  const cousin = await signin(COUSIN_PIN);
+  let cousin = await signin(COUSIN_PIN);
   check("(a) the pre-entitlement member still signs in with the same cookie",
     cousin.status === 303 && cousin.cookie === "triphasic_session=" + hmac("chris-cousin"));
   check("(a) the first request backfills the home program as the entitlement",
@@ -176,6 +176,12 @@ try {
   await postMembers(jason.cookie, { action: "grant", user_id: "chris-cousin", program: "athlete" });
   check("(b) the grant records the second entitlement",
     JSON.stringify(grantsOf("chris-cousin")) === JSON.stringify(["athlete", "rpe"]));
+  // A new program asks for the PIN once (Jason, 2026-12-14).
+  check("(b) a new program ends the old session — the member enters the PIN once",
+    (await getJournal(cousin.cookie)).status === 401);
+  cousin = await signin(COUSIN_PIN);
+  check("(b) the same PIN signs in again with a fresh session",
+    cousin.status === 303 && cousin.cookie !== "triphasic_session=" + hmac("chris-cousin"));
   const pickerResponse = await getRoot(cousin.cookie);
   const picker = await pickerResponse.text();
   check("(b) with two programs and no selection, '/' serves the picker",
@@ -232,6 +238,7 @@ try {
 
   // (d) Re-grant restores the revoked program's journal exactly.
   await postMembers(jason.cookie, { action: "grant", user_id: "chris-cousin", program: "athlete" });
+  cousin = await signin(COUSIN_PIN);
   const restored = await (await getJournal(cousin.cookie, programCookieFor("chris-cousin", "athlete"))).json();
   check("(d) re-granting restores the revoked program's journal as it was left",
     restored.sessions["0-0"].note === "athlete day" &&
@@ -250,6 +257,7 @@ try {
   check("(e) the member can still sign in — the PIN was never the problem",
     (await signin(COUSIN_PIN)).status === 303);
   await postMembers(jason.cookie, { action: "grant", user_id: "chris-cousin", program: "rpe" });
+  cousin = await signin(COUSIN_PIN);
   check("(e) granting a program back restores the member's history whole",
     canonical(await (await getJournal(cousin.cookie)).json()) === canonical(JSON.parse(COUSIN_JOURNAL)) &&
     rawRow("chris-cousin") === COUSIN_JOURNAL);
@@ -258,11 +266,12 @@ try {
   const created = await (await postMembers(jason.cookie,
     { action: "create", name: "Pat Second", program: "athlete" })).text();
   const patPin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
-  const pat = await signin(patPin);
+  let pat = await signin(patPin);
   check("(f) the Athlete-first member writes under the bare account id",
     (await patchJournal(pat.cookie, "", { sessions: { "0-0": { note: "pat athlete" } } })).status === 200 &&
     rawRow("pat-second") !== null && rawRow("pat-second:rpe") === null);
   await postMembers(jason.cookie, { action: "grant", user_id: "pat-second", program: "rpe" });
+  pat = await signin(patPin);
   const patRpeShell = await (await getRoot(pat.cookie, programCookieFor("pat-second", "rpe"))).text();
   check("(f) their granted RPE journal is the suffixed row, starting empty",
     /name="journal-account" content="pat-second:rpe"/.test(patRpeShell) &&

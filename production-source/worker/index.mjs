@@ -149,7 +149,7 @@ const maxPatchBytes = 512 * 1024;
 // account, and if SESSION_SECRET is unset nothing validates at all.
 // Since v37 the session is sliding: every response to a request that
 // carries a valid cookie re-issues it at full length (see
-// withRenewedSession at the bottom of this file), so the 180 days run
+// withRenewedSession at the bottom of this file), so the 400 days run
 // from the member's last visit, not from their sign-in.
 // Jason's account id stays "jason" and his PIN stays APP_PIN, so his
 // existing cookie (HMAC of "jason") keeps working unchanged.
@@ -238,7 +238,13 @@ const MEMBER_PROGRAMS = [
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
 const PROGRAM_COOKIE = "triphasic_program";
-const SESSION_MAX_AGE = 15552000; // 180 days
+// Stay signed in (Jason, 2026-12-14): a member enters the PIN once and is
+// not asked again until their service is renewed (the station issues a
+// new PIN) or they are given a new program — both end the session on
+// purpose (see resetMemberSession). 400 days is the longest any browser
+// keeps a cookie, and the sliding renewal below re-issues it on every
+// visit, so a member who trains even once a year never sees the PIN.
+const SESSION_MAX_AGE = 34560000; // 400 days, renewed on every visit
 const textEncoder = new TextEncoder();
 
 function constantTimeEqual(a, b) {
@@ -342,6 +348,13 @@ ${failed ? '<p class="error" role="alert">That PIN didn\'t match. Try again.</p>
 </html>`;
 async function signin(request, env, url) {
   if (request.method === "GET") {
+    // Already signed in (Jason, 2026-12-14): the website's "Members —
+    // enter with your PIN" door, and any bookmark or Home Screen icon
+    // saved from it, opens /signin. A member whose session is still good
+    // goes straight into the app instead of being asked for the PIN.
+    let current = null;
+    try { current = await accountForRequest(request, env); } catch { current = null; }
+    if (current) return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/"}});
     return new Response(signinPage(false), {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
   }
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
@@ -370,7 +383,12 @@ async function signin(request, env, url) {
   if (!matched) {
     return new Response(signinPage(true), {status:401, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
   }
-  const cookie = SESSION_COOKIE + "=" + await sessionCookieValue(env.SESSION_SECRET, matched.id) +
+  // A member's session value is the one stored on their row: it changes
+  // when the coach renews them (new PIN) or grants a new program, which
+  // is what asks them for the PIN once more.
+  const sessionValue = matched.member && matched.sessionHash ? matched.sessionHash :
+    await sessionCookieValue(env.SESSION_SECRET, matched.id);
+  const cookie = SESSION_COOKIE + "=" + sessionValue +
     "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE;
   return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/", "Set-Cookie":cookie}});
 }
@@ -739,9 +757,19 @@ const memberFromRow = row => row ? {
 async function memberForPin(env, pin) {
   await ensureAccounts(env);
   const row = await env.DB.prepare(
-    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage FROM accounts WHERE pin_hash = ? AND disabled = 0")
+    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage, session_hash FROM accounts WHERE pin_hash = ? AND disabled = 0")
     .bind(await pinHash(env.SESSION_SECRET, pin)).first();
-  return memberFromRow(row);
+  const member = memberFromRow(row);
+  return member ? {...member, sessionHash: row.session_hash} : null;
+}
+// End a member's session on every device (Jason, 2026-12-14): a fresh,
+// unguessable session value replaces the stored one, so the cookie they
+// hold no longer matches and their next visit asks for the PIN once.
+// Used when their service is renewed (new PIN) and when they are given a
+// new program — the only times a member is asked for the PIN again.
+async function resetMemberSession(env, id) {
+  await env.DB.prepare("UPDATE accounts SET session_hash = ? WHERE user_id = ?")
+    .bind(await sessionCookieValue(env.SESSION_SECRET, `session:${id}:${crypto.randomUUID()}`), id).run();
 }
 async function memberForSession(env, value) {
   await ensureAccounts(env);
@@ -887,7 +915,7 @@ ${MEMBER_PROGRAMS.map(program => held.includes(program.id)
   : `<form method="post" action="/members"><input type="hidden" name="action" value="grant"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><input type="hidden" name="program" value="${program.id}"><button type="submit" class="quiet">Grant ${esc(program.name)}</button></form>`).join("")}
 </div>
 <div class="member-actions">
-<form method="post" action="/members"><input type="hidden" name="action" value="newpin"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">New PIN</button></form>
+<form method="post" action="/members"><input type="hidden" name="action" value="newpin"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">New PIN (renewal)</button></form>
 <form method="post" action="/members"><input type="hidden" name="action" value="${member.disabled ? "enable" : "disable"}"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit" class="quiet">${member.disabled ? "Enable" : "Disable"}</button></form>
 </div>
 <div class="member-actions">
@@ -959,10 +987,15 @@ async function membersStation(request, env) {
       } else if (!entry) {
         notice = "That program isn't on the list.";
       } else if (action === "grant") {
+        const held = await env.DB.prepare("SELECT 1 AS held FROM entitlements WHERE user_id = ? AND program = ?")
+          .bind(id, program).first();
         await env.DB.prepare(
           "INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
           .bind(id, program, new Date().toISOString()).run();
-        notice = `${esc(row.display_name)} now has ${esc(entry.name)}. It opens the next time they sign in — or right away, from their “My programs” link.`;
+        // A new program asks for the PIN once (Jason, 2026-12-14).
+        if (!held) await resetMemberSession(env, id);
+        notice = held ? `${esc(row.display_name)} already has ${esc(entry.name)}.` :
+          `${esc(row.display_name)} now has ${esc(entry.name)}. On their next visit they enter their PIN once, then it opens.`;
       } else {
         // Revoking ends access on the member's next request (the
         // entitlement set is read fresh every time). The program's
@@ -1005,7 +1038,10 @@ async function membersStation(request, env) {
           notice = "Could not generate a unique PIN — try again.";
         } else {
           await env.DB.prepare("UPDATE accounts SET pin_hash = ? WHERE user_id = ?").bind(issued.hash, id).run();
-          notice = `New PIN for ${esc(row.display_name)} — <strong>${issued.pin}</strong>. Give it to them now; it will not be shown again. Their old PIN no longer works.`;
+          // Renewal (Jason, 2026-12-14): the new PIN signs them out
+          // everywhere; they enter it once and stay signed in again.
+          await resetMemberSession(env, id);
+          notice = `New PIN for ${esc(row.display_name)} — <strong>${issued.pin}</strong>. Give it to them now; it will not be shown again. Their old PIN no longer works, and they enter this one once on their next visit.`;
         }
       } else {
         await env.DB.prepare("UPDATE accounts SET disabled = ? WHERE user_id = ?")
@@ -1664,7 +1700,7 @@ const worker = {
 // --- Sliding session renewal (v37) ---------------------------------------
 // The session cookie used to be set only at sign-in (and the program
 // cookie only at selection), each with the full SESSION_MAX_AGE: a
-// member who signed in on day one was signed out on day 181 even if
+// member who signed in on day one was signed out at the end of it even if
 // they trained every week. Now every response to a request carrying a
 // VALID session cookie re-issues the cookie at full length — the value
 // the request itself presented (just validated by accountForRequest),

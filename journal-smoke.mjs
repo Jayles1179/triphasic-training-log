@@ -38,7 +38,7 @@ const signin = await fetch(origin + '/signin', {
 });
 assert.equal(signin.status, 303);
 const setCookie = signin.headers.get('set-cookie') ?? '';
-assert.match(setCookie, /^triphasic_session=[A-Za-z0-9_-]+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=15552000/);
+assert.match(setCookie, /^triphasic_session=[A-Za-z0-9_-]+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=34560000/);
 const cookie = setCookie.split(';')[0];
 const auth = { headers: { Cookie: cookie } };
 

@@ -10,6 +10,14 @@ assert.equal(login.status,303,'Production test sign-in failed');
 const cookie=login.headers.get('set-cookie')?.split(';')[0];
 if(!cookie?.startsWith('triphasic_session=')) throw new Error('Missing session cookie');
 const headers={Cookie:cookie};
+// Stay signed in (Jason, 2026-12-14): a 400-day session, and the Members
+// door (/signin) goes straight into the app while the session is good.
+assert.match(login.headers.get('set-cookie')??'',/Max-Age=34560000/,'Session cookie is not the 400-day stay-signed-in cookie');
+const door=await request(origin+'/signin',{headers});
+assert.equal(door.status,303,'Signed-in member was asked for the PIN again at /signin');
+assert.equal(door.headers.get('location'),'/');
+assert.equal((await request(origin+'/signin')).status,200,'Signed-out /signin must still show the PIN form');
+console.log('LIVE stay signed in: 400-day session; signed-in /signin goes straight to the app; signed-out /signin shows the PIN form');
 const shell=await request(origin+'/',{headers});
 assert.equal(shell.status,200);
 if(!(await shell.text()).includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
