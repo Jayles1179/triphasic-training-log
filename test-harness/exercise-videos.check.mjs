@@ -1,0 +1,242 @@
+// Exercise demo videos — Jason's STANDING RULE (2026-12-14): every exercise
+// on every template, current and future, opens a demonstration video when
+// the member taps it. Replaces the "Show me how" photo book.
+//
+// Part A (vm): exercise-videos.js builds a well-formed video URL for any
+//   name (benchmark prefixes stripped, encoded), and any pinned video is
+//   an https link.
+// Part B (built worker, HTTP): the shell loads exercise-videos.js before
+//   app.js; the old photo book files are gone.
+// Part C (jsdom, real app): Jason's, Megan's and EVERY template offered
+//   on the member station — read from the station itself, so a template
+//   added later is checked with no edit here — signs in, deploys every
+//   day of week 1, and on every day every exercise renders as a video
+//   link to its own demo (the h3 name, or each drill h4 in a grouped
+//   block), every Alternatives option carries a Watch how link, and no
+//   photo toggle or library photo remains.
+//
+// Run: node exercise-videos.check.mjs   (exit code 0 = all checks passed)
+import { createServer } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { Readable } from "node:stream";
+import vm from "node:vm";
+import { JSDOM } from "jsdom";
+
+const SOURCE_DIR = new URL("../production-source/", import.meta.url).pathname;
+const WEB = SOURCE_DIR + "web/";
+const results = [];
+function check(name, condition, detail = "") {
+  results.push({ name, pass: !!condition });
+  console.log(`${condition ? "PASS" : "FAIL"}  ${name}${detail ? " — " + detail : ""}`);
+}
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(fn, timeout = 8000, step = 25) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) { if (fn()) return true; await sleep(step); }
+  return fn();
+}
+
+// ---------- Part A ----------
+const ctx = vm.createContext({});
+vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
+  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, pinnedExerciseVideos };", ctx);
+const { exerciseVideoURL, exerciseVideoLink, pinnedExerciseVideos } = ctx.__v;
+const SEARCH = "https://www.youtube.com/results?search_query=";
+check("(a) Barbell bench press links to its YouTube demo search",
+  exerciseVideoURL("Barbell bench press") === SEARCH + "Barbell+bench+press+exercise+how+to");
+check("(a) benchmark rows search for the movement itself",
+  exerciseVideoURL("Benchmark — broad jump") === SEARCH + "broad+jump+exercise+how+to" &&
+  exerciseVideoURL("Benchmark · Goblet squat reps") === SEARCH + "Goblet+squat+reps+exercise+how+to");
+check("(a) names with symbols are encoded, never break the URL",
+  exerciseVideoURL("Farmer's carry & hold (30 s)").startsWith(SEARCH) &&
+  !/[ '&()]/.test(exerciseVideoURL("Farmer's carry & hold (30 s)").slice(SEARCH.length)));
+check("(a) the link opens in a new tab and escapes the name",
+  /target="_blank" rel="noopener noreferrer"/.test(exerciseVideoLink("A <b> lift")) &&
+  exerciseVideoLink("A <b> lift").includes("A &lt;b&gt; lift"));
+check("(a) every pinned video is an https link",
+  Object.values(pinnedExerciseVideos).every(url => /^https:\/\/\S+$/.test(url)));
+
+// ---------- Parts B + C ----------
+execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" });
+const workerSource = await readFile(SOURCE_DIR + "dist/server/index.js", "utf8");
+const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"));
+const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf8");
+const JASON_PIN = "jason-test-pin", MEGAN_PIN = "megan-test-pin", RPE_PIN = "rpe-test-pin";
+
+const database = new DatabaseSync(":memory:");
+database.exec(schema);
+const env = {
+  DB: { prepare(sql) {
+    const statement = database.prepare(sql);
+    const wrap = values => ({
+      first: async () => statement.get(...values),
+      run: async () => statement.run(...values),
+      all: async () => ({ results: statement.all(...values) })
+    });
+    return { bind: (...values) => wrap(values), ...wrap([]) };
+  } },
+  APP_PIN: JASON_PIN, MEGAN_PIN, RPE_PIN, SESSION_SECRET: "video-test-secret"
+};
+const port = 8823, origin = "http://127.0.0.1:" + port;
+const server = createServer(async (incoming, outgoing) => {
+  try {
+    const method = incoming.method;
+    const body = method === "GET" || method === "HEAD" ? undefined : Readable.toWeb(incoming);
+    const request = new Request(new URL(incoming.url, origin),
+      { method, headers: new Headers(incoming.headers), body, duplex: "half" });
+    const response = await worker.fetch(request, env);
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    outgoing.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) { outgoing.writeHead(500); outgoing.end(String(error)); }
+});
+await new Promise(resolve => server.listen(port, "127.0.0.1", resolve));
+
+async function signin(pin) {
+  const response = await fetch(origin + "/signin", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ pin }), redirect: "manual"
+  });
+  return (response.headers.get("set-cookie") ?? "").split(";")[0];
+}
+async function loadApp(cookie) {
+  const nodeFetch = globalThis.fetch, nodeClone = globalThis.structuredClone;
+  const html = await (await nodeFetch(origin + "/", { headers: { Cookie: cookie } })).text();
+  const dom = new JSDOM(html, {
+    url: origin + "/", resources: "usable", runScripts: "dangerously", pretendToBeVisual: true,
+    beforeParse(window) {
+      window.structuredClone = value => nodeClone(value);
+      window.CSS = window.CSS || {};
+      window.CSS.escape = window.CSS.escape || (value => String(value).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c));
+      if (!window.Element.prototype.scrollIntoView) window.Element.prototype.scrollIntoView = () => {};
+      window.open = () => null;
+      window.fetch = async (input, init = {}) => {
+        const url = new URL(typeof input === "string" ? input : input.url, origin + "/");
+        const headers = new Headers(init.headers || {});
+        if (!headers.has("Origin")) headers.set("Origin", origin);
+        headers.set("Cookie", cookie);
+        return nodeFetch(url, { ...init, headers });
+      };
+    }
+  });
+  await until(() => dom.window.document.querySelector(".exercise, [data-rpe-checkin='energy']"), 10000);
+  return dom;
+}
+// Fill whatever a template asks for before a day deploys (Tempered's
+// bests and weak point), then a strong check-in, the way a member would.
+async function deployIfAsked(dom) {
+  const doc = dom.window.document;
+  if (doc.querySelector(".exercise")) return true;
+  for (const [lift, value] of [["squat", 315], ["bench", 225], ["deadlift", 405]]) {
+    const input = doc.querySelector(`[data-conj-max="${lift}"]`);
+    if (input) { input.value = String(value); input.dispatchEvent(new dom.window.Event("change", { bubbles: true })); }
+  }
+  doc.querySelector(`[data-conj-weak="deadlift"][data-value="floor"]`)?.click();
+  for (const [question, value] of [["workday", 1], ["energy", 10], ["soreness", 1]])
+    doc.querySelector(`[data-rpe-checkin='${question}'][data-value='${value}']`)?.click();
+  doc.querySelector("[data-rpe-deploy]")?.click();
+  return until(() => doc.querySelector(".exercise"), 8000);
+}
+const GROUP_TITLES = new Set(["French Contrast", "Jump practice"]);
+// Every exercise on the page must be its own video link.
+function auditDay(doc) {
+  const problems = [];
+  let exercises = 0;
+  const linkOk = (link, label) => {
+    if (!link) { problems.push(`${label}: no video link`); return; }
+    const name = link.dataset.exerciseVideo;
+    exercises++;
+    if (link.href !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
+    if (link.target !== "_blank") problems.push(`${name}: does not open a new tab`);
+    if (link.classList.contains("exercise-video-link") && link.textContent !== name)
+      problems.push(`${name}: link text ${link.textContent}`);
+    if (label.startsWith("Alternative ") && label !== `Alternative ${name}`) problems.push(`${label}: links to ${name}`);
+  };
+  for (const section of doc.querySelectorAll("#view .exercise:not(.circuit-score)")) {
+    const h3 = section.querySelector("h3");
+    const title = h3?.textContent.trim() ?? "";
+    if (GROUP_TITLES.has(title)) {
+      for (const h4 of section.querySelectorAll("h4")) linkOk(h4.querySelector("a.exercise-video-link"), h4.textContent.trim());
+    } else linkOk(h3?.querySelector("a.exercise-video-link"), title || "(untitled exercise)");
+  }
+  for (const option of doc.querySelectorAll("#view [data-inline-swap]")) {
+    if (!option.dataset.inlineSwap) continue; // "Restore …" button
+    const name = option.querySelector("strong")?.textContent.trim();
+    linkOk(option.closest(".swap-option-cell")?.querySelector("a.howto-video"), `Alternative ${name}`);
+  }
+  if (doc.querySelector(".howto-toggle, .howto-panel")) problems.push("a Show me how toggle is still rendered");
+  if ([...doc.querySelectorAll("img")].some(img => /free-exercise-db|data:image\/svg/.test(img.src)))
+    problems.push("a how-to photo is still rendered");
+  return { problems, exercises };
+}
+async function auditTemplate(label, cookie) {
+  const dom = await loadApp(cookie);
+  const doc = dom.window.document;
+  const dayCount = doc.querySelectorAll(".day[data-day]").length || 1;
+  const problems = [];
+  let exercises = 0, days = 0;
+  for (let day = 0; day < dayCount; day++) {
+    if (day > 0) {
+      const tab = doc.querySelector(`.day[data-day='${day}']`);
+      tab?.click();
+      await sleep(150);
+    }
+    if (!await deployIfAsked(dom)) { problems.push(`day ${day + 1}: no exercises rendered`); continue; }
+    // Open every Alternatives fold so its options are audited too.
+    for (const fold of [...doc.querySelectorAll("#view [data-swap-fold][aria-expanded='false']")]) {
+      doc.querySelector(`#view [data-swap-fold='${fold.dataset.swapFold}'][aria-expanded='false']`)?.click();
+      await sleep(20);
+    }
+    const audit = auditDay(doc);
+    days++;
+    exercises += audit.exercises;
+    problems.push(...audit.problems.map(p => `day ${day + 1}: ${p}`));
+  }
+  dom.window.close();
+  check(`(c) ${label}: every exercise on every day of week 1 is a video link (${exercises} links over ${days}/${dayCount} days)`,
+    problems.length === 0 && exercises > 0 && days === dayCount, problems.slice(0, 4).join(" | "));
+}
+
+try {
+  const jason = await signin(JASON_PIN);
+  const shell = await (await fetch(origin + "/", { headers: { Cookie: jason } })).text();
+  check("(b) the shell loads exercise-videos.js before app.js",
+    shell.includes('<script src="exercise-videos.js" defer></script>') &&
+    shell.indexOf("exercise-videos.js") < shell.indexOf("app.js"));
+  check("(b) the photo book is no longer loaded",
+    !shell.includes("exercise-media.js") && !shell.includes("movement-diagrams.js"));
+  check("(b) /exercise-videos.js serves",
+    (await fetch(origin + "/exercise-videos.js")).status === 200);
+
+  await auditTemplate("Jason (Forged)", jason);
+  await auditTemplate("Megan (Tone)", await signin(MEGAN_PIN));
+  await auditTemplate("RPE account", await signin(RPE_PIN));
+
+  const station = await (await fetch(origin + "/members", { headers: { Cookie: jason } })).text();
+  const programs = [...station.matchAll(/name="program" value="([a-z0-9-]+)"(?: checked)?>\s*([^<\n]*)/g)]
+    .map(match => ({ id: match[1], label: match[2].trim() }))
+    .filter((p, i, all) => all.findIndex(q => q.id === p.id) === i);
+  check("(c) the member station lists the templates to audit", programs.length >= 7, programs.map(p => p.id).join(", "));
+  for (const program of programs) {
+    const created = await (await fetch(origin + "/members", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jason },
+      body: new URLSearchParams({ action: "create", name: `Video ${program.id}`, program: program.id }), redirect: "manual"
+    })).text();
+    const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
+    if (!pin) { check(`(c) ${program.id}: member created`, false); continue; }
+    const cookie = await signin(pin);
+    await fetch(origin + "/api/screening", {
+      method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
+      body: JSON.stringify({ birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true })
+    });
+    await auditTemplate(`${program.id} template`, cookie);
+  }
+} finally {
+  server.close();
+}
+
+const failed = results.filter(r => !r.pass);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+process.exit(failed.length ? 1 : 0);

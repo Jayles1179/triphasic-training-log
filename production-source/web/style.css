@@ -147,19 +147,12 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 .swap-option-cell{display:grid;gap:6px;align-content:start;min-width:0}
 .swap-option-cell>.button{height:100%}
 .howto{margin:2px 0 10px}
-.howto-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:7px 10px;background:transparent;border:1px solid var(--line);border-radius:7px;color:var(--accent);font:inherit;font-weight:650;cursor:pointer;text-align:left}
-.howto-toggle[aria-expanded=true]{border-radius:7px 7px 0 0}
-.howto-toggle .swap-fold-chevron{margin-inline-start:auto;color:var(--muted)}
-.howto-panel{border:1px solid var(--line);border-top:0;border-radius:0 0 7px 7px;padding:10px}
-.howto-photos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
-.howto-photos figure{margin:0}
-.howto-photos img{display:block;width:100%;height:auto;border-radius:6px}
-.howto-photos figcaption{margin-top:4px;color:var(--muted);font-size:.82rem}
-.howto-steps{display:grid;gap:5px;margin:0;padding-left:20px}
-.howto-steps li{line-height:1.35}
-.howto-credit{margin:8px 0 0;color:var(--muted);font-size:.78rem}
+.howto-video{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:7px 12px;border:1px solid var(--line);border-radius:7px;color:var(--accent);font-weight:650;text-decoration:none}
+.howto-video:hover,.howto-video:focus-visible{border-color:var(--accent)}
 .howto.compact{margin:0}
-.howto.compact .howto-toggle{min-height:36px;padding:5px 8px;font-size:.9rem}
+.howto.compact .howto-video{min-height:36px;padding:5px 10px;font-size:.9rem}
+.exercise-video-link{color:inherit;font:inherit;font-weight:inherit;text-decoration:underline;text-underline-offset:.17em;text-decoration-color:var(--accent)}
+.exercise-video-link::after{content:"▶";display:inline-block;margin-inline-start:.35em;font-size:.7em;vertical-align:.12em;color:var(--accent);text-decoration:none}
 @media(max-width:480px){.inline-swap-options{grid-template-columns:1fr}}
 
 .training-phases > summary{cursor:pointer;min-height:44px;padding-block:10px}
@@ -387,7 +380,7 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 .dash-tallies small{color:var(--muted)}
 
 /* Local illustrated movement sequences retain responsive two-up layout. */
-.howto-photos.howto-diagrams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.howto-diagrams figure{margin:0;min-width:0}.howto-diagrams img{width:100%;height:auto;aspect-ratio:160/153;object-fit:contain}.howto-diagrams figcaption{font-size:.85rem;line-height:1.3}.drill-demo{margin:.5rem 0}.drill-demo h4{margin:.25rem 0}
+.drill-demo{margin:.5rem 0}.drill-demo h4{margin:.25rem 0}
 
 /* Shared workout focus: completed sets remain editable in Full workout. */
 .cga-workout-flow{position:sticky;top:0;z-index:25;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:12px 0;box-shadow:0 3px 12px #0003}

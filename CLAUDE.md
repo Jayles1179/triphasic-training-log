@@ -20,3 +20,7 @@ The Worker bundle `production-source/dist/server/index.js` is build output and i
 ## One deployer — GitHub only (2026-12-14)
 
 Production deploys only through the GitHub **Deploy Triphasic Training Log** workflow: full tests, deploy, live asset check, authenticated readiness check. Cloudflare's Git builder (Workers Builds) is disconnected because it deployed untested code (2026-12-09, commit 2e18809 went live after the GitHub tests failed). Never reconnect Workers Builds or add another deploy path that skips the test gate. If a "Workers Builds" check ever appears on a commit again, treat it as a production-safety problem and tell Jason.
+
+## Exercise demo videos — every exercise, every template (Jason, 2026-12-14)
+
+Standing rule: tapping any exercise on any template opens a demonstration video. Render exercise names with `swapLink(exercise)` / `exerciseVideoLink(name)` (and `howToHTML` where the name sits inside a button) from `web/exercise-videos.js` — never as plain text. A new template must be added to the member station (`MEMBER_PROGRAMS`), which puts it under `test-harness/exercise-videos.check.mjs`; that suite must stay green. To use a specific video or GIF for an exercise, add it to `pinnedExerciseVideos`.

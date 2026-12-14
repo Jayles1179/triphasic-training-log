@@ -270,11 +270,10 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
   dom.window.document.querySelector('[data-week="4"]')?.click();
   check("preview forged: week selector switches to week 5 (concentric, Explosive Power)",
     await until(() => viewText(dom) !== firstText && viewText(dom).includes("Week 5 · Explosive Power")));
-  const toggle = dom.window.document.querySelector(".howto-toggle");
-  check("preview forged: a How to do it toggle is offered", !!toggle);
-  toggle?.click();
-  check("preview forged: the toggle opens the photo panel",
-    await until(() => !!dom.window.document.querySelector(".howto-panel")));
+  const videoLink = dom.window.document.querySelector(".exercise h3 a.exercise-video-link");
+  check("preview forged: exercise names are demo-video links (no photo toggle)",
+    !!videoLink && videoLink.href.startsWith("https://www.youtube.com/results?search_query=") &&
+    !dom.window.document.querySelector(".howto-toggle"));
   check("preview forged: no journal cache key was written",
     dom.window.localStorage.getItem("triphasic-training-journal-v2:preview-triphasic") === null);
   dom.window.close();

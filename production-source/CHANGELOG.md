@@ -1,5 +1,15 @@
 # Triphasic Training Log changelog
 
+## 2026-12-14 — Exercise demo videos replace the "Show me how" photos (standing rule: every exercise, every template)
+
+Jason asked to get rid of the "Show me how" pictures: tapping an exercise (e.g. bench press) should open a video of how it's done — and made it a standing rule for every exercise on every template.
+
+- **Tap the exercise name → demo video.** Every exercise heading on every template (Forged, Tone, RPE, Athlete, FURNACE circuits, Tempered, Functional, Foundry, ALLOY, French Contrast / jump-practice drills) is now a link with a ▶ marker that opens YouTube's demonstrations for that exercise in a new tab, so the workout stays where it was. Where the name sits inside a button (each Alternatives option, conditioning plans, a logged set), a "▶ Watch how" link rides beside it.
+- **Future templates are covered automatically.** `web/exercise-videos.js` builds the link from the exercise name, so no per-exercise list has to be kept up. To point one exercise at a specific video or a Canva GIF, add it to `pinnedExerciseVideos` there.
+- **Removed:** the photo book `web/exercise-media.js` (150 of 256 exercises had photos), the drawn guides `web/movement-diagrams.js`, the Show me how toggle and its open/close state, and their suites (`howto.check.mjs`, `movement-diagrams.test.mjs`).
+- Tapping the exercise name used to open the full Swaps page; swapping now runs only through each exercise's "Swap exercise" fold (the listed alternatives), which every exercise already had.
+- **Guard:** new `test-harness/exercise-videos.check.mjs` signs in as Jason, Megan, the RPE account and a new member on every template the member station offers (read from the station, so a template added later is checked with no edit), deploys every day of week 1, opens every Alternatives fold, and fails if any exercise or alternative lacks its video link, or a photo toggle remains. With the links deliberately removed it fails on all 10 accounts. FURNACE, control-room and Foundry suites updated to the links; the deploy's live asset check now covers `exercise-videos.js`.
+
 ## 2026-12-14 — One deployer: GitHub only (Cloudflare Workers Builds disconnected)
 
 Jason asked why the Cloudflare "Workers Builds" check failed on PRs and whether it was a duplicate. Backcheck from GitHub's check runs (read-only):

@@ -106,13 +106,12 @@ try {
     [...doc.querySelectorAll(".circuit-move")].every(move =>
       move.querySelector(".circuit-brief")?.textContent.trim().length > 20),
     [...doc.querySelectorAll(".circuit-move")].map(m => m.querySelector(".circuit-move-name")?.textContent).join(", "));
-  check("all five Ember movements render their own photo or illustration toggle",
-    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(",") === "Dumbbell thruster,Burpee,Kettlebell swing,Push-up,Dead bug",
-    [...doc.querySelectorAll(".circuit-move [data-howto]")].map(b => b.dataset.howto).join(", "));
-  doc.querySelector("[data-howto='Dumbbell thruster']").click();
-  check("the thruster now opens an offline movement sequence, not an unrelated photo",
-    !!doc.querySelector(".howto-diagrams img") && [...doc.querySelectorAll(".howto-diagrams img")].every(img=>img.src.startsWith("data:image/svg+xml")));
-  doc.querySelector("[data-howto='Dumbbell thruster']").click();
+  check("all five Ember movements are tappable demo-video links (standing rule 2026-12-14)",
+    [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].map(a => a.dataset.exerciseVideo).join(",") === "Dumbbell thruster,Burpee,Kettlebell swing,Push-up,Dead bug" &&
+    [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].every(a => a.href.startsWith("https://www.youtube.com/results?search_query=") && a.target === "_blank"),
+    [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].map(a => a.dataset.exerciseVideo).join(", "));
+  check("no Show me how photo toggle remains in the circuit",
+    !doc.querySelector(".howto-toggle") && !doc.querySelector(".howto-panel"));
   check("the banner 'i' opens the tier explainer in the furnace view (v2 fix)",
     (() => {
       doc.querySelector(".rpe-band-banner [data-info-tip='band']").click();

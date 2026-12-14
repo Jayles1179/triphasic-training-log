@@ -62,7 +62,7 @@ jobs:
           temp="$(mktemp -d)"
           trap 'rm -rf "$temp"' EXIT
           base="https://app.cgaathletics.fit"
-          for asset in app.js swaps.js program.js program-rpe.js program-megan.js program-athlete.js program-functional.js program-alloy.js program-conjugate.js program-furnace.js movement-diagrams.js; do
+          for asset in app.js swaps.js program.js program-rpe.js program-megan.js program-athlete.js program-functional.js program-alloy.js program-conjugate.js program-furnace.js exercise-videos.js; do
             verified=false
             for attempt in 1 2 3 4 5 6; do
               if curl --fail --silent --show-error --connect-timeout 10 --max-time 20 -H 'Cache-Control: no-cache' "$base/$asset?commit=$GITHUB_SHA&attempt=$attempt" -o "$temp/$asset" &&
