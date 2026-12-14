@@ -1,5 +1,14 @@
 # Triphasic Training Log changelog
 
+## 2026-12-14 — One deployer: GitHub only (Cloudflare Workers Builds disconnected)
+
+Jason asked why the Cloudflare "Workers Builds" check failed on PRs and whether it was a duplicate. Backcheck from GitHub's check runs (read-only):
+- It is not a duplicate Worker: one Cloudflare Git connection, one Worker (triphasic-training-log). It is a duplicate **deployer**: Cloudflare's builder (the original Nov 26 deploy route) and the later GitHub workflow both deploy every push to `main`.
+- Pull-request (non-production) builds failed on all 29 PRs since #3 (Dec 6) — they never once worked. `wrangler versions upload --dry-run` and `wrangler deploy --dry-run` both pass locally on the same code (same bundle, same D1 binding), so the failure is in Cloudflare's preview-build settings or upload step; the log is only in the Cloudflare dashboard.
+- Production builds on `main` deployed with no tests: 10 of the last 25 failed, and on 2026-12-09 it deployed commit 2e18809 after the GitHub harness had failed and the GitHub deploy had correctly been skipped — untested code went live.
+- The GitHub workflow passed 24 of 25 runs, ran the full tests on every one, and costs 0 billable minutes (public repo).
+
+Change: Workers Builds is disconnected in the Cloudflare dashboard (Settings → Build → Git repository). Docs updated so nobody reconnects it: `wrangler.toml` comment, `MIGRATION.md`, `CLAUDE.md` (new "One deployer" rule). No change to `.github/workflows/*`, the `[build]` command, secrets, routes, D1 or any live behavior; tests and production verification are unchanged.
 ## 2026-12-13 — New template: ALLOY (8-week hybrid strength + engine), from the weekly trends + research pass
 
 Jason asked for a new research-based 8-week template each week, built on the shared unload rules. This first one answers the biggest 2026 trend — hybrid training (strength plus endurance in one program, the HYROX boom) — with what the research says about doing both.

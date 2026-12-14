@@ -22,6 +22,14 @@ and placing the file through the phone editor mangled it. Cloudflare's Git
 connection needs no workflow file and no GitHub repo secrets, so it
 replaced the Actions route with Jason's approval.
 
+**Update 2026-12-14 — one deployer.** Deploys now go only through the GitHub
+"Deploy Triphasic Training Log" workflow (`.github/workflows/deploy.yml`),
+which runs the full test slate, deploys, then checks the live site. Cloudflare's
+Git connection (Workers Builds) was disconnected: it deployed `main` with no
+tests — on 2026-12-09 it shipped a commit whose GitHub tests had failed — and
+its pull-request builds failed on every PR. The Cloudflare-Git description
+above is history.
+
 ## Remaining steps, in order
 
 1. **DONE — D1 database created (Jason, 2026-11-26).**
