@@ -1339,8 +1339,12 @@ function activeExercises(session,record) {
 let selectedSwapExercise = "";
 let returnToSwappedExercise = "";
 
+// The exercise name. Jason's standing rule (2026-12-14): tapping any
+// exercise opens its demonstration video (exercise-videos.js). Swaps stay
+// in each exercise's "Swap exercise" fold.
 function swapLink(exercise) {
-  return `<button class="swap-link" type="button" data-open-swap="${exercise.id}" aria-label="Swap exercise: ${exercise.name}">${exercise.name}</button>`;
+  if (typeof exerciseVideoLink === "function") return exerciseVideoLink(exercise.name);
+  return String(exercise.name);
 }
 
 function renderSwaps() {

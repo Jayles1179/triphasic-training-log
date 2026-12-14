@@ -554,41 +554,15 @@ function performedExercise(active,index,original) {
 // exercise id. Kept outside the journal record: it is pure view state, so
 // re-renders (set logging, sync redraws) leave the fold as the user set it.
 const openSwapFolds = new Set();
-// Which exercises' "How to do it" photo panels are expanded, keyed by
-// session and exercise name. Pure view state like openSwapFolds. The
-// panel (and its two photos) exists in the DOM only while expanded, so
-// the photos are fetched on first open and never before; the mapping
-// itself lives in exercise-media.js and covers only exercises that pass
-// Jason's loosened standard (description right for the movement as
-// programmed; photos extremely close to the prescribed execution) — an
-// unmapped exercise renders exactly as before, with no toggle. Entries
-// carry either the library's verified "steps" or an authored "desc"
-// (used where the library steps are wrong/absent but its photos pass);
-// the credit line says which.
-const openHowTos = new Set();
+// Exercise demo videos (Jason's standing rule, 2026-12-14): every
+// exercise on every template opens a demonstration video. Where the
+// exercise name is on its own it IS the link (swapLink / exerciseVideoLink
+// in exercise-videos.js); where the name sits inside a button (an
+// Alternatives option, a conditioning plan, a logged set) this small
+// "Watch how" link rides beside it. Replaces the "Show me how" photos.
 function howToHTML(exercise, compact = false) {
-  const useLowStepDiagram = essentialsProgram && exercise.name === "Low dumbbell step-up";
-  const photo = !useLowStepDiagram && typeof exerciseMedia !== "undefined" ? exerciseMedia[exercise.name] : null;
-  const drawing = !photo && typeof cgaMovementDiagrams !== "undefined" ? cgaMovementDiagrams.get(exercise.name) : null;
-  const media = photo || drawing;
-  if (!media) return "";
-  const key = `${keyFor(state.week,state.day)}:${exercise.name}`;
-  const open = openHowTos.has(key);
-  const steps = (essentialsProgram && foundryExerciseCues[exercise.name]) || media.desc || media.steps;
-  const labels = media.labels || ["Start","Finish"];
-  return `<div class="howto${compact ? " compact" : ""}">
-    <button type="button" class="howto-toggle" data-howto="${escapeHTML(exercise.name)}" aria-expanded="${open}">
-      <span>Show me how</span>
-      <span class="swap-fold-chevron" aria-hidden="true">${open ? "▾" : "▸"}</span>
-    </button>
-    ${open ? `<div class="howto-panel">
-      <div class="howto-photos${drawing ? " howto-diagrams" : ""}">
-        ${media.images.map((src,i)=>`<figure><img src="${escapeHTML(src)}" alt="${escapeHTML(exercise.name)} — ${escapeHTML(labels[i])}" loading="lazy"><figcaption>${escapeHTML(labels[i])}</figcaption></figure>`).join("")}
-      </div>
-      <ol class="howto-steps">${steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>
-      <p class="howto-credit">${drawing ? escapeHTML(drawing.credit) : (essentialsProgram || media.desc) ? "Photos: Free Exercise DB (public domain) · Description written for CGA Athletics" : "Photos &amp; steps: Free Exercise DB (public domain)"}</p>
-    </div>` : ""}
-  </div>`;
+  if (!exercise?.name || typeof exerciseVideoButtonHTML !== "function") return "";
+  return exerciseVideoButtonHTML(exercise.name, compact);
 }
 // Load fields the user has typed in, keyed by session, exercise log key
 // and set (v21). A within-session suggestion may prefill a load field only
@@ -642,10 +616,8 @@ function conditioningAlternativesHTML(exercise,original) {
     </div>`;
 }
 function exerciseHTML(exercise,advice,original) {
-  const how = howToHTML(exercise);
-  const title = essentialsProgram && state.day === 3 ? escapeHTML(exercise.name) : swapLink(exercise);
-  return `<section class="exercise"><h3>${title}${exercise.optional ? ` <span class="optional-tag">Optional</span>` : ""}</h3>${prescription(exercise)}${how ? `
-    ${how}` : ""}
+  const title = swapLink(exercise);
+  return `<section class="exercise"><h3>${title}${exercise.optional ? ` <span class="optional-tag">Optional</span>` : ""}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,original)}
     ${conditioningAlternativesHTML(exercise,original)}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
@@ -662,8 +634,8 @@ function drillGroup(session,advice,originals) {
   const drills = session.exercises.filter(item=>groupIds.includes(item.id));
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
     <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
-    ${session.contrast ? `<h4>${drills[0].name}</h4>${howToHTML(drills[0])}${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
-    ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${escapeHTML(item.name)}</h4>${howToHTML(item,true)}</div>`).join("")}
+    ${session.contrast ? `<h4>${swapLink(drills[0])}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
+    ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${swapLink(item)}</h4></div>`).join("")}
     ${adviceHTML(advice.squat)}
     ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
       const performed = performedExercise(item,index,originals.get(item.id));
@@ -710,8 +682,7 @@ function pairAccessoryBlocks(accessories) {
   return blocks;
 }
 function accessoryPairHTML(a, b, advice, originals) {
-  const head = (exercise,tag) => { const how = howToHTML(exercise); return `<h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}${how ? `
-    ${how}` : ""}
+  const head = (exercise,tag) => { return `<h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
@@ -1261,13 +1232,10 @@ function furnaceMovementsHTML(session) {
   const doseLabel = info.format === "emom" ? "per minute" : info.format === "intervals" ? "per work window" : "per round";
   return `<div class="circuit-moves">${session.exercises.map(exercise => {
     const original = originals.get(exercise.id) ?? exercise;
-    const how = howToHTML(exercise);
     return `<section class="exercise circuit-move">
-      <h3><span class="circuit-move-name">${escapeHTML(exercise.name)}</span></h3>
+      <h3><span class="circuit-move-name">${swapLink(exercise)}</span></h3>
       <p class="prescription"><strong>${dose(exercise)}</strong> ${doseLabel} · ${escapeHTML(exercise.detail)}</p>
       ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}
-      ${how ? `
-      ${how}` : ""}
       ${inlineSwapsHTML(exercise,original)}
     </section>`;
   }).join("")}</div>`;
@@ -2421,12 +2389,6 @@ view.addEventListener("click",event=>{
     else openSwapFolds.add(foldKey);
     render();
     view.querySelector(`[data-swap-fold="${button.dataset.swapFold}"]`)?.focus({preventScroll:true});
-  } else if (button.dataset.howto!==undefined) {
-    const howKey = `${keyFor(state.week,state.day)}:${button.dataset.howto}`;
-    if (openHowTos.has(howKey)) openHowTos.delete(howKey);
-    else openHowTos.add(howKey);
-    render();
-    [...view.querySelectorAll("[data-howto]")].find(el=>el.dataset.howto===button.dataset.howto)?.focus({preventScroll:true});
   } else if (!furnaceProgram && button.dataset.rpeChallenge!==undefined) {
     const {challengeId,challengeIndex,rpeChallenge} = button.dataset;
     const index = Number(challengeIndex);

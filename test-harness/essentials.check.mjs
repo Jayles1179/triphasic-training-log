@@ -3,14 +3,14 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 const store = new Map();
 const ctx = vm.createContext({console,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
-for (const file of ["program-essentials.js","swaps.js","exercise-media.js","movement-diagrams.js","conditioning.js"]) vm.runInContext(readFileSync(new URL("../production-source/web/"+file,import.meta.url),"utf8"),ctx);
-const api=vm.runInContext("({getSession,rpeNextSetSuggestion,athLoggedRows,swapChoices,displayedSwapChoices,substitutedExercise,foundryExerciseCues,rpeSettings,rpeSaveSettings,mediaFor:name=>exerciseMedia[name]??cgaMovementDiagrams.get(name),choicesFor})",ctx);
+for (const file of ["program-essentials.js","swaps.js","exercise-videos.js","conditioning.js"]) vm.runInContext(readFileSync(new URL("../production-source/web/"+file,import.meta.url),"utf8"),ctx);
+const api=vm.runInContext("({getSession,rpeNextSetSuggestion,athLoggedRows,swapChoices,displayedSwapChoices,substitutedExercise,foundryExerciseCues,rpeSettings,rpeSaveSettings,videoFor:name=>exerciseVideoURL(name),choicesFor})",ctx);
 const checkedNames = new Set();
 function checkInstructions(exercise) {
   const cues = api.foundryExerciseCues[exercise.name];
   assert.ok(cues?.length >= 2, `Missing instructions for ${exercise.name}`);
   assert.ok(exercise.detail.includes(cues[1]), `Prescription and how-to differ for ${exercise.name}`);
-  assert.ok(api.mediaFor(exercise.name)?.images?.length, `Missing demonstration for ${exercise.name}`);
+  assert.ok(/^https:\/\//.test(api.videoFor(exercise.name) ?? ""), `Missing demonstration video for ${exercise.name}`);
   checkedNames.add(exercise.name);
 }
 for(let w=0;w<8;w++)for(const band of ["low","mid","high"]){
