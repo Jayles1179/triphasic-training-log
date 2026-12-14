@@ -1,5 +1,25 @@
 # Triphasic Training Log changelog
 
+## 2026-12-13 — New template: ALLOY (8-week hybrid strength + engine), from the weekly trends + research pass
+
+Jason asked for a new research-based 8-week template each week, built on the shared unload rules. This first one answers the biggest 2026 trend — hybrid training (strength plus endurance in one program, the HYROX boom) — with what the research says about doing both.
+
+**Research it is built on**
+- ACSM 2026 trends: wearables (No. 1), older adults, mobile apps, balance/flow/core. Used for heart-rate targets with a talk-test fallback, power work, and a core/balance move every session.
+- Concurrent training (Schumann et al. 2022, Sports Med): strength and size are not blunted by aerobic work; power is, mostly when endurance comes first in the same session. So every session runs power → main lift → accessories → a short engine finisher, never the reverse.
+- Norwegian 4×4 (Helgerud et al. 2007, MSSE): 4 × 4 min at 85–95% HRmax raised VO2max more than steady or threshold work of the same load. It is the HIGH engine day.
+- Failure vs non-failure (Grgic et al. 2022): similar strength and size gains, so main lifts stay at 2–3 reps in reserve under the band's RPE cap.
+- Shared rules unchanged: unload weeks 4 and 8 (75% loads, half the sets, easier barbell versions), and the accessory pivot each new cycle (Kassiano et al. 2022).
+
+**The template** (`web/program-alloy.js`, id `alloy`, a readiness template like Functional)
+- Days 1–3, rotating anchor (squat / hinge / press): power opener (box or squat jump, kettlebell or dumbbell swing, med-ball chest pass or fast incline push-up) → heavy main lift (back squat, barbell RDL, bench; novices get goblet squat, dumbbell RDL, dumbbell bench) → a unilateral + pull pair with a core move → an engine finisher (row + farmer carry, lunges + engine, wall balls or thrusters + row).
+- Main lift: 3×8, 4×6, 4×5, unload, 4×5, 5×4, 5×3, unload + retest. Finisher: 8, 10, 12, 6, 10, 12, 14, 6 minutes on HIGH; 6 on MID; none on LOW. LOW days are bodyweight only, no jumps.
+- Day 4 engine day (treadmill, bike or rower): HIGH Norwegian 4×4 (~38 min), MID Zone 2 (35 min), LOW easy 20 min. Unload weeks never run the 4×4.
+- Joined everywhere a template joins: the worker registry (member picker, station, control room, preview seed), progression, conditioning plans, swaps (3+ alternatives each, bodyweight last), unload barbell swaps, the cycle pivot's main-lift list, the deploy asset check, and media (new illustrations; renamed a few to existing photos).
+- **Shared fix found at phone size:** per-side set rows showed the label "undefined" (reps/side and sec/side had no label). They now read "Reps per side" / "Seconds per side" on every template.
+
+Tested: `node test-harness/run-all.mjs` — every suite passes, including the new `test-harness/alloy.check.mjs` (17 checks: 72 tier sessions, caps, LOW safety, finisher order and growth, 4×4 and unload rules, novice scaling, unload barbell swaps, cycle-2 pivot) and ALLOY added to the cycles, unload-rules and readiness check-in suites. Phone-size (390×844) control-room preview: HIGH and LOW days and the engine day render with no page errors.
+
 ## 2026-12-13 — Custom Training link removed from member pages (builder kept for later); Pause on clock-less in-progress days
 
 Jason: the "Custom Exercise Library & Workout Builder →" link under the tabs could confuse members, and most members can't open it anyway (it needs screening clearance plus coach clearance). Members should stay within the structure of their program; the Swap exercise button on each set card (PR #34) covers switching to the listed alternatives.

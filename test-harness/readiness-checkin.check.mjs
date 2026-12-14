@@ -129,7 +129,7 @@ const clickEl = (dom, element) =>
 
 // ---------- 1. The shared head-cold rule, in every check-in template ----------
 const readinessJs = readFileSync(SOURCE_DIR + "web/readiness.js", "utf8");
-const templates = ["athlete", "rpe", "conjugate", "functional", "essentials", "furnace"];
+const templates = ["athlete", "rpe", "conjugate", "functional", "essentials", "furnace", "alloy"];
 const strong = { workdayRpe: 1, energy: 10, soreness: 1, fatigue: [] };
 for (const name of templates) {
   const file = SOURCE_DIR + `web/program-${name}.js`;

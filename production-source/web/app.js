@@ -46,7 +46,8 @@ const conjugateProgram = typeof programMeta !== "undefined" && programMeta.progr
 // gated on conjugateProgram so the other programs render untouched.
 const functionalProgram = typeof programMeta !== "undefined" && programMeta.program === "functional";
 const essentialsProgram = typeof programMeta !== "undefined" && programMeta.program === "essentials";
-const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram;
+const alloyProgram = typeof programMeta !== "undefined" && programMeta.program === "alloy";
+const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram;
 // Control-room preview shells (journal.js sets previewMode there): the
 // app renders the real template, but nothing leaves the page — no survey
 // send, no Apple Health hand-off, and the journal layer stays in memory.
@@ -102,6 +103,7 @@ if (essentialsProgram) {
 <p>Keep optional conditioning at a pace that lets you speak in full sentences.</p>`;
 }
 if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
+if (alloyProgram) infoTips.band.body = "HIGH: power opener, the heavy main lift under an RPE 8 cap, a unilateral pair and the full engine finisher. MID: fewer sets, cap 7, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. Pain overrides training.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
   return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;
@@ -432,7 +434,7 @@ function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
   const hintHTML = key === "rpe" ? rpeStripHTML(value) : "";
   return `<label>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && rpeBodyweightChallengeSource(exercise) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
-const valueLabel = {reps:"Reps", ft:"Feet", in:"Inches", sec:"Seconds", min:"Minutes"};
+const valueLabel = {reps:"Reps", "reps/side":"Reps per side", ft:"Feet", in:"Inches", sec:"Seconds", "sec/side":"Seconds per side", min:"Minutes"};
 // Store broad jumps in inches so old journals and synced entries share one format.
 const jumpInchesToFeet = inches => Number((Number(inches) / 12).toFixed(2));
 const displayResult = (exercise,value) => exerciseLogKey(exercise)==="broad-jump" && validNumber(value) ?

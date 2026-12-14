@@ -206,6 +206,12 @@ const PROGRAM_PAGES = {
     blurb:"Two nonconsecutive strength days; an optional third when recovered. Four stable movement patterns in 15–30 minutes, scaled to readiness.",
     brand:'FOUNDRY<span class="brand-light"> STRENGTH</span>', brandLabel:"Foundry Strength workouts",
     themeColor:"#101318", attrs:""},
+  alloy:{script:"program-alloy.js", title:"Alloy Training Log",
+    description:"Eight weeks of hybrid training: heavy strength, power and a short engine finisher, plus a Norwegian 4×4 engine day — scaled by readiness.",
+    eyebrow:"8-WEEK HYBRID TEMPLATE", heading:"Strong and Fit. Same Program.",
+    blurb:"Three strength-and-engine sessions and an optional engine day. Power first, one heavy lift, a unilateral pair, then a short HYROX-style finisher — the check-in deploys the tier.",
+    brand:'ALLOY<span class="brand-light"> TRAINING</span>', brandLabel:"Alloy Training workouts",
+    themeColor:"#101318", attrs:""},
   conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
     description:"Tempered training for CGA Athletics members: heavy days and speed days in the same week, a max-effort lift that rotates weekly, waved speed work off tested bests, and accessories programmed to build the main lifts.",
     eyebrow:"TEMPERED TRAINING TEMPLATE", heading:"Heavy & Speed",
@@ -226,7 +232,8 @@ const MEMBER_PROGRAMS = [
   {id:"furnace", name:"FURNACE", station:"FURNACE template — timed total-body circuits"},
   {id:"conjugate", name:"Tempered", station:"Tempered template — heavy & speed barbell training"},
   {id:"functional", name:"Functional Performance", station:"Functional Performance — unilateral strength, power & movement quality"},
-  {id:"essentials", name:"Foundry Strength", station:"Foundry Strength — entry-level full-body strength"}
+  {id:"essentials", name:"Foundry Strength", station:"Foundry Strength — entry-level full-body strength"},
+  {id:"alloy", name:"ALLOY", station:"ALLOY — hybrid strength + engine (8 weeks)"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -1091,7 +1098,7 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
 // Megan's program. "template" marks the readiness-check-in programs,
 // whose previews deploy at a chosen band; the week counts are the
 // program modules' own shapes, stated once here for the seed builder.
-const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8};
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8};
 const CONTROL_PROGRAMS = [
   {id:"triphasic", name:"Forged", template:false},
   ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
@@ -1129,7 +1136,7 @@ function previewBootScript(entry, band) {
     low:{workdayRpe:8, energy:3, soreness:8}
   };
   const scores = {high:26, mid:18, low:9};
-  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"]};
+  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"], alloy:["squat", "hinge", "press"]};
   const circuits = ["ember", "anvil", "kindling", "bellows", "slag",
     "coal-bed", "draft", "scorch", "hearth", "wildfire"];
   const gear = {
@@ -1140,11 +1147,12 @@ function previewBootScript(entry, band) {
     furnace:{plyoBox:true, medBalls:true},
     essentials:{cables:false, dipBars:false, stabilityBall:false, kettlebells:false, treadmill:true,bands:false,pullUp:false,plyoBox:false,medBalls:false},
     functional:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
+    alloy:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     conjugate:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true}
   };
   const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
-    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:"};
+    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:"};
   const settings = entry.template
     ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
         gear:gear[entry.id], conditioningModality:"treadmill",

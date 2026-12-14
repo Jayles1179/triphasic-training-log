@@ -34,7 +34,7 @@ function load(program) {
 const fresh = () => ({ sets: {}, note: "", band: "mid", cycleVersion: 1 });
 const finished = (rows) => ({ sets: rows, note: "", band: "mid", cycleVersion: 1, finished: "2026-12-01T12:00:00.000Z" });
 const programs = ["program.js", "program-megan.js", "program-rpe.js", "program-athlete.js", "program-conjugate.js",
-  "program-functional.js", "program-essentials.js", "program-furnace.js"];
+  "program-functional.js", "program-essentials.js", "program-furnace.js", "program-alloy.js"];
 
 // 1. Every template builds all 48 weeks, with history piling up.
 for (const program of programs) {
