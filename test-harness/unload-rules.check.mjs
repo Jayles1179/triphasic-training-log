@@ -43,6 +43,7 @@ const templates = {
   "program-conjugate.js": { name: "conjugate", weeks: 8, unload: CYCLE_UNLOADS },
   "program-functional.js": { name: "functional", weeks: 8, unload: CYCLE_UNLOADS },
   "program-essentials.js": { name: "essentials", weeks: 8, unload: CYCLE_UNLOADS },
+  "program-alloy.js": { name: "alloy", weeks: 8, unload: CYCLE_UNLOADS },
   "program-furnace.js": { name: "furnace", weeks: 17, unload: CYCLE_UNLOADS }
 };
 

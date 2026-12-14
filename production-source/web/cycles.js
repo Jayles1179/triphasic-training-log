@@ -104,7 +104,12 @@ const cgaMainLiftIds = new Set([
   "goblet-squat", "row", "kb-deadlift",
   // Functional Performance: the paired strength lifts and the power drills
   "fp-split", "fp-dbbench", "fp-slrdl", "fp-row", "fp-step", "fp-reverse", "fp-lateral", "fp-csrow", "fp-pullup", "fp-pulldown",
-  "fp-kneelpress", "fp-jump", "fp-bound", "fp-hop", "fp-march", "fp-slam"
+  "fp-kneelpress", "fp-jump", "fp-bound", "fp-hop", "fp-march", "fp-slam",
+  // ALLOY: the main lifts, power openers and engine finishers stay; the
+  // unilateral pair and core move pivot each new cycle.
+  "al-squat", "al-goblet", "al-rdl", "al-dbrdl", "al-bench", "al-dbbench", "al-boxsquat", "al-bridge", "al-incline",
+  "al-boxjump", "al-squatjump", "al-snapdown", "al-march", "al-kbswing", "al-dbswing", "al-mbpass", "al-plyopush",
+  "al-fin-carry", "al-fin-lunge", "al-fin-wallball", "al-fin-thruster"
 ]);
 function cgaIsMainWork(exercise) {
   const id = String(exercise?.id ?? "");

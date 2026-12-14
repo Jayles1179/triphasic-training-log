@@ -46,7 +46,9 @@ const cgaUnloadSwapNames = {
   "conj-close-grip-bench": "Dumbbell bench press", "conj-incline-press": "Dumbbell bench press",
   "conj-paused-bench": "Dumbbell bench press", "conj-close-grip-incline": "Dumbbell bench press",
   "conj-pin-press": "Dumbbell bench press", "conj-board-press": "Dumbbell bench press",
-  "conj-bb-row": "One-arm dumbbell row"
+  "conj-bb-row": "One-arm dumbbell row",
+  // ALLOY
+  "al-squat": "Goblet squat", "al-rdl": "Dumbbell Romanian deadlift", "al-bench": "Dumbbell bench press"
 };
 
 function cgaProgramName() {

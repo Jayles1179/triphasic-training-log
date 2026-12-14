@@ -15,4 +15,8 @@ Implement → test the exact commit → merge → deploy → verify actual produ
 
 ## Build before you run or test
 
-The Worker bundle `production-source/dist/server/index.js` is build output and is not committed (a committed copy fell 376 lines behind the source). Run `node production-source/scripts/build.mjs` before `local-preview.mjs` or the test harness. `wrangler deploy` runs the same build itself (the `[build]` section in `wrangler.toml`), so the GitHub deploy and Cloudflare's own builder always ship the current source.
+The Worker bundle `production-source/dist/server/index.js` is build output and is not committed (a committed copy fell 376 lines behind the source). Run `node production-source/scripts/build.mjs` before `local-preview.mjs` or the test harness. `wrangler deploy` runs the same build itself (the `[build]` section in `wrangler.toml`), so the GitHub deploy always ships the current source.
+
+## One deployer — GitHub only (2026-12-14)
+
+Production deploys only through the GitHub **Deploy Triphasic Training Log** workflow: full tests, deploy, live asset check, authenticated readiness check. Cloudflare's Git builder (Workers Builds) is disconnected because it deployed untested code (2026-12-09, commit 2e18809 went live after the GitHub tests failed). Never reconnect Workers Builds or add another deploy path that skips the test gate. If a "Workers Builds" check ever appears on a commit again, treat it as a production-safety problem and tell Jason.
