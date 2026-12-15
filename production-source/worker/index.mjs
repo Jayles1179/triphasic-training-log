@@ -660,11 +660,8 @@ async function achievements(request, env, userId, url) {
 
 // --- Legacy client survey submissions ------------------------------------
 // POST /api/feedback stores one survey submission per call under the
-// signed-in account: the five tap answers (closed sets — the same lists
-// the front end offers in app.js; keep them in step) and one brief
-// opinion line for recommendations and error reports. The table is
-// created on first use, so no console step is needed. Nothing here reads
-// submissions back; the owner reads them from the database.
+// signed-in account. Older clients can still submit their original five
+// answers and a brief opinion. Existing responses appear in Members.
 const FEEDBACK_OPTIONS = {
   feel:["Smooth","About right","Too much tapping"],
   match:["Yes","Mostly","No"],

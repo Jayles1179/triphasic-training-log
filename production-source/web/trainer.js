@@ -10,8 +10,10 @@ function trainerWorkoutLink(inFocus = false) {
   return inFocus ? `<a class="trainer-in-workout" href="${href}">Personal Trainer</a>` :
     `<a class="trainer-workout-link" href="${href}">Personal Trainer <span>Adjust today or plan ahead</span></a>`;
 }
-function trainerRefresh() {
-  if (activeTab() === "trainer" && !document.activeElement?.matches("#trainer-checkin input, #trainer-checkin select, #trainer-checkin textarea")) render();
+function trainerRefresh(preserveInput = false) {
+  if (activeTab() !== "trainer") return;
+  if (preserveInput && document.activeElement?.matches("#trainer-checkin input, #trainer-checkin select, #trainer-checkin textarea")) return;
+  render();
 }
 async function trainerLoad(refresh = false) {
   if (trainerState.loading || trainerState.pending || (!refresh && trainerState.record) || previewActive()) return;
@@ -27,7 +29,7 @@ async function trainerLoad(refresh = false) {
     trainerState.error = "Couldn’t load your training record. Try again.";
   } finally {
     trainerState.loading = false;
-    trainerRefresh();
+    trainerRefresh(true);
   }
 }
 function trainerFormDefaults() {
@@ -122,7 +124,7 @@ function renderTrainer() {
   </section>
   ${trainerResponse(latest,session,saved,exercises)}
   <section class="panel trainer-checkin"><h2>${latest ? "Update your check-in" : "Your first check-in"}</h2>
-    <form id="trainer-checkin">
+    <form id="trainer-checkin" data-session-key="${trainerKey()}">
       <fieldset ${trainerState.pending ? "disabled" : ""}>
       ${trainerSelect("fit","How does this program fit your life right now?",trainerFit,draft.fit,true)}
       <div class="trainer-fields">
@@ -146,8 +148,7 @@ function renderTrainer() {
 }
 
 function trainerFormValue(form) {
-  const values = Object.fromEntries(new FormData(form));
-  return {...values, exercise:form.elements.exercise.selectedOptions[0]?.value ?? ""};
+  return Object.fromEntries(new FormData(form));
 }
 async function trainerSave(form) {
   if (trainerState.pending) return;
@@ -158,7 +159,7 @@ async function trainerSave(form) {
   trainerState.requestId ||= crypto.randomUUID();
   const draft = trainerState.draft;
   const entry = {...draft, minutes:Number(draft.minutes || 0), program:trainerProgramId(),
-    sessionKey:trainerKey(), id:trainerState.requestId,
+    sessionKey:form.dataset.sessionKey, id:trainerState.requestId,
     exerciseKey:draft.exercise,
     exercise:draft.exercise ? form.elements.exercise.selectedOptions[0].textContent : ""};
   trainerRefresh();

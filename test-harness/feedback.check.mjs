@@ -16,9 +16,8 @@
 //      squat primer and the contrast assisted-jump round rest (both part
 //      of the main-lift complex) excepted at 90;
 //  (f) the deadlift's Romanian-deadlift substitute carries 90 too.
-// Part C (source parity): the option lists the front end offers
-//  (surveyQuestions in app.js) and the worker accepts (FEEDBACK_OPTIONS
-//  in worker/index.mjs) are the same lists.
+// Part C: the shared workout uses Personal Trainer and the legacy feedback
+// endpoint continues to accept its original option lists.
 //
 // Run: node feedback.check.mjs   (exit code 0 = all checks passed)
 import { createServer } from "node:http";
