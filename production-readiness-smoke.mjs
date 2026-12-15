@@ -30,12 +30,34 @@ assert.equal(response.status,200);
 const result=await response.json();
 assert.ok(result.id && [1,2,3,4].includes(result.tier));
 assert.equal(result.bandLimit,({1:'high',2:'mid',3:'low',4:'low'})[result.tier]);
-const pain=await post({...input,acutePain:true,painAreas:['knee']});
-assert.equal(pain.status,200);
-const held=await pain.json();
-assert.equal(held.hold,true);
+assert.equal(result.configVersion,'readiness-v2','Production readiness is not Rubric v2');
+// Settled rules (task 33): acute pain caps at Tier 3 and eases the day —
+// it no longer cancels it; illness offers rest.
+const fresh={...input,jobTier:1,shift:'normal',stress:1,soreness:1,sleepHours:8};
+const painResponse=await post({...fresh,acutePain:true,painAreas:['knee']});
+assert.equal(painResponse.status,200);
+const pain=await painResponse.json();
+assert.equal(pain.tier,3);assert.equal(pain.hold,false);assert.ok(pain.overrides.includes('acute_pain'));
+const sickResponse=await post({...fresh,feelingSick:true});
+assert.equal(sickResponse.status,200);
+const held=await sickResponse.json();
+assert.equal(held.tier,4);assert.equal(held.hold,true);
+// Missing sleep is skipped and rescaled, never scored as zero.
+const noSleep={...fresh};delete noSleep.sleepHours;
+const unsleptResponse=await post({...noSleep,source:'checkin'});
+assert.equal(unsleptResponse.status,200);
+const unslept=await unsleptResponse.json();
+assert.equal(unslept.pillars.sleep,null);assert.equal(unslept.availableMax,50);
 const history=await request(endpoint,{headers});
 assert.equal(history.status,200);
 const rows=(await history.json()).checkins;
-assert.ok(rows.some(x=>x.id===result.id)&&rows.some(x=>x.id===held.id&&x.hold===true));
-console.log('LIVE authenticated isolated readiness: sign-in, identity, forged identity rejection, origin gate, persistence, band limit and pain hold passed');
+assert.ok(rows.some(x=>x.id===result.id)&&rows.some(x=>x.id===pain.id&&x.hold===false)&&rows.some(x=>x.id===held.id&&x.hold===true));
+console.log('LIVE authenticated isolated readiness: sign-in, identity, forged identity rejection, origin gate, persistence, band limit, Rubric v2 settled rules (pain eases, illness rests, missing sleep rescaled) passed');
+// Tasks 35-36: the daily check-in scores with the same code in the browser.
+const app=await (await request(origin+'/',{headers})).text();
+assert.ok(app.includes('<script src="readiness-v2.js" defer></script>'),'App shell does not load readiness-v2.js');
+const browser=await request(origin+'/readiness-v2.js?live='+Date.now(),{headers});
+assert.equal(browser.status,200);
+const browserCode=await browser.text();
+assert.ok(browserCode.includes('const cgaReadinessV2')&&browserCode.includes('"version": "readiness-v2"')&&browserCode.includes('"conflictMaxTier": 2'),'readiness-v2.js is not the settled Rubric v2');
+console.log('LIVE Rubric v2 in the daily check-in: app shell loads readiness-v2.js; served rubric is readiness-v2 with the settled conflict ceiling (Tier 2)');
