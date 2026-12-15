@@ -823,49 +823,52 @@ function occupationalCurrent(record){
   return record?.occupationalDate===occupationalDay() || Boolean(record?.band);
 }
 function occupationalResultHTML(record){
-  if(!record.occupationalTier||!occupationalCurrent(record))return "";
+  if(!record.occupationalTier||!occupationalCurrent(record)||record.readinessScore)return "";
   return '<div class="notice"><strong>Occupational readiness · Tier '+record.occupationalTier+' · '+Math.round(record.occupationalScore)+'/100</strong><p>'+
     (record.occupationalHold?'Rest or reschedule today. If pain or illness persists, seek qualified advice.':"Today's existing program and screening limits still apply. Maximum band: "+occupationalLimit(record.occupationalTier).toUpperCase()+".")+'</p></div>';
 }
-function occupationalCheckinHTML(draft,record){
-  if(previewActive())return "";
-  // Pre-filled from the main check-in (2026-12-13) so nothing is asked twice.
-  const v={soreness:draft.soreness!==null&&draft.soreness!==undefined?Math.ceil(draft.soreness/2):undefined,
-    feelingSick:draft.illness&&draft.illness!=="none"?"yes":undefined,...(draft.occInputs??{})},pick=(key,label,values)=>'<label class="field">'+label+'<select data-occ-input="'+key+'"><option value="">Select</option>'+values.map(([value,text])=>'<option value="'+value+'" '+(String(v[key]??"")===String(value)?"selected":"")+'>'+text+'</option>').join("")+'</select></label>';
-  const rating=[[1,"1 · Very low"],[2,"2 · Low"],[3,"3 · Moderate"],[4,"4 · High"],[5,"5 · Very high"]];
-  return '<details id="occupational-checkin" '+(draft.occOpen||record.occupationalTier?"open":"")+'><summary>Work, stress and pain details (optional)</summary><p class="muted">For people with physical jobs: adds your usual job demands, today’s shift and stress. Your answers above are already filled in. Saved privately to your account.</p>'+
-    pick("jobTier","Usual job demands",[[1,"Mostly seated"],[2,"Mixed physical work"],[3,"Heavy physical work"]])+
-    pick("shift","Today’s work",["off","light","normal","hard","brutal"].map(x=>[x,x]))+
-    pick("stress","Stress",rating)+pick("soreness","Soreness",rating)+
-    '<label class="field">Sleep last night (hours)<input data-occ-input="sleepHours" type="number" min="0" max="24" step=".5" value="'+escapeHTML(String(v.sleepHours??draft.sleep??""))+'"></label>'+
-    pick("acutePain","New or acute pain",[["no","No"],["yes","Yes"]])+pick("painArea","Pain area (if yes)",[["knee","Knee"],["low_back","Low back"],["shoulder","Shoulder"],["elbow_wrist","Elbow / wrist"],["hip","Hip"]])+
-    pick("feelingSick","Feeling ill",[["no","No"],["yes","Yes"]])+
-    '<button type="button" class="button" data-occ-save '+(draft.occPending?"disabled":"")+'>'+(draft.occPending?"Saving…":"Save readiness")+'</button>'+
-    (draft.occError?'<p role="alert">'+escapeHTML(draft.occError)+'</p>':"")+
-    occupationalResultHTML(record)+'</details>';
+// Saves the day's readiness answers and score to the member's private
+// history (POST /api/occupational-readiness, scored again on the server
+// with any same-source wearable baseline). Runs after the day is deployed
+// and never blocks or changes it; the server's professional-check notice
+// (pain 3+ days running) is added to the day when it comes back.
+function cgaReadinessSave(week, day, input) {
+  if (previewActive() || typeof fetch !== "function") return;
+  fetch("/api/occupational-readiness", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) })
+    .then(response => response.ok ? response.json() : null)
+    .then(result => {
+      if (!result || typeof result.id !== "string") return;
+      const saved = state.sessions[keyFor(week, day)];
+      if (!saved || saved.occupationalCheckin) return;
+      saved.occupationalCheckin = result.id;
+      if (result.notice && saved.readinessScore) saved.readinessScore.notice = result.notice;
+      persist();
+      if (state.week === week && state.day === day) render();
+    })
+    .catch(() => { /* offline: the score already on the day stands */ });
 }
-async function occupationalSave(button){
-  const draft=rpeDraft(),key=draft.key,record=currentRecord();
-  if(record.finished||record.band||record.workoutStartedAt||rpeSetsLogged(record)||previewActive()||draft.occPending)return;
-  const fields=Object.fromEntries([...view.querySelectorAll("[data-occ-input]")].map(el=>[el.dataset.occInput,el.value]));
-  draft.occInputs=fields;draft.occOpen=true;
-  if(["jobTier","shift","stress","soreness","sleepHours","acutePain","feelingSick"].some(k=>fields[k]==="")||(fields.acutePain==="yes"&&!fields.painArea)){
-    draft.occError="Answer every required readiness field and select the pain area if applicable.";render();return;
-  }
-  draft.occPending=true;draft.occError="";button.disabled=true;button.textContent="Saving…";
-  const deploy=view.querySelector("[data-rpe-deploy]");if(deploy)deploy.disabled=true;
-  try{
-    const payload={date:occupationalDay(),jobTier:Number(fields.jobTier),shift:fields.shift,stress:Number(fields.stress),soreness:Number(fields.soreness),sleepHours:Number(fields.sleepHours),acutePain:fields.acutePain==="yes",painAreas:fields.acutePain==="yes"?[fields.painArea]:[],feelingSick:fields.feelingSick==="yes"};
-    const response=await fetch("/api/occupational-readiness",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-    if(!response.ok)throw Error("save");
-    const result=await response.json();
-    if(![1,2,3,4].includes(result.tier)||!Number.isFinite(result.total)||typeof result.hold!=="boolean"||typeof result.id!=="string")throw Error("response");
-    if(rpeCheckinDraft!==draft||key!==keyFor(state.week,state.day)||currentRecord().band||currentRecord().finished)return;
-    const saved=mutateCurrent();
-    Object.assign(saved,{occupationalTier:result.tier,occupationalScore:result.total,occupationalHold:result.hold,occupationalCheckin:result.id,occupationalDate:payload.date});
-    persist();
-  }catch{draft.occError="Readiness could not be saved. Retry before using this result.";}
-  finally{draft.occPending=false;if(rpeCheckinDraft===draft)render();}
+// Usual work (task 35): asked once, remembered on this device, and used by
+// the readiness score's occupational pillar together with "How physical was
+// your day?". Unanswered, the score assumes mostly seated work, so it can
+// only be gentler, never stricter, than the member's real job would make it.
+// The day's readiness line under the band banner (task 35/36): kept out of
+// whyLine (a 400-character journal field) and built from the stamp.
+function cgaReadinessBannerHTML(saved) {
+  const stamp = saved?.readinessScore;
+  if (!stamp || stamp.version !== "readiness-v2") return "";
+  const rx = !furnaceProgram && typeof cgaReadinessRx === "function" ? cgaReadinessRx(stamp.tier) : null;
+  const line = stamp.limited ? `Readiness score ${stamp.total}/100 (Tier ${stamp.tier}) kept today at ${rpeBandLabels[saved.band] ?? saved.band}.`
+    : rx ? `Readiness score ${stamp.total}/100 (Tier ${stamp.tier}): RPE capped at ${rx.cap}${rx.fraction < 1 ? ", extra work trimmed" : ""}; your main lift keeps every set.`
+    : `Readiness score ${stamp.total}/100 (Tier ${stamp.tier}).`;
+  return `<br><span class="rpe-whyline cga-readiness-day">${escapeHTML(line)}${stamp.restRecommended ? " Rest was recommended — this is the lightest version." : ""}</span>` +
+    (stamp.notice ? `<br><strong class="rpe-whyline">${escapeHTML(stamp.notice)}</strong>` : "");
+}
+function cgaJobRowHTML() {
+  if (typeof cgaJobTier !== "function" || previewActive()) return "";
+  const tier = cgaJobTier();
+  if (tier) return `<p class="muted cga-job-line">Usual work: <strong>${cgaJobTierLabels[tier]}</strong> <button type="button" class="button cga-job-change" data-cga-job-change>Change</button></p>`;
+  return `<div class="rpe-checkin-row cga-job"><div class="rpe-checkin-head"><strong>Your usual work</strong><span>Asked once — it sharpens your readiness score</span></div>
+    <div class="cga-choices">${[1, 2, 3].map(value => `<button type="button" class="button" data-cga-job="${value}">${cgaJobTierLabels[value]}</button>`).join("")}</div></div>`;
 }
 function rpeCheckinHTML(session) {
   // Readiness check-in, redesigned 2026-12-13 (queue task 51): the same
@@ -903,18 +906,22 @@ function rpeCheckinHTML(session) {
   if (sickRest) {
     levelHTML = `<div class="cga-level cga-level-rest" role="status"><strong>Rest today</strong><span>Fever, chest, stomach or whole-body symptoms mean rest — the "neck check" doctors use. Your workout stays here for when you feel better. If you're unsure, check with your doctor.</span></div>`;
   } else if (answered && typeof rpeCheckinResult === "function") {
-    const preview = { workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness, fatigue: [] };
+    const preview = { workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness, fatigue: Object.entries(draft.fatigue ?? {}).map(([area, kind]) => ({ area, kind })) };
     if (draft.sleep !== "") preview.sleepHours = Number(draft.sleep);
     if (draft.illness === "above") preview.illness = "above";
     const result = rpeCheckinResult(preview, rpeSettings().experience);
     const band = occupationalBand(result.band, record);
     const meaning = { high: "The full plan.", mid: "The plan, a step easier.", low: "A lighter day — it still counts and keeps you moving forward." }[band] ?? "";
     const capWords = { energy: "very low energy", soreness: "heavy soreness", workday: "a brutal day" };
+    const v2 = result.readinessV2;
     const why = [
       ...(result.capsFired ?? []).map(cap => cap === "head-cold symptoms" ? cap : capWords[cap.split(" ")[0]] ?? cap),
+      ...(v2?.limited ? [`your readiness score (${v2.total}/100)`] : []),
       ...(band !== result.band ? ["your work and pain details"] : [])
     ];
     levelHTML = `<div class="cga-level cga-level-${band}" role="status"><div class="cga-level-head"><strong>Today's level: ${rpeBandLabels[band] ?? band}</strong>${infoButtonHTML("band")}</div><span>${meaning}${why.length ? ` Kept lower for ${why.join(" and ")}.` : ""}</span></div>`;
+    const rx = v2 && typeof cgaReadinessRx === "function" && !furnaceProgram ? cgaReadinessRx(v2.tier) : null;
+    if (v2) levelHTML = levelHTML.replace(/<\/div>$/, `<small class="cga-readiness-line">Readiness score ${v2.total}/100 · Tier ${v2.tier}${rx ? ` · RPE capped at ${rx.cap}${rx.fraction < 1 ? ", extra work trimmed" : ""}; your main lift keeps every set` : ""}${v2.jobTierAssumed ? " · tell us your usual work below for a sharper score" : ""}${v2.restRecommended ? " · <strong>Rest is recommended today.</strong> If you train, it's the lightest version." : ""}</small></div>`);
   }
   return `<div class="rpe-picker rpe-checkin cga-checkin">
     <h3>Today's check-in</h3>
@@ -941,10 +948,10 @@ function rpeCheckinHTML(session) {
       </div>`;
     }).join("")}</div>
     <p class="muted cga-ci-note">Sore eases that part of the workout. Pain swaps the movement out and adds a stop-and-check note.</p></div>
+    ${cgaJobRowHTML()}
     ${levelHTML}
     <div class="actions"><button type="button" class="button primary" data-rpe-deploy ${ready ? "" : "disabled"}>Start today's plan</button></div>
     ${ready || sickRest ? "" : occupationalHold ? '<p class="muted">Your work and pain details recommend rest today. Check in again on your next training day.</p>' : ""}
-    ${occupationalCheckinHTML(draft,record)}
   </div>`;
 }
 // The fatigue editor inside the band banner (v5): the flagged areas can
@@ -1006,6 +1013,7 @@ function rpeBandBannerHTML(session,saved) {
     ${downgradeLine}
     ${occupationalResultHTML(saved)}
     ${saved.whyLine ? `<br><span class="rpe-whyline">${escapeHTML(saved.whyLine)}</span>` : ""}
+    ${cgaReadinessBannerHTML(saved)}
     ${session.rpeCondNote ? `<br><strong>${escapeHTML(session.rpeCondNote)}</strong>` : ""}
     ${bandActions}
     ${fatigueLine}
@@ -2132,7 +2140,6 @@ function writeScoreField(record,field) {
 }
 view.addEventListener("input",event=>{
   const field = event.target;
-  if(field.dataset.occInput!==undefined){const draft=rpeDraft();(draft.occInputs??={})[field.dataset.occInput]=field.value;draft.occOpen=true;return;}
   if (!field.matches("[data-field],[data-score],#notes,#duration") || currentRecord().finished) return;
   if (field.validity && !field.validity.valid) {
     field.setAttribute("aria-invalid","true");
@@ -2325,7 +2332,8 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
-  if (button.hasAttribute("data-occ-save")) { void occupationalSave(button); return; }
+  if (button.hasAttribute("data-cga-job")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(Number(button.dataset.cgaJob)); render(); return; }
+  if (button.hasAttribute("data-cga-job-change")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(null); render(); return; }
   if (button.hasAttribute("data-workout-pause")) { cgaPauseToggle(); return; }
   if (button.hasAttribute("data-restart-day")) {
     const key=keyFor(state.week,state.day);
@@ -2468,9 +2476,22 @@ view.addEventListener("click",event=>{
     const record = mutateCurrent();
     record.checkin = checkin;
     record.computedScore = result.score;
-    record.computedBand = result.band;
+    record.computedBand = result.templateBand ?? result.band;
     if(!occupationalCurrent(record))for(const key of ["occupationalTier","occupationalScore","occupationalHold","occupationalCheckin","occupationalDate"])delete record[key];
     record.band = occupationalBand(result.band,record);
+    // Readiness Rubric v2 (task 35): stamp the score and its tier as the
+    // day's downgrade-only limit, so later level changes cannot go above it.
+    const readinessV2 = result.readinessV2;
+    if (readinessV2) {
+      const { input: readinessInput, version, ...readinessStamp } = readinessV2;
+      record.readinessScore = { version, ...readinessStamp };
+      if (!record.readinessScore.notice) delete record.readinessScore.notice;
+      // FURNACE only: the tier is a downgrade-only level limit (its level is
+      // the clock). Strength templates keep their own level; the tier is the
+      // overlay readiness.js applies to the day (caps, extras trimmed).
+      if (furnaceProgram) Object.assign(record, { occupationalTier: readinessV2.tier, occupationalScore: readinessV2.total, occupationalHold: false, occupationalDate: readinessInput.date });
+      cgaReadinessSave(state.week, state.day, readinessInput);
+    }
     if (furnaceProgram) {
       // Furnace stamps the circuit and its format instead of an anchor
       // and a block — the deployed session never changes its circuit.

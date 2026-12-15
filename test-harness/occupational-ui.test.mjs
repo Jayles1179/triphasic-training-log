@@ -6,7 +6,7 @@ import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {JSDOM,VirtualConsole} from "jsdom";
 
-test("built Worker: occupational check-in saves privately, offers rest for pain and only downgrades readiness-based prescriptions",async()=>{
+test("built Worker: every daily check-in is scored with Readiness Rubric v2, saved privately, and applied without overriding the template level (tasks 35-36)",async()=>{
  const source=new URL("../production-source/",import.meta.url);
  const bundle=await readFile(new URL("dist/server/index.js",source),"utf8");
  const {default:worker}=await import("data:text/javascript;base64,"+Buffer.from(bundle).toString("base64"));
@@ -41,31 +41,37 @@ test("built Worker: occupational check-in saves privately, offers rest for pain 
      w.fetch=(input,init={})=>{const headers=new Headers(init.headers||{});headers.set("Cookie",cookie);headers.set("Origin",origin);return fetch(new URL(typeof input==="string"?input:input.url,origin),{...init,headers});};
    }});
    const w=dom.window,d=w.document;
-   await until(()=>d.querySelector("[data-occ-save]")&&d.querySelector("#journal-status")?.textContent==="Log synced");
+   await until(()=>d.querySelector("[data-cga-job]")&&d.querySelector("#journal-status")?.textContent==="Log synced");
    const click=selector=>{const el=d.querySelector(selector);assert.ok(el,selector);el.click();};
-   const input=(key,value)=>{const el=d.querySelector('[data-occ-input="'+key+'"]');assert.ok(el,key);el.value=value;el.dispatchEvent(new w.Event("input",{bubbles:true}));};
-   for(const [field,value] of [["workday",1],["energy",10],["soreness",1]])click('[data-rpe-checkin="'+field+'"][data-value="'+value+'"]');
-   const checkin={jobTier:"3",shift:"hard",stress:"3",soreness:"2",sleepHours:"7",acutePain:"yes",painArea:"knee",feelingSick:"no"};
-   Object.entries(checkin).forEach(([key,value])=>input(key,value));
-   click("[data-occ-save]");
-   await until(()=>d.querySelector("#occupational-checkin")?.textContent.includes("Rest or reschedule"));
-   assert.equal(d.querySelector("[data-rpe-deploy]").disabled,true);
-   input("acutePain","no");click("[data-occ-save]");
-   await until(()=>d.querySelector("#occupational-checkin")?.textContent.includes("Maximum band: LOW")&&!d.querySelector("[data-rpe-deploy]").disabled);
+   assert.equal(d.querySelector("#occupational-checkin"),null,"the separate optional form is folded into the check-in");
+   // Heavy physical job, a hard day, low energy, sore, 5½–7 h sleep: the
+   // template's own level is MID (score 14) and stays MID (program
+   // structure first); Rubric v2 says 48/100, Tier 3 → RPE capped at 7 and
+   // extra work trimmed, the main lift keeps every set.
+   click('[data-cga-job="3"]');
+   await until(()=>d.querySelector(".cga-job-line"));
+   for(const [field,value] of [["workday",8],["energy",4],["soreness",4]])click('[data-rpe-checkin="'+field+'"][data-value="'+value+'"]');
+   click('[data-cga-sleep="6.5"]');
+   await until(()=>/Readiness score 48\/100 · Tier 3/.test(d.querySelector(".cga-level")?.textContent??""));
+   const level=d.querySelector(".cga-level").textContent;
+   assert.match(level,/Today's level: MID/);assert.match(level,/RPE capped at 7, extra work trimmed; your main lift keeps every set/);
    click("[data-rpe-deploy]");
-   await until(()=>d.querySelector(".rpe-band-banner")?.textContent.includes("LOW band"));
-   assert.equal(d.querySelector('[data-rpe-band="high"]'),null);
-   assert.equal(d.querySelector('[data-rpe-band="mid"]'),null);
-   let log, status;
+   await until(()=>d.querySelector(".rpe-band-banner")?.textContent.includes("MID band"));
+   assert.match(d.querySelector(".rpe-band-banner").textContent,/Readiness score 48\/100 \(Tier 3\): RPE capped at 7/);
+   let log, status, saved;
    for(let n=0;n<40;n++){
      const response=await fetch(origin+"/api/journal",{headers:{Cookie:cookie}});
      status=response.status;log=await response.json();
-     if(Object.values(log.sessions??{}).some(r=>r.band==="low"&&r.computedBand==="high"&&r.occupationalTier===3))break;
+     saved=Object.values(log.sessions??{}).find(r=>r.band==="mid"&&r.computedBand==="mid"&&r.readinessScore?.tier===3&&typeof r.occupationalCheckin==="string");
+     if(saved)break;
      await new Promise(r=>setTimeout(r,200));
    }
-   assert.ok(Object.values(log?.sessions??{}).some(r=>r.band==="low"&&r.computedBand==="high"&&r.occupationalTier===3),"Journal verification failed: HTTP "+status+"; UI "+d.querySelector("#journal-status")?.textContent);
+   assert.ok(saved,"Journal verification failed: HTTP "+status+"; UI "+d.querySelector("#journal-status")?.textContent);
+   assert.deepEqual({version:saved.readinessScore.version,total:saved.readinessScore.total,limited:saved.readinessScore.limited,jobTier:saved.readinessScore.jobTier},{version:"readiness-v2",total:48,limited:false,jobTier:3});
+   assert.equal(saved.occupationalTier,undefined,"strength templates keep their own level: no band limit stamped");
    const checkins=await (await fetch(endpoint,{headers:{Cookie:cookie}})).json();
-   assert.equal(checkins.checkins.length,2);
+   assert.equal(checkins.checkins.length,1);
+   assert.equal(checkins.checkins[0].tier,3);assert.equal(Math.round(checkins.checkins[0].total),48);assert.equal(checkins.checkins[0].hold,false);
    assert.equal((await (await fetch(endpoint,{headers:{Cookie:other}})).json()).checkins.length,0);
  }finally{dom?.window.close();await new Promise(resolve=>server.close(resolve));db.close();}
 });

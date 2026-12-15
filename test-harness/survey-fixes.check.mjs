@@ -247,12 +247,14 @@ try {
   check("(c) the next round's card is up-next-green",
     nextCard.classList.contains("up-next"),
     nextCard.className);
-  // Set 1 came in at RPE 5 under the LOW cap of 6, so the program's own
-  // within-session suggestion (v21) raises the next load to 35 — the
-  // prefill defers to it and fills only what is still empty: the RPE
-  // arrives as set 1's exact 5, and reps always stay blank.
-  check("(d) the up-next card arrives filled: suggested load 35, pre-filled RPE 5, reps blank",
-    nextCard.querySelector("input[data-field='load']").value === "35" &&
+  // These answers (workday 10, energy 2, soreness 9) also score Readiness
+  // Rubric v2 Tier 4 (task 36), which caps the day at RPE 5. Set 1 came
+  // in at RPE 5 — at that cap, not under it — so the program's own
+  // within-session suggestion (v21) holds the load at 30; the prefill
+  // defers to it and fills only what is still empty: the RPE arrives as
+  // set 1's exact 5, and reps always stay blank.
+  check("(d) the up-next card arrives filled: suggested load 30 (held at the Tier 4 cap), pre-filled RPE 5, reps blank",
+    nextCard.querySelector("input[data-field='load']").value === "30" &&
     nextCard.querySelector("input[data-field='rpe']").value === "5" &&
     nextCard.querySelector("input[data-field='value']").value === "",
     `load=${nextCard.querySelector("input[data-field='load']").value}`);

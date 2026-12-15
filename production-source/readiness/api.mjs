@@ -6,11 +6,17 @@ const closed=(v,keys)=>isObject(v)&&Object.keys(v).every(k=>keys.includes(k));
 const num=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
 const validDate=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 export function validateReadinessInput(v){
-  const keys=["date","jobTier","shift","beforeShift","yesterdayShift","stress","soreness","acutePain","painAreas","feelingSick","sleepHours","sleepTarget","sleepEfficiency","nonGymSteps","biometric"];
+  const keys=["date","jobTier","shift","beforeShift","yesterdayShift","stress","soreness","acutePain","painAreas","feelingSick","sleepHours","sleepTarget","sleepEfficiency","nonGymSteps","biometric","rpeOverrunSessions","source"];
   if(!closed(v,keys)||!validDate(v.date)||![1,2,3].includes(v.jobTier)||!CONFIG.occupation.shifts.includes(v.shift)||
     ![1,2,3,4,5].includes(v.stress)||![1,2,3,4,5].includes(v.soreness)||typeof v.acutePain!=="boolean"||typeof v.feelingSick!=="boolean"||
     !Array.isArray(v.painAreas)||v.painAreas.length>CONFIG.areas.length||v.painAreas.some(a=>!CONFIG.areas.includes(a))||
-    (v.acutePain&&!v.painAreas.length)||(!v.acutePain&&v.painAreas.length)||!num(v.sleepHours,0,24))return false;
+    (v.acutePain&&!v.painAreas.length)||(!v.acutePain&&v.painAreas.length))return false;
+  // Sleep is optional (packet v2: an unanswered sleep question skips the pillar).
+  if(v.sleepHours!==undefined&&!num(v.sleepHours,0,24))return false;
+  if(v.rpeOverrunSessions!==undefined&&(!Number.isInteger(v.rpeOverrunSessions)||!num(v.rpeOverrunSessions,0,10)))return false;
+  // Where the answers came from: the daily check-in (every check-in
+  // template, task 35) or the older optional work form.
+  if(v.source!==undefined&&!["checkin","manual"].includes(v.source))return false;
   if(v.beforeShift!==undefined&&typeof v.beforeShift!=="boolean")return false;
   if(v.beforeShift&&!CONFIG.occupation.shifts.includes(v.yesterdayShift))return false;
   if(v.yesterdayShift!==undefined&&!CONFIG.occupation.shifts.includes(v.yesterdayShift))return false;
@@ -25,7 +31,10 @@ export function validateReadinessInput(v){
   return true;
 }
 export function readinessBandLimit(tier){return ({1:"high",2:"mid",3:"low",4:"low"})[tier]??null;}
-export function readinessHold(input,result){return input.acutePain||input.feelingSick||result.tier===4;}
+// Settled (task 33): acute pain caps the day at Tier 3 and swaps around the
+// painful area — it does not cancel the workout. Rest is offered for
+// illness or Tier 4.
+export function readinessHold(input,result){return input.feelingSick||result.tier===4;}
 export function conservativeBand(band,tier){
  const order={low:1,mid:2,high:3},limit=readinessBandLimit(tier);
  return limit&&order[band]>order[limit]?limit:band;
@@ -69,7 +78,7 @@ export async function readinessRoute(request,db,userId,url,json,schema){
  db.prepare("INSERT INTO readiness_profiles(user_id,job_tier,sleep_target_hrs,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET job_tier=excluded.job_tier,sleep_target_hrs=excluded.sleep_target_hrs,updated_at=excluded.updated_at").bind(userId,input.jobTier,input.sleepTarget??CONFIG.sleep.target,now),
  db.prepare("INSERT INTO daily_readiness_checkins(user_id,checkin_id,local_date,inputs,created_at) VALUES(?,?,?,?,?)").bind(userId,id,input.date,JSON.stringify(input),now),
  db.prepare("INSERT INTO daily_readiness_results(user_id,checkin_id,config_version,result,total,tier,created_at) VALUES(?,?,?,?,?,?,?)").bind(userId,id,CONFIG.version,JSON.stringify(result),result.total,result.tier,now)];
- if(b)statements.push(db.prepare("INSERT INTO readiness_biometrics(user_id,local_date,source,hrv_type,hrv,rhr,sleep_hours,sleep_efficiency,non_gym_steps) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,local_date,source,hrv_type) DO UPDATE SET hrv=excluded.hrv,rhr=excluded.rhr,sleep_hours=excluded.sleep_hours,sleep_efficiency=excluded.sleep_efficiency,non_gym_steps=excluded.non_gym_steps").bind(userId,input.date,b.source,b.hrvType,b.hrv,b.rhr,b.sleepHours??input.sleepHours,b.sleepEfficiency??input.sleepEfficiency??null,input.nonGymSteps??null));
+ if(b)statements.push(db.prepare("INSERT INTO readiness_biometrics(user_id,local_date,source,hrv_type,hrv,rhr,sleep_hours,sleep_efficiency,non_gym_steps) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,local_date,source,hrv_type) DO UPDATE SET hrv=excluded.hrv,rhr=excluded.rhr,sleep_hours=excluded.sleep_hours,sleep_efficiency=excluded.sleep_efficiency,non_gym_steps=excluded.non_gym_steps").bind(userId,input.date,b.source,b.hrvType,b.hrv,b.rhr,b.sleepHours??input.sleepHours??null,b.sleepEfficiency??input.sleepEfficiency??null,input.nonGymSteps??null));
  await db.batch(statements);
  return json({id,date:input.date,...result});
 }

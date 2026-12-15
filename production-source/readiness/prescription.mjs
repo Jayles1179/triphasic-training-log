@@ -9,12 +9,19 @@ export function prescribe(session,result,library,options={},c=CONFIG){
  const equipment=options.equipmentTier??"bodyweight", skill=options.skillLevel??"beginner";
  const canUse=m=>m&&c.equipment.indexOf(m.equipment_tier)<=c.equipment.indexOf(equipment)&&c.skill.indexOf(m.skill_level)<=c.skill.indexOf(skill)&&!(m.required_gear??[]).some(x=>!(options.gear??[]).includes(x))&&!m.body_area_loaded.some(x=>pain.has(x));
  const getMeta=e=>library[e.logKey??e.id];
+ // Settled rule (task 33): a template's primary lift keeps its place and its
+ // sets at every tier; readiness only caps its RPE. Acute pain in an area it
+ // loads is the one exception (safety): the program's own pattern-matched
+ // alternative replaces it, or it is held for today with no safe swap.
+ const isPrimary=e=>e.role==="primary"||c.primaryFlags.some(k=>e[k]===true);
  const candidates=original.flatMap(e=>{
    const m=getMeta(e);
    if(!m){decisions.push({id:e.id,reason:"unclassified"});return [];}
-   const hard=result.tier===3&&(m.cns_demand>=rule.swapDemand||m.axial_load>=rule.swapDemand);
-   const gentle=result.tier===4&&(m.cns_demand>1||m.axial_load>1||m.equipment_tier!=="bodyweight");
-   const required=hard||gentle||!canUse(m);
+   const primary=isPrimary(e);
+   const painHit=m.body_area_loaded.some(x=>pain.has(x));
+   const hard=!primary&&result.tier===3&&(m.cns_demand>=rule.swapDemand||m.axial_load>=rule.swapDemand);
+   const gentle=!primary&&result.tier===4&&(m.cns_demand>1||m.axial_load>1||m.equipment_tier!=="bodyweight");
+   const required=hard||gentle||(primary?painHit:!canUse(m));
    let picked=e,meta=m;
    if(required){
      const key=gentle?m.swap_tier4_id:m.swap_tier3_id;
@@ -28,12 +35,14 @@ export function prescribe(session,result,library,options={},c=CONFIG){
    if(!Number.isInteger(sets)||sets<1){decisions.push({id:e.id,reason:"unsupported_set_structure"});return [];}
    const cap=Math.min(finite(e.cap)?e.cap:rule.cap,finite(picked.cap)?picked.cap:rule.cap,rule.cap,finite(options.screeningCap)?options.screeningCap:rule.cap,meta.default_rpe_range[1]);
    if(options.bodyweightOnly&&picked.weighted){decisions.push({id:e.id,reason:"screening_bodyweight_only"});return [];}
-   return [{exercise:{...picked,sets,cap},meta,originalSets:sets,role:e.optional?"optional":e.role??"required"}];
+   return [{exercise:{...picked,sets,cap},meta,originalSets:sets,primary,role:primary?"primary":e.optional?"optional":e.role??"required"}];
  });
- const target=Math.floor(candidates.reduce((n,x)=>n+x.originalSets,0)*rule.fraction+0.5);
+ // Volume fraction applies to everything except primary lifts.
+ const scaled=candidates.filter(x=>!x.primary);
+ const target=Math.floor(scaled.reduce((n,x)=>n+x.originalSets,0)*rule.fraction+0.5);
  let allocated=0;
- for(const x of candidates){x.exercise.sets=Math.floor(x.originalSets*rule.fraction);allocated+=x.exercise.sets;}
- const byRemainder=candidates.slice().sort((a,b)=>(b.originalSets*rule.fraction%1)-(a.originalSets*rule.fraction%1));
+ for(const x of scaled){x.exercise.sets=Math.floor(x.originalSets*rule.fraction);allocated+=x.exercise.sets;}
+ const byRemainder=scaled.slice().sort((a,b)=>(b.originalSets*rule.fraction%1)-(a.originalSets*rule.fraction%1));
  for(const x of byRemainder){if(allocated>=target)break;if(x.exercise.sets<x.originalSets){x.exercise.sets++;allocated++;}}
  const kept=candidates.filter(x=>x.exercise.sets>0);
  const minutes=options.minutes;
@@ -46,7 +55,7 @@ export function prescribe(session,result,library,options={},c=CONFIG){
  for(const roles of [c.timeTrim.optionalRoles,c.timeTrim.accessoryRoles]){
    for(const x of [...kept].reverse()){
      if(duration()<=budget)break;
-     if(!roles.includes(x.role)||x.exercise.group||x.exercise.conjMain||x.exercise.power||x.exercise.tempoGuidance)continue;
+     if(x.primary||!roles.includes(x.role)||x.exercise.group||x.exercise.conjMain||x.exercise.power||x.exercise.tempoGuidance)continue;
      const floor=c.timeTrim.optionalRoles.includes(x.role)?0:c.timeTrim.minimumAccessorySets;
      const before=x.exercise.sets;
      while(duration()>budget&&x.exercise.sets>floor)x.exercise.sets--;

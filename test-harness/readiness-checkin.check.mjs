@@ -177,15 +177,21 @@ try {
     level().includes("Answer the three questions") && !startOn());
   check("the level box has its 'i' explainer from the start", !!doc.querySelector(".cga-level [data-info-tip='band']"));
   check("the button reads Start today's plan", doc.querySelector("[data-rpe-deploy]")?.textContent.trim() === "Start today's plan");
-  check("the optional form has a plain name", doc.querySelector("#occupational-checkin summary")?.textContent === "Work, stress and pain details (optional)");
+  check("the separate optional work form is gone — its questions live in the check-in (task 35)", !doc.querySelector("#occupational-checkin") && !doc.querySelector("[data-occ-save]"));
+  check("usual work is asked once, in plain words, inside the check-in",
+    doc.querySelectorAll("[data-cga-job]").length === 3 && doc.querySelector(".cga-job")?.textContent.includes("Asked once"));
 
   clickEl(dom, doc.querySelector("[data-rpe-checkin='workday'][data-value='1']"));
   clickEl(dom, doc.querySelector("[data-rpe-checkin='energy'][data-value='10']"));
   clickEl(dom, doc.querySelector("[data-rpe-checkin='soreness'][data-value='1']"));
   await until(() => level().startsWith("Today's level: HIGH"));
   check("answering shows today's level live (HIGH, the full plan)", level().includes("Today's level: HIGH") && level().includes("The full plan") && startOn(), level());
-  check("the optional form is pre-filled from the soreness answer",
-    doc.querySelector("[data-occ-input='soreness']")?.value === "1", doc.querySelector("[data-occ-input='soreness']")?.value);
+  check("the level box shows the readiness score from the same answers (Rubric v2)",
+    /Readiness score 100\/100 · Tier 1/.test(level()) && level().includes("tell us your usual work"), level());
+  clickEl(dom, doc.querySelector("[data-cga-job='3']"));
+  await until(() => !!doc.querySelector(".cga-job-line"));
+  check("picking usual work saves it and folds it to one line with Change",
+    doc.querySelector(".cga-job-line")?.textContent.includes("Heavy physical work") && !!doc.querySelector("[data-cga-job-change]") && !level().includes("tell us your usual work"), level());
 
   clickEl(dom, doc.querySelector("[data-cga-sleep='7.5']"));
   await until(() => pressed("[data-cga-sleep='7.5']"));
@@ -200,8 +206,7 @@ try {
   await until(() => level().includes("LOW"));
   check("a head cold drops the level to LOW and says why",
     level().includes("Today's level: LOW") && level().includes("head-cold symptoms") && startOn(), level());
-  check("the optional form shows feeling sick from the neck check",
-    doc.querySelector("[data-occ-input='feelingSick']") ? doc.querySelector("[data-occ-input='feelingSick']").value === "yes" : true);
+  check("a head cold still shows the readiness score line", /Readiness score \d+\/100 · Tier [1-4]/.test(level()), level());
 
   clickEl(dom, doc.querySelector("[data-cga-ill='below']"));
   await until(() => level().startsWith("Rest today"));

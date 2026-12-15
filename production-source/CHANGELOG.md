@@ -1,5 +1,32 @@
 # Triphasic Training Log changelog
 
+## 2026-12-15 — Readiness Rubric v2 (queue tasks 33, 35, 36)
+
+Jason: integrate the Dec 9 *CGA Athletics Roundtable Packet v2* into the build, settle the safety-tier rules without overriding primary lifts or the program's structure, then wire it into the daily check-in and the workout.
+
+- **Task 33, rubric and settled rules** (`production-source/readiness/`, version `readiness-v2`; full rules in its README):
+  - The packet's four pillars, gap-free bands and occupational table.
+  - Missing sleep or wearable data skips the pillar and rescales it (never scored as zero). Days 15–30 blend in the personal baseline.
+  - Feedback loop: logged RPE 1.5+ over target two sessions running → one tier lower.
+  - **Settled:** a wearable-vs-feel conflict alone never sets a ceiling below Tier 2. This resolves the old contradiction, so the packet's own worked example (brutal shift, 65) is Tier 2 as written.
+  - **Settled:** an occupational 0 alone caps at Tier 2.
+  - **Settled:** acute pain caps at Tier 3 and swaps around the area; it does not cancel the workout.
+  - **Settled:** `prescribe()` never swaps, set-cuts or time-trims a primary lift and only caps its RPE. The one exception is acute pain in the area it loads, which uses the program's own pattern-matched alternative.
+- **Task 35, every daily check-in:**
+  - The same scoring code is served to the browser as `readiness-v2.js`, and every check-in on the seven check-in templates is scored with it from the answers already given.
+  - Usual work is asked once and remembered. The level box shows the score live.
+  - The day stamps `readinessScore` and saves it privately (`POST /api/occupational-readiness`, `source: "checkin"`).
+  - The separate optional "Work, stress and pain" form is folded in.
+- **Task 36, prescriptions:**
+  - The template's own HIGH/MID/LOW stands, so program structure comes first. The tier is an overlay: RPE caps of 8 / 7 / 5 at Tier 2 / 3 / 4, and non-primary sets ×0.725 / ×0.5 at Tier 3 / 4.
+  - Primary lifts keep every set. Benchmarks are untouched. FURNACE (circuits, no primary lifts) lowers its clock level instead.
+  - Tier 4 recommends rest and still offers the lightest version.
+- **Tests:**
+  - `occupational-readiness.test.mjs`: 30 tests, including every packet worked example and each settled rule.
+  - `occupational-ui.test.mjs`: the built Worker end to end.
+  - New `readiness-prescription.check.mjs` (44 checks, all seven check-in templates in the real app): template level kept, every capped exercise at or below the tier cap, only non-primary work trimmed, primary lift identical with every set, FURNACE lowered with the same circuit, stamp saved, Tier 4 rest.
+  - `readiness-checkin` and `survey-fixes` updated.
+
 ## 2026-12-14 — Exercise demos: one specific video per exercise, played inside the app
 
 Jason: tapping an exercise sent members to YouTube search results, not to a demo of that exercise, and took them out of the app. He wanted a specific demo for every exercise, no paid library and no subscription.
