@@ -94,8 +94,15 @@ const fixtures=[
     "baseline": null
   }
 ];
-for(const [index,total,tier] of [[0,88,3],[1,74,2],[2,65,3],[3,64,2]])test('fixture '+['A','B','C (written conflict rule)','D'][index],()=>{const r=scoreReadiness(fixtures[index]);assert.equal(r.total,total);assert.equal(r.tier,tier);});
-test('fixture C: safety override takes precedence over base tier 2',()=>{const r=scoreReadiness(fixtures[2]);assert.equal(r.baseTier,2);assert.equal(r.tier,3);assert.ok(r.overrides.includes("subjective_objective_conflict"));});
+// Packet v2 worked examples (Dec 9 Roundtable Packet v2), settled task 33.
+for(const [index,total,tier] of [[0,88,3],[1,74,2],[2,65,2],[3,64,2]])test('packet v2 worked example '+['A desk worker, sore knee → 3','B heavy laborer, normal day → 2','C tradesperson, brutal shift → 2','D office worker, no wearable → 2'][index],()=>{const r=scoreReadiness(fixtures[index]);assert.equal(r.total,total);assert.equal(r.tier,tier);});
+test('settled: a wearable-vs-feel conflict never sets a ceiling below Tier 2 by itself (fixture C stays Tier 2)',()=>{const r=scoreReadiness(fixtures[2]);assert.equal(r.baseTier,2);assert.equal(r.tier,2);assert.ok(r.overrides.includes("subjective_objective_conflict"));});
+test('settled: feels wrecked with great biometrics → Tier 2, not Tier 1',()=>{const x={...structuredClone(fixtures[2]),shift:'off',stress:5,soreness:3};const r=scoreReadiness(x);assert.equal(r.baseTier,1);assert.equal(r.tier,2);});
+test('settled: occupational 0 alone caps at Tier 2 (does not force Tier 3)',()=>{const r=scoreReadiness({...fixtures[3],jobTier:3,shift:'brutal',stress:1,soreness:1,sleepHours:8});assert.equal(r.pillars.occupational,0);assert.equal(r.tier,2);assert.ok(r.overrides.includes('one_zero_pillar'));});
+test('missing sleep answer skips the pillar and rescales (never scored as zero)',()=>{const r=scoreReadiness({...fixtures[3],sleepHours:undefined});assert.equal(r.pillars.sleep,null);assert.equal(r.availableMax,50);assert.equal(r.total,(28+2+8)*2);});
+test('days 15-30 blend the personal baseline in; days 1-14 ignore it',()=>{assert.equal(scoreReadiness({...fixtures[1],daysSinceStart:22}).components.autonomicWeight,0.5);assert.equal(scoreReadiness({...fixtures[1],daysSinceStart:22}).availableMax,87.5);assert.equal(scoreReadiness({...fixtures[1],daysSinceStart:10}).pillars.autonomic,null);assert.equal(scoreReadiness({...fixtures[1],daysSinceStart:40}).components.autonomicWeight,1);});
+test('feedback loop: RPE beat its target by 1.5+ two sessions running → one tier lower, never past Tier 3 alone',()=>{assert.equal(scoreReadiness({...fixtures[1],rpeOverrunSessions:2}).tier,3);assert.equal(scoreReadiness({...fixtures[1],rpeOverrunSessions:1}).tier,2);const fresh={...fixtures[3],stress:1,soreness:1,sleepHours:8};assert.equal(scoreReadiness(fresh).tier,1);assert.equal(scoreReadiness({...fresh,rpeOverrunSessions:2}).tier,2);assert.equal(scoreReadiness({...fixtures[0],rpeOverrunSessions:3}).tier,3);});
+test('pain and illness overrides still win (pain max Tier 3, sick Tier 4)',()=>{assert.equal(scoreReadiness(fixtures[0]).tier,3);assert.equal(scoreReadiness({...fixtures[1],feelingSick:true}).tier,4);});
 test('missing autonomic is not zero',()=>assert.equal(scoreReadiness(fixtures[3]).pillars.autonomic,null));
 test('source and HRV metric isolation',()=>{const x=structuredClone(fixtures[0]);x.baseline.hrvType='RMSSD';assert.equal(scoreReadiness(x).pillars.autonomic,null);});
 test('sick cannot be upgraded by conflict',()=>assert.equal(scoreReadiness({...fixtures[0],feelingSick:true}).tier,4));
@@ -109,6 +116,9 @@ test('required work cannot be rushed to fit an impossible time budget',()=>{cons
 
 import { RPE_LIBRARY } from '../production-source/readiness/rpe-library.mjs';
 test('curated RPE metadata is valid',()=>assert.deepEqual(validateExerciseLibrary(RPE_LIBRARY),[]));
+test('primary lift keeps its place and every set at Tier 3 and 4; only its RPE is capped',()=>{const lib={squat:{...meta('squat',['knee'],'box'),cns_demand:3,axial_load:3},box:meta('squat',['knee']),row:meta('pull_h',[])};for(const tier of [3,4]){const p=prescribe({exercises:[{id:'squat',sets:5,role:'primary'},{id:'row',sets:4}]},{tier},lib,{resolveSwap:(e,k)=>({id:k})});const sq=p.session.exercises.find(e=>e.id==='squat');assert.ok(sq,'primary kept at tier '+tier);assert.equal(sq.sets,5);assert.equal(sq.cap,tier===3?7:5);assert.ok(p.session.exercises.find(e=>e.id==='row').sets<4);}});
+test('primary lift is never time-trimmed; accessories go first',()=>{const lib={squat:meta('squat',[]),row:meta('pull_h',[])};const p=prescribe({exercises:[{id:'squat',sets:4,role:'primary'},{id:'row',sets:4,role:'accessory'}]},{tier:1},lib,{minutes:15});assert.equal(p.session.exercises.find(e=>e.id==='squat').sets,4);assert.ok((p.session.exercises.find(e=>e.id==='row')?.sets??0)<4);});
+test('acute pain in its loaded area is the one thing that changes a primary lift: the program\'s own pattern-matched alternative',()=>{const lib={squat:meta('squat',['knee'],'split'),split:meta('squat',['hip'])};const p=prescribe({exercises:[{id:'squat',sets:4,role:'primary'}]},{tier:3,painAreas:['knee']},lib,{resolveSwap:(e,k)=>({id:k})});assert.equal(p.session.exercises[0].id,'split');assert.equal(p.session.exercises[0].sets,4);const held=prescribe({exercises:[{id:'squat',sets:4,role:'primary'}]},{tier:3,painAreas:['knee']},{squat:meta('squat',['knee'])},{});assert.equal(held.session.exercises.length,0);});
 test('tier 4 keeps already-gentle movements',()=>{const p=prescribe({exercises:[{id:'rpe-dead-bug',sets:4}]},{tier:4},RPE_LIBRARY);assert.equal(p.session.exercises[0].sets,2);assert.equal(p.session.exercises[0].cap,5);});
 test('knee flagged in fixture A removes knee-loaded squat',()=>{const p=prescribe({exercises:[{id:'rpe-squat',sets:4},{id:'rpe-dead-bug',sets:4}]},scoreReadiness(fixtures[0]),RPE_LIBRARY,{equipmentTier:'full_gym',skillLevel:'advanced',gear:['barbell','rack'],resolveSwap:(e,k)=>({id:k})});assert.ok(p.session.exercises.every(e=>!RPE_LIBRARY[e.id].body_area_loaded.includes('knee')));assert.ok(p.decisions.some(d=>d.id==='rpe-squat'));});
 
@@ -132,9 +142,9 @@ test('manual API requires explicit answers; rejects foreign account and forged b
  assert.equal(validateReadinessInput({...good,date:'2026-02-31'}),false);
  assert.equal(validateReadinessInput({...good,biometric:{source:'apple',hrvType:'SDNN',hrv:50,rhr:55}}),true);
 });
-test('occupational band is downgrade-only and pain or illness offers rest',()=>{
+test('readiness band is downgrade-only; illness or Tier 4 offers rest; pain eases the day instead of cancelling it',()=>{
  assert.equal(readinessBandLimit(3),'low');assert.equal(conservativeBand('high',3),'low');
- assert.equal(conservativeBand('low',1),'low');assert.equal(readinessHold({acutePain:true},{tier:1}),true);
+ assert.equal(conservativeBand('low',1),'low');assert.equal(readinessHold({acutePain:true},{tier:3}),false);
  assert.equal(readinessHold({feelingSick:true},{tier:1}),true);assert.equal(readinessHold({},{tier:4}),true);
 });
 

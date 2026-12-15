@@ -38,17 +38,28 @@ export function scoreReadiness(input,c=CONFIG){
     rhr=c.rhr.points[delta<=c.rhr.thresholds[0]?0:delta<=c.rhr.thresholds[1]?1:2];
     autonomic=hrv+rhr;
   }
+  // Packet v2 cold start: days 1-14 self-report only; days 15-30 blend the
+  // personal baseline in; day 30+ fully personal. Unknown start = personal.
+  const span=c.baseline.windowDays-c.baseline.minNights;
+  const autonomicWeight=autonomic===null?0:finite(input.daysSinceStart)&&input.daysSinceStart<c.baseline.windowDays?Math.max(0,Math.min(1,(input.daysSinceStart-c.baseline.minNights)/span)):1;
+  if(autonomic!==null)autonomic=autonomicWeight>0?autonomic*autonomicWeight:null;
   const target=input.sleepTarget??c.sleep.target;
   const hours=eligible&&finite(biometric.sleepHours)?biometric.sleepHours:input.sleepHours;
-  invariant(finite(target)&&target>0&&finite(hours)&&hours>=0&&hours<=24,"valid sleep hours and target required");
-  const ratio=hours/target;
-  let sleep=c.sleep.points[c.sleep.thresholds.findIndex(v=>ratio>=v)===-1?c.sleep.thresholds.length:c.sleep.thresholds.findIndex(v=>ratio>=v)];
-  const eff=eligible&&finite(biometric.sleepEfficiency)?biometric.sleepEfficiency:input.sleepEfficiency;
-  if(finite(eff)){invariant(eff>=0&&eff<=1,"sleep efficiency must be fraction");if(eff<c.sleep.efficiencyMin)sleep=Math.max(0,sleep-c.sleep.efficiencyPenalty);}
+  invariant(finite(target)&&target>0,"valid sleep target required");
+  // Sleep not answered and no wearable night: the pillar is skipped and the
+  // total rescaled (packet v2 missing-data rule) — never scored as zero.
+  let sleep=null;
+  if(hours!==undefined&&hours!==null){
+    invariant(finite(hours)&&hours>=0&&hours<=24,"valid sleep hours required");
+    const ratio=hours/target, band=c.sleep.thresholds.findIndex(v=>ratio>=v);
+    sleep=c.sleep.points[band===-1?c.sleep.thresholds.length:band];
+    const eff=eligible&&finite(biometric.sleepEfficiency)?biometric.sleepEfficiency:input.sleepEfficiency;
+    if(finite(eff)){invariant(eff>=0&&eff<=1,"sleep efficiency must be fraction");if(eff<c.sleep.efficiencyMin)sleep=Math.max(0,sleep-c.sleep.efficiencyPenalty);}
+  }
   const occupational=o.matrix[row][input.jobTier-1];
   const subjective=c.subjective[input.stress-1]+c.subjective[input.soreness-1];
   const pillars={autonomic,sleep,occupational,subjective};
-  const availableMax=c.scoreMax-(autonomic===null?c.pillarMax.autonomic:0);
+  const availableMax=c.scoreMax-c.pillarMax.autonomic*(1-autonomicWeight)-(sleep===null?c.pillarMax.sleep:0);
   const raw=Object.values(pillars).reduce((s,v)=>s+(v??0),0);
   const total=raw*c.scoreMax/availableMax;
   let tier=total>=c.tiers[0]?1:total>=c.tiers[1]?2:total>=c.tiers[2]?3:4;
@@ -59,6 +70,12 @@ export function scoreReadiness(input,c=CONFIG){
   const zeros=Object.values(pillars).filter(x=>x===0).length;
   if(zeros>=2)cap(c.overrides.twoZeroTier,"two_zero_pillars");else if(zeros===1)cap(c.overrides.oneZeroTier,"one_zero_pillar");
   if(o.zeroForcesTier3&&occupational===0)cap(c.overrides.twoZeroTier,"occupational_zero");
-  if(autonomic!==null){const discrepancy=Math.abs((autonomic+sleep)/(c.pillarMax.autonomic+c.pillarMax.sleep)*100-subjective/c.pillarMax.subjective*100);if(discrepancy>=c.overrides.conflictPoints){tier=Math.max(tier,Math.min(tier+1,c.overrides.conflictMaxTier));overrides.push("subjective_objective_conflict");}}
-  return {configVersion:c.version,pillars,components:{hrv,rhr},raw,availableMax,total,baseTier,tier,overrides,stepsAdjusted,effectiveShift:o.shifts[row],painAreas:input.acutePain?painAreas:[],restOffered:input.feelingSick,notice:input.acutePain&&input.painStreak>=c.overrides.painStreak?"Consider checking with a qualified professional.":null};
+  // Settled (task 33): wearable vs. feel conflict drops one tier, and the
+  // conflict alone never sets a ceiling below Tier 2 — "feels wrecked with
+  // great biometrics gets Tier 2, not Tier 1" (packet v2). Pain, illness and
+  // zero-pillar overrides are separate and still apply in full.
+  if(autonomic!==null&&autonomicWeight===1){const objective=(autonomic+(sleep??0))/(c.pillarMax.autonomic+(sleep===null?0:c.pillarMax.sleep))*100;const discrepancy=Math.abs(objective-subjective/c.pillarMax.subjective*100);if(discrepancy>=c.overrides.conflictPoints){overrides.push("subjective_objective_conflict");if(tier<c.overrides.conflictMaxTier)tier=Math.min(tier+1,c.overrides.conflictMaxTier);}}
+  // Feedback loop: logged RPE beat its target by 1.5+ two sessions running.
+  if(finite(input.rpeOverrunSessions)&&input.rpeOverrunSessions>=c.feedback.sessions&&tier<c.feedback.maxTier){tier=Math.min(tier+1,c.feedback.maxTier);overrides.push("rpe_feedback");}
+  return {configVersion:c.version,pillars,components:{hrv,rhr,autonomicWeight},raw,availableMax,total,baseTier,tier,overrides,stepsAdjusted,effectiveShift:o.shifts[row],painAreas:input.acutePain?painAreas:[],restOffered:input.feelingSick,notice:input.acutePain&&input.painStreak>=c.overrides.painStreak?"Consider checking with a qualified professional.":null};
 }

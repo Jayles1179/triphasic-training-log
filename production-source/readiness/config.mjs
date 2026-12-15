@@ -1,6 +1,7 @@
-// Central tuning configuration; manual occupational readiness is opt-in.
+// Central tuning configuration — Readiness Rubric v2 (CGA Athletics Roundtable
+// Packet v2, Dec 9 2026; settled rules in README.md, queue task 33).
 export const CONFIG = {
-  "version": "occupational-v1",
+  "version": "readiness-v2",
   "enabled": true,
   "pillarMax": {
     "autonomic": 25,
@@ -97,6 +98,14 @@ export const CONFIG = {
     "minNights": 14,
     "windowDays": 30
   },
+  // Packet v2 feedback loop: actual session RPE beating its target by 1.5+
+  // two sessions running starts the next session one tier lower (never
+  // past Tier 3 on feedback alone).
+  "feedback": {
+    "overrunRpe": 1.5,
+    "sessions": 2,
+    "maxTier": 3
+  },
   "tiers": [
     80,
     60,
@@ -108,7 +117,7 @@ export const CONFIG = {
     "oneZeroTier": 2,
     "twoZeroTier": 3,
     "conflictPoints": 40,
-    "conflictMaxTier": 3,
+    "conflictMaxTier": 2,
     "painStreak": 3
   },
   "prescription": {
@@ -133,6 +142,11 @@ export const CONFIG = {
     }
   },
   "defaultWarmupMinutes": 5,
+  // Primary lifts are the template's authored main work. Readiness never
+  // swaps, set-cuts or time-trims them; it only caps their RPE. The one
+  // exception is acute pain in the body area they load (safety), where
+  // the program's own pattern-matched alternative is used.
+  "primaryFlags": ["primary","conjMain","anchorLift","mainLift"],
   "timeTrim": {"optionalRoles":["optional","finisher"],"accessoryRoles":["accessory"],"minimumAccessorySets":1},
   "equipment": [
     "bodyweight",
