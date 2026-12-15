@@ -48,9 +48,7 @@ const functionalProgram = typeof programMeta !== "undefined" && programMeta.prog
 const essentialsProgram = typeof programMeta !== "undefined" && programMeta.program === "essentials";
 const alloyProgram = typeof programMeta !== "undefined" && programMeta.program === "alloy";
 const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram;
-// Control-room preview shells (journal.js sets previewMode there): the
-// app renders the real template, but nothing leaves the page — no survey
-// send, no Apple Health hand-off, and the journal layer stays in memory.
+// The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
@@ -1071,78 +1069,7 @@ function refreshAvgRpe() {
   row.replaceWith(...holder.childNodes);
   if (oldBreakdown) oldBreakdown.remove();
 }
-// The folded client survey at the bottom of the workout panel (all
-// programs): five one-tap questions about how the app feels and whether
-// it is meeting the person's goals, plus one brief opinion row for
-// recommendations and error reports. Answers live in view state until
-// Send posts them to /api/feedback, which stores them under the signed-in
-// account; nothing is written to the journal. The option sets here and
-// in the worker's validator are the same list — keep them in step.
-const surveyQuestions = [
-  {key:"feel", label:"How does the app feel to use while you train?", options:["Smooth","About right","Too much tapping"]},
-  {key:"match", label:"Did today's workout match your energy?", options:["Yes","Mostly","No"]},
-  {key:"goal", label:"Are the workouts moving you toward your goal?", options:["Clearly","Somewhat","Not yet"]},
-  {key:"length", label:"Is the session length right?", options:["Too long","About right","Too short"]},
-  {key:"rest", label:"Are the rest times right?", options:["Too long","About right","Too short"]}
-];
-let surveyOpen = false;
-let surveyAnswers = {};
-let surveyOpinion = "";
-let surveyStatus = "";
-function surveyHTML() {
-  return `<details class="survey-fold" id="survey-fold" ${surveyOpen ? "open" : ""}>
-    <summary>Quick survey <small>how the app feels, and whether it meets your goals</small></summary>
-    <div class="survey-body">
-    ${surveyQuestions.map(question => `<div class="survey-q">
-      <p>${question.label}</p>
-      <div class="survey-chips">${question.options.map(option =>
-        `<button type="button" class="survey-chip" data-survey-q="${question.key}" data-survey-a="${option}" aria-pressed="${surveyAnswers[question.key] === option}">${option}</button>`).join("")}
-      </div></div>`).join("")}
-    <label class="field survey-opinion">Your opinion — a suggestion, something confusing, or something broken
-      <input id="survey-opinion" type="text" maxlength="280" value="${escapeHTML(surveyOpinion)}" placeholder="One brief line is plenty"></label>
-    <div class="actions"><button type="button" class="button" data-survey-send>Send survey</button>
-    <span class="status" id="survey-status" aria-live="polite">${escapeHTML(surveyStatus)}</span></div>
-    </div></details>`;
-}
-async function sendSurvey() {
-  const status = view.querySelector("#survey-status");
-  if (previewActive()) {
-    surveyStatus = "The survey is off in the control-room preview.";
-    if (status) status.textContent = surveyStatus;
-    return;
-  }
-  if (!Object.keys(surveyAnswers).length && !surveyOpinion.trim()) {
-    surveyStatus = "Tap at least one answer, or write a line, first.";
-    if (status) status.textContent = surveyStatus;
-    return;
-  }
-  surveyStatus = "Sending…";
-  if (status) status.textContent = surveyStatus;
-  try {
-    const response = await fetch("/api/feedback", {method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({answers:surveyAnswers, opinion:surveyOpinion.trim()})});
-    if (!response.ok) throw new Error("feedback rejected");
-    surveyAnswers = {};
-    surveyOpinion = "";
-    surveyStatus = "Thanks — sent.";
-    render();
-  } catch {
-    surveyStatus = "Couldn't send. Check your connection and try again.";
-    const current = view.querySelector("#survey-status");
-    if (current) current.textContent = surveyStatus;
-  }
-}
-// ---- Furnace circuit panel ---------------------------------------------------
-//
-// A deployed furnace session renders its own body: the format-aware
-// circuit timer (visual only — this app never plays sound), the
-// movement rows with their Alternatives folds and how-to toggles, and
-// the score entry. The timer state lives on the record exactly like
-// the workout clock (circuitStartedAt / circuitElapsedMs), so leaving
-// mid-circuit and coming back loses nothing; the display is a pure
-// function of the elapsed time, computed the same way by the initial
-// render and by the 250 ms ticker.
+// The circuit timer uses the same elapsed time in the full session and focused view.
 let circuitTick;
 function circuitElapsedMs(record,now=Date.now()) {
   return (record.circuitElapsedMs ?? 0) +
@@ -1281,6 +1208,7 @@ function furnaceSessionHTML(session,saved) {
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}${info.minutes} min · ${info.formatLabel}</span></div>
     <p class="intro">${session.focus}</p>
+    ${trainerWorkoutLink()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
@@ -1291,7 +1219,6 @@ function furnaceSessionHTML(session,saved) {
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="How the circuit felt, swaps or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
-    ${surveyHTML()}
     </section></div>`;
 }
 function renderSession() {
@@ -1303,6 +1230,7 @@ function renderSession() {
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge">${session.rpeCircuit ? (session.pickerRange ?? "12–20") : session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
+    ${trainerWorkoutLink()}
     ${rpeCheckinHTML(session)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
@@ -1311,6 +1239,7 @@ function renderSession() {
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
+    ${trainerWorkoutLink()}
     ${workoutClockHTML(saved)}
     ${restartDayHTML(saved)}
     <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p>
@@ -1329,7 +1258,6 @@ function renderSession() {
       <button type="button" class="button" data-rpe-health-send>Send to Apple Health</button>
       <p class="muted">Hands this workout to your “Log RPE Workout” Shortcut — the Shortcut writes it to Apple Health.</p></div>` : ""}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
-    ${surveyHTML()}
     </section></div>`;
 }
 function bestJump(week,day) {
@@ -1532,7 +1460,7 @@ function renderProgress() {
 }
 function activeTab() {
   const hash = location.hash.slice(1);
-  return ["progress","conditioning","swaps","achievements"].includes(hash) ? hash : "workouts";
+  return ["progress","conditioning","swaps","achievements","trainer"].includes(hash) ? hash : "workouts";
 }
 
 // CGA shared workout focus and performance monitoring. All limits are
@@ -1624,6 +1552,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus) {
   }).join("");
   bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
     <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
+    ${trainerWorkoutLink(true)}
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
     ?? cards.slice(0,cards.indexOf(next)).find(card=>!card.classList.contains("recorded"));
@@ -1778,6 +1707,7 @@ function cgaApplyCircuitFocus(panel) {
   else {
     bar.hidden=false;
     bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+      ${trainerWorkoutLink(true)}
       <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;
     if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
     line.innerHTML="<span>Next</span>When the clock ends, tap Finish and enter your score";
@@ -1945,7 +1875,7 @@ function render() {
   });
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
-  view.innerHTML = tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession();
+  view.innerHTML = tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession();
   const phasesPanel = view.querySelector("#training-phases");
   if (phasesPanel && previousPhases?.open) phasesPanel.open = true;
   for (const round of view.querySelectorAll("[data-round]")) {
@@ -2940,26 +2870,7 @@ view.addEventListener("submit",event=>{
   scheduleJournalSync(0);
   view.querySelector("#conditioning-form button").focus({preventScroll:true});
 });
-view.addEventListener("click",event=>{
-  const chip = event.target.closest("[data-survey-q]");
-  if (chip) {
-    surveyAnswers = {...surveyAnswers, [chip.dataset.surveyQ]:chip.dataset.surveyA};
-    surveyStatus = "";
-    for (const other of view.querySelectorAll(`[data-survey-q="${chip.dataset.surveyQ}"]`)) {
-      other.setAttribute("aria-pressed", String(other === chip));
-    }
-    const status = view.querySelector("#survey-status");
-    if (status) status.textContent = "";
-    return;
-  }
-  if (event.target.closest("[data-survey-send]")) sendSurvey();
-});
-view.addEventListener("input",event=>{
-  if (event.target.id === "survey-opinion") surveyOpinion = event.target.value;
-});
-view.addEventListener("toggle",event=>{
-  if (event.target.id === "survey-fold") surveyOpen = event.target.open;
-},true);
+trainerBind(view);
 document.addEventListener("visibilitychange",()=>{
   if (document.visibilityState==="visible" && !cgaFullWorkout &&
       !document.activeElement?.matches("#view input,#view textarea,#view select")) {
@@ -2969,7 +2880,10 @@ document.addEventListener("visibilitychange",()=>{
 window.addEventListener("hashchange",()=>{
   notify("");
   render();
-  if (activeTab()==="swaps") {
+  if (activeTab()==="trainer") {
+    view.querySelector("#trainer-heading")?.focus({preventScroll:true});
+    if (trainerState.record) trainerLoad(true);
+  } else if (activeTab()==="swaps") {
     const picker = view.querySelector("#swap-exercise");
     picker.focus();
   } else if (returnToSwappedExercise && activeTab()==="workouts") {

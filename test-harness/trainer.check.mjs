@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {execFileSync} from "node:child_process";
+import {readFile} from "node:fs/promises";
+
+const source = new URL("../production-source/",import.meta.url);
+execFileSync("node",["scripts/build.mjs"],{cwd:source});
+const bundle = await readFile(new URL("dist/server/index.js",source));
+const {default:worker} = await import("data:text/javascript;base64," + bundle.toString("base64"));
+const database = new DatabaseSync(":memory:");
+database.exec(await readFile(new URL("drizzle/0000_training_logs.sql",source),"utf8"));
+const env = {
+  APP_PIN:"test-owner", MEGAN_PIN:"test-tone", SESSION_SECRET:"local-trainer-test",
+  DB:{prepare(sql) {
+    const stmt = database.prepare(sql);
+    const bind = (...values) => ({
+      first:async () => stmt.get(...values), run:async () => stmt.run(...values),
+      all:async () => ({results:stmt.all(...values)})
+    });
+    return {...bind(),bind};
+  }}
+};
+const origin = "https://app.example";
+const send = (path, options = {}) => worker.fetch(new Request(origin + path,options),env);
+const withCookie = Cookie => ({headers:{Cookie}});
+const form = (path, fields, Cookie = "") => send(path, {method:"POST",
+  headers:{Cookie,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(fields)});
+const responseCookie = response => response.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
+async function login(pin) {
+  const response = await form("/signin",{pin});
+  assert.equal(response.status,303);
+  return responseCookie(response);
+}
+const owner = await login(env.APP_PIN);
+const tone = await login(env.MEGAN_PIN);
+async function create(name, program) {
+  const response = await form("/members",{action:"create",name,program},owner);
+  const pin = (await response.text()).match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
+  assert.ok(pin);
+  const row = database.prepare("SELECT user_id FROM accounts WHERE display_name = ?").get(name);
+  return {id:row.user_id, pin, cookie:await login(pin)};
+}
+const member = await create("Trainer Sample","rpe");
+const other = await create("Other Sample","essentials");
+await form("/members",{action:"grant",user_id:member.id,program:"furnace"},owner);
+member.cookie = await login(member.pin);
+async function select(program) {
+  const chosen = await send("/programs?p=" + program,withCookie(member.cookie));
+  assert.equal(chosen.status,303);
+  return [member.cookie,responseCookie(chosen)].join("; ");
+}
+const rpe = await select("rpe");
+const furnace = await select("furnace");
+const post = (path, method, body, Cookie, headers = {}) => send(path,{method,
+  headers:{Cookie,Origin:origin,"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+const endpoint = "/api/trainer";
+const input = overrides => ({id:crypto.randomUUID(),program:"rpe",sessionKey:"7-0",fit:"pivot",
+  barrier:"time",focus:"trunk",goal:"time",minutes:15,exerciseKey:"squat",exercise:"Back squat",
+  change:"Protect time for the main lift.",direction:"<script>this is only a note</script>",...overrides});
+const finished = day => `2026-12-${day}T18:00:00.000Z`;
+await post("/api/journal","PATCH",{sessions:{"6-0":{finished:finished("10"),duration:48},
+  "7-0":{finished:finished("12"),duration:52,sets:{squat:{"0":{load:150,value:5,rpe:7,done:true}}}}}},rpe);
+await post("/api/journal","PATCH",{sessions:{"8-0":{finished:finished("14"),duration:18,scoreRounds:4}},
+  conditioning:{"2026-12-13":{finished:finished("13"),minutes:21,rpe:4,activity:"Bike"}}},furnace);
+
+assert.equal((await send(endpoint)).status,401);
+assert.equal((await post(endpoint,"POST",input({userId:other.id}),rpe)).status,400);
+assert.equal((await post(endpoint,"POST",input({goal:["time"]}),rpe)).status,400);
+assert.equal((await post(endpoint,"POST",input(),rpe,{Origin:"https://wrong.example"})).status,403);
+assert.equal((await post(endpoint,"POST",input(),rpe,{Referer:origin + "/control/preview/rpe"})).status,403);
+assert.equal((await post(endpoint,"POST",input({program:"furnace"}),rpe)).status,409);
+console.log("PASS  gate, closed input, identity and program are validated");
+
+const first = input();
+for (let attempt = 0; attempt < 2; attempt++) {
+  const response = await post(endpoint,"POST",first,rpe);
+  assert.equal(response.status,200);
+  const record = await response.json();
+  assert.equal(record.checkins.length,1);
+  assert.equal(record.checkins[0].plan.alternative.program,"furnace");
+  assert.match(record.checkins[0].plan.evidence,/averaged 50 min.*150 lb/);
+  assert.equal(record.workouts.length,4);
+  assert.deepEqual(record.workouts.map(workout => workout.program),["furnace","furnace","rpe","rpe"]);
+  assert.equal(record.workouts[1].minutes,21);
+}
+console.log("PASS  individualized recommendation uses time and logged movement, and saves once on retry");
+
+const pivot = input({program:"furnace", sessionKey:"15-2", barrier:"pain", fit:"tight", goal:"mobility"});
+const nextBlock = await post(endpoint,"POST",pivot,furnace);
+assert.equal(nextBlock.status,200);
+const held = (await nextBlock.json()).checkins.find(entry => entry.id === pivot.id);
+assert.match(held.plan.action,/Stop the movement/);
+assert.equal(held.plan.alternative,null);
+assert.equal(held.sessionKey,"15-2");
+
+await form("/members",{action:"revoke",user_id:member.id,program:"rpe"},owner);
+const retained = await (await send(endpoint,withCookie(furnace))).json();
+assert.equal(retained.checkins.length,2);
+assert.equal(retained.workouts.length,4);
+assert.deepEqual(retained.entitlements,["furnace"]);
+const privateData = await (await send(endpoint,withCookie(other.cookie))).json();
+assert.deepEqual(privateData.checkins,[]);
+assert.deepEqual(privateData.workouts,[]);
+assert.equal((await send("/trainer-record?member=" + member.id,withCookie(other.cookie))).status,404);
+
+const coach = await (await send("/trainer-record?member=" + member.id,withCookie(owner))).text();
+assert.match(coach,/Trainer Sample/);
+assert.match(coach,/Week 16/);
+assert.match(coach,/&lt;script&gt;this is only a note&lt;\/script&gt;/);
+assert.doesNotMatch(coach,/<script>this is only a note<\/script>/);
+console.log("PASS  history spans blocks and revoked programs, with member isolation and escaped coach records");
+
+for (const cookie of [owner,tone,furnace,other.cookie]) {
+  const shell = await (await send("/",withCookie(cookie))).text();
+  assert.match(shell,/data-tab="trainer"/);
+  assert.match(shell,/src="trainer-coaching.js"/);
+  assert.match(shell,/src="trainer.js"/);
+}
+const app = await (await send("/app.js")).text();
+assert.doesNotMatch(app,/data-survey-send|Quick survey/);
+console.log("PASS  shared shell exposes the trainer across fixed and assigned programs");

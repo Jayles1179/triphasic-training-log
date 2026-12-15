@@ -1,0 +1,11 @@
+{
+  "task": 59,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE authenticated Personal Trainer: private record, shorter program recommendation with rationale, persistence and retry passed",
+      "max_age_hours": 72
+    }
+  ]
+}

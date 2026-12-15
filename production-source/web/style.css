@@ -95,16 +95,21 @@
 @media(max-width:430px){.workout-clock{gap:6px 8px}.workout-clock output{font-size:1.05rem}.rest-chip{min-width:36px;padding:4px 8px}}
 .summary h2:not(:first-child){margin-top:20px}
 .members-link{color:#ff956c;font-weight:750;text-decoration:none;white-space:nowrap}
-.survey-fold{border-top:1px solid var(--line);margin-top:18px}
-.survey-fold summary{padding:12px 4px;min-height:44px;font-weight:750;cursor:pointer}
-.survey-fold summary small{font-weight:500;color:var(--muted);margin-inline-start:6px}
-.survey-body{padding:2px 4px 6px}
-.survey-q{margin:0 0 12px}
-.survey-q p{margin:0 0 7px;font-weight:650}
-.survey-chips{display:flex;flex-wrap:wrap;gap:8px}
-.survey-chip{min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid #718097;background:var(--panel);color:var(--ink);font-weight:650;cursor:pointer}
-.survey-chip[aria-pressed="true"]{background:var(--orange);border-color:var(--orange);color:#151922}
-.survey-opinion{margin-top:2px}
+.trainer-layout{display:grid;gap:16px}
+.trainer-layout .panel h2{margin-top:0}
+.trainer-checkin form,.trainer-checkin fieldset{display:grid;gap:12px}
+.trainer-checkin fieldset{padding:0;margin:0;min-width:0;border:0}
+.trainer-checkin .field{margin:0}
+.trainer-checkin .field small{color:var(--muted);font-weight:400}
+.trainer-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.trainer-checkin select,.trainer-checkin textarea,.trainer-checkin input{width:100%;min-width:0}
+.trainer-entry{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.trainer-entry summary{cursor:pointer;padding-block:4px}
+.trainer-entry p{margin:8px 0}
+.trainer-workout-link{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:12px 0;font-weight:700}
+.trainer-workout-link span{color:var(--muted);font-size:.82rem;font-weight:500}
+.trainer-in-workout{display:inline-flex;align-items:center;min-height:44px;font-size:.9rem}
+@media(max-width:520px){.trainer-fields{grid-template-columns:1fr}}
 .exercise-history{border-top:1px solid var(--line)}
 .exercise-history summary{padding:12px 4px;min-height:44px;font-weight:750;cursor:pointer}
 .exercise-history summary small{font-weight:500;color:var(--muted);margin-inline-start:6px}

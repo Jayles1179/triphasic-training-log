@@ -130,6 +130,7 @@ async function synchronizeJournal() {
     saveJournalCache();
     journalStatus.textContent = Object.keys(pending).length ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();
+    if (changed && activeTab() === "trainer") trainerLoad(true);
     if (Object.keys(pending).length || cleared) scheduleJournalSync(0);
     // Trophies (v39): once the journal is saved, store any awards its
     // finished sessions have earned (separate store; the journal is not

@@ -81,7 +81,7 @@ jobs:
           done
           echo "Verified production assets against tested commit $GITHUB_SHA"
 
-      - name: Verify authenticated production readiness
+      - name: Verify authenticated production readiness and trainer
         if: github.ref == 'refs/heads/main'
         env:
           CGA_TEST_PIN: ${{ secrets.CGA_TEST_PIN }}

@@ -1,0 +1,127 @@
+const trainerCheckinTable = `CREATE TABLE IF NOT EXISTS trainer_checkins (
+  user_id TEXT NOT NULL, entry_id TEXT NOT NULL, program TEXT NOT NULL,
+  session_key TEXT NOT NULL, created_at TEXT NOT NULL, profile TEXT NOT NULL, plan TEXT NOT NULL,
+  PRIMARY KEY (user_id, entry_id)
+)`;
+const trainerOption = (options, value) => typeof value === "string" && Object.hasOwn(options, value);
+const validTrainerEntry = value => object(value) && Object.keys(value).length === 12 &&
+  typeof value.id === "string" && /^[a-f0-9-]{36}$/.test(value.id) &&
+  typeof value.program === "string" && Object.hasOwn(trainerPrograms, value.program) &&
+  typeof value.sessionKey === "string" && sessionKeys.test(value.sessionKey) &&
+  trainerOption(trainerFit, value.fit) && trainerOption(trainerBarrier, value.barrier) &&
+  trainerOption(trainerFocus, value.focus) && trainerOption(trainerGoals, value.goal) &&
+  typeof value.exerciseKey === "string" && (value.exerciseKey === "" || exerciseKeys.test(value.exerciseKey)) &&
+  Number.isInteger(value.minutes) && value.minutes >= 0 && value.minutes <= 240 &&
+  ["exercise","change","direction"].every(field =>
+    typeof value[field] === "string" && value[field].length <= (field === "exercise" ? 120 : 500));
+
+function trainerWorkoutSummary(program, key, entry, kind) {
+  const elapsed = entry.workoutElapsedMs ?? entry.circuitElapsedMs;
+  const minutes = Number(entry.duration ?? entry.minutes) || (elapsed > 0 ? Math.max(1, Math.round(elapsed / 60000)) : 0);
+  const exercises = Object.entries(entry.sets ?? {}).flatMap(([id, rows]) => {
+    const sets = Object.values(rows ?? {}).filter(row => row?.value !== "" && numeric(row?.value))
+      .map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? ""}));
+    return sets.length ? [{id, sets}] : [];
+  });
+  const score = [
+    ...["Rounds","Reps","Time in seconds"].flatMap((label, index) => {
+      const value = entry[["scoreRounds","scoreReps","scoreSeconds"][index]];
+      return value !== "" && numeric(value) ? [`${label} ${value}`] : [];
+    }),
+    ...(entry.modality || entry.activity ? [entry.modality || entry.activity] : [])
+  ].join(" · ");
+  return {program, key, kind, date:entry.finished, minutes, exercises, score,
+    effort:Number(entry.avgRpe ?? entry.rpe) || null, band:entry.band ?? "", note:entry.note ?? ""};
+}
+
+async function trainerWorkouts(env, account) {
+  // Member IDs and the colon-delimited journal keys are issued by the Worker.
+  // Include journals of past programs even if that program is no longer assigned.
+  const rows = await env.DB.prepare(
+    "SELECT user_id, data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?)"
+  ).bind(account.id, account.id + ":", account.id + ";").all();
+  const workouts = [];
+  for (const row of rows.results) {
+    const program = row.user_id === account.id ? (account.home ?? account.program)
+      : row.user_id.slice(account.id.length + 1);
+    if (!Object.hasOwn(trainerPrograms, program)) continue;
+    let journal;
+    try { journal = JSON.parse(row.data); } catch { continue; }
+    for (const [field, kind] of [["sessions","workout"], ["conditioning","conditioning"]]) {
+      for (const [key, entry] of Object.entries(journal?.[field] ?? {})) {
+        if (date(entry?.finished)) workouts.push(trainerWorkoutSummary(program, key, entry, kind));
+      }
+    }
+  }
+  return workouts.sort((a,b) => b.date.localeCompare(a.date));
+}
+
+async function trainerRecord(env, account) {
+  await env.DB.prepare(trainerCheckinTable).run();
+  const [record, workouts, entitlements] = await Promise.all([
+    env.DB.prepare(`SELECT entry_id, program, session_key, created_at, profile, plan
+      FROM trainer_checkins WHERE user_id = ? ORDER BY created_at DESC, entry_id DESC`).bind(account.id).all(),
+    trainerWorkouts(env, account),
+    account.member ? memberEntitlements(env, account.id) : [account.program]
+  ]);
+  const checkins = record.results.map(row => ({
+    id:row.entry_id, program:row.program, sessionKey:row.session_key, date:row.created_at,
+    profile:JSON.parse(row.profile), plan:JSON.parse(row.plan)
+  }));
+  return {checkins, workouts, entitlements};
+}
+
+async function trainerAPI(request, env, account, url) {
+  if (request.method === "GET") return json(await trainerRecord(env, account));
+  if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  if (request.headers.get("Origin") !== url.origin ||
+      request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
+    return json({error:"Invalid request"}, 403);
+  }
+  const source = await request.text();
+  if (textEncoder.encode(source).length > 8192) return json({error:"Check-in is too large"}, 413);
+  let entry;
+  try { entry = JSON.parse(source); } catch { return json({error:"Invalid JSON"}, 400); }
+  if (!validTrainerEntry(entry)) return json({error:"Invalid check-in fields"}, 400);
+  const resolved = account.member ? await resolveMemberProgram(request, env, account)
+    : {kind:"one", program:account.program};
+  if (resolved.kind !== "one" || entry.program !== resolved.program)
+    return json({error:"Open this program before saving a check-in."}, 409);
+
+  const {fit, barrier, focus, goal, minutes} = entry;
+  const profile = {fit, barrier, focus, goal, minutes, exerciseKey:entry.exerciseKey, exercise:entry.exercise.trim(),
+    change:entry.change.trim(), direction:entry.direction.trim()};
+  const workouts = await trainerWorkouts(env, account);
+  const plan = trainerPlan(profile, resolved.program, workouts);
+  await env.DB.prepare(trainerCheckinTable).run();
+  // A retry after a network interruption uses the same ID and records only once.
+  await env.DB.prepare(`INSERT INTO trainer_checkins
+    (user_id, entry_id, program, session_key, created_at, profile, plan) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, entry_id) DO NOTHING`)
+    .bind(account.id, entry.id, resolved.program, entry.sessionKey, new Date().toISOString(),
+      JSON.stringify(profile), JSON.stringify(plan)).run();
+  return json(await trainerRecord(env, account));
+}
+
+async function trainerRecordPage(request, env, account, url) {
+  if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
+  let subject = account;
+  const member = url.searchParams.get("member");
+  if (member) {
+    if (account.id !== "jason") return json({error:"Not found"}, 404);
+    await ensureAccounts(env);
+    const row = await env.DB.prepare("SELECT user_id, program, display_name FROM accounts WHERE user_id = ?")
+      .bind(member).first();
+    if (!row) return json({error:"Not found"}, 404);
+    subject = memberFromRow(row);
+  }
+  const record = await trainerRecord(env, subject);
+  const back = member ? '<a href="/members">Back to members</a>' : '<a href="/">Back to training</a>';
+  return new Response(`<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Training record · CGA Athletics</title><link rel="stylesheet" href="/style.css">
+</head><body><main class="shell"><section class="panel trainer-history">
+<p>${back}</p><h1>${member ? esc(subject.name) + " · " : "Your "}training record</h1>
+${trainerHistoryHTML(record,esc)}
+</section></main></body></html>`, {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+}
