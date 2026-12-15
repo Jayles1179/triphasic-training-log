@@ -70,8 +70,9 @@ const session = value => safeRecord(value, {
   occupationalHold:value=>typeof value==="boolean",
   occupationalDate:value=>typeof value==="string"&&dateKeys.test(value),
   // Readiness Rubric v2 stamp from the daily check-in (task 35): the score,
-  // its tier and the downgrade-only limit it put on the day.
-  readiness:value => safeRecord(value, {
+  // its tier and (FURNACE only) the downgrade-only level limit. Named
+  // readinessScore: "readiness" is the older 1-10 RPE-template field.
+  readinessScore:value => safeRecord(value, {
     version:value => value === "readiness-v2",
     total:value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100,
     tier:value => Number.isInteger(value) && value >= 1 && value <= 4,

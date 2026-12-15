@@ -823,7 +823,7 @@ function occupationalCurrent(record){
   return record?.occupationalDate===occupationalDay() || Boolean(record?.band);
 }
 function occupationalResultHTML(record){
-  if(!record.occupationalTier||!occupationalCurrent(record))return "";
+  if(!record.occupationalTier||!occupationalCurrent(record)||record.readinessScore)return "";
   return '<div class="notice"><strong>Occupational readiness · Tier '+record.occupationalTier+' · '+Math.round(record.occupationalScore)+'/100</strong><p>'+
     (record.occupationalHold?'Rest or reschedule today. If pain or illness persists, seek qualified advice.':"Today's existing program and screening limits still apply. Maximum band: "+occupationalLimit(record.occupationalTier).toUpperCase()+".")+'</p></div>';
 }
@@ -841,7 +841,7 @@ function cgaReadinessSave(week, day, input) {
       const saved = state.sessions[keyFor(week, day)];
       if (!saved || saved.occupationalCheckin) return;
       saved.occupationalCheckin = result.id;
-      if (result.notice && saved.readiness) saved.readiness.notice = result.notice;
+      if (result.notice && saved.readinessScore) saved.readinessScore.notice = result.notice;
       persist();
       if (state.week === week && state.day === day) render();
     })
@@ -851,6 +851,18 @@ function cgaReadinessSave(week, day, input) {
 // the readiness score's occupational pillar together with "How physical was
 // your day?". Unanswered, the score assumes mostly seated work, so it can
 // only be gentler, never stricter, than the member's real job would make it.
+// The day's readiness line under the band banner (task 35/36): kept out of
+// whyLine (a 400-character journal field) and built from the stamp.
+function cgaReadinessBannerHTML(saved) {
+  const stamp = saved?.readinessScore;
+  if (!stamp || stamp.version !== "readiness-v2") return "";
+  const rx = !furnaceProgram && typeof cgaReadinessRx === "function" ? cgaReadinessRx(stamp.tier) : null;
+  const line = stamp.limited ? `Readiness score ${stamp.total}/100 (Tier ${stamp.tier}) kept today at ${rpeBandLabels[saved.band] ?? saved.band}.`
+    : rx ? `Readiness score ${stamp.total}/100 (Tier ${stamp.tier}): RPE capped at ${rx.cap}${rx.fraction < 1 ? ", extra work trimmed" : ""}; your main lift keeps every set.`
+    : `Readiness score ${stamp.total}/100 (Tier ${stamp.tier}).`;
+  return `<br><span class="rpe-whyline cga-readiness-day">${escapeHTML(line)}${stamp.restRecommended ? " Rest was recommended — this is the lightest version." : ""}</span>` +
+    (stamp.notice ? `<br><strong class="rpe-whyline">${escapeHTML(stamp.notice)}</strong>` : "");
+}
 function cgaJobRowHTML() {
   if (typeof cgaJobTier !== "function" || previewActive()) return "";
   const tier = cgaJobTier();
@@ -894,7 +906,7 @@ function rpeCheckinHTML(session) {
   if (sickRest) {
     levelHTML = `<div class="cga-level cga-level-rest" role="status"><strong>Rest today</strong><span>Fever, chest, stomach or whole-body symptoms mean rest — the "neck check" doctors use. Your workout stays here for when you feel better. If you're unsure, check with your doctor.</span></div>`;
   } else if (answered && typeof rpeCheckinResult === "function") {
-    const preview = { workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness, fatigue: [] };
+    const preview = { workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness, fatigue: Object.entries(draft.fatigue ?? {}).map(([area, kind]) => ({ area, kind })) };
     if (draft.sleep !== "") preview.sleepHours = Number(draft.sleep);
     if (draft.illness === "above") preview.illness = "above";
     const result = rpeCheckinResult(preview, rpeSettings().experience);
@@ -908,7 +920,8 @@ function rpeCheckinHTML(session) {
       ...(band !== result.band ? ["your work and pain details"] : [])
     ];
     levelHTML = `<div class="cga-level cga-level-${band}" role="status"><div class="cga-level-head"><strong>Today's level: ${rpeBandLabels[band] ?? band}</strong>${infoButtonHTML("band")}</div><span>${meaning}${why.length ? ` Kept lower for ${why.join(" and ")}.` : ""}</span></div>`;
-    if (v2) levelHTML = levelHTML.replace(/<\/div>$/, `<small class="cga-readiness-line">Readiness score ${v2.total}/100 · Tier ${v2.tier}${v2.jobTierAssumed ? " · tell us your usual work below for a sharper score" : ""}${v2.restRecommended ? " · <strong>Rest is recommended today.</strong> If you train, it's the lightest version." : ""}</small></div>`);
+    const rx = v2 && typeof cgaReadinessRx === "function" && !furnaceProgram ? cgaReadinessRx(v2.tier) : null;
+    if (v2) levelHTML = levelHTML.replace(/<\/div>$/, `<small class="cga-readiness-line">Readiness score ${v2.total}/100 · Tier ${v2.tier}${rx ? ` · RPE capped at ${rx.cap}${rx.fraction < 1 ? ", extra work trimmed" : ""}; your main lift keeps every set` : ""}${v2.jobTierAssumed ? " · tell us your usual work below for a sharper score" : ""}${v2.restRecommended ? " · <strong>Rest is recommended today.</strong> If you train, it's the lightest version." : ""}</small></div>`);
   }
   return `<div class="rpe-picker rpe-checkin cga-checkin">
     <h3>Today's check-in</h3>
@@ -1000,7 +1013,7 @@ function rpeBandBannerHTML(session,saved) {
     ${downgradeLine}
     ${occupationalResultHTML(saved)}
     ${saved.whyLine ? `<br><span class="rpe-whyline">${escapeHTML(saved.whyLine)}</span>` : ""}
-    ${saved.readiness?.notice ? `<br><strong class="rpe-whyline">${escapeHTML(saved.readiness.notice)}</strong>` : ""}
+    ${cgaReadinessBannerHTML(saved)}
     ${session.rpeCondNote ? `<br><strong>${escapeHTML(session.rpeCondNote)}</strong>` : ""}
     ${bandActions}
     ${fatigueLine}
@@ -2471,9 +2484,12 @@ view.addEventListener("click",event=>{
     const readinessV2 = result.readinessV2;
     if (readinessV2) {
       const { input: readinessInput, version, ...readinessStamp } = readinessV2;
-      record.readiness = { version, ...readinessStamp };
-      if (!record.readiness.notice) delete record.readiness.notice;
-      Object.assign(record, { occupationalTier: readinessV2.tier, occupationalScore: readinessV2.total, occupationalHold: false, occupationalDate: readinessInput.date });
+      record.readinessScore = { version, ...readinessStamp };
+      if (!record.readinessScore.notice) delete record.readinessScore.notice;
+      // FURNACE only: the tier is a downgrade-only level limit (its level is
+      // the clock). Strength templates keep their own level; the tier is the
+      // overlay readiness.js applies to the day (caps, extras trimmed).
+      if (furnaceProgram) Object.assign(record, { occupationalTier: readinessV2.tier, occupationalScore: readinessV2.total, occupationalHold: false, occupationalDate: readinessInput.date });
       cgaReadinessSave(state.week, state.day, readinessInput);
     }
     if (furnaceProgram) {
@@ -2501,8 +2517,6 @@ view.addEventListener("click",event=>{
     if (plan.adaptations.length) record.adaptations = plan.adaptations;
     else delete record.adaptations;
     record.whyLine = plan.whyLine;
-    if (readinessV2?.limited) record.whyLine = `${record.whyLine ? record.whyLine + " " : ""}Readiness score ${readinessV2.total}/100 (Tier ${readinessV2.tier}) kept today at ${rpeBandLabels[record.band] ?? record.band}.`;
-    if (readinessV2?.restRecommended) record.whyLine = `${record.whyLine ? record.whyLine + " " : ""}Rest was recommended — this is the lightest version.`;
     rpeCheckinDraft = null;
     persist();
     render();

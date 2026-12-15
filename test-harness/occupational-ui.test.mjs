@@ -6,7 +6,7 @@ import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {JSDOM,VirtualConsole} from "jsdom";
 
-test("built Worker: every daily check-in is scored with Readiness Rubric v2, saved privately, and only lowers the template level (task 35)",async()=>{
+test("built Worker: every daily check-in is scored with Readiness Rubric v2, saved privately, and applied without overriding the template level (tasks 35-36)",async()=>{
  const source=new URL("../production-source/",import.meta.url);
  const bundle=await readFile(new URL("dist/server/index.js",source),"utf8");
  const {default:worker}=await import("data:text/javascript;base64,"+Buffer.from(bundle).toString("base64"));
@@ -44,30 +44,31 @@ test("built Worker: every daily check-in is scored with Readiness Rubric v2, sav
    await until(()=>d.querySelector("[data-cga-job]")&&d.querySelector("#journal-status")?.textContent==="Log synced");
    const click=selector=>{const el=d.querySelector(selector);assert.ok(el,selector);el.click();};
    assert.equal(d.querySelector("#occupational-checkin"),null,"the separate optional form is folded into the check-in");
-   // Heavy physical job, a hard day, low energy, sore, 5½–7 h sleep:
-   // the template alone says MID (score 14); Rubric v2 says 48/100, Tier 3.
+   // Heavy physical job, a hard day, low energy, sore, 5½–7 h sleep: the
+   // template's own level is MID (score 14) and stays MID (program
+   // structure first); Rubric v2 says 48/100, Tier 3 → RPE capped at 7 and
+   // extra work trimmed, the main lift keeps every set.
    click('[data-cga-job="3"]');
    await until(()=>d.querySelector(".cga-job-line"));
    for(const [field,value] of [["workday",8],["energy",4],["soreness",4]])click('[data-rpe-checkin="'+field+'"][data-value="'+value+'"]');
    click('[data-cga-sleep="6.5"]');
-   await until(()=>/Today's level: LOW/.test(d.querySelector(".cga-level")?.textContent??""));
+   await until(()=>/Readiness score 48\/100 · Tier 3/.test(d.querySelector(".cga-level")?.textContent??""));
    const level=d.querySelector(".cga-level").textContent;
-   assert.match(level,/Readiness score 48\/100 · Tier 3/);assert.match(level,/your readiness score \(48\/100\)/);
+   assert.match(level,/Today's level: MID/);assert.match(level,/RPE capped at 7, extra work trimmed; your main lift keeps every set/);
    click("[data-rpe-deploy]");
-   await until(()=>d.querySelector(".rpe-band-banner")?.textContent.includes("LOW band"));
-   assert.match(d.querySelector(".rpe-band-banner").textContent,/Readiness score 48\/100 \(Tier 3\) kept today at LOW/);
-   assert.equal(d.querySelector('[data-rpe-band="high"]'),null,"cannot raise above the readiness limit");
-   assert.equal(d.querySelector('[data-rpe-band="mid"]'),null,"cannot raise above the readiness limit");
+   await until(()=>d.querySelector(".rpe-band-banner")?.textContent.includes("MID band"));
+   assert.match(d.querySelector(".rpe-band-banner").textContent,/Readiness score 48\/100 \(Tier 3\): RPE capped at 7/);
    let log, status, saved;
    for(let n=0;n<40;n++){
      const response=await fetch(origin+"/api/journal",{headers:{Cookie:cookie}});
      status=response.status;log=await response.json();
-     saved=Object.values(log.sessions??{}).find(r=>r.band==="low"&&r.computedBand==="mid"&&r.readiness?.tier===3&&r.occupationalTier===3&&typeof r.occupationalCheckin==="string");
+     saved=Object.values(log.sessions??{}).find(r=>r.band==="mid"&&r.computedBand==="mid"&&r.readinessScore?.tier===3&&typeof r.occupationalCheckin==="string");
      if(saved)break;
      await new Promise(r=>setTimeout(r,200));
    }
    assert.ok(saved,"Journal verification failed: HTTP "+status+"; UI "+d.querySelector("#journal-status")?.textContent);
-   assert.deepEqual({version:saved.readiness.version,total:saved.readiness.total,limit:saved.readiness.limit,limited:saved.readiness.limited,jobTier:saved.readiness.jobTier},{version:"readiness-v2",total:48,limit:"low",limited:true,jobTier:3});
+   assert.deepEqual({version:saved.readinessScore.version,total:saved.readinessScore.total,limited:saved.readinessScore.limited,jobTier:saved.readinessScore.jobTier},{version:"readiness-v2",total:48,limited:false,jobTier:3});
+   assert.equal(saved.occupationalTier,undefined,"strength templates keep their own level: no band limit stamped");
    const checkins=await (await fetch(endpoint,{headers:{Cookie:cookie}})).json();
    assert.equal(checkins.checkins.length,1);
    assert.equal(checkins.checkins[0].tier,3);assert.equal(Math.round(checkins.checkins[0].total),48);assert.equal(checkins.checkins[0].hold,false);

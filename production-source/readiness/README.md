@@ -21,10 +21,15 @@ Source: *CGA Athletics Roundtable Packet v2 — Review & Open Questions* (Dec 9,
 4. **Wearable vs. feel conflict** (40+ points apart): one tier lower, and the conflict on its own never sets a ceiling below **Tier 2** (`conflictMaxTier: 2`). *This settles the old contradiction:* v1 applied it down to Tier 3, which turned the packet's own worked example (tradesperson, brutal shift, 65) into Tier 3. The packet says Tier 2, so it is Tier 2. "Feels wrecked with great biometrics gets Tier 2, not Tier 1."
 5. **RPE feedback loop:** when logged RPE beats the session's target by 1.5+ two sessions running, the next session starts one tier lower (never past Tier 3 on feedback alone).
 
-## How a tier reaches the workout: program structure first
-- Every check-in template keeps its own HIGH / MID / LOW prescriptions. The readiness tier can only **lower** the day's level: Tier 1 → HIGH, Tier 2 → MID, Tier 3 → LOW, Tier 4 → LOW with rest recommended. It never raises a level, a screening cap, a coach cap or an age cap.
-- **Primary lifts are never overridden.** A template's main lifts (`role: "primary"`, `conjMain`, `anchorLift`, `mainLift`) keep their place and every set at every tier, and readiness only caps their RPE. Volume cuts and time trims fall on accessories and optional work. The one exception is acute pain in the body area the lift loads (override 1).
-- Time available is a separate dial from readiness: `prescribe()` trims optional work first, then accessories down to their floor, never primary lifts or grouped work (contrast/circuit). It refuses a budget that would need more.
+## How a tier reaches the workout — program structure first (task 36)
+- **The template's own level stands.** Each check-in template still picks HIGH / MID / LOW by its own rules, and that level alone decides which main lift the day has. The readiness score never swaps the day to another level's lifts.
+- **The tier is an overlay on that day:**
+  - RPE capped on every capped exercise: Tier 2 → 8, Tier 3 → 7, Tier 4 → 5.
+  - At Tier 3 and 4, **non-primary** work is trimmed (sets ×0.725 / ×0.5, never below sets already logged).
+  - **Primary lifts keep every set.** These are the template's main lifts (role `main`, the anchor entry, conjugate's main lifts). Benchmarks and tests are untouched.
+- **Pain** still swaps or holds the painful slot through each template's own pain rules, and caps the score at Tier 3. **Illness** means rest (the check-in's neck check). **Tier 4** recommends rest and still offers the lightest version.
+- **FURNACE** has no primary lifts: its level is the circuit clock. There the tier lowers the level, downgrade only (Tier 2 → MID, 3/4 → LOW), and the circuit stays the same.
+- Time available is a separate dial from readiness. `prescribe()` trims optional work first, then accessories down to their floor, and never primary lifts or grouped work (contrast/circuit). It refuses a budget that would need more.
 
 ## Where it runs
 - `scoring.mjs` is pure and shared: the Worker bundles it for `POST /api/occupational-readiness` (stored per account, with same-source biometrics building baselines), and the build serves the same code to the browser as `/readiness-v2.js`, so every daily check-in scores with it (task 35).
