@@ -17,3 +17,5 @@ for i, q in enumerate(queries):
     print(i, q, len(out[q]) if isinstance(out[q], list) else out[q], flush=True)
     time.sleep(0.5)
 json.dump(out, open("demo-candidates.json", "w"), indent=1)
+for q, v in out.items():
+    print("CAND\t" + json.dumps({"q": q, "c": v}), flush=True)
