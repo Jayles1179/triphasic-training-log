@@ -43,7 +43,7 @@ async function until(fn, timeout = 8000, step = 25) {
 }
 
 // ---------- Part A ----------
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ URLSearchParams });
 vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
   ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos };", ctx);
 const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos } = ctx.__v;

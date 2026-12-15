@@ -106,9 +106,9 @@ try {
     [...doc.querySelectorAll(".circuit-move")].every(move =>
       move.querySelector(".circuit-brief")?.textContent.trim().length > 20),
     [...doc.querySelectorAll(".circuit-move")].map(m => m.querySelector(".circuit-move-name")?.textContent).join(", "));
-  check("all five Ember movements are tappable demo-video links (standing rule 2026-12-14)",
+  check("all five Ember movements open their own pinned demo video (standing rule 2026-12-14)",
     [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].map(a => a.dataset.exerciseVideo).join(",") === "Dumbbell thruster,Burpee,Kettlebell swing,Push-up,Dead bug" &&
-    [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].every(a => a.href.startsWith("https://www.youtube.com/results?search_query=") && a.target === "_blank"),
+    [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].every(a => /^[A-Za-z0-9_-]{11}$/.test(a.dataset.videoId ?? "") && a.href.startsWith("https://www.youtube.com/watch?v=" + a.dataset.videoId)),
     [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].map(a => a.dataset.exerciseVideo).join(", "));
   check("no Show me how photo toggle remains in the circuit",
     !doc.querySelector(".howto-toggle") && !doc.querySelector(".howto-panel"));
