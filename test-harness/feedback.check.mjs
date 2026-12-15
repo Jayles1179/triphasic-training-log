@@ -179,7 +179,7 @@ check("(e) the primer and contrast round rests sit at 90 with the main lifts",
   withRest.filter(row => complexPieces.has(row.id)).every(row => row.rest === 90));
 check("(f) the Romanian-deadlift substitute rests 90 seconds", rdlRest === 90, `got ${rdlRest}`);
 
-// ---------- Part C: front-end / worker option parity ----------
+// ---------- Part C: removed survey UI and legacy API compatibility ----------
 const EXPECTED = {
   feel: ["Smooth", "About right", "Too much tapping"],
   match: ["Yes", "Mostly", "No"],
@@ -193,11 +193,9 @@ const region = (source, start, end) => {
   const from = source.indexOf(start);
   return source.slice(from, source.indexOf(end, from));
 };
-const surveyRegion = region(appJs, "const surveyQuestions", "];");
 const feedbackRegion = region(workerJs, "const FEEDBACK_OPTIONS", "};");
-check("(g) the front end offers exactly the expected questions and options",
-  Object.entries(EXPECTED).every(([key, options]) =>
-    surveyRegion.includes(`key:"${key}"`) && options.every(option => surveyRegion.includes(`"${option}"`))));
+check("(g) the shared workout UI opens Personal Trainer in place of the survey",
+  appJs.includes("trainerWorkoutLink()") && !/surveyHTML|data-survey-send/.test(appJs));
 check("(g) the worker accepts exactly the expected questions and options",
   Object.entries(EXPECTED).every(([key, options]) =>
     feedbackRegion.includes(`${key}:`) && options.every(option => feedbackRegion.includes(`"${option}"`))));
