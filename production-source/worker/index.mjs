@@ -69,6 +69,21 @@ const session = value => safeRecord(value, {
   occupationalCheckin:value=>typeof value==="string"&&/^[a-f0-9-]{36}$/.test(value),
   occupationalHold:value=>typeof value==="boolean",
   occupationalDate:value=>typeof value==="string"&&dateKeys.test(value),
+  // Readiness Rubric v2 stamp from the daily check-in (task 35): the score,
+  // its tier and the downgrade-only limit it put on the day.
+  readiness:value => safeRecord(value, {
+    version:value => value === "readiness-v2",
+    total:value => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100,
+    tier:value => Number.isInteger(value) && value >= 1 && value <= 4,
+    baseTier:value => Number.isInteger(value) && value >= 1 && value <= 4,
+    overrides:value => Array.isArray(value) && value.length <= 8 && value.every(item => ["acute_pain", "feeling_sick", "two_zero_pillars", "one_zero_pillar", "occupational_zero", "subjective_objective_conflict", "rpe_feedback"].includes(item)),
+    limit:value => ["high", "mid", "low"].includes(value),
+    limited:value => typeof value === "boolean",
+    restRecommended:value => typeof value === "boolean",
+    jobTier:value => [1, 2, 3].includes(value),
+    jobTierAssumed:value => typeof value === "boolean",
+    notice:value => typeof value === "string" && value.length <= 120
+  }),
   // Furnace stamps (v1; only furnace records write them). The deployed
   // circuit and its format, the circuit timer's clock fields (numeric,
   // mirroring the workout clock's), and the journaled score — rounds
