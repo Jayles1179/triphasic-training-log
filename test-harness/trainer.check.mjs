@@ -58,7 +58,7 @@ const input = overrides => ({id:crypto.randomUUID(),program:"rpe",sessionKey:"7-
   barrier:"time",focus:"trunk",goal:"time",minutes:15,exerciseKey:"squat",exercise:"Back squat",
   change:"Protect time for the main lift.",direction:"<script>this is only a note</script>",...overrides});
 const finished = day => `2026-12-${day}T18:00:00.000Z`;
-await post("/api/journal","PATCH",{sessions:{"6-0":{finished:finished("10"),duration:48},
+await post("/api/journal","PATCH",{sessions:{"6-0":{finished:finished("10"),duration:48,sets:{"squat:goblet-squat":{"0":{load:40,value:8,rpe:6,done:true}}}},
   "7-0":{finished:finished("12"),duration:52,sets:{squat:{"0":{load:150,value:5,rpe:7,done:true}}}}}},rpe);
 await post("/api/journal","PATCH",{sessions:{"8-0":{finished:finished("14"),duration:18,scoreRounds:4}},
   conditioning:{"2026-12-13":{finished:finished("13"),minutes:21,rpe:4,activity:"Bike"}}},furnace);
@@ -85,6 +85,12 @@ for (let attempt = 0; attempt < 2; attempt++) {
 }
 console.log("PASS  individualized recommendation uses time and logged movement, and saves once on retry");
 
+const swap = input({exerciseKey:"squat:goblet-squat", exercise:"Goblet squat", barrier:"equipment"});
+const swapRecord = await (await post(endpoint,"POST",swap,rpe)).json();
+const swapPlan = swapRecord.checkins.find(entry => entry.id === swap.id).plan;
+assert.match(swapPlan.evidence,/Goblet squat.*40 lb/);
+assert.doesNotMatch(swapPlan.evidence,/150 lb/);
+
 const pivot = input({program:"furnace", sessionKey:"15-2", barrier:"pain", fit:"tight", goal:"mobility"});
 const nextBlock = await post(endpoint,"POST",pivot,furnace);
 assert.equal(nextBlock.status,200);
@@ -95,7 +101,7 @@ assert.equal(held.sessionKey,"15-2");
 
 await form("/members",{action:"revoke",user_id:member.id,program:"rpe"},owner);
 const retained = await (await send(endpoint,withCookie(furnace))).json();
-assert.equal(retained.checkins.length,2);
+assert.equal(retained.checkins.length,3);
 assert.equal(retained.workouts.length,4);
 assert.deepEqual(retained.entitlements,["furnace"]);
 const privateData = await (await send(endpoint,withCookie(other.cookie))).json();

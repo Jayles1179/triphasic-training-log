@@ -158,10 +158,14 @@ async function trainerSave(form) {
   trainerState.saved = "";
   trainerState.requestId ||= crypto.randomUUID();
   const draft = trainerState.draft;
+  const [week, day] = form.dataset.sessionKey.split("-").map(Number);
+  const workout = recordFor(week,day);
+  const original = draft.exercise && getSession(week,day,workout).exercises.find(exercise => exercise.id === draft.exercise);
+  const performed = original && activeExercises({exercises:[original]},workout)[0];
   const entry = {...draft, minutes:Number(draft.minutes || 0), program:trainerProgramId(),
     sessionKey:form.dataset.sessionKey, id:trainerState.requestId,
-    exerciseKey:draft.exercise,
-    exercise:draft.exercise ? form.elements.exercise.selectedOptions[0].textContent : ""};
+    exerciseKey:performed ? exerciseLogKey(performed) : "",
+    exercise:performed ? performed.name : ""};
   trainerRefresh();
   try {
     if (previewActive()) {
