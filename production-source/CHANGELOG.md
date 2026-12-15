@@ -1,5 +1,12 @@
 # Triphasic Training Log changelog
 
+## Personal Trainer check-ins and member training records
+
+- Replaced the quick survey with Personal Trainer on every workout template. Members can check in on fit, schedule, recovery, equipment, movement focus and the next block’s goal before, during, or after a workout.
+- The trainer explains its recommendations using those choices and the member’s logged training. It opens existing readiness or exercise swap controls when available and recommends another program when it fits the new goal or schedule.
+- The member record combines saved check-ins, recommendations and finished workouts across blocks and program changes. A coach can open an individual record from Members. Previous survey responses remain available there.
+- Local checks cover per-member access, cross-program history, coaching rationale and repeated saves. The production check uses the isolated test account.
+
 ## 2026-12-15 — Readiness Rubric v2 (queue tasks 33, 35, 36)
 
 Jason: integrate the Dec 9 *CGA Athletics Roundtable Packet v2* into the build, settle the safety-tier rules without overriding primary lifts or the program's structure, then wire it into the daily check-in and the workout.

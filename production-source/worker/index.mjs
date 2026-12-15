@@ -460,6 +460,7 @@ const noProgramsPage = account => `<!doctype html>
 <main>
 <h1>No programs yet</h1>
 <p>Your account is signed in, but no training program is switched on for it yet. Programs are set up in person by Jason — ask him, and he’ll switch yours on. Nothing is wrong with your PIN.</p>
+<p><a href="/trainer-record">Your training record</a></p>
 </main>
 </body>
 </html>`;
@@ -657,13 +658,10 @@ async function achievements(request, env, userId, url) {
   return json({...payload, refused});
 }
 
-// --- Client survey (feedback) --------------------------------------------
+// --- Legacy client survey submissions ------------------------------------
 // POST /api/feedback stores one survey submission per call under the
-// signed-in account: the five tap answers (closed sets — the same lists
-// the front end offers in app.js; keep them in step) and one brief
-// opinion line for recommendations and error reports. The table is
-// created on first use, so no console step is needed. Nothing here reads
-// submissions back; the owner reads them from the database.
+// signed-in account. Older clients can still submit their original five
+// answers and a brief opinion. Existing responses appear in Members.
 const FEEDBACK_OPTIONS = {
   feel:["Smooth","About right","Too much tapping"],
   match:["Yes","Mostly","No"],
@@ -925,6 +923,7 @@ ${members.length ? members.map(member => {
   const ageText = member.birth_year ? ` · born ${member.birth_year}${(new Date().getFullYear() - member.birth_year) >= 45 ? " · 45+" : ""}` : "";
   return `<div class="member">
 <div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · programs: ${heldNames.length ? esc(heldNames.join(" · ")) : "none yet"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"} · ${esc(screenText)}${esc(ageText)}</span></div>
+<p><a href="/trainer-record?member=${encodeURIComponent(member.user_id)}">View training record</a></p>
 <div class="member-actions">
 ${MEMBER_PROGRAMS.map(program => held.includes(program.id)
   ? `<form method="post" action="/members"><input type="hidden" name="action" value="revoke"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><input type="hidden" name="program" value="${program.id}"><button type="submit" class="quiet">Revoke ${esc(program.name)}</button></form>`
@@ -941,7 +940,7 @@ ${member.screen_status !== "unscreened" || member.coach_cleared ? `<form method=
 }).join("") : '<p class="empty">No member accounts yet.</p>'}
 <h2>Sunday numbers</h2>
 ${numbers ?? '<p class="empty">No journal data yet.</p>'}
-<h2>Recent survey answers</h2>
+<h2>Previous survey responses</h2>
 ${survey.length ? survey.map(row => {
   let answers = {};
   try { answers = JSON.parse(row.answers); } catch { answers = {}; }
@@ -1625,6 +1624,18 @@ const worker = {
         return await achievements(request, env, userId, url);
       } catch {
         return json({error:"Achievements temporarily unavailable"}, 503);
+      }
+    }
+    if (url.pathname === "/api/trainer" || url.pathname === "/trainer-record") {
+      if (!account) return url.pathname === "/trainer-record"
+        ? Response.redirect(new URL("/signin", url)) : json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (account.underage) return json({error:"Account held by the age gate"}, 403);
+      try {
+        return url.pathname === "/api/trainer" ? await trainerAPI(request, env, account, url)
+          : await trainerRecordPage(request, env, account, url);
+      } catch {
+        return json({error:"Training record temporarily unavailable"}, 503);
       }
     }
     if (url.pathname === "/api/feedback") {

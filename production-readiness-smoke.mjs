@@ -61,3 +61,26 @@ assert.equal(browser.status,200);
 const browserCode=await browser.text();
 assert.ok(browserCode.includes('const cgaReadinessV2')&&browserCode.includes('"version": "readiness-v2"')&&browserCode.includes('"conflictMaxTier": 2'),'readiness-v2.js is not the settled Rubric v2');
 console.log('LIVE Rubric v2 in the daily check-in: app shell loads readiness-v2.js; served rubric is readiness-v2 with the settled conflict ceiling (Tier 2)');
+
+const trainer = origin + '/api/trainer';
+assert.equal((await request(trainer)).status,401);
+assert.ok(app.includes('data-tab="trainer"') && app.includes('src="trainer.js"'));
+const trainerInput = {
+  id:crypto.randomUUID(), program:'rpe', sessionKey:'8-0', fit:'pivot', barrier:'time',
+  focus:'trunk', goal:'time', minutes:15, exerciseKey:'', exercise:'',
+  change:'Production smoke on isolated test account', direction:'Review a shorter training option'
+};
+const trainerPost = input => request(trainer,{method:'POST',
+  headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(input)});
+assert.equal((await trainerPost({...trainerInput,userId:'jason'})).status,400);
+const trained = await trainerPost(trainerInput);
+assert.equal(trained.status,200);
+assert.ok((await trained.json()).checkins.some(entry => entry.id === trainerInput.id &&
+  entry.plan.alternative?.program === 'furnace' && entry.plan.why));
+assert.equal((await trainerPost(trainerInput)).status,200);
+const record = await request(trainer,{headers});
+assert.equal(record.status,200);
+const trainingRecord = await record.json();
+assert.ok(Array.isArray(trainingRecord.workouts));
+assert.equal(trainingRecord.checkins.filter(entry => entry.id === trainerInput.id).length,1);
+console.log('LIVE authenticated Personal Trainer: private record, shorter program recommendation with rationale, persistence and retry passed');
