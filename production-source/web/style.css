@@ -153,6 +153,13 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 .howto.compact .howto-video{min-height:36px;padding:5px 10px;font-size:.9rem}
 .exercise-video-link{color:inherit;font:inherit;font-weight:inherit;text-decoration:underline;text-underline-offset:.17em;text-decoration-color:var(--accent)}
 .exercise-video-link::after{content:"▶";display:inline-block;margin-inline-start:.35em;font-size:.7em;vertical-align:.12em;color:var(--accent);text-decoration:none}
+.demo-player{width:min(760px,94vw);max-height:92vh;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);overflow:hidden}
+.demo-player::backdrop{background:#0b0e13d9}
+.demo-player-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.demo-player-head h2{margin:0;font-size:1.05rem;line-height:1.25}
+.demo-player-close{min-height:40px;flex-shrink:0}
+.demo-player-frame{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+.demo-player-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 @media(max-width:480px){.inline-swap-options{grid-template-columns:1fr}}
 
 .training-phases > summary{cursor:pointer;min-height:44px;padding-block:10px}

@@ -271,8 +271,9 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
   check("preview forged: week selector switches to week 5 (concentric, Explosive Power)",
     await until(() => viewText(dom) !== firstText && viewText(dom).includes("Week 5 · Explosive Power")));
   const videoLink = dom.window.document.querySelector(".exercise h3 a.exercise-video-link");
-  check("preview forged: exercise names are demo-video links (no photo toggle)",
-    !!videoLink && videoLink.href.startsWith("https://www.youtube.com/results?search_query=") &&
+  check("preview forged: exercise names are links to their own pinned demo video (no photo toggle, no search results)",
+    !!videoLink && /^[A-Za-z0-9_-]{11}$/.test(videoLink.dataset.videoId ?? "") &&
+    videoLink.href.startsWith("https://www.youtube.com/watch?v=" + videoLink.dataset.videoId) &&
     !dom.window.document.querySelector(".howto-toggle"));
   check("preview forged: no journal cache key was written",
     dom.window.localStorage.getItem("triphasic-training-journal-v2:preview-triphasic") === null);

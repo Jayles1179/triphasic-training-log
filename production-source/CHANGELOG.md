@@ -1,5 +1,14 @@
 # Triphasic Training Log changelog
 
+## 2026-12-14 — Exercise demos: one specific video per exercise, played inside the app
+
+Jason: tapping an exercise sent members to YouTube search results, not to a demo of that exercise, and took them out of the app. He wanted a specific demo for every exercise, no paid library and no subscription.
+
+- **One specific demo per exercise:** `pinnedExerciseVideos` in `web/exercise-videos.js` now pins all 380 exercise names a member can see (every template, every week, every Alternatives option, the unload-week swaps and the conditioning plans) to one free YouTube demo of that exercise — 287 distinct videos, chosen from a search of every movement for short, single-movement demos.
+- **Plays inside CGA:** tapping an exercise (or "Watch how") opens a pop-up player in the app — the exercise name as its title, the video muted, looping and inline on phones (YouTube's privacy-enhanced embed). Close or Escape stops it. No search results, no new tab.
+- **FURNACE tier circuits** on the Conditioning tab (HIGH/MID/LOW — whole circuits, not single movements) no longer show a "Watch how" button.
+- **Tests:** `exercise-videos.check.mjs` now walks every week of every template (not only week 1) and fails if any exercise, Alternatives option, unload swap or conditioning plan has no pinned demo, and checks the pop-up opens the right video and Close stops it (33 checks). New `exercise-videos-live.check.mjs` asks YouTube whether every pinned video is still live and allows playing inside the app, and fails the build — naming the exercises — if one is gone. `control-room` and `furnace-ui` updated for pinned links. The deploy's live check now also verifies `style.css`.
+
 ## 2026-12-14 — Stay signed in: enter the PIN once, until renewal or a new program
 
 Jason's cousin (RPE template member) had to find and type his PIN every time he opened the app. Jason's rule: after the first time, a member is not asked again until they renew the service or get a new program.

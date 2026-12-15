@@ -2,23 +2,26 @@
 // on every template, current and future, opens a demonstration video when
 // the member taps it. Replaces the "Show me how" photo book.
 //
-// Part A (vm): exercise-videos.js builds a well-formed video URL for any
-//   name (benchmark prefixes stripped, encoded), and any pinned video is
-//   an https link.
+// Part A (vm): every pinned demo is a well-formed YouTube id, a pinned
+//   exercise links to its own video (never search results) and opens in
+//   the in-app pop-up player; the search link survives only as a safety
+//   net for an unpinned name. Every Alternatives option, unload-week swap
+//   and conditioning plan name in the source is pinned (Jason, 2026-12-14:
+//   a specific demo for every exercise, no descriptions, no search).
 // Part B (built worker, HTTP): the shell loads exercise-videos.js before
 //   app.js; the old photo book files are gone.
 // Part C (jsdom, real app): Jason's, Megan's and EVERY template offered
 //   on the member station — read from the station itself, so a template
 //   added later is checked with no edit here — signs in, deploys every
-//   day of week 1, and on every day every exercise renders as a video
-//   link to its own demo (the h3 name, or each drill h4 in a grouped
+//   day of EVERY week, and on every day every exercise renders as a video
+//   link to its own pinned demo (the h3 name, or each drill h4 in a grouped
 //   block), every Alternatives option carries a Watch how link, and no
 //   photo toggle or library photo remains.
 //
 // Run: node exercise-videos.check.mjs   (exit code 0 = all checks passed)
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
@@ -40,24 +43,60 @@ async function until(fn, timeout = 8000, step = 25) {
 }
 
 // ---------- Part A ----------
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ URLSearchParams });
 vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
-  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, pinnedExerciseVideos };", ctx);
-const { exerciseVideoURL, exerciseVideoLink, pinnedExerciseVideos } = ctx.__v;
+  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos };", ctx);
+const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos } = ctx.__v;
 const SEARCH = "https://www.youtube.com/results?search_query=";
-check("(a) Barbell bench press links to its YouTube demo search",
-  exerciseVideoURL("Barbell bench press") === SEARCH + "Barbell+bench+press+exercise+how+to");
-check("(a) benchmark rows search for the movement itself",
-  exerciseVideoURL("Benchmark — broad jump") === SEARCH + "broad+jump+exercise+how+to" &&
-  exerciseVideoURL("Benchmark · Goblet squat reps") === SEARCH + "Goblet+squat+reps+exercise+how+to");
-check("(a) names with symbols are encoded, never break the URL",
-  exerciseVideoURL("Farmer's carry & hold (30 s)").startsWith(SEARCH) &&
-  !/[ '&()]/.test(exerciseVideoURL("Farmer's carry & hold (30 s)").slice(SEARCH.length)));
-check("(a) the link opens in a new tab and escapes the name",
-  /target="_blank" rel="noopener noreferrer"/.test(exerciseVideoLink("A <b> lift")) &&
+const pins = Object.entries(pinnedExerciseVideos);
+const isPinned = name => Object.prototype.hasOwnProperty.call(pinnedExerciseVideos, name);
+check("(a) every pinned demo is a YouTube video id (optionally @start seconds)",
+  pins.length > 0 && pins.every(([, pin]) => /^[A-Za-z0-9_-]{11}(@\d+)?$/.test(pin)),
+  pins.filter(([, pin]) => !/^[A-Za-z0-9_-]{11}(@\d+)?$/.test(pin)).slice(0, 3).map(p => p.join("=")).join(", "));
+{
+  const [name, pin] = pins.find(([, p]) => !p.includes("@")) ?? ["", ""];
+  check("(a) a pinned exercise links to its own video, never search results",
+    exerciseVideoURL(name) === "https://www.youtube.com/watch?v=" + pin);
+  check("(a) a pinned exercise opens in the in-app player (youtube-nocookie embed, muted autoplay, inline)",
+    exerciseVideoLink(name).includes(`data-video-id="${pin}"`) &&
+    exerciseVideoEmbedURL(name).startsWith("https://www.youtube-nocookie.com/embed/" + pin + "?") &&
+    /autoplay=1/.test(exerciseVideoEmbedURL(name)) && /mute=1/.test(exerciseVideoEmbedURL(name)) && /playsinline=1/.test(exerciseVideoEmbedURL(name)));
+  const started = pins.find(([, p]) => p.includes("@"));
+  if (started) check("(a) a demo pinned with @start begins at that second",
+    exerciseVideoURL(started[0]).endsWith("&t=" + started[1].split("@")[1] + "s") &&
+    exerciseVideoEmbedURL(started[0]).includes("start=" + started[1].split("@")[1]));
+}
+check("(a) safety net: an unpinned name still gets a working, encoded link",
+  !isPinned("Zz harness-only lift (30 s)") &&
+  exerciseVideoURL("Zz harness-only lift (30 s)").startsWith(SEARCH) &&
+  !/[ '&()]/.test(exerciseVideoURL("Zz harness-only lift (30 s)").slice(SEARCH.length)) &&
+  !exerciseVideoLink("Zz harness-only lift").includes("data-video-id"));
+check("(a) the link escapes the name",
   exerciseVideoLink("A <b> lift").includes("A &lt;b&gt; lift"));
-check("(a) every pinned video is an https link",
-  Object.values(pinnedExerciseVideos).every(url => /^https:\/\/\S+$/.test(url)));
+check("(a) FURNACE's tier circuits (not single exercises) carry no demo button",
+  exerciseVideoButtonHTML("HIGH tier — 20-minute circuit") === "" &&
+  exerciseVideoButtonHTML("MID tier — 15-minute circuit") === "" &&
+  exerciseVideoButtonHTML("LOW tier — 10-minute circuit") === "");
+
+// Every name a member can be shown outside week-by-week rendering:
+// every Alternatives option, every unload-week swap, every conditioning
+// plan in the source.
+{
+  const swapCtx = vm.createContext({});
+  vm.runInContext(readFileSync(WEB + "swaps.js", "utf8") + ";globalThis.__s = swaps;", swapCtx);
+  const altNames = new Set(Object.values(swapCtx.__s).flatMap(list => Array.isArray(list) ? list.map(a => a.name) : []));
+  const unloadSrc = readFileSync(WEB + "unload.js", "utf8");
+  const unloadNames = new Set([...unloadSrc.matchAll(/"[a-z0-9-]+":\s*"([^"]+)"/g)].map(m => m[1]));
+  const planNames = new Set();
+  for (const file of ["engine.js", "conditioning.js", ...readdirSync(WEB).filter(f => /^program.*\.js$/.test(f))])
+    for (const m of readFileSync(WEB + file, "utf8").matchAll(/\["([A-Z][^"]{2,70})",\s*\d+,\s*\d+,/g))
+      if (!["HIGH tier — 20-minute circuit", "MID tier — 15-minute circuit", "LOW tier — 10-minute circuit"].includes(m[1])) planNames.add(m[1]);
+  for (const [label, set] of [["Alternatives option", altNames], ["unload-week swap", unloadNames], ["conditioning plan", planNames]]) {
+    const missing = [...set].filter(name => !isPinned(name));
+    check(`(a) every ${label} has a pinned demo (${set.size} names)`, set.size > 0 && missing.length === 0,
+      missing.length ? `${missing.length} missing: ${missing.slice(0, 6).join(", ")}` : "");
+  }
+}
 
 // ---------- Parts B + C ----------
 execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" });
@@ -148,6 +187,8 @@ function auditDay(doc) {
     if (!link) { problems.push(`${label}: no video link`); return; }
     const name = link.dataset.exerciseVideo;
     exercises++;
+    if (!isPinned(name)) problems.push(`${name}: no pinned demo`);
+    else if (link.dataset.videoId !== pinnedExerciseVideos[name].split("@")[0]) problems.push(`${name}: opens the wrong demo`);
     if (link.href !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
     if (link.target !== "_blank") problems.push(`${name}: does not open a new tab`);
     if (link.classList.contains("exercise-video-link") && link.textContent !== name)
@@ -171,32 +212,61 @@ function auditDay(doc) {
     problems.push("a how-to photo is still rendered");
   return { problems, exercises };
 }
+// Opening a demo: the pop-up player shows that exercise's own video in
+// the app, and closing it removes the player (stops the video).
+async function auditPlayer(dom) {
+  const doc = dom.window.document;
+  const link = doc.querySelector("#view a.exercise-video-link[data-video-id]");
+  if (!link) return "no pinned demo link to open";
+  const event = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+  link.dispatchEvent(event);
+  const dialog = doc.getElementById("demo-player");
+  const frame = dialog?.querySelector("iframe");
+  if (!event.defaultPrevented) return "tapping the demo left the app";
+  if (!dialog?.hasAttribute("open") || !frame) return "the pop-up player did not open";
+  if (!frame.src.startsWith("https://www.youtube-nocookie.com/embed/" + link.dataset.videoId + "?")) return "the player shows " + frame.src;
+  if (dialog.querySelector("h2").textContent !== link.dataset.exerciseVideo) return "the player is titled for another exercise";
+  dialog.querySelector("[data-demo-close]").click();
+  if (dialog.hasAttribute("open") || dialog.querySelector("iframe")) return "Close left the video playing";
+  return "";
+}
 async function auditTemplate(label, cookie) {
   const dom = await loadApp(cookie);
   const doc = dom.window.document;
-  const dayCount = doc.querySelectorAll(".day[data-day]").length || 1;
   const problems = [];
-  let exercises = 0, days = 0;
-  for (let day = 0; day < dayCount; day++) {
-    if (day > 0) {
-      const tab = doc.querySelector(`.day[data-day='${day}']`);
-      tab?.click();
-      await sleep(150);
+  let exercises = 0, days = 0, weeksSeen = 0, playerProblem = null;
+  const weekIds = () => [...new Set([...doc.querySelectorAll("[data-week]")].map(b => b.dataset.week))];
+  const queue = weekIds().length ? weekIds() : [null];
+  const seen = new Set();
+  while (queue.length) {
+    const week = queue.shift();
+    if (seen.has(week)) continue;
+    seen.add(week);
+    if (week !== null) { doc.querySelector(`[data-week='${week}']`)?.click(); await sleep(60); }
+    for (const w of weekIds()) if (!seen.has(w)) queue.push(w);
+    weeksSeen++;
+    const dayCount = doc.querySelectorAll(".day[data-day]").length || 1;
+    for (let day = 0; day < dayCount; day++) {
+      doc.querySelector(`.day[data-day='${day}']`)?.click();
+      await sleep(40);
+      if (!await deployIfAsked(dom)) { problems.push(`week ${week} day ${day + 1}: no exercises rendered`); continue; }
+      // Open every Alternatives fold so its options are audited too.
+      for (const fold of [...doc.querySelectorAll("#view [data-swap-fold][aria-expanded='false']")]) {
+        doc.querySelector(`#view [data-swap-fold='${fold.dataset.swapFold}'][aria-expanded='false']`)?.click();
+        await sleep(5);
+      }
+      const audit = auditDay(doc);
+      days++;
+      exercises += audit.exercises;
+      problems.push(...audit.problems.map(p => `week ${week} day ${day + 1}: ${p}`));
+      if (playerProblem === null) playerProblem = await auditPlayer(dom);
     }
-    if (!await deployIfAsked(dom)) { problems.push(`day ${day + 1}: no exercises rendered`); continue; }
-    // Open every Alternatives fold so its options are audited too.
-    for (const fold of [...doc.querySelectorAll("#view [data-swap-fold][aria-expanded='false']")]) {
-      doc.querySelector(`#view [data-swap-fold='${fold.dataset.swapFold}'][aria-expanded='false']`)?.click();
-      await sleep(20);
-    }
-    const audit = auditDay(doc);
-    days++;
-    exercises += audit.exercises;
-    problems.push(...audit.problems.map(p => `day ${day + 1}: ${p}`));
   }
   dom.window.close();
-  check(`(c) ${label}: every exercise on every day of week 1 is a video link (${exercises} links over ${days}/${dayCount} days)`,
-    problems.length === 0 && exercises > 0 && days === dayCount, problems.slice(0, 4).join(" | "));
+  const unique = [...new Set(problems.map(p => p.replace(/^week \S+ day \d+: /, "")))];
+  check(`(c) ${label}: every exercise in every week (${weeksSeen}) and day opens its own pinned demo (${exercises} links over ${days} days)`,
+    problems.length === 0 && exercises > 0, unique.slice(0, 6).join(" | "));
+  check(`(c) ${label}: tapping a demo opens the in-app pop-up player, and Close stops it`, playerProblem === "", playerProblem ?? "never ran");
 }
 
 try {
