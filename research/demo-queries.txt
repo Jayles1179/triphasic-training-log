@@ -1,0 +1,304 @@
+acceleration wall drive
+alactic bike sprints
+alactic rowing sprints
+band assisted pull-up
+band crunch
+band high face pull
+band hip abduction
+band kneeling pulldown
+band leg curl
+band pull-apart
+band pull-through
+band push-up
+band pushdown
+band row
+band-resisted push-up
+barbell back squat
+barbell bench press
+barbell bent over row
+barbell close grip bench press
+barbell deadlift
+barbell floor press
+barbell glute bridge
+barbell hip thrust
+barbell incline bench press
+barbell overhead press
+barbell rack pull
+barbell romanian deadlift
+barbell squat
+bear crawl
+bent knee calf raise soleus
+bent over dumbbell row
+bent-knee side plank
+bent-knee side plank reach-through
+bird dog
+block pull deadlift
+board press
+bodyweight air squat
+bodyweight box squat
+bodyweight reverse lunge
+bodyweight split squat
+bodyweight squat
+bodyweight step up
+box jump
+box squats
+brisk walking
+brisk walking intervals
+broad hip snap
+broad jump
+burpee
+cable bar pushdown
+cable chest press
+cable hip abduction
+cable kickback
+cable low single arm lateral raise
+cable pallof press
+cable pull through
+cable rear delt fly (crossover, shoulder height)
+cable rope face pulls
+cable standing low to high wood chopper
+cable wood chopper
+chest-supported dumbbell reverse fly
+chest-supported dumbbell row
+chin ups
+close-grip incline press
+close-grip push-up
+counter push-up
+countermovement jump
+daily mobility routine
+dead bug
+decline push up
+deficit deadlift
+diagonal step and stick
+double dumbbell front-rack carry
+dumbbell bench press
+dumbbell box squat
+dumbbell bulgarian split squat
+dumbbell deadlift
+dumbbell farmer carry
+dumbbell floor extension
+dumbbell front squat
+dumbbell goblet reverse lunge
+dumbbell goblet squat
+dumbbell hang clean
+dumbbell hang high pull
+dumbbell incline bench press
+dumbbell lateral lunge
+dumbbell lateral raise
+dumbbell lateral step-up
+dumbbell pullover
+dumbbell push press
+dumbbell rear delt fly
+dumbbell rear lunge
+dumbbell romanian deadlift
+dumbbell seated overhead press
+dumbbell single arm row
+dumbbell split squat
+dumbbell squat to a bench
+dumbbell step-up (high)
+dumbbell step-up (low)
+dumbbell swing
+dumbbell thruster
+easy conversational run zone 2
+easy spin stationary bike
+easy walking
+elbow side plank
+elevated side plank
+explosive cable press
+farmer carry
+fast standing march
+fast wall push-up
+floor press
+frog pump
+front plank on elbows
+front squat
+glute bridge
+goblet carry
+goblet lateral lunge
+goblet squat
+good mornings
+half-kneeling ankle rock
+half-kneeling cable chop
+half-kneeling cable lift
+half-kneeling cable pallof press
+half-kneeling cable rotation
+half-kneeling medicine-ball chop
+half-kneeling pallof press
+half-kneeling single-arm cable press
+half-kneeling single-arm dumbbell press
+half-kneeling thoracic rotation
+hamstring walkout
+hand-release push-up
+hang power clean
+hang power clean below the knee
+hang power snatch
+hanging knee raises
+heel and toe walks
+heel tap
+heel tap dead bug
+heel-dig bridge
+high bar back squat
+hip hinge drill
+incline push up
+incline treadmill sprints
+incline treadmill walk
+inverted row
+inverted row barbell
+jump squats
+jumping lunges
+kettlebell deadlift
+kettlebell goblet box squat
+kettlebell goblet carry
+kettlebell high pull
+kettlebell romanian deadlift
+kettlebell swing
+kettlebell thruster
+kickstand dumbbell rdl
+knee push up
+landmine press
+lat pulldown
+lateral bound and stick
+lateral step and stick
+lateral step-overs
+light dumbbell squat jump
+low alternating step taps
+low vertical jump and stick
+lying knee tuck
+machine seated cable row
+march in place
+med-ball chest throw
+medicine-ball chest pass
+medicine-ball overhead throw
+medicine-ball scoop toss
+medicine-ball slam
+medicine-ball wall throw
+mountain climber
+neutral-grip dumbbell bench press
+neutral-grip lat pulldown
+nordic hamstring curl
+norwegian 4x4 interval bike
+norwegian 4x4 interval rower
+norwegian 4x4 interval treadmill
+pallof press
+parallel bar dips
+paused bench press
+pike push-up
+pin press
+plyo push-up
+pogo hops
+power clean
+practice dumbbell squat jump
+prone glute squeeze
+prone single-arm w raise
+prone snow angel
+prone w raise
+prone y-t raises
+pull ups
+push press
+push up
+quadruped reach-through
+quadruped shoulder reach
+quick heel raises
+quick low line hops
+ring row
+rotational med-ball throw
+rowing machine technique
+run walk method
+russian twist
+safety squat bar squat
+sandbag bear-hug carry
+sandbag front-load carry
+seated ankle dorsiflexion
+seated dumbbell calf raise
+seated fast march
+seated march
+seated medicine-ball chest pass
+seated single-arm cable row
+seated single-arm dumbbell press
+seated toe raise
+shallow supported split squat
+short lateral bound and stick
+short-range hamstring walkout
+side plank with rotation
+side plank with staggered feet
+side steps
+side-lying abduction
+single leg balance stance
+single leg calf raise
+single leg glute bridge
+single legged romanian deadlifts
+single-arm db snatch
+single-arm dumbbell overhead press
+single-arm front rack carry
+single-arm lat pulldown
+single-arm wall press
+single-leg balance reach
+single-leg dumbbell romanian deadlift
+sit-to-stand
+skater bound
+slider leg curl
+small two-foot line hop
+snap down athletic stance
+snatch balance drill
+speed bench press dynamic effort
+speed box squat dynamic effort
+speed deadlift dynamic effort
+split squat
+split-stance cross-body reach
+squat to calf raise
+squat to pins
+stability ball leg curl
+stability-ball back extension
+stability-ball dead bug
+stability-ball dumbbell bench press
+stability-ball rollout
+staggered glute bridge
+standing ankle rock
+standing cable crunch
+standing cable rotation
+standing calf raise
+standing controlled march
+standing dumbbell press
+standing fast arm drive
+standing medicine-ball chop
+standing medicine-ball lift
+standing medicine-ball scoop toss
+standing scapular retraction
+standing toe raise with support
+standing trunk rotation
+step up
+suitcase carry
+suitcase hold
+suitcase march
+sumo deadlift
+supine alternating march
+supported ankle circles
+supported hip extension
+supported knee drive
+supported lateral lunge
+supported lateral weight shift
+supported low step-up
+supported reverse lunge
+supported single-leg balance reach
+supported single-leg dumbbell rdl
+supported split squat
+supported squat
+supported step-up
+supported toe tap
+tall clean drill
+tall-kneeling medicine-ball slam
+tandem stance reach
+trap bar deadlift
+treadmill walking
+treadmill walking intervals
+tuck jumps
+vertical jump
+vertical jump and stick landing
+walk-out burpee
+walking lunge
+wall ball
+wall push-up
+wall sit
+wall-supported shin raise
+wide-stance good morning
+zone 2 stationary bike

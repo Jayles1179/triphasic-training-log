@@ -1,0 +1,23 @@
+name: Research - exercise demo search (temporary)
+on:
+  push:
+    branches: [research/exercise-demo-search]
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -U yt-dlp
+      - run: python research/demo_search.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-candidates
+          path: demo-candidates.json
