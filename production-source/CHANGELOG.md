@@ -1,5 +1,11 @@
 # Triphasic Training Log changelog
 
+## Exercise demo search escape repair (pending release verification)
+
+- Added missing video entries for all 15 adaptive RPE challenges plus 6 settings-dependent exercise/conditioning names; timing-only variations show their prescribed pause or tempo next to the base-movement video. Step-back burpee candidate needs individual form review.
+- Removed the generic YouTube search fallback; unrecognized exercises now report unavailable locally. Coverage test includes the entire challenge catalog, not just ordinary swaps.
+- Full exact-head CI, individual video playback/form review and production verification are still required before calling this repair complete.
+
 ## Personal Trainer check-ins and member training records
 
 - Replaced the quick survey with Personal Trainer on every workout template. Members can check in on fit, schedule, recovery, equipment, movement focus and the next block’s goal before, during, or after a workout.
