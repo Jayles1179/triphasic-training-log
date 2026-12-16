@@ -634,3 +634,37 @@ body.cga-takeover .set-card.up-next{border-radius:var(--cga-radius-12)}
 }
 @media(max-width:360px){.shell{width:calc(100% - 24px)}.hero{padding:12px}.panel:not(.sidebar){padding:12px}body.cga-takeover .workout-panel,body.cga-lookback .workout-panel{padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+
+/* CGA design system v1.1 — common visual treatment for every program.
+   State-specific colors, workout layout, timers, and prescribed loads remain intact. */
+:root{--cga-title-size:clamp(1.65rem,4vw,1.7rem);--cga-heading-size:1.25rem}
+.session-head h2{font-size:var(--cga-title-size);letter-spacing:-.035em;line-height:1.15}
+.exercise h3{font-size:var(--cga-heading-size);line-height:1.25;letter-spacing:-.015em;overflow-wrap:anywhere}
+.exercise .prescription,.set-target{line-height:1.4}
+.set-card,.week-plan,.circuit-timer,.workout-clock{border-radius:var(--cga-radius-12)}
+.set-card .log-row input{font-variant-numeric:tabular-nums}
+.set-card .set-done{border-radius:var(--cga-radius-8)}
+.circuit-timer:not(.circuit-expired){background:var(--cga-raised);color:var(--cga-ink)}
+.circuit-timer .circuit-structure{color:var(--cga-muted)}
+html:not([data-program="megan"]) .workout-clock:not(.rest-expired){background:var(--cga-raised)}
+html:not([data-program="megan"]) .pulse-layout{
+  --pulse-ground:var(--cga-paper);--pulse-surface:var(--cga-surface);
+  --pulse-card:var(--cga-raised);--pulse-orange:var(--cga-accent)
+}
+html:not([data-program="megan"]) .pulse-layout .panel{border-color:var(--cga-line)}
+html:not([data-program="megan"]) .pulse-layout .pulse-title h2{font-family:system-ui,-apple-system,sans-serif;font-weight:800;letter-spacing:-.04em}
+html:not([data-program="megan"]) .pulse-layout .pulse-apply{color:var(--cga-onAccent)}
+/* Tone keeps its established light palette and semantic colors, using the
+   same hierarchy, component radii, typography and mobile spacing. */
+html[data-program="megan"] .hero{background:#f3eef9}
+html[data-program="megan"] .hero:after{background:none}
+html[data-program="megan"] .button.primary,html[data-program="megan"] .workout-start.primary{
+  background:var(--orange);border-color:var(--orange);color:#fff
+}
+@media(max-width:760px){
+  .exercise h3{font-size:1.125rem}
+  body.cga-takeover .exercise h3{font-size:1.5rem}
+  .session-head>div{min-width:0}
+  .session-head h2{overflow-wrap:anywhere}
+}
