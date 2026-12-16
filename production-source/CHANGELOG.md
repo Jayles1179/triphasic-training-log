@@ -1,3 +1,7 @@
+# CGA Pulse — proposed mobile trainer check-in (2026-12-16)
+
+- Replaced the long trainer questionnaire with native radio tiles, optional collapsed details, compact training status/history, and a sticky action. Kept the existing trainer API and safety-gated workout review; no automatic changes to logged sets. Deployment verification pending.
+
 # Triphasic Training Log changelog
 
 ## Exercise demo search escape repair (pending release verification)

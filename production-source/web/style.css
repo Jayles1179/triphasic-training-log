@@ -543,3 +543,50 @@ body.cga-circuit.cga-lookback .workout-panel>:not(#cga-lookback){display:none!im
 /* While typing in a set (phone keyboard up) the bar steps aside so it never
    sits on the card; it returns as soon as the keyboard closes. */
 body.cga-takeover:has(.set-card input:focus) .workout-clock{display:none!important}
+
+/* CGA Pulse: scoped industrial, thumb-first check-in; no remote font dependency. */
+.pulse-layout{gap:8px;color:#f5f7fa;--pulse-ground:#0a0c0f;--pulse-surface:#12161c;--pulse-card:#181e27;--pulse-orange:#ff5a1f;--pulse-green:#22c55e;--pulse-amber:#f59e0b;--pulse-blue:#38bdf8}
+.pulse-layout .panel{background:var(--pulse-surface);color:#f5f7fa;border:1px solid #303845;border-radius:12px;padding:14px}
+.pulse-layout .muted,.pulse-layout .field{color:#aeb9c8}
+.pulse-panel{font-family:Inter,system-ui,-apple-system,sans-serif}
+.pulse-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pulse-kicker{font-size:.67rem;letter-spacing:.13em;color:#aeb9c8;font-weight:800;margin:0}
+.pulse-layout .pulse-title h2{font-family:"Barlow Condensed",Rajdhani,"Arial Narrow",system-ui,sans-serif;font-size:clamp(1.9rem,7vw,2.7rem);letter-spacing:-.055em;line-height:1;margin:2px 0 0;font-weight:950}
+.pulse-mark{color:var(--pulse-orange);font-weight:900;font-size:2rem}
+.pulse-subtitle{font-size:.82rem;color:#aeb9c8;margin:8px 0 14px}
+.pulse-panel form,.pulse-panel form>fieldset{gap:12px}
+.pulse-panel .pulse-group{display:block;min-width:0;margin:0;padding:0;border:0}
+.pulse-group legend{padding:0;margin:0 0 6px;font-size:.88rem;color:#e7edf5;font-weight:800;letter-spacing:-.02em}
+.pulse-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pulse-fit .pulse-grid{grid-template-columns:1fr}
+.pulse-tile{position:relative;display:flex;align-items:center;justify-content:center;min-height:68px;padding:8px;text-align:center;border:1px solid #3a4554;border-radius:8px;background:var(--pulse-card);color:#f5f7fa;font-size:.88rem;font-weight:750;line-height:1.2;cursor:pointer;overflow-wrap:anywhere}
+.pulse-fit .pulse-tile{min-height:64px;justify-content:flex-start;padding-left:16px}
+.pulse-tile input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.pulse-tile:has(input:checked){border:2px solid var(--pulse-orange);background:#402519}
+.pulse-tile:has(input:checked)::after{content:"✓";position:absolute;top:4px;right:6px;font-size:.68rem;color:#ff9b76}
+.pulse-tile:has(input:focus-visible){outline:3px solid var(--pulse-blue);outline-offset:2px}
+.pulse-tile[data-choice=fits]:has(input:checked),.pulse-tile[data-choice=none]:has(input:checked){border-color:var(--pulse-green);background:#143025}
+.pulse-tile[data-choice=recovery]:has(input:checked),.pulse-tile[data-choice=tight]:has(input:checked){border-color:var(--pulse-amber);background:#362b17}
+.pulse-tile[data-choice=pain]:has(input:checked){border-color:#ff7474;background:#422121}
+.pulse-time,.pulse-pain{display:none}
+.pulse-panel:has(input[name=barrier][value=time]:checked) .pulse-time{display:block}
+.pulse-panel:has(input[name=barrier][value=pain]:checked) .pulse-pain{display:block;border-left:3px solid #ff7474;padding:8px 10px;background:#422121;font-size:.83rem}
+.pulse-minutes .pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pulse-minutes .pulse-tile,.pulse-compact .pulse-tile{min-height:48px;font-size:.78rem}
+.pulse-drawer,.pulse-telemetry{border:1px solid #303845;border-radius:8px;padding:0 10px;background:var(--pulse-card)}
+.pulse-drawer summary,.pulse-telemetry summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-size:.73rem;font-weight:850;letter-spacing:.045em;list-style:none;color:#e7edf5}
+.pulse-drawer summary::-webkit-details-marker,.pulse-telemetry summary::-webkit-details-marker{display:none}
+.pulse-drawer summary::after,.pulse-telemetry summary::after{content:"+";color:var(--pulse-blue);font-size:1rem;margin-left:auto}
+.pulse-drawer[open]>summary::after,.pulse-telemetry[open]>summary::after{content:"−"}
+.pulse-drawer summary span,.pulse-telemetry summary span:last-child{color:#aeb9c8;font-size:.7rem}
+.pulse-drawer[open]>.pulse-group,.pulse-drawer[open]>.field,.pulse-drawer[open]>.pulse-drawer{margin-bottom:10px}
+.pulse-layout .pulse-telemetry,.pulse-layout .trainer-history,.pulse-layout>details.pulse-drawer{padding:0 12px}
+.pulse-telemetry p{font-size:.8rem;margin:0 0 12px}
+.pulse-actions{position:sticky;bottom:0;z-index:2;background:var(--pulse-surface);padding:8px 0 max(8px,env(safe-area-inset-bottom));display:grid;gap:2px}
+.pulse-layout .pulse-apply{width:100%;min-height:72px;justify-content:space-between;background:var(--pulse-orange);border-color:var(--pulse-orange);color:#0a0c0f;font-size:.95rem;font-weight:900;letter-spacing:.035em}
+.pulse-skip{display:flex;min-height:44px;align-items:center;justify-content:center;color:#aeb9c8;font-size:.8rem;text-decoration:none}
+.pulse-status:empty{display:none}
+.pulse-small{font-size:.75rem;color:#aeb9c8}
+.pulse-layout .trainer-response{border-left:3px solid var(--pulse-blue)}
+.pulse-layout input,.pulse-layout textarea{color:#f5f7fa;background:var(--pulse-ground)}
+@media(min-width:720px){.pulse-layout{max-width:660px;margin-inline:auto}.pulse-goals .pulse-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
