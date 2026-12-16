@@ -590,3 +590,44 @@ body.cga-takeover:has(.set-card input:focus) .workout-clock{display:none!importa
 .pulse-layout .trainer-response{border-left:3px solid var(--pulse-blue)}
 .pulse-layout input,.pulse-layout textarea{color:#f5f7fa;background:var(--pulse-ground)}
 @media(min-width:720px){.pulse-layout{max-width:660px;margin-inline:auto}.pulse-goals .pulse-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* CGA design system v1 — isolated visual candidate. No JS, data or state changes. */
+:root{
+  --cga-paper:#0b0d10;--cga-surface:#14181e;--cga-raised:#1f2733;
+  --cga-line:#445064;--cga-ink:#f5f7fa;--cga-muted:#c0c9d6;
+  --cga-brand:#fd4d01;--cga-accent:#ff956c;--cga-onAccent:#15100d;
+  --cga-success:#a3dfb8;--cga-danger:#ff998a;
+  --cga-space-4:4px;--cga-space-8:8px;--cga-space-12:12px;--cga-space-16:16px;
+  --cga-space-20:20px;--cga-space-24:24px;--cga-space-32:32px;--cga-space-40:40px;--cga-space-48:48px;
+  --cga-radius-8:8px;--cga-radius-12:12px;--cga-radius-16:16px;
+  --paper:var(--cga-paper);--panel:var(--cga-surface);--ink:var(--cga-ink);
+  --muted:var(--cga-muted);--line:var(--cga-line);--orange:var(--cga-accent);
+  --accent:var(--cga-accent);--green:var(--cga-success);
+}
+.top{background:var(--cga-paper)}
+.top-inner{min-height:64px}
+.hero{background:var(--cga-raised);border-radius:var(--cga-radius-12);border:1px solid var(--cga-line)}
+.hero:after{background:none}
+.hero h1{letter-spacing:-.045em;line-height:1.05}
+.panel,.set-card,.metric{border-radius:var(--cga-radius-12)}
+.set-card{background:var(--cga-raised)}
+.button{border-radius:var(--cga-radius-8)}
+.button.primary,.workout-start.primary{background:var(--cga-accent);color:var(--cga-onAccent);border-color:var(--cga-accent)}
+input,textarea,select{border-radius:var(--cga-radius-8)}
+.tabs a{min-height:44px}
+:focus-visible{outline:3px solid var(--cga-accent);outline-offset:3px}
+body.cga-takeover .workout-panel .exercise h3{line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere}
+body.cga-takeover .set-card.up-next{border-radius:var(--cga-radius-12)}
+@media(max-width:760px){
+  .shell{width:calc(100% - 32px)}
+  .top-inner{gap:8px}
+  .hero{padding:16px;gap:12px}
+  .tabs{column-gap:16px}
+  .tabs a{font-size:.875rem}
+  .panel:not(.sidebar){padding:16px}
+  body.cga-takeover .workout-panel{padding-inline:16px}
+  body.cga-lookback .workout-panel{padding-inline:16px}
+}
+@media(max-width:360px){.shell{width:calc(100% - 24px)}.hero{padding:12px}.panel:not(.sidebar){padding:12px}body.cga-takeover .workout-panel,body.cga-lookback .workout-panel{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
