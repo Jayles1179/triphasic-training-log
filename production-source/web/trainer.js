@@ -99,24 +99,28 @@ function pulseChoices(name, legend, choices, selected, required = false, style =
       `<label class="pulse-tile" data-choice="${escapeHTML(key)}"><input type="radio" name="${name}" value="${escapeHTML(key)}" ${key === selected ? "checked" : ""} ${required ? "required" : ""}><span>${escapeHTML(label)}</span></label>`).join("")}</div></fieldset>`;
 }
 const pulseFit = {fits:"Dialed in", tight:"Making it work", pivot:"Need a change"};
-const pulseBarrier = {none:"All good",time:"Short on time",recovery:"Low energy",equipment:"Equipment",movement:"Movement",pain:"Pain"};
-const pulseGoals = {maintain:"Stay consistent",strength:"Get stronger",time:"Train smarter / shorter",mobility:"Move better",muscle:"Build muscle",endurance:"Build endurance",basics:"Master the basics",weight:"Weight management"};
+const pulseBarrier = {none:"All good",time:"Short on time",recovery:"Low energy",pain:"Pain"};
+const pulseOtherBarriers = {equipment:"Equipment",movement:"Movement"};
+const pulseGoals = {maintain:"Stay consistent",strength:"Get stronger",time:"Train smarter / shorter",mobility:"Move better"};
+const pulseOtherGoals = {muscle:"Build muscle",endurance:"Build endurance",basics:"Master the basics",weight:"Weight management"};
 function pulseCheckin(draft, exercises, latest) {
   const fit = draft.fit || "";
   const goal = draft.goal || "maintain";
   return `<section class="panel trainer-checkin pulse-panel">
-    <div class="pulse-title"><div><p class="pulse-kicker">CGA / PERSONAL TRAINER</p><h2>CGA PULSE</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
+    <div class="pulse-title"><div><p class="pulse-kicker">CGA / PERSONAL TRAINER</p><h2 tabindex="-1" id="trainer-heading">CGA PULSE</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
     <p class="pulse-subtitle">${latest ? "Update your check-in" : "Your first check-in"} · 3 quick taps</p>
     <form id="trainer-checkin" data-session-key="${trainerKey()}">
       <fieldset ${trainerState.pending ? "disabled" : ""}>
         ${pulseChoices("fit","01 / How’s training fitting your life?",pulseFit,fit,true,"pulse-fit")}
         ${pulseChoices("barrier","02 / What’s in the way?",pulseBarrier,draft.barrier || "none",true,"pulse-barriers")}
+        <details class="pulse-drawer" ${Object.hasOwn(pulseOtherBarriers,draft.barrier) ? "open" : ""}><summary>MORE BARRIERS</summary>${pulseChoices("barrier","Other barriers",pulseOtherBarriers,draft.barrier,false,"pulse-compact")}</details>
         <div class="pulse-time">
-          ${pulseChoices("minutes","Time available",{"0":"No limit","10":"10 min","20":"20 min","30":"30 min","45":"45 min","60":"60 min"},String(draft.minutes || 0),false,"pulse-minutes")}
+          ${pulseChoices("minutes","Time available",{"0":"No limit","10":"10 min","20":"20 min","30":"30 min","45":"45 min","60":"60 min",...(draft.minutes && ![10,20,30,45,60].includes(Number(draft.minutes)) ? {[draft.minutes]:String(draft.minutes) + " min"} : {})},String(draft.minutes || 0),false,"pulse-minutes")}
           ${draft.minutes && ![10,20,30,45,60].includes(Number(draft.minutes)) ? `<p class="pulse-small">Previous time: ${escapeHTML(draft.minutes)} min. Choose a new duration if needed.</p>` : ""}
         </div>
         <div class="pulse-pain" role="status">Stop any movement that causes pain. Do not increase effort or load to work through it.</div>
         ${pulseChoices("goal","03 / What do you want next?",pulseGoals,goal,true,"pulse-goals")}
+        <details class="pulse-drawer" ${Object.hasOwn(pulseOtherGoals,goal) ? "open" : ""}><summary>MORE GOALS</summary>${pulseChoices("goal","Other goals",pulseOtherGoals,goal,false,"pulse-compact")}</details>
         <details class="pulse-drawer" ${draft.focus !== "none" || draft.exercise || draft.change || draft.direction ? "open" : ""}>
           <summary>+ ADD DETAIL <span>OPTIONAL</span></summary>
           ${pulseChoices("focus","Training focus",trainerFocus,draft.focus || "none",false,"pulse-compact")}
