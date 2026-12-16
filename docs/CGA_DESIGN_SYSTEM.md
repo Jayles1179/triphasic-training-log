@@ -1,0 +1,24 @@
+# CGA Athletics visual standard — v1 (candidate)
+
+Status: proposed, not production-approved. The Figma concepts and this branch are the design foundation. Do not deploy or merge without the existing exact-commit test and production gate.
+
+## Source audit (2026-12-16)
+- Public gateway in production-source/worker/index.mjs: eight program descriptions, embedded original CGA logo, system font, one member PIN sign-in link. Previously, member access followed the long program catalog. Preserve the logo, all descriptions, one link, apex/app separation and no public signup.
+- Training markup in production-source/web/index.html and app.js: progress hero, tabs, week/day selectors, dynamic session screens, set logging, timer, readiness, swaps, progress and trainer. CSS has accumulated overlapping layout rules and different panel treatments. Unify visual tokens without rewriting any app logic.
+- Live visual capture was unavailable; these are source-based concepts with illustrative values, not authenticated production screenshots. The Figma homepage concept uses a text wordmark pending import of the original logo; the code retains the embedded logo.
+
+## Permanent visual rules (once approved)
+Use native system-ui/-apple-system/sans-serif (no remote font or paid asset). In Figma, Inter is the editable representation, not a new production dependency.
+- Ground #0B0D10; surface #14181E; raised #1F2733; border #445064.
+- Text #F5F7FA; secondary #C0C9D6; original brand orange #FD4D01; interactive accent #FF956C with dark #15100D text; success #A3DFB8; danger #FF998A.
+- Spacing scale 4,8,12,16,20,24,32,40,48px. Radius 8/12/16px. Use one main action per view; use borders and spacing, not excess gradients, badges or shadows.
+- Type roles: display 38px, title 27px, heading 20px, body 15px or larger when appropriate, label 12px, button 15px. Never shrink text to fix layout.
+- Touch targets >=44px where practical; use text in addition to color, focus-visible, accessible names, safe-area and keyboard support; respect reduced motion. Verify at widths 320/375/390/430/768/1440 with large text and keyboard.
+- Reuse components: primary/secondary buttons, ready/completed/review labels, exercise and set cards, input fields, navigation, timer, progress. No copying third-party branding, illustrations, videos or designs. Only owned or permissioned content; keep existing pinned exercise demo behavior.
+- No change to routes, auth/PIN, D1, subscriptions, training logic, readiness/scoring or safety caps, saved progress, timers, reset, exercise IDs, or video bindings in visual-only changes.
+
+## Candidate implementation
+Gateway: retain original logo, all eight program cards, existing descriptions and member route; relocate existing member entry before catalog; reduce logo footprint and improve visual hierarchy. App: token and selected CSS presentation overrides only, preserve all DOM and behavior. Figma concepts show additional proposed refinements (not all implemented): public gateway, member dashboard, active workout, exercise swaps, readiness.
+
+## Acceptance gate
+Run existing build and full harness on exact branch head, including journal smoke and exercise-videos checks. Review desktop and mobile renders (including authenticated fixture, active set, FURNACE, look-back, reset, pause, video popup, readiness and safety state). Compare against baseline, check no horizontal overflow or focus traps, validate contrast and large text, inspect navigation and keyboard/timer. Do not weaken gates or bypass deployment restrictions. Follow CLAUDE.md: merge only after passing tests; deploy only via authorized existing pipeline; verify live assets and authenticated behavior before calling complete. No new services or costs.
