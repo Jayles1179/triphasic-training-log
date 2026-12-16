@@ -118,6 +118,7 @@ async function synchronizeJournal() {
     const remote = journalData(await response.json());
     const pending = journalDelta(sent,journalData(state));
     const combined = mergeJournal(remote,pending);
+    combined.sessions = {...combined.sessions}; // isolate the remote snapshot from reset edits
     // An unacknowledged discard wins over an older server snapshot. Keep
     // any new workout started after the reset, but sync it only after deletion.
     for (const [key,version] of Object.entries(pendingJournalResets)) {
