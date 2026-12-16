@@ -145,6 +145,8 @@ function notify(message) {
   statusLine.textContent = message;
 }
 function persist() {
+  const running = currentRecord();
+  if (running?.workoutStartedAt) running.workoutLastActiveAt = Date.now();
   const saved = saveJournalCache();
   scheduleJournalSync();
   return saved;
@@ -186,6 +188,97 @@ function loadTarget(exercise, advice) {
 function workoutElapsed(record,now=Date.now()) {
   return (record.workoutElapsedMs ?? 0) +
     (record.workoutStartedAt ? Math.max(0,now-record.workoutStartedAt) : 0);
+}
+// Workout pause / save-for-later (REC-TIMER-001, Dec 16 2026): the
+// elapsed clock used to be pure wall-clock since workoutStartedAt with
+// no stop/start, and the start stamp is journaled — so closing the app
+// mid-workout and reopening the next day showed 19+ hours and kept
+// counting. Pause folds the running segment into workoutElapsedMs and
+// stamps workoutPausedAt; the record (sets, position, elapsed) is
+// already journaled, so a paused workout survives app close/reload and
+// resume restarts the segment from the saved elapsed, never from
+// wall-clock since the original start.
+const WORKOUT_STALE_MS = 2*60*60*1000;
+function workoutRunning(record) {
+  return record?.workoutStartedAt != null && !record.finished;
+}
+function workoutPaused(record) {
+  return !record?.finished && !record?.workoutStartedAt && record?.workoutPausedAt != null;
+}
+function pauseWorkout(record,now=Date.now()) {
+  if (record?.workoutStartedAt == null) return false;
+  record.workoutElapsedMs = workoutElapsed(record,now);
+  delete record.workoutStartedAt;
+  record.workoutPausedAt = now;
+  record.workoutLastActiveAt = now;
+  return true;
+}
+function resumeWorkout(record,now=Date.now()) {
+  if (!record || record.finished || record.workoutStartedAt != null) return false;
+  record.workoutStartedAt = now;
+  record.workoutLastActiveAt = now;
+  delete record.workoutPausedAt;
+  delete record.workoutAutoPaused;
+  return true;
+}
+// A running workout nobody has touched for over two hours is abandoned,
+// not in progress: on load/sync it is auto-paused (frozen) and flagged
+// so the clock bar presents resume-or-erase instead of silently
+// counting. The frozen segment counts only up to the last recorded
+// activity when one exists, so away-time never inflates the duration;
+// legacy records with no activity stamp freeze at detection time.
+function workoutStale(record,now=Date.now()) {
+  if (record?.workoutStartedAt == null || record.finished) return false;
+  const last = record.workoutLastActiveAt ?? record.workoutStartedAt;
+  return now - last > WORKOUT_STALE_MS;
+}
+function autoPauseStaleWorkout(record,now=Date.now()) {
+  if (!workoutStale(record,now)) return false;
+  const last = record.workoutLastActiveAt;
+  const freezeAt = last && last > record.workoutStartedAt ? last : now;
+  record.workoutElapsedMs = (record.workoutElapsedMs ?? 0) +
+    Math.max(0,freezeAt - record.workoutStartedAt);
+  delete record.workoutStartedAt;
+  record.workoutPausedAt = now;
+  record.workoutAutoPaused = true;
+  return true;
+}
+function settleStaleWorkouts(now=Date.now()) {
+  let changed = false;
+  for (const record of Object.values(state.sessions ?? {})) {
+    if (record && autoPauseStaleWorkout(record,now)) changed = true;
+  }
+  if (changed) persist();
+  return changed;
+}
+// Two-strike erase (REC-TIMER-001): the first Reset tap only arms the
+// button for a few seconds; a second tap inside the window erases.
+// A single tap — or a second tap after the window — never erases.
+const ERASE_ARM_MS = 4000;
+let eraseArm = {key:null, until:0};
+function eraseStrike(key,now=Date.now()) {
+  if (eraseArm.key === key && now < eraseArm.until) {
+    eraseArm = {key:null, until:0};
+    return "erase";
+  }
+  eraseArm = {key, until:now + ERASE_ARM_MS};
+  return "arm";
+}
+function eraseArmed(key,now=Date.now()) {
+  return eraseArm.key === key && now < eraseArm.until;
+}
+// Erase the in-progress workout: logged sets, note, both clocks and
+// score/outcome stamps go; the day's check-in, swaps and equipment
+// answers stay, so restarting the same day does not re-ask them.
+function eraseWorkoutRecord(record) {
+  record.sets = {};
+  record.note = "";
+  for (const field of ["finished","avgRpe","duration","workoutStartedAt",
+      "workoutElapsedMs","workoutPausedAt","workoutLastActiveAt",
+      "workoutAutoPaused","circuitStartedAt","circuitElapsedMs",
+      "scoreRounds","scoreReps","scoreSeconds","meLift","meTopLoad",
+      "meTopReps","meResult","testedMaxes"]) delete record[field];
+  return record;
 }
 function clockText(totalSeconds) {
   const hours = Math.floor(totalSeconds/3600);
@@ -250,9 +343,17 @@ function restRecommendation(exercise) {
   return {text:`${first}${last ? "–"+last : ""} ${unit}`,seconds:Number(first)*(unit==="min" ? 60 : 1)};
 }
 function workoutClockHTML(record) {
+  const paused = workoutPaused(record);
+  const inProgress = !record.finished &&
+    (workoutRunning(record) || paused || record.workoutElapsedMs != null);
+  const armed = eraseArmed(keyFor(state.week,state.day));
+  const notice = paused && record.workoutAutoPaused ?
+    `<div class="clock-notice">This workout was left running, so it was paused and saved at ${elapsedText(record)}. Resume when ready, or Reset to erase it.</div>` :
+    paused ? `<div class="clock-notice">Paused — saved. Resume any time; the clock restarts from ${elapsedText(record)}.</div>` : "";
   return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
-    <div><span>${!record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
-    ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" data-workout-pause aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
+    <div><span>${paused ? "Workout time · paused" : !record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
+    ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" id="${record.workoutStartedAt || record.workoutElapsedMs == null ? "pause-workout" : "resume-workout"}" data-workout-pause aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
+    ${inProgress ? `<button type="button" class="button clock-btn clock-erase${armed ? " armed" : ""}" id="reset-workout" aria-label="${armed ? "Tap again to erase this workout" : "Reset this workout"}">${armed ? "Tap again to erase" : "Reset"}</button>` : ""}
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
       <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
     <button type="button" class="button clock-reset" id="stop-rest" hidden>Stop rest</button>
@@ -262,11 +363,12 @@ function workoutClockHTML(record) {
       <button type="button" class="rest-chip" data-rest-chip="90">90</button>
       <button type="button" class="rest-chip ready" data-rest-ready>Ready →</button>
     </div>
+    ${notice}
   </div>`;
 }
 function sessionStatus(record) {
   if (record.finished) return "Finished";
-  if (record.workoutStartedAt || record.workoutElapsedMs != null) return "In progress";
+  if (record.workoutStartedAt || record.workoutPausedAt != null || record.workoutElapsedMs != null) return "In progress";
   if (furnaceProgram && furnaceStarted(record)) return "In progress";
   const hasResults = Object.values(record.sets).some(sets =>
     Object.values(sets).some(row => validNumber(row.value) || validNumber(row.load)));
@@ -1650,14 +1752,15 @@ function cgaPauseToggle() {
   if (currentRecord().finished) return;
   const record=mutateCurrent();
   if (record.workoutStartedAt) {
-    record.workoutElapsedMs=workoutElapsed(record);
-    delete record.workoutStartedAt;
+    pauseWorkout(record);
   } else if (record.workoutElapsedMs == null) {
     // Sets logged but the clock never started (older days): Pause still
     // leaves the card, so Resume and Restart day are reachable.
     record.workoutElapsedMs=0;
+    record.workoutPausedAt=Date.now();
+    record.workoutLastActiveAt=Date.now();
   } else {
-    record.workoutStartedAt=Date.now();
+    resumeWorkout(record);
     cgaLookBack=false;
     cgaFinishing=false;
   }
@@ -2002,7 +2105,19 @@ async function holdScreenAwake() {
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") holdScreenAwake();
+  else stampWorkoutActivity();
 });
+window.addEventListener("pagehide", stampWorkoutActivity);
+// Leaving the app mid-workout stamps the last activity (cache only, no
+// sync) so a stale restore can freeze the clock at the moment the
+// trainee actually left instead of counting the whole absence.
+function stampWorkoutActivity() {
+  const record = currentRecord();
+  if (record?.workoutStartedAt) {
+    record.workoutLastActiveAt = Date.now();
+    saveJournalCache();
+  }
+}
 document.addEventListener("pointerdown", () => {
   if (!screenWakeLock) holdScreenAwake();
 }, true);
@@ -2265,6 +2380,22 @@ view.addEventListener("click",event=>{
   if (button.hasAttribute("data-cga-job")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(Number(button.dataset.cgaJob)); render(); return; }
   if (button.hasAttribute("data-cga-job-change")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(null); render(); return; }
   if (button.hasAttribute("data-workout-pause")) { cgaPauseToggle(); return; }
+  if (button.id==="reset-workout") {
+    const key = keyFor(state.week,state.day);
+    if (eraseStrike(key) === "arm") {
+      render();
+      notify("Tap Reset again to erase this workout — logged sets and time will be cleared.");
+      setTimeout(() => { if (!eraseArmed(key)) render(); }, ERASE_ARM_MS + 50);
+    } else {
+      eraseWorkoutRecord(mutateCurrent());
+      if (activeRest?.session===key) stopRest();
+      persist();
+      if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
+      render();
+      notify("Workout erased. Start again when ready.");
+    }
+    return;
+  }
   if (button.hasAttribute("data-restart-day")) {
     const key=keyFor(state.week,state.day);
     if (cgaRestartArmed===key) cgaRestartDay();
@@ -2693,6 +2824,9 @@ view.addEventListener("click",event=>{
     flowNextKey = null;
     if (record.finished) {
       delete record.finished;
+      if (record.workoutElapsedMs != null && !record.workoutStartedAt) {
+        record.workoutPausedAt = Date.now();
+      }
       // An unfinished session carries no final average — the stamp is
       // recomputed from the sets at the next finish.
       delete record.avgRpe;
@@ -2718,6 +2852,9 @@ view.addEventListener("click",event=>{
         record.workoutElapsedMs = workoutElapsed(record,now);
         delete record.workoutStartedAt;
       }
+      delete record.workoutPausedAt;
+      delete record.workoutAutoPaused;
+      delete record.workoutLastActiveAt;
       if (furnaceProgram && record.circuitStartedAt) {
         record.circuitElapsedMs = circuitElapsedMs(record,now);
         delete record.circuitStartedAt;
@@ -2910,6 +3047,7 @@ try {
     document.querySelector(".top-inner")?.append(controlLink);
   }
 } catch { /* journal.js not loaded (harness) */ }
+settleStaleWorkouts();
 applyLanding();
 bootWeek = state.week;
 bootDay = state.day;
