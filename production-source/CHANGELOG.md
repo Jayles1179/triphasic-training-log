@@ -1,3 +1,7 @@
+## 2026-12-15 — Reset unfinished workout (pending verification)
+
+Expose Reset workout in active workout focus and circuit views as well as the paused view. Confirm before discarding the selected unfinished session; clear transient set cursor, rest and load edits. Persist journal deletion intent across reloads and stale sync responses. Extend the existing restart/swap harness. Production verification is pending; do not mark complete until tested, merged and verified live.
+
 # Triphasic Training Log changelog
 
 ## Exercise demo search escape repair (pending release verification)

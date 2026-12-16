@@ -73,6 +73,10 @@ const journalCache = readJournalCache();
 let journalBase = journalCache.base ?? emptyJournal();
 let legacyImported = !!journalCache.legacyImported;
 let journalReady = false;
+let pendingJournalResets = {...(journalCache.pendingJournalResets ?? {})};
+function queueJournalReset(key) {
+  if (!previewMode) pendingJournalResets[key] = (pendingJournalResets[key] ?? 0)+1;
+}
 let syncTimer;
 let syncInFlight = false;
 let renderSyncedJournal = false;
@@ -80,7 +84,7 @@ let renderSyncedJournal = false;
 function saveJournalCache() {
   if (previewMode) return true;
   try {
-    localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported}));
+    localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported, pendingJournalResets}));
     storageAvailable = true;
     return true;
   } catch {
@@ -102,6 +106,8 @@ async function synchronizeJournal() {
   syncInFlight = true;
   const sent = structuredClone(journalData(state));
   const patch = journalDelta(journalBase,sent);
+  const sentResets = {...pendingJournalResets};
+  for (const key of Object.keys(sentResets)) (patch.sessions ??= {})[key] = null;
   const changed = Object.keys(patch).length > 0;
   if (changed || !journalReady) journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";
   try {
@@ -112,6 +118,14 @@ async function synchronizeJournal() {
     const remote = journalData(await response.json());
     const pending = journalDelta(sent,journalData(state));
     const combined = mergeJournal(remote,pending);
+    // An unacknowledged discard wins over an older server snapshot. Keep
+    // any new workout started after the reset, but sync it only after deletion.
+    for (const [key,version] of Object.entries(pendingJournalResets)) {
+      if (Object.hasOwn(state.sessions,key)) combined.sessions[key]=structuredClone(state.sessions[key]);
+      else delete combined.sessions[key];
+      if (sentResets[key]===version && !Object.hasOwn(remote.sessions,key)) delete pendingJournalResets[key];
+    }
+    const more = Object.keys(pendingJournalResets).length>0 || Object.keys(journalDelta(remote,combined)).length>0;
     renderSyncedJournal ||= !journalReady || Object.keys(journalDelta(journalData(state),combined)).length > 0;
     state = {...state,...combined};
     // journalBase must stay a private snapshot of the server journal. If it
@@ -128,10 +142,10 @@ async function synchronizeJournal() {
     if (cleared) renderSyncedJournal = true;
     settleLanding();
     saveJournalCache();
-    journalStatus.textContent = Object.keys(pending).length ? "Syncing your log…" : "Log synced";
+    journalStatus.textContent = (more || cleared) ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();
     if (changed && activeTab() === "trainer") trainerLoad(true);
-    if (Object.keys(pending).length || cleared) scheduleJournalSync(0);
+    if (more || cleared) scheduleJournalSync(Object.keys(pendingJournalResets).length ? 500 : 0);
     // Trophies (v39): once the journal is saved, store any awards its
     // finished sessions have earned (separate store; the journal is not
     // touched). Awards the server cannot yet see are retried next sync.

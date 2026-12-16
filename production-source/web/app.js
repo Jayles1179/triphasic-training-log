@@ -1232,6 +1232,7 @@ function renderSession() {
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${trainerWorkoutLink()}
     ${rpeCheckinHTML(session)}
+    ${restartDayHTML(saved)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
   return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
@@ -1551,6 +1552,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus) {
     return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%"></i></span>`;
   }).join("");
   bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+    ${restartDayHTML(currentRecord())}
     <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
     ${trainerWorkoutLink(true)}
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
@@ -1605,12 +1607,21 @@ function cgaRestartDay() {
   if (activeRest?.session===key) stopRest();
   for (const rest of [...restedSets]) if (rest.startsWith(key+":")) restedSets.delete(rest);
   try {
-    const prefix="cga-workout-cursor:";
+    const prefix="cga-workout-cursor:"+journalAccount+":"+(typeof programMeta!=="undefined"?programMeta.program:"default")+":";
     for (let i=localStorage.length-1;i>=0;i--) {
       const item=localStorage.key(i);
       if (item?.startsWith(prefix) && item.endsWith(":"+key)) localStorage.removeItem(item);
     }
   } catch {}
+  // Clear only the selected workout; also clear transient set navigation.
+  if (flowRestingKey?.startsWith(key+":")) flowRestingKey=null;
+  if (flowNextKey?.startsWith(key+":")) flowNextKey=null;
+  for (const field of [...touchedLoadFields]) if (field.startsWith(key+":")) touchedLoadFields.delete(field);
+  healthExportOptOuts.delete(key);
+  if (rpeCheckinDraft?.key===key) rpeCheckinDraft=null;
+  rpeFatigueEditOpen=false; rpeFatigueDraft=null;
+  landingTouched=true;
+  if (typeof queueJournalReset==="function") queueJournalReset(key);
   delete state.sessions[key];
   cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false;
   persist();
@@ -1622,7 +1633,7 @@ function cgaRestartDay() {
 function restartDayHTML(record) {
   if (!cgaRestartable(record)) return "";
   const armed=cgaRestartArmed===keyFor(state.week,state.day);
-  return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to clear this day" : "Restart day"}</button>
+  return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to clear this day" : "Reset workout"}</button>
     <small>${armed ? "Clears the clock and every set logged today. This can't be undone." : "Clears the clock and today's logged sets so you can start fresh."}</small></div>`;
 }
 // One-time cleanup (Jason, 2026-12-13): a day whose clock was started under
@@ -1707,6 +1718,7 @@ function cgaApplyCircuitFocus(panel) {
   else {
     bar.hidden=false;
     bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+    ${restartDayHTML(currentRecord())}
       ${trainerWorkoutLink(true)}
       <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;
     if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
