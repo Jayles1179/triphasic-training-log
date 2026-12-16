@@ -47,7 +47,6 @@ const ctx = vm.createContext({ URLSearchParams });
 vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
   ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos };", ctx);
 const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos } = ctx.__v;
-const SEARCH = "https://www.youtube.com/results?search_query=";
 const pins = Object.entries(pinnedExerciseVideos);
 const isPinned = name => Object.prototype.hasOwnProperty.call(pinnedExerciseVideos, name);
 check("(a) every pinned demo is a YouTube video id (optionally @start seconds)",
@@ -66,11 +65,11 @@ check("(a) every pinned demo is a YouTube video id (optionally @start seconds)",
     exerciseVideoURL(started[0]).endsWith("&t=" + started[1].split("@")[1] + "s") &&
     exerciseVideoEmbedURL(started[0]).includes("start=" + started[1].split("@")[1]));
 }
-check("(a) safety net: an unpinned name still gets a working, encoded link",
+check("(a) unknown exercise never generates a YouTube search or watch URL",
   !isPinned("Zz harness-only lift (30 s)") &&
-  exerciseVideoURL("Zz harness-only lift (30 s)").startsWith(SEARCH) &&
-  !/[ '&()]/.test(exerciseVideoURL("Zz harness-only lift (30 s)").slice(SEARCH.length)) &&
-  !exerciseVideoLink("Zz harness-only lift").includes("data-video-id"));
+  exerciseVideoURL("Zz harness-only lift (30 s)") === null &&
+  exerciseVideoLink("Zz harness-only lift").includes('data-demo-unavailable="true"') &&
+  !exerciseVideoLink("Zz harness-only lift").includes("youtube.com"));
 check("(a) the link escapes the name",
   exerciseVideoLink("A <b> lift").includes("A &lt;b&gt; lift"));
 check("(a) FURNACE's tier circuits (not single exercises) carry no demo button",
@@ -83,15 +82,16 @@ check("(a) FURNACE's tier circuits (not single exercises) carry no demo button",
 // plan in the source.
 {
   const swapCtx = vm.createContext({});
-  vm.runInContext(readFileSync(WEB + "swaps.js", "utf8") + ";globalThis.__s = swaps;", swapCtx);
+  vm.runInContext(readFileSync(WEB + "swaps.js", "utf8") + ";globalThis.__s = swaps;globalThis.__challenges = rpeChallengeSwaps;", swapCtx);
   const altNames = new Set(Object.values(swapCtx.__s).flatMap(list => Array.isArray(list) ? list.map(a => a.name) : []));
+  const challengeNames = new Set(Object.values(swapCtx.__challenges).flatMap(list => list.map(a => a.name)));
   const unloadSrc = readFileSync(WEB + "unload.js", "utf8");
   const unloadNames = new Set([...unloadSrc.matchAll(/"[a-z0-9-]+":\s*"([^"]+)"/g)].map(m => m[1]));
   const planNames = new Set();
   for (const file of ["engine.js", "conditioning.js", ...readdirSync(WEB).filter(f => /^program.*\.js$/.test(f))])
     for (const m of readFileSync(WEB + file, "utf8").matchAll(/\["([A-Z][^"]{2,70})",\s*\d+,\s*\d+,/g))
       if (!["HIGH tier — 20-minute circuit", "MID tier — 15-minute circuit", "LOW tier — 10-minute circuit"].includes(m[1])) planNames.add(m[1]);
-  for (const [label, set] of [["Alternatives option", altNames], ["unload-week swap", unloadNames], ["conditioning plan", planNames]]) {
+  for (const [label, set] of [["Alternatives option", altNames], ["adaptive RPE challenge", challengeNames], ["unload-week swap", unloadNames], ["conditioning plan", planNames]]) {
     const missing = [...set].filter(name => !isPinned(name));
     check(`(a) every ${label} has a pinned demo (${set.size} names)`, set.size > 0 && missing.length === 0,
       missing.length ? `${missing.length} missing: ${missing.slice(0, 6).join(", ")}` : "");

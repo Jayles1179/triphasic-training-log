@@ -20,6 +20,21 @@
 // conditioning plans) is missing here, and exercise-videos-live.check.mjs
 // fails it if any pinned video is gone or no longer allows embedding.
 const pinnedExerciseVideos = {
+  "Tempo push-up": "B2QZkEu-n0g",
+  "Step-back push-up burpee": "fIbzc1iSL5k",
+  "Tempo incline push-up": "yAbg3_pJKvw",
+  "Tempo band-resisted push-up": "amFEu1zYUfQ",
+  "Paused bodyweight squat": "l83R5PblSMA",
+  "Paused dumbbell box squat": "mIJub2k6YNg",
+  "Paused glute bridge": "sh63qy5EV_8",
+  "Tempo inverted row": "9fItzuh9Iok",
+  "Paused dead bug": "o4GKiEoYClI",
+  "Tempo dumbbell row": "DMo3HJoawrU",
+  "Paused chest-supported row": "nl2MnK1i504",
+  "Tempo dumbbell RDL": "hQgFixeXdZo",
+  "Paused split squat": "yAsy-VHC9VM",
+  "Paused goblet squat": "CkFzgR55gho",
+  "Paused dumbbell overhead press": "e_f5oodNEcI",
   "Acceleration wall drive": "MuPO1ywwEr8",
   "Aerobic run–walk": "65_LMjoYFaI",
   "Air squats + row": "ckvHymGK3s0",
@@ -402,6 +417,27 @@ const pinnedExerciseVideos = {
   "Zone 2 · steady incline walk or jog": "NAsObfFJXvE"
 };
 
+// Timing-only variants may use their exact base movement video, but the
+// CGA prescription must be visible alongside it. Multi-variant burpee
+// candidate still requires individual playback/form review.
+const exerciseVideoVariantCues = {
+  "Tempo push-up": "Lower for three controlled seconds; maintain a straight body.",
+  "Step-back push-up burpee": "Use the step-back variation with a controlled push-up. Step forward and stand; no jump. This video shows several burpee variants; do not perform the others.",
+  "Tempo incline push-up": "Same incline push-up setup; lower for three seconds.",
+  "Tempo band-resisted push-up": "Keep the same band across the upper back; lower for three seconds.",
+  "Paused bodyweight squat": "Pause two seconds at comfortable depth before standing.",
+  "Paused dumbbell box squat": "Pause briefly just above the box without rocking.",
+  "Paused glute bridge": "Hold the top position for three seconds with pelvis level.",
+  "Tempo inverted row": "Lower for three seconds, keeping the body straight.",
+  "Paused dead bug": "Hold each extension for two seconds; keep the lower back still.",
+  "Tempo dumbbell row": "Lower the dumbbell for three seconds.",
+  "Paused chest-supported row": "Pause at the top for two seconds with chest supported.",
+  "Tempo dumbbell RDL": "Lower for three seconds with soft knees and a neutral spine.",
+  "Paused split squat": "Pause for two seconds at comfortable depth.",
+  "Paused goblet squat": "Pause for two seconds at comfortable depth.",
+  "Paused dumbbell overhead press": "Pause briefly at shoulder height; avoid arching."
+};
+
 // The pop-up is for single exercises. These Conditioning-tab plans are
 // whole circuits (FURNACE's tier clocks), not a movement anyone can
 // demonstrate, so they carry no demo button.
@@ -421,13 +457,7 @@ function exerciseVideoPin(name) {
 function exerciseVideoURL(name) {
   const pin = exerciseVideoPin(name);
   if (pin) return "https://www.youtube.com/watch?v=" + pin.id + (pin.start ? "&t=" + pin.start + "s" : "");
-  // Safety net only: the test suite keeps every name a member can see
-  // pinned, so this search link should never be reached in production.
-  const movement = String(name).replace(/^Benchmark\s*[—·:-]\s*/i, "").trim();
-  return "https://www.youtube.com/results?search_query=" +
-    encodeURIComponent(movement + " exercise how to")
-      .replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase())
-      .replace(/%20/g, "+");
+  return null; // Never route an unpinned exercise to YouTube search.
 }
 
 // The embedded player for the pop-up: privacy-enhanced domain, muted
@@ -455,8 +485,8 @@ function exerciseVideoEscape(value) {
 function exerciseVideoAttrs(name) {
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
-  return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" target="_blank" rel="noopener noreferrer" data-exercise-video="${safe}"` +
-    (pin ? ` data-video-id="${exerciseVideoEscape(pin.id)}"` : "");
+  if (!pin) return `href="#demo-unavailable" data-exercise-video="${safe}" data-demo-unavailable="true"`;
+  return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" target="_blank" rel="noopener noreferrer" data-exercise-video="${safe}" data-video-id="${exerciseVideoEscape(pin.id)}"`;
 }
 
 // The exercise name itself, as a link to its demo. The ▶ marker is drawn
@@ -491,7 +521,7 @@ function exerciseVideoClose() {
 
 function exerciseVideoOpen(name, trigger) {
   const embed = exerciseVideoEmbedURL(name);
-  if (!embed) return false;
+  // An unknown name opens a local error, never a search results page.
   let dialog = document.getElementById("demo-player");
   if (!dialog) {
     dialog = document.createElement("dialog");
@@ -500,7 +530,7 @@ function exerciseVideoOpen(name, trigger) {
     dialog.setAttribute("aria-labelledby", "demo-player-title");
     dialog.innerHTML = `<div class="demo-player-head"><h2 id="demo-player-title"></h2>` +
       `<button type="button" class="button demo-player-close" data-demo-close aria-label="Close the demo">Close</button></div>` +
-      `<div class="demo-player-frame"></div>`;
+      `<p class="demo-player-cue" hidden></p><div class="demo-player-frame"></div>`;
     dialog.addEventListener("click", event => {
       if (event.target === dialog || event.target.closest("[data-demo-close]")) exerciseVideoClose();
     });
@@ -508,15 +538,22 @@ function exerciseVideoOpen(name, trigger) {
     document.body.appendChild(dialog);
   }
   dialog.querySelector("#demo-player-title").textContent = name;
+  const cue = dialog.querySelector(".demo-player-cue");
+  cue.textContent = exerciseVideoVariantCues[name] || "";
+  cue.hidden = !cue.textContent;
+  const frame = dialog.querySelector(".demo-player-frame");
+  frame.innerHTML = "";
+  if (!embed) {
+    frame.textContent = "A verified demonstration is not available for this exercise yet.";
+  } else {
   const iframe = document.createElement("iframe");
   iframe.src = embed;
   iframe.title = name + " — demo";
   iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
   iframe.setAttribute("allowfullscreen", "");
   iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-  const frame = dialog.querySelector(".demo-player-frame");
-  frame.innerHTML = "";
   frame.appendChild(iframe);
+  }
   exerciseVideoClose.returnFocus = trigger || null;
   dialog.hidden = false;
   if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
@@ -528,7 +565,7 @@ function exerciseVideoOpen(name, trigger) {
 // One delegated listener covers every demo link the app ever renders.
 if (typeof document !== "undefined") {
   document.addEventListener("click", event => {
-    const link = event.target.closest?.("a[data-video-id]");
+    const link = event.target.closest?.("a[data-exercise-video]");
     if (!link || event.defaultPrevented) return;
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (exerciseVideoOpen(link.dataset.exerciseVideo, link)) event.preventDefault();
