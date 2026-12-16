@@ -4,8 +4,7 @@
 //
 // Part A (vm): every pinned demo is a well-formed YouTube id, a pinned
 //   exercise links to its own video (never search results) and opens in
-//   the in-app pop-up player; the search link survives only as a safety
-//   net for an unpinned name. Every Alternatives option, unload-week swap
+//   the in-app pop-up player; an unpinned name reports an unavailable demo locally. Every Alternatives option, unload-week swap
 //   and conditioning plan name in the source is pinned (Jason, 2026-12-14:
 //   a specific demo for every exercise, no descriptions, no search).
 // Part B (built worker, HTTP): the shell loads exercise-videos.js before

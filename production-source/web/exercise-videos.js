@@ -20,6 +20,12 @@
 // conditioning plans) is missing here, and exercise-videos-live.check.mjs
 // fails it if any pinned video is gone or no longer allows embedding.
 const pinnedExerciseVideos = {
+  "Push jerk": "V-hKuAfWNUw",
+  "Lateral two-foot hop and stick": "A3AjXWlwn58",
+  "Small diagonal hop and stick": "ZcFBEjUV8sU",
+  "Easy walk": "mtPeslIoU4w",
+  "Zone 2 · steady bike": "gWosN1CY4bg",
+  "Zone 2 · steady row": "4zWu1yuJ0_g",
   "Tempo push-up": "B2QZkEu-n0g",
   "Step-back push-up burpee": "fIbzc1iSL5k",
   "Tempo incline push-up": "yAbg3_pJKvw",
@@ -421,6 +427,11 @@ const pinnedExerciseVideos = {
 // CGA prescription must be visible alongside it. Multi-variant burpee
 // candidate still requires individual playback/form review.
 const exerciseVideoVariantCues = {
+  "Lateral two-foot hop and stick": "Use a short side-to-side hop with both feet; land softly and stabilize before resetting.",
+  "Small diagonal hop and stick": "Use a small diagonal jump; land on both feet, stabilize, and reset.",
+  "Easy walk": "Walk at a comfortable easy pace.",
+  "Zone 2 · steady bike": "Pedal steadily at your prescribed easy aerobic effort.",
+  "Zone 2 · steady row": "Row steadily at your prescribed easy aerobic effort.",
   "Tempo push-up": "Lower for three controlled seconds; maintain a straight body.",
   "Step-back push-up burpee": "Use the step-back variation with a controlled push-up. Step forward and stand; no jump. This video shows several burpee variants; do not perform the others.",
   "Tempo incline push-up": "Same incline push-up setup; lower for three seconds.",

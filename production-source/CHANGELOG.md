@@ -2,7 +2,7 @@
 
 ## Exercise demo search escape repair (pending release verification)
 
-- Added missing video entries for all 15 adaptive RPE challenges; timing-only variations show their prescribed pause or tempo next to the base-movement video. Step-back burpee candidate needs individual form review.
+- Added missing video entries for all 15 adaptive RPE challenges plus 6 settings-dependent exercise/conditioning names; timing-only variations show their prescribed pause or tempo next to the base-movement video. Step-back burpee candidate needs individual form review.
 - Removed the generic YouTube search fallback; unrecognized exercises now report unavailable locally. Coverage test includes the entire challenge catalog, not just ordinary swaps.
 - Full exact-head CI, individual video playback/form review and production verification are still required before calling this repair complete.
 
