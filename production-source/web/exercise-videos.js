@@ -21,13 +21,13 @@
 // fails it if any pinned video is gone or no longer allows embedding.
 const pinnedExerciseVideos = {
   "Push jerk": "V-hKuAfWNUw",
-  "Lateral two-foot hop and stick": "A3AjXWlwn58",
+  "Lateral two-foot hop and stick": "C7Y4EMEG_yQ",
   "Small diagonal hop and stick": "ZcFBEjUV8sU",
   "Easy walk": "mtPeslIoU4w",
   "Zone 2 · steady bike": "gWosN1CY4bg",
   "Zone 2 · steady row": "4zWu1yuJ0_g",
-  "Tempo push-up": "B2QZkEu-n0g",
-  "Step-back push-up burpee": "fIbzc1iSL5k",
+  "Tempo push-up": "xBa1-PIz39s",
+  "Step-back push-up burpee": "bcfqzBJk9aM",
   "Tempo incline push-up": "yAbg3_pJKvw",
   "Tempo band-resisted push-up": "amFEu1zYUfQ",
   "Paused bodyweight squat": "l83R5PblSMA",
@@ -424,8 +424,13 @@ const pinnedExerciseVideos = {
 };
 
 // Timing-only variants may use their exact base movement video, but the
-// CGA prescription must be visible alongside it. Multi-variant burpee
-// candidate still requires individual playback/form review.
+// CGA prescription must be visible alongside it. New demo source references:
+// Tempo push-up: https://www.youtube.com/watch?v=xBa1-PIz39s (3-second lowering)
+// Lateral hop: https://www.emoryhealthcare.org/centers-programs/acl-program/return-to-play/double-leg-line-jump
+// Step-back burpee: https://www.oliviaparkcoaching.com/post/make-your-burpees-mean-something
+// Push jerk: https://barbend.com/exercises-to-strengthen-jerk/
+// Diagonal hop: https://www.youtube.com/watch?v=ZcFBEjUV8sU
+// Source metadata confirms movement descriptions; playback still requires release checks.
 const exerciseVideoVariantCues = {
   "Lateral two-foot hop and stick": "Use a short side-to-side hop with both feet; land softly and stabilize before resetting.",
   "Small diagonal hop and stick": "Use a small diagonal jump; land on both feet, stabilize, and reset.",
@@ -433,7 +438,7 @@ const exerciseVideoVariantCues = {
   "Zone 2 · steady bike": "Pedal steadily at your prescribed easy aerobic effort.",
   "Zone 2 · steady row": "Row steadily at your prescribed easy aerobic effort.",
   "Tempo push-up": "Lower for three controlled seconds; maintain a straight body.",
-  "Step-back push-up burpee": "Use the step-back variation with a controlled push-up. Step forward and stand; no jump. This video shows several burpee variants; do not perform the others.",
+  "Step-back push-up burpee": "Step back one foot at a time into plank; perform one controlled push-up; step forward and stand without jumping.",
   "Tempo incline push-up": "Same incline push-up setup; lower for three seconds.",
   "Tempo band-resisted push-up": "Keep the same band across the upper back; lower for three seconds.",
   "Paused bodyweight squat": "Pause two seconds at comfortable depth before standing.",
@@ -459,8 +464,9 @@ const exerciseVideoNotAnExercise = new Set([
 ]);
 
 function exerciseVideoPin(name) {
+  if (!Object.hasOwn(pinnedExerciseVideos, name)) return null;
   const pin = pinnedExerciseVideos[name];
-  if (!pin) return null;
+  if (typeof pin !== "string" || !/^[A-Za-z0-9_-]{11}(@\d+)?$/.test(pin)) return null;
   const [id, start] = String(pin).split("@");
   return { id, start: Number(start) || 0 };
 }
