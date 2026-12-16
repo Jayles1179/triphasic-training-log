@@ -24,6 +24,11 @@ const session = value => safeRecord(value, {
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
+  // Workout pause/save stamps (REC-TIMER-001): paused-at and
+  // last-activity timestamps mirror the workout clock's numeric
+  // fields; autoPaused marks a stale session frozen on restore.
+  workoutPausedAt:numeric, workoutLastActiveAt:numeric,
+  workoutAutoPaused:value => typeof value === "boolean",
   // RPE-template session stamps (optional; only the rpe program writes
   // them). The field set stays closed for everyone: unknown fields are
   // still rejected.

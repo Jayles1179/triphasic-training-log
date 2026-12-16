@@ -127,6 +127,7 @@ async function synchronizeJournal() {
     const cleared = typeof cgaClearOldPlanStarts === "function" && cgaClearOldPlanStarts();
     if (cleared) renderSyncedJournal = true;
     settleLanding();
+    if (typeof settleStaleWorkouts === "function") settleStaleWorkouts();
     saveJournalCache();
     journalStatus.textContent = Object.keys(pending).length ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();

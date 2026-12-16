@@ -84,6 +84,9 @@
 .workout-clock span{color:#c0c9d6;font-size:.77rem}
 .workout-clock output{font-size:1.06rem;line-height:1.12;font-weight:780;font-variant-numeric:tabular-nums}
 .clock-reset{margin-left:auto;min-height:34px;font-size:.8rem;padding-inline:9px}
+.clock-btn{min-height:34px;font-size:.8rem;padding-inline:9px}
+.clock-erase.armed{background:#57262e;border-color:#ff8790;color:#fff}
+.clock-notice{flex-basis:100%;font-size:.78rem;color:#ffd9a8}
 /* Slim timer bar (v35): the rest label truncates instead of wrapping
    the bar tall, and the finished (red) banner shows a tap affordance —
    tapping it dismisses it. */
