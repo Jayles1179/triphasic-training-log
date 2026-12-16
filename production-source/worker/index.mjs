@@ -1409,31 +1409,34 @@ const gatewayPage = `<!doctype html>
 <meta name="description" content="CGA Athletics — real training programs, written out in advance. Members enter with their PIN.">
 <title>CGA Athletics</title>
 <style>
-:root{color-scheme:dark;--brand:#fd4d01;font:16px/1.55 system-ui,-apple-system,sans-serif}
-*{box-sizing:border-box}
-body{margin:0;background:#0b0d10;color:#f5f2ee;padding:28px 18px 44px}
-main{width:min(680px,100%);margin:0 auto}
-.hero{text-align:center;padding:8px 0 4px}
-.hero img{width:min(300px,72vw);height:auto;border-radius:50%}
-h1{font-size:2rem;letter-spacing:.14em;margin:18px 0 2px}
-.tagline{color:var(--brand);font-weight:800;letter-spacing:.22em;font-size:.95rem;margin:0 0 14px}
-.lede{color:#cfd4da;max-width:52ch;margin:0 auto}
-h2{font-size:1.15rem;margin:36px 0 6px}
-.intro{color:#cfd4da;margin:0 0 16px}
-.card{background:#14181e;border:1px solid #262d36;border-radius:12px;padding:18px;margin:0 0 14px}
-.card h3{margin:0 0 6px;font-size:1.05rem}
-.card h3 span{color:var(--brand);margin-right:8px}
-.card p{color:#cfd4da;margin:0 0 12px}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0}
-.facts div{background:#0f1216;border-radius:8px;padding:8px 10px}
-.facts dt{color:#8b95a1;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}
-.facts dd{margin:2px 0 0;font-size:.9rem}
-.door{display:block;text-align:center;background:var(--brand);color:#16100c;font-weight:800;font-size:1.1rem;text-decoration:none;border-radius:10px;padding:18px 20px;margin:20px 0 12px}
-.member-note{color:#cfd4da;text-align:center;margin:0 0 6px}
-footer{text-align:center;color:#8b95a1;margin-top:38px;font-size:.9rem}
-footer .brandline{color:#f5f2ee;font-weight:700;letter-spacing:.12em;margin:0 0 2px}
+:root{color-scheme:dark;--cga-paper:#0b0d10;--cga-surface:#14181e;--cga-raised:#1f2733;--cga-line:#445064;--cga-ink:#f5f7fa;--cga-muted:#c0c9d6;--cga-brand:#fd4d01;--cga-accent:#ff956c;--cga-onAccent:#15100d;--cga-space-8:8px;--cga-space-16:16px;--cga-space-24:24px;--cga-space-32:32px;--cga-radius-12:12px;font:16px/1.55 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--cga-paper);color:var(--cga-ink);padding:24px 20px 44px}
+main{width:min(960px,100%);margin:0 auto}
+.hero{text-align:left;padding:24px 0 8px;border-top:2px solid var(--cga-brand)}
+.hero img{width:88px;height:auto;border-radius:50%;display:block;margin-bottom:24px}
+h1{font-size:clamp(2.4rem,7vw,4.2rem);line-height:1.04;letter-spacing:-.055em;margin:0 0 12px}
+.tagline{color:var(--cga-accent);font-weight:750;letter-spacing:.1em;font-size:.8rem;margin:0 0 12px}
+.lede{color:var(--cga-muted);max-width:54ch;margin:0;font-size:1.06rem}
+h2{font-size:1.4rem;letter-spacing:-.025em;margin:32px 0 8px}
+.intro{color:var(--cga-muted);margin:0 0 20px;max-width:68ch}
+.card{background:var(--cga-surface);border:1px solid var(--cga-line);border-radius:var(--cga-radius-12);padding:20px;margin:0 0 12px}
+.card h3{margin:0 0 8px;font-size:1.12rem;line-height:1.3}
+.card h3 span{color:var(--cga-accent);margin-right:10px;font-variant-numeric:tabular-nums}
+.card p{color:var(--cga-muted);margin:0 0 16px;max-width:76ch}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding-top:12px;border-top:1px solid var(--cga-line)}
+.facts div{min-width:0;overflow-wrap:anywhere}
+.facts dt{color:var(--cga-muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.07em}
+.facts dd{margin:3px 0 0;font-size:.9rem;color:var(--cga-ink)}
+.member-entry{background:var(--cga-surface);border:1px solid var(--cga-line);border-radius:12px;padding:20px;margin:24px 0 32px}
+.member-entry h2{margin:0 0 8px;font-size:1.15rem}
+.door{display:flex;align-items:center;justify-content:center;min-height:50px;text-align:center;background:var(--cga-accent);color:var(--cga-onAccent);font-weight:750;text-decoration:none;border-radius:10px;padding:14px 20px;margin:16px 0 12px}
+.door:focus-visible{outline:3px solid var(--cga-ink);outline-offset:4px}
+.member-note{color:var(--cga-muted);margin:0 0 6px;font-size:.92rem}
+footer{color:var(--cga-muted);margin-top:40px;padding-top:20px;border-top:1px solid var(--cga-line);font-size:.85rem}
+footer .brandline{color:var(--cga-ink);font-weight:700;letter-spacing:.08em;margin:0 0 4px}
 footer p{margin:0}
-@media (max-width:520px){.facts{grid-template-columns:1fr}}
+@media(max-width:520px){.facts{grid-template-columns:1fr;gap:10px}.card{padding:16px}.member-entry{padding:16px}}
+@media(min-width:760px){body{padding:40px 32px 56px}.hero{padding-top:36px}.member-entry{max-width:620px}.door{max-width:390px}}
 </style>
 </head>
 <body>
@@ -1443,6 +1446,12 @@ footer p{margin:0}
 <h1>CGA ATHLETICS</h1>
 <p class="tagline">WHERE STRENGTH FINDS PURPOSE</p>
 <p class="lede">Real training programs, written out in advance. You show up, the plan is waiting, and every set gets logged as you go.</p>
+</section>
+<section class="member-entry">
+<h2>Already a member?</h2>
+<p class="member-note">Your PIN is your key. It opens your own program and your own training journal — and nothing else.</p>
+<a class="door" href="https://app.cgaathletics.fit/signin">Members — enter with your PIN</a>
+<p class="member-note">No PIN? Programs are set up in person — there’s no sign-up on this page.</p>
 </section>
 <h2>The training on offer</h2>
 <p class="intro">Eight programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
@@ -1510,12 +1519,7 @@ footer p{margin:0}
 <p>Start here if you’re new to lifting or getting back to it. Build full-body strength over eight weeks with two nonconsecutive sessions per week, an optional third, and effort scaled to your readiness.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Time-efficient strength</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 15–30 min</dd></div><div><dt>Extras</dt><dd>Optional easy conditioning</dd></div></dl>
 </div>
-<section>
-<h2>Already a member?</h2>
-<p class="member-note">Your PIN is your key. It opens your own program and your own training journal — and nothing else.</p>
-<a class="door" href="https://app.cgaathletics.fit/signin">Members — enter with your PIN</a>
-<p class="member-note">No PIN? Programs are set up in person — there’s no sign-up on this page.</p>
-</section>
+
 <footer>
 <p class="brandline">CGA ATHLETICS</p>
 <p>cgaathletics.fit</p>
