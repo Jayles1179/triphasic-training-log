@@ -35,7 +35,7 @@ async function trainerLoad(refresh = false) {
 function trainerFormDefaults() {
   const latest = trainerState.record?.checkins[0]?.profile ?? {};
   return {fit:latest.fit ?? "", barrier:"none", focus:latest.focus ?? "none",
-    goal:latest.goal ?? "", minutes:latest.minutes || "", exercise:"", change:"", direction:""};
+    goal:latest.goal ?? "maintain", minutes:latest.minutes || "", exercise:"", change:"", direction:""};
 }
 function trainerSelect(name, label, options, value, required = false) {
   return `<label class="field">${label}<select name="${name}" ${required ? "required" : ""}>
@@ -92,6 +92,52 @@ function trainerResponse(entry, session, saved, exercises) {
         : "<p>Ask your coach about switching. This check-in is saved in your member record for them to review.</p>"}` : ""}
   </section>`;
 }
+// Native radio tiles keep keyboard, touch, FormData and API validation aligned.
+function pulseChoices(name, legend, choices, selected, required = false, style = "") {
+  return `<fieldset class="pulse-group ${style}"><legend>${escapeHTML(legend)}</legend>
+    <div class="pulse-grid">${Object.entries(choices).map(([key,label]) =>
+      `<label class="pulse-tile" data-choice="${escapeHTML(key)}"><input type="radio" name="${name}" value="${escapeHTML(key)}" ${key === selected ? "checked" : ""} ${required ? "required" : ""}><span>${escapeHTML(label)}</span></label>`).join("")}</div></fieldset>`;
+}
+const pulseFit = {fits:"Dialed in", tight:"Making it work", pivot:"Need a change"};
+const pulseBarrier = {none:"All good",time:"Short on time",recovery:"Low energy",pain:"Pain"};
+const pulseOtherBarriers = {equipment:"Equipment",movement:"Movement"};
+const pulseGoals = {maintain:"Stay consistent",strength:"Get stronger",time:"Train smarter / shorter",mobility:"Move better"};
+const pulseOtherGoals = {muscle:"Build muscle",endurance:"Build endurance",basics:"Master the basics",weight:"Weight management"};
+function pulseCheckin(draft, exercises, latest) {
+  const fit = draft.fit || "";
+  const goal = draft.goal || "maintain";
+  return `<section class="panel trainer-checkin pulse-panel">
+    <div class="pulse-title"><div><p class="pulse-kicker">CGA / PERSONAL TRAINER</p><h2 tabindex="-1" id="trainer-heading">CGA PULSE</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
+    <p class="pulse-subtitle">${latest ? "Update your check-in" : "Your first check-in"} · 3 quick taps</p>
+    <form id="trainer-checkin" data-session-key="${trainerKey()}">
+      <fieldset ${trainerState.pending ? "disabled" : ""}>
+        ${pulseChoices("fit","01 / How’s training fitting your life?",pulseFit,fit,true,"pulse-fit")}
+        ${pulseChoices("barrier","02 / What’s in the way?",pulseBarrier,draft.barrier || "none",true,"pulse-barriers")}
+        <details class="pulse-drawer" ${Object.hasOwn(pulseOtherBarriers,draft.barrier) ? "open" : ""}><summary>MORE BARRIERS</summary>${pulseChoices("barrier","Other barriers",pulseOtherBarriers,draft.barrier,false,"pulse-compact")}</details>
+        <div class="pulse-time">
+          ${pulseChoices("minutes","Time available",{"0":"No limit","10":"10 min","20":"20 min","30":"30 min","45":"45 min","60":"60 min",...(draft.minutes && ![10,20,30,45,60].includes(Number(draft.minutes)) ? {[draft.minutes]:String(draft.minutes) + " min"} : {})},String(draft.minutes || 0),false,"pulse-minutes")}
+          ${draft.minutes && ![10,20,30,45,60].includes(Number(draft.minutes)) ? `<p class="pulse-small">Previous time: ${escapeHTML(draft.minutes)} min. Choose a new duration if needed.</p>` : ""}
+        </div>
+        <div class="pulse-pain" role="status">Stop any movement that causes pain. Do not increase effort or load to work through it.</div>
+        ${pulseChoices("goal","03 / What do you want next?",pulseGoals,goal,true,"pulse-goals")}
+        <details class="pulse-drawer" ${Object.hasOwn(pulseOtherGoals,goal) ? "open" : ""}><summary>MORE GOALS</summary>${pulseChoices("goal","Other goals",pulseOtherGoals,goal,false,"pulse-compact")}</details>
+        <details class="pulse-drawer" ${draft.focus !== "none" || draft.exercise || draft.change || draft.direction ? "open" : ""}>
+          <summary>+ ADD DETAIL <span>OPTIONAL</span></summary>
+          ${pulseChoices("focus","Training focus",trainerFocus,draft.focus || "none",false,"pulse-compact")}
+          <details class="pulse-drawer pulse-exercise" ${draft.exercise ? "open" : ""}><summary>Flag an exercise</summary>
+            ${pulseChoices("exercise","Current workout",exercises,draft.exercise || "",false,"pulse-compact")}
+          </details>
+          <label class="field">Change for today<textarea name="change" rows="2" maxlength="500" placeholder="Optional">${escapeHTML(draft.change)}</textarea></label>
+          <label class="field">Next block note<textarea name="direction" rows="2" maxlength="500" placeholder="Optional">${escapeHTML(draft.direction)}</textarea></label>
+        </details>
+        <div class="pulse-actions"><button type="submit" class="button primary pulse-apply" ${trainerState.pending ? "disabled" : ""}>${trainerState.pending ? "SAVING…" : "APPLY &amp; REVIEW SESSION"} <span aria-hidden="true">→</span></button>
+          <a class="pulse-skip" href="${trainerHash("workouts")}">Skip · back to workout</a>
+        </div>
+      </fieldset>
+      <p class="status pulse-status" aria-live="polite">${escapeHTML(trainerState.error || trainerState.saved)}</p>
+    </form>
+  </section>`;
+}
 function renderTrainer() {
   if (previewActive()) trainerState.record ??= {checkins:[], workouts:[], entitlements:[]};
   if (!trainerState.record) {
@@ -116,39 +162,22 @@ function renderTrainer() {
   const cycleWeek = state.week % CGA_CYCLE_WEEKS + 1;
   const finished = trainerState.record.workouts.filter(workout => workout.program === trainerProgramId() &&
     workout.kind === "workout" && cgaCycleOf(Number(workout.key.split("-")[0])) + 1 === cycle).length;
-  return `<div class="trainer-layout"><section class="panel trainer-checkin">
-    <h2 tabindex="-1" id="trainer-heading">Personal Trainer</h2>
-    <p class="muted">${escapeHTML(trainerPrograms[trainerProgramId()])} · Block ${cycle} · Week ${cycleWeek} of ${CGA_CYCLE_WEEKS} · ${finished} finished</p>
-    ${cycleWeek === CGA_CYCLE_WEEKS ? "<p>As you finish this block, tell me what to carry over and what to change for the next one.</p>" :
-      "<p>Tell me how training fits your life and where you want to go next.</p>"}
-  </section>
-  ${trainerResponse(latest,session,saved,exercises)}
-  <section class="panel trainer-checkin"><h2>${latest ? "Update your check-in" : "Your first check-in"}</h2>
-    <form id="trainer-checkin" data-session-key="${trainerKey()}">
-      <fieldset ${trainerState.pending ? "disabled" : ""}>
-      ${trainerSelect("fit","How does this program fit your life right now?",trainerFit,draft.fit,true)}
-      <div class="trainer-fields">
-        ${trainerSelect("barrier","What’s getting in the way?",trainerBarrier,draft.barrier)}
-        <label class="field">Minutes available <small>Optional</small><input name="minutes" type="number" min="1" max="240" inputmode="numeric" value="${escapeHTML(draft.minutes)}"></label>
-        ${trainerSelect("focus","What would you like to work on?",trainerFocus,draft.focus)}
-        ${trainerSelect("exercise","An exercise from this workout",exercises,draft.exercise)}
-      </div>
-      <label class="field">What would you change? <small>Optional</small><textarea name="change" rows="2" maxlength="500" placeholder="An exercise, muscle group, or part of the workout">${escapeHTML(draft.change)}</textarea></label>
-      ${trainerSelect("goal","What do you want from your next block?",trainerGoals,draft.goal,true)}
-      <label class="field">Anything else to plan for? <small>Optional</small><textarea name="direction" rows="2" maxlength="500" placeholder="A goal, schedule change, or something to keep">${escapeHTML(draft.direction)}</textarea></label>
-      <p class="muted">${previewActive() ? "Practice check-ins stay in this preview."
-      : "Your check-in is saved with your workouts. You and your CGA coach can review it."}</p>
-      <div class="actions"><button type="submit" class="button primary" ${trainerState.pending ? "disabled" : ""}>${trainerState.pending ? "Saving…" : "Save and get guidance"}</button>
-      <a class="button" href="${trainerHash("workouts")}">Back to workout</a></div>
-      </fieldset>
-      <p class="status" aria-live="polite">${escapeHTML(trainerState.error || trainerState.saved)}</p>
-    </form>
-  </section>
-  <section class="panel trainer-history"><h2>Your training record</h2>${trainerHistoryHTML(trainerState.record,escapeHTML)}</section></div>`;
+  return `<div class="trainer-layout pulse-layout">
+    <details class="panel pulse-telemetry"><summary><span>TRAINING STATUS</span><span>BLOCK ${cycle} / WK ${cycleWeek}</span></summary>
+      <p>${escapeHTML(trainerPrograms[trainerProgramId()])} · ${finished} finished in this block · Week ${cycleWeek} of ${CGA_CYCLE_WEEKS}</p>
+    </details>
+    ${trainerState.saved ? trainerResponse(latest,session,saved,exercises) : ""}
+    ${pulseCheckin(draft,exercises,latest)}
+    ${!trainerState.saved && latest ? `<details class="panel pulse-drawer"><summary>LAST RECOMMENDATION</summary>${trainerResponse(latest,session,saved,exercises)}</details>` : ""}
+    <details class="panel trainer-history pulse-drawer"><summary>TRAINING RECORD</summary>${trainerHistoryHTML(trainerState.record,escapeHTML)}</details>
+  </div>`;
 }
 
 function trainerFormValue(form) {
-  return Object.fromEntries(new FormData(form));
+  const values = Object.fromEntries(new FormData(form));
+  // Keep the existing server contract, including empty optional values.
+  return {fit:"",barrier:"none",focus:"none",goal:"maintain",minutes:"0",exercise:"",change:"",direction:"",...values,
+    minutes:values.barrier === "time" ? (values.minutes || "0") : "0"};
 }
 async function trainerSave(form) {
   if (trainerState.pending) return;
