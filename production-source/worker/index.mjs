@@ -18,7 +18,10 @@ const members = (value, accepts) => object(value) && Object.entries(value)
 const dictionary = (value, keys, check) => members(value, (key, entry) => keys.test(key) && (entry === null || check(entry)));
 const safeRecord = (value, fields) => members(value, (key, entry) =>
   Object.hasOwn(fields, key) && (entry === null || fields[key](entry)));
-const set = value => safeRecord(value, {load:metric, value:metric, rpe:metric, done:value=>typeof value==="boolean"});
+const set = value => safeRecord(value, {load:metric, value:metric, rpe:metric, done:value=>typeof value==="boolean",
+  // Time Under Tension (REC-TUT-001): accumulated seconds under tension for
+  // the set, written by the tempo bar. Additive; other programs never write it.
+  tutSeconds:value => metric(value) && Number(value) >= 0 && Number(value) <= 3600});
 const exercise = value => dictionary(value, setKeys, set);
 const session = value => safeRecord(value, {
   sets:value => dictionary(value, exerciseKeys, exercise),
@@ -236,6 +239,12 @@ const PROGRAM_PAGES = {
     blurb:"Three strength-and-engine sessions and an optional engine day. Power first, one heavy lift, a unilateral pair, then a short HYROX-style finisher — the check-in deploys the tier.",
     brand:'ALLOY<span class="brand-light"> TRAINING</span>', brandLabel:"Alloy Training workouts",
     themeColor:"#101318", attrs:""},
+  tut:{script:"program-tut.js", title:"Time Under Tension Training Log",
+    description:"Eight weeks of tempo strength training: prescribed lowering, hold and lifting seconds on every set, coached live by the tempo bar and scaled by readiness.",
+    eyebrow:"8-WEEK TEMPO BLOCK", heading:"Own Every Second",
+    blurb:"Two core days plus an optional third. Every exercise carries a prescribed tempo — lower, hold, lift — and the tempo bar coaches each set in real time while your time under tension accumulates.",
+    brand:'TIME UNDER<span class="brand-light"> TENSION</span>', brandLabel:"Time Under Tension workouts",
+    themeColor:"#101318", attrs:""},
   conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
     description:"Tempered training for CGA Athletics members: heavy days and speed days in the same week, a max-effort lift that rotates weekly, waved speed work off tested bests, and accessories programmed to build the main lifts.",
     eyebrow:"TEMPERED TRAINING TEMPLATE", heading:"Heavy & Speed",
@@ -257,7 +266,8 @@ const MEMBER_PROGRAMS = [
   {id:"conjugate", name:"Tempered", station:"Tempered template — heavy & speed barbell training"},
   {id:"functional", name:"Functional Performance", station:"Functional Performance — unilateral strength, power & movement quality"},
   {id:"essentials", name:"Foundry Strength", station:"Foundry Strength — entry-level full-body strength"},
-  {id:"alloy", name:"ALLOY", station:"ALLOY — hybrid strength + engine (8 weeks)"}
+  {id:"alloy", name:"ALLOY", station:"ALLOY — hybrid strength + engine (8 weeks)"},
+  {id:"tut", name:"Time Under Tension", station:"Time Under Tension — 8-week tempo strength block with tempo bar"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -1157,7 +1167,7 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
 // Megan's program. "template" marks the readiness-check-in programs,
 // whose previews deploy at a chosen band; the week counts are the
 // program modules' own shapes, stated once here for the seed builder.
-const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8};
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8, tut:8};
 const CONTROL_PROGRAMS = [
   {id:"triphasic", name:"Forged", template:false},
   ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
@@ -1195,7 +1205,7 @@ function previewBootScript(entry, band) {
     low:{workdayRpe:8, energy:3, soreness:8}
   };
   const scores = {high:26, mid:18, low:9};
-  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"], alloy:["squat", "hinge", "press"]};
+  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"], alloy:["squat", "hinge", "press"], tut:["squat", "hinge", "press"]};
   const circuits = ["ember", "anvil", "kindling", "bellows", "slag",
     "coal-bed", "draft", "scorch", "hearth", "wildfire"];
   const gear = {
@@ -1208,10 +1218,12 @@ function previewBootScript(entry, band) {
     functional:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     alloy:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     conjugate:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
+      bands:true, pullUp:true, plyoBox:true, medBalls:true},
+    tut:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true}
   };
   const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
-    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:"};
+    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:", tut:"triphasic-tut-settings:"};
   const settings = entry.template
     ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
         gear:gear[entry.id], conditioningModality:"treadmill",
@@ -1462,7 +1474,7 @@ footer p{margin:0}
 <p class="member-note">No PIN? Programs are set up in person — there’s no sign-up on this page.</p>
 </section>
 <h2>The training on offer</h2>
-<p class="intro">Eight programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
+<p class="intro">Nine programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
 <h3><span>01</span>Forged Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
@@ -1526,6 +1538,11 @@ footer p{margin:0}
 <h3><span>08</span>Foundry Strength</h3>
 <p>Start here if you’re new to lifting or getting back to it. Build full-body strength over eight weeks with two nonconsecutive sessions per week, an optional third, and effort scaled to your readiness.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Time-efficient strength</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 15–30 min</dd></div><div><dt>Extras</dt><dd>Optional easy conditioning</dd></div></dl>
+</div>
+<div class="card">
+<h3><span>09</span>Time Under Tension</h3>
+<p>Eight weeks of tempo strength. Every exercise carries prescribed lowering, hold and lifting seconds, coached live by the in-workout tempo bar while your time under tension accumulates — honest effort, joint-friendlier loads, scaled by readiness.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 25–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
 </div>
 
 <footer>

@@ -749,3 +749,19 @@ html .pulse-layout .trainer-response[data-coaching-tone="stop"]{border-left-colo
 html[data-program="megan"] .pulse-layout .panel{color:#f5f7fa;background:var(--pulse-surface)}
 html[data-program="megan"] .pulse-layout .pulse-apply{background:var(--pulse-orange);color:#17110d}
 .tabs a[data-tab="trainer"]{color:var(--accent);font-weight:850}
+/* Tempo Bar tool (REC-TUT-001) */
+.tempo-bar{margin:8px 0 4px}
+.tb{background:var(--cga-raised,#1f2733);border:1px solid var(--line,#445064);border-radius:var(--cga-radius-8,8px);padding:10px}
+.tb-top{display:flex;justify-content:space-between;align-items:baseline}
+.tb-phase{font-size:1.6rem;font-weight:800;letter-spacing:.04em}
+.tb-count{font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums}
+.tb-track{display:flex;gap:4px;margin:8px 0}
+.tb-seg{position:relative;height:34px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+.tb-seg span{position:relative;z-index:1;display:block;text-align:center;line-height:34px;font-size:.72rem;font-weight:700;letter-spacing:.08em}
+.tb-fill{position:absolute;inset:0;width:0;background:var(--cga-brand,#fd4d01)}
+.tb-hold .tb-fill{background:var(--cga-accent,#ff956c)}
+.tb-meta{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-weight:700}
+.tb-controls{display:flex;gap:8px;margin-top:8px}
+.tb-btn{min-height:56px;flex:1;border-radius:var(--cga-radius-8,8px);border:1px solid var(--line,#445064);background:transparent;color:inherit;font:inherit;font-weight:750;cursor:pointer}
+.tb-main{background:var(--cga-brand,#fd4d01);border-color:var(--cga-brand,#fd4d01);color:var(--cga-onAccent,#15100d)}
+@media (prefers-reduced-motion: reduce){.tb-fill{transition:none}}
