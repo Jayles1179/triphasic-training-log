@@ -707,10 +707,55 @@ function workoutTempoCue(exercise) {
   const found = patterns.find(([pattern]) => pattern.test(detail));
   return found ? found[1] : null;
 }
+// The line is a visual metronome, never a movement sensor or rep counter.
+function workoutTempoMotion(phases) {
+  const seconds = cue => {const match = String(cue ?? "").match(/^(?:~)?(\d+) sec$/);return match ? Number(match[1]) : 0;};
+  const lower = seconds(phases.find(([phase])=>phase==="Lower")?.[1]) || 2;
+  const bottom = seconds(phases.find(([phase])=>phase==="Pause")?.[1]);
+  const top = phases.some(([phase])=>phase==="Top") ? 1 : 0;
+  const lift = 1; // visual return only; not a prescribed concentric time
+  const total = lower + bottom + lift + top;
+  const frames = [{top:"8%",offset:0},{top:"92%",offset:lower/total}];
+  if (bottom) frames.push({top:"92%",offset:(lower+bottom)/total});
+  frames.push({top:"8%",offset:(lower+bottom+lift)/total});
+  if (top) frames.push({top:"8%",offset:1});
+  return {frames,duration:total*1000};
+}
 function workoutTempoBanner(exercise) {
   const phases = workoutTempoCue(exercise);
   if (!phases) return "";
-  return `<div class="cga-tempo-banner" aria-label="Prescribed movement tempo"><span class="cga-tempo-label">TEMPO</span><div class="cga-tempo-phases">${phases.map(([phase,cue])=>`<span><small>${escapeHTML(phase)}</small><strong>${escapeHTML(cue)}</strong></span>`).join("")}</div></div>`;
+  const motion = workoutTempoMotion(phases);
+  return `<details class="cga-tempo-banner"><summary><span class="cga-tempo-label">TEMPO</span><span class="cga-tempo-phases">${phases.map(([phase,cue])=>`<span><small>${escapeHTML(phase)}</small><strong>${escapeHTML(cue)}</strong></span>`).join("")}</span></summary>
+    <div class="cga-tempo-guide"><div class="cga-tempo-track" aria-hidden="true"><i></i></div>
+    <div class="cga-tempo-controls"><p>Follow the line down, hold during a pause, then rise. Unspecified phases use illustrative timing only.</p>
+    <button type="button" class="button cga-tempo-toggle" data-tempo-guide="${escapeHTML(JSON.stringify(motion))}" aria-pressed="false">Start tempo guide</button><p class="cga-tempo-status" role="status"></p></div></div></details>`;
+}
+let cgaTempoActive = null;
+function stopWorkoutTempoGuide() {
+  if (!cgaTempoActive) return;
+  const {animation,button} = cgaTempoActive;
+  animation.cancel();
+  button.setAttribute("aria-pressed","false");
+  button.textContent="Start tempo guide";
+  cgaTempoActive=null;
+}
+function toggleWorkoutTempoGuide(button) {
+  if (cgaTempoActive?.button===button) {stopWorkoutTempoGuide();return;}
+  stopWorkoutTempoGuide();
+  const fold=button.closest(".cga-tempo-banner");
+  const line=fold?.querySelector(".cga-tempo-track i");
+  const status=fold?.querySelector(".cga-tempo-status");
+  if (!fold?.open || !line || !status) return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || typeof line.animate!=="function") {
+    status.textContent="Animation unavailable. Follow the written tempo above.";
+    return;
+  }
+  const motion=JSON.parse(button.dataset.tempoGuide);
+  const animation=line.animate(motion.frames,{duration:motion.duration,iterations:Infinity,easing:"linear"});
+  cgaTempoActive={animation,button};
+  button.setAttribute("aria-pressed","true");
+  button.textContent="Stop tempo guide";
+  status.textContent="";
 }
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
@@ -1978,6 +2023,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const paused=!record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null;
   const focus=active && !paused && !cgaFullWorkout && !cgaLookBack && !cgaFinishing && !!next;
   const lookBack=active && cgaLookBack;
+  if (cgaTempoActive && (!active || paused || lookBack || !next || cgaTempoActive.button.closest(".set-card") !== next)) stopWorkoutTempoGuide();
   const previousFocusCard=document.activeElement?.closest('.set-card');
   panel.classList.add("cga-flow");
   panel.classList.toggle("cga-focus",focus);
@@ -2078,6 +2124,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
 }
 
 function render() {
+  stopWorkoutTempoGuide();
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
   const count = completed().filter(([key])=>cgaCycleOf(Number(key.split("-")[0]))===viewedCycle &&
@@ -2502,6 +2549,8 @@ function selectWorkoutSwap(id,key) {
   else delete record.swaps[id];
   persist();
 }
+view.addEventListener("toggle",event=>{ if (event.target.matches?.(".cga-tempo-banner") && !event.target.open && cgaTempoActive?.button.closest(".cga-tempo-banner")===event.target) stopWorkoutTempoGuide(); },true);
+document.addEventListener("visibilitychange",()=>{if(document.hidden) stopWorkoutTempoGuide();});
 view.addEventListener("click",event=>{
   const upcoming = event.target.closest("[data-next-workout]");
   if (upcoming) {
@@ -2522,6 +2571,7 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (button.hasAttribute("data-tempo-guide")) { toggleWorkoutTempoGuide(button); return; }
   if (button.hasAttribute("data-cga-job")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(Number(button.dataset.cgaJob)); render(); return; }
   if (button.hasAttribute("data-cga-job-change")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(null); render(); return; }
   if (button.hasAttribute("data-workout-pause")) { cgaPauseToggle(); return; }
