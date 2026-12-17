@@ -76,7 +76,9 @@ assert.equal((await trainerPost({...trainerInput,userId:'jason'})).status,400);
 const trained = await trainerPost(trainerInput);
 assert.equal(trained.status,200);
 assert.ok((await trained.json()).checkins.some(entry => entry.id === trainerInput.id &&
-  entry.plan.alternative?.program === 'furnace' && entry.plan.why));
+  entry.plan.alternative?.program === 'furnace' && entry.plan.why &&
+  entry.plan.tone === 'plan' && entry.plan.steps?.length === 2 &&
+  entry.plan.programPriority?.includes('readiness tier')));
 assert.equal((await trainerPost(trainerInput)).status,200);
 const record = await request(trainer,{headers});
 assert.equal(record.status,200);
