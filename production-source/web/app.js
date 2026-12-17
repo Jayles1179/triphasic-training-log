@@ -47,7 +47,8 @@ const conjugateProgram = typeof programMeta !== "undefined" && programMeta.progr
 const functionalProgram = typeof programMeta !== "undefined" && programMeta.program === "functional";
 const essentialsProgram = typeof programMeta !== "undefined" && programMeta.program === "essentials";
 const alloyProgram = typeof programMeta !== "undefined" && programMeta.program === "alloy";
-const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram;
+const tutProgram = typeof programMeta !== "undefined" && programMeta.program === "tut";
+const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
 // The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
@@ -101,6 +102,7 @@ if (essentialsProgram) {
 <p>Keep optional conditioning at a pace that lets you speak in full sentences.</p>`;
 }
 if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
+if (tutProgram) infoTips.band.body = "HIGH: the full Time Under Tension dose at the prescribed tempo. MID: one set cut and load down 10–20%, tempo unchanged. LOW: the lightest version — fewer sets, easy load, same honest tempo. Pain overrides training.";
 if (alloyProgram) infoTips.band.body = "HIGH: power opener, the heavy main lift under an RPE 8 cap, a unilateral pair and the full engine finisher. MID: fewer sets, cap 7, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. Pain overrides training.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
@@ -721,7 +723,9 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
     ${(exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise)) ? logField(exercise,index,"rpe",rpeBodyweightChallengeSource(exercise) ? "RPE (optional)" : "RPE",values.rpe,10,0.5,"1–10",1) : ""}
     <button type="button" class="button set-done" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Done with ${exercise.name}, set ${index+1}">Done</button>
-    </div><div class="set-footer">
+    </div>${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
+    <div class="set-footer">
+      ${values.tutSeconds ? `<span class="muted">TUT ${values.tutSeconds}s logged</span>` : ""}
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
       <small class="set-status" aria-live="polite">${confirmed ? "Set logged" : recorded ? "Draft saved" : ""}</small>
     </div>${!furnaceProgram && index>0 && (exercise.challengeOnly || challengeVariantsFor(exercise).length) ? `<div data-rpe-challenge-panel>${rpeChallengePanel(exercise.id,index)}</div>` : ""}</div>`;
@@ -2051,6 +2055,35 @@ function cgaApplyWorkoutFocus(scroll=false) {
   }
 }
 
+// Tempo Bar tool (REC-TUT-001): exercises carrying a prescribed tempo get a
+// live LOWER/HOLD/LIFT bar on each set card. Log set writes the accumulated
+// time under tension (tutSeconds, additive journal field) and the completed
+// reps into the set row, then runs the standard Done flow — load/RPE prompts,
+// rest timer and advance behave exactly as every other template.
+function mountTempoBars() {
+  if (typeof CGATempoBar === "undefined") return;
+  for (const el of view.querySelectorAll("[data-tempo-bar]:not([data-mounted])")) {
+    el.dataset.mounted = "1";
+    const card = el.closest(".set-card");
+    CGATempoBar.mount(el, {
+      tempo: el.dataset.tempo,
+      targetReps: Number(el.dataset.targetReps) || 8,
+      onLogSet: state => {
+        const record = mutateCurrent();
+        const row = (record.sets[el.dataset.logKey] ??= {})[el.dataset.setIndex] ??= {};
+        row.tutSeconds = Math.round(state.tutMs / 1000);
+        const valueInput = card?.querySelector('input[data-field="value"]');
+        if (valueInput && valueInput.value === "" && state.repsCompleted > 0 &&
+            !el.dataset.tempo.startsWith("0-0-0")) valueInput.value = state.repsCompleted;
+        if (valueInput && valueInput.value === "" && el.dataset.tempo === "0-0-0")
+          valueInput.value = row.tutSeconds;
+        persist();
+        const done = card?.querySelector("[data-next-set]");
+        if (done) advanceSet(done);
+      }
+    });
+  }
+}
 function render() {
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
@@ -2073,6 +2106,7 @@ function render() {
   for (const round of view.querySelectorAll("[data-round]")) {
     if (previousRounds.has(round.dataset.round)) round.open = previousRounds.get(round.dataset.round);
   }
+  mountTempoBars();
   updateTimer();
   syncWorkoutClock();
   syncCircuitClock();

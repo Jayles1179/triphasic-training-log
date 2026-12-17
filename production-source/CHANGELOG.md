@@ -1,3 +1,16 @@
+## 2026-12-17 — Time Under Tension + Tempo Bar (REC-TUT-001)
+
+Jason authorized production Dec 17, 2026 (requested Dec 16). Ninth program:
+8-week tempo block (2 core days + optional Day C + conditioning) following the
+current template standard — readiness check-in, HIGH/MID/LOW bands, swaps with
+bodyweight fallback, pinned demo videos, journal logging. Every exercise
+carries a prescribed tempo driving the in-workout Tempo Bar (LOWER/HOLD/LIFT,
+rep counter, accumulating TUT, pause/resume/reset, vibration cues with mute —
+silent per the rest-alert no-audio rule). Log set writes additive `tutSeconds`
+to the journal set row and runs the standard Done flow. Gateway lists nine
+programs. Rollback: revert the merge; `tutSeconds` stays accepted by the
+validator. Visual check behind member PIN remains Jason's.
+
 # CGA Pulse — proposed mobile trainer check-in (2026-12-16)
 
 - Replaced the long trainer questionnaire with native radio tiles, optional collapsed details, compact training status/history, and a sticky action. Kept the existing trainer API and safety-gated workout review; no automatic changes to logged sets. Deployment verification pending.
