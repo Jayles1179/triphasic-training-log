@@ -186,8 +186,69 @@ function loadTarget(exercise, advice) {
   return startingLoads[exercise.id] ?? "";
 }
 function workoutElapsed(record,now=Date.now()) {
-  return (record.workoutElapsedMs ?? 0) +
-    (record.workoutStartedAt ? Math.max(0,now-record.workoutStartedAt) : 0);
+  const raw = (record.workoutElapsedMs ?? 0) +
+    (record.workoutStartedAt != null ? Math.max(0,now-record.workoutStartedAt) : 0);
+  // REC-TIMER-002 hard cap: an unfinished workout's clock never counts
+  // past planned duration + 60 minutes grace (see autoStopWorkout).
+  return record.finished ? raw : Math.min(raw, workoutCapMs(record));
+}
+// Auto-stop cap (REC-TIMER-002, Dec 17 2026, Jason's rule): "if the
+// timer continues to run and doesn't stop for longer than a normal
+// duration of a workout it will automatically stop. so if the workout
+// calls for an hour or more and the time is at 2 hours it needs to
+// stop and reset." Interpretation: hard cap = the template's planned
+// duration + 60 minutes grace (planned 60 -> stop at 120, planned 30
+// -> 90, planned 90 -> 150). Planned minutes are stamped on the record
+// at start from the current workout template standard (session
+// estimate / member time budget / Day 5 or FURNACE clock), defaulting
+// to 60 where unknown. Only running time counts — paused/away time is
+// excluded, consistent with REC-TIMER-001.
+const WORKOUT_CAP_GRACE_MS = 60*60*1000;
+const WORKOUT_DEFAULT_PLANNED_MIN = 60;
+function plannedWorkoutMinutes(record) {
+  const stamped = Number(record?.workoutPlannedMin);
+  if (Number.isFinite(stamped) && stamped > 0) return stamped;
+  const budget = Number(record?.timeBudget);
+  if (Number.isFinite(budget) && budget > 0) return budget;
+  const day5 = Number(record?.day5Option?.minutes);
+  if (Number.isFinite(day5) && day5 > 0) return day5;
+  return WORKOUT_DEFAULT_PLANNED_MIN;
+}
+function workoutCapMs(record) {
+  return plannedWorkoutMinutes(record)*60*1000 + WORKOUT_CAP_GRACE_MS;
+}
+function workoutCapReached(record,now=Date.now()) {
+  if (record?.workoutStartedAt == null || record.finished) return false;
+  const raw = (record.workoutElapsedMs ?? 0) + Math.max(0,now-record.workoutStartedAt);
+  return raw >= workoutCapMs(record);
+}
+// Stop and reset the clock at the cap: elapsed freezes exactly at the
+// cap (never beyond, even if the app was closed when it crossed),
+// logged sets and note are preserved in the journal — member work is
+// never silently erased — and the clock bar presents
+// resume-or-erase/finish. Explicit Resume is the member choosing to
+// continue, so it re-plans from the frozen elapsed (another grace
+// hour); the cap then applies again from there.
+function autoStopWorkout(record,now=Date.now()) {
+  if (!workoutCapReached(record,now)) return false;
+  record.workoutElapsedMs = workoutCapMs(record);
+  delete record.workoutStartedAt;
+  record.workoutPausedAt = now;
+  record.workoutLastActiveAt = now;
+  record.workoutAutoStopped = true;
+  delete record.workoutAutoPaused;
+  return true;
+}
+// Stamp the template's planned duration at start so later template
+// changes never move a running workout's cap. Estimate is rounded up
+// to the next 5 minutes and clamped to a sane session range.
+function stampPlannedWorkoutMinutes(record,estimateMin) {
+  if (!record || Number(record.workoutPlannedMin) > 0) return false;
+  const estimate = Number(estimateMin);
+  record.workoutPlannedMin = Number.isFinite(estimate) && estimate > 0 ?
+    Math.min(180, Math.max(15, Math.ceil(estimate/5)*5)) :
+    plannedWorkoutMinutes(record);
+  return true;
 }
 // Workout pause / save-for-later (REC-TIMER-001, Dec 16 2026): the
 // elapsed clock used to be pure wall-clock since workoutStartedAt with
@@ -215,6 +276,13 @@ function pauseWorkout(record,now=Date.now()) {
 }
 function resumeWorkout(record,now=Date.now()) {
   if (!record || record.finished || record.workoutStartedAt != null) return false;
+  if (record.workoutAutoStopped) {
+    // Member explicitly continues past the cap: re-plan from the
+    // frozen elapsed so the cap applies again after another grace
+    // hour instead of re-stopping on the next tick.
+    record.workoutPlannedMin = Math.round((record.workoutElapsedMs ?? 0)/60000);
+    delete record.workoutAutoStopped;
+  }
   record.workoutStartedAt = now;
   record.workoutLastActiveAt = now;
   delete record.workoutPausedAt;
@@ -243,10 +311,27 @@ function autoPauseStaleWorkout(record,now=Date.now()) {
   record.workoutAutoPaused = true;
   return true;
 }
+// Settle one running workout on boot / journal sync. Order matters:
+// a session abandoned before the cap freezes at last activity
+// (REC-TIMER-001 stale rule); a session that crossed the cap while
+// active — or a legacy record with no activity stamp — auto-stops
+// frozen exactly at the cap (REC-TIMER-002), never beyond it.
+function settleWorkoutTimer(record,now=Date.now()) {
+  if (record?.workoutStartedAt == null || record.finished) return false;
+  const last = record.workoutLastActiveAt;
+  const elapsedAtLast = last && last > record.workoutStartedAt ?
+    (record.workoutElapsedMs ?? 0) + (last - record.workoutStartedAt) : null;
+  if (workoutStale(record,now) && elapsedAtLast != null &&
+      elapsedAtLast < plannedWorkoutMinutes(record)*60*1000) {
+    return autoPauseStaleWorkout(record,now);
+  }
+  if (autoStopWorkout(record,now)) return true;
+  return autoPauseStaleWorkout(record,now);
+}
 function settleStaleWorkouts(now=Date.now()) {
   let changed = false;
   for (const record of Object.values(state.sessions ?? {})) {
-    if (record && autoPauseStaleWorkout(record,now)) changed = true;
+    if (record && settleWorkoutTimer(record,now)) changed = true;
   }
   if (changed) persist();
   return changed;
@@ -275,7 +360,8 @@ function eraseWorkoutRecord(record) {
   record.note = "";
   for (const field of ["finished","avgRpe","duration","workoutStartedAt",
       "workoutElapsedMs","workoutPausedAt","workoutLastActiveAt",
-      "workoutAutoPaused","circuitStartedAt","circuitElapsedMs",
+      "workoutAutoPaused","workoutAutoStopped","workoutPlannedMin",
+      "circuitStartedAt","circuitElapsedMs",
       "scoreRounds","scoreReps","scoreSeconds","meLift","meTopLoad",
       "meTopReps","meResult","testedMaxes"]) delete record[field];
   return record;
@@ -347,11 +433,13 @@ function workoutClockHTML(record) {
   const inProgress = !record.finished &&
     (workoutRunning(record) || paused || record.workoutElapsedMs != null);
   const armed = eraseArmed(keyFor(state.week,state.day));
-  const notice = paused && record.workoutAutoPaused ?
+  const notice = paused && record.workoutAutoStopped ?
+    `<div class="clock-notice">Workout auto-stopped at ${elapsedText(record)} — longer than a normal session. Your logged sets are saved. Resume to keep going, Reset to erase, or Finish to log it.</div>` :
+    paused && record.workoutAutoPaused ?
     `<div class="clock-notice">This workout was left running, so it was paused and saved at ${elapsedText(record)}. Resume when ready, or Reset to erase it.</div>` :
     paused ? `<div class="clock-notice">Paused — saved. Resume any time; the clock restarts from ${elapsedText(record)}.</div>` : "";
   return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
-    <div><span>${paused ? "Workout time · paused" : !record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
+    <div><span>${paused && record.workoutAutoStopped ? "Workout time · auto-stopped" : paused ? "Workout time · paused" : !record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
     ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" id="${record.workoutStartedAt || record.workoutElapsedMs == null ? "pause-workout" : "resume-workout"}" data-workout-pause aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
     ${inProgress ? `<button type="button" class="button clock-btn clock-erase${armed ? " armed" : ""}" id="reset-workout" aria-label="${armed ? "Tap again to erase this workout" : "Reset this workout"}">${armed ? "Tap again to erase" : "Reset"}</button>` : ""}
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
@@ -1760,6 +1848,7 @@ function cgaPauseToggle() {
     record.workoutPausedAt=Date.now();
     record.workoutLastActiveAt=Date.now();
   } else {
+    stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
     resumeWorkout(record);
     cgaLookBack=false;
     cgaFinishing=false;
@@ -2001,12 +2090,42 @@ function mutateCurrent() {
   if (!record.finished && !record.workoutStartedAt && !record.circuitStartedAt && !Object.keys(record.sets ?? {}).length) record.cycleVersion ??= 1;
   return record;
 }
+// Planned duration for the REC-TIMER-002 cap, read from the current
+// workout template standard: FURNACE tier clock, else an estimate
+// from the authored session (sets x work+rest, plus warm-up).
+function currentPlannedEstimateMin(record) {
+  const fromRecord = plannedWorkoutMinutes(record);
+  if (record?.workoutPlannedMin > 0 || record?.timeBudget > 0 ||
+      record?.day5Option?.minutes > 0) return fromRecord;
+  try {
+    const session = getSession(state.week,state.day,record);
+    if (session?.furnaceCircuit?.minutes > 0) return session.furnaceCircuit.minutes;
+    let minutes = 5;
+    for (const exercise of session?.exercises ?? []) {
+      const sets = Number(exercise.sets) || 0;
+      const rest = restRecommendation(exercise)?.seconds ?? 90;
+      minutes += sets * (45 + rest) / 60 + 0.75;
+    }
+    if (minutes > 5) return minutes;
+  } catch { /* estimate unavailable — default planned duration stands */ }
+  return fromRecord;
+}
 function syncWorkoutClock() {
   clearInterval(workoutTick);
   const display = document.querySelector("#workout-clock");
   if (!display) return;
   const record = currentRecord();
-  const update = () => { display.textContent = elapsedText(record); };
+  const update = () => {
+    // REC-TIMER-002 live cap: stop and reset at planned + 60 grace.
+    if (autoStopWorkout(record)) {
+      clearInterval(workoutTick);
+      persist();
+      render();
+      notify(`Workout auto-stopped at ${elapsedText(record)} — longer than a normal session. Logged sets are saved.`);
+      return;
+    }
+    display.textContent = elapsedText(record);
+  };
   update();
   if (record.workoutStartedAt) workoutTick = setInterval(update,250);
 }
@@ -2767,7 +2886,9 @@ view.addEventListener("click",event=>{
     cgaLookBack=false; cgaFinishing=false; cgaFixKey=null;
     const status = sessionStatus(currentRecord());
     if (status!=="Finished" && !currentRecord().workoutStartedAt) {
-      mutateCurrent().workoutStartedAt = Date.now();
+      const record = mutateCurrent();
+      stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
+      resumeWorkout(record);
       persist();
       render();
     }
@@ -2854,6 +2975,7 @@ view.addEventListener("click",event=>{
       }
       delete record.workoutPausedAt;
       delete record.workoutAutoPaused;
+      delete record.workoutAutoStopped;
       delete record.workoutLastActiveAt;
       if (furnaceProgram && record.circuitStartedAt) {
         record.circuitElapsedMs = circuitElapsedMs(record,now);
