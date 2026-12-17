@@ -861,3 +861,46 @@ body.cga-takeover .cga-progress>span.here{outline:2px solid #FF5A1F}
 
 :root{--cga-ground:#0A0C0F;--cga-surface:#12161C;--cga-elevated:#181E27;--cga-accent:#FF5A1F;--cga-readiness:#22C55E;--cga-fatigue:#F59E0B;--cga-adaptation:#38BDF8}
 .set-card.collapsed .log-row,.set-card.collapsed .inline-demo,.set-card.collapsed .technique,.set-card.collapsed .tempo-bar{display:none}
+
+/* Universal-card/layout defect fix (Jason, 2026-12-17 6:26 PM ET screenshot):
+   cards visible pre-start, no header/tab/day overflow, PT bubble clear of controls. */
+html,body{overflow-x:hidden;max-width:100%}
+.top-inner{flex-wrap:wrap;row-gap:2px;padding-block:8px}
+.top-inner .brand{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top-inner .local{flex:1 1 auto;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top-inner a{min-width:0}
+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:0 0 auto;white-space:nowrap}
+.days{grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
+.day{min-width:0;overflow:hidden}
+.day small,.day .day-status,.day .day-number{overflow-wrap:anywhere;word-break:break-word}
+.workout-panel.cga-preview:not(.cga-preview-expanded) .set-card{display:block}
+.workout-panel.cga-preview:not(.cga-preview-expanded) .round{display:block}
+.workout-start{width:100%;min-height:56px}
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.pulse-pt-bubble{bottom:calc(16px + env(safe-area-inset-bottom))}
+.workout-panel{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.workout-clock{margin-right:72px}
+.workout-panel[data-density="compact"] .cga-effort-guided{display:none}
+.workout-panel[data-density="compact"] .cga-effort-compact{display:inline}
+@media(max-width:430px){
+ .top-inner{gap:6px}.brand{font-size:.92rem}.local{font-size:.72rem}
+ .tabs{gap:16px}.tabs a{font-size:.86rem;padding-inline:0}
+ .days{gap:5px}.day{padding:7px 5px}.day-number{font-size:.92rem}
+ .hero{padding:20px}.hero-stat{min-width:0}
+}
+@media(max-width:340px){.brand-light{display:none}.local{display:none}}
+
+/* Font/description/layout audit fix (Jason, 2026-12-17 6:27 PM ET):
+   one loaded type stack everywhere (no unloaded Inter/Barlow fallbacks),
+   readable minimums, consistent hierarchy/line-height. */
+body,.pulse-panel,.pulse-layout .pulse-title h2{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{line-height:1.48}
+h1,h2,h3,h4{line-height:1.12;letter-spacing:-.02em}
+.exercise p,.technique p,.intro{line-height:1.5;overflow-wrap:anywhere}
+.set-card label,.day small,.day-status{font-size:max(.8rem,12.8px)}
+.eyebrow{letter-spacing:.08em}
+.button,.tabs a,.day,.swap-fold{min-height:48px}
+.set-card input{min-height:48px}
+@media(max-width:430px){body{font-size:16px}.session-head h2{font-size:clamp(1.5rem,7vw,2rem)}}

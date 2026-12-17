@@ -94,11 +94,11 @@ try {
   check("before Start workout the page is normal", !body() && shownCards() === total, `${shownCards()}/${total} sets shown`);
   const panel = doc.querySelector(".workout-panel");
   check("Guided is the default display preference", panel.dataset.density === "guided" && panel.querySelector('[data-cga-density="guided"]')?.getAttribute("aria-pressed") === "true");
-  check("pre-start shows a concise exercise overview with accessible full-set review", panel.classList.contains("cga-preview") && !panel.classList.contains("cga-preview-expanded") && !!panel.querySelector("[data-cga-preview]"));
+  check("pre-start universal cards visible (Jason defect 2026-12-17)", panel.classList.contains("cga-preview") && panel.classList.contains("cga-preview-expanded") && shownCards() === total);
+  click(panel.querySelector("[data-cga-preview]"));
+  check("overview toggle collapses to exercise overview", !panel.classList.contains("cga-preview-expanded"));
   click(panel.querySelector("[data-cga-preview]"));
   check("review all sets expands without changing the workout", panel.classList.contains("cga-preview-expanded") && panel.querySelector("[data-cga-preview]").getAttribute("aria-expanded") === "true" && shownCards() === total);
-  click(panel.querySelector("[data-cga-preview]"));
-  check("review returns to overview", !panel.classList.contains("cga-preview-expanded"));
   click(panel.querySelector('[data-cga-density="compact"]'));
   check("Compact changes presentation only and persists", panel.dataset.density === "compact" && window.localStorage.getItem("cga-workout-density-v1") === "compact" && shownCards() === total);
   click(panel.querySelector('[data-cga-density="guided"]'));

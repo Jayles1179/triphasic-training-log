@@ -23,5 +23,11 @@ check("vertical tracker rail", style.includes("body.cga-takeover .cga-progress{p
 check("Pulse today integration", trainer.includes("PULSE TODAY") && trainer.includes("nothing changes your program until you approve it"));
 check("control preview clears temporary state", worker.includes("Control Room activity is temporary"));
 check("mobile widths guarded", style.includes("@media(max-width:430px)") && style.includes("@media(max-width:340px)"));
+check("universal cards visible pre-start (defect 2026-12-17)", app.includes("let cgaPreviewExpanded = true") && style.includes(".workout-panel.cga-preview:not(.cga-preview-expanded) .set-card{display:block}"));
+check("header/tabs/day overflow guards", style.includes("overflow-x:hidden") && style.includes(".tabs{flex-wrap:nowrap;overflow-x:auto") && style.includes("grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"));
+check("PT bubble clear of controls + safe-area", style.includes("env(safe-area-inset-bottom)") && style.includes(".workout-clock{margin-right:72px}"));
+check("cache-busting asset version", index.includes("app.js?v=20261217c") && index.includes("style.css?v=20261217c"));
+check("single loaded font stack", style.includes('body,.pulse-panel,.pulse-layout .pulse-title h2{font-family:system-ui'));
+check("readable label minimum + 48px targets", style.includes("font-size:max(.8rem,12.8px)") && style.includes(".button,.tabs a,.day,.swap-fold{min-height:48px}"));
 console.log(failed ? `\n${failed} pulse-correction checks FAILED` : "\nall pulse-correction checks passed");
 process.exit(failed ? 1 : 0);
