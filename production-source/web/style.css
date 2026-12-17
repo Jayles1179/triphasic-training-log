@@ -721,10 +721,6 @@ body:not(.cga-takeover):not(.cga-lookback) .workout-panel .workout-clock output{
 
 
 /* CGA Pulse v2 — focused, high-contrast coaching surfaces. */
-html .pulse-layout,html:not([data-program="megan"]) .pulse-layout{
-  --pulse-ground:#0b0d10;--pulse-surface:#151a22;--pulse-card:#202a38;--pulse-orange:#ff783b;
-  --pulse-blue:#78d8ff;--pulse-green:#a3dfb8;--pulse-amber:#ffd08a;
-}
 html .pulse-layout .pulse-panel{border:1px solid #91512f;border-top:4px solid var(--pulse-orange)}
 html .pulse-layout .pulse-title h2{font-size:clamp(2.1rem,8vw,3rem);font-weight:900;color:#fff;letter-spacing:-.045em}
 html .pulse-layout .pulse-kicker{color:var(--pulse-orange);font-weight:850;letter-spacing:.13em}
@@ -834,3 +830,34 @@ body.cga-takeover:not(.cga-circuit) .workout-panel .cga-work-bar{flex-shrink:0}
   .workout-panel .set-card .log-row input{max-width:100%;min-width:0}
 }
 @media(max-width:350px){.workout-panel .trainer-workout-link span{display:none}.workout-panel .cga-density{margin-block:6px}}
+
+/* CGA Pulse correction (Jason, 2026-12-17): master-brand tokens,
+   floating PT bubble, universal exercise card, vertical tracker. */
+.pulse-pt-bubble{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;background:#FF5A1F;color:#0A0C0F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.45);font-weight:900;font-size:.62rem;line-height:1}
+.pulse-pt-bubble svg{width:22px;height:22px}
+.pulse-pt-bubble:focus-visible{outline:3px solid #38BDF8;outline-offset:3px}
+body{padding-bottom:88px}
+.inline-demo,.technique{margin:6px 0}
+.inline-demo summary,.technique summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--cga-adaptation,#38BDF8)}
+.technique summary{color:inherit}
+.technique p{margin:4px 0;color:var(--muted)}
+.inline-demo-frame{aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.inline-demo-frame iframe{width:100%;height:100%;border:0;display:block}
+.inline-demo:not([open]) .inline-demo-frame{display:none}
+.set-card .complete-set{grid-column:1/-1;width:100%;min-height:52px;background:#FF5A1F;border-color:#FF5A1F;color:#0A0C0F;font-weight:900;letter-spacing:.04em}
+.workout-panel[data-density="compact"] .cga-effort-guided{display:inline}
+.workout-panel[data-density="compact"] .cga-effort-compact{display:none}
+.workout-panel[data-density="compact"] .rpe-caption{display:block}
+.set-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
+.set-summary .set-edit{min-height:44px}
+.set-card:not(.recorded) .set-summary,.set-card.editing .set-summary{display:none}
+.cga-progress{flex-direction:column}
+body.cga-takeover .cga-progress{position:fixed;left:max(8px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:55;width:8px}
+body.cga-takeover .cga-progress>span{width:8px;height:28px;border-radius:4px;background:#2b3442;overflow:hidden;display:block}
+body.cga-takeover .cga-progress>span>i{display:block;width:100%!important;background:#22C55E}
+body.cga-takeover .cga-progress>span.here{outline:2px solid #FF5A1F}
+@media(max-width:430px){.shell{width:calc(100% - 20px)}.set-card{padding-inline:8px}}
+@media(max-width:340px){.shell{width:calc(100% - 12px)}.tabs{gap:14px;overflow-x:auto}.pulse-pt-bubble{right:10px;bottom:10px}}
+
+:root{--cga-ground:#0A0C0F;--cga-surface:#12161C;--cga-elevated:#181E27;--cga-accent:#FF5A1F;--cga-readiness:#22C55E;--cga-fatigue:#F59E0B;--cga-adaptation:#38BDF8}
+.set-card.collapsed .log-row,.set-card.collapsed .inline-demo,.set-card.collapsed .technique,.set-card.collapsed .tempo-bar{display:none}

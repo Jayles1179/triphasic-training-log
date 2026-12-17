@@ -56,12 +56,12 @@ check("apex root serves 200 HTML", page.status === 200 &&
   (page.headers.get("Content-Type") ?? "").includes("text/html"));
 check("page carries the tagline", body.includes("WHERE STRENGTH FINDS PURPOSE"));
 check("page carries the badge as a data URI", body.includes("data:image/jpeg;base64,"));
-check("page names all nine programs",
+check("page names all programs and CGA Pulse",
   body.includes("Forged Strength") && body.includes("Tone — 8-Week Program") &&
   body.includes("Readiness Training") && body.includes("Athlete") &&
   body.includes("FURNACE") && body.includes("Tempered") &&
   body.includes("Functional Performance") && body.includes("Foundry Strength") &&
-  body.includes("Time Under Tension") && body.includes("Nine programs live here"));
+  body.includes("CGA Pulse") && body.includes("Eight training programs and CGA Pulse live here"));
 check("conjugate is card 06 (Tempered)", body.includes("<span>06</span>Tempered"));
 check("page has exactly one link", (body.match(/href=/g) ?? []).length === 1,
   `found ${(body.match(/href=/g) ?? []).length}`);

@@ -110,8 +110,8 @@ try {
   await until(body);
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
-  check("active movement has a direct video demonstration", !!doc.querySelector(".set-card.up-next .howto-video"));
-  check("active workout has both presentation options and Personal Trainer", !!doc.querySelector("#cga-work-bar [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .trainer-in-workout"));
+  check("active movement has a direct video demonstration", !!doc.querySelector(".set-card.up-next .inline-demo"));
+  check("active workout has both presentation options and CGA Pulse", !!doc.querySelector("#cga-work-bar [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .trainer-in-workout"));
   const activeCard = doc.querySelector(".set-card.up-next");
   click(doc.querySelector("#cga-work-bar [data-cga-density=compact]"));
   check("changing display during a workout preserves the active card", doc.querySelector(".workout-panel").dataset.density === "compact" && doc.querySelector(".set-card.up-next") === activeCard && shownCards() === 1);

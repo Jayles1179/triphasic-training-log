@@ -32,6 +32,7 @@ const achievementCacheKey = () =>
   } catch { /* no cache yet */ }
 })();
 function achievementSaveCache() {
+  if (typeof previewMode !== "undefined" && previewMode) return;
   try { localStorage.setItem(achievementCacheKey(), JSON.stringify(achievementStored)); } catch { /* storage unavailable */ }
 }
 

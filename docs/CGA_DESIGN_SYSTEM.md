@@ -42,3 +42,36 @@ Reference patterns only: Hevy and Strong (efficient logging), Fitbod (exercise-s
 - Keep original branding and Tone's established theme, avoid redundant borders, large decorative elements and duplicate exercise headings. Orange is for actions and coaching emphasis; state is conveyed with text as well as color.
 - FURNACE retains its clock and circuit mechanics; shared trainer and display controls follow the same design system without altering the circuit.
 - Acceptance: existing full test suite on exact head; validate all member programs and custom themes, pre-start and pause, resume, review/edit, demo and terminology controls, effort fields, trainer, load advice, tempo and circuit controls, safety warnings and rest timers. Review actual browser layout at 320/375/390/430 CSS pixels with large text and keyboard. Deploy only by the existing authorized pipeline; verify live assets and authenticated behaviors before closing #57.
+
+## CGA Pulse consolidation (v3 — owner authorized December 17, 2026)
+CGA ATHLETICS is the master brand. CGA PULSE is the unified intelligent
+coaching and adaptive training experience, including the eight-week tempo
+block formerly branded separately as Time Under Tension (internal program
+id `tut`, entitlements, history and journal fields unchanged; no customer
+data deleted; no truncated "TIME UNDER" branding anywhere customer-facing).
+Tempo Line, tempo prescriptions, repetition tracking, vibration cues and
+accumulated time-under-tension remain, and tempo tools render on any
+template whose sets prescribe a tempo.
+
+- Tokens: background #0A0C0F, primary surface #12161C, elevated #181E27,
+  primary accent #FF5A1F, readiness #22C55E, fatigue #F59E0B,
+  adaptation #38BDF8. Template-specific themes (incl. Tone light) preserved.
+- Personal Trainer navigation text is removed. A floating orange chat
+  bubble (~56x56 CSS px, chat icon + PT) opens CGA Pulse from every
+  template without obstructing workout controls or losing workout state.
+- Universal exercise card (every template, shared renderer): exercise
+  name, sets/reps/rest, embedded exercise-specific demo with inline
+  playback, expandable technique/education, current set number, compact
+  Weight/Reps/RPE (appropriate fields for bodyweight/timed/distance),
+  "How hard did that feel?" guidance, prominent COMPLETE SET, next
+  exercise/set, vertical progress tracker in focus mode. Completed sets
+  collapse to a summary with review/edit. No nested scrolling.
+- Control Room reproduces the customer experience with temporary
+  interactions only: preview journal/readiness/Pulse feedback/achievements
+  never persist to production records or device storage; refresh clears
+  preview-scoped state. Apple Health hand-off is disabled in preview.
+- Acceptance: test every template, verify demo-exercise match, customer
+  data accessible, mobile 320/375/390/430, exact-commit tests, merge and
+  deploy via existing pipeline, inspect authenticated production and
+  Control Room, capture production screenshots. Tests/merge/deploy alone
+  are not completion.

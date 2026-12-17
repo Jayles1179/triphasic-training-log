@@ -102,7 +102,7 @@ if (essentialsProgram) {
 <p>Keep optional conditioning at a pace that lets you speak in full sentences.</p>`;
 }
 if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
-if (tutProgram) infoTips.band.body = "HIGH: the full Time Under Tension dose at the prescribed tempo. MID: one set cut and load down 10–20%, tempo unchanged. LOW: the lightest version — fewer sets, easy load, same honest tempo. Pain overrides training.";
+if (tutProgram) infoTips.band.body = "HIGH: the full CGA Pulse tempo dose at the prescribed tempo. MID: one set cut and load down 10–20%, tempo unchanged. LOW: the lightest version — fewer sets, easy load, same honest tempo. Pain overrides training.";
 if (alloyProgram) infoTips.band.body = "HIGH: power opener, the heavy main lift under an RPE 8 cap, a unilateral pair and the full engine finisher. MID: fewer sets, cap 7, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. Pain overrides training.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
@@ -422,7 +422,13 @@ function durationLabel(record) {
   return record.workoutElapsedMs != null ? elapsedText(record) : "";
 }
 function restRecommendation(exercise) {
-  const rest = exercise.detail.match(/\bRest (?:about )?(\d+)(?:[–-](\d+))? (sec|min)\b/i);
+  if (validNumber(exercise.restSeconds) && exercise.restSeconds > 0)
+    return {text: exercise.restSeconds >= 60 ? `${Math.round(exercise.restSeconds/60*10)/10} min` : `${exercise.restSeconds} sec`, seconds:Number(exercise.restSeconds)};
+  if (typeof exercise.rest === "string" && exercise.rest) {
+    const structured = exercise.rest.match(/(\d+)(?:[–-](\d+))?\s*(sec|min)/i);
+    if (structured) return {text:`${structured[1]}${structured[2] ? "–"+structured[2] : ""} ${structured[3]}`,seconds:Number(structured[1])*(structured[3]==="min" ? 60 : 1)};
+  }
+  const rest = String(exercise.detail ?? "").match(/\bRest (?:about )?(\d+)(?:[–-](\d+))? (sec|min)\b/i);
   if (!rest) {
     if (["p-cmj","p-db"].includes(exercise.id)) return {text:"15 sec",seconds:15};
     return null;
@@ -617,14 +623,14 @@ function paintRpeHint(input) {
     segment.classList.toggle("on", i < level));
 }
 function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
-  if (key === "value" && !["min","ft","in"].includes(exercise.unit)) step = 1;
+  if (key === "value" && !["min","ft","in","mi","km","yd","m"].includes(exercise.unit)) step = 1;
   // The RPE label carries the shared info button (survey fix): a client
   // who forgets what RPE means is looking at exactly this label.
   const labelHTML = key === "rpe" ? `<span class="field-label"><span class="cga-effort-guided">How hard did that feel?${label.includes("optional") ? " (optional)" : ""}</span><span class="cga-effort-compact">${label}</span> ${infoButtonHTML("rpe")}</span>` : label;
   const hintHTML = key === "rpe" ? rpeStripHTML(value) : "";
-  return `<label${key === "rpe" ? ' class="cga-effort-field"' : ""}>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && rpeBodyweightChallengeSource(exercise) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
+  return `<label${key === "rpe" ? ' class="cga-effort-field"' : ""}>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && (rpeBodyweightChallengeSource(exercise) || label.includes("optional")) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
-const valueLabel = {reps:"Reps", "reps/side":"Reps per side", ft:"Feet", in:"Inches", sec:"Seconds", "sec/side":"Seconds per side", min:"Minutes"};
+const valueLabel = {reps:"Reps", "reps/side":"Reps per side", ft:"Feet", in:"Inches", sec:"Seconds", "sec/side":"Seconds per side", min:"Minutes", mi:"Miles", km:"Kilometres", yd:"Yards", m:"Metres"};
 // Store broad jumps in inches so old journals and synced entries share one format.
 const jumpInchesToFeet = inches => Number((Number(inches) / 12).toFixed(2));
 const displayResult = (exercise,value) => exerciseLogKey(exercise)==="broad-jump" && validNumber(value) ?
@@ -710,21 +716,23 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
   const broadJump = exerciseLogKey(exercise)==="broad-jump";
   const flowClass = restKey===flowRestingKey ? " resting" : restKey===flowNextKey ? " up-next" : "";
-  return `<div class="set-card ${confirmed?"recorded":""}${flowClass}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
+  return `<div class="set-card ${confirmed?"recorded":""}${confirmed && !flowClass ? " collapsed" : ""}${flowClass}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
-    <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
+    <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ` : ""}${swapLink(exercise)} · ${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
-      (exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
-    ${alreadyLogged || exercise.challengeOnly ? howToHTML(exercise,true) : `<div class="cga-active-demo">${howToHTML(exercise,true)}</div>`}
+      "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
+    ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
+    <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
-    <div class="log-row ${exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise) ? "" : "loadless"}">
+    <div class="log-row ${exercise.weighted ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
-    ${logField(exercise,index,"value",valueLabel[exercise.unit],displayResult(exercise,values.value),
+    ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
-    ${(exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise)) ? logField(exercise,index,"rpe",rpeBodyweightChallengeSource(exercise) ? "RPE (optional)" : "RPE",values.rpe,10,0.5,"1–10",1) : ""}
-    <button type="button" class="button set-done" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Done with ${exercise.name}, set ${index+1}">Done</button>
-    </div>${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
+    ${logField(exercise,index,"rpe",(exercise.weighted || exercise.challengeOnly) && !rpeBodyweightChallengeSource(exercise) ? "RPE" : "RPE (optional)",values.rpe,10,0.5,"1–10",1)}
+    <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
+    </div>
+    ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${validNumber(values.load) ? " · " + escapeHTML(String(values.load)) + " lb" : ""} · ${escapeHTML(String(displayResult(exercise,values.value)))} ${escapeHTML(valueLabel[exercise.unit] ?? "")}${validNumber(values.rpe) ? " · RPE " + escapeHTML(String(values.rpe)) : ""}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
     <div class="set-footer">
       ${values.tutSeconds ? `<span class="muted">TUT ${values.tutSeconds}s logged</span>` : ""}
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
@@ -1363,8 +1371,9 @@ function furnaceMovementsHTML(session) {
     const original = originals.get(exercise.id) ?? exercise;
     return `<section class="exercise circuit-move">
       <h3><span class="circuit-move-name">${swapLink(exercise)}</span></h3>
-      <p class="prescription"><strong>${dose(exercise)}</strong> ${doseLabel} · ${escapeHTML(exercise.detail)}</p>
-      ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}
+      <p class="prescription"><strong>${dose(exercise)}</strong> ${doseLabel}</p>
+      ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : ""}
+      ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}<details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}</details>
       ${inlineSwapsHTML(exercise,original)}
     </section>`;
   }).join("")}</div>`;
@@ -1439,7 +1448,7 @@ function renderSession() {
     ${cgaDensityHTML()}
     ${workoutClockHTML(saved)}
     ${restartDayHTML(saved)}
-    <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
+    <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap COMPLETE SET to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
@@ -1767,7 +1776,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus) {
   const setIndex=group.cards.indexOf(next);
   const segments=groups.map(g=>{
     const done=g.cards.filter(card=>card.classList.contains("recorded")).length;
-    return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%"></i></span>`;
+    return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%;height:${Math.round(done/g.cards.length*100)}%"></i></span>`;
   }).join("");
   bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
     <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
@@ -2133,6 +2142,8 @@ function render() {
     if (link.dataset.tab===(tab==="achievements" ? "progress" : tab)) link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
   });
+  const focusedField = document.activeElement?.matches?.("#view input[data-field]") ? document.activeElement : null;
+  const focusedKey = focusedField ? [focusedField.dataset.exercise,focusedField.dataset.set,focusedField.dataset.field] : null;
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
   view.innerHTML = tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession();
@@ -2140,6 +2151,9 @@ function render() {
   if (phasesPanel && previousPhases?.open) phasesPanel.open = true;
   for (const round of view.querySelectorAll("[data-round]")) {
     if (previousRounds.has(round.dataset.round)) round.open = previousRounds.get(round.dataset.round);
+  }
+  if (focusedKey && !focusedField.isConnected) {
+    view.querySelector(`input[data-exercise="${CSS.escape(focusedKey[0])}"][data-set="${focusedKey[1]}"][data-field="${focusedKey[2]}"]`)?.focus({preventScroll:true});
   }
   mountTempoBars();
   updateTimer();
@@ -2568,6 +2582,7 @@ view.addEventListener("click",event=>{
   if (button.hasAttribute("data-cga-job")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(Number(button.dataset.cgaJob)); render(); return; }
   if (button.hasAttribute("data-cga-job-change")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(null); render(); return; }
   if (button.hasAttribute("data-workout-pause")) { cgaPauseToggle(); return; }
+  if (button.hasAttribute("data-edit-set")) { const card=button.closest(".set-card"); card?.classList.toggle("editing"); card?.classList.toggle("collapsed",!card.classList.contains("editing")); button.setAttribute("aria-expanded",String(card?.classList.contains("editing"))); return; }
   if (button.id==="reset-workout") {
     const key = keyFor(state.week,state.day);
     if (eraseStrike(key) === "arm") {
@@ -2595,7 +2610,7 @@ view.addEventListener("click",event=>{
     const density=button.dataset.cgaDensity;
     if (density==="guided" || density==="compact") {
       cgaWorkoutDensity=density;
-      try { localStorage.setItem("cga-workout-density-v1",density); } catch {}
+      try { if (!previewActive()) localStorage.setItem("cga-workout-density-v1",density); } catch {}
       const panel=button.closest(".workout-panel");
       if (panel) cgaPaintDensity(panel);
     }

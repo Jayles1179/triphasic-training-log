@@ -516,6 +516,39 @@ function exerciseVideoButtonHTML(name, compact = false) {
   return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="Watch how to do ${safe}"><span aria-hidden="true">▶</span> Watch how</a></div>`;
 }
 
+// Inline demo for the active exercise card: an expandable 16:9 player
+// that mounts the pinned exercise-specific video in place (no modal,
+// no new tab). The iframe is created only when opened, so a workout
+// page never loads dozens of players at once.
+function exerciseInlineDemoHTML(name) {
+  if (exerciseVideoNotAnExercise.has(name)) return "";
+  const pin = exerciseVideoPin(name);
+  const safe = exerciseVideoEscape(name);
+  if (!pin) return `<p class="inline-demo-unavailable">Demo not available for ${safe} yet.</p>`;
+  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline">▶ Watch demo</summary><div class="inline-demo-frame"></div></details>`;
+}
+function exerciseTechniqueCue(name) {
+  return exerciseVideoVariantCues[name] || "";
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("toggle", event => {
+    const box = event.target;
+    if (!box?.matches?.("details.inline-demo")) return;
+    const frame = box.querySelector(".inline-demo-frame");
+    if (!frame) return;
+    if (!box.open) { frame.innerHTML = ""; return; }
+    const embed = exerciseVideoEmbedURL(box.dataset.inlineDemo);
+    if (!embed || frame.querySelector("iframe")) return;
+    const iframe = document.createElement("iframe");
+    iframe.src = embed;
+    iframe.title = box.dataset.inlineDemo + " — demo";
+    iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+    iframe.setAttribute("allowfullscreen", "");
+    iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    frame.appendChild(iframe);
+  }, true);
+}
+
 // ---- The in-app pop-up player ---------------------------------------------
 function exerciseVideoClose() {
   const dialog = document.getElementById("demo-player");

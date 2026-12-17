@@ -123,7 +123,7 @@ console.log("PASS  history spans blocks and revoked programs, with member isolat
 
 for (const cookie of [owner,tone,furnace,other.cookie]) {
   const shell = await (await send("/",withCookie(cookie))).text();
-  assert.match(shell,/data-tab="trainer"/);
+  assert.match(shell,/pulse-pt-bubble/); assert.doesNotMatch(shell,/Personal Trainer/);
   assert.match(shell,/src="trainer-coaching.js"/);
   assert.match(shell,/src="trainer.js"/);
 }
