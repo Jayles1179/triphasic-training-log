@@ -28,6 +28,16 @@ async function until(fn, timeout = 6000) {
 // --- Stylesheet: the takeover rules hide everything but the card ----------
 const css = readFileSync(SOURCE_DIR + "web/style.css", "utf8");
 const rule = selector => css.includes(selector);
+
+const overview = "body:not(.cga-takeover):not(.cga-lookback) .workout-panel";
+check("shared pre-start and full-workout card styling is not limited to active takeover",
+  rule(overview + " .set-card{") && rule(overview + " .set-target{") && rule(overview + " .exercise h3{"));
+check("shared overview has compact round, demo and advice styling",
+  rule(".workout-panel .round{border:0;") && rule(".workout-panel .drill-demo h4{") && rule(".workout-panel .load-advice{"));
+check("mobile overview uses full-width Done and preserves a bottom timer clearance",
+  rule(overview + " .set-card .set-done{grid-column:1/-1;width:100%}") &&
+  rule(overview + ".panel{padding:12px 10px calc(96px + env(safe-area-inset-bottom,0px))}"));
+
 const gateway = readFileSync(SOURCE_DIR + "worker/index.mjs", "utf8");
 const originalBadge = gateway.match(/<img src="(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)" alt="CGA Athletics logo">/)?.[1];
 check("workout branding uses the exact existing CGA artwork", !!originalBadge && css.includes('--cga-logo:url("' + originalBadge + '")'));
