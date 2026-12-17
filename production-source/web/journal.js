@@ -152,7 +152,7 @@ async function synchronizeJournal() {
   }
 }
 function refreshSyncedJournal() {
-  if (!renderSyncedJournal || document.activeElement?.matches("#view input, #view textarea, #view select")) return;
+  if (!renderSyncedJournal || document.activeElement?.matches("#view input, #view textarea, #view select, #view button, #view summary, #view a")) return;
   renderSyncedJournal = false;
   const focused = document.activeElement;
   const selector = focused?.id ? "#" + CSS.escape(focused.id) :

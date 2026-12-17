@@ -7,8 +7,8 @@ function trainerHash(tab) {
 }
 function trainerWorkoutLink(inFocus = false) {
   const href = trainerHash("trainer");
-  return inFocus ? `<a class="trainer-in-workout" href="${href}">Personal Trainer</a>` :
-    `<a class="trainer-workout-link" href="${href}">Personal Trainer <span>Adjust today or plan ahead</span></a>`;
+  return inFocus ? `<a class="trainer-in-workout" href="${href}">CGA Pulse</a>` :
+    `<a class="trainer-workout-link" href="${href}">CGA Pulse <span>Adjust today or plan ahead</span></a>`;
 }
 function trainerRefresh(preserveInput = false) {
   if (activeTab() !== "trainer") return;
@@ -112,7 +112,7 @@ function pulseCheckin(draft, exercises, latest) {
   const fit = draft.fit || "";
   const goal = draft.goal || "maintain";
   return `<section class="panel trainer-checkin pulse-panel">
-    <div class="pulse-title"><div><p class="pulse-kicker">CGA / PERSONAL TRAINER</p><h2 tabindex="-1" id="trainer-heading">CGA PULSE</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
+    <div class="pulse-title"><div><p class="pulse-kicker">CGA ATHLETICS / COACHING</p><h2 tabindex="-1" id="trainer-heading">CGA PULSE</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
     <p class="pulse-subtitle">${latest ? "Update your check-in" : "Your first check-in"} · 3 quick taps</p>
     <form id="trainer-checkin" data-session-key="${trainerKey()}">
       <fieldset ${trainerState.pending ? "disabled" : ""}>
@@ -147,7 +147,7 @@ function renderTrainer() {
   if (previewActive()) trainerState.record ??= {checkins:[], workouts:[], entitlements:[]};
   if (!trainerState.record) {
     if (!trainerState.loading && !trainerState.error) trainerLoad();
-    return `<section class="panel"><h2>Personal Trainer</h2><p role="status">${escapeHTML(trainerState.error || "Loading your training record…")}</p>
+    return `<section class="panel"><h2>CGA Pulse</h2><p role="status">${escapeHTML(trainerState.error || "Loading your training record…")}</p>
       ${trainerState.error ? '<button class="button" type="button" data-trainer-retry>Try again</button>' : ""}</section>`;
   }
   const context = `${trainerProgramId()}:${trainerKey()}`;
@@ -167,7 +167,14 @@ function renderTrainer() {
   const cycleWeek = state.week % CGA_CYCLE_WEEKS + 1;
   const finished = trainerState.record.workouts.filter(workout => workout.program === trainerProgramId() &&
     workout.kind === "workout" && cgaCycleOf(Number(workout.key.split("-")[0])) + 1 === cycle).length;
+  const tempoToday = (session.exercises ?? []).filter(exercise => exercise.tempo);
+  const pulseToday = `<section class="panel pulse-today" aria-label="CGA Pulse today">
+      <p class="pulse-kicker">PULSE TODAY</p>
+      <p>${saved.band ? `Readiness band <strong>${escapeHTML(String(saved.band).toUpperCase())}</strong> is steering today's dose. ` : "Complete today's readiness check-in in the workout and Pulse will steer the dose. "}${saved.occupationalTier ? `Occupational fatigue tier ${escapeHTML(String(saved.occupationalTier))} is factored into effort caps. ` : ""}${tempoToday.length ? `Tempo work today: ${tempoToday.map(exercise => escapeHTML(exercise.name) + " (" + escapeHTML(String(exercise.tempo)) + ")").join(", ")} — follow the Tempo Line and log only reps that met the tempo. ` : "No tempo prescription today; tempo tools appear on any template when a set prescribes one. "}Effort is adaptive: log honest RPE, and Pulse recommends load, swap, recovery or progression changes for your review — nothing changes your program until you approve it.</p>
+      <p class="pulse-small">Recovery first when energy is low or pain is present. Progressive overload stays small and earned: full-tempo, pain-free sets at or below the effort cap before load goes up.</p>
+    </section>`;
   return `<div class="trainer-layout pulse-layout">
+    ${pulseToday}
     <details class="panel pulse-telemetry"><summary><span>TRAINING STATUS</span><span>BLOCK ${cycle} / WK ${cycleWeek}</span></summary>
       <p>${escapeHTML(trainerPrograms[trainerProgramId()])} · ${finished} finished in this block · Week ${cycleWeek} of ${CGA_CYCLE_WEEKS}</p>
     </details>
@@ -251,7 +258,7 @@ function trainerShowWorkout(button) {
   location.hash = "workouts";
 }
 function trainerBind(root) {
-  if (previewActive()) document.querySelector('[data-tab="trainer"]')?.setAttribute("href", trainerHash("trainer"));
+  if (previewActive()) document.querySelector('.pulse-pt-bubble')?.setAttribute("href", trainerHash("trainer"));
   root.addEventListener("submit", event => {
     if (event.target.id !== "trainer-checkin") return;
     event.preventDefault();

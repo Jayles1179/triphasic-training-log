@@ -92,7 +92,7 @@ function choicesFor(dateKey,week,entries) {
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "tut") {
     const settings=rpeSettings();
-    return {plans:["high","mid","low"].map(band=>{const [ex]=athConditioningSession(band,settings);return [ex.name,ex.target,band==="low"?2:3,ex.detail];}),reason:"Time Under Tension — optional conversational conditioning between tempo days. Choose walking, a stationary bike or a rowing machine on Day 4. Skip if pain is present."};
+    return {plans:["high","mid","low"].map(band=>{const [ex]=athConditioningSession(band,settings);return [ex.name,ex.target,band==="low"?2:3,ex.detail];}),reason:"CGA Pulse tempo block — optional conversational conditioning between tempo days. Choose walking, a stationary bike or a rowing machine on Day 4. Skip if pain is present."};
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "alloy") {
     const settings=rpeSettings();

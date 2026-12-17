@@ -239,11 +239,11 @@ const PROGRAM_PAGES = {
     blurb:"Three strength-and-engine sessions and an optional engine day. Power first, one heavy lift, a unilateral pair, then a short HYROX-style finisher — the check-in deploys the tier.",
     brand:'ALLOY<span class="brand-light"> TRAINING</span>', brandLabel:"Alloy Training workouts",
     themeColor:"#101318", attrs:""},
-  tut:{script:"program-tut.js", title:"Time Under Tension Training Log",
-    description:"Eight weeks of tempo strength training: prescribed lowering, hold and lifting seconds on every set, coached live by the tempo bar and scaled by readiness.",
-    eyebrow:"8-WEEK TEMPO BLOCK", heading:"Own Every Second",
-    blurb:"Two core days plus an optional third. Every exercise carries a prescribed tempo — lower, hold, lift — and the tempo bar coaches each set in real time while your time under tension accumulates.",
-    brand:'TIME UNDER<span class="brand-light"> TENSION</span>', brandLabel:"Time Under Tension workouts",
+  tut:{script:"program-tut.js", title:"CGA Pulse Training Log",
+    description:"CGA Pulse: the intelligent coaching and adaptive training platform inside CGA Athletics, including the eight-week tempo block with prescribed lowering, hold and lifting seconds coached live by the Tempo Line.",
+    eyebrow:"CGA PULSE · 8-WEEK TEMPO BLOCK", heading:"Own Every Second",
+    blurb:"CGA Pulse coaches the day around you — readiness, recovery and effort — and its eight-week tempo block prescribes lower, hold and lift seconds on every set while your time under tension accumulates.",
+    brand:'CGA<span class="brand-light"> PULSE</span>', brandLabel:"CGA Pulse workouts",
     themeColor:"#101318", attrs:""},
   conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
     description:"Tempered training for CGA Athletics members: heavy days and speed days in the same week, a max-effort lift that rotates weekly, waved speed work off tested bests, and accessories programmed to build the main lifts.",
@@ -267,7 +267,7 @@ const MEMBER_PROGRAMS = [
   {id:"functional", name:"Functional Performance", station:"Functional Performance — unilateral strength, power & movement quality"},
   {id:"essentials", name:"Foundry Strength", station:"Foundry Strength — entry-level full-body strength"},
   {id:"alloy", name:"ALLOY", station:"ALLOY — hybrid strength + engine (8 weeks)"},
-  {id:"tut", name:"Time Under Tension", station:"Time Under Tension — 8-week tempo strength block with tempo bar"}
+  {id:"tut", name:"CGA Pulse", station:"CGA Pulse — intelligent coaching with the 8-week tempo block and Tempo Line"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -1247,10 +1247,19 @@ function previewBootScript(entry, band) {
 (function () {
   var P = window.__PREVIEW__;
   var account = document.querySelector('meta[name="journal-account"]').content;
+  try {
+    // Control Room activity is temporary: every load clears preview-scoped
+    // device state (settings, achievements, density) before reseeding the
+    // demo profile, so refresh/exit never carries testing activity over.
+    for (var i = localStorage.length - 1; i >= 0; i--) {
+      var stored = localStorage.key(i);
+      if (stored && (stored.includes(account) || stored === "cga-workout-density-v1")) localStorage.removeItem(stored);
+    }
+  } catch (e) { /* storage unavailable */ }
   if (P.settings) {
     try {
       var key = P.settings.key + account;
-      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(P.settings.value));
+      localStorage.setItem(key, JSON.stringify(P.settings.value));
     } catch (e) { /* storage unavailable — the module's defaults apply */ }
   }
   var sessions = {};
@@ -1474,7 +1483,7 @@ footer p{margin:0}
 <p class="member-note">No PIN? Programs are set up in person — there’s no sign-up on this page.</p>
 </section>
 <h2>The training on offer</h2>
-<p class="intro">Nine programs live here. Each one is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
+<p class="intro">Eight training programs and CGA Pulse live here. Each program is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
 <h3><span>01</span>Forged Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
@@ -1540,8 +1549,8 @@ footer p{margin:0}
 <dl class="facts"><div><dt>Built around</dt><dd>Time-efficient strength</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 15–30 min</dd></div><div><dt>Extras</dt><dd>Optional easy conditioning</dd></div></dl>
 </div>
 <div class="card">
-<h3><span>09</span>Time Under Tension</h3>
-<p>Eight weeks of tempo strength. Every exercise carries prescribed lowering, hold and lifting seconds, coached live by the in-workout tempo bar while your time under tension accumulates — honest effort, joint-friendlier loads, scaled by readiness.</p>
+<h3><span>09</span>CGA Pulse</h3>
+<p>The intelligent coaching and adaptive training experience inside CGA Athletics — readiness, recovery, effort and programming guidance in one place, including the eight-week tempo block: prescribed lowering, hold and lifting seconds coached live by the Tempo Line while your time under tension accumulates.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 25–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
 </div>
 
