@@ -30,7 +30,7 @@ const css = readFileSync(SOURCE_DIR + "web/style.css", "utf8");
 const rule = selector => css.includes(selector);
 const appSource = readFileSync(SOURCE_DIR + "web/app.js", "utf8");
 const tempoSource = appSource.slice(appSource.indexOf("function workoutTempoCue("),appSource.indexOf("function logRow("));
-const tempo = new Function(tempoSource + "\nreturn workoutTempoCue;")();
+const {tempo,motion,banner} = new Function("const escapeHTML = s => String(s).replaceAll('\"','&quot;');\n"+tempoSource+"\nreturn {tempo:workoutTempoCue,motion:workoutTempoMotion,banner:workoutTempoBanner};")();
 const cue = (detail,unit="reps") => JSON.stringify(tempo({detail,unit}));
 check("tempo banner reads exact eccentric prescription", cue("Lower 5 sec, then drive up. Rest 90 sec.") === JSON.stringify([["Lower","5 sec"],["Lift","Drive up"]]));
 check("tempo banner reads exact isometric prescription", cue("Lower for about 2 sec, pause 3 sec, then drive up.") === JSON.stringify([["Lower","~2 sec"],["Pause","3 sec"],["Lift","Drive up"]]));
@@ -38,6 +38,15 @@ check("tempo banner distinguishes controlled and explosive phases", cue("Lower u
 check("tempo banner reads three-second challenge lowering", cue("Lower for three seconds; stop before form or effort exceeds the day's cap.") === JSON.stringify([["Lower","3 sec"]]));
 check("tempo banner does not mistake rest or timed holds for rep tempo", cue("Rest 90 sec.") === "null" && cue("Lower 5 sec, then drive up.","sec") === "null");
 check("tempo banner uses the performed exercise in each working card", appSource.includes("${workoutTempoBanner(exercise)}") && css.includes(".cga-tempo-banner{"));
+const isoMotion = motion([["Lower","~2 sec"],["Pause","3 sec"],["Lift","Drive up"]]);
+check("visual tracker descends, holds for prescribed pause, and returns", isoMotion.duration===6000 && isoMotion.frames[1].top==="92%" && isoMotion.frames[1].offset===2/6 && isoMotion.frames[2].top==="92%" && isoMotion.frames[2].offset===5/6 && isoMotion.frames.at(-1).top==="8%" && isoMotion.frames.at(-1).offset===1);
+const eccentricMotion = motion([["Lower","5 sec"],["Lift","Drive up"]]);
+check("visual tracker preserves prescribed five-second descent", eccentricMotion.duration*eccentricMotion.frames[1].offset===5000);
+const guideHTML=banner({detail:"Lower 5 sec, then drive up.",unit:"reps"});
+check("tempo tracker is collapsed by default and requires an explicit start", guideHTML.startsWith('<details class="cga-tempo-banner"><summary>') && guideHTML.includes("Start tempo guide") && guideHTML.includes('aria-pressed="false"'));
+check("guide labels illustrative timing and never claims to sense actual reps", guideHTML.includes("illustrative timing only") && !guideHTML.includes("rep counter"));
+check("guide has stop lifecycle and reduced-motion fallback", appSource.includes("function stopWorkoutTempoGuide()") && appSource.includes('document.addEventListener("visibilitychange"') && appSource.includes("prefers-reduced-motion: reduce"));
+
 
 
 const overview = "body:not(.cga-takeover):not(.cga-lookback) .workout-panel";
