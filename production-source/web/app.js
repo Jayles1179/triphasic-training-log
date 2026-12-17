@@ -716,7 +716,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
       (exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
-    ${howToHTML(exercise,true)}
+    ${alreadyLogged || exercise.challengeOnly ? howToHTML(exercise,true) : `<div class="cga-active-demo">${howToHTML(exercise,true)}</div>`}
     ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
     <div class="log-row ${exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise) ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
@@ -734,7 +734,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
 function adviceHTML(advice) {
   if (!advice) return "";
   const target = advice.weight ? `${advice.weight}${advice.units}` : "bodyweight";
-  return `<details class="load-advice"><summary><strong>Suggested: ${target}</strong> · ${advice.direction} <span class="muted">Why?</span></summary>
+  return `<details class="notice load-advice"><summary><strong>${advice.direction} · Start at ${target}</strong> <span class="muted">Why?</span></summary>
     <div>Week ${advice.week} top logged load: ${advice.attempted}${advice.units}. ${advice.reason}</div></details>`;
 }
 function performedExercise(active,index,original) {
@@ -827,7 +827,7 @@ function drillGroup(session,advice,originals) {
   const drills = session.exercises.filter(item=>groupIds.includes(item.id));
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
     <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
-    ${session.contrast ? `<h4>${swapLink(drills[0])}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
+    ${session.contrast ? `<div data-cga-exercise-context="squat"><h4>${swapLink(drills[0])}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}</div>` : ""}
     ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${swapLink(item)}</h4></div>`).join("")}
     ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
       const performed = performedExercise(item,index,originals.get(item.id));
@@ -874,11 +874,11 @@ function pairAccessoryBlocks(accessories) {
   return blocks;
 }
 function accessoryPairHTML(a, b, advice, originals) {
-  const head = (exercise,tag) => { return `<h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
+  const head = (exercise,tag) => { return `<div class="cga-pair-heading" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
-    `; };
+    </div>`; };
   const cards = (exercise,tag) => Array.from({length:exercise.sets},(_,index)=>{
     const planned = rpeChallengeSelected(exercise,index);
     const performed = performedExercise(planned,index,originals.get(exercise.id));
@@ -2059,6 +2059,9 @@ function cgaApplyWorkoutFocus(scroll=false) {
     card.dataset.cgaBaseValue=input.value;
     hint.textContent=reduced==null?" · Fatigue: choose a "+Math.round(fatigue.reduction*100)+"% lighter load":" · Fatigue-adjusted: "+reduced+" lb"+(perHand?" per hand":"");
     if (!touched && reduced!=null) input.value=String(reduced);
+  }
+  for (const context of panel.querySelectorAll("[data-cga-exercise-context]")) {
+    context.hidden=focus && context.dataset.cgaExerciseContext!==next?.dataset.rowExercise;
   }
   for (const section of panel.querySelectorAll(".exercise")) {
     const sectionCards=[...section.querySelectorAll(".set-card")];
