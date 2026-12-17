@@ -64,7 +64,7 @@ console.log('LIVE Rubric v2 in the daily check-in: app shell loads readiness-v2.
 
 const trainer = origin + '/api/trainer';
 assert.equal((await request(trainer)).status,401);
-assert.ok(app.includes('data-tab="trainer"') && /src="trainer\.js(\?v=[^"]*)?"/.test(app));
+assert.ok(app.includes('class="pulse-pt-bubble"') && app.includes('href="#trainer"') && /src="trainer\.js(\?v=[^"]*)?"/.test(app));
 const trainerInput = {
   id:crypto.randomUUID(), program:'rpe', sessionKey:'8-0', fit:'pivot', barrier:'time',
   focus:'trunk', goal:'time', minutes:15, exerciseKey:'', exercise:'',
