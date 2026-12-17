@@ -65,6 +65,29 @@ function trainerAlternative(profile, program) {
   }
   return choice[0] !== program ? {program:choice[0], why:choice[1]} : null;
 }
+// Coaching guidance only; the training engine retains all prescriptions and caps.
+const trainerProgramPriority = {
+  triphasic:"Respect the current tempo, strength, power or unload phase. Compare matching phases and movements.",
+  megan:"Keep planned lifting days and treadmill work manageable; compare matching movements and effort.",
+  rpe:"Use the readiness tier the program deploys; keep the anchor lift within its prescribed effort cap.",
+  athlete:"Prioritize crisp power and landing quality; stop explosive work when quality drops.",
+  furnace:"Use the assigned circuit and timer; compare scores only for the same circuit, tier and duration.",
+  conjugate:"Keep heavy and speed days distinct; compare speed work at the same wave and variation.",
+  functional:"Prioritize controlled unilateral work, stable positions and pain-free ranges.",
+  essentials:"Protect foundational movement patterns and the nonconsecutive training days.",
+  alloy:"Keep the main strength and engine work distinct; compare matching conditioning formats."
+};
+function trainerRecentSignals(recent) {
+  const window = recent.slice(0,3);
+  const highEffort = window.filter(w => {
+    const setEfforts = (w.exercises ?? []).flatMap(e => (e.sets ?? []).map(set => Number(set.rpe))).filter(n => n >= 1 && n <= 10);
+    const sessionEffort = Number(w.effort);
+    return (sessionEffort >= 8 && sessionEffort <= 10) ||
+      (setEfforts.length >= 2 && setEfforts.reduce((sum,n)=>sum+n,0)/setEfforts.length >= 8);
+  }).length;
+  const lowReadiness = window.filter(w => w.band === "low").length;
+  return {highEffort, lowReadiness, count:window.length, caution:highEffort >= 2 || lowReadiness >= 2};
+}
 function trainerPlan(profile, program, workouts) {
   const [goalAction, goalWhy] = trainerGoalGuide[profile.goal];
   const recent = workouts.filter(workout => workout.program === program && workout.kind === "workout").slice(0, 6);
@@ -82,11 +105,16 @@ function trainerPlan(profile, program, workouts) {
   const movementNote = lastWorkingSet && profile.exercise
     ? `The last logged loaded set for ${profile.exercise} in this program was ${lastWorkingSet.load} lb${lastWorkingSet.rpe ? ` at effort ${lastWorkingSet.rpe}/10` : ""}. Use it as a reference for the same movement and dose.`
     : "";
-  const evidence = [durationNote, movementNote].filter(Boolean).join(" ");
+  const signals = trainerRecentSignals(recent);
+  const signalNote = [
+    signals.highEffort >= 2 ? signals.highEffort + " of your last " + signals.count + " sessions recorded high effort (8/10 or above)." : "",
+    signals.lowReadiness >= 2 ? signals.lowReadiness + " of your last " + signals.count + " sessions used the LOW readiness tier." : ""
+  ].filter(Boolean).join(" ");
+  const evidence = [durationNote, movementNote, signalNote].filter(Boolean).join(" ");
   let today;
   if (profile.barrier === "pain") {
     today = ["Stop the movement that causes pain.", "Changing load or swapping an exercise can carry the same irritation into another movement. Pause that work and ask your coach or a qualified clinician what to resume if pain persists or worsens."];
-  } else if (profile.barrier === "recovery") {
+  } else if (profile.barrier === "recovery" || signals.caution) {
     today = ["Review today’s readiness before adding work.", "Your plan’s easier option or a rest day lets you respond to how you feel today. Keep the session’s stated effort cap and check in again next time."];
   } else if (profile.barrier === "time" || (profile.minutes && typical > profile.minutes)) {
     today = ["Use the shorter option your program allows, or move the session to a day with more time.", "Keep the warm-up and the prescribed rests. Move optional work out first, so the priority work still has time for good reps."];
@@ -96,10 +124,20 @@ function trainerPlan(profile, program, workouts) {
     today = [goalAction, goalWhy];
   }
   const focus = trainerFocusGuide[profile.focus] ?? "";
+  const stop = profile.barrier === "pain";
+  const recovery = profile.barrier === "recovery" || signals.caution;
+  const tone = stop ? "stop" : recovery ? "recovery" : "plan";
+  const steps = stop ? ["Pause the painful work; do not use the swap list to train through pain.", "Seek appropriate guidance if pain persists or worsens."] :
+    recovery ? ["Recheck readiness and consider the existing easier option or rest.", "Follow the prescribed cap; do not add sets or increase load to compensate."] :
+    profile.barrier === "time" || (profile.minutes && typical > profile.minutes) ? ["Keep warm-up and prescribed rest periods.", "Defer optional work first; reschedule if priority work will not fit."] :
+    ["Follow the assigned session and its effort limits.", "Record reps, effort and any changes so the next recommendation has a reliable baseline."];
   return {
-    action:today[0], why:today[1], evidence,
-    next:today[0] === goalAction ? focus : [goalAction, focus].filter(Boolean).join(" "),
-    alternative:trainerAlternative(profile, program)
+    action:today[0], why:today[1], evidence, tone, steps,
+    programPriority:stop ? "" : (trainerProgramPriority[program] ?? ""),
+    next:stop ? "Reassess before returning to the painful movement." :
+      recovery ? "Check readiness again next session before considering progression." :
+      today[0] === goalAction ? focus : [goalAction, focus].filter(Boolean).join(" "),
+    alternative:stop || signals.caution ? null : trainerAlternative(profile, program)
   };
 }
 
