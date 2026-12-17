@@ -92,10 +92,31 @@ try {
   const shown = el => { for (let n = el; n && n !== doc.documentElement; n = n.parentElement) if (n.hidden) return false; return !!el; };
   const lookBack = () => doc.body.classList.contains("cga-lookback");
   check("before Start workout the page is normal", !body() && shownCards() === total, `${shownCards()}/${total} sets shown`);
+  const panel = doc.querySelector(".workout-panel");
+  check("Guided is the default display preference", panel.dataset.density === "guided" && panel.querySelector('[data-cga-density="guided"]')?.getAttribute("aria-pressed") === "true");
+  check("pre-start shows a concise exercise overview with accessible full-set review", panel.classList.contains("cga-preview") && !panel.classList.contains("cga-preview-expanded") && !!panel.querySelector("[data-cga-preview]"));
+  click(panel.querySelector("[data-cga-preview]"));
+  check("review all sets expands without changing the workout", panel.classList.contains("cga-preview-expanded") && panel.querySelector("[data-cga-preview]").getAttribute("aria-expanded") === "true" && shownCards() === total);
+  click(panel.querySelector("[data-cga-preview]"));
+  check("review returns to overview", !panel.classList.contains("cga-preview-expanded"));
+  click(panel.querySelector('[data-cga-density="compact"]'));
+  check("Compact changes presentation only and persists", panel.dataset.density === "compact" && window.localStorage.getItem("cga-workout-density-v1") === "compact" && shownCards() === total);
+  click(panel.querySelector('[data-cga-density="guided"]'));
+  check("Guided restores plain-language effort labeling", panel.dataset.density === "guided" && !!panel.querySelector(".cga-effort-guided") && panel.querySelector(".cga-effort-guided").textContent.includes("How hard did that feel?"));
+  check("weight rationale can be expanded on demand", [...panel.querySelectorAll(".load-advice")].every(el => el.tagName === "DETAILS" && !!el.querySelector("summary")));
+  check("the workout logging instructions are expandable", !!panel.querySelector("details.cga-workout-help summary"));
+
   click(doc.querySelector("#start-workout"));
   await until(body);
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
+  check("active movement has a direct video demonstration", !!doc.querySelector(".set-card.up-next .howto-video"));
+  check("active workout has both presentation options and Personal Trainer", !!doc.querySelector("#cga-work-bar [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .trainer-in-workout"));
+  const activeCard = doc.querySelector(".set-card.up-next");
+  click(doc.querySelector("#cga-work-bar [data-cga-density=compact]"));
+  check("changing display during a workout preserves the active card", doc.querySelector(".workout-panel").dataset.density === "compact" && doc.querySelector(".set-card.up-next") === activeCard && shownCards() === 1);
+  click(doc.querySelector("#cga-work-bar [data-cga-density=guided]"));
+
   const bar = doc.querySelector("#cga-work-bar");
   check("the existing workout header carries the compact CGA wordmark", bar?.querySelector(".cga-work-row strong")?.textContent === "CGA Athletics");
   check("the top bar has Whole workout and Finish", shown(bar) && !!bar.querySelector("[data-cga-lookback]") && !!bar.querySelector("[data-cga-finish]"));
