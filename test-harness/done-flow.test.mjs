@@ -113,6 +113,11 @@ async function reproTest(port) {
   const origin = `http://127.0.0.1:${port}`;
   try {
     const { window, releaseGate } = await loadPage(origin, { gateFirstGet: true });
+    // The new pre-start overview hides set inputs until Review all sets is expanded.
+    // Exercise the real visible logging path, not a hidden input that cannot receive focus.
+    const review = window.document.querySelector("[data-cga-preview]");
+    click(window, review);
+    check("repro setup: review exposes editable sets", review.getAttribute("aria-expanded") === "true");
     // Type a full valid set while the initial journal sync is still in flight.
     field(window, 0, "load").focus();
     type(window, field(window, 0, "load"), "215");
@@ -121,6 +126,7 @@ async function reproTest(port) {
     field(window, 0, "rpe").focus();
     type(window, field(window, 0, "rpe"), "7");
     const rpeInput = field(window, 0, "rpe");
+    check("repro setup: the RPE input has focus before sync", window.document.activeElement === rpeInput);
     // Let the initial sync finish while focus is in the RPE input.
     releaseGate();
     const settled = await until(() => synced(window));
@@ -162,6 +168,7 @@ async function functionalSuite(port) {
   try {
     const { window } = await loadPage(origin);
     await until(() => synced(window));
+    click(window, window.document.querySelector("[data-cga-preview]"));
 
     // (a) valid weighted row: 215 lb / 3 reps / RPE 7
     type(window, field(window, 0, "load"), "215");
