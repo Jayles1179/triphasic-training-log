@@ -1,0 +1,735 @@
+// --- CGA Athletics iOS membership (App Store subscriptions) ----------------
+// Concatenated into the Worker bundle by scripts/build.mjs, ahead of
+// worker/index.mjs (no import/export lines: this file shares the bundle's
+// scope). It adds, without changing how coach-issued PIN members work:
+//
+//  * App accounts: customers who sign up in the iOS app with an email and
+//    password. They are ordinary member accounts (same accounts row, same
+//    journals, same PAR-Q+ screening, same age gate) marked source = 'app'.
+//  * Apple subscriptions: StoreKit 2 signed transactions (sent by the app
+//    after a purchase or restore) and App Store Server Notifications V2
+//    (sent by Apple) are verified here — JWS signature, the x5c chain up
+//    to Apple Root CA - G3 (embedded below), Apple's marker extensions,
+//    the bundle id and the product id — before anything is stored. Paid
+//    access is NEVER granted on the app's word: only on a verified,
+//    Apple-signed transaction.
+//  * Membership state for an app account is derived from the stored
+//    verified records: none, trial, active, cancelled_active, grace,
+//    billing_retry, expired, revoked. Trial, active, cancelled_active
+//    and grace are entitled; the rest are not. An app account without an
+//    entitled membership keeps its journal, history and account controls
+//    but cannot open training (see membershipGate in worker/index.mjs).
+//  * Account deletion: removes the account and every training record;
+//    the verified subscription row is kept without its account link
+//    (financial record, no personal data). Deleting a CGA account does not
+//    cancel an Apple subscription — the app and the API say so.
+
+const APP_BUNDLE_ID = "fit.cgaathletics.app";
+const MEMBERSHIP_PRODUCT_ID = "fit.cgaathletics.membership.monthly";
+const MEMBERSHIP_PRICE_USD = 7.99;
+const APPLE_COMMISSION = 0.15; // App Store Small Business Program rate
+// Apple Root CA - G3, DER, from https://www.apple.com/certificateauthority/
+// SHA-256 fingerprint 63343ABFB89A6A03EBB57E9B3F5FA7BE7C4F5C756F3017B3A8C488C3653E9179
+const APPLE_ROOT_CA_G3_B64 =
+  "MIICQzCCAcmgAwIBAgIILcX8iNLFS5UwCgYIKoZIzj0EAwMwZzEbMBkGA1UEAwwSQXBwbGUgUm9vdCBDQSAtIEczMSYwJAYDVQQLDB1BcHBsZSBDZXJ0aWZpY2F0aW9uIEF1dGhvcml0eTETMBEGA1UECgwKQXBwbGUgSW5jLjELMAkGA1UEBhMCVVMwHhcNMTQwNDMwMTgxOTA2WhcNMzkwNDMwMTgxOTA2WjBnMRswGQYDVQQDDBJBcHBsZSBSb290IENBIC0gRzMxJjAkBgNVBAsMHUFwcGxlIENlcnRpZmljYXRpb24gQXV0aG9yaXR5MRMwEQYDVQQKDApBcHBsZSBJbmMuMQswCQYDVQQGEwJVUzB2MBAGByqGSM49AgEGBSuBBAAiA2IABJjpLz1AcqTtkyJygRMc3RCV8cWjTnHcFBbZDuWmBSp3ZHtfTjjTuxxEtX/1H7YyYl3J6YRbTzBPEVoA/VhYDKX1DyxNB0cTddqXl5dvMVztK517IDvYuVTZXpmkOlEKMaNCMEAwHQYDVR0OBBYEFLuw3qFYM4iapIqZ3r6966/ayySrMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAoGCCqGSM49BAMDA2gAMGUCMQCD6cHEFl4aXTQY2e3v9GwOAEZLuN+yRhHFD/3meoyhpmvOwgPUnPWTxnS4at+qIxUCMG1mihDK1A3UT82NQz60imOlM27jbdoXt2QfyFMm+YhidDkLF1vLUagM6BgD56KyKA==";
+// OIDs used below.
+const OID = {
+  ecPublicKey:"1.2.840.10045.2.1", p256:"1.2.840.10045.3.1.7", p384:"1.3.132.0.34",
+  ecdsaSha256:"1.2.840.10045.4.3.2", ecdsaSha384:"1.2.840.10045.4.3.3",
+  appleLeaf:"1.2.840.113635.100.6.11.1", appleIntermediate:"1.2.840.113635.100.6.2.1"
+};
+
+// ---- Minimal DER reader (only what X.509 chain checks need) ----
+function derRead(bytes, offset = 0) {
+  const tag = bytes[offset];
+  let length = bytes[offset + 1];
+  let header = 2;
+  if (length & 0x80) {
+    const count = length & 0x7f;
+    if (count < 1 || count > 4) throw new Error("DER length");
+    length = 0;
+    for (let i = 0; i < count; i++) length = length * 256 + bytes[offset + 2 + i];
+    header += count;
+  }
+  const start = offset + header;
+  const end = start + length;
+  if (end > bytes.length) throw new Error("DER overrun");
+  return {tag, start, end, header, offset, raw:bytes.subarray(offset, end), body:bytes.subarray(start, end)};
+}
+function derChildren(bytes, node) {
+  const out = [];
+  let at = node.start;
+  while (at < node.end) {
+    const child = derRead(bytes, at);
+    out.push(child);
+    at = child.end;
+  }
+  return out;
+}
+function oidString(body) {
+  const parts = [Math.floor(body[0] / 40), body[0] % 40];
+  let value = 0;
+  for (let i = 1; i < body.length; i++) {
+    value = value * 128 + (body[i] & 0x7f);
+    if (!(body[i] & 0x80)) { parts.push(value); value = 0; }
+  }
+  return parts.join(".");
+}
+function derTime(node, bytes) {
+  const text = new TextDecoder().decode(bytes.subarray(node.start, node.end));
+  // UTCTime YYMMDDHHMMSSZ or GeneralizedTime YYYYMMDDHHMMSSZ
+  const full = node.tag === 0x17 ? (Number(text.slice(0, 2)) >= 50 ? "19" : "20") + text : text;
+  return Date.UTC(+full.slice(0, 4), +full.slice(4, 6) - 1, +full.slice(6, 8),
+    +full.slice(8, 10), +full.slice(10, 12), +full.slice(12, 14));
+}
+function parseCertificate(der) {
+  const root = derRead(der, 0);
+  const [tbs, sigAlg, sigValue] = derChildren(der, root);
+  const tbsParts = derChildren(der, tbs);
+  let i = 0;
+  if (tbsParts[0].tag === 0xa0) i++; // explicit version
+  i++; // serial
+  i++; // signature algorithm (inner)
+  i++; // issuer
+  const validity = derChildren(der, tbsParts[i++]);
+  i++; // subject
+  const spki = tbsParts[i++];
+  const spkiAlg = derChildren(der, derChildren(der, spki)[0]);
+  const curveOid = spkiAlg[1] && spkiAlg[1].tag === 0x06 ? oidString(spkiAlg[1].body) : "";
+  const extensionOids = [];
+  for (; i < tbsParts.length; i++) {
+    if (tbsParts[i].tag !== 0xa3) continue;
+    const extSeq = derChildren(der, tbsParts[i])[0];
+    for (const ext of derChildren(der, extSeq)) {
+      const first = derChildren(der, ext)[0];
+      if (first.tag === 0x06) extensionOids.push(oidString(first.body));
+    }
+  }
+  return {
+    der, tbs:tbs.raw, spki:spki.raw, curveOid,
+    signatureAlg:oidString(derChildren(der, sigAlg)[0].body),
+    // BIT STRING: first content byte is the unused-bit count.
+    signature:sigValue.body.subarray(1),
+    notBefore:derTime(validity[0], der), notAfter:derTime(validity[1], der),
+    extensionOids
+  };
+}
+// DER ECDSA-Sig-Value (SEQUENCE {r INTEGER, s INTEGER}) -> raw r||s.
+function ecdsaDerToRaw(sig, size) {
+  const seq = derRead(sig, 0);
+  const [r, s] = derChildren(sig, seq);
+  const fit = value => {
+    let v = value.body;
+    while (v.length > size && v[0] === 0) v = v.subarray(1);
+    if (v.length > size) throw new Error("ECDSA integer too long");
+    const out = new Uint8Array(size);
+    out.set(v, size - v.length);
+    return out;
+  };
+  const raw = new Uint8Array(size * 2);
+  raw.set(fit(r), 0);
+  raw.set(fit(s), size);
+  return raw;
+}
+const curveFor = oid => oid === OID.p256 ? {name:"P-256", size:32} : oid === OID.p384 ? {name:"P-384", size:48} : null;
+async function importEcKey(cert) {
+  const curve = curveFor(cert.curveOid);
+  if (!curve) throw new Error("Unsupported certificate key");
+  return {curve, key:await crypto.subtle.importKey("spki", cert.spki, {name:"ECDSA", namedCurve:curve.name}, false, ["verify"])};
+}
+async function certSignedBy(child, issuer) {
+  const hash = child.signatureAlg === OID.ecdsaSha256 ? "SHA-256" : child.signatureAlg === OID.ecdsaSha384 ? "SHA-384" : null;
+  if (!hash) return false;
+  const {curve, key} = await importEcKey(issuer);
+  return crypto.subtle.verify({name:"ECDSA", hash}, key, ecdsaDerToRaw(child.signature, curve.size), child.tbs);
+}
+const b64ToBytes = value => Uint8Array.from(atob(value), ch => ch.charCodeAt(0));
+const b64urlToBytes = value => b64ToBytes(value.replaceAll("-", "+").replaceAll("_", "/") + "===".slice((value.length + 3) % 4));
+const bytesEqual = (a, b) => a.length === b.length && a.every((byte, index) => byte === b[index]);
+
+// Verify an Apple-signed JWS (StoreKit 2 transaction, renewal info, or a
+// V2 notification payload). Returns the decoded payload, or throws.
+// trustedRoots: DER Uint8Arrays; production uses only Apple Root CA - G3.
+async function verifyAppleJws(jws, trustedRoots, now = Date.now()) {
+  if (typeof jws !== "string" || jws.length > 65536) throw new Error("JWS missing");
+  const parts = jws.split(".");
+  if (parts.length !== 3) throw new Error("JWS format");
+  const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
+  if (header.alg !== "ES256") throw new Error("JWS algorithm");
+  if (!Array.isArray(header.x5c) || header.x5c.length !== 3) throw new Error("JWS chain");
+  const ders = header.x5c.map(b64ToBytes);
+  if (!trustedRoots.some(root => bytesEqual(root, ders[2]))) throw new Error("Untrusted root");
+  const [leaf, intermediate, root] = ders.map(parseCertificate);
+  const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
+  // Chain validity is judged at the payload's signing time when present
+  // (Apple's own libraries do the same), otherwise now.
+  const at = Number.isFinite(payload.signedDate) ? payload.signedDate : now;
+  for (const cert of [leaf, intermediate, root]) {
+    if (at < cert.notBefore || at > cert.notAfter) throw new Error("Certificate expired");
+  }
+  if (!leaf.extensionOids.includes(OID.appleLeaf)) throw new Error("Leaf is not an App Store signing certificate");
+  if (!intermediate.extensionOids.includes(OID.appleIntermediate)) throw new Error("Intermediate is not Apple WWDR");
+  if (!await certSignedBy(intermediate, root)) throw new Error("Intermediate signature");
+  if (!await certSignedBy(leaf, intermediate)) throw new Error("Leaf signature");
+  const {key} = await importEcKey(leaf);
+  const signature = b64urlToBytes(parts[2]);
+  if (signature.length !== 64) throw new Error("JWS signature size");
+  const ok = await crypto.subtle.verify({name:"ECDSA", hash:"SHA-256"}, key, signature,
+    textEncoder.encode(parts[0] + "." + parts[1]));
+  if (!ok) throw new Error("JWS signature");
+  return payload;
+}
+// Production trusts Apple Root CA - G3 only. APPLE_TEST_ROOT_CA (base64
+// DER) exists for the local test harness, which signs with its own CA; it
+// is never set on the production Worker.
+const trustedAppleRoots = env => [b64ToBytes(APPLE_ROOT_CA_G3_B64),
+  ...(env.APPLE_TEST_ROOT_CA ? [b64ToBytes(env.APPLE_TEST_ROOT_CA)] : [])];
+
+// ---- Schema (additive; created on first use like the other tables) ----
+let membershipEnsured = false;
+async function ensureMembership(env) {
+  if (membershipEnsured) return;
+  await ensureAccounts(env);
+  const columns = (await env.DB.prepare("PRAGMA table_info(accounts)").all()).results.map(row => row.name);
+  if (!columns.includes("source")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN source TEXT NOT NULL DEFAULT 'coach'").run();
+  if (!columns.includes("app_account_token")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN app_account_token TEXT").run();
+  if (!columns.includes("test_account")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN test_account INTEGER NOT NULL DEFAULT 0").run();
+  for (const sql of [
+    `CREATE TABLE IF NOT EXISTS app_logins (
+      user_id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
+      salt TEXT NOT NULL, created_at TEXT NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_until INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE IF NOT EXISTS apple_subscriptions (
+      original_transaction_id TEXT PRIMARY KEY, user_id TEXT, product_id TEXT NOT NULL,
+      environment TEXT NOT NULL, latest_transaction_id TEXT NOT NULL, purchase_date INTEGER,
+      expires_at INTEGER, is_trial INTEGER NOT NULL DEFAULT 0, ever_trial INTEGER NOT NULL DEFAULT 0,
+      paid_periods INTEGER NOT NULL DEFAULT 0, auto_renew INTEGER NOT NULL DEFAULT 1,
+      billing_retry INTEGER NOT NULL DEFAULT 0, grace_expires_at INTEGER, revoked_at INTEGER,
+      revocation_reason INTEGER, signed_date INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
+    "CREATE INDEX IF NOT EXISTS apple_subscriptions_user ON apple_subscriptions (user_id)",
+    `CREATE TABLE IF NOT EXISTS apple_transactions (
+      transaction_id TEXT PRIMARY KEY, original_transaction_id TEXT NOT NULL, offer_type INTEGER,
+      purchase_date INTEGER, expires_at INTEGER, environment TEXT NOT NULL, recorded_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS apple_notifications (
+      notification_uuid TEXT PRIMARY KEY, notification_type TEXT NOT NULL, subtype TEXT,
+      original_transaction_id TEXT, environment TEXT, received_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS onboarding_assessments (
+      user_id TEXT PRIMARY KEY, answers TEXT NOT NULL CHECK (json_valid(answers)),
+      program TEXT, result TEXT NOT NULL CHECK (json_valid(result)), created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS app_handoffs (
+      token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS support_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, user_id TEXT,
+      contact TEXT NOT NULL, topic TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)`
+  ]) await env.DB.prepare(sql).run();
+  membershipEnsured = true;
+}
+
+// ---- Membership state ----
+const ENTITLED_STATES = new Set(["trial", "active", "cancelled_active", "grace"]);
+function subscriptionState(row, now = Date.now()) {
+  if (!row) return "none";
+  if (row.revoked_at) return "revoked";
+  if (row.expires_at && row.expires_at > now) return row.is_trial ? "trial" : row.auto_renew ? "active" : "cancelled_active";
+  if (row.grace_expires_at && row.grace_expires_at > now) return "grace";
+  if (row.billing_retry) return "billing_retry";
+  return "expired";
+}
+const STATE_RANK = {trial:6, active:6, grace:5, cancelled_active:5, billing_retry:3, expired:2, revoked:1, none:0};
+async function membershipFor(env, userId, now = Date.now()) {
+  await ensureMembership(env);
+  const {results} = await env.DB.prepare(
+    "SELECT * FROM apple_subscriptions WHERE user_id = ? ORDER BY expires_at DESC").bind(userId).all();
+  let best = null, bestState = "none";
+  for (const row of results) {
+    const state = subscriptionState(row, now);
+    if (!best || STATE_RANK[state] > STATE_RANK[bestState]) { best = row; bestState = state; }
+  }
+  return {
+    state:bestState, entitled:ENTITLED_STATES.has(bestState),
+    productId:best?.product_id ?? null, environment:best?.environment ?? null,
+    expiresAt:best?.expires_at ? new Date(best.expires_at).toISOString() : null,
+    graceExpiresAt:best?.grace_expires_at ? new Date(best.grace_expires_at).toISOString() : null,
+    autoRenew:best ? !!best.auto_renew : null,
+    trial:bestState === "trial"
+  };
+}
+
+// Apply one verified transaction (and, when Apple sent it, the verified
+// renewal info) to the stored subscription. Out-of-order deliveries are
+// harmless: older signed data never overwrites newer.
+async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
+  if (tx.bundleId !== APP_BUNDLE_ID) throw Object.assign(new Error("Wrong app"), {status:400});
+  if (tx.productId !== MEMBERSHIP_PRODUCT_ID) throw Object.assign(new Error("Unknown product"), {status:400});
+  const original = String(tx.originalTransactionId);
+  const environment = tx.environment === "Production" ? "Production" : "Sandbox";
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT OR IGNORE INTO apple_transactions
+    (transaction_id, original_transaction_id, offer_type, purchase_date, expires_at, environment, recorded_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(String(tx.transactionId), original, tx.offerType ?? null,
+    tx.purchaseDate ?? null, tx.expiresDate ?? null, environment, now).run();
+  const counts = await env.DB.prepare(`SELECT
+      SUM(CASE WHEN offer_type = 1 THEN 1 ELSE 0 END) AS trials,
+      SUM(CASE WHEN offer_type IS NULL OR offer_type <> 1 THEN 1 ELSE 0 END) AS paid
+    FROM apple_transactions WHERE original_transaction_id = ?`).bind(original).first();
+  const existing = await env.DB.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").bind(original).first();
+  const stamp = Number(signedDate ?? tx.signedDate ?? 0);
+  if (existing && existing.user_id && userId && existing.user_id !== userId) {
+    throw Object.assign(new Error("This Apple subscription is already linked to a different CGA account."), {status:409});
+  }
+  const owner = userId ?? existing?.user_id ?? null;
+  const isNewer = !existing || stamp >= Number(existing.signed_date) ||
+    Number(tx.expiresDate ?? 0) > Number(existing.expires_at ?? 0);
+  if (existing && !isNewer) {
+    if (owner !== existing.user_id) {
+      await env.DB.prepare("UPDATE apple_subscriptions SET user_id = ?, updated_at = ? WHERE original_transaction_id = ?")
+        .bind(owner, now, original).run();
+    }
+    return;
+  }
+  const latestExpires = Math.max(Number(tx.expiresDate ?? 0), Number(existing?.expires_at ?? 0)) || null;
+  const latestIsThis = Number(tx.expiresDate ?? 0) >= Number(existing?.expires_at ?? 0);
+  const row = {
+    user_id:owner, product_id:tx.productId, environment,
+    latest_transaction_id:latestIsThis ? String(tx.transactionId) : existing.latest_transaction_id,
+    purchase_date:existing?.purchase_date ?? tx.originalPurchaseDate ?? tx.purchaseDate ?? null,
+    expires_at:latestExpires,
+    is_trial:latestIsThis ? (tx.offerType === 1 ? 1 : 0) : existing.is_trial,
+    ever_trial:Number(counts?.trials ?? 0) > 0 ? 1 : (existing?.ever_trial ?? 0),
+    paid_periods:Number(counts?.paid ?? 0),
+    auto_renew:renewal ? (renewal.autoRenewStatus === 1 ? 1 : 0) : (existing?.auto_renew ?? 1),
+    billing_retry:renewal ? (renewal.isInBillingRetryPeriod ? 1 : 0) : (existing?.billing_retry ?? 0),
+    grace_expires_at:renewal ? (renewal.gracePeriodExpiresDate ?? null) : (existing?.grace_expires_at ?? null),
+    revoked_at:tx.revocationDate ?? null,
+    revocation_reason:tx.revocationReason ?? null,
+    signed_date:Math.max(stamp, Number(existing?.signed_date ?? 0)), updated_at:now
+  };
+  await env.DB.prepare(`INSERT INTO apple_subscriptions (original_transaction_id, user_id, product_id,
+      environment, latest_transaction_id, purchase_date, expires_at, is_trial, ever_trial, paid_periods,
+      auto_renew, billing_retry, grace_expires_at, revoked_at, revocation_reason, signed_date, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(original_transaction_id) DO UPDATE SET user_id = excluded.user_id,
+      product_id = excluded.product_id, environment = excluded.environment,
+      latest_transaction_id = excluded.latest_transaction_id, purchase_date = excluded.purchase_date,
+      expires_at = excluded.expires_at, is_trial = excluded.is_trial, ever_trial = excluded.ever_trial,
+      paid_periods = excluded.paid_periods, auto_renew = excluded.auto_renew,
+      billing_retry = excluded.billing_retry, grace_expires_at = excluded.grace_expires_at,
+      revoked_at = excluded.revoked_at, revocation_reason = excluded.revocation_reason,
+      signed_date = excluded.signed_date, updated_at = excluded.updated_at`)
+    .bind(original, row.user_id, row.product_id, row.environment, row.latest_transaction_id,
+      row.purchase_date, row.expires_at, row.is_trial, row.ever_trial, row.paid_periods, row.auto_renew,
+      row.billing_retry, row.grace_expires_at, row.revoked_at, row.revocation_reason, row.signed_date,
+      row.updated_at).run();
+}
+async function userForAppAccountToken(env, token) {
+  if (typeof token !== "string" || !/^[0-9a-f-]{36}$/i.test(token)) return null;
+  const row = await env.DB.prepare("SELECT user_id FROM accounts WHERE app_account_token = ?")
+    .bind(token.toLowerCase()).first();
+  return row?.user_id ?? null;
+}
+
+// POST /api/apple/notifications — App Store Server Notifications V2.
+async function appleNotification(request, env) {
+  if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  const source = await request.text();
+  if (source.length > 200000) return json({error:"Too large"}, 413);
+  let body;
+  try { body = JSON.parse(source); } catch { return json({error:"Invalid JSON"}, 400); }
+  await ensureMembership(env);
+  const roots = trustedAppleRoots(env);
+  let payload;
+  try { payload = await verifyAppleJws(body?.signedPayload, roots); }
+  catch { return json({error:"Signature verification failed"}, 401); }
+  const uuid = String(payload.notificationUUID ?? "");
+  if (!uuid) return json({error:"Missing notification id"}, 400);
+  const seen = await env.DB.prepare("SELECT 1 AS seen FROM apple_notifications WHERE notification_uuid = ?").bind(uuid).first();
+  if (seen) return json({ok:true, duplicate:true});
+  const data = payload.data ?? {};
+  if (data.bundleId && data.bundleId !== APP_BUNDLE_ID) return json({error:"Wrong app"}, 400);
+  let original = null;
+  if (data.signedTransactionInfo) {
+    let tx, renewal = null;
+    try {
+      tx = await verifyAppleJws(data.signedTransactionInfo, roots);
+      if (data.signedRenewalInfo) renewal = await verifyAppleJws(data.signedRenewalInfo, roots);
+    } catch { return json({error:"Signature verification failed"}, 401); }
+    original = String(tx.originalTransactionId);
+    // A refund reversal restores access: clear the revocation Apple lifted.
+    if (payload.notificationType === "REFUND_REVERSED") { delete tx.revocationDate; delete tx.revocationReason; }
+    const userId = await userForAppAccountToken(env, tx.appAccountToken);
+    try {
+      await applyVerifiedTransaction(env, tx, renewal, userId, payload.signedDate);
+    } catch (error) {
+      // A token/owner conflict leaves the stored owner in place; the
+      // notification is still recorded so Apple stops retrying.
+      if (error.status !== 409) return json({error:error.message}, error.status ?? 500);
+      await applyVerifiedTransaction(env, tx, renewal, null, payload.signedDate);
+    }
+    if (payload.notificationType === "REFUND_REVERSED") {
+      await env.DB.prepare("UPDATE apple_subscriptions SET revoked_at = NULL, revocation_reason = NULL WHERE original_transaction_id = ?")
+        .bind(original).run();
+    }
+  }
+  await env.DB.prepare(`INSERT OR IGNORE INTO apple_notifications
+    (notification_uuid, notification_type, subtype, original_transaction_id, environment, received_at)
+    VALUES (?, ?, ?, ?, ?, ?)`).bind(uuid, String(payload.notificationType ?? ""), payload.subtype ?? null,
+    original, data.environment ?? null, new Date().toISOString()).run();
+  return json({ok:true});
+}
+
+// ---- App accounts: passwords, sessions, handoff ----
+const normalEmail = value => typeof value === "string" ? value.trim().toLowerCase() : "";
+const validEmail = value => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+async function passwordHash(password, saltB64) {
+  const key = await crypto.subtle.importKey("raw", textEncoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:b64ToBytes(saltB64), iterations:100000}, key, 256);
+  return base64url(bits);
+}
+const randomB64 = size => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(size))));
+async function appAccountById(env, userId) {
+  const row = await env.DB.prepare(
+    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage, session_hash, source, app_account_token, test_account FROM accounts WHERE user_id = ? AND disabled = 0")
+    .bind(userId).first();
+  return row;
+}
+// Bearer auth for the native app's API calls: the bearer value is the
+// account's session value (the same secret the session cookie carries).
+async function appAccountForRequest(request, env) {
+  await ensureMembership(env);
+  const auth = request.headers.get("Authorization") ?? "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : null;
+  const value = bearer || cookieValue(request, SESSION_COOKIE);
+  if (!value || !env.SESSION_SECRET) return null;
+  const row = await env.DB.prepare(
+    "SELECT user_id FROM accounts WHERE session_hash = ? AND disabled = 0").bind(value).first();
+  return row ? appAccountById(env, row.user_id) : null;
+}
+const isTestEmail = email => /@(?:[a-z0-9-]+\.)*cgaathletics\.fit$/.test(email) || email.endsWith(".test");
+async function sessionPayload(env, row) {
+  return {
+    token:row.session_hash,
+    appAccountToken:row.app_account_token,
+    account:{id:row.user_id, name:row.display_name}
+  };
+}
+async function appRegister(env, body) {
+  const email = normalEmail(body?.email);
+  const password = typeof body?.password === "string" ? body.password : "";
+  const name = typeof body?.name === "string" ? body.name.trim().slice(0, 60) : "";
+  if (!validEmail(email)) return json({error:"Enter a valid email address."}, 400);
+  if (password.length < 8 || password.length > 200) return json({error:"Use a password of at least 8 characters."}, 400);
+  if (!name) return json({error:"Enter your first name."}, 400);
+  const taken = await env.DB.prepare("SELECT 1 AS taken FROM app_logins WHERE email = ?").bind(email).first();
+  if (taken) return json({error:"An account already uses that email. Sign in instead."}, 409);
+  const id = "app-" + crypto.randomUUID().slice(0, 12);
+  const salt = randomB64(16);
+  const now = new Date().toISOString();
+  const token = crypto.randomUUID();
+  // pin_hash must be unique and never match a real PIN: app accounts sign
+  // in with email + password, so the stored value is an unusable HMAC.
+  await env.DB.prepare(`INSERT INTO accounts (user_id, pin_hash, session_hash, program, display_name,
+      created_at, disabled, source, app_account_token, test_account) VALUES (?, ?, ?, '', ?, ?, 0, 'app', ?, ?)`)
+    .bind(id, await sessionCookieValue(env.SESSION_SECRET, "nopin:" + crypto.randomUUID()),
+      await sessionCookieValue(env.SESSION_SECRET, `session:${id}:${crypto.randomUUID()}`),
+      name, now, token, isTestEmail(email) ? 1 : 0).run();
+  await env.DB.prepare("INSERT INTO app_logins (user_id, email, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(id, email, await passwordHash(password, salt), salt, now).run();
+  return json(await sessionPayload(env, await appAccountById(env, id)), 201);
+}
+async function appLogin(env, body) {
+  const email = normalEmail(body?.email);
+  const password = typeof body?.password === "string" ? body.password : "";
+  const login = await env.DB.prepare("SELECT * FROM app_logins WHERE email = ?").bind(email).first();
+  const fail = () => json({error:"That email and password don’t match."}, 401);
+  if (!login) { await passwordHash(password || "x", randomB64(16)); return fail(); }
+  if (login.locked_until > Date.now()) return json({error:"Too many attempts. Try again in 15 minutes."}, 429);
+  if (!constantTimeEqual(await passwordHash(password, login.salt), login.password_hash)) {
+    const attempts = login.failed_attempts + 1;
+    await env.DB.prepare("UPDATE app_logins SET failed_attempts = ?, locked_until = ? WHERE user_id = ?")
+      .bind(attempts >= 10 ? 0 : attempts, attempts >= 10 ? Date.now() + 15 * 60000 : 0, login.user_id).run();
+    return fail();
+  }
+  await env.DB.prepare("UPDATE app_logins SET failed_attempts = 0, locked_until = 0 WHERE user_id = ?").bind(login.user_id).run();
+  const row = await appAccountById(env, login.user_id);
+  if (!row) return fail();
+  return json(await sessionPayload(env, row));
+}
+// Web sign-in for app accounts (the /signin page's email form).
+async function appWebLogin(env, email, password) {
+  await ensureMembership(env);
+  const login = await env.DB.prepare("SELECT * FROM app_logins WHERE email = ?").bind(normalEmail(email)).first();
+  if (!login || login.locked_until > Date.now()) return null;
+  if (!constantTimeEqual(await passwordHash(String(password), login.salt), login.password_hash)) {
+    const attempts = login.failed_attempts + 1;
+    await env.DB.prepare("UPDATE app_logins SET failed_attempts = ?, locked_until = ? WHERE user_id = ?")
+      .bind(attempts >= 10 ? 0 : attempts, attempts >= 10 ? Date.now() + 15 * 60000 : 0, login.user_id).run();
+    return null;
+  }
+  const row = await appAccountById(env, login.user_id);
+  return row ? {sessionHash:row.session_hash} : null;
+}
+async function sha256B64(value) {
+  return base64url(await crypto.subtle.digest("SHA-256", textEncoder.encode(value)));
+}
+// The app opens training in its web view through a one-time, two-minute
+// handoff link, which sets the ordinary session cookie first-party.
+async function appHandoffCreate(env, row, origin) {
+  const token = randomB64(32).replace(/[+/=]/g, "");
+  await env.DB.prepare("DELETE FROM app_handoffs WHERE expires_at < ?").bind(Date.now()).run();
+  await env.DB.prepare("INSERT INTO app_handoffs (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
+    .bind(await sha256B64(token), row.user_id, Date.now() + 120000).run();
+  return json({url:`${origin}/app-handoff?t=${encodeURIComponent(token)}`});
+}
+async function appHandoffRedeem(env, url) {
+  await ensureMembership(env);
+  const hash = await sha256B64(url.searchParams.get("t") ?? "");
+  const row = await env.DB.prepare("DELETE FROM app_handoffs WHERE token_hash = ? RETURNING user_id, expires_at").bind(hash).first();
+  if (!row || row.expires_at < Date.now()) return Response.redirect(new URL("/signin", url), 303);
+  const account = await appAccountById(env, row.user_id);
+  if (!account) return Response.redirect(new URL("/signin", url), 303);
+  const next = url.searchParams.get("next") === "record" ? "/trainer-record" : "/";
+  return new Response(null, {status:303, headers:{...responseHeaders, "Location":next,
+    "Set-Cookie":SESSION_COOKIE + "=" + account.session_hash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE}});
+}
+
+// ---- Assessment → program recommendation (shared engine) ----
+async function appAssessment(env, row, body) {
+  const answers = body?.answers;
+  const checked = cgaProgramMatch.validate(answers);
+  if (!checked.ok) return json({error:checked.error}, 400);
+  const result = cgaProgramMatch.recommend(answers, new Date().getFullYear());
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO onboarding_assessments (user_id, answers, program, result, created_at)
+    VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET answers = excluded.answers,
+    program = excluded.program, result = excluded.result, created_at = excluded.created_at`)
+    .bind(row.user_id, JSON.stringify(answers), result.program, JSON.stringify(result), now).run();
+  if (result.underage) {
+    // Youth restriction (unchanged rule): CGA programs are adults-only.
+    await env.DB.prepare("UPDATE accounts SET birth_year = ?, underage = 1 WHERE user_id = ?")
+      .bind(answers.birthYear, row.user_id).run();
+    return json(result);
+  }
+  await env.DB.prepare("UPDATE accounts SET birth_year = ? WHERE user_id = ?").bind(answers.birthYear, row.user_id).run();
+  // The occupational readiness profile uses the same job tier.
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS readiness_profiles (user_id TEXT PRIMARY KEY NOT NULL,
+    job_tier INTEGER CHECK(job_tier IN (1,2,3)), sleep_target_hrs REAL NOT NULL DEFAULT 8 CHECK(sleep_target_hrs>0),
+    updated_at TEXT NOT NULL)`).run();
+  await env.DB.prepare(`INSERT INTO readiness_profiles (user_id, job_tier, sleep_target_hrs, updated_at) VALUES (?, ?, 8, ?)
+    ON CONFLICT(user_id) DO UPDATE SET job_tier = excluded.job_tier, updated_at = excluded.updated_at`)
+    .bind(row.user_id, answers.jobTier, now).run();
+  // The recommended program becomes the account's program: home program
+  // if it has none yet, and an entitlement (open while the membership is).
+  // A retaken assessment replaces the recommendation (earlier programs'
+  // journals stay stored and return if that program is recommended again).
+  if (!row.program) await env.DB.prepare("UPDATE accounts SET program = ? WHERE user_id = ?").bind(result.program, row.user_id).run();
+  await env.DB.prepare("DELETE FROM entitlements WHERE user_id = ?").bind(row.user_id).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
+    .bind(row.user_id, result.program, now).run();
+  return json(result);
+}
+async function completedWorkouts(env, userId) {
+  const {results} = await env.DB.prepare(
+    "SELECT data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?)")
+    .bind(userId, userId + ":", userId + ";").all();
+  let count = 0;
+  for (const row of results) {
+    try {
+      for (const session of Object.values(JSON.parse(row.data).sessions ?? {})) if (session?.finished) count++;
+    } catch { /* unreadable row: not counted */ }
+  }
+  return count;
+}
+async function appMe(env, row) {
+  const assessment = await env.DB.prepare("SELECT result FROM onboarding_assessments WHERE user_id = ?").bind(row.user_id).first();
+  const login = await env.DB.prepare("SELECT email FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
+  return json({
+    account:{id:row.user_id, name:row.display_name, email:login?.email ?? null, source:row.source,
+      underage:!!row.underage, screening:row.screen_status},
+    appAccountToken:row.app_account_token,
+    membership:await membershipFor(env, row.user_id),
+    assessment:assessment ? JSON.parse(assessment.result) : null,
+    completedWorkouts:await completedWorkouts(env, row.user_id)
+  });
+}
+async function appTransactions(env, row, body) {
+  const list = Array.isArray(body?.signedTransactions) ? body.signedTransactions.slice(0, 20) : [];
+  if (!list.length) return json({error:"No transactions"}, 400);
+  const roots = trustedAppleRoots(env);
+  for (const jws of list) {
+    let tx;
+    try { tx = await verifyAppleJws(jws, roots); }
+    catch { return json({error:"Apple could not verify this purchase."}, 401); }
+    // The purchase must carry this account's token — or, for a restore of
+    // a purchase made before the token existed, no token at all. A token
+    // belonging to someone else is never accepted.
+    if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== row.app_account_token) {
+      return json({error:"This Apple subscription is already linked to a different CGA account."}, 409);
+    }
+    try { await applyVerifiedTransaction(env, tx, null, row.user_id, tx.signedDate); }
+    catch (error) { return json({error:error.message}, error.status ?? 500); }
+  }
+  return json({membership:await membershipFor(env, row.user_id)});
+}
+async function appDeleteAccount(env, row, body) {
+  const login = await env.DB.prepare("SELECT * FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
+  if (!login || !constantTimeEqual(await passwordHash(String(body?.password ?? ""), login.salt), login.password_hash)) {
+    return json({error:"Enter your password to confirm."}, 401);
+  }
+  const id = row.user_id;
+  const range = [id, id + ":", id + ";"];
+  const statements = [
+    ["DELETE FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
+    ["DELETE FROM achievements WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
+    ["DELETE FROM trainer_checkins WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
+    ["DELETE FROM feedback WHERE user_id = ?", [id]],
+    ["DELETE FROM daily_readiness_results WHERE user_id = ?", [id]],
+    ["DELETE FROM daily_readiness_checkins WHERE user_id = ?", [id]],
+    ["DELETE FROM readiness_biometrics WHERE user_id = ?", [id]],
+    ["DELETE FROM readiness_profiles WHERE user_id = ?", [id]],
+    ["DELETE FROM onboarding_assessments WHERE user_id = ?", [id]],
+    ["DELETE FROM app_handoffs WHERE user_id = ?", [id]],
+    ["DELETE FROM support_requests WHERE user_id = ?", [id]],
+    ["DELETE FROM entitlements WHERE user_id = ?", [id]],
+    ["UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],
+    ["DELETE FROM app_logins WHERE user_id = ?", [id]],
+    ["DELETE FROM accounts WHERE user_id = ?", [id]]
+  ];
+  for (const [sql, values] of statements) {
+    try { await env.DB.prepare(sql).bind(...values).run(); }
+    catch (error) { if (!/no such table/.test(String(error?.message))) throw error; }
+  }
+  return json({deleted:true, note:"Your CGA account and training records are deleted. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions."});
+}
+async function supportRequest(request, env, accountId = null) {
+  const source = await request.text();
+  if (source.length > 8000) return json({error:"Message is too long."}, 413);
+  let body = {};
+  try { body = JSON.parse(source); } catch {
+    body = Object.fromEntries(new URLSearchParams(source));
+  }
+  const contact = String(body.contact ?? "").trim().slice(0, 200);
+  const topic = ["account", "subscription", "training", "privacy", "other"].includes(body.topic) ? body.topic : "other";
+  const message = String(body.message ?? "").trim().slice(0, 4000);
+  if (!contact || !message) return json({error:"Add a way to reach you and a message."}, 400);
+  await ensureMembership(env);
+  await env.DB.prepare("INSERT INTO support_requests (created_at, user_id, contact, topic, message) VALUES (?, ?, ?, ?, ?)")
+    .bind(new Date().toISOString(), accountId, contact, topic, message).run();
+  return json({ok:true});
+}
+
+// CORS for the native app: its bundled pages run at capacitor://localhost.
+const APP_ORIGINS = new Set(["capacitor://localhost", "ionic://localhost"]);
+function withAppCors(request, response) {
+  const origin = request.headers.get("Origin");
+  if (!origin || !APP_ORIGINS.has(origin)) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Vary", "Origin");
+  return new Response(response.body, {status:response.status, headers});
+}
+// Router for /api/app/* (native app API), /api/apple/notifications and
+// /app-handoff. Returns null for any other path.
+async function membershipRoutes(request, env, url) {
+  if (url.pathname === "/api/apple/notifications") {
+    try { return await appleNotification(request, env); }
+    catch { return json({error:"Notification processing failed"}, 500); }
+  }
+  if (url.pathname === "/app-handoff") return appHandoffRedeem(env, url);
+  if (!url.pathname.startsWith("/api/app/")) return null;
+  if (request.method === "OPTIONS") {
+    const origin = request.headers.get("Origin");
+    if (!APP_ORIGINS.has(origin)) return new Response(null, {status:403});
+    return new Response(null, {status:204, headers:{"Access-Control-Allow-Origin":origin,
+      "Access-Control-Allow-Methods":"GET, POST", "Access-Control-Allow-Headers":"Authorization, Content-Type",
+      "Access-Control-Max-Age":"600", "Vary":"Origin"}});
+  }
+  const origin = request.headers.get("Origin");
+  if (request.method === "POST" && origin && origin !== url.origin && !APP_ORIGINS.has(origin)) {
+    return json({error:"Invalid request"}, 403);
+  }
+  if (!env.SESSION_SECRET) return json({error:"Sign-in is not configured"}, 503);
+  const route = url.pathname.slice("/api/app/".length);
+  try {
+    await ensureMembership(env);
+    let body = null;
+    if (request.method === "POST") {
+      const source = await request.text();
+      if (source.length > 100000) return withAppCors(request, json({error:"Too large"}, 413));
+      try { body = source ? JSON.parse(source) : {}; } catch { return withAppCors(request, json({error:"Invalid JSON"}, 400)); }
+    }
+    let response;
+    if (route === "register" && request.method === "POST") response = await appRegister(env, body);
+    else if (route === "login" && request.method === "POST") response = await appLogin(env, body);
+    else if (route === "support" && request.method === "POST") {
+      response = await supportRequest(new Request(url, {method:"POST", body:JSON.stringify(body)}), env,
+        (await appAccountForRequest(request, env))?.user_id ?? null);
+    } else {
+      const row = await appAccountForRequest(request, env);
+      if (!row) response = json({error:"Sign-in required"}, 401);
+      else if (route === "me" && request.method === "GET") response = await appMe(env, row);
+      else if (route === "assessment" && request.method === "POST") response = await appAssessment(env, row, body);
+      else if (route === "transactions" && request.method === "POST") response = await appTransactions(env, row, body);
+      else if (route === "handoff" && request.method === "POST") response = await appHandoffCreate(env, row, url.origin);
+      else if (route === "delete" && request.method === "POST") response = await appDeleteAccount(env, row, body);
+      else response = json({error:"Not found"}, 404);
+    }
+    return withAppCors(request, response);
+  } catch {
+    return withAppCors(request, json({error:"Service temporarily unavailable"}, 503));
+  }
+}
+
+// ---- Business analytics for the Control Room (live customers only) ----
+// Test and review accounts (test_account = 1) and Sandbox purchases are
+// counted apart and never in revenue. App Store Connect remains the
+// authoritative source for sales, proceeds, downloads and ratings.
+async function businessMetrics(env, now = Date.now()) {
+  await ensureMembership(env);
+  const one = async (sql, ...values) => (await env.DB.prepare(sql).bind(...values).first()) ?? {};
+  const live = "SELECT user_id FROM accounts WHERE source = 'app' AND test_account = 0";
+  const registrations = (await one(`SELECT COUNT(*) AS n FROM accounts WHERE source = 'app' AND test_account = 0`)).n ?? 0;
+  const assessments = (await one(`SELECT COUNT(*) AS n FROM onboarding_assessments WHERE user_id IN (${live})`)).n ?? 0;
+  const {results:subs} = await env.DB.prepare(`SELECT * FROM apple_subscriptions WHERE environment = 'Production'
+    AND (user_id IS NULL OR user_id IN (${live}))`).all();
+  const sandbox = (await one("SELECT COUNT(*) AS n FROM apple_subscriptions WHERE environment <> 'Production'")).n ?? 0;
+  const counts = {trial:0, active:0, cancelled_active:0, grace:0, billing_retry:0, expired:0, revoked:0};
+  let trialsStarted = 0, converted = 0, trialsEnded = 0, cancelling = 0;
+  for (const row of subs) {
+    const state = subscriptionState(row, now);
+    counts[state] = (counts[state] ?? 0) + 1;
+    if (row.ever_trial) {
+      trialsStarted++;
+      if (row.paid_periods > 0) converted++;
+      if (row.paid_periods > 0 || state !== "trial") trialsEnded++;
+    }
+    if (state === "cancelled_active") cancelling++;
+  }
+  const paidActive = counts.active + counts.cancelled_active + counts.grace;
+  const {results:journals} = await env.DB.prepare(`SELECT user_id, data FROM training_logs`).all();
+  const liveIds = new Set((await env.DB.prepare(live).all()).results.map(row => row.user_id));
+  const firstWorkout = new Set();
+  let finished = 0, started = 0;
+  for (const row of journals) {
+    const owner = row.user_id.split(":")[0];
+    if (!liveIds.has(owner)) continue;
+    try {
+      for (const session of Object.values(JSON.parse(row.data).sessions ?? {})) {
+        started++;
+        if (session?.finished) { finished++; firstWorkout.add(owner); }
+      }
+    } catch { /* skip */ }
+  }
+  const notifications = (await env.DB.prepare(`SELECT notification_type AS type, COUNT(*) AS n FROM apple_notifications
+    WHERE environment = 'Production' GROUP BY notification_type ORDER BY n DESC`).all()).results;
+  const gross = paidActive * MEMBERSHIP_PRICE_USD;
+  return {
+    registrations, assessments, firstWorkouts:firstWorkout.size,
+    trialsStarted, trialToPaid:trialsEnded ? converted / trialsEnded : null,
+    activeTrials:counts.trial, activePaid:paidActive, cancellingAtPeriodEnd:cancelling,
+    billingRetry:counts.billing_retry, expired:counts.expired, refunded:counts.revoked,
+    mrrGross:gross, mrrAfterCommission:gross * (1 - APPLE_COMMISSION),
+    workoutCompletionRate:started ? finished / started : null,
+    retention:trialsStarted ? (paidActive + counts.trial) / trialsStarted : null,
+    notifications, sandboxSubscriptions:sandbox
+  };
+}

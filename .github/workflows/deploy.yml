@@ -62,7 +62,7 @@ jobs:
           temp="$(mktemp -d)"
           trap 'rm -rf "$temp"' EXIT
           base="https://app.cgaathletics.fit"
-          for asset in app.js swaps.js program.js program-rpe.js program-megan.js program-athlete.js program-functional.js program-alloy.js program-conjugate.js program-furnace.js exercise-videos.js style.css readiness.js trainer.js trainer-coaching.js; do
+          for asset in app.js onboarding-match.js swaps.js program.js program-rpe.js program-megan.js program-athlete.js program-functional.js program-alloy.js program-conjugate.js program-furnace.js exercise-videos.js style.css readiness.js trainer.js trainer-coaching.js; do
             verified=false
             for attempt in 1 2 3 4 5 6; do
               if curl --fail --silent --show-error --connect-timeout 10 --max-time 20 -H 'Cache-Control: no-cache' "$base/$asset?commit=$GITHUB_SHA&attempt=$attempt" -o "$temp/$asset" &&
@@ -80,6 +80,26 @@ jobs:
             sha256sum "$temp/$asset" | cut -d' ' -f1
           done
           echo "Verified production assets against tested commit $GITHUB_SHA"
+
+      - name: Verify App Store membership endpoints and public pages
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for page in privacy terms subscription support delete-account; do
+            curl --fail --silent --show-error --max-time 20 "https://cgaathletics.fit/$page" | grep -q "CGA ATHLETICS"
+            echo "LIVE HTTP 200 https://cgaathletics.fit/$page"
+          done
+          curl --silent --max-time 20 "https://cgaathletics.fit/subscription" | grep -q '\$7.99'
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 -X POST -H 'Content-Type: application/json' --data '{"signedPayload":"a.b.c"}' https://app.cgaathletics.fit/api/apple/notifications)
+          [ "$code" = 401 ] || { echo "::error::unsigned Apple notification returned $code, expected 401"; exit 1; }
+          echo "LIVE forged Apple notification refused: HTTP $code"
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 https://app.cgaathletics.fit/api/app/me)
+          [ "$code" = 401 ] || { echo "::error::/api/app/me without a token returned $code, expected 401"; exit 1; }
+          echo "LIVE /api/app/me requires sign-in: HTTP $code"
+          origin=$(curl --silent --max-time 20 -X OPTIONS -H 'Origin: capacitor://localhost' -D - -o /dev/null https://app.cgaathletics.fit/api/app/login | tr -d '\r' | grep -i '^access-control-allow-origin:' | cut -d' ' -f2)
+          [ "$origin" = "capacitor://localhost" ] || { echo "::error::app CORS missing"; exit 1; }
+          echo "LIVE app CORS preflight: $origin"
 
       - name: Verify authenticated production readiness and trainer
         if: github.ref == 'refs/heads/main'

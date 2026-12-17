@@ -1,3 +1,12 @@
+## 2026-12-17 — App Store membership backend (iOS launch, step 4 server side)
+- App accounts: email + password sign-up/sign-in for the iOS app (PBKDF2, bearer token for the app, CORS only for `capacitor://localhost`), web sign-in by email on `/signin`; PIN members unchanged.
+- Personalized onboarding: `/api/app/assessment` recommends ONE existing template with reasons (shared engine `web/onboarding-match.js`), assigns it, sets the occupational job tier; adults-only age gate, PAR-Q+ screening and RPE caps unchanged.
+- Apple subscriptions: StoreKit 2 signed transactions (`/api/app/transactions`) and App Store Server Notifications V2 (`/api/apple/notifications`) are verified (ES256 JWS, x5c chain to the embedded Apple Root CA - G3, Apple marker OIDs, bundle and product) before storage; duplicate and out-of-order notifications are safe. States: none, trial, active, cancelled_active, grace, billing_retry, expired, revoked. App members train only while entitled; history is always kept. Restore/device change never needs a second purchase; one Apple subscription can never be claimed by two accounts.
+- Account deletion (`/api/app/delete`, password-confirmed) removes the account and every training record; says it does not cancel the Apple subscription.
+- Public App Store pages on the apex: `/privacy`, `/terms`, `/subscription`, `/support` (contact form → D1), `/delete-account`.
+- Control Room → Business: registrations, assessments, first workouts, trials, conversion, active paid, cancellations, billing retry, refunds, MRR (gross / after 15%), completion rate, Pulse feedback trend, support inbox — test accounts and Sandbox excluded.
+- iOS hook: a finished workout tells the native app the finished-workout count (review prompt timing); no-op in browsers.
+- Tests: `test-harness/app-membership.check.mjs` (77 checks), `test-harness/apple-root.test.mjs` (real Apple G3 + WWDR G6 chain through the Worker's verifier).
 ## 2026-12-17 — Universal-card/layout defect fix (Jason 6:26 PM ET screenshot)
 
 Root cause: pre-start preview mode hid every universal set card until Start/Review, so templates appeared undeployed; header/tabs/day cards overflowed at phone widths; PT bubble overlapped controls; unversioned assets risked stale device cache. Fix: universal cards visible pre-start on every template, header wraps/ellipsizes, tabs single-row scrollable, day cards fit text, PT bubble safe-area padded clear of clock/controls, assets version-stamped 20261217c. Rollback: revert the merge. PIN visual acceptance remains Jason's; issue #57 open.

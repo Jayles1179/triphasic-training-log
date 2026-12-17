@@ -146,6 +146,19 @@ function furnaceStarted(record) {
 function notify(message) {
   statusLine.textContent = message;
 }
+// iOS app hook: inside the CGA Athletics app, a finished workout tells the
+// native layer how many workouts this journal has finished, after the
+// completion summary has rendered — the native side decides, within
+// Apple's own limits, whether this natural stopping point may show the
+// App Store rating prompt. In a browser the plugin is absent: no-op.
+function cgaNativeWorkoutFinished() {
+  try {
+    const plugin = window.Capacitor?.Plugins?.CGANative;
+    if (!plugin?.workoutFinished) return;
+    const completedWorkouts = Object.values(state.sessions ?? {}).filter(record => record?.finished).length;
+    setTimeout(() => plugin.workoutFinished({completedWorkouts}).catch?.(() => {}), 2500);
+  } catch { /* never let the native hook affect the workout */ }
+}
 function persist() {
   const running = currentRecord();
   if (running?.workoutStartedAt) running.workoutLastActiveAt = Date.now();
@@ -3115,6 +3128,7 @@ view.addEventListener("click",event=>{
     if (record.finished && typeof syncAchievements === "function") syncAchievements();
     if (saved) notify(record.finished ? "Workout saved to your weekly and monthly logs." : "Workout reopened.");
     document.querySelector("#finish").focus({preventScroll:true});
+    if (record.finished && saved && !previewActive()) cgaNativeWorkoutFinished();
     if (sendToHealth && saved && !previewActive()) {
       const shortcut = healthShortcutURL(record);
       if (shortcut) window.location.href = shortcut;

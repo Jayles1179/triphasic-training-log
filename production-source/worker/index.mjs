@@ -366,6 +366,8 @@ p{color:#c0c9d6;margin:0 0 16px;font-size:.94rem}
 label{display:grid;gap:6px;color:#c0c9d6;font-size:.9rem;margin-bottom:14px}
 input{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
 button{width:100%;min-height:47px;border-radius:6px;border:1px solid #ff956c;background:#ff956c;color:#151922;font:inherit;font-weight:750;cursor:pointer}
+.app-signin{margin-top:18px;border-top:1px solid #445064;padding-top:14px;color:#c0c9d6;font-size:.92rem}
+.app-signin summary{cursor:pointer;margin-bottom:12px}
 </style>
 </head>
 <body>
@@ -377,6 +379,13 @@ ${failed ? '<p class="error" role="alert">That PIN didn\'t match. Try again.</p>
 <label>PIN<input name="pin" type="password" autocomplete="current-password" required autofocus></label>
 <button type="submit">Sign in</button>
 </form>
+<details class="app-signin"><summary>Signed up in the CGA Athletics app?</summary>
+<form method="post" action="/signin">
+<label>Email<input name="email" type="email" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<button type="submit">Sign in with email</button>
+</form>
+</details>
 </main>
 </body>
 </html>`;
@@ -395,10 +404,20 @@ async function signin(request, env, url) {
   const candidates = ACCOUNTS.filter(account => env[account.pinEnv]);
   if (!env.SESSION_SECRET) return json({error:"Sign-in is not configured"}, 503);
   let pin = "";
+  let form = null;
   try {
-    pin = (await request.formData()).get("pin") ?? "";
+    form = await request.formData();
+    pin = form.get("pin") ?? "";
   } catch {
     pin = "";
+  }
+  // App Store members sign in on the web with their app email + password.
+  if (form?.get("email")) {
+    let app = null;
+    try { app = await appWebLogin(env, form.get("email"), form.get("password") ?? ""); } catch { app = null; }
+    if (!app) return new Response(signinPage(true), {status:401, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+    return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/",
+      "Set-Cookie":SESSION_COOKIE + "=" + app.sessionHash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE}});
   }
   // Compare against every configured account's PIN (no early exit, so the
   // timing does not say which account a near-miss belonged to).
@@ -784,12 +803,13 @@ const memberFromRow = row => row ? {
   screenStatus: row.screen_status ?? "unscreened",
   screenedAt: row.screened_at ?? null,
   coachCleared: !!row.coach_cleared,
-  underage: !!row.underage
+  underage: !!row.underage,
+  source: row.source ?? "coach"
 } : null;
 async function memberForPin(env, pin) {
   await ensureAccounts(env);
   const row = await env.DB.prepare(
-    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage, session_hash FROM accounts WHERE pin_hash = ? AND disabled = 0")
+    "SELECT * FROM accounts WHERE pin_hash = ? AND disabled = 0")
     .bind(await pinHash(env.SESSION_SECRET, pin)).first();
   const member = memberFromRow(row);
   return member ? {...member, sessionHash: row.session_hash} : null;
@@ -806,7 +826,7 @@ async function resetMemberSession(env, id) {
 async function memberForSession(env, value) {
   await ensureAccounts(env);
   const row = await env.DB.prepare(
-    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage FROM accounts WHERE session_hash = ? AND disabled = 0")
+    "SELECT * FROM accounts WHERE session_hash = ? AND disabled = 0")
     .bind(value).first();
   return memberFromRow(row);
 }
@@ -837,6 +857,11 @@ const journalIdFor = (account, program) =>
 // the same derivation family as the session cookie — and is honored
 // only while it names a program the member actually holds.
 async function resolveMemberProgram(request, env, account) {
+  // App Store members (source 'app') train only while their verified
+  // Apple membership is entitled; their journals are kept either way.
+  if (account.source === "app" && !(await membershipFor(env, account.id)).entitled) {
+    return {kind:"inactive", entitlements:[]};
+  }
   const entitlements = await memberEntitlements(env, account.id);
   if (!entitlements.length) return {kind:"none", entitlements};
   if (entitlements.length === 1) return {kind:"one", program:entitlements[0], entitlements};
@@ -1334,7 +1359,7 @@ button.quiet{background:transparent;color:#ff956c}
 <body>
 <main>
 <h1>Control Room</h1>
-<p>Graze every program's template — the real workouts, rendered live by the app itself — and jot the changes you want. The preview is read-only: nothing tapped in it is saved or logged. <a href="/">Back to the app</a> · <a href="/members">Members</a></p>
+<p>Graze every program's template — the real workouts, rendered live by the app itself — and jot the changes you want. The preview is read-only: nothing tapped in it is saved or logged. <a href="/">Back to the app</a> · <a href="/members">Members</a> · <a href="/control/business">Business</a></p>
 ${notice ? `<p class="notice">${notice}</p>` : ""}
 <nav class="tabs" aria-label="Programs">${CONTROL_PROGRAMS.map(program => `
 <a href="/control?program=${program.id}${program.template && band ? `&amp;band=${band}` : ""}"${program.id === entry.id ? ' aria-current="page"' : ""}>${esc(program.name)}</a>`).join("")}
@@ -1575,9 +1600,17 @@ const worker = {
       if (url.pathname === "/" && request.method === "GET") {
         return new Response(gatewayPage, {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
       }
+      // Public App Store pages: privacy, terms, subscription terms,
+      // support (with its contact form) and account deletion help.
+      const publicPage = publicPageResponse(request, env, url);
+      if (publicPage) return publicPage;
       return new Response("Not found", {status:404, headers:responseHeaders});
     }
     if (url.pathname === "/signin") return signin(request, env, url);
+    // The iOS app's API, Apple's server notifications and the app's
+    // one-time training handoff.
+    const membershipResponse = await membershipRoutes(request, env, url);
+    if (membershipResponse) return membershipResponse;
     const account = await accountForRequest(request, env);
     // Custom training is a separate account-scoped local module; existing
     // program journals, entitlement routing and screening are untouched.
@@ -1708,6 +1741,15 @@ const worker = {
           {headers:{...responseHeaders, "Content-Type":mediaTypes[type]}});
       }
     }
+    if (url.pathname === "/control/business") {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      if (account.id !== "jason") return new Response("Not found", {status:404});
+      try {
+        return await businessPageResponse(request, env, url);
+      } catch {
+        return json({error:"Business dashboard temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/control" || url.pathname.startsWith("/control/preview/")) {
       if (!account) return Response.redirect(new URL("/signin", url));
       if (account.id !== "jason") return new Response("Not found", {status:404});
@@ -1741,6 +1783,10 @@ const worker = {
         resolved = await resolveMemberProgram(request, env, account);
       } catch {
         return json({error:"Programs temporarily unavailable"}, 503);
+      }
+      if (resolved.kind === "inactive") {
+        return new Response(membershipInactivePage(account),
+          {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
       }
       if (resolved.kind === "none") {
         return new Response(noProgramsPage(account),
