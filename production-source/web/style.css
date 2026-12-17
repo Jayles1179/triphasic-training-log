@@ -761,3 +761,19 @@ html[data-program="megan"] .pulse-layout .pulse-apply{background:var(--pulse-ora
 .cga-tempo-phases strong{font-size:.83rem;line-height:1.25;color:#fff;font-weight:800}
 body:not(.cga-takeover) .set-card.recorded .cga-tempo-banner{display:none}
 @media(max-width:360px){.cga-tempo-banner{gap:6px;padding:7px}.cga-tempo-phases{gap:4px 6px}.cga-tempo-phases>span+span{padding-left:6px}}
+
+
+/* Foldable, on-demand visual metronome. No extra height when collapsed. */
+details.cga-tempo-banner{display:block;padding:0}
+.cga-tempo-banner>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;padding:8px 10px}
+.cga-tempo-banner>summary::-webkit-details-marker{display:none}
+.cga-tempo-banner>summary::after{content:"+";font-weight:850;color:#ffac85;margin-left:auto;font-size:1.1rem;flex:none}
+.cga-tempo-banner[open]>summary::after{content:"−"}
+.cga-tempo-guide{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center;padding:8px 10px 12px;border-top:1px solid #80533d}
+.cga-tempo-track{height:126px;border:1px solid #80533d;background:#15110f;border-radius:12px;position:relative;overflow:hidden}
+.cga-tempo-track i{position:absolute;left:3px;right:3px;top:8%;height:3px;background:#ff783b;box-shadow:0 0 10px #ff783b;transform:translateY(-50%);border-radius:3px}
+.cga-tempo-controls p{margin:0 0 8px;font-size:.79rem;color:#f4d4c2;line-height:1.4}
+.cga-tempo-controls .cga-tempo-toggle{width:100%;min-height:44px;background:#ff783b;border-color:#ff783b;color:#17110d;font-weight:800}
+.cga-tempo-controls .cga-tempo-status:empty{display:none}
+.cga-tempo-controls .cga-tempo-status:not(:empty){margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){.cga-tempo-track i{box-shadow:none}}
