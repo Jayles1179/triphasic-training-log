@@ -687,6 +687,31 @@ function refreshRpeChallenges() {
   }
 }
 
+// Read-only display of the actual performed exercise's authored tempo.
+ // Never infer a duration from a rest timer, hold target, phase name or RPE.
+function workoutTempoCue(exercise) {
+  const detail = String(exercise?.detail ?? "");
+  const patterns = [
+    [/Lower for about 2 sec, pause 3 sec, then drive up\./i, [["Lower","~2 sec"],["Pause","3 sec"],["Lift","Drive up"]]],
+    [/Lower 5 sec, then drive up\./i, [["Lower","5 sec"],["Lift","Drive up"]]],
+    [/Lower for three seconds\b/i, [["Lower","3 sec"]]],
+    [/full 3-second pause\b/i, [["Pause","3 sec"]]],
+    [/Control the descent and accelerate up\./i, [["Lower","Controlled"],["Lift","Accelerate"]]],
+    [/Lower under control, then explode up\./i, [["Lower","Controlled"],["Lift","Explosive intent"]]],
+    [/Lower under control and drive up smoothly\./i, [["Lower","Controlled"],["Lift","Smooth"]]],
+    [/\b(?:Control the lowering phase|Control the lowering|Lower under control|lower with control)\b/i, [["Lower","Controlled"]]],
+    [/Pause briefly at the top\./i, [["Top","Brief pause"]]]
+  ];
+  // Preserve the exact authored cue and avoid adding unprescribed phases.
+  if (!["reps","reps/side"].includes(exercise?.unit)) return null;
+  const found = patterns.find(([pattern]) => pattern.test(detail));
+  return found ? found[1] : null;
+}
+function workoutTempoBanner(exercise) {
+  const phases = workoutTempoCue(exercise);
+  if (!phases) return "";
+  return `<div class="cga-tempo-banner" aria-label="Prescribed movement tempo"><span class="cga-tempo-label">TEMPO</span><div class="cga-tempo-phases">${phases.map(([phase,cue])=>`<span><small>${escapeHTML(phase)}</small><strong>${escapeHTML(cue)}</strong></span>`).join("")}</div></div>`;
+}
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
@@ -714,6 +739,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
       (exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
+    ${workoutTempoBanner(exercise)}
     ${alreadyLogged || (exercise.challengeOnly) ? howToHTML(exercise,true) : ""}
     <div class="log-row ${exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise) ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
