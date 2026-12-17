@@ -749,3 +749,15 @@ html .pulse-layout .trainer-response[data-coaching-tone="stop"]{border-left-colo
 html[data-program="megan"] .pulse-layout .panel{color:#f5f7fa;background:var(--pulse-surface)}
 html[data-program="megan"] .pulse-layout .pulse-apply{background:var(--pulse-orange);color:#17110d}
 .tabs a[data-tab="trainer"]{color:var(--accent);font-weight:850}
+
+
+/* Compact tempo guidance inside the performed set; no new timer or state. */
+.cga-tempo-banner{display:flex;align-items:center;gap:8px;margin:6px 0 10px;padding:8px 10px;border:1px solid #895337;border-left:3px solid #ff783b;border-radius:8px;background:#30221c;color:#fff}
+.cga-tempo-label{flex:none;font-size:.67rem;letter-spacing:.1em;color:#ffac85;font-weight:850}
+.cga-tempo-phases{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0}
+.cga-tempo-phases>span{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.cga-tempo-phases>span+span{border-left:1px solid #80533d;padding-left:10px}
+.cga-tempo-phases small{color:#e8c4ad;font-size:.72rem}
+.cga-tempo-phases strong{font-size:.83rem;line-height:1.25;color:#fff;font-weight:800}
+body:not(.cga-takeover) .set-card.recorded .cga-tempo-banner{display:none}
+@media(max-width:360px){.cga-tempo-banner{gap:6px;padding:7px}.cga-tempo-phases{gap:4px 6px}.cga-tempo-phases>span+span{padding-left:6px}}
