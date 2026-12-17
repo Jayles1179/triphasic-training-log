@@ -1,3 +1,17 @@
+## 2026-12-17 — Tempo Line focus mode (REC-TUT-001 correction)
+
+Jason clarified Dec 17, 2026, 10:34 AM ET: the set experience is a line
+traveling up and down the phone — the client follows the fall and that
+creates the tempo. Each tempo set card now offers "Follow the line": a
+full-screen dark focus mode where a glowing ember line falls during LOWER,
+holds at the bottom during HOLD, and rises during LIFT, position derived
+from elapsed time at the prescribed tempo (e.g. 4-1-2). Minimal HUD (phase,
+count, rep, TUT), tap anywhere to pause/resume, Exit/Log set reachable,
+vibration cues with mute (still silent per the no-audio rule), reduced-motion
+endpoint + label/count alternative. Compact segment bar stays in-card.
+Journal fields, template standard, and timer rules unchanged. Rollback:
+revert the merge. Visual check behind member PIN remains Jason's.
+
 ## 2026-12-17 — Time Under Tension + Tempo Bar (REC-TUT-001)
 
 Jason authorized production Dec 17, 2026 (requested Dec 16). Ninth program:

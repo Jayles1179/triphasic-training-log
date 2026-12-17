@@ -765,3 +765,18 @@ html[data-program="megan"] .pulse-layout .pulse-apply{background:var(--pulse-ora
 .tb-btn{min-height:56px;flex:1;border-radius:var(--cga-radius-8,8px);border:1px solid var(--line,#445064);background:transparent;color:inherit;font:inherit;font-weight:750;cursor:pointer}
 .tb-main{background:var(--cga-brand,#fd4d01);border-color:var(--cga-brand,#fd4d01);color:var(--cga-onAccent,#15100d)}
 @media (prefers-reduced-motion: reduce){.tb-fill{transition:none}}
+/* Tempo Line focus mode (REC-TUT-001 correction): ember line travels down
+   the screen on LOWER, holds at the bottom, rises on LIFT. */
+body.tb-focus-open{overflow:hidden}
+.tb-focus{position:fixed;inset:0;z-index:999;background:#14100d;color:#f3ead9;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.tb-focus-hud{display:flex;justify-content:space-between;align-items:baseline;min-height:64px}
+.tb-focus-phase{font-size:2.6rem;font-weight:900;letter-spacing:.05em;line-height:1}
+.tb-focus-count{font-size:2.6rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1;color:#ff956c}
+.tb-focus-meta{display:flex;justify-content:space-between;font-size:1.15rem;font-weight:750;font-variant-numeric:tabular-nums;color:#d8cbb4}
+.tb-focus-field{position:relative;flex:1;margin:28px 0}
+.tb-focus-line{position:absolute;left:0;right:0;top:0;height:3px;border-radius:2px;background:#fd4d01;box-shadow:0 0 18px 6px rgba(253,77,1,.55),0 0 64px 22px rgba(253,77,1,.22);transform:translateY(-50%);will-change:top}
+.tb-focus-paused .tb-focus-line{background:#f3ead9;box-shadow:0 0 18px 6px rgba(243,234,217,.4),0 0 64px 22px rgba(243,234,217,.16)}
+.tb-focus-controls{display:flex;gap:10px}
+.tb-focus-controls .tb-btn{min-height:64px;font-size:1.05rem;color:#f3ead9;border-color:#5a4a38}
+.tb-focus-controls .tb-main{flex:1.4}
+@media (prefers-reduced-motion: reduce){.tb-focus-line{box-shadow:0 0 10px 3px rgba(253,77,1,.45)}}
