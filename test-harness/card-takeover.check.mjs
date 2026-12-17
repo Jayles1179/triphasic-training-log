@@ -28,6 +28,12 @@ async function until(fn, timeout = 6000) {
 // --- Stylesheet: the takeover rules hide everything but the card ----------
 const css = readFileSync(SOURCE_DIR + "web/style.css", "utf8");
 const rule = selector => css.includes(selector);
+const gateway = readFileSync(SOURCE_DIR + "worker/index.mjs", "utf8");
+const originalBadge = gateway.match(/<img src="(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)" alt="CGA Athletics logo">/)?.[1];
+check("workout branding uses the exact existing CGA artwork", !!originalBadge && css.includes('--cga-logo:url("' + originalBadge + '")'));
+const watermarkRule = css.match(/body\.cga-takeover \.cga-work-bar::before\{([^}]+)\}/)?.[1] ?? "";
+check("watermark is decorative, out of flow and noninteractive", watermarkRule.includes("position:absolute") && watermarkRule.includes("pointer-events:none") && watermarkRule.includes("opacity:.14"));
+
 check("CSS hides the header while taking over", rule("body.cga-takeover header.top"));
 check("CSS hides the plan banner and tabs", rule("body.cga-takeover .hero") && rule("body.cga-takeover nav.tabs"));
 check("CSS hides the week/day picker and template setup",
@@ -81,6 +87,7 @@ try {
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
   const bar = doc.querySelector("#cga-work-bar");
+  check("the existing workout header carries the compact CGA wordmark", bar?.querySelector(".cga-work-row strong")?.textContent === "CGA Athletics");
   check("the top bar has Whole workout and Finish", shown(bar) && !!bar.querySelector("[data-cga-lookback]") && !!bar.querySelector("[data-cga-finish]"));
   check("the old progress box is gone (no safety warning today)", doc.querySelector("#cga-workout-flow")?.hidden === true);
   check("the top bar says where you are", /^Exercise 1 of \d+ · (Set|Attempt) 1 of \d+/.test(bar.querySelector(".cga-where")?.textContent ?? ""), bar.querySelector(".cga-where")?.textContent);
