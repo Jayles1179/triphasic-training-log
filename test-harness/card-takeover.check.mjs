@@ -28,6 +28,17 @@ async function until(fn, timeout = 6000) {
 // --- Stylesheet: the takeover rules hide everything but the card ----------
 const css = readFileSync(SOURCE_DIR + "web/style.css", "utf8");
 const rule = selector => css.includes(selector);
+const appSource = readFileSync(SOURCE_DIR + "web/app.js", "utf8");
+const tempoSource = appSource.slice(appSource.indexOf("function workoutTempoCue("),appSource.indexOf("function logRow("));
+const tempo = new Function(tempoSource + "\nreturn workoutTempoCue;")();
+const cue = (detail,unit="reps") => JSON.stringify(tempo({detail,unit}));
+check("tempo banner reads exact eccentric prescription", cue("Lower 5 sec, then drive up. Rest 90 sec.") === JSON.stringify([["Lower","5 sec"],["Lift","Drive up"]]));
+check("tempo banner reads exact isometric prescription", cue("Lower for about 2 sec, pause 3 sec, then drive up.") === JSON.stringify([["Lower","~2 sec"],["Pause","3 sec"],["Lift","Drive up"]]));
+check("tempo banner distinguishes controlled and explosive phases", cue("Lower under control, then explode up.") === JSON.stringify([["Lower","Controlled"],["Lift","Explosive intent"]]));
+check("tempo banner reads three-second challenge lowering", cue("Lower for three seconds; stop before form or effort exceeds the day's cap.") === JSON.stringify([["Lower","3 sec"]]));
+check("tempo banner does not mistake rest or timed holds for rep tempo", cue("Rest 90 sec.") === "null" && cue("Lower 5 sec, then drive up.","sec") === "null");
+check("tempo banner uses the performed exercise in each working card", appSource.includes("${workoutTempoBanner(exercise)}") && css.includes(".cga-tempo-banner{"));
+
 
 const overview = "body:not(.cga-takeover):not(.cga-lookback) .workout-panel";
 check("shared pre-start and full-workout card styling is not limited to active takeover",
