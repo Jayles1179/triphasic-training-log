@@ -1715,7 +1715,7 @@ function cgaReducedLoad(base,suggested,increment,floor,reduction) {
 // Presentation preference only; never changes the workout record or prescription.
 let cgaWorkoutDensity = "guided";
 try { if (localStorage.getItem("cga-workout-density-v1")==="compact") cgaWorkoutDensity="compact"; } catch {}
-let cgaPreviewExpanded = false;
+let cgaPreviewExpanded = true; // universal cards visible pre-start (Jason 2026-12-17 defect)
 function cgaDensityHTML() {
   return `<div class="cga-density" role="group" aria-label="Workout display"><button class="button" type="button" data-cga-density="guided" aria-pressed="${cgaWorkoutDensity==="guided"}">Guided</button><button class="button" type="button" data-cga-density="compact" aria-pressed="${cgaWorkoutDensity==="compact"}">Compact</button></div>`;
 }
@@ -1974,7 +1974,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const sessionKey=keyFor(state.week,state.day);
   if (cgaFocusSession!==sessionKey) {
     cgaFullWorkout=false;
-    cgaPreviewExpanded=false;
+    cgaPreviewExpanded=true;
     cgaLookBack=false;
     cgaFinishing=false;
     cgaFixKey=null;

@@ -116,8 +116,7 @@ async function reproTest(port) {
     // The new pre-start overview hides set inputs until Review all sets is expanded.
     // Exercise the real visible logging path, not a hidden input that cannot receive focus.
     const review = window.document.querySelector("[data-cga-preview]");
-    click(window, review);
-    check("repro setup: review exposes editable sets", review.getAttribute("aria-expanded") === "true");
+    check("repro setup: universal cards visible pre-start", review.getAttribute("aria-expanded") === "true");
     // Type a full valid set while the initial journal sync is still in flight.
     field(window, 0, "load").focus();
     type(window, field(window, 0, "load"), "215");
@@ -168,7 +167,6 @@ async function functionalSuite(port) {
   try {
     const { window } = await loadPage(origin);
     await until(() => synced(window));
-    click(window, window.document.querySelector("[data-cga-preview]"));
 
     // (a) valid weighted row: 215 lb / 3 reps / RPE 7
     type(window, field(window, 0, "load"), "215");
