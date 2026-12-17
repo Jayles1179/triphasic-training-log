@@ -1,0 +1,18 @@
+{
+  "appId": "fit.cgaathletics.app",
+  "appName": "CGA Athletics",
+  "webDir": "www",
+  "server": {
+    "allowNavigation": ["app.cgaathletics.fit"]
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b0d10",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#fd4d01"
+    }
+  }
+}

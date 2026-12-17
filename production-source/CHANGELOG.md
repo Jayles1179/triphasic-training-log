@@ -7,6 +7,7 @@
 - Control Room → Business: registrations, assessments, first workouts, trials, conversion, active paid, cancellations, billing retry, refunds, MRR (gross / after 15%), completion rate, Pulse feedback trend, support inbox — test accounts and Sandbox excluded.
 - iOS hook: a finished workout tells the native app the finished-workout count (review prompt timing); no-op in browsers.
 - Tests: `test-harness/app-membership.check.mjs` (77 checks), `test-harness/apple-root.test.mjs` (real Apple G3 + WWDR G6 chain through the Worker's verifier).
+
 ## 2026-12-17 — Universal-card/layout defect fix (Jason 6:26 PM ET screenshot)
 
 Root cause: pre-start preview mode hid every universal set card until Start/Review, so templates appeared undeployed; header/tabs/day cards overflowed at phone widths; PT bubble overlapped controls; unversioned assets risked stale device cache. Fix: universal cards visible pre-start on every template, header wraps/ellipsizes, tabs single-row scrollable, day cards fit text, PT bubble safe-area padded clear of clock/controls, assets version-stamped 20261217c. Rollback: revert the merge. PIN visual acceptance remains Jason's; issue #57 open.

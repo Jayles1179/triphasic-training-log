@@ -1,0 +1,130 @@
+name: iOS app build
+# Builds the CGA Athletics iOS app (Capacitor, ios-app/) on GitHub's macOS
+# runners — free for this public repository — on every pull request that
+# touches the app or the shared web engine. Unsigned simulator build: no
+# Apple credentials are needed or used here.
+#
+# The TestFlight job runs ONLY when Jason starts it by hand (Run workflow,
+# upload_to_testflight = true) AND the App Store Connect API key secrets
+# exist (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID). It never
+# runs on a pull request or a push.
+on:
+  pull_request:
+    paths:
+      - "ios-app/**"
+      - "production-source/web/onboarding-match.js"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+    inputs:
+      upload_to_testflight:
+        description: "Archive, sign and upload this commit to TestFlight"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  simulator-build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Install the app's Capacitor packages
+        working-directory: ios-app
+        run: npm ci --no-audit --no-fund
+      - name: Copy shared CGA sources and sync the iOS project
+        working-directory: ios-app
+        run: npm run sync
+      - name: Build for the iOS Simulator (unsigned)
+        working-directory: ios-app/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          app=$(find build/Build/Products -name 'App.app' -maxdepth 3 | head -1)
+          test -n "$app"
+          echo "Built $app"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -f "$app/public/index.html"
+          test -f "$app/public/onboarding-match.js"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$app/Info.plist"
+      - name: Boot a simulator and launch the app
+        working-directory: ios-app/ios/App
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$device"
+          app=$(find build/Build/Products -name 'App.app' -maxdepth 3 | head -1)
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" fit.cgaathletics.app
+          sleep 12
+          xcrun simctl io "$device" screenshot launch.png
+      - uses: actions/upload-artifact@v5
+        with:
+          name: simulator-launch-screenshot
+          path: ios-app/ios/App/launch.png
+
+  testflight:
+    if: github.event_name == 'workflow_dispatch' && inputs.upload_to_testflight
+    needs: simulator-build
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: app-store
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Require the App Store Connect API key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || { echo "::error::Secret $name is not set (see ios-app/RELEASE.md)"; exit 1; }
+          done
+      - name: Install and sync
+        working-directory: ios-app
+        run: npm ci --no-audit --no-fund && npm run sync
+      - name: Archive and upload to TestFlight
+        working-directory: ios-app/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$ASC_KEY_P8" > "$key"
+          trap 'rm -f "$key"' EXIT
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/CGA.xcarchive" "${auth[@]}" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive | tail -n 30
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/CGA.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" "${auth[@]}" | tail -n 30
+          echo "Uploaded build $GITHUB_RUN_NUMBER of commit $GITHUB_SHA to App Store Connect / TestFlight"
