@@ -79,6 +79,9 @@ for (let attempt = 0; attempt < 2; attempt++) {
   assert.equal(record.checkins.length,1);
   assert.equal(record.checkins[0].plan.alternative.program,"furnace");
   assert.match(record.checkins[0].plan.evidence,/averaged 50 min.*150 lb/);
+  assert.equal(record.checkins[0].plan.tone,"plan");
+  assert.equal(record.checkins[0].plan.steps.length,2);
+  assert.match(record.checkins[0].plan.programPriority,/readiness tier/);
   assert.equal(record.workouts.length,4);
   assert.deepEqual(record.workouts.map(workout => workout.program),["furnace","furnace","rpe","rpe"]);
   assert.equal(record.workouts[1].minutes,21);
@@ -97,6 +100,8 @@ assert.equal(nextBlock.status,200);
 const held = (await nextBlock.json()).checkins.find(entry => entry.id === pivot.id);
 assert.match(held.plan.action,/Stop the movement/);
 assert.equal(held.plan.alternative,null);
+assert.equal(held.plan.tone,"stop");
+assert.match(held.plan.steps[0],/Pause the painful work/);
 assert.equal(held.sessionKey,"15-2");
 
 await form("/members",{action:"revoke",user_id:member.id,program:"rpe"},owner);

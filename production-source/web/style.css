@@ -718,3 +718,34 @@ body:not(.cga-takeover):not(.cga-lookback) .workout-panel .workout-clock output{
   body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card .log-row.loadless{grid-template-columns:minmax(0,1fr);justify-content:stretch}
   body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card .set-done{grid-column:1/-1;width:100%}
 }
+
+
+/* CGA Pulse v2 — focused, high-contrast coaching surfaces. */
+html .pulse-layout,html:not([data-program="megan"]) .pulse-layout{
+  --pulse-ground:#0b0d10;--pulse-surface:#151a22;--pulse-card:#202a38;--pulse-orange:#ff783b;
+  --pulse-blue:#78d8ff;--pulse-green:#a3dfb8;--pulse-amber:#ffd08a;
+}
+html .pulse-layout .pulse-panel{border:1px solid #91512f;border-top:4px solid var(--pulse-orange)}
+html .pulse-layout .pulse-title h2{font-size:clamp(2.1rem,8vw,3rem);font-weight:900;color:#fff;letter-spacing:-.045em}
+html .pulse-layout .pulse-kicker{color:var(--pulse-orange);font-weight:850;letter-spacing:.13em}
+html .pulse-layout .pulse-mark{width:48px;height:48px;border-radius:12px;background:#ff783b;color:#16110e;display:grid;place-items:center;font-size:1.7rem;flex:none}
+html .pulse-layout .pulse-tile{background:var(--pulse-card);border-color:#526079;color:#f5f7fa}
+html .pulse-layout .pulse-tile:has(input:checked){background:#462718;border:2px solid var(--pulse-orange);color:#fff;box-shadow:inset 0 0 0 1px #ff783b}
+html .pulse-layout .pulse-apply{background:var(--pulse-orange);border-color:var(--pulse-orange);color:#17110d;font-weight:900}
+html .pulse-layout .trainer-response{border-left:4px solid var(--pulse-orange);background:var(--pulse-surface);color:#f5f7fa}
+html .pulse-layout .trainer-response[data-coaching-tone="recovery"]{border-left-color:var(--pulse-amber)}
+html .pulse-layout .trainer-response[data-coaching-tone="stop"]{border-left-color:#ff998a}
+.trainer-status-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;font-weight:850;color:var(--pulse-orange);margin:0 0 6px}
+[data-coaching-tone="recovery"] .trainer-status-label{color:var(--pulse-amber)}
+[data-coaching-tone="stop"] .trainer-status-label{color:#ff998a}
+.trainer-action-card,.trainer-evidence-card{border:1px solid #445064;border-radius:10px;background:var(--pulse-card);padding:12px;margin:10px 0}
+.trainer-action-card h3,.trainer-evidence-card h3{font-size:.8rem;color:var(--pulse-orange);text-transform:uppercase;letter-spacing:.055em;margin:0 0 6px}
+.trainer-evidence-card h3{color:var(--pulse-blue)}
+.trainer-action-card ol{padding-left:20px;margin:0}
+.trainer-action-card li{margin:5px 0;line-height:1.45}
+.trainer-evidence-card p{margin:0;line-height:1.45;color:#e1e7ef}
+.trainer-program-priority{padding-left:10px;border-left:2px solid var(--pulse-blue)}
+.trainer-program-priority strong{display:block;color:var(--pulse-blue);font-size:.8rem;margin-bottom:3px}
+html[data-program="megan"] .pulse-layout .panel{color:#f5f7fa;background:var(--pulse-surface)}
+html[data-program="megan"] .pulse-layout .pulse-apply{background:var(--pulse-orange);color:#17110d}
+.tabs a[data-tab="trainer"]{color:var(--accent);font-weight:850}
