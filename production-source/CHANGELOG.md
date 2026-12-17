@@ -1,3 +1,8 @@
+## 2026-12-17 — Guided / Compact workout presentation (Refs #57)
+- Shared workout overview, reversible Guided/Compact preference, contextual effort labels, active exercise video affordance, expandable logging help and load rationale, dedicated Personal Trainer control and streamlined focus layout. Correct the unrelated squat recommendation in jump practice and keep paired-exercise guidance with its movement.
+- Preserve existing program, readiness, logging, timer, tempo, swap, review/edit and circuit mechanics; no new services or assets.
+- Added card-takeover regression assertions. Exact-head CI, real-browser accessibility review, merge, deployment and live behavior verification still required; not a production-completion claim.
+
 ## 2026-12-17 — Tempo Line focus mode (REC-TUT-001 correction)
 
 Jason clarified Dec 17, 2026, 10:34 AM ET: the set experience is a line

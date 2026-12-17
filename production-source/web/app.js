@@ -620,9 +620,9 @@ function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
   if (key === "value" && !["min","ft","in"].includes(exercise.unit)) step = 1;
   // The RPE label carries the shared info button (survey fix): a client
   // who forgets what RPE means is looking at exactly this label.
-  const labelHTML = key === "rpe" ? `<span class="field-label">${label} ${infoButtonHTML("rpe")}</span>` : label;
+  const labelHTML = key === "rpe" ? `<span class="field-label"><span class="cga-effort-guided">How hard did that feel?${label.includes("optional") ? " (optional)" : ""}</span><span class="cga-effort-compact">${label}</span> ${infoButtonHTML("rpe")}</span>` : label;
   const hintHTML = key === "rpe" ? rpeStripHTML(value) : "";
-  return `<label>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && rpeBodyweightChallengeSource(exercise) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
+  return `<label${key === "rpe" ? ' class="cga-effort-field"' : ""}>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && rpeBodyweightChallengeSource(exercise) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
 const valueLabel = {reps:"Reps", "reps/side":"Reps per side", ft:"Feet", in:"Inches", sec:"Seconds", "sec/side":"Seconds per side", min:"Minutes"};
 // Store broad jumps in inches so old journals and synced entries share one format.
@@ -716,7 +716,8 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ${swapLink(exercise)} · ${setNumber} ${index+1}` : inRound ? swapLink(exercise) : setNumber+" "+(index+1)}</strong>
     <span>${alreadyLogged ? "Logged as " + exercise.name :
       (exercise.challengeOnly ? escapeHTML(exercise.name) + " · " : "") + "Target · " + dose(exercise)}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
-    ${alreadyLogged || (exercise.challengeOnly) ? howToHTML(exercise,true) : ""}
+    ${alreadyLogged || exercise.challengeOnly ? howToHTML(exercise,true) : `<div class="cga-active-demo">${howToHTML(exercise,true)}</div>`}
+    ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
     <div class="log-row ${exercise.weighted || (exercise.challengeOnly) || rpeBodyweightChallengeSource(exercise) ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
     ${logField(exercise,index,"value",valueLabel[exercise.unit],displayResult(exercise,values.value),
@@ -733,8 +734,8 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
 function adviceHTML(advice) {
   if (!advice) return "";
   const target = advice.weight ? `${advice.weight}${advice.units}` : "bodyweight";
-  return `<div class="notice load-advice"><strong>${advice.direction} · Start at ${target}</strong>
-    <div>Week ${advice.week} top logged load: ${advice.attempted}${advice.units}. ${advice.reason}</div></div>`;
+  return `<details class="notice load-advice"><summary><strong>${advice.direction} · Start at ${target}</strong> <span class="muted">Why?</span></summary>
+    <div>Week ${advice.week} top logged load: ${advice.attempted}${advice.units}. ${advice.reason}</div></details>`;
 }
 function performedExercise(active,index,original) {
   const results = currentRecord().sets;
@@ -826,9 +827,8 @@ function drillGroup(session,advice,originals) {
   const drills = session.exercises.filter(item=>groupIds.includes(item.id));
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
     <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
-    ${session.contrast ? `<h4>${swapLink(drills[0])}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}` : ""}
+    ${session.contrast ? `<div data-cga-exercise-context="squat"><h4>${swapLink(drills[0])}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}</div>` : ""}
     ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${swapLink(item)}</h4></div>`).join("")}
-    ${adviceHTML(advice.squat)}
     ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
       const performed = performedExercise(item,index,originals.get(item.id));
       return `<div class="drill"><p>${performed.detail}</p>${logRow(performed,index,true,advice[item.id],performed!==item)}</div>`;
@@ -874,11 +874,11 @@ function pairAccessoryBlocks(accessories) {
   return blocks;
 }
 function accessoryPairHTML(a, b, advice, originals) {
-  const head = (exercise,tag) => { return `<h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
+  const head = (exercise,tag) => { return `<div class="cga-pair-heading" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
-    ${adviceHTML(advice[exercise.id])}`; };
+    </div>`; };
   const cards = (exercise,tag) => Array.from({length:exercise.sets},(_,index)=>{
     const planned = rpeChallengeSelected(exercise,index);
     const performed = performedExercise(planned,index,originals.get(exercise.id));
@@ -1403,6 +1403,7 @@ function furnaceSessionHTML(session,saved) {
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}${info.minutes} min · ${info.formatLabel}</span></div>
     <p class="intro">${session.focus}</p>
     ${trainerWorkoutLink()}
+    ${cgaDensityHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
@@ -1425,6 +1426,7 @@ function renderSession() {
     <span class="badge">${session.rpeCircuit ? (session.pickerRange ?? "12–20") : session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${trainerWorkoutLink()}
+    ${cgaDensityHTML()}
     ${rpeCheckinHTML(session)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
@@ -1434,13 +1436,15 @@ function renderSession() {
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${trainerWorkoutLink()}
+    ${cgaDensityHTML()}
     ${workoutClockHTML(saved)}
     ${restartDayHTML(saved)}
-    <p class="muted quick-note">Enter your results, including RPE for weighted sets, then tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p>
+    <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap Done to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
     ${templateProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}${session.conjNotice ? `<div class="notice">${escapeHTML(session.conjNotice)}</div>` : ""}
+    <div class="cga-preview-tools"><button class="button" type="button" data-cga-preview aria-expanded="false">Review all sets</button></div>
     ${sessionExercises(session)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
@@ -1699,6 +1703,27 @@ function cgaReducedLoad(base,suggested,increment,floor,reduction) {
   const limit=Math.max(floor,Math.floor((base*(1-reduction)+1e-8)/increment)*increment);
   return Math.min(base,Number.isFinite(suggested)?suggested:base,limit);
 }
+// Presentation preference only; never changes the workout record or prescription.
+let cgaWorkoutDensity = "guided";
+try { if (localStorage.getItem("cga-workout-density-v1")==="compact") cgaWorkoutDensity="compact"; } catch {}
+let cgaPreviewExpanded = false;
+function cgaDensityHTML() {
+  return `<div class="cga-density" role="group" aria-label="Workout display"><button class="button" type="button" data-cga-density="guided" aria-pressed="${cgaWorkoutDensity==="guided"}">Guided</button><button class="button" type="button" data-cga-density="compact" aria-pressed="${cgaWorkoutDensity==="compact"}">Compact</button></div>`;
+}
+function cgaPaintDensity(panel) {
+  panel.dataset.density=cgaWorkoutDensity;
+  for (const button of panel.querySelectorAll("[data-cga-density]")) {
+    button.setAttribute("aria-pressed",String(button.dataset.cgaDensity===cgaWorkoutDensity));
+  }
+}
+function cgaPaintPreview(panel) {
+  panel.classList.toggle("cga-preview-expanded",cgaPreviewExpanded);
+  const button=panel.querySelector("[data-cga-preview]");
+  if (button) {
+    button.setAttribute("aria-expanded",String(cgaPreviewExpanded));
+    button.textContent=cgaPreviewExpanded?"Show exercise overview":"Review all sets";
+  }
+}
 let cgaFullWorkout = false;
 // Workout screen v2 (Jason, 2026-12-12): Whole workout opens a read-only
 // look-back; Fix reopens one logged set; Finish leaves the card for the
@@ -1747,6 +1772,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus) {
   bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
     <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
     ${trainerWorkoutLink(true)}
+    ${cgaDensityHTML()}
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
     ?? cards.slice(0,cards.indexOf(next)).find(card=>!card.classList.contains("recorded"));
@@ -1904,6 +1930,7 @@ function cgaApplyCircuitFocus(panel) {
     bar.hidden=false;
     bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
       ${trainerWorkoutLink(true)}
+    ${cgaDensityHTML()}
       <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;
     if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
     line.innerHTML="<span>Next</span>When the clock ends, tap Finish and enter your score";
@@ -1931,12 +1958,14 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const cards=[...panel.querySelectorAll(".set-card")];
   if (!cards.length) { // FURNACE circuits: the clock and the round's moves take over instead.
     if (furnaceProgram) cgaApplyCircuitFocus(panel);
+    cgaPaintDensity(panel);
     return;
   }
   const record=currentRecord();
   const sessionKey=keyFor(state.week,state.day);
   if (cgaFocusSession!==sessionKey) {
     cgaFullWorkout=false;
+    cgaPreviewExpanded=false;
     cgaLookBack=false;
     cgaFinishing=false;
     cgaFixKey=null;
@@ -1954,6 +1983,8 @@ function cgaApplyWorkoutFocus(scroll=false) {
     ?? remaining[0];
   const active=!record.finished && !!(record.workoutStartedAt || completed.length || sessionStatus(record)==="In progress");
   const paused=!record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null;
+  panel.classList.toggle("cga-preview",!active && !paused && !record.finished);
+  cgaPaintPreview(panel);
   const focus=active && !paused && !cgaFullWorkout && !cgaLookBack && !cgaFinishing && !!next;
   const lookBack=active && cgaLookBack;
   const previousFocusCard=document.activeElement?.closest('.set-card');
@@ -1963,6 +1994,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
   document.body.classList.toggle("cga-takeover",focus);
   document.body.classList.toggle("cga-lookback",lookBack);
   cgaPaintWorkBar(panel,cards,completed,next,focus);
+  cgaPaintDensity(panel);
   cgaPaintLookBack(panel,cards,record,next,lookBack);
   let toolbar=panel.querySelector("#cga-workout-flow");
   if (!toolbar) {
@@ -2027,6 +2059,9 @@ function cgaApplyWorkoutFocus(scroll=false) {
     card.dataset.cgaBaseValue=input.value;
     hint.textContent=reduced==null?" · Fatigue: choose a "+Math.round(fatigue.reduction*100)+"% lighter load":" · Fatigue-adjusted: "+reduced+" lb"+(perHand?" per hand":"");
     if (!touched && reduced!=null) input.value=String(reduced);
+  }
+  for (const context of panel.querySelectorAll("[data-cga-exercise-context]")) {
+    context.hidden=focus && context.dataset.cgaExerciseContext!==next?.dataset.rowExercise;
   }
   for (const section of panel.querySelectorAll(".exercise")) {
     const sectionCards=[...section.querySelectorAll(".set-card")];
@@ -2556,6 +2591,22 @@ view.addEventListener("click",event=>{
     return;
   }
   if (cgaRestartArmed) cgaRestartArmed=null;
+  if (button.hasAttribute("data-cga-density")) {
+    const density=button.dataset.cgaDensity;
+    if (density==="guided" || density==="compact") {
+      cgaWorkoutDensity=density;
+      try { localStorage.setItem("cga-workout-density-v1",density); } catch {}
+      const panel=button.closest(".workout-panel");
+      if (panel) cgaPaintDensity(panel);
+    }
+    return;
+  }
+  if (button.hasAttribute("data-cga-preview")) {
+    cgaPreviewExpanded=!cgaPreviewExpanded;
+    const panel=button.closest(".workout-panel");
+    if (panel) cgaPaintPreview(panel);
+    return;
+  }
   if (button.hasAttribute("data-cga-lookback")) {
     cgaLookBack=true; cgaFixKey=null;
     cgaApplyWorkoutFocus(false);

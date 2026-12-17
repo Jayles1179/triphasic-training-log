@@ -28,3 +28,17 @@ The shared shell and stylesheet serve Forged, Tone, Readiness, Athlete, FURNACE,
 
 ## Approved compact branding (v1.2)
 Use the exact existing CGA artwork, not an AI-generated substitute. In the normal shared shell, it replaces the existing small header mark; in active workouts (including circuits) the logo appears as a low-opacity 62px decorative watermark in the existing header, with no additional layout space or interaction. Use the compact CGA Athletics wordmark in the existing header, stronger exercise hierarchy, full-width primary set control and clearer rest-time numerals. Retain Tone's light theme and all existing exercise-video links, timer, reset, finish, review and logging behavior. The mockup is a visual reference, not a literal replacement for working UI. The regression suite verifies logo identity and the active header without weakening existing checks.
+
+
+## Guided / Compact workout hierarchy (v2 — owner approved December 17, 2026)
+Design for the beginner; engineer for the athlete. Less on the screen, more within reach.
+Reference patterns only: Hevy and Strong (efficient logging), Fitbod (exercise-specific education and recommendations), Nike Training Club (guided training), Apple Fitness+ (focus and accessible controls). All layout, assets and styling remain original CGA; no competitor code, artwork or trademarks copied into the app.
+
+- Guided is the default. Compact is a reversible device-local presentation preference, never a separate program or training-intensity tier.
+- Pre-start: session title, purpose, Start, Personal Trainer, display preference, warm-up and concise exercise overview. Review all sets reveals the full logging surface before start. Logging instructions and load rationale open on request.
+- Active: the existing focus controller presents the current set, progress, next movement, plan/review, timer and a prominent trainer link. Completed sets remain editable through Whole workout / Fix. Use existing exercise-specific in-app video links, including the explicit Watch how control on the active card.
+- Ask "How hard did that feel?" in Guided, retain numeric RPE and optionality. Compact shows RPE and denser fields. Switching views must preserve the same active set, entries, timers, prescription, safety caps and all saved data.
+- Load rationale belongs to the matching exercise, including paired and contrast sets. Do not show a squat load recommendation during unrelated jump practice. Required technique, safety, pain, readiness and fatigue warnings must remain visible in context, not removed as clutter.
+- Keep original branding and Tone's established theme, avoid redundant borders, large decorative elements and duplicate exercise headings. Orange is for actions and coaching emphasis; state is conveyed with text as well as color.
+- FURNACE retains its clock and circuit mechanics; shared trainer and display controls follow the same design system without altering the circuit.
+- Acceptance: existing full test suite on exact head; validate all member programs and custom themes, pre-start and pause, resume, review/edit, demo and terminology controls, effort fields, trainer, load advice, tempo and circuit controls, safety warnings and rest timers. Review actual browser layout at 320/375/390/430 CSS pixels with large text and keyboard. Deploy only by the existing authorized pipeline; verify live assets and authenticated behaviors before closing #57.

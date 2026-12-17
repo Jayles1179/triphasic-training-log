@@ -411,7 +411,7 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 
 /* Card takeover: during a started workout only the timer bar, the progress bar with the Full workout button, and the current set show. */
 body.cga-takeover header.top,body.cga-takeover #screening-root,body.cga-takeover .hero,body.cga-takeover nav.tabs,body.cga-takeover main.shell>p,body.cga-takeover .workout-layout>:not(.workout-panel){display:none!important}
-body.cga-takeover:not(.cga-circuit) .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise):not(#cga-work-bar){display:none!important}
+body.cga-takeover:not(.cga-circuit) .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise):not(#cga-work-bar):not(.info-tip-panel){display:none!important}
 body.cga-takeover .workout-panel .exercise>.howto{display:none!important}
 body.cga-takeover .workout-panel .exercise>.inline-swaps{margin:2px 0 10px}
 body.cga-takeover .workout-panel .exercise>.inline-swaps .swap-fold{min-height:48px;border-color:var(--orange)}
@@ -780,3 +780,57 @@ body.tb-focus-open{overflow:hidden}
 .tb-focus-controls .tb-btn{min-height:64px;font-size:1.05rem;color:#f3ead9;border-color:#5a4a38}
 .tb-focus-controls .tb-main{flex:1.4}
 @media (prefers-reduced-motion: reduce){.tb-focus-line{box-shadow:0 0 10px 3px rgba(253,77,1,.45)}}
+
+
+/* CGA Guided / Compact — approved shared workout information hierarchy.
+   Presentation only; existing movement order, prescriptions and safety stay intact. */
+.workout-panel .cga-density{display:flex;gap:4px;padding:4px;background:var(--panel);border-radius:10px;margin:8px 0 12px}
+.workout-panel .cga-density .button{flex:1;min-width:0;min-height:44px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit;font-weight:600}
+.workout-panel .cga-density .button[aria-pressed="true"]{border-color:var(--accent);background:var(--field-bg);font-weight:800}
+.workout-panel .cga-density .button:focus-visible,.workout-panel summary:focus-visible,.workout-panel .trainer-workout-link:focus-visible,.workout-panel .trainer-in-workout:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.workout-panel .trainer-workout-link,.workout-panel .trainer-in-workout{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:10px 12px;border:1px solid var(--accent);border-radius:10px;text-decoration:none;color:var(--accent);font-size:1rem;font-weight:750;margin:8px 0}
+.workout-panel .trainer-workout-link span{color:var(--muted);font-weight:500;text-align:right;line-height:1.3}
+.workout-panel .trainer-workout-link::after,.workout-panel .trainer-in-workout::after{content:"›";font-size:1.35rem;line-height:1}
+.workout-panel .cga-workout-help{margin:8px 0;line-height:1.5;color:var(--muted)}
+.workout-panel .cga-workout-help summary,.workout-panel .load-advice summary{cursor:pointer;min-height:44px;align-content:center;font-weight:650;color:inherit;overflow-wrap:anywhere}
+.workout-panel .cga-workout-help p{margin:4px 0 12px}
+.workout-panel .load-advice{border:0;border-radius:0;background:transparent;border-bottom:1px solid var(--line);padding:0 0 4px;margin:4px 0 8px;line-height:1.45}
+.workout-panel .load-advice>div{padding:4px 0 8px;color:var(--muted)}
+.workout-panel .load-advice summary .muted{font-size:.85rem;font-weight:500}
+.workout-panel .cga-preview-tools{display:none}
+.workout-panel.cga-preview .cga-preview-tools{display:block;margin:12px 0}
+.workout-panel.cga-preview .cga-preview-tools .button{min-height:44px;width:100%}
+.workout-panel.cga-preview:not(.cga-preview-expanded) .set-card,.workout-panel.cga-preview:not(.cga-preview-expanded) .round{display:none}
+.workout-panel .cga-active-demo{display:none}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .cga-active-demo{display:block}
+body.cga-takeover:not(.cga-circuit) .workout-panel .drill-demo{display:none}
+.workout-panel [data-cga-exercise-context][hidden]{display:none!important}
+.workout-panel .cga-active-demo .howto-video{display:inline-flex;align-items:center;min-height:44px;gap:6px;text-decoration:underline;font-weight:650}
+.workout-panel .cga-effort-compact{display:none}
+.workout-panel[data-density="compact"] .cga-effort-compact{display:inline}
+.workout-panel[data-density="compact"] .cga-effort-guided{display:none}
+.workout-panel[data-density="compact"] .rpe-strip,.workout-panel[data-density="compact"] .rpe-caption{display:none}
+.workout-panel[data-density="guided"] .set-card .log-row:not(.loadless){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.workout-panel[data-density="guided"] .set-card .log-row .cga-effort-field{grid-column:1/-1}
+.workout-panel[data-density="guided"] .set-card .log-row .set-done{grid-column:1/-1;min-height:48px}
+.workout-panel .set-card .field-label{min-width:0;overflow-wrap:anywhere}
+.workout-panel .set-card .cga-effort-field .field-label{font-size:.9rem}
+.workout-panel .set-card .cga-effort-field .info-tip-button{min-width:36px;min-height:36px}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{border:0;background:transparent;box-shadow:none;padding-inline:0}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .set-target{margin-bottom:6px}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-row{margin-block:8px;gap:8px}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next input{min-height:52px;font-size:1.25rem}
+body.cga-takeover:not(.cga-circuit) .workout-panel .cga-work-bar{flex-shrink:0}
+.workout-panel .set-card:not(.up-next){box-shadow:none}
+.workout-panel .set-card:not(.up-next):not(.recorded){border-color:transparent}
+.workout-panel .info-tip-panel{position:relative;z-index:1;overflow-wrap:anywhere}
+@media(max-width:460px){
+  .workout-panel .trainer-workout-link span{font-size:.8rem}
+  .workout-panel .cga-density .button{padding-inline:8px}
+  .workout-panel[data-density="guided"] .set-card .log-row:not(.loadless){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workout-panel[data-density="guided"] .set-card .log-row.loadless{grid-template-columns:minmax(0,1fr)}
+  .workout-panel[data-density="compact"] .set-card .log-row:not(.loadless){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .workout-panel .set-card .log-row>label{min-width:0}
+  .workout-panel .set-card .log-row input{max-width:100%;min-width:0}
+}
+@media(max-width:350px){.workout-panel .trainer-workout-link span{display:none}.workout-panel .cga-density{margin-block:6px}}
