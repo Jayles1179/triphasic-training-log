@@ -29,6 +29,9 @@ const session = value => safeRecord(value, {
   // fields; autoPaused marks a stale session frozen on restore.
   workoutPausedAt:numeric, workoutLastActiveAt:numeric,
   workoutAutoPaused:value => typeof value === "boolean",
+  // Auto-stop cap stamps (REC-TIMER-002).
+  workoutPlannedMin:numeric,
+  workoutAutoStopped:value => typeof value === "boolean",
   // RPE-template session stamps (optional; only the rpe program writes
   // them). The field set stays closed for everyone: unknown fields are
   // still rejected.
