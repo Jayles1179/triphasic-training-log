@@ -688,3 +688,33 @@ html[data-program="megan"] body.cga-takeover .set-card.up-next .set-done{color:#
 html[data-program="megan"] body.cga-takeover .cga-work-bar::before{opacity:.09}
 body.cga-takeover .workout-clock .banner-rest output{font-size:1.45rem;font-weight:850;letter-spacing:-.025em}
 @media(max-width:460px){body.cga-takeover .set-card.up-next .log-row:not(.loadless){grid-template-columns:repeat(3,minmax(0,1fr))}body.cga-takeover .set-card.up-next .log-row.loadless{grid-template-columns:minmax(0,1fr)}}
+
+
+/* CGA design system v1.3 — shared workout overview, including pre-start,
+   paused and full-workout views. The active takeover retains its own rules.
+   No change to prescription, logging, safety, exercise demos or timer state. */
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .exercise{padding:12px 0}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .exercise h3{font-size:1.2rem;line-height:1.2;letter-spacing:-.025em;margin:0 0 6px}
+.workout-panel .drill-demo{margin:3px 0}
+.workout-panel .drill-demo h4{font-size:.875rem;line-height:1.3;margin:0}
+.workout-panel .load-advice{font-size:.875rem;line-height:1.4;padding:9px 10px;margin:8px 0;border-radius:var(--cga-radius-8)}
+.workout-panel .round{border:0;border-top:1px solid var(--line);border-radius:0;padding:0;margin:8px 0 0}
+.workout-panel .round summary{min-height:44px;padding:10px 0;font-size:1rem;line-height:1.3}
+.workout-panel .round .drill{padding:6px 0 0;margin:4px 0 0}
+.workout-panel .round .drill:first-of-type{border-top:0}
+.workout-panel .drill p{font-size:.875rem;line-height:1.35;margin:0 0 5px}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card{padding:10px;margin:6px 0;border-radius:var(--cga-radius-8)}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-target{display:grid;gap:2px;margin-bottom:4px}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-target>strong{font-size:1rem;line-height:1.3;overflow-wrap:anywhere}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-target>span{font-size:.875rem;line-height:1.35}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card input{min-height:44px;font-size:1rem;font-variant-numeric:tabular-nums}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card .set-done{min-height:44px;border-radius:var(--cga-radius-8)}
+html:not([data-program="megan"]) body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card:not(.recorded) .set-done:not(:disabled){background:var(--cga-brand);border-color:var(--cga-brand);color:var(--cga-onAccent)}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-footer{font-size:.8rem;margin-top:4px}
+body:not(.cga-takeover):not(.cga-lookback) .workout-panel .workout-clock output{font-size:1.2rem}
+@media(max-width:460px){
+  body:not(.cga-takeover):not(.cga-lookback) .workout-panel.panel{padding:12px 10px calc(96px + env(safe-area-inset-bottom,0px))}
+  body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card .log-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card .log-row.loadless{grid-template-columns:minmax(0,1fr);justify-content:stretch}
+  body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card .set-done{grid-column:1/-1;width:100%}
+}
