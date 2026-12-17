@@ -79,14 +79,19 @@ function trainerResponse(entry, session, saved, exercises) {
   const alternative = plan.alternative;
   const haveAlternative = alternative && trainerState.record.entitlements.includes(alternative.program);
   const inCurrentWorkout = entry.program === trainerProgramId() && entry.sessionKey === trainerKey();
-  return `<section class="panel trainer-response">
+  const tone = ["stop","recovery","plan"].includes(plan.tone) ? plan.tone : profile.barrier === "pain" ? "stop" : profile.barrier === "recovery" ? "recovery" : "plan";
+  const status = {stop:"Pause movement",recovery:"Recovery first",plan:"Session guidance"}[tone];
+  return `<section class="panel trainer-response" data-coaching-tone="${tone}">
+    <p class="trainer-status-label">${status}</p>
     <h2>${inCurrentWorkout ? "Your trainer’s recommendation" : "Your last trainer check-in"}</h2>
     ${inCurrentWorkout ? "" : `<p class="muted">${escapeHTML(trainerPrograms[entry.program])} · ${trainerSessionLabel(entry.sessionKey)}</p>`}
     <p><strong>${escapeHTML(plan.action)}</strong></p>
     <p>${escapeHTML(plan.why)}</p>
-    ${plan.evidence ? `<p class="muted">${escapeHTML(plan.evidence)}</p>` : ""}
+    ${plan.steps?.length ? `<div class="trainer-action-card"><h3>Your next steps</h3><ol>${plan.steps.map(step=>`<li>${escapeHTML(step)}</li>`).join("")}</ol></div>` : ""}
+    ${plan.evidence ? `<div class="trainer-evidence-card"><h3>From your training log</h3><p>${escapeHTML(plan.evidence)}</p></div>` : ""}
+    ${plan.programPriority ? `<p class="trainer-program-priority"><strong>Program priority</strong> ${escapeHTML(plan.programPriority)}</p>` : ""}
     ${plan.next ? `<h3>What to focus on next</h3><p>${escapeHTML(plan.next)}</p>` : ""}
-    ${inCurrentWorkout ? trainerWorkoutOptions(profile, session, saved, exercises) : ""}
+    ${inCurrentWorkout && tone !== "stop" ? trainerWorkoutOptions(tone === "recovery" ? {...profile,barrier:"recovery"} : profile, session, saved, exercises) : ""}
     ${alternative ? `<h3>Another program to consider</h3><p><strong>${escapeHTML(trainerPrograms[alternative.program])}</strong> · ${escapeHTML(alternative.why)}</p>
       ${haveAlternative ? `<a class="button" href="/programs?p=${encodeURIComponent(alternative.program)}">Open ${escapeHTML(trainerPrograms[alternative.program])}</a>`
         : "<p>Ask your coach about switching. This check-in is saved in your member record for them to review.</p>"}` : ""}
