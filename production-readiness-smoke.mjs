@@ -55,7 +55,7 @@ assert.ok(rows.some(x=>x.id===result.id)&&rows.some(x=>x.id===pain.id&&x.hold===
 console.log('LIVE authenticated isolated readiness: sign-in, identity, forged identity rejection, origin gate, persistence, band limit, Rubric v2 settled rules (pain eases, illness rests, missing sleep rescaled) passed');
 // Tasks 35-36: the daily check-in scores with the same code in the browser.
 const app=await (await request(origin+'/',{headers})).text();
-assert.ok(app.includes('<script src="readiness-v2.js" defer></script>'),'App shell does not load readiness-v2.js');
+assert.match(app,/<script src="readiness-v2\.js(\?v=[^"]*)?" defer><\/script>/,'App shell does not load readiness-v2.js');
 const browser=await request(origin+'/readiness-v2.js?live='+Date.now(),{headers});
 assert.equal(browser.status,200);
 const browserCode=await browser.text();
@@ -64,7 +64,7 @@ console.log('LIVE Rubric v2 in the daily check-in: app shell loads readiness-v2.
 
 const trainer = origin + '/api/trainer';
 assert.equal((await request(trainer)).status,401);
-assert.ok(app.includes('data-tab="trainer"') && app.includes('src="trainer.js"'));
+assert.ok(app.includes('data-tab="trainer"') && /src="trainer\.js(\?v=[^"]*)?"/.test(app));
 const trainerInput = {
   id:crypto.randomUUID(), program:'rpe', sessionKey:'8-0', fit:'pivot', barrier:'time',
   focus:'trunk', goal:'time', minutes:15, exerciseKey:'', exercise:'',
