@@ -75,7 +75,8 @@ const trainerProgramPriority = {
   conjugate:"Keep heavy and speed days distinct; compare speed work at the same wave and variation.",
   functional:"Prioritize controlled unilateral work, stable positions and pain-free ranges.",
   essentials:"Protect foundational movement patterns and the nonconsecutive training days.",
-  alloy:"Keep the main strength and engine work distinct; compare matching conditioning formats."
+  alloy:"Keep the main strength and engine work distinct; compare matching conditioning formats.",
+  tut:"Hold the prescribed tempo on every rep; add load only where the full tempo held."
 };
 function trainerRecentSignals(recent) {
   const window = recent.slice(0,3);
