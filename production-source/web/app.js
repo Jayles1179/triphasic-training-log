@@ -1652,7 +1652,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus) {
     const done=g.cards.filter(card=>card.classList.contains("recorded")).length;
     return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%"></i></span>`;
   }).join("");
-  bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+  bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
     <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
     ${trainerWorkoutLink(true)}
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
@@ -1809,7 +1809,7 @@ function cgaApplyCircuitFocus(panel) {
   if (!focus) { bar.hidden=true; line?.remove(); }
   else {
     bar.hidden=false;
-    bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>Workout</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+    bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
       ${trainerWorkoutLink(true)}
       <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;
     if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
