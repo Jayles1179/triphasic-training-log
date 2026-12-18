@@ -1021,3 +1021,44 @@ body{padding-bottom:var(--cga-dock-clearance)}
 html[data-program="megan"] .workout-panel .set-card{background:linear-gradient(165deg,#ffffff,#faf5ff);box-shadow:0 18px 38px rgba(147,51,234,.14),inset 0 1px 0 #fff}
 html[data-program="megan"] .inline-demo-poster.cga-demo-art,html[data-program="megan"] .cga-demo-placeholder{background:linear-gradient(150deg,#f3eef9,#fbe9f4)}
 html[data-program="megan"] .cga-demo-name{color:#2e2235}
+
+/* Compact, touch-first week navigation — shared by every workout template. */
+.week-plan{padding:12px;display:grid;gap:10px}
+.training-phases > summary.week-nav-trigger{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  list-style:none;min-height:60px;padding:10px 13px;border:1px solid #ff956c;
+  border-radius:12px;background:#201b1a;cursor:pointer;
+}
+.week-nav-trigger::-webkit-details-marker{display:none}
+.training-phases summary .week-nav-copy{margin:0;display:grid;min-width:0;gap:2px;text-align:left}
+.training-phases summary .week-nav-week{font-size:1.25rem;line-height:1.15;color:#ff956c;letter-spacing:-.025em;font-weight:850}
+.training-phases summary .week-nav-phase{margin:0;font-size:.87rem;line-height:1.3;color:#b6cbf7;font-weight:650;overflow-wrap:anywhere}
+.training-phases summary .week-nav-action{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0;color:#ffaf8f;font-size:.82rem;font-weight:750;flex:none}
+.week-nav-chevron{width:9px;height:9px;border-bottom:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);margin:-4px 2px 0 0}
+.training-phases[open] .week-nav-chevron{transform:rotate(225deg);margin:4px 2px 0 0}
+.training-phases[open] > .week-nav-trigger{margin-bottom:12px}
+.week-plan .week-tally{margin:0;font-size:.81rem;line-height:1.3}
+.week-plan .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px;margin:0}
+.week-plan .day{position:relative;min-width:0;min-height:64px;padding:6px 2px 5px;display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;border-radius:10px;background:#1d2531;box-shadow:none}
+.week-plan .day[aria-pressed="true"]{background:#ff956c;border-color:#ffaf8f;color:#101318;box-shadow:none}
+.week-plan .day-number{display:grid;justify-items:center;gap:0;font-size:.75rem;line-height:1.05;font-weight:650;word-break:normal;overflow-wrap:normal}
+.week-plan .day-number b{font-size:1.18rem;font-weight:850;line-height:1.1}
+.week-plan .day[aria-pressed="true"] .day-number{color:inherit}
+.week-nav-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0;margin:-1px}
+.week-nav-status-icon{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;opacity:.7}
+.day[data-status="In progress"] .week-nav-status-icon{background:currentColor}
+.day[data-status="Finished"] .week-nav-status-icon{width:9px;height:6px;border:0;border-left:2px solid #a3dfb8;border-bottom:2px solid #a3dfb8;border-radius:0;transform:rotate(-45deg);opacity:1}
+.day[data-status="Finished"][aria-pressed="true"] .week-nav-status-icon{border-color:currentColor}
+.week-nav-selected{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;line-height:1.3;padding:0 2px}
+.week-nav-selected strong{color:var(--ink);font-size:.91rem;font-weight:750;overflow-wrap:anywhere}
+.week-nav-selected-status{color:var(--muted);font-size:.8rem;font-weight:650}
+.week-nav-selected-status[data-status="Finished"]{color:var(--green)}
+.week-nav-selected-status[data-status="In progress"]{color:var(--accent)}
+.week-nav-trigger:focus-visible,.week-plan .day:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html[data-program="megan"] .training-phases > summary.week-nav-trigger{background:#f6eefc;border-color:#8050ae}
+html[data-program="megan"] .training-phases summary .week-nav-week,html[data-program="megan"] .training-phases summary .week-nav-action{color:#713aa1}
+html[data-program="megan"] .training-phases summary .week-nav-phase{color:#4f5f93}
+html[data-program="megan"] .week-plan .day[aria-pressed="true"]{background:#713aa1;color:white;border-color:#713aa1;box-shadow:none}
+html[data-program="megan"] .day[data-status="Finished"]:not([aria-pressed="true"]) .week-nav-status-icon{border-color:#237344}
+html[data-program="megan"] .week-nav-selected-status[data-status="Finished"]{color:#237344}
+html[data-program="megan"] .week-nav-selected-status[data-status="In progress"]{color:#713aa1}
