@@ -112,7 +112,11 @@ const cgaMainLiftIds = new Set([
   "al-boxjump", "al-squatjump", "al-snapdown", "al-march", "al-kbswing", "al-dbswing", "al-mbpass", "al-plyopush",
   "ig-squat", "ig-goblet", "ig-rdl", "ig-dbrdl", "ig-bench", "ig-dbbench",
   "ig-box", "ig-bridge", "ig-incline", "ig-jump", "ig-rise", "ig-squat-easy", "ig-swing", "ig-snap", "ig-hinge-easy", "ig-throw", "ig-fastpush", "ig-wall",
-  "al-fin-carry", "al-fin-lunge", "al-fin-wallball", "al-fin-thruster"
+  "al-fin-carry", "al-fin-lunge", "al-fin-wallball", "al-fin-thruster",
+  // COBALT: the main lifts (HIGH/MID and the LOW versions) and the week-8
+  // retests stay; the stretch-focused accessories rotate.
+  "co-squat", "co-goblet", "co-rdl", "co-dbrdl", "co-dbbench", "co-bwsquat", "co-hingedrill", "co-incline",
+  "co-squat-benchmark", "co-goblet-benchmark", "co-rdl-benchmark", "co-dbrdl-benchmark", "co-dbbench-benchmark"
 ]);
 function cgaIsMainWork(exercise) {
   const id = String(exercise?.id ?? "");
@@ -224,6 +228,17 @@ const cgaCoachRotations = {
     "al-row": [["Single-arm cable row", cgaNeed(cgaW, "cables")], ["Bench-supported dumbbell row", cgaW], ["Chest-supported dumbbell row", cgaPH]],
     "al-pallof": [["Half-kneeling cable Pallof press", cgaNeed(cgaBW, "cables")], ["Dead bug", cgaBW], ["Bird dog", cgaBW]],
     "al-rfess": [["Dumbbell split squat", cgaPH], ["Dumbbell reverse lunge", cgaPH], ["Dumbbell lateral lunge", cgaPH]]
+  },
+  // COBALT: every pick keeps the stretched position the template is built on.
+  cobalt: {
+    "co-legcurl": [["Single-leg dumbbell Romanian deadlift", cgaW], ["Stability-ball hamstring curl", cgaNeed(cgaBW, "stabilityBall")], ["Slider hamstring curl", cgaBW]],
+    "co-pullover": [["Single-arm cable pulldown", cgaNeed(cgaW, "cables")], ["Bent-over dumbbell row", cgaPH], ["Band pulldown", cgaNeed(cgaBW, "bands")]],
+    "co-rfess": [["Dumbbell split squat", cgaPH], ["Dumbbell reverse lunge", cgaPH], ["Goblet reverse lunge", cgaW]],
+    "co-incline-db": [["Neutral-grip dumbbell bench press", cgaPH], ["Landmine press", cgaW], ["Cable chest press", cgaNeed(cgaW, "cables")]],
+    "co-cablerow": [["Single-arm cable row", cgaW], ["Chest-supported dumbbell row", cgaPH], ["Bench-supported dumbbell row", cgaW]],
+    "co-cablelat": [["Lateral raise", cgaPH], ["Rear-delt raise", cgaPH], ["Seated dumbbell overhead press", cgaPH]],
+    "co-goblet-deep": [["Double dumbbell front squat", cgaPH], ["Dumbbell split squat", cgaPH], ["Dumbbell box squat", cgaW]],
+    "co-calf": [["Seated dumbbell calf raise", cgaW], ["Bent-knee calf raise", cgaBW], ["Supported single-leg calf raise", cgaBW]]
   },
   ignition: {
     "ig-row": [["Chest-supported dumbbell row", cgaPH], ["Bench-supported dumbbell row", cgaW], ["Band row", cgaNeed(cgaBW, "bands")]],

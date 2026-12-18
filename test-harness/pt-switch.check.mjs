@@ -22,7 +22,7 @@ import { makeChecker } from "./stats-vm.mjs";
 
 const { check, finish } = makeChecker();
 const web = new URL("../production-source/web/", import.meta.url);
-const ALL = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "tut"];
+const ALL = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "tut"];
 
 // ---------- Part A ----------
 let currentProgram = "rpe";
@@ -132,7 +132,7 @@ const midProgram = { sessions: { "0-0": { finished: "2026-12-01T18:00:00.000Z", 
 await send("/api/journal", { method: "PATCH", headers: { Cookie: rpe, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(midProgram) });
 const before = database.prepare("SELECT data FROM training_logs WHERE user_id = 'mid-switch'").get().data;
 const shell = await (await send("/", { headers: { Cookie: rpe } })).text();
-check("the app shell loads the finder engine the PT uses", shell.includes('<script src="onboarding-match.js?v=20261218-coach" defer></script>') &&
+check("the app shell loads the finder engine the PT uses", shell.includes('<script src="onboarding-match.js?v=20261218-cobalt" defer></script>') &&
   shell.indexOf("onboarding-match.js") < shell.indexOf("trainer.js"));
 const chosen = await send("/programs?p=ignition", { headers: { Cookie: member } });
 check("the PT's switch link changes programs in one tap (signed selection, no PIN)", chosen.status === 303 && chosen.headers.get("location") === "/" && cookieOf(chosen).startsWith("triphasic_program=ignition."));

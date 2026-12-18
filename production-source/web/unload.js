@@ -50,7 +50,9 @@ const cgaUnloadSwapNames = {
   // IGNITION
   "ig-squat": "Goblet squat", "ig-rdl": "Dumbbell Romanian deadlift", "ig-bench": "Dumbbell bench press",
   // ALLOY
-  "al-squat": "Goblet squat", "al-rdl": "Dumbbell Romanian deadlift", "al-bench": "Dumbbell bench press"
+  "al-squat": "Goblet squat", "al-rdl": "Dumbbell Romanian deadlift", "al-bench": "Dumbbell bench press",
+  // COBALT (its dumbbell main lifts need no easier version)
+  "co-squat": "Goblet squat", "co-rdl": "Dumbbell Romanian deadlift"
 };
 
 function cgaProgramName() {
