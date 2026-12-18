@@ -136,13 +136,13 @@ try {
     `found ${pairs.length}`);
   check("(b) pair 1 is A row / B lunge, interleaved A,B,A,B,A,B",
     JSON.stringify(pairHeads(pairs[0]).map(h => h.replace(/\s+/g, " "))) ===
-      JSON.stringify(["A Chest-supported DB row", "B Supported reverse lunge"]) &&
+      JSON.stringify(["A Chest-supported DB row", "B Rear-foot-elevated split squat"]) &&
     JSON.stringify(orderOf(pairs[0])) === JSON.stringify(
-      ["row#0:A", "lunge:supported-reverse-lunge#0:B", "row#1:A", "lunge:supported-reverse-lunge#1:B", "row#2:A", "lunge:supported-reverse-lunge#2:B"]),
+      ["row#0:A", "lunge:rear-foot-elevated-split-squat#0:B", "row#1:A", "lunge:rear-foot-elevated-split-squat#1:B", "row#2:A", "lunge:rear-foot-elevated-split-squat#2:B"]),
     orderOf(pairs[0]).join(" "));
-  check("(b) pair 2 is A DB Romanian deadlift (3 sets) / B side plank with rotation (2), then the deadlift finishes straight",
+  check("(b) pair 2 is A kickstand RDL (3 sets) / B half-kneeling thoracic rotation (2) — the week 5-6 coach rotation, then the deadlift finishes straight",
     JSON.stringify(orderOf(pairs[1])) === JSON.stringify(
-      ["db-rdl#0:A", "rotation-reach#0:B", "db-rdl#1:A", "rotation-reach#1:B", "db-rdl#2:A"]),
+      ["db-rdl:dumbbell-kickstand-romanian-deadlift#0:A", "rotation-reach:half-kneeling-thoracic-rotation#0:B", "db-rdl:dumbbell-kickstand-romanian-deadlift#1:A", "rotation-reach:half-kneeling-thoracic-rotation#1:B", "db-rdl:dumbbell-kickstand-romanian-deadlift#2:A"]),
     orderOf(pairs[1]).join(" "));
 
   // (h) log pair 1's A set: journal + rest timer behave as for straight sets
@@ -164,7 +164,7 @@ try {
     doc.querySelector("#rest-label")?.textContent.includes("Chest-supported DB row"),
     doc.querySelector("#rest-label")?.textContent);
   check("(h) the next card after A set 1 is B set 1 — the rotation is the page order",
-    orderOf(pairs[0])[1] === "lunge:supported-reverse-lunge#0:B");
+    orderOf(pairs[0])[1] === "lunge:rear-foot-elevated-split-squat#0:B");
 
   // (c)+(d) Week 5 Monday (index 4, day 0): practice drills + squat
   // straight; ring row (3 sets) pairs with side plank (2 sets); calf is
@@ -177,13 +177,13 @@ try {
   check("(a) week 5 squat day: squat is standalone straight sets, no pair tags",
     !!squat && !squat.classList.contains("superset-pair") && !squat.querySelector(".pair-tag"));
   const dayPairs = pairSections();
-  const plankPair = dayPairs.find(s => s.querySelector('[data-row-log-key="plank"]'));
-  check("(c) rotated cable row / side plank interleave, then cable row finishes straight",
+  const plankPair = dayPairs.find(s => s.querySelector('[data-row-log-key^="plank"]'));
+  check("(c) rotated chest-supported row / suitcase hold interleave, then the row finishes straight",
     !!plankPair && JSON.stringify(orderOf(plankPair)) === JSON.stringify(
-      ["ring-row:seated-cable-row#0:A", "plank#0:B", "ring-row:seated-cable-row#1:A", "plank#1:B", "ring-row:seated-cable-row#2:A"]),
+      ["ring-row:chest-supported-dumbbell-row#0:A", "plank:suitcase-hold#0:B", "ring-row:chest-supported-dumbbell-row#1:A", "plank:suitcase-hold#1:B", "ring-row:chest-supported-dumbbell-row#2:A"]),
     plankPair ? orderOf(plankPair).join(" ") : "pair not found");
-  const calf = sectionFor("calf");
-  check("(d) the odd accessory (calf raise) renders straight, unpaired",
+  const calf = sectionFor("calf:supported-single-leg-calf-raise");
+  check("(d) the odd accessory (rotated calf raise) renders straight, unpaired",
     !!calf && !calf.classList.contains("superset-pair") && cardsOf(calf).length === 2);
 
   // (f) pairing stability: week 1 Monday pairs the same accessories
