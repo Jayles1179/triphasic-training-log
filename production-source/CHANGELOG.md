@@ -1,3 +1,12 @@
+## 2026-12-18 — Switch programs through the PT (Jason 12:57 PM ET)
+
+Jason: let members switch programs mid-program by asking the PT; the PT asks a series of questions to find the right next program.
+- CGA Pulse (the PT) now has "I want to switch programs" on every program, and a "Need a change" check-in offers it too. The PT asks the four finder questions one at a time (goal, experience, equipment, time) with Back and "Keep my current program", then shows a best fit and two alternatives from the shared engine (cgaProgramMatch.quickMatch — same answers as /programs/find).
+- One tap ("Switch to …") switches through the existing signed /programs selection — no PIN. Each card says whether the member starts at week 1 or picks up where they left off; the current program is recognized; programs the member doesn't hold are never linked ("ask Jason"); control-room previews never switch.
+- Mid-program safe: the old program's journal is untouched and returns whole when they switch back. Readiness, screening and effort limits apply the same in every program.
+- The app shell now loads onboarding-match.js before trainer.js. Assets 20261218-switch. New test-harness/pt-switch.check.mjs (24 checks); production smoke checks the live app loads the switch build.
+Rollback: revert the merge.
+
 ## 2026-12-18 — Program library, program finder, every-program access, momentum panel, plain language (Jason 10:46/10:54 AM ET)
 
 Jason: members should feel they get the best value and more. Organize the templates, add questions that point people to the right program, give access to every program, use last-session RPE for upcoming weights, build an accountability loop (streaks, PRs, check-ins), and clean up jargon for novices and experienced lifters.
