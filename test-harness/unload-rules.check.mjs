@@ -45,6 +45,9 @@ const templates = {
   "program-essentials.js": { name: "essentials", weeks: 8, unload: CYCLE_UNLOADS },
   "program-ignition.js": { name: "ignition", weeks: 8, unload: CYCLE_UNLOADS },
   "program-alloy.js": { name: "alloy", weeks: 8, unload: CYCLE_UNLOADS },
+  // COBALT's week 4 is its own "in between" bridge unload (sets kept, see
+  // below); its week 8 is the full shared unload, so that is the week halved.
+  "program-cobalt.js": { name: "cobalt", weeks: 8, unload: CYCLE_UNLOADS, halveWeek: 7 },
   "program-furnace.js": { name: "furnace", weeks: 17, unload: CYCLE_UNLOADS }
 };
 
@@ -55,7 +58,7 @@ for (const [file, expect] of Object.entries(templates)) {
     JSON.stringify(u.cgaUnloadWeekList()) === JSON.stringify(expect.unload), JSON.stringify(u.cgaUnloadWeekList().map(w => w + 1)));
   if (label === "furnace") continue;
   // Half the sets on a normal unload week, benchmarks untouched.
-  const week = expect.unload[0];
+  const week = expect.halveWeek ?? expect.unload[0];
   let halved = 0, kept = 0, tests = 0, testsKept = 0;
   for (let day = 0; day < 4; day++) {
     let raw, wrapped;
@@ -94,8 +97,8 @@ for (const [file, expect] of Object.entries(templates)) {
 }
 
 // Built-in unload weeks keep their own volume (Forged's unload + retest, now
-// cycle week 8, and Megan week 8).
-for (const [file, week] of [["program.js", 7], ["program-megan.js", 7]]) {
+// cycle week 8, Megan week 8, and COBALT's week-4 bridge unload).
+for (const [file, week] of [["program.js", 7], ["program-megan.js", 7], ["program-cobalt.js", 3]]) {
   const u = load(file);
   let same = true;
   for (let day = 0; day < 3; day++) {
@@ -103,7 +106,7 @@ for (const [file, week] of [["program.js", 7], ["program-megan.js", 7]]) {
     const out = u.getSession(week, day, { sets: {} });
     raw.exercises.forEach((ex, i) => { if (out.exercises[i].sets !== ex.sets) same = false; });
   }
-  check(`${file === "program.js" ? "Forged week 8 (its unload + retest)" : "Megan week 8"} (already an unload) keeps its own set counts`, same);
+  check(`${file === "program.js" ? "Forged week 8 (its unload + retest)" : file === "program-cobalt.js" ? "COBALT week 4 (its bridge unload)" : "Megan week 8"} (already an unload) keeps its own set counts`, same);
 }
 
 // Heavy barbell lifts start as the easier version (planned swap).

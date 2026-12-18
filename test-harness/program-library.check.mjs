@@ -40,7 +40,7 @@ execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" 
 const matchContext = vm.createContext({});
 vm.runInContext(read("onboarding-match.js") + "\nglobalThis.M = cgaProgramMatch;", matchContext);
 const M = matchContext.M;
-const MEMBER_IDS = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "tut"];
+const MEMBER_IDS = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "tut"];
 const placed = M.CATEGORIES.flatMap(category => category.programs);
 check("(a) every member template is in exactly one category", MEMBER_IDS.every(id => placed.filter(p => p === id).length === 1) && placed.length === MEMBER_IDS.length, placed.join());
 check("(a) every template states level, weekly shape, length and equipment",
@@ -60,6 +60,8 @@ check("(b) a new lifter who wants speed starts on Foundry Strength with the spee
   speedNew.program === "essentials" && speedNew.alternatives.join() === "functional,ignition", speedNew.alternatives.join());
 check("(b) experienced strength, 4+ days in a gym → Tempered", q({ goal: "strength", experience: "advanced", equipment: "gym", time: "more" }).program === "conjugate");
 check("(b) conditioning in short sessions → FURNACE", q({ goal: "conditioning", experience: "intermediate", equipment: "gym", time: "short" }).program === "furnace");
+check("(b) build muscle with a gym → COBALT, PULSE next", (r => r.program === "cobalt" && r.alternatives[0] === "tut")(q({ goal: "muscle", experience: "intermediate", equipment: "gym", time: "standard" })));
+check("(b) build muscle without a barbell → PULSE, COBALT next", (r => r.program === "tut" && r.alternatives.includes("cobalt"))(q({ goal: "muscle", experience: "intermediate", equipment: "dumbbells", time: "standard" })));
 check("(b) achy joints → PULSE", q({ goal: "joints", experience: "intermediate", equipment: "gym", time: "standard" }).program === "tut");
 check("(b) every answer set returns one best fit and two different alternatives",
   M.FINDER.goal.every(([goal]) => M.FINDER.experience.every(([experience]) => M.FINDER.equipment.every(([equipment]) => M.FINDER.time.every(([time]) => {

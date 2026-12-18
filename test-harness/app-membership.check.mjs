@@ -138,7 +138,7 @@ const assess = await call("/api/app/assessment", { method: "POST", token: A.toke
 check("assessment recommends ONE program with reasons", assess.status === 200 && assess.data.program === "functional" && assess.data.reasons.length >= 2, JSON.stringify(assess.data).slice(0, 160));
 check("a retaken assessment replaces the recommendation, and membership includes every program (Jason, 2026-12-18)",
   database.prepare("SELECT program FROM entitlements WHERE user_id = ? ORDER BY program").all(A.account.id).map(r => r.program).join() ===
-    ["alloy", "athlete", "conjugate", "essentials", "functional", "furnace", "ignition", "rpe", "tut"].join() &&
+    ["alloy", "athlete", "cobalt", "conjugate", "essentials", "functional", "furnace", "ignition", "rpe", "tut"].join() &&
   database.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").get(A.account.id).program === "functional");
 check("the assessment offers two alternatives", Array.isArray(assess.data.alternatives) && assess.data.alternatives.length === 2);
 const ent = database.prepare("SELECT program FROM entitlements WHERE user_id = ?").all(A.account.id).map(r => r.program);

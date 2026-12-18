@@ -16,7 +16,8 @@ const cgaProgramMatch = (() => {
     alloy:{name:"ALLOY", summary:"Strength and fitness together: a heavy lift, power work and a short cardio finisher each session."},
     athlete:{name:"Athlete", summary:"Power and strength for sport: fast lifts like cleans, jumps and a main lift that changes each day."},
     conjugate:{name:"Tempered", summary:"Heavy days and speed days each week for experienced barbell lifters."},
-    ignition:{name:"IGNITION", summary:"Speed and explosiveness: each heavy strength set is paired with a fast jump, throw or sprint drill."}
+    ignition:{name:"IGNITION", summary:"Speed and explosiveness: each heavy strength set is paired with a fast jump, throw or sprint drill."},
+    cobalt:{name:"COBALT", summary:"Build muscle: three full-body sessions where every exercise works the muscle in its stretched position."}
   };
   // The program library's organization (Jason, 2026-12-18): every member
   // template sits in exactly ONE goal-based category, with its level,
@@ -25,7 +26,7 @@ const cgaProgramMatch = (() => {
   // confidence. The picker page and the program finder both read this.
   const CATEGORIES = [
     {id:"start", name:"Start Here", blurb:"New to lifting, coming back, or short on time.", programs:["essentials"]},
-    {id:"strength", name:"Strength & Muscle", blurb:"Get stronger and build muscle on the big lifts.", programs:["rpe", "tut", "conjugate"]},
+    {id:"strength", name:"Strength & Muscle", blurb:"Get stronger and build muscle on the big lifts.", programs:["rpe", "cobalt", "tut", "conjugate"]},
     {id:"speed", name:"Speed, Power & Sport", blurb:"Run faster, jump higher, move quicker for your sport.", programs:["ignition", "athlete"]},
     {id:"conditioning", name:"Conditioning & Fat Loss", blurb:"Build your engine and burn more in less time.", programs:["furnace", "alloy"]},
     {id:"move", name:"Move Better", blurb:"Balance, single-leg strength and a strong trunk for life and sport.", programs:["functional"]}
@@ -39,6 +40,7 @@ const cgaProgramMatch = (() => {
     athlete:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"60 min", equipment:"Barbell & rack"},
     furnace:{level:"All levels", week:"Up to 4 circuit days", minutes:"10–20 min circuits", equipment:"Dumbbells & kettlebells"},
     alloy:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"45–60 min", equipment:"Full gym"},
+    cobalt:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"40–55 min", equipment:"Full gym"},
     functional:{level:"All levels", week:"3 days + optional", minutes:"45 min", equipment:"Dumbbells or a full gym"}
   };
   // Plain-English guide to the words members see in the app (Jason,
@@ -127,8 +129,10 @@ const cgaProgramMatch = (() => {
       program = "functional";
       reasons.push("It trains the way daily life and work load you: carrying, single-leg strength, rotation and stability.");
     } else if (goals.has("muscle")) {
-      program = "tut";
-      reasons.push("Tempo-controlled sets keep every rep under tension — a reliable driver of muscle growth.");
+      program = barbellAccess && a.daysPerWeek >= 3 && a.minutes >= 45 ? "cobalt" : "tut";
+      reasons.push(program === "cobalt"
+        ? "Every exercise works the muscle in its stretched position, with three sets at most — a time-efficient way to build muscle."
+        : "Tempo-controlled sets keep every rep under tension — a reliable driver of muscle growth.");
     } else {
       program = "rpe";
       reasons.push("Full-body strength around one main lift a day, scaled to how you feel.");
@@ -148,7 +152,8 @@ const cgaProgramMatch = (() => {
   const ALTERNATES = {
     essentials:["functional", "tut"], functional:["ignition", "essentials"], rpe:["tut", "alloy"],
     tut:["rpe", "functional"], furnace:["alloy", "functional"], alloy:["furnace", "rpe"],
-    athlete:["ignition", "functional"], conjugate:["rpe", "athlete"], ignition:["athlete", "functional"]
+    athlete:["ignition", "functional"], conjugate:["rpe", "athlete"], ignition:["athlete", "functional"],
+    cobalt:["tut", "rpe"]
   };
   // The program finder (Jason, 2026-12-18): four quick questions inside
   // the member area, pointing to ONE best fit plus two alternatives. It
@@ -191,8 +196,9 @@ const cgaProgramMatch = (() => {
       reasons.push(program === "conjugate" ? "You’re experienced with four or more days: heavy days and speed days drive your main lifts."
         : "One main lift a day, with every set guided by how hard it feels (RPE).");
     } else if (goal === "muscle") {
-      program = "tut";
-      reasons.push("Timed lowering, pauses and lifts keep every rep under tension — a reliable way to build muscle.");
+      program = gym ? "cobalt" : "tut";
+      reasons.push(program === "cobalt" ? "Every exercise works the muscle in its stretched position, three sets at most — more legs and back than mirror muscles."
+        : "Timed lowering, pauses and lifts keep every rep under tension — a reliable way to build muscle.");
     } else if (goal === "conditioning") {
       program = gym && time !== "short" ? "alloy" : "furnace";
       reasons.push(program === "alloy" ? "Each session pairs a heavy lift with a short engine finisher: strong and fit together."
@@ -204,7 +210,7 @@ const cgaProgramMatch = (() => {
       program = "functional";
       reasons.push("Carrying, single-leg strength, rotation and balance — the way daily life loads you.");
     }
-    if (!gym && ["rpe", "conjugate", "athlete", "alloy", "ignition"].includes(program)) {
+    if (!gym && ["rpe", "conjugate", "athlete", "alloy", "ignition", "cobalt"].includes(program)) {
       reasons.push("Exercises that need equipment you don’t have use their listed alternatives.");
     } else if (!gym) {
       reasons.push("Every exercise has a listed alternative for the equipment you have.");
@@ -212,7 +218,7 @@ const cgaProgramMatch = (() => {
     reasons.push("Your daily readiness check-in scales each session up or down, and your logged effort (RPE) sets your next weights.");
     // The alternates follow the goal, not just the pick: a beginner who
     // wants speed still sees the speed programs as where to go next.
-    const goalPrograms = {strength:["rpe", "tut"], muscle:["tut", "rpe"], speed:["functional", "ignition"], sport:["functional", "athlete"],
+    const goalPrograms = {strength:["rpe", "tut"], muscle:["cobalt", "tut"], speed:["functional", "ignition"], sport:["functional", "athlete"],
       conditioning:["furnace", "alloy"], everyday:["functional", "essentials"], joints:["tut", "functional"]}[goal];
     const alternatives = [...goalPrograms, ...ALTERNATES[program]].filter((id, index, list) => id !== program && list.indexOf(id) === index).slice(0, 2);
     return {ok:true, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons, alternatives};

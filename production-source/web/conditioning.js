@@ -98,6 +98,10 @@ function choicesFor(dateKey,week,entries) {
     const settings=rpeSettings();
     return {plans:["high","mid","low"].map(band=>{const [ex]=athConditioningSession(band,settings);return [ex.name,ex.target,band==="low"?2:3,ex.detail];}),reason:"PULSE tempo block — optional conversational conditioning between tempo days. Choose walking, a stationary bike or a rowing machine on Day 4. Skip if pain is present."};
   }
+  if (typeof programMeta !== "undefined" && programMeta.program === "cobalt") {
+    const settings=rpeSettings();
+    return {plans:["high","low"].map((band,i)=>{const [ex]=athConditioningSession(band,settings);return [ex.name,ex.target,[3,2][i],ex.detail];}),reason:"COBALT — easy Zone 2 cardio that supports recovery between muscle days: about 40 minutes when fresh (30 on a MID day), an easy 20 when running low. Skip if pain is present."};
+  }
   if (typeof programMeta !== "undefined" && programMeta.program === "alloy") {
     const settings=rpeSettings();
     return {plans:["high","mid","low"].map((band,i)=>{const [ex]=athConditioningSession(week%4===3&&band==="high"?"mid":band,settings);return [ex.name,ex.target,[8,4,2][i],ex.detail];}),reason:"ALLOY — the engine day follows your readiness: the Norwegian 4×4 when fresh, Zone 2 when middling, an easy session when running low. Weeks 4 and 8 skip the 4×4. Skip if pain is present."};
@@ -139,7 +143,7 @@ function renderConditioning() {
   // list is exactly what it has always been.
   const types = typeof programMeta !== "undefined" && programMeta.program === "megan"
     ? ["Run","Run–walk","Walk","Bike","Other"]
-    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "functional", "essentials", "alloy", "tut", "ignition"].includes(programMeta.program)
+    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "functional", "essentials", "alloy", "tut", "ignition", "cobalt"].includes(programMeta.program)
     ? ["Run","Run–walk","Walk","Treadmill","Bike","Rowing","Other"]
     : ["Run","Run–walk","Walk","Treadmill","Other"];
   const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});

@@ -24,7 +24,7 @@ const shell=await request(origin+'/',{headers});
 assert.equal(shell.status,200);
 const shellHTML=await shell.text();
 if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
-assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-coach')&&shellHTML.includes('trainer.js?v=20261218-guide'),'Live app does not load the PT program-switch build');
+assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-cobalt')&&shellHTML.includes('trainer.js?v=20261218-guide'),'Live app does not load the PT program-switch build');
 console.log('LIVE PT program switch: app loads the finder engine and the switch-enabled PT');
 // Program finder (2026-12-18): read-only, live on production.
 const finder=await request(origin+'/programs/find',{headers});
@@ -133,7 +133,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261218-guide')&&shellHTML.includes('style.css?v=20261218-guide')&&shellHTML.includes('exercise-videos.js?v=20261218-guide'));
+assert.ok(shellHTML.includes('app.js?v=20261218-cobalt')&&shellHTML.includes('style.css?v=20261218-guide')&&shellHTML.includes('exercise-videos.js?v=20261218-guide'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
