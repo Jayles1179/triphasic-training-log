@@ -356,6 +356,7 @@ const pinnedExerciseVideos = {
   "Stability-ball dead bug": "YJ5bdWsArg8",
   "Stability-ball dumbbell bench press": "ladkmO31ZiU",
   "Stability-ball hamstring curl": "GuBKVfK-Kt4",
+  "Lying leg curl": "bvs-Y_qgghE",
   "Stability-ball rollout": "zeSD85M2t6c",
   "Staggered glute bridge": "0rM_JMXgOZI",
   "Standing ankle rock": "Ft6Xswa4iXU",
