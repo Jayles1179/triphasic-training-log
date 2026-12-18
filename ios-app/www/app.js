@@ -222,7 +222,7 @@ const QUESTIONS = [
     ["intermediate", "Consistent", "I’ve trained regularly for a year or more"], ["advanced", "Experienced", "Several years of structured barbell training"]] },
   { key: "goals", title: "What matters most right now?", note: "Choose up to three.", multi: 3, options: [
     ["strength", "Get stronger"], ["health", "Health & longevity"], ["everyday", "Everyday & family strength"], ["fat_loss", "Lose fat"],
-    ["muscle", "Build muscle"], ["conditioning", "Fitness & conditioning"], ["sport", "Sport performance"]] },
+    ["muscle", "Build muscle"], ["conditioning", "Fitness & conditioning"], ["sport", "Sport performance"], ["speed", "Speed, agility & explosiveness"]] },
   { key: "equipment", title: "Where will you train?", options: [
     ["full_gym", "A full gym", "Barbells, racks, dumbbells, machines"], ["home_gym", "A home gym", "Barbell and rack, some dumbbells"],
     ["dumbbells", "Dumbbells or kettlebells", "No barbell"], ["minimal", "Minimal equipment", "Bands and bodyweight"]] },
@@ -310,6 +310,7 @@ function recommendation() {
   <h1 tabindex="-1">${esc(r.name)}</h1>
   <p class="lede">${esc(r.summary)}</p>
   <div class="card"><h2>Why it fits you</h2><ul class="reasons">${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+  ${(r.alternatives ?? []).length ? `<div class="card"><h2>Your membership includes every program</h2><p style="margin:0 0 8px">Start here, and switch any time from “My programs.” Also a good fit for you:</p><ul class="reasons">${r.alternatives.map(id => cgaProgramMatch.PROGRAMS[id]).filter(Boolean).map(p => `<li><strong>${esc(p.name)}</strong> — ${esc(p.summary)}</li>`).join("")}</ul></div>` : ""}
   <div class="card"><h2>Before your first workout</h2><p style="margin:0">You’ll answer a short PAR-Q+ safety screening. Some answers keep effort capped until a CGA coach clears you — that’s by design. CGA Athletics is fitness programming and education, not medical care.</p></div>
   <div class="spacer"></div>
   <div class="stack">

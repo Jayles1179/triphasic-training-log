@@ -112,6 +112,7 @@ function sessionRecapHTML(record) {
     <p><strong>${summary.tonnage > 0 ? dashLb(summary.tonnage) : "No loaded volume"}</strong> total volume · ${summary.completedSets} completed ${summary.completedSets === 1 ? "set" : "sets"}</p>
     ${dashTalliesLine(summary)}
     ${framing ? `<p class="dash-context">${framing}</p>` : ""}
+    ${sessionRecordsHTML(key, history)}
     ${mine.length ? `<div class="trophy-new"><h4>Trophies earned</h4><ul class="trophy-list">${mine.map(trophy => dashTrophyItem(trophy)).join("")}</ul></div>` : ""}
     ${progress.length ? `<div class="trophy-progress"><h4>Progress toward your next milestones</h4>${progress.map(dashProgressLine).join("")}</div>` : ""}
     <p><a href="#achievements">View all achievements</a></p>
@@ -124,6 +125,73 @@ function dashTrophyItem(trophy) {
 }
 function dashProgressLine(line) {
   return `<div class="trophy-line"><span>${dashEscape(line.text)}</span><progress max="100" value="${line.percent}" aria-label="${dashEscape(line.title)}"></progress></div>`;
+}
+
+// ---- Momentum: the accountability loop (Jason, 2026-12-18) --------------------
+// One glance at the top of every workout: the current run of consistent
+// weeks, this week's finished workouts and check-ins, the newest personal
+// records and the next milestone. Derived from the journal on every render;
+// nothing is stored. Copy rules above still hold: only what was done is
+// counted — no lost-streak, missed or "beat" wording. Members under the
+// screening caps see consistency and check-ins only, never load.
+const MOMENTUM_WEEKLY_TARGET = typeof TROPHY_CONFIG !== "undefined" ? TROPHY_CONFIG.streak.minSessionsPerWeek : 2;
+function momentumData(sessions, viewedWeek) {
+  const history = statsHistory(sessions);
+  const perWeek = new Map();
+  for (const session of history) perWeek.set(session.week, (perWeek.get(session.week) ?? 0) + 1);
+  const latest = history.length ? Math.max(...history.map(session => session.week)) : null;
+  // The live run: consecutive qualifying weeks ending at the latest week
+  // trained (or the week before it, while the latest is still underway).
+  let streak = 0;
+  if (latest !== null) {
+    let week = (perWeek.get(latest) ?? 0) >= MOMENTUM_WEEKLY_TARGET ? latest : latest - 1;
+    while (week >= 0 && (perWeek.get(week) ?? 0) >= MOMENTUM_WEEKLY_TARGET) { streak++; week--; }
+  }
+  const checkins = Object.entries(sessions ?? {}).filter(([key, record]) =>
+    /^\d+-\d+$/.test(key) && record?.checkin && Number(key.split("-")[0]) === viewedWeek).length;
+  const totalCheckins = Object.entries(sessions ?? {}).filter(([key, record]) => /^\d+-\d+$/.test(key) && record?.checkin).length;
+  const records = [];
+  for (const item of Object.values(statsExerciseProgress(history))) {
+    for (const record of item.records) records.push({name: item.name, ...record});
+  }
+  records.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return {history, streak, weekDone: perWeek.get(viewedWeek) ?? 0, checkins, totalCheckins, records};
+}
+function momentumHTML() {
+  if (typeof statsHistory !== "function") return "";
+  const data = momentumData(state.sessions, state.week);
+  const capped = dashCapped();
+  const {earned, metrics} = achievementsMerged(data.history);
+  const next = trophyProgress(metrics, new Set(earned.map(trophy => trophy.id)), {capped})[0];
+  const weekLeft = Math.max(0, MOMENTUM_WEEKLY_TARGET - data.weekDone);
+  const streakText = data.streak > 0
+    ? `${data.streak} ${data.streak === 1 ? "week" : "weeks"} in a row`
+    : "Start your streak";
+  const streakNote = data.streak > 0
+    ? `${MOMENTUM_WEEKLY_TARGET}+ workouts each week`
+    : `Finish ${MOMENTUM_WEEKLY_TARGET} workouts this week`;
+  const recent = capped ? [] : data.records.slice(0, 3);
+  return `<section class="momentum" aria-label="Your momentum">
+    <div class="momentum-grid">
+      <div class="momentum-stat"><span>Streak</span><strong>${dashEscape(streakText)}</strong><small>${dashEscape(streakNote)}</small></div>
+      <div class="momentum-stat"><span>This week</span><strong>${data.weekDone} ${data.weekDone === 1 ? "workout" : "workouts"}</strong><small>${weekLeft ? `${weekLeft} more keeps your streak going` : "Weekly goal reached"}</small></div>
+      <div class="momentum-stat"><span>Check-ins</span><strong>${data.checkins} this week</strong><small>${data.totalCheckins} in total</small></div>
+      ${capped ? "" : `<div class="momentum-stat"><span>Personal records</span><strong>${data.records.length}</strong><small>${recent.length ? "Newest below" : "Your first one is coming"}</small></div>`}
+    </div>
+    ${recent.length ? `<ul class="momentum-prs">${recent.map(record =>
+      `<li><strong>PR</strong> ${dashEscape(record.name)} · est. ${dashLb(record.estimate)} <small>up from ${dashLb(record.previous)}</small></li>`).join("")}</ul>` : ""}
+    ${next ? `<div class="trophy-line momentum-next"><span>Next: ${dashEscape(next.text)}</span><progress max="100" value="${next.percent}" aria-label="${dashEscape(next.title)}"></progress></div>` : ""}
+  </section>`;
+}
+// The personal records set in one session, for its recap.
+function sessionRecordsHTML(key, history) {
+  if (dashCapped()) return "";
+  const today = [];
+  for (const item of Object.values(statsExerciseProgress(history))) {
+    for (const record of item.records) if (record.session === key) today.push({name: item.name, ...record});
+  }
+  return today.length ? `<div class="trophy-new momentum-today"><h4>New personal ${today.length === 1 ? "record" : "records"} today</h4><ul class="momentum-prs">${today.map(record =>
+    `<li><strong>PR</strong> ${dashEscape(record.name)} · est. ${dashLb(record.estimate)} <small>up from ${dashLb(record.previous)}</small></li>`).join("")}</ul></div>` : "";
 }
 
 // ---- Progress dashboard -----------------------------------------------------

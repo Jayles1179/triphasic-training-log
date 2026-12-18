@@ -90,7 +90,7 @@ const infoTips = {
 <p><strong>Cardio — the talk test:</strong> 3–4 full conversation · 5–6 short sentences · 7–8 a few words at a time · 9–10 can't talk.</p>
 <p>Readiness-template days carry an RPE cap (HIGH 8 · MID 7 · LOW 6): sets should stay at or under the cap, and the app eases the weight when one goes over. The older Borg scale runs 6–20 (roughly heart rate ÷ 10) — 1–10 is the gym standard.</p>` },
   band: { title: "HIGH, MID and LOW days",
-    body: "Your check-in answers deploy one of three tiers. HIGH is the full day — the barbell anchor in straight sets under an RPE 8 cap. MID is the middle gear — a straight-set main lift, then a dumbbell/kettlebell circuit, cap 7. LOW is the gentle day — a bodyweight circuit plus a mobility flow, cap 6. A LOW day still counts: it advances the rotation and never counts as a failed day." }
+    body: "Your check-in answers pick one of three levels for today. HIGH is the full workout — the main barbell lift for all its sets, kept at effort 8 or below. MID is a lighter version — the main lift, then a dumbbell or kettlebell circuit, kept at effort 7 or below. LOW is an easy day — a bodyweight circuit and stretching, effort 6 or below. A LOW day still counts: it moves you forward in the program and is never a failed day." }
 };
 // Conjugate's plain-language explainers (design §1A) live in its
 // program module; they join the shared map only when that module is
@@ -102,10 +102,10 @@ if (essentialsProgram) {
 <p>Stay within the cap shown for this exercise. The next-set suggestion holds or lowers your load based on your reps and effort. Consider the smallest available increase only after two comfortable sessions.</p>
 <p>Keep optional conditioning at a pace that lets you speak in full sentences.</p>`;
 }
-if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
-if (tutProgram) infoTips.band.body = "HIGH: the full CGA Pulse tempo dose at the prescribed tempo. MID: one set cut and load down 10–20%, tempo unchanged. LOW: the lightest version — fewer sets, easy load, same honest tempo. Pain overrides training.";
-if (alloyProgram) infoTips.band.body = "HIGH: power opener, the heavy main lift under an RPE 8 cap, a unilateral pair and the full engine finisher. MID: fewer sets, cap 7, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. Pain overrides training.";
-if (ignitionProgram) infoTips.band.body = "HIGH: strength then explosive work with full recovery; only experienced, cleared lifters use jumps or throws. MID: grounded speed, lighter loading and fewer rounds. LOW: controlled bodyweight work only. Unload weeks use grounded work. Stop if pain or speed loss occurs.";
+if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower effort limits. LOW: supported, low-impact movement with no jumps. If something hurts, stop and swap it.";
+if (tutProgram) infoTips.band.body = "HIGH: the full CGA Pulse workout at the timed pace. MID: one set fewer and 10–20% lighter, same timed pace. LOW: the lightest version — fewer sets, easy weights, same timed pace. If something hurts, stop and swap it.";
+if (alloyProgram) infoTips.band.body = "HIGH: a quick power exercise, the heavy main lift at effort 8 or below, a single-leg pair and the full cardio finisher. MID: fewer sets, effort 7 or below, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. If something hurts, stop and swap it.";
+if (ignitionProgram) infoTips.band.body = "HIGH: a heavy set, then a fast movement, with full rest; only experienced, cleared lifters use jumps or throws. MID: fast movements that keep your feet on the ground, lighter weights and fewer rounds. LOW: slow, controlled bodyweight work only. Lighter weeks also keep your feet on the ground. Stop if something hurts or you slow down noticeably.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
   return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;
@@ -1447,6 +1447,7 @@ function furnaceScoreHTML(session,saved) {
 function furnaceSessionHTML(session,saved) {
   const info = session.furnaceCircuit;
   return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
+    ${typeof momentumHTML === "function" && !saved?.finished ? momentumHTML() : ""}
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}${info.minutes} min · ${info.formatLabel}</span></div>
     <p class="intro">${session.focus}</p>
@@ -1470,6 +1471,7 @@ function renderSession() {
   session.exercises = activeExercises(session,saved);
   const action = workoutAction(sessionStatus(saved));
   if (templateProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
+    ${typeof momentumHTML === "function" && !saved?.finished ? momentumHTML() : ""}
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge">${session.rpeCircuit ? (session.pickerRange ?? "12–20") : session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
@@ -1479,6 +1481,7 @@ function renderSession() {
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
   return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
+    ${typeof momentumHTML === "function" && !saved.finished ? momentumHTML() : ""}
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
@@ -1698,7 +1701,7 @@ function renderProgress() {
     <div class="metric"><span>${retestLabel || "Retest"}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `${typeof momentumHTML === "function" ? `<section class="panel">${momentumHTML()}</section>` : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?

@@ -517,14 +517,16 @@ async function appAssessment(env, row, body) {
   await env.DB.prepare(`INSERT INTO readiness_profiles (user_id, job_tier, sleep_target_hrs, updated_at) VALUES (?, ?, 8, ?)
     ON CONFLICT(user_id) DO UPDATE SET job_tier = excluded.job_tier, updated_at = excluded.updated_at`)
     .bind(row.user_id, answers.jobTier, now).run();
-  // The recommended program becomes the account's program: home program
-  // if it has none yet, and an entitlement (open while the membership is).
-  // A retaken assessment replaces the recommendation (earlier programs'
-  // journals stay stored and return if that program is recommended again).
+  // The recommended program becomes the account's home program if it has
+  // none yet. Membership includes EVERY CGA program (Jason, 2026-12-18:
+  // "give them access to all the programs, not just one"), open while
+  // the membership is; the member lands on the latest recommendation and
+  // switches from "My programs". Each program keeps its own journal.
   if (!row.program) await env.DB.prepare("UPDATE accounts SET program = ? WHERE user_id = ?").bind(result.program, row.user_id).run();
-  await env.DB.prepare("DELETE FROM entitlements WHERE user_id = ?").bind(row.user_id).run();
-  await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
-    .bind(row.user_id, result.program, now).run();
+  for (const program of MEMBER_PROGRAMS) {
+    await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
+      .bind(row.user_id, program.id, now).run();
+  }
   return json(result);
 }
 async function completedWorkouts(env, userId) {

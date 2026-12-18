@@ -192,8 +192,8 @@ try {
   clickEl(rDom, rDoc.querySelector("[data-info-tip='band']"));
   const bandPanel = await until(() => rDoc.querySelector(".info-tip-panel"));
   check("(b) tapping the band 'i' opens the tier explainer",
-    !!bandPanel && rDoc.querySelector(".info-tip-panel").textContent.includes("HIGH is the full day") &&
-    rDoc.querySelector(".info-tip-panel").textContent.includes("LOW is the gentle day"),
+    !!bandPanel && rDoc.querySelector(".info-tip-panel").textContent.includes("HIGH is the full workout") &&
+    rDoc.querySelector(".info-tip-panel").textContent.includes("LOW is an easy day"),
     rDoc.querySelector(".info-tip-panel")?.textContent.slice(0, 80));
   clickEl(rDom, rDoc.querySelector("[data-info-tip='band']"));
   check("(b) tapping it again closes the panel",
@@ -506,7 +506,7 @@ try {
   await until(() => fDoc.querySelector(".circuit-move"));
   clickEl(fDom, fDoc.querySelector(".rpe-band-banner [data-info-tip='band']"));
   check("(g) Furnace deployed: the banner 'i' opens the tier explainer (the view renders the panel now)",
-    await until(() => fDoc.querySelector(".info-tip-panel")?.textContent.includes("HIGH is the full day")));
+    await until(() => fDoc.querySelector(".info-tip-panel")?.textContent.includes("HIGH is the full workout")));
   clickEl(fDom, fDoc.querySelector(".rpe-band-banner [data-info-tip='band']"));
   check("(g) Furnace deployed: tapping it again closes the panel",
     await until(() => !fDoc.querySelector(".info-tip-panel")));
