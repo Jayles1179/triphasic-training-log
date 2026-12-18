@@ -204,57 +204,57 @@ const PROGRAM_PAGES = {
     brand:'TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>', brandLabel:"Triphasic workouts",
     themeColor:"#9333ea", attrs:' data-program="megan"'},
   rpe:{script:"program-rpe.js", title:"RPE Training Log",
-    description:"A readiness-based full-body training template: score the day, train the tier it deploys.",
+    description:"Full-body strength training that adjusts to how you feel each day.",
     eyebrow:"RPE TRAINING TEMPLATE", heading:"Train by Feel",
-    blurb:"Full-body sessions built around one rotating anchor lift. Every day starts with a readiness score — the score deploys the tier, and every working set is capped by RPE.",
+    blurb:"Full-body sessions built around one main lift that changes each day. A quick check-in on how you feel picks today's level — full, medium or easy — and an effort limit (RPE) keeps every set in the right zone.",
     brand:'RPE<span class="brand-light"> TRAINING</span>', brandLabel:"RPE Training workouts",
     themeColor:"#101318", attrs:""},
   athlete:{script:"program-athlete.js", title:"Athlete Training Log",
-    description:"A readiness-based power and strength template for athletes: Olympic lifts, plyometrics and a rotating anchor, scaled by the day's readiness.",
+    description:"Power and strength for athletes: fast lifts, jumps and one main lift a day, adjusted to how you feel.",
     eyebrow:"ATHLETE TRAINING TEMPLATE", heading:"Built for Sport",
-    blurb:"Total-body sessions built around Olympic lifts, jumps and one rotating anchor lift. Every day starts with a readiness check-in — the score deploys the tier, and the Olympic openers stay capped for speed and positions.",
+    blurb:"Total-body sessions built around fast lifts (cleans and snatches), jumps and one main lift that changes each day. A quick check-in on how you feel picks today's level, and the fast lifts stay light enough to move quickly with good form.",
     brand:'ATHLETE<span class="brand-light"> TRAINING</span>', brandLabel:"Athlete Training workouts",
     themeColor:"#101318", attrs:""},
   furnace:{script:"program-furnace.js", title:"Furnace Training Log",
-    description:"Furnace timed total-body circuits for CGA Athletics members: AMRAP, EMOM, for-time and interval circuits scaled to the day by the readiness check-in.",
+    description:"Timed total-body circuits. How you feel today sets how long the clock runs.",
     eyebrow:"FURNACE TRAINING TEMPLATE", heading:"Beat the Clock",
-    blurb:"Total-body circuits against the clock — the readiness check-in deploys the tier, and the tier sets the clock: HIGH 20 minutes, MID 15, LOW 10. Every circuit keeps score, and the score is the progression.",
+    blurb:"Total-body circuits against the clock. Your check-in sets the clock: 20 minutes on a strong day, 15 on a medium day, 10 on an easy day. Every circuit keeps a score — beat it over time and you're getting fitter.",
     brand:'FURNACE<span class="brand-light"> TRAINING</span>', brandLabel:"Furnace Training workouts",
     themeColor:"#fd4d01", attrs:""},
   functional:{script:"program-functional.js", title:"Functional Performance Training Log",
-    description:"Eight weeks of unilateral strength, multiplanar power, movement quality and readiness-based conditioning.",
+    description:"Eight weeks of single-leg strength, power in every direction, better movement and conditioning.",
     eyebrow:"8-WEEK FUNCTIONAL PERFORMANCE", heading:"Move Strong. Move Well.",
-    blurb:"Three full-body sessions and optional conditioning. Dynamic preparation, crisp power, paired strength and trunk stability — scaled by readiness.",
+    blurb:"Three full-body sessions and optional conditioning. A thorough warm-up, quick power work, paired strength exercises and core stability — adjusted to how you feel.",
     brand:'FUNCTIONAL<span class="brand-light"> PERFORMANCE</span>', brandLabel:"Functional Performance workouts",
     themeColor:"#101318", attrs:""},
   essentials:{script:"program-essentials.js", title:"Foundry Strength Training Log",
-    description:"Eight weeks of full-body strength for adults getting started or returning to lifting.",
+    description:"Eight weeks of full-body strength for adults who are new to lifting or getting back into it.",
     eyebrow:"8-WEEK STRENGTH FOUNDATION", heading:"Strength That Fits Your Life",
-    blurb:"Two nonconsecutive strength days; an optional third when recovered. Four stable movement patterns in 15–30 minutes, scaled to readiness.",
+    blurb:"Two strength days with a rest day between, and an optional third when you feel recovered. Four basic movements — squat, hinge, push, pull — in 15–30 minutes, adjusted to how you feel.",
     brand:'FOUNDRY<span class="brand-light"> STRENGTH</span>', brandLabel:"Foundry Strength workouts",
     themeColor:"#101318", attrs:""},
   alloy:{script:"program-alloy.js", title:"Alloy Training Log",
-    description:"Eight weeks of hybrid training: heavy strength, power and a short engine finisher, plus a Norwegian 4×4 engine day — scaled by readiness.",
+    description:"Eight weeks of strength and fitness together: a heavy lift, power work and a short cardio finisher, plus an interval cardio day.",
     eyebrow:"8-WEEK HYBRID TEMPLATE", heading:"Strong and Fit. Same Program.",
-    blurb:"Three strength-and-engine sessions and an optional engine day. Power first, one heavy lift, a unilateral pair, then a short HYROX-style finisher — the check-in deploys the tier.",
+    blurb:"Three strength-and-cardio sessions and an optional cardio day. Power first, one heavy lift, a single-leg pair, then a short race-style finisher — your check-in picks today's level.",
     brand:'ALLOY<span class="brand-light"> TRAINING</span>', brandLabel:"Alloy Training workouts",
     themeColor:"#101318", attrs:""},
   ignition:{script:"program-ignition.js", title:"IGNITION Training Log",
-    description:"Eight weeks of strength and explosive power. Readiness-scaled contrast pairs, full recovery, and unload weeks 4 and 8.",
+    description:"Eight weeks to get faster and more explosive: each heavy set is paired with a jump, throw or sprint drill. Weeks 4 and 8 are lighter recovery weeks.",
     eyebrow:"8-WEEK STRENGTH + POWER", heading:"Build Strength. Move with Purpose.",
-    blurb:"Three strength-to-power sessions and optional easy recovery. Alternate strength and speed, with full rest. The daily readiness check-in scales work to your experience and recovery.",
+    blurb:"Three strength-and-speed sessions and optional easy recovery. A heavy set, then a fast jump, throw or sprint, with full rest between. Your daily check-in adjusts the work to your experience and recovery.",
     brand:'IGNITION<span class="brand-light"> TRAINING</span>', brandLabel:"IGNITION workouts",
     themeColor:"#101318", attrs:""},
   tut:{script:"program-tut.js", title:"CGA Pulse Training Log",
-    description:"CGA Pulse: the intelligent coaching and adaptive training platform inside CGA Athletics, including the eight-week tempo block with prescribed lowering, hold and lifting seconds coached live by the Tempo Line.",
+    description:"CGA Pulse: your coach inside the app, plus an eight-week slow-and-controlled block where a moving line on screen times every lowering, pause and lift.",
     eyebrow:"CGA PULSE · 8-WEEK TEMPO BLOCK", heading:"Own Every Second",
-    blurb:"CGA Pulse coaches the day around you — readiness, recovery and effort — and its eight-week tempo block prescribes lower, hold and lift seconds on every set while your time under tension accumulates.",
+    blurb:"CGA Pulse coaches the day around how you feel, recover and work. Its eight-week block times every rep — how many seconds to lower, pause and lift — so each set does more with lighter weights.",
     brand:'CGA<span class="brand-light"> PULSE</span>', brandLabel:"CGA Pulse workouts",
     themeColor:"#101318", attrs:""},
   conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
-    description:"Tempered training for CGA Athletics members: heavy days and speed days in the same week, a max-effort lift that rotates weekly, waved speed work off tested bests, and accessories programmed to build the main lifts.",
+    description:"For experienced lifters: two heavy days and two fast days each week. The heavy lift changes every week, and fast days use set percentages of your tested best.",
     eyebrow:"TEMPERED TRAINING TEMPLATE", heading:"Heavy & Speed",
-    blurb:"Four lifting days — two heavy, two speed — plus an optional extra work day. Heavy days work up to one top set on a variation that changes every week; speed days run percentage waves off your tested bests. The check-in guards the day; it never moves it.",
+    blurb:"Four lifting days — two heavy, two fast — plus an optional extra day. Heavy days build to one hard set on a lift that changes every week; fast days use lighter set percentages of your tested best, moved quickly. Your check-in keeps the day safe; it never moves it.",
     brand:'TEMPERED<span class="brand-light"> TRAINING</span>', brandLabel:"Tempered Training workouts",
     themeColor:"#fd4d01", attrs:""}
 };
@@ -471,8 +471,42 @@ p{color:#c0c9d6;margin:0 0 16px;font-size:.94rem}
 .card{display:block;background:#1a2029;border:1px solid #445064;border-radius:10px;padding:18px;margin:0 0 12px;color:#f5f7fa;text-decoration:none}
 .card strong{display:block;font-size:1.08rem;color:var(--brand);letter-spacing:.04em;margin:0 0 4px}
 .card span{color:#c0c9d6;font-size:.92rem}
+.card em{display:block;font-style:normal;color:#8fa0b8;font-size:.82rem;margin-top:6px}
+.card.recommended{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+.badge{display:inline-block;background:var(--brand);color:#151922;font-size:.72rem;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:2px 9px;margin:0 0 6px}
+h2{font-size:1rem;margin:22px 0 2px;color:#f5f7fa}
+.cat-blurb{margin:0 0 10px;font-size:.88rem}
+.finder-link{display:block;text-align:center;background:var(--brand);color:#151922;font-weight:800;border-radius:10px;padding:14px;text-decoration:none;margin:0 0 6px}
+details.glossary{background:#1a2029;border:1px solid #445064;border-radius:10px;padding:12px 16px;margin:22px 0 0}
+details.glossary summary{cursor:pointer;font-weight:700}
+details.glossary dt{font-weight:700;margin-top:10px;color:#f5f7fa}
+details.glossary dd{margin:2px 0 0;color:#c0c9d6;font-size:.9rem}
+form.finder fieldset{border:1px solid #445064;border-radius:10px;padding:12px 14px;margin:0 0 14px}
+form.finder legend{font-weight:700;padding:0 6px}
+form.finder label{display:flex;gap:10px;align-items:center;padding:7px 0;color:#f5f7fa;font-size:.95rem}
+form.finder input{accent-color:var(--brand);width:20px;height:20px}
+form.finder button{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--brand);color:#151922;font:inherit;font-weight:800;cursor:pointer}
+.reasons{margin:8px 0 0;padding-left:18px;color:#c0c9d6;font-size:.92rem}
+a{color:#ff956c}
 `;
-const pickerPage = (account, entitlements) => `<!doctype html>
+// The program library, organized (Jason, 2026-12-18): one shared
+// catalog (web/onboarding-match.js) puts every template in exactly one
+// goal-based category with its level, weekly shape, session length and
+// equipment, so the picker shows the whole library in a clear order.
+const programCard = (id, {recommended = false, held = true} = {}) => {
+  const entry = memberProgram(id);
+  const page = PROGRAM_PAGES[id];
+  const detail = cgaProgramMatch.DETAILS[id];
+  const meta = detail ? `<em>${esc(detail.level)} · ${esc(detail.week)} · ${esc(detail.minutes)} · ${esc(detail.equipment)}</em>` : "";
+  const inner = `${recommended ? '<span class="badge">RECOMMENDED FOR YOU</span>' : ""}<strong>${esc(entry?.name ?? page?.title ?? id)}</strong><span>${esc(page?.description ?? "")}</span>${meta}`;
+  return held
+    ? `<a class="card${recommended ? " recommended" : ""}" href="/programs?p=${encodeURIComponent(id)}">${inner}</a>`
+    : `<div class="card">${inner}<em>Not switched on for your account yet — ask Jason.</em></div>`;
+};
+const glossaryHTML = () => `<details class="glossary"><summary>Words you’ll see, in plain English</summary><dl>
+${cgaProgramMatch.GLOSSARY.map(([term, meaning]) => `<dt>${esc(term)}</dt><dd>${esc(meaning)}</dd>`).join("")}
+</dl></details>`;
+const pickerPage = (account, entitlements, recommended = null) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -483,12 +517,48 @@ const pickerPage = (account, entitlements) => `<!doctype html>
 <body>
 <main>
 <h1>Your programs</h1>
-<p>${account.name ? `${esc(account.name)}, you` : "You"} have more than one training program. Pick the one you want to train today — you can switch any time from the “My programs” link inside.</p>
-${entitlements.map(id => {
-  const entry = memberProgram(id);
-  const page = PROGRAM_PAGES[id];
-  return `<a class="card" href="/programs?p=${encodeURIComponent(id)}"><strong>${esc(entry?.name ?? page?.title ?? id)}</strong><span>${esc(page?.description ?? "")}</span></a>`;
+<p>${account.name ? `${esc(account.name)}, you` : "You"} have ${entitlements.length >= MEMBER_PROGRAMS.length ? "every CGA program" : "more than one training program"}. Pick the one you want to train today — you can switch any time from the “My programs” link inside. Each program keeps its own training history.</p>
+<a class="finder-link" href="/programs/find">Not sure? Find my program — 4 quick questions</a>
+${recommended && entitlements.includes(recommended) ? programCard(recommended, {recommended:true}) : ""}
+${cgaProgramMatch.CATEGORIES.map(category => {
+  const ids = category.programs.filter(id => entitlements.includes(id) && id !== recommended);
+  return ids.length ? `<h2>${esc(category.name)}</h2><p class="cat-blurb">${esc(category.blurb)}</p>${ids.map(id => programCard(id)).join("")}` : "";
 }).join("")}
+${entitlements.filter(id => !cgaProgramMatch.categoryOf(id) && id !== recommended).map(id => programCard(id)).join("")}
+${glossaryHTML()}
+</main>
+</body>
+</html>`;
+// The program finder (Jason, 2026-12-18): four plain questions point to
+// one best fit and two alternatives. GET only — it navigates and never
+// grants, assigns or changes anything (cgaProgramMatch.quickMatch).
+const finderPage = (account, entitlements, answers, result) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101318">
+<title>Find my program · CGA Athletics</title>
+<style>${pickerStyle}</style>
+</head>
+<body>
+<main>
+${result?.ok ? `<h1>Your best fit</h1>
+<p>Based on your answers. You can train any program you have — this is where we’d start.</p>
+${programCard(result.program, {recommended:true, held:entitlements.includes(result.program)})}
+<ul class="reasons">${result.reasons.map(reason => `<li>${esc(reason)}</li>`).join("")}</ul>
+<h2>Also a good fit</h2>
+${result.alternatives.map(id => programCard(id, {held:entitlements.includes(id)})).join("")}
+<p><a href="/programs/find">Answer again</a> · <a href="/programs">See all programs</a></p>` : `<h1>Find my program</h1>
+<p>Four quick questions. We’ll point you to the program that fits your goal, experience, equipment and schedule.</p>
+${result && !result.ok ? `<p role="alert"><strong>${esc(result.error)}</strong></p>` : ""}
+<form class="finder" method="get" action="/programs/find">
+${[["goal", "What’s your main goal?"], ["experience", "How much lifting have you done?"], ["equipment", "Where will you train?"], ["time", "How much time do you have?"]].map(([key, legend]) =>
+  `<fieldset><legend>${esc(legend)}</legend>${cgaProgramMatch.FINDER[key].map(([value, label]) =>
+    `<label><input type="radio" name="${key}" value="${esc(value)}"${answers?.[key] === value ? " checked" : ""} required> ${esc(label)}</label>`).join("")}</fieldset>`).join("\n")}
+<button type="submit">Show my program</button>
+</form>
+<p><a href="/programs">See all programs</a></p>`}
+${glossaryHTML()}
 </main>
 </body>
 </html>`;
@@ -578,6 +648,28 @@ async function screeningSubmit(request, env, account) {
     .bind(birthYear, status, new Date().toISOString(), account.id).run();
   return json({ok:true, status});
 }
+// The program a member is pointed to first: an App Store member's latest
+// assessment result, otherwise the account's home program.
+async function recommendedProgram(env, account) {
+  if (account.source === "app") {
+    try {
+      const row = await env.DB.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").bind(account.id).first();
+      if (row?.program && memberProgram(row.program)) return row.program;
+    } catch { /* no assessment table yet */ }
+  }
+  return memberProgram(account.home) ? account.home : null;
+}
+async function finderRoute(request, env, account, url) {
+  if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
+  // Members see their own programs as links; a coach/test account can
+  // preview the finder (every card then reads "not switched on").
+  const entitlements = account.member ? await memberEntitlements(env, account.id) : [];
+  const answers = Object.fromEntries(["goal", "experience", "equipment", "time"].map(key => [key, url.searchParams.get(key)]));
+  const asked = Object.values(answers).some(Boolean);
+  const result = asked ? cgaProgramMatch.quickMatch(answers) : null;
+  return new Response(finderPage(account, entitlements, answers, result),
+    {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+}
 async function programsRoute(request, env, account, url) {
   if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
   if (!account.member) return Response.redirect(new URL("/", url));
@@ -596,7 +688,7 @@ async function programsRoute(request, env, account, url) {
     return Response.redirect(new URL("/programs", url));
   }
   if (entitlements.length < 2) return Response.redirect(new URL("/", url));
-  return new Response(pickerPage(account, entitlements),
+  return new Response(pickerPage(account, entitlements, await recommendedProgram(env, account)),
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
@@ -883,6 +975,13 @@ async function resolveMemberProgram(request, env, account) {
       return {kind:"one", program, entitlements};
     }
   }
+  // App Store members hold every program (2026-12-18); with no choice
+  // made yet they open straight into their assessment's recommendation,
+  // and "My programs" switches.
+  if (account.source === "app") {
+    const recommended = await recommendedProgram(env, account);
+    if (recommended && entitlements.includes(recommended)) return {kind:"one", program:recommended, entitlements};
+  }
   return {kind:"picker", entitlements};
 }
 const esc = value => String(value).replace(/[&<>"']/g, ch =>
@@ -936,6 +1035,8 @@ button.quiet{background:transparent;color:#ff956c}
 .programs{display:grid;gap:8px;margin-bottom:14px}
 .programs label{display:flex;gap:8px;align-items:flex-start;margin:0}
 .programs input{width:auto;min-height:0;margin-top:3px}
+label.check{display:flex;gap:8px;align-items:flex-start;color:#f5f7fa}
+label.check input{width:auto;min-height:0;margin-top:3px}
 .member{border-top:1px solid #445064;padding:12px 0}
 .member-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
 .member-head strong{font-size:1.02rem}
@@ -957,9 +1058,11 @@ ${notice ? `<p class="notice">${notice}</p>` : ""}
 <form method="post" action="/members">
 <input type="hidden" name="action" value="create">
 <label>Person's name<input name="name" type="text" maxlength="60" required autocomplete="off"></label>
+<p>Starting program (their home program — the one they open first):</p>
 <div class="programs" role="radiogroup" aria-label="Training program">
 ${MEMBER_PROGRAMS.map((program, index) => `<label><input type="radio" name="program" value="${program.id}"${index === 0 ? " checked" : ""}> ${esc(program.station)}</label>`).join("\n")}
 </div>
+<label class="check"><input type="checkbox" name="all" value="1" checked> Give access to every program (they can switch any time from “My programs”)</label>
 <button type="submit">Create account &amp; issue PIN</button>
 </form>
 <h2>Member accounts</h2>
@@ -975,6 +1078,7 @@ ${members.length ? members.map(member => {
 <div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · programs: ${heldNames.length ? esc(heldNames.join(" · ")) : "none yet"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"} · ${esc(screenText)}${esc(ageText)}</span></div>
 <p><a href="/trainer-record?member=${encodeURIComponent(member.user_id)}">View training record</a></p>
 <div class="member-actions">
+${MEMBER_PROGRAMS.some(program => !held.includes(program.id)) ? `<form method="post" action="/members"><input type="hidden" name="action" value="grantall"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit">Grant every program</button></form>` : ""}
 ${MEMBER_PROGRAMS.map(program => held.includes(program.id)
   ? `<form method="post" action="/members"><input type="hidden" name="action" value="revoke"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><input type="hidden" name="program" value="${program.id}"><button type="submit" class="quiet">Revoke ${esc(program.name)}</button></form>`
   : `<form method="post" action="/members"><input type="hidden" name="action" value="grant"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><input type="hidden" name="program" value="${program.id}"><button type="submit" class="quiet">Grant ${esc(program.name)}</button></form>`).join("")}
@@ -1039,8 +1143,35 @@ async function membersStation(request, env) {
           await env.DB.prepare(
             "INSERT INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
             .bind(id, program, createdAt).run();
-          notice = `Account created for ${esc(name)} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
+          // Every program (Jason, 2026-12-18), unless the box is cleared.
+          const everyProgram = form.get("all") === "1";
+          if (everyProgram) {
+            for (const other of MEMBER_PROGRAMS) {
+              await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
+                .bind(id, other.id, createdAt).run();
+            }
+          }
+          notice = `Account created for ${esc(name)}${everyProgram ? " with every program" : ""} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
         }
+      }
+    } else if (action === "grantall") {
+      // Every program in one tap (Jason, 2026-12-18). Like any new
+      // program, it asks for the PIN once — only if something was added.
+      const id = String(form.get("user_id") ?? "");
+      const row = await env.DB.prepare("SELECT user_id, display_name FROM accounts WHERE user_id = ?").bind(id).first();
+      if (!row) {
+        notice = "That account no longer exists.";
+      } else {
+        const before = (await env.DB.prepare("SELECT program FROM entitlements WHERE user_id = ?").bind(id).all()).results.map(r => r.program);
+        const now = new Date().toISOString();
+        for (const program of MEMBER_PROGRAMS) {
+          await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
+            .bind(id, program.id, now).run();
+        }
+        const added = MEMBER_PROGRAMS.filter(program => !before.includes(program.id));
+        if (added.length) await resetMemberSession(env, id);
+        notice = added.length ? `${esc(row.display_name)} now has every program. On their next visit they enter their PIN once, then pick from “My programs.”`
+          : `${esc(row.display_name)} already has every program.`;
       }
     } else if (action === "grant" || action === "revoke") {
       const id = String(form.get("user_id") ?? "");
@@ -1644,6 +1775,14 @@ const worker = {
       }
       return new Response(assets["/custom-training.html"].replace("__CUSTOM_ACCOUNT__",esc(account.id)), {headers:{...responseHeaders,"Content-Type":"text/html; charset=utf-8"}});
     }
+    if (url.pathname === "/programs/find") {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      try {
+        return await finderRoute(request, env, account, url);
+      } catch {
+        return json({error:"Programs temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/programs") {
       if (!account) return Response.redirect(new URL("/signin", url));
       try {
@@ -1825,7 +1964,7 @@ const worker = {
           {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
       }
       if (resolved.kind === "picker") {
-        return new Response(pickerPage(account, resolved.entitlements),
+        return new Response(pickerPage(account, resolved.entitlements, await recommendedProgram(env, account)),
           {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
       }
       content = shellFor({id:account.id, program:resolved.program}, {

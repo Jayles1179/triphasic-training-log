@@ -1062,3 +1062,17 @@ html[data-program="megan"] .week-plan .day[aria-pressed="true"]{background:#713a
 html[data-program="megan"] .day[data-status="Finished"]:not([aria-pressed="true"]) .week-nav-status-icon{border-color:#237344}
 html[data-program="megan"] .week-nav-selected-status[data-status="Finished"]{color:#237344}
 html[data-program="megan"] .week-nav-selected-status[data-status="In progress"]{color:#713aa1}
+/* Momentum — the accountability loop (2026-12-18): streak, this week,
+   check-ins, personal records and the next milestone at a glance. */
+.momentum{background:linear-gradient(160deg,#1f2733,#181e27);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 16px}
+.momentum-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.momentum-stat{background:#12161c;border:1px solid #2c3544;border-radius:10px;padding:10px 12px;display:grid;gap:2px}
+.momentum-stat span{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);font-weight:800}
+.momentum-stat strong{font-size:1.02rem;color:var(--ink);line-height:1.2}
+.momentum-stat small{font-size:.78rem;color:var(--muted)}
+.momentum-prs{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.momentum-prs li{font-size:.88rem;color:var(--ink)}
+.momentum-prs li strong{background:var(--orange);color:#151922;border-radius:999px;padding:1px 8px;font-size:.72rem;letter-spacing:.06em;margin-right:6px}
+.momentum-prs small{color:var(--muted)}
+.momentum-next{margin:10px 0 0}
+@media(max-width:620px){.momentum-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -9,16 +9,55 @@
 const cgaProgramMatch = (() => {
   const PROGRAMS = {
     essentials:{name:"Foundry Strength", summary:"Full-body strength in two or three 15–30 minute sessions a week."},
-    functional:{name:"Functional Performance", summary:"Single-leg strength, movement quality, power and trunk stability for everyday life and sport."},
-    rpe:{name:"RPE Training", summary:"Full-body sessions around one rotating main lift, scaled every day by your readiness score."},
+    functional:{name:"Functional Performance", summary:"Single-leg strength, better movement, power and a strong core for everyday life and sport."},
+    rpe:{name:"RPE Training", summary:"Full-body sessions around one main lift a day, adjusted every day to how you feel."},
     tut:{name:"CGA Pulse", summary:"Controlled tempo training — every lowering, pause and lift is timed for you."},
     furnace:{name:"FURNACE", summary:"Timed total-body circuits; your readiness check-in sets the clock."},
-    alloy:{name:"ALLOY", summary:"Hybrid training: heavy strength, power and a short engine finisher each session."},
-    athlete:{name:"Athlete", summary:"Power and strength for sport: Olympic lift variations, jumps and a rotating main lift."},
-    conjugate:{name:"Tempered", summary:"Heavy days and speed days each week for experienced barbell lifters."}
+    alloy:{name:"ALLOY", summary:"Strength and fitness together: a heavy lift, power work and a short cardio finisher each session."},
+    athlete:{name:"Athlete", summary:"Power and strength for sport: fast lifts like cleans, jumps and a main lift that changes each day."},
+    conjugate:{name:"Tempered", summary:"Heavy days and speed days each week for experienced barbell lifters."},
+    ignition:{name:"IGNITION", summary:"Speed and explosiveness: each heavy strength set is paired with a fast jump, throw or sprint drill."}
   };
+  // The program library's organization (Jason, 2026-12-18): every member
+  // template sits in exactly ONE goal-based category, with its level,
+  // weekly shape, session length and equipment stated plainly, so a
+  // member can see the whole library at a glance and choose with
+  // confidence. The picker page and the program finder both read this.
+  const CATEGORIES = [
+    {id:"start", name:"Start Here", blurb:"New to lifting, coming back, or short on time.", programs:["essentials"]},
+    {id:"strength", name:"Strength & Muscle", blurb:"Get stronger and build muscle on the big lifts.", programs:["rpe", "tut", "conjugate"]},
+    {id:"speed", name:"Speed, Power & Sport", blurb:"Run faster, jump higher, move quicker for your sport.", programs:["ignition", "athlete"]},
+    {id:"conditioning", name:"Conditioning & Fat Loss", blurb:"Build your engine and burn more in less time.", programs:["furnace", "alloy"]},
+    {id:"move", name:"Move Better", blurb:"Balance, single-leg strength and a strong trunk for life and sport.", programs:["functional"]}
+  ];
+  const DETAILS = {
+    essentials:{level:"Beginner", week:"2 days + 1 optional", minutes:"15–30 min", equipment:"Dumbbells or a full gym"},
+    rpe:{level:"All levels", week:"3 days + optional", minutes:"45–60 min", equipment:"Full gym"},
+    tut:{level:"All levels · joint-friendly", week:"2 days + optional", minutes:"30–45 min", equipment:"Dumbbells or a full gym"},
+    conjugate:{level:"Advanced", week:"4 days + 1 optional", minutes:"60+ min", equipment:"Barbell & rack"},
+    ignition:{level:"Intermediate+", week:"3 days + optional recovery", minutes:"45–60 min", equipment:"Full gym"},
+    athlete:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"60 min", equipment:"Barbell & rack"},
+    furnace:{level:"All levels", week:"Up to 4 circuit days", minutes:"10–20 min circuits", equipment:"Dumbbells & kettlebells"},
+    alloy:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"45–60 min", equipment:"Full gym"},
+    functional:{level:"All levels", week:"3 days + optional", minutes:"45 min", equipment:"Dumbbells or a full gym"}
+  };
+  // Plain-English guide to the words members see in the app (Jason,
+  // 2026-12-18: clean up jargon for novices and experienced lifters).
+  const GLOSSARY = [
+    ["RPE (effort score)", "How hard a set felt, from 1 to 10. 10 means you couldn’t do one more rep; 7 means about three reps left in the tank. Your RPE sets your next weights."],
+    ["Readiness check-in", "A 20-second question set before each workout — sleep, soreness, energy. It picks today’s level so hard days stay safe and good days push."],
+    ["HIGH / MID / LOW day", "Today’s level from your check-in: HIGH is the full workout, MID is a lighter version, LOW is an easy day that still counts."],
+    ["Main lift", "The day’s most important exercise (like a squat or bench press). It comes first, when you’re fresh."],
+    ["Unload week", "A planned lighter week (usually weeks 4 and 8) so your body can recover and come back stronger."],
+    ["Tempo", "How many seconds to lower, pause and lift on each rep — for example 3-1-1 means 3 down, 1 pause, 1 up."],
+    ["Superset / pair", "Two exercises done back-to-back, then rest. It saves time without cutting work."],
+    ["Swap / alternative", "A listed substitute for an exercise when you lack the equipment or something hurts."],
+    ["Personal record (PR)", "Your best estimated performance on an exercise so far. The app spots them for you."],
+    ["Volume", "Total weight moved: weight × reps, added up across your sets."]
+  ];
+  const categoryOf = id => CATEGORIES.find(category => category.programs.includes(id)) ?? null;
   const EXPERIENCE = ["new", "returning", "intermediate", "advanced"];
-  const GOALS = ["strength", "health", "everyday", "fat_loss", "muscle", "conditioning", "sport"];
+  const GOALS = ["strength", "health", "everyday", "fat_loss", "muscle", "conditioning", "sport", "speed"];
   const EQUIPMENT = ["full_gym", "home_gym", "dumbbells", "minimal"];
   const LIMITS = ["none", "lower_back", "knee", "shoulder", "hip", "other"];
   const STRESS = ["low", "moderate", "high"];
@@ -54,7 +93,7 @@ const cgaProgramMatch = (() => {
     let program;
     if (beginner || a.daysPerWeek <= 2 || a.minutes <= 20 || age >= 65) {
       program = "essentials";
-      if (beginner) reasons.push(a.experience === "new" ? "You’re new to lifting, so you start with four stable movement patterns and build from there." : "You’re returning to training, so the plan rebuilds your base before adding load.");
+      if (beginner) reasons.push(a.experience === "new" ? "You’re new to lifting, so you start with four basic movements — squat, hinge, push and pull — and build from there." : "You’re returning to training, so the plan rebuilds your base before adding load.");
       else if (age >= 65) reasons.push("It keeps strength work simple, joint-friendly and consistent — the training that matters most for staying strong and independent.");
       else reasons.push(`It fits ${a.daysPerWeek <= 2 ? "two training days" : "short sessions"} without cutting corners.`);
     } else if (limited) {
@@ -62,6 +101,15 @@ const cgaProgramMatch = (() => {
       reasons.push(program === "tut"
         ? "Controlled tempo builds strength and muscle with lighter loads — easier on a sensitive joint."
         : "It builds single-leg strength, stability and movement quality, with alternatives for exercises that bother you.");
+    } else if (goals.has("speed")) {
+      // Speed and agility: IGNITION pairs each strength set with a fast
+      // movement (contrast training) and needs a gym and some lifting
+      // background; without them, Functional Performance builds the
+      // single-leg strength, landing and trunk control speed rests on.
+      program = barbellAccess ? "ignition" : "functional";
+      reasons.push(program === "ignition"
+        ? "You want to be faster and more explosive: every heavy set is paired with a jump, throw or sprint drill."
+        : "You want to be quicker and more agile: single-leg strength, landing control and power come first.");
     } else if (goals.has("sport") && barbellAccess && !beginner) {
       program = "athlete";
       reasons.push("You train for sport: power, jumps and Olympic lift variations come first in every session.");
@@ -89,8 +137,84 @@ const cgaProgramMatch = (() => {
     if (a.readiness <= 4) reasons.push("You’re feeling run down today — your first session starts at the lighter readiness tier.");
     if (age >= 45) reasons.push("Over 45, the safety screening keeps effort capped until you’re cleared.");
     if (limited) reasons.push("You noted a limitation: swap any exercise that hurts for its listed alternative, and talk to a medical professional about pain.");
-    return {underage:false, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons};
+    return {underage:false, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons,
+      alternatives:ALTERNATES[program].slice(0, 2)};
   }
-  return {PROGRAMS, validate, recommend};
+  // Two "also a good fit" programs for each recommendation: the next
+  // closest goals, so a member who has every program can see where to
+  // go next.
+  const ALTERNATES = {
+    essentials:["functional", "tut"], functional:["ignition", "essentials"], rpe:["tut", "alloy"],
+    tut:["rpe", "functional"], furnace:["alloy", "functional"], alloy:["furnace", "rpe"],
+    athlete:["ignition", "functional"], conjugate:["rpe", "athlete"], ignition:["athlete", "functional"]
+  };
+  // The program finder (Jason, 2026-12-18): four quick questions inside
+  // the member area, pointing to ONE best fit plus two alternatives. It
+  // only navigates — it never grants, assigns or changes anything — and
+  // the safety rules inside every program (screening, readiness, RPE
+  // caps) apply exactly as they always do.
+  const FINDER = {
+    goal:[["strength", "Get stronger"], ["muscle", "Build muscle"], ["speed", "Speed, agility & explosiveness"],
+      ["sport", "Strength & power for my sport"], ["conditioning", "Lose fat & get fitter"],
+      ["everyday", "Move better & feel better"], ["joints", "Train around achy joints"]],
+    experience:[["new", "New to lifting"], ["returning", "Getting back into it"], ["intermediate", "Training consistently 1+ year"], ["advanced", "Several years of barbell training"]],
+    equipment:[["gym", "A gym with barbells"], ["dumbbells", "Dumbbells or kettlebells"], ["minimal", "Bands & bodyweight"]],
+    time:[["short", "2 days, or 30 minutes or less"], ["standard", "3 days, 45–60 minutes"], ["more", "4+ days, an hour"]]
+  };
+  function quickMatch(answers) {
+    const pick = (key, value) => FINDER[key].some(([id]) => id === value) ? value : null;
+    const goal = pick("goal", answers?.goal), experience = pick("experience", answers?.experience);
+    const equipment = pick("equipment", answers?.equipment), time = pick("time", answers?.time);
+    if (!goal || !experience || !equipment || !time) return {ok:false, error:"Answer all four questions."};
+    const beginner = experience === "new" || experience === "returning";
+    const gym = equipment === "gym";
+    const reasons = [];
+    let program;
+    if (beginner) {
+      program = "essentials";
+      reasons.push(experience === "new" ? "You’re new to lifting: four basic movements — squat, hinge, push and pull — build your base safely." : "You’re getting back into it: rebuild your base first, then move up.");
+      if (goal !== "everyday") reasons.push("Once your base is solid (usually after the first 8 weeks), move up to the programs below for your goal.");
+    } else if (time === "short" && goal !== "conditioning") {
+      program = "essentials";
+      reasons.push("Your time is tight: two short full-body sessions a week still build real strength.");
+    } else if (goal === "speed") {
+      program = gym ? "ignition" : "functional";
+      reasons.push(gym ? "Every heavy set is paired with a fast jump, throw or sprint drill — strength that turns into speed."
+        : "Single-leg strength, landing control and power are the base of speed and agility.");
+    } else if (goal === "sport") {
+      program = gym ? "athlete" : "functional";
+      reasons.push(gym ? "Olympic lift variations, jumps and a rotating main lift — power for your sport." : "Single-leg strength, power and trunk stability carry over to every sport.");
+    } else if (goal === "strength") {
+      program = experience === "advanced" && gym && time === "more" ? "conjugate" : "rpe";
+      reasons.push(program === "conjugate" ? "You’re experienced with four or more days: heavy days and speed days drive your main lifts."
+        : "One main lift a day, with every set guided by how hard it feels (RPE).");
+    } else if (goal === "muscle") {
+      program = "tut";
+      reasons.push("Timed lowering, pauses and lifts keep every rep under tension — a reliable way to build muscle.");
+    } else if (goal === "conditioning") {
+      program = gym && time !== "short" ? "alloy" : "furnace";
+      reasons.push(program === "alloy" ? "Each session pairs a heavy lift with a short engine finisher: strong and fit together."
+        : "Timed total-body circuits: big conditioning in 10–20 minutes.");
+    } else if (goal === "joints") {
+      program = "tut";
+      reasons.push("Slow, controlled tempo builds strength with lighter weights — easier on sensitive joints.");
+    } else {
+      program = "functional";
+      reasons.push("Carrying, single-leg strength, rotation and balance — the way daily life loads you.");
+    }
+    if (!gym && ["rpe", "conjugate", "athlete", "alloy", "ignition"].includes(program)) {
+      reasons.push("Exercises that need equipment you don’t have use their listed alternatives.");
+    } else if (!gym) {
+      reasons.push("Every exercise has a listed alternative for the equipment you have.");
+    }
+    reasons.push("Your daily readiness check-in scales each session up or down, and your logged effort (RPE) sets your next weights.");
+    // The alternates follow the goal, not just the pick: a beginner who
+    // wants speed still sees the speed programs as where to go next.
+    const goalPrograms = {strength:["rpe", "tut"], muscle:["tut", "rpe"], speed:["functional", "ignition"], sport:["functional", "athlete"],
+      conditioning:["furnace", "alloy"], everyday:["functional", "essentials"], joints:["tut", "functional"]}[goal];
+    const alternatives = [...goalPrograms, ...ALTERNATES[program]].filter((id, index, list) => id !== program && list.indexOf(id) === index).slice(0, 2);
+    return {ok:true, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons, alternatives};
+  }
+  return {PROGRAMS, CATEGORIES, DETAILS, FINDER, GLOSSARY, categoryOf, validate, recommend, quickMatch};
 })();
 if (typeof module !== "undefined") module.exports = cgaProgramMatch;

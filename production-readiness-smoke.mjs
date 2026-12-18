@@ -23,6 +23,16 @@ console.log('LIVE stay signed in: 400-day session; signed-in /signin goes straig
 const shell=await request(origin+'/',{headers});
 assert.equal(shell.status,200);
 if(!(await shell.text()).includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
+// Program finder (2026-12-18): read-only, live on production.
+const finder=await request(origin+'/programs/find',{headers});
+assert.equal(finder.status,200,'Program finder did not open');
+const finderText=await finder.text();
+assert.ok(finderText.includes('Find my program')&&finderText.includes('Words you’ll see, in plain English'),'Program finder page is missing its questions or plain-English guide');
+const speedPick=await (await request(origin+'/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard',{headers})).text();
+assert.ok(speedPick.includes('Your best fit')&&speedPick.includes('IGNITION')&&speedPick.includes('Athlete'),'Speed goal did not point to IGNITION with Athlete as an alternative');
+const newPick=await (await request(origin+'/programs/find?goal=speed&experience=new&equipment=gym&time=standard',{headers})).text();
+assert.ok(newPick.includes('Foundry Strength')&&newPick.includes('Functional Performance'),'New lifter wanting speed did not start on Foundry Strength with Functional Performance next');
+console.log('LIVE program finder: questions, plain-English guide, speed → IGNITION, new lifter → Foundry Strength');
 const input={date:new Date().toISOString().slice(0,10),jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
 const post=(body,source=origin)=>request(endpoint,{method:'POST',headers:{...headers,Origin:source,'Content-Type':'application/json'},body:JSON.stringify(body)});
 assert.equal((await post({...input,userId:'jason'})).status,400);

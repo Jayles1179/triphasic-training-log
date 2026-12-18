@@ -116,7 +116,7 @@ try {
     (() => {
       doc.querySelector(".rpe-band-banner [data-info-tip='band']").click();
       const panel = doc.querySelector(".info-tip-panel");
-      const ok = !!panel && panel.textContent.includes("HIGH is the full day");
+      const ok = !!panel && panel.textContent.includes("HIGH is the full workout");
       if (panel) doc.querySelector(".rpe-band-banner [data-info-tip='band']").click();
       return ok;
     })());

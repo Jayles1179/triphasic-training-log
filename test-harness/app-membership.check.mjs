@@ -136,8 +136,11 @@ const beginner = await call("/api/app/assessment", { method: "POST", token: A.to
 check("a beginner is matched to Foundry Strength", beginner.data?.program === "essentials");
 const assess = await call("/api/app/assessment", { method: "POST", token: A.token, body: { answers: answers() } });
 check("assessment recommends ONE program with reasons", assess.status === 200 && assess.data.program === "functional" && assess.data.reasons.length >= 2, JSON.stringify(assess.data).slice(0, 160));
-check("a retaken assessment replaces the recommendation (one program, not a list)",
-  database.prepare("SELECT program FROM entitlements WHERE user_id = ?").all(A.account.id).map(r => r.program).join() === "functional");
+check("a retaken assessment replaces the recommendation, and membership includes every program (Jason, 2026-12-18)",
+  database.prepare("SELECT program FROM entitlements WHERE user_id = ? ORDER BY program").all(A.account.id).map(r => r.program).join() ===
+    ["alloy", "athlete", "conjugate", "essentials", "functional", "furnace", "ignition", "rpe", "tut"].join() &&
+  database.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").get(A.account.id).program === "functional");
+check("the assessment offers two alternatives", Array.isArray(assess.data.alternatives) && assess.data.alternatives.length === 2);
 const ent = database.prepare("SELECT program FROM entitlements WHERE user_id = ?").all(A.account.id).map(r => r.program);
 check("assessment assigns the program (home program set once, entitlement current)", ent.includes("functional") &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(A.account.id).program === "essentials");
@@ -170,6 +173,11 @@ const buy = await call("/api/app/transactions", { method: "POST", origin: CAP, t
 check("verified trial purchase → state trial, entitled", buy.status === 200 && buy.data.membership.state === "trial" && buy.data.membership.entitled, JSON.stringify(buy.data));
 home = await call("/", { cookie: cookieA });
 check("trial: '/' opens the recommended program shell", home.text.includes("program-functional.js"));
+check("trial: 'My programs' is offered, since membership includes every program", home.text.includes('href="/programs"'));
+const appPicker = await call("/programs", { cookie: cookieA });
+check("trial: the program library lists every category with the latest recommendation first",
+  appPicker.text.includes("RECOMMENDED FOR YOU") && appPicker.text.includes("Speed, Power &amp; Sport") &&
+  appPicker.text.slice(appPicker.text.indexOf("RECOMMENDED FOR YOU") - 200, appPicker.text.indexOf("RECOMMENDED FOR YOU")).includes("p=functional"));
 check("trial: journal API open", (await call("/api/journal", { cookie: cookieA })).status === 200);
 // log a workout while entitled
 const patch = await worker.fetch(new Request(APP + "/api/journal", { method: "PATCH", headers: { Cookie: cookieA, Origin: APP, "Content-Type": "application/json" },
