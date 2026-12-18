@@ -1,3 +1,7 @@
+## 2026-12-17 — CGA original exercise demos (trademark migration, partial)
+
+Replaced all six former placeholders with four original, reviewed 3D motion clips (standing broad jump, tuck jump, Russian twist, wall sit). Added native inline and modal playback, byte-range MP4 delivery for iOS, exact-byte production checks, and no-placeholder regression coverage. No program, journal, billing or readiness changes. See docs/DEMO-ORIGINAL-RELEASE-2026-12-17.md for clip provenance and form review. The remaining 395 legacy embeds are not certified trademark-free; keep the broader migration open.
+
 ## 2026-12-17 — Elegant 3D workout card + demo trademark sweep (Jason 9:30/9:31 PM ET)
 
 Jason: card "very congested, compact, and pushed together — I want it three

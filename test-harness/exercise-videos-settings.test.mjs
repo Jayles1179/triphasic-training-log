@@ -6,7 +6,7 @@ const web=new URL("../production-source/web/",import.meta.url);
 const read=n=>readFileSync(new URL(n,web),"utf8");
 const files=readdirSync(web).filter(n=>/^program(?:-[a-z0-9-]+)?\.js$/.test(n)).sort();
 const vid=vm.createContext({URLSearchParams});
-vm.runInContext(read("exercise-videos.js")+";globalThis.api={exerciseVideoURL,pinnedExerciseVideos,cgaDemoPlaceholders,brandedDemoBlocklist};",vid);
+vm.runInContext(read("exercise-videos.js")+";globalThis.api={exerciseVideoURL,pinnedExerciseVideos,cgaOriginalDemos,cgaDemoPlaceholders,brandedDemoBlocklist};",vid);
 const fullGear={cables:true,dipBars:true,stabilityBall:true,medicineBall:true,kettlebells:true,treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true};
 const excluded=new Set(["HIGH tier — 20-minute circuit","MID tier — 15-minute circuit","LOW tier — 10-minute circuit"]);
 for(const program of files)test("Every generated exercise has a direct demo: "+program,()=>{
@@ -28,7 +28,7 @@ for(const program of files)test("Every generated exercise has a direct demo: "+p
  }
  }
  assert.ok(sessions>0&&names.size>0);
- const missing=[...names].filter(n=>!excluded.has(n)&&!vid.api.cgaDemoPlaceholders.has(n)&&!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s)?$/.test(vid.api.exerciseVideoURL(n)??"")); assert.ok(!Object.values(vid.api.pinnedExerciseVideos).some(pin=>vid.api.brandedDemoBlocklist.includes(pin.split("@")[0])),"branded demo id pinned");
+ const missing=[...names].filter(n=>!excluded.has(n)&&!Object.hasOwn(vid.api.cgaOriginalDemos,n)&&!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s)?$/.test(vid.api.exerciseVideoURL(n)??"")); assert.ok(!Object.values(vid.api.pinnedExerciseVideos).some(pin=>vid.api.brandedDemoBlocklist.includes(pin.split("@")[0])),"branded demo id pinned");
  assert.deepEqual(missing,[]);
  console.log(program+": "+sessions+" generated sessions, "+names.size+" names checked");
 });
