@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const webDir = join(root, "web");
 const sources = await readdir(webDir);
 const assets = Object.fromEntries(await Promise.all(sources.map(async name =>
-  [name === "index.html" ? "/" : "/" + name, await readFile(join(webDir, name), "utf8")])));
+  [name === "index.html" ? "/" : "/" + name, await readFile(join(webDir, name), name.endsWith(".mp4") ? "base64" : "utf8")])));
 const worker = await readFile(join(root, "worker", "index.mjs"), "utf8");
 // App Store membership (iOS subscriptions, app accounts, public App Store
 // pages) — plain scripts in the bundle's scope, ahead of the worker.

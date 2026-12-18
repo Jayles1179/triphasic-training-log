@@ -1772,6 +1772,25 @@ const worker = {
         return json({error:"Control room temporarily unavailable"}, 503);
       }
     }
+    // Owner-created demo clips: serve binary MP4s with byte range support
+    // so mobile Safari can seek and start playback without third-party embeds.
+    if (/^\/cga-demo-[a-z0-9-]+\.mp4$/.test(url.pathname) && Object.hasOwn(assets,url.pathname)) {
+      if (!["GET","HEAD"].includes(request.method)) return new Response("Method not allowed",{status:405,headers:{Allow:"GET, HEAD"}});
+      const bytes=Uint8Array.from(atob(assets[url.pathname]),c=>c.charCodeAt(0));
+      const headers={...responseHeaders,"Content-Type":"video/mp4","Accept-Ranges":"bytes","Content-Length":String(bytes.length)};
+      const range=request.headers.get("Range");
+      if (range) {
+        const m=/^bytes=(\d*)-(\d*)$/.exec(range);
+        let start=m && m[1] ? Number(m[1]) : m && m[2] ? Math.max(0,bytes.length-Number(m[2])) : NaN;
+        let end=m && m[1] && m[2] ? Math.min(Number(m[2]),bytes.length-1) : bytes.length-1;
+        if (!m || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start>=bytes.length || end<start)
+          return new Response(null,{status:416,headers:{"Content-Range":"bytes */"+bytes.length,"Accept-Ranges":"bytes"}});
+        headers["Content-Range"]="bytes "+start+"-"+end+"/"+bytes.length;
+        headers["Content-Length"]=String(end-start+1);
+        return new Response(request.method==="HEAD"?null:bytes.slice(start,end+1),{status:206,headers});
+      }
+      return new Response(request.method==="HEAD"?null:bytes,{headers});
+    }
     if (!Object.hasOwn(assets, url.pathname)) return new Response("Not found", {status:404});
     if (url.pathname === "/" && !account) {
       return Response.redirect(new URL("/signin", url));

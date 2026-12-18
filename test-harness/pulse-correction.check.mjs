@@ -26,7 +26,7 @@ check("mobile widths guarded", style.includes("@media(max-width:430px)") && styl
 check("universal cards visible pre-start (defect 2026-12-17)", app.includes("let cgaPreviewExpanded = true") && style.includes(".workout-panel.cga-preview:not(.cga-preview-expanded) .set-card{display:block}"));
 check("header/tabs/day overflow guards", style.includes("overflow-x:hidden") && style.includes(".tabs{flex-wrap:nowrap;overflow-x:auto") && style.includes("grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"));
 check("PT bubble clear of controls + safe-area", style.includes("env(safe-area-inset-bottom)") && style.includes(".pulse-pt-bubble{bottom:calc(118px"));
-check("cache-busting asset version", index.includes("app.js?v=20261217f") && index.includes("style.css?v=20261217f"));
+check("cache-busting asset version", index.includes("app.js?v=20261217g") && index.includes("style.css?v=20261217g"));
 check("single loaded font stack", style.includes('body,.pulse-panel,.pulse-layout .pulse-title h2{font-family:system-ui'));
 check("readable label minimum + 48px targets", style.includes("font-size:max(.8rem,12.8px)") && style.includes(".button,.tabs a,.day,.swap-fold{min-height:48px}"));
 check("single How-hard label (8:03 PM screenshot)", (app.match(/How hard did that feel\?/g) ?? []).length === 1 && style.includes(".rpe-caption:empty{display:none}"));
@@ -40,6 +40,6 @@ check("rail gutter no-clip", style.includes("--cga-rail-gutter:26px") && style.i
 check("single exercise title in card", !app.includes("swapLink(exercise)} · ${setNumber}") && app.includes('class="set-prescription"'));
 check("large full-width demo area", style.includes("aspect-ratio:16/9") && style.includes(".inline-demo-poster.cga-demo-art{display:flex"));
 check("dock clearance padding", style.includes("--cga-dock-clearance:calc(196px"));
-check("trademark sweep placeholders", videos.includes("cgaDemoPlaceholders") && videos.includes("brandedDemoBlocklist") && !videos.includes('"Broad jump":'));
+check("original demos replace the blocked examples", videos.includes("cgaOriginalDemos") && videos.includes("brandedDemoBlocklist") && videos.includes('"Broad jump": "broad-jump"') && videos.includes("const cgaDemoPlaceholders = new Set();"));
 console.log(failed ? `\n${failed} pulse-correction checks FAILED` : "\nall pulse-correction checks passed");
 process.exit(failed ? 1 : 0);

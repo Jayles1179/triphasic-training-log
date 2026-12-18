@@ -44,12 +44,16 @@ async function until(fn, timeout = 8000, step = 25) {
 // ---------- Part A ----------
 const ctx = vm.createContext({ URLSearchParams });
 vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
-  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaDemoPlaceholders, brandedDemoBlocklist };", ctx);
-const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaDemoPlaceholders, brandedDemoBlocklist } = ctx.__v;
+  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaDemoPlaceholders, brandedDemoBlocklist };", ctx);
+const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaDemoPlaceholders, brandedDemoBlocklist } = ctx.__v;
 const pins = Object.entries(pinnedExerciseVideos);
 const isPinned = name => Object.prototype.hasOwnProperty.call(pinnedExerciseVideos, name);
-const hasDemo = name => isPinned(name) || cgaDemoPlaceholders.has(name);
-check("(a) trademark sweep: no branded/watermarked demo ids remain pinned (Jason 2026-12-17 9:31 PM)",
+const hasDemo = name => isPinned(name) || Object.hasOwn(cgaOriginalDemos,name);
+check("(a) no known placeholders remain; all original names map to a real local demo",
+  cgaDemoPlaceholders.size===0 && Object.keys(cgaOriginalDemos).length>=6 &&
+  Object.entries(cgaOriginalDemos).every(([name,slug])=>exerciseVideoURL(name)==="/cga-demo-"+slug+".mp4" &&
+    exerciseVideoLink(name).includes('data-video-local="'+slug+'"') && !exerciseVideoLink(name).includes("youtube.")));
+check("(a) trademark sweep: known blocked FitnessBlender demo ids are not pinned",
   !pins.some(([,pin]) => brandedDemoBlocklist.includes(pin.split("@")[0])),
   `${pins.length} pins, ${cgaDemoPlaceholders.size} CGA placeholders`);
 check("(a) every pinned demo is a YouTube video id (optionally @start seconds)",
@@ -190,12 +194,11 @@ function auditDay(doc) {
     if (!link) { problems.push(`${label}: no video link`); return; }
     const name = link.dataset.exerciseVideo;
     exercises++;
-    if (cgaDemoPlaceholders.has(name)) {
-      if (link.dataset.demoUnavailable !== "true") problems.push(`${name}: placeholder must not open a branded demo`);
+    if (Object.hasOwn(cgaOriginalDemos,name)) {
+      if (link.dataset.videoLocal !== cgaOriginalDemos[name] || link.hasAttribute("data-demo-unavailable") || link.dataset.videoId) problems.push(`${name}: incorrect local demo`);
     } else if (!isPinned(name)) problems.push(`${name}: no pinned demo`);
     else if (link.dataset.videoId !== pinnedExerciseVideos[name].split("@")[0]) problems.push(`${name}: opens the wrong demo`);
-    if (!cgaDemoPlaceholders.has(name) && link.href !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
-    if (!cgaDemoPlaceholders.has(name) && link.target !== "_blank") problems.push(`${name}: does not open a new tab`);
+    if (link.getAttribute("href") !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
     if (link.classList.contains("exercise-video-link") && link.textContent !== name)
       problems.push(`${name}: link text ${link.textContent}`);
     if (label.startsWith("Alternative ") && label !== `Alternative ${name}`) problems.push(`${label}: links to ${name}`);
@@ -221,18 +224,18 @@ function auditDay(doc) {
 // the app, and closing it removes the player (stops the video).
 async function auditPlayer(dom) {
   const doc = dom.window.document;
-  const link = doc.querySelector("#view a.exercise-video-link[data-video-id]");
+  const link = doc.querySelector("#view a.exercise-video-link[data-video-id], #view a.exercise-video-link[data-video-local]");
   if (!link) return "no pinned demo link to open";
   const event = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
   link.dispatchEvent(event);
   const dialog = doc.getElementById("demo-player");
-  const frame = dialog?.querySelector("iframe");
+  const frame = dialog?.querySelector("iframe,video");
   if (!event.defaultPrevented) return "tapping the demo left the app";
   if (!dialog?.hasAttribute("open") || !frame) return "the pop-up player did not open";
-  if (!frame.src.startsWith("https://www.youtube-nocookie.com/embed/" + link.dataset.videoId + "?")) return "the player shows " + frame.src;
+  if (link.dataset.videoLocal ? frame.tagName!=="VIDEO" || new URL(frame.src).pathname!==exerciseVideoURL(link.dataset.exerciseVideo) : !frame.src.startsWith("https://www.youtube-nocookie.com/embed/" + link.dataset.videoId + "?")) return "the player shows " + frame.src;
   if (dialog.querySelector("h2").textContent !== link.dataset.exerciseVideo) return "the player is titled for another exercise";
   dialog.querySelector("[data-demo-close]").click();
-  if (dialog.hasAttribute("open") || dialog.querySelector("iframe")) return "Close left the video playing";
+  if (dialog.hasAttribute("open") || dialog.querySelector("iframe,video")) return "Close left the video playing";
   return "";
 }
 async function auditTemplate(label, cookie) {
@@ -278,13 +281,49 @@ try {
   const jason = await signin(JASON_PIN);
   const shell = await (await fetch(origin + "/", { headers: { Cookie: jason } })).text();
   check("(b) the shell loads exercise-videos.js before app.js",
-    shell.includes('<script src="exercise-videos.js?v=20261217f" defer></script>') &&
+    shell.includes('<script src="exercise-videos.js?v=20261217g" defer></script>') &&
     shell.indexOf("exercise-videos.js") < shell.indexOf("app.js"));
   check("(b) the photo book is no longer loaded",
     !shell.includes("exercise-media.js") && !shell.includes("movement-diagrams.js"));
   check("(b) /exercise-videos.js serves",
     (await fetch(origin + "/exercise-videos.js")).status === 200);
 
+  // Check exact bytes, MIME and range support for every original movement.
+  for (const slug of new Set(Object.values(cgaOriginalDemos))) {
+    const path="/cga-demo-"+slug+".mp4";
+    const expected=readFileSync(WEB+path.slice(1));
+    const response=await fetch(origin+path);
+    const actual=Buffer.from(await response.arrayBuffer());
+    const partial=await fetch(origin+path,{headers:{Range:"bytes=0-31"}});
+    check("(b) "+slug+" native video bytes, MIME and range",response.status===200 &&
+      response.headers.get("content-type")==="video/mp4" && expected.equals(actual) &&
+      actual.subarray(4,8).toString()==="ftyp" && partial.status===206 &&
+      partial.headers.get("content-range")==="bytes 0-31/"+actual.length &&
+      Buffer.from(await partial.arrayBuffer()).equals(actual.subarray(0,32)));
+  }
+  // Exercise both local player paths without requiring a particular template day.
+  const localDom=await loadApp(jason);
+  const localDoc=localDom.window.document;
+  let allLocal=true;
+  for (const name of Object.keys(cgaOriginalDemos)) {
+    localDom.window.eval("exerciseVideoOpen("+JSON.stringify(name)+",null)");
+    const d=localDoc.getElementById("demo-player"), video=d?.querySelector("video");
+    allLocal &&=!!video && !d.querySelector("iframe") && new URL(video.src).pathname===exerciseVideoURL(name) && video.playsInline && video.muted;
+    localDom.window.eval("exerciseVideoClose()");
+    allLocal &&=!d.querySelector("video,iframe");
+    const holder=localDoc.createElement("div");
+    holder.innerHTML=localDom.window.eval("exerciseInlineDemoHTML("+JSON.stringify(name)+")");
+    localDoc.body.appendChild(holder);
+    const details=holder.querySelector("details"); details.open=true;
+    details.dispatchEvent(new localDom.window.Event("toggle"));
+    const inline=details.querySelector("video");
+    allLocal &&=!!inline && new URL(inline.src).pathname===exerciseVideoURL(name);
+    details.open=false; details.dispatchEvent(new localDom.window.Event("toggle"));
+    allLocal &&=!details.querySelector("video,iframe");
+    holder.remove();
+  }
+  localDom.window.close();
+  check("(c) all original videos mount and close in both shared players",allLocal);
   await auditTemplate("Jason (Forged)", jason);
   await auditTemplate("Megan (Tone)", await signin(MEGAN_PIN));
   await auditTemplate("RPE account", await signin(RPE_PIN));

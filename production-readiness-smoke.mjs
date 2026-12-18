@@ -114,3 +114,14 @@ const gateway=await request('https://cgaathletics.fit/');
 assert.equal(gateway.status,200);
 assert.match(await gateway.text(),/<span>10<\/span>IGNITION/);
 console.log('LIVE IGNITION: exact tested program assets, 24 contrast sessions, paired sets and unload weeks, pinned demos and public gateway verified');
+
+for(const slug of ['broad-jump','tuck-jump','wall-sit','russian-twist']){
+  const path='/cga-demo-'+slug+'.mp4', expected=await readFile(new URL('./production-source/web'+path,import.meta.url));
+  const response=await request(origin+path);
+  assert.equal(response.status,200);assert.equal(response.headers.get('content-type'),'video/mp4');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),expected);
+  const first=await request(origin+path,{headers:{Range:'bytes=0-31'}});
+  assert.equal(first.status,206);assert.equal(first.headers.get('content-range'),'bytes 0-31/'+expected.length);
+  assert.deepEqual(Buffer.from(await first.arrayBuffer()),expected.subarray(0,32));
+}
+console.log('LIVE CGA original videos: 4 byte-identical MP4 clips; all 6 former placeholders have direct native video and range support');

@@ -421,6 +421,12 @@ const pinnedExerciseVideos = {
 // CGA prescription must be visible alongside it. Multi-variant burpee
 // candidate still requires individual playback/form review.
 const exerciseVideoVariantCues = {
+  "Benchmark — broad jump": "From a stationary two-foot stance, swing the arms and jump forward; land on both feet and hold the landing. Reset before measuring the next attempt.",
+  "Broad jump": "Load the hips, swing the arms, jump forward and land softly on both feet. Reset before your next rep.",
+  "Standing broad jump": "Start stationary, swing the arms and jump forward from both feet; land softly with knees tracking the toes.",
+  "Russian twist": "Sit with knees bent and feet supported. Rotate the rib cage and hands together slowly, keeping the pelvis still.",
+  "Tuck jump": "Jump straight up, bring both knees toward the chest, then extend the legs and absorb a soft two-foot landing.",
+  "Wall sit": "Keep your back against the wall, feet flat and shins near vertical. Hold your prescribed time at a comfortable depth.",
   "Lateral two-foot hop and stick": "Use a short side-to-side hop with both feet; land softly and stabilize before resetting.",
   "Small diagonal hop and stick": "Use a small diagonal jump; land on both feet, stabilize, and reset.",
   "Easy walk": "Walk at a comfortable easy pace.",
@@ -456,13 +462,22 @@ const exerciseVideoNotAnExercise = new Set([
 // a third-party brand watermark (FitnessBlender) were removed. These
 // exercises show an elegant CGA placeholder + technique until an original
 // or unbranded licensed demo replaces them. No third-party marks in CGA UI.
-const cgaDemoPlaceholders = new Set([
-  "Benchmark — broad jump","Broad jump","Standing broad jump",
-  "Russian twist","Tuck jump","Wall sit"
-]);
+// Original CGA instructional animations, created from explicitly posed 3D
+// geometry (scripts/render-cga-demos.py). Only exact movement aliases share
+// a clip; no external footage, logos, or third-party player in these demos.
+const cgaOriginalDemos = Object.freeze({
+  "Benchmark — broad jump": "broad-jump",
+  "Broad jump": "broad-jump",
+  "Standing broad jump": "broad-jump",
+  "Russian twist": "russian-twist",
+  "Tuck jump": "tuck-jump",
+  "Wall sit": "wall-sit"
+});
+const cgaDemoPlaceholders = new Set();
 const brandedDemoBlocklist = ["96zJo3nlmHI","4wNNCQj2mV4","BDA3DERQKFk","-cdph8hv0O0"];
 
 function exerciseVideoPin(name) {
+  if (Object.hasOwn(cgaOriginalDemos, name)) return {id:cgaOriginalDemos[name],start:0,kind:"local"};
   const pin = pinnedExerciseVideos[name];
   if (!pin) return null;
   const [id, start] = String(pin).split("@");
@@ -471,6 +486,7 @@ function exerciseVideoPin(name) {
 
 function exerciseVideoURL(name) {
   const pin = exerciseVideoPin(name);
+  if (pin?.kind === "local") return "/cga-demo-" + pin.id + ".mp4";
   if (pin) return "https://www.youtube.com/watch?v=" + pin.id + (pin.start ? "&t=" + pin.start + "s" : "");
   return null; // Never route an unpinned exercise to YouTube search.
 }
@@ -480,7 +496,7 @@ function exerciseVideoURL(name) {
 // phones, no unrelated-channel suggestions at the end.
 function exerciseVideoEmbedURL(name) {
   const pin = exerciseVideoPin(name);
-  if (!pin) return null;
+  if (!pin || pin.kind === "local") return null;
   const params = new URLSearchParams({
     autoplay: "1", mute: "1", playsinline: "1", loop: "1", playlist: pin.id,
     rel: "0", modestbranding: "1"
@@ -500,6 +516,7 @@ function exerciseVideoEscape(value) {
 function exerciseVideoAttrs(name) {
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
+  if (pin?.kind === "local") return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" data-exercise-video="${safe}" data-video-local="${exerciseVideoEscape(pin.id)}"`;
   if (!pin) return `href="#demo-unavailable" data-exercise-video="${safe}" data-demo-unavailable="true"`;
   return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" target="_blank" rel="noopener noreferrer" data-exercise-video="${safe}" data-video-id="${exerciseVideoEscape(pin.id)}"`;
 }
@@ -536,22 +553,55 @@ function exerciseInlineDemoHTML(name) {
 function exerciseTechniqueCue(name) {
   return exerciseVideoVariantCues[name] || "";
 }
+// One player factory is used by both inline cards and the exercise-name modal.
+function exerciseMountDemo(frame, name) {
+  const pin = exerciseVideoPin(name);
+  if (!pin || frame.querySelector("iframe,video")) return false;
+  if (pin.kind === "local") {
+    const video = document.createElement("video");
+    video.src = exerciseVideoURL(name);
+    video.title = name + " — original CGA demonstration";
+    video.setAttribute("aria-label", video.title);
+    video.muted = true;
+    video.defaultMuted = true;
+    video.autoplay = true;
+    video.loop = true;
+    video.controls = true;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    video.preload = "metadata";
+    video.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
+    frame.appendChild(video);
+    return true;
+  }
+  const embed = exerciseVideoEmbedURL(name);
+  if (!embed) return false;
+  const iframe = document.createElement("iframe");
+  iframe.src = embed;
+  iframe.title = name + " — demo";
+  iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+  iframe.setAttribute("allowfullscreen", "");
+  iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+  frame.appendChild(iframe);
+  return true;
+}
+function exerciseStopDemo(frame) {
+  if (!frame) return;
+  // Removing source and element stops local playback and network activity.
+  for (const video of frame.querySelectorAll("video")) {
+    video.removeAttribute("autoplay");
+    video.removeAttribute("src");
+  }
+  frame.innerHTML = "";
+}
 if (typeof document !== "undefined") {
   document.addEventListener("toggle", event => {
     const box = event.target;
     if (!box?.matches?.("details.inline-demo")) return;
     const frame = box.querySelector(".inline-demo-frame");
     if (!frame) return;
-    if (!box.open) { frame.innerHTML = ""; return; }
-    const embed = exerciseVideoEmbedURL(box.dataset.inlineDemo);
-    if (!embed || frame.querySelector("iframe")) return;
-    const iframe = document.createElement("iframe");
-    iframe.src = embed;
-    iframe.title = box.dataset.inlineDemo + " — demo";
-    iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
-    iframe.setAttribute("allowfullscreen", "");
-    iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-    frame.appendChild(iframe);
+    if (!box.open) { exerciseStopDemo(frame); return; }
+    exerciseMountDemo(frame, box.dataset.inlineDemo);
   }, true);
 }
 
@@ -560,7 +610,7 @@ function exerciseVideoClose() {
   const dialog = document.getElementById("demo-player");
   if (!dialog) return;
   const frame = dialog.querySelector(".demo-player-frame");
-  if (frame) frame.innerHTML = ""; // removing the iframe stops playback
+  exerciseStopDemo(frame);
   if (typeof dialog.close === "function" && dialog.open) dialog.close();
   dialog.removeAttribute("open");
   dialog.hidden = true;
@@ -570,7 +620,6 @@ function exerciseVideoClose() {
 }
 
 function exerciseVideoOpen(name, trigger) {
-  const embed = exerciseVideoEmbedURL(name);
   // An unknown name opens a local error, never a search results page.
   let dialog = document.getElementById("demo-player");
   if (!dialog) {
@@ -592,17 +641,9 @@ function exerciseVideoOpen(name, trigger) {
   cue.textContent = exerciseVideoVariantCues[name] || "";
   cue.hidden = !cue.textContent;
   const frame = dialog.querySelector(".demo-player-frame");
-  frame.innerHTML = "";
-  if (!embed) {
+  exerciseStopDemo(frame);
+  if (!exerciseMountDemo(frame, name)) {
     frame.textContent = "A verified demonstration is not available for this exercise yet.";
-  } else {
-  const iframe = document.createElement("iframe");
-  iframe.src = embed;
-  iframe.title = name + " — demo";
-  iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
-  iframe.setAttribute("allowfullscreen", "");
-  iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-  frame.appendChild(iframe);
   }
   exerciseVideoClose.returnFocus = trigger || null;
   dialog.hidden = false;
