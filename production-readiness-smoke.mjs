@@ -22,7 +22,10 @@ assert.equal((await request(origin+'/signin')).status,200,'Signed-out /signin mu
 console.log('LIVE stay signed in: 400-day session; signed-in /signin goes straight to the app; signed-out /signin shows the PIN form');
 const shell=await request(origin+'/',{headers});
 assert.equal(shell.status,200);
-if(!(await shell.text()).includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
+const shellHTML=await shell.text();
+if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
+assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-switch')&&shellHTML.includes('trainer.js?v=20261218-switch'),'Live app does not load the PT program-switch build');
+console.log('LIVE PT program switch: app loads the finder engine and the switch-enabled PT');
 // Program finder (2026-12-18): read-only, live on production.
 const finder=await request(origin+'/programs/find',{headers});
 assert.equal(finder.status,200,'Program finder did not open');

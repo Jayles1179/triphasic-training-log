@@ -1,4 +1,4 @@
-const trainerState = {record:null, draft:null, context:"", pending:false, loading:false, error:"", saved:"", requestId:""};
+const trainerState = {record:null, draft:null, context:"", pending:false, loading:false, error:"", saved:"", requestId:"", switching:null};
 const trainerProgramId = () => document.querySelector('meta[name="program-id"]').content;
 const trainerKey = () => keyFor(state.week, state.day);
 
@@ -92,6 +92,7 @@ function trainerResponse(entry, session, saved, exercises) {
     ${plan.programPriority ? `<p class="trainer-program-priority"><strong>Program priority</strong> ${escapeHTML(plan.programPriority)}</p>` : ""}
     ${plan.next ? `<h3>What to focus on next</h3><p>${escapeHTML(plan.next)}</p>` : ""}
     ${inCurrentWorkout && tone !== "stop" ? trainerWorkoutOptions(tone === "recovery" ? {...profile,barrier:"recovery"} : profile, session, saved, exercises) : ""}
+    ${profile.fit === "pivot" && !trainerState.switching ? `<p><button type="button" class="button primary" data-pulse-switch="start">Find my next program — 4 quick questions</button></p>` : ""}
     ${alternative ? `<h3>Another program to consider</h3><p><strong>${escapeHTML(trainerPrograms[alternative.program])}</strong> · ${escapeHTML(alternative.why)}</p>
       ${haveAlternative ? `<a class="button" href="/programs?p=${encodeURIComponent(alternative.program)}">Open ${escapeHTML(trainerPrograms[alternative.program])}</a>`
         : "<p>Ask your coach about switching. This check-in is saved in your member record for them to review.</p>"}` : ""}
@@ -143,6 +144,77 @@ function pulseCheckin(draft, exercises, latest) {
     </form>
   </section>`;
 }
+// ---- Switch programs with the PT (Jason, 2026-12-18) -------------------------
+// A member who tells the PT they want a different program — mid-program or
+// not — gets the same four finder questions as /programs/find, one at a
+// time, then a best fit and two alternatives (cgaProgramMatch.quickMatch,
+// the one shared engine). One tap switches; the current program's history
+// stays saved and comes back when they return to it. Nothing switches until
+// the member taps; a program they don't hold says to ask the coach.
+const pulseSwitchSteps = [
+  ["goal", "What do you want from your next program?"],
+  ["experience", "How much lifting have you done?"],
+  ["equipment", "Where will you train?"],
+  ["time", "How much time do you have each week?"]
+];
+function pulseSwitchStart() {
+  trainerState.switching = {step:0, answers:{}};
+}
+function pulseSwitchProgramCard(id, best, current) {
+  const held = (trainerState.record?.entitlements ?? []).includes(id);
+  const detail = cgaProgramMatch.DETAILS[id];
+  const trained = (trainerState.record?.workouts ?? []).some(workout => workout.program === id && workout.kind === "workout");
+  const name = cgaProgramMatch.PROGRAMS[id]?.name ?? trainerPrograms[id] ?? id;
+  const action = id === current ? `<p class="pulse-small"><strong>You’re already training this one.</strong> Stay the course, or pick another below.</p>`
+    : previewActive() ? `<p class="pulse-small">Preview — switching is off here.</p>`
+    : held ? `<a class="button ${best ? "primary" : ""}" data-pulse-switch-to="${escapeHTML(id)}" href="/programs?p=${encodeURIComponent(id)}">Switch to ${escapeHTML(name)}</a>
+        <p class="pulse-small">${trained ? "You’ve trained this before — you’ll pick up right where you left off." : "You’ll start at week 1 of this program."}</p>`
+    : `<p class="pulse-small">This program isn’t switched on for your account yet — ask Jason to add it.</p>`;
+  return `<div class="pulse-switch-card${best ? " best" : ""}">
+    ${best ? '<p class="pulse-kicker">BEST FIT FOR YOU</p>' : ""}
+    <h3>${escapeHTML(name)}</h3>
+    <p>${escapeHTML(cgaProgramMatch.PROGRAMS[id]?.summary ?? "")}</p>
+    ${detail ? `<p class="pulse-small">${escapeHTML(detail.level)} · ${escapeHTML(detail.week)} · ${escapeHTML(detail.minutes)} · ${escapeHTML(detail.equipment)}</p>` : ""}
+    ${action}
+  </div>`;
+}
+function pulseSwitchHTML() {
+  const flow = trainerState.switching;
+  const current = trainerProgramId();
+  if (!flow) {
+    return `<section class="panel pulse-switch-entry">
+      <p class="pulse-kicker">CHANGE PROGRAMS</p>
+      <p>Want a different program — even partway through this one? Answer 4 quick questions and your PT will find the right next fit. Your history here stays saved.</p>
+      <button type="button" class="button" data-pulse-switch="start">I want to switch programs</button>
+    </section>`;
+  }
+  if (flow.step < pulseSwitchSteps.length) {
+    const [key, question] = pulseSwitchSteps[flow.step];
+    return `<section class="panel pulse-switch" aria-live="polite">
+      <p class="pulse-kicker">FIND YOUR NEXT PROGRAM · ${flow.step + 1} OF ${pulseSwitchSteps.length}</p>
+      <h2 tabindex="-1" id="pulse-switch-heading">${escapeHTML(question)}</h2>
+      <div class="pulse-grid pulse-switch-options">${cgaProgramMatch.FINDER[key].map(([value, label]) =>
+        `<button type="button" class="pulse-tile" data-pulse-switch-answer="${escapeHTML(key)}" data-value="${escapeHTML(value)}">${escapeHTML(label)}</button>`).join("")}</div>
+      <div class="pulse-actions">${flow.step ? '<button type="button" class="pulse-skip" data-pulse-switch="back">← Back</button>' : ""}
+        <button type="button" class="pulse-skip" data-pulse-switch="cancel">Keep my current program</button></div>
+    </section>`;
+  }
+  const result = cgaProgramMatch.quickMatch(flow.answers);
+  if (!result.ok) { trainerState.switching = {step:0, answers:{}}; return pulseSwitchHTML(); }
+  const currentName = trainerPrograms[current] ?? current;
+  return `<section class="panel pulse-switch" aria-live="polite">
+    <p class="pulse-kicker">YOUR PT’S RECOMMENDATION</p>
+    <h2 tabindex="-1" id="pulse-switch-heading">${result.program === current ? "You’re in the right program" : "Here’s your next program"}</h2>
+    <ul class="reasons">${result.reasons.map(reason => `<li>${escapeHTML(reason)}</li>`).join("")}</ul>
+    ${pulseSwitchProgramCard(result.program, true, current)}
+    <h3>Also a good fit</h3>
+    ${result.alternatives.map(id => pulseSwitchProgramCard(id, false, current)).join("")}
+    <p class="pulse-small">Switching keeps everything you logged in ${escapeHTML(currentName)} — come back any time from “My programs” and it picks up where you left off. Your daily check-in, safety screening and effort limits work the same in every program.</p>
+    <div class="pulse-actions"><button type="button" class="pulse-skip" data-pulse-switch="restart">Answer again</button>
+      <button type="button" class="pulse-skip" data-pulse-switch="cancel">Keep my current program</button></div>
+  </section>`;
+}
+
 function renderTrainer() {
   if (previewActive()) trainerState.record ??= {checkins:[], workouts:[], entitlements:[]};
   if (!trainerState.record) {
@@ -175,12 +247,14 @@ function renderTrainer() {
     </section>`;
   return `<div class="trainer-layout pulse-layout">
     ${pulseToday}
+    ${trainerState.switching ? pulseSwitchHTML() : ""}
     <details class="panel pulse-telemetry"><summary><span>TRAINING STATUS</span><span>BLOCK ${cycle} / WK ${cycleWeek}</span></summary>
       <p>${escapeHTML(trainerPrograms[trainerProgramId()])} · ${finished} finished in this block · Week ${cycleWeek} of ${CGA_CYCLE_WEEKS}</p>
     </details>
     ${trainerState.saved ? trainerResponse(latest,session,saved,exercises) : ""}
     ${pulseCheckin(draft,exercises,latest)}
     ${!trainerState.saved && latest ? `<details class="panel pulse-drawer"><summary>LAST RECOMMENDATION</summary>${trainerResponse(latest,session,saved,exercises)}</details>` : ""}
+    ${trainerState.switching ? "" : pulseSwitchHTML()}
     <details class="panel trainer-history pulse-drawer"><summary>TRAINING RECORD</summary>${trainerHistoryHTML(trainerState.record,escapeHTML)}</details>
   </div>`;
 }
@@ -271,6 +345,23 @@ function trainerBind(root) {
   });
   root.addEventListener("click", event => {
     if (event.target.closest("[data-trainer-retry]")) { trainerLoad(); trainerRefresh(); }
+    const switchControl = event.target.closest("[data-pulse-switch]");
+    const switchAnswer = event.target.closest("[data-pulse-switch-answer]");
+    if (switchControl || switchAnswer) {
+      const command = switchControl?.dataset.pulseSwitch;
+      if (command === "start" || command === "restart") pulseSwitchStart();
+      else if (command === "cancel") trainerState.switching = null;
+      else if (command === "back" && trainerState.switching) trainerState.switching.step = Math.max(0, trainerState.switching.step - 1);
+      else if (switchAnswer && trainerState.switching) {
+        trainerState.switching.answers[switchAnswer.dataset.pulseSwitchAnswer] = switchAnswer.dataset.value;
+        trainerState.switching.step++;
+      }
+      trainerRefresh();
+      const heading = document.getElementById("pulse-switch-heading") ?? document.querySelector(".pulse-switch-entry button");
+      heading?.focus?.();
+      heading?.scrollIntoView?.({block:"start"});
+      return;
+    }
     const button = event.target.closest("[data-trainer-return]");
     if (button) trainerShowWorkout(button);
   });
