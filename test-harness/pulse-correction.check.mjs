@@ -25,9 +25,15 @@ check("control preview clears temporary state", worker.includes("Control Room ac
 check("mobile widths guarded", style.includes("@media(max-width:430px)") && style.includes("@media(max-width:340px)"));
 check("universal cards visible pre-start (defect 2026-12-17)", app.includes("let cgaPreviewExpanded = true") && style.includes(".workout-panel.cga-preview:not(.cga-preview-expanded) .set-card{display:block}"));
 check("header/tabs/day overflow guards", style.includes("overflow-x:hidden") && style.includes(".tabs{flex-wrap:nowrap;overflow-x:auto") && style.includes("grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"));
-check("PT bubble clear of controls + safe-area", style.includes("env(safe-area-inset-bottom)") && style.includes(".workout-clock{margin-right:72px}"));
-check("cache-busting asset version", index.includes("app.js?v=20261217c") && index.includes("style.css?v=20261217c"));
+check("PT bubble clear of controls + safe-area", style.includes("env(safe-area-inset-bottom)") && style.includes(".pulse-pt-bubble{bottom:calc(88px + env(safe-area-inset-bottom))}"));
+check("cache-busting asset version", index.includes("app.js?v=20261217d") && index.includes("style.css?v=20261217d"));
 check("single loaded font stack", style.includes('body,.pulse-panel,.pulse-layout .pulse-title h2{font-family:system-ui'));
 check("readable label minimum + 48px targets", style.includes("font-size:max(.8rem,12.8px)") && style.includes(".button,.tabs a,.day,.swap-fold{min-height:48px}"));
+check("single How-hard label (8:03 PM screenshot)", (app.match(/How hard did that feel\?/g) ?? []).length === 1 && style.includes(".rpe-caption:empty{display:none}"));
+check("compact one-row inputs incl loadless", style.includes(".workout-panel .set-card .log-row.loadless") && style.includes("grid-template-columns:repeat(2,minmax(0,1fr))") && style.includes("min-height:48px;height:48px"));
+check("embedded demo poster + inline playback", videos.includes("inline-demo-poster") && videos.includes("i.ytimg.com/vi/") && videos.includes("inline-demo-frame"));
+check("next line + vertical progress outside focus", app.includes("cga-work-bar-compact") && style.includes(".workout-panel .cga-next-line{display:flex") && style.includes(".workout-panel.cga-active .cga-progress,body.cga-takeover .cga-progress{position:fixed"));
+check("PT bubble above timer bar", style.includes("bottom:calc(88px + env(safe-area-inset-bottom))"));
+check("technique heading tightened", style.includes(".technique summary{font-size:.95rem"));
 console.log(failed ? `\n${failed} pulse-correction checks FAILED` : "\nall pulse-correction checks passed");
 process.exit(failed ? 1 : 0);

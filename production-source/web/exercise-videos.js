@@ -525,7 +525,8 @@ function exerciseInlineDemoHTML(name) {
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
   if (!pin) return `<p class="inline-demo-unavailable">Demo not available for ${safe} yet.</p>`;
-  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline">▶ Watch demo</summary><div class="inline-demo-frame"></div></details>`;
+  const poster = "https://i.ytimg.com/vi/" + pin.id + "/hqdefault.jpg";
+  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><img class="inline-demo-poster" src="${poster}" alt="" loading="lazy" decoding="async"><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">Watch demo</span></summary><div class="inline-demo-frame"></div></details>`;
 }
 function exerciseTechniqueCue(name) {
   return exerciseVideoVariantCues[name] || "";

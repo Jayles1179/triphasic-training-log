@@ -595,9 +595,12 @@ function prescription(exercise) {
 // View-only: it reads the input's value and writes nothing anywhere.
 const rpeStripZones = ["z-gray","z-gray","z-gray","z-gray","z-teal","z-teal","z-amber","z-amber","z-red","z-red"];
 function rpeCaptionText(value) {
-  if (!validNumber(value)) return "How hard did that feel?";
+  // Empty/out-of-range: no caption. The field label already asks
+  // effort question — repeating it under the strip was the
+  // duplicate Jason flagged 2026-12-17 8:03 PM ET.
+  if (!validNumber(value)) return "";
   const rpe = Number(value);
-  if (rpe < 1 || rpe > 10) return "How hard did that feel?";
+  if (rpe < 1 || rpe > 10) return "";
   if (rpe >= 10) return "0 reps left — max effort";
   if (rpe >= 9) return "≈ 1 rep left";
   if (rpe >= 8) return "≈ 2 reps left";
@@ -1759,7 +1762,7 @@ function cgaExerciseGroups(cards) {
   }
   return [...groups.values()];
 }
-function cgaPaintWorkBar(panel,cards,completed,next,focus) {
+function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
   let bar=panel.querySelector("#cga-work-bar");
   if (!bar) {
     bar=document.createElement("div");
@@ -1768,8 +1771,9 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus) {
     panel.prepend(bar);
   }
   let line=panel.querySelector(".cga-next-line");
-  if (!focus || !next) { bar.hidden=true; line?.remove(); return; }
+  if (!next) { bar.hidden=true; line?.remove(); return; }
   bar.hidden=false;
+  bar.classList.toggle("cga-work-bar-compact",!focus);
   const groups=cgaExerciseGroups(cards);
   const index=groups.findIndex(group=>group.cards.includes(next));
   const group=groups[index];
@@ -1999,10 +2003,11 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const previousFocusCard=document.activeElement?.closest('.set-card');
   panel.classList.add("cga-flow");
   panel.classList.toggle("cga-focus",focus);
+  panel.classList.toggle("cga-active",active);
   // Card takeover: while focused, the current set fills the screen and the rest of the page is hidden.
   document.body.classList.toggle("cga-takeover",focus);
   document.body.classList.toggle("cga-lookback",lookBack);
-  cgaPaintWorkBar(panel,cards,completed,next,focus);
+  cgaPaintWorkBar(panel,cards,completed,next,focus,active);
   cgaPaintDensity(panel);
   cgaPaintLookBack(panel,cards,record,next,lookBack);
   let toolbar=panel.querySelector("#cga-workout-flow");
