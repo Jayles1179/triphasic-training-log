@@ -1102,3 +1102,11 @@ button.pulse-skip{background:none;border:0;cursor:pointer}
 .workout-panel .trainer-workout-link{background:linear-gradient(140deg,#282119,#181e27);border-color:#ff5a1f;box-shadow:0 3px 12px rgba(255,90,31,.12)}
 .workout-panel .trainer-workout-link span{color:#d7dce5}
 @media(max-width:350px){.workout-panel .trainer-workout-link span{display:block;font-size:.72rem}}
+/* Keep the lighter Tone template legible while using the shared layout. */
+html[data-program="megan"] .workout-panel .trainer-workout-link{background:#f6eefd;border-color:#9333ea;color:#713aa1}
+html[data-program="megan"] .workout-panel .trainer-workout-link span{color:#514461}
+html[data-program="megan"] .momentum{background:#f6eefd}
+html[data-program="megan"] .momentum-stat{background:#fff;border-color:#ded1ec}
+html[data-program="megan"] .momentum-prs li strong{color:#fff}
+html .pulse-layout .pulse-today>summary{color:#f5f7fa}
+html .pulse-layout .pulse-today>summary::after{color:var(--pulse-orange)}

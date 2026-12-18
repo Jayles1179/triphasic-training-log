@@ -79,6 +79,20 @@ tapSwitch("restart");
 check("Answer again restarts at question 1", run("trainerState.switching.step") === 0 && run("Object.keys(trainerState.switching.answers).length") === 0);
 tapSwitch("cancel");
 check("Keep my current program closes the flow and changes nothing", run("trainerState.switching") === null && run("pulseSwitchHTML()").includes("I want to switch programs"));
+// Exercise the actual coach screen without any journal or state writes.
+Object.assign(ctx,{currentRecord:()=>({}),getSession:()=>({exercises:[]}),cgaCycleOf:()=>0,CGA_CYCLE_WEEKS:8});
+run("trainerState.record.workouts = []");
+let coach = run("renderTrainer()");
+check("coach check-in leads, and the explanation is collapsed below its actions",
+  coach.includes("CGA COACH") && coach.indexOf('id="trainer-checkin"') < coach.indexOf("CHANGE PROGRAMS") &&
+  coach.indexOf("CHANGE PROGRAMS") < coach.indexOf('<details class="panel pulse-today"'));
+tapSwitch("start");
+coach = run("renderTrainer()");
+check("switching focuses only the finder, with the escape route still available",
+  coach.includes("1 OF 4") && coach.includes("Keep my current program") && !coach.includes('id="trainer-checkin"'));
+tapSwitch("cancel");
+check("cancel returns the member to the coach without writing a check-in", run("renderTrainer()").includes('id="trainer-checkin"') && run("trainerState.record.checkins.length") === 0);
+
 
 const pivot = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit:"pivot", barrier:"none", goal:"maintain"},
   plan:{tone:"plan", action:"Change it up", why:"You asked for a change.", alternative:null}}, {exercises:[]}, {}, {})`);
