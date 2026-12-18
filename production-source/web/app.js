@@ -727,6 +727,57 @@ function refreshRpeChallenges() {
   }
 }
 
+// Customer education is a presentation layer. These prompts never modify a set,
+// choose a dose, save a check-in, or bypass screening/effort limits.
+function cgaSetEducationHTML(exercise,index,confirmed) {
+  if (confirmed) return "";
+  const first=index===0;
+  const cue=typeof exerciseTechniqueCue==="function" ? exerciseTechniqueCue(exercise.name) : "";
+  return `<div class="cga-set-education">
+    ${first ? `<div class="cga-learn-note"><strong>Learn this movement</strong><p>${escapeHTML(cue || exercise.detail || "Watch the demonstration and review the technique before beginning.")}</p><p>Practice controlled, pain-free repetitions within the prescribed effort limit.</p></div>` : ""}
+    <details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small></summary>
+      <div class="cga-coach-choices">
+        <button type="button" class="button" data-cga-coach-action="load">${exercise.weighted?"Choose my weight":"How hard should I work?"}</button>
+        <button type="button" class="button" data-cga-coach-action="demo">Show me the movement</button>
+        <button type="button" class="button" data-cga-coach-action="equipment">Equipment or alternative</button>
+        <button type="button" class="button" data-cga-coach-action="time">Short on time</button>
+        <button type="button" class="button" data-cga-coach-action="recovery">Low energy</button>
+        <button type="button" class="button" data-cga-coach-action="pain">Movement hurts</button>
+      </div>
+      <p class="cga-set-coach-answer" role="status" hidden></p>
+    </details></div>`;
+}
+function cgaSetCoachAction(button) {
+  const card=button.closest(".set-card");
+  const answer=card?.querySelector(".cga-set-coach-answer");
+  if (!card || !answer || currentRecord().finished || card.classList.contains("recorded")) return;
+  const action=button.dataset.cgaCoachAction;
+  const ex=cgaCardExercise(card);
+  if (!ex) return;
+  if (action==="load") {
+    // Use the actual rendered recommendation, including any fatigue adjustment.
+    // Never invent, overwrite, or save a weight.
+    const hint=card.querySelector(".load-hint")?.textContent.trim().replace(/^·\s*/,"");
+    answer.textContent=ex.weighted
+      ? (hint ? "Your plan: "+hint+". " : "No starting weight is established for this set. ")+"Choose a controllable load within today's prescribed effort limit. Log the weight and reps you actually complete; stop if the movement causes pain."
+      : "Follow the prescribed reps or time. Keep the movement controlled and stay within today's effort limit; stop if it causes pain.";
+  } else if (action==="demo") {
+    const demo=card.querySelector("details.inline-demo");
+    const technique=card.querySelector("details.technique");
+    if (demo) demo.open=true;
+    if (technique) technique.open=true;
+    answer.textContent=demo ? "Watch the exact movement above, then review the technique cues." : "A video is not available for this movement. Review its technique; do not guess at an unfamiliar movement.";
+    (demo || technique)?.scrollIntoView?.({block:"nearest"});
+  } else if (["equipment","time","recovery","pain"].includes(action)) {
+    if (action==="pain") {
+      answer.textContent="Stop the movement that causes pain. Do not try to train through it or swap to another painful movement.";
+      answer.hidden=false;
+    }
+    if (typeof trainerOpenQuickCoach==="function") trainerOpenQuickCoach(action, card.dataset.rowExercise);
+    return;
+  } else return;
+  answer.hidden=false;
+}
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
@@ -757,6 +808,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
     <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
+    ${cgaSetEducationHTML(exercise,index,confirmed)}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
@@ -1760,10 +1812,10 @@ function cgaReducedLoad(base,suggested,increment,floor,reduction) {
 }
 // Presentation preference only; never changes the workout record or prescription.
 let cgaWorkoutDensity = "guided";
-try { if (localStorage.getItem("cga-workout-density-v1")==="compact") cgaWorkoutDensity="compact"; } catch {}
+try { const savedDensity=localStorage.getItem("cga-workout-density-v1"); if (["learn","guided","compact"].includes(savedDensity)) cgaWorkoutDensity=savedDensity; } catch {}
 let cgaPreviewExpanded = true; // universal cards visible pre-start (Jason 2026-12-17 defect)
 function cgaDensityHTML() {
-  return `<div class="cga-density" role="group" aria-label="Workout display"><button class="button" type="button" data-cga-density="guided" aria-pressed="${cgaWorkoutDensity==="guided"}">Guided</button><button class="button" type="button" data-cga-density="compact" aria-pressed="${cgaWorkoutDensity==="compact"}">Compact</button></div>`;
+  return `<div class="cga-density" role="group" aria-label="Choose your guidance level"><button class="button" type="button" data-cga-density="learn" aria-pressed="${cgaWorkoutDensity==="learn"}">Learn</button><button class="button" type="button" data-cga-density="guided" aria-pressed="${cgaWorkoutDensity==="guided"}">Guided</button><button class="button" type="button" data-cga-density="compact" aria-pressed="${cgaWorkoutDensity==="compact"}">Compact</button></div>`;
 }
 function cgaPaintDensity(panel) {
   panel.dataset.density=cgaWorkoutDensity;
@@ -2662,9 +2714,10 @@ view.addEventListener("click",event=>{
     return;
   }
   if (cgaRestartArmed) cgaRestartArmed=null;
+  if (button.hasAttribute("data-cga-coach-action")) { cgaSetCoachAction(button); return; }
   if (button.hasAttribute("data-cga-density")) {
     const density=button.dataset.cgaDensity;
-    if (density==="guided" || density==="compact") {
+    if (["learn","guided","compact"].includes(density)) {
       cgaWorkoutDensity=density;
       try { if (!previewActive()) localStorage.setItem("cga-workout-density-v1",density); } catch {}
       const panel=button.closest(".workout-panel");

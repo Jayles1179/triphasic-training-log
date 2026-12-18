@@ -1,3 +1,13 @@
+## 2026-12-18 — Customer education and contextual CGA Coach (Refs #76)
+
+- Add Learn, Guided and Compact display levels across shared workout templates; Guided remains default. Learn surfaces existing exercise technique, with greater space for beginner effort logging. Preference is presentation-only.
+- Compact direct demonstration controls expand the exact pinned inline video, with honest CGA-original versus external provenance. Existing players, variant cues and demo coverage remain intact; third-party media clearance is still a separate open migration.
+- Add on-demand set-specific assistance (weight, movement, equipment, time, energy and pain). Coach quick choices reuse the existing planning engine, member goal, journal and safety rules. Review guidance without saving; check-ins still require explicit submit. Pain advice stops movement and never suggests a swap.
+- Preserve exercise prescriptions, journal, rest/tempo clocks, access and safety; no new paid services or dependencies.
+- Validation: extended card-takeover harness for guided learning, contextual help, pain, unsaved guidance and return to active set. Release evidence requires exact-head PR and production deploy with asset verification and authenticated smoke.
+
+Rollback: revert the merge.
+
 ## 2026-12-18 — Member-first experience and coach branding (Refs #74)
 
 - PULSE is exclusively the eight-week tempo program (internal id tut unchanged). CGA Coach is the training guide across the bubble, workout link, coach panel, finder, glossary, public copy and native notification source.

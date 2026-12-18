@@ -1,4 +1,4 @@
-const trainerState = {record:null, draft:null, context:"", pending:false, loading:false, error:"", saved:"", requestId:"", switching:null};
+const trainerState = {record:null, draft:null, context:"", pending:false, loading:false, error:"", saved:"", requestId:"", switching:null, quick:null};
 const trainerProgramId = () => document.querySelector('meta[name="program-id"]').content;
 const trainerKey = () => keyFor(state.week, state.day);
 
@@ -31,6 +31,47 @@ async function trainerLoad(refresh = false) {
     trainerState.loading = false;
     trainerRefresh(true);
   }
+}
+// Quick coaching uses the existing validated planning engine and member record.
+const trainerQuickIntentLabels={time:"Short on time", recovery:"Low energy", equipment:"Equipment or alternative", movement:"Exercise doesn’t fit", pain:"Movement hurts"};
+function trainerOpenQuickCoach(intent, exercise="") {
+  if (!Object.hasOwn(trainerQuickIntentLabels,intent) || trainerState.pending) return;
+  trainerState.quick={intent,exercise,context:trainerProgramId()+":"+trainerKey(),applied:false};
+  if (activeTab()==="trainer") trainerRefresh();
+  else location.hash="trainer";
+}
+function trainerApplyQuick(exercises) {
+  const quick=trainerState.quick;
+  if (!quick || quick.applied || quick.context!==trainerState.context || !trainerState.draft) return;
+  const draft=trainerState.draft;
+  trainerState.draft={...draft, fit:draft.fit || "tight",barrier:quick.intent,
+    exercise:quick.exercise && Object.hasOwn(exercises,quick.exercise) ? quick.exercise : ""};
+  trainerState.requestId="";
+  trainerState.saved="";
+  quick.applied=true;
+}
+function trainerQuickHelpHTML(session,saved,exercises) {
+  const draft=trainerState.draft;
+  const quick=trainerState.quick;
+  const selected=quick?.context===trainerState.context && draft.barrier===quick.intent ? quick.intent : "";
+  const controls=Object.entries(trainerQuickIntentLabels).map(([key,label])=>
+    `<button type="button" class="button" data-trainer-quick="${key}" aria-pressed="${key===selected}" ${trainerState.pending?"disabled":""}>${escapeHTML(label)}</button>`).join("");
+  let response="";
+  if (selected) {
+    const active=(session.exercises??[]).find(exercise=>exercise.id===draft.exercise);
+    const performed=active && activeExercises({exercises:[active]},saved)[0];
+    const profile={...draft,goal:Object.hasOwn(trainerGoals,draft.goal)?draft.goal:"maintain",
+      minutes:selected==="time"?(Number(draft.minutes)||0):0,exercise:performed?.name||"",exerciseKey:performed?exerciseLogKey(performed):""};
+    const plan=trainerPlan(profile,trainerProgramId(),trainerState.record.workouts??[]);
+    response=`<div class="cga-quick-answer" data-coaching-tone="${plan.tone}" role="status">
+      <strong>${escapeHTML(plan.action)}</strong><p>${escapeHTML(plan.why)}</p>
+      ${plan.evidence?`<details><summary>Why this fits your training</summary><p>${escapeHTML(plan.evidence)}</p></details>`:""}
+      ${plan.tone==="stop"?"":trainerWorkoutOptions(plan.tone==="recovery"?{...profile,barrier:"recovery"}:profile,session,saved,exercises)}
+      <small>No changes have been applied. Review or save your check-in below.</small></div>`;
+  }
+  return `<section class="panel cga-quick-coach" aria-label="Quick coaching"><h2>What do you need today?</h2>
+    <p class="muted">Get help now, or update your goal and check-in below.</p>
+    <div class="cga-coach-choices">${controls}</div>${response}</section>`;
 }
 function trainerFormDefaults() {
   const latest = trainerState.record?.checkins[0]?.profile ?? {};
@@ -226,6 +267,7 @@ function renderTrainer() {
   if (trainerState.context !== context) {
     trainerState.context = context;
     trainerState.draft = trainerFormDefaults();
+    if (trainerState.quick?.context!==context) trainerState.quick=null;
     trainerState.requestId = "";
     trainerState.saved = "";
     trainerState.error = "";
@@ -234,6 +276,7 @@ function renderTrainer() {
   const saved = currentRecord();
   const session = getSession(state.week, state.day, saved);
   const exercises = trainerExerciseChoices(session, saved);
+  trainerApplyQuick(exercises);
   const draft = trainerState.draft;
   const cycle = cgaCycleOf(state.week) + 1;
   const cycleWeek = state.week % CGA_CYCLE_WEEKS + 1;
@@ -249,6 +292,7 @@ function renderTrainer() {
   if (trainerState.switching) return `<div class="trainer-layout pulse-layout">${pulseSwitchHTML()}</div>`;
   return `<div class="trainer-layout pulse-layout">
     ${trainerState.saved ? trainerResponse(latest,session,saved,exercises) : ""}
+    ${trainerQuickHelpHTML(session,saved,exercises)}
     ${pulseCheckin(draft,exercises,latest)}
     ${pulseSwitchHTML()}
     ${pulseToday}
@@ -289,6 +333,7 @@ async function trainerSave(form) {
       trainerState.record.checkins.unshift({id:entry.id, program:entry.program,
         sessionKey:entry.sessionKey, date:new Date().toISOString(), profile:entry, plan});
       trainerState.saved = "Preview check-in recorded here.";
+      trainerState.quick=null;
       trainerState.requestId = "";
       return;
     }
@@ -300,6 +345,7 @@ async function trainerSave(form) {
     }
     trainerState.record = await response.json();
     trainerState.saved = "Check-in saved.";
+    trainerState.quick=null;
     trainerState.requestId = "";
   } catch (error) {
     trainerState.error = error instanceof TypeError ? "Couldn’t save your check-in. Check your connection and try again." : error.message;
@@ -346,6 +392,8 @@ function trainerBind(root) {
   });
   root.addEventListener("click", event => {
     if (event.target.closest("[data-trainer-retry]")) { trainerLoad(); trainerRefresh(); }
+    const quickControl=event.target.closest("[data-trainer-quick]");
+    if (quickControl) { trainerOpenQuickCoach(quickControl.dataset.trainerQuick); document.querySelector(".cga-quick-answer")?.scrollIntoView?.({block:"nearest"}); return; }
     const switchControl = event.target.closest("[data-pulse-switch]");
     const switchAnswer = event.target.closest("[data-pulse-switch-answer]");
     if (switchControl || switchAnswer) {

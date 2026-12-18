@@ -1110,3 +1110,44 @@ html[data-program="megan"] .momentum-stat{background:#fff;border-color:#ded1ec}
 html[data-program="megan"] .momentum-prs li strong{color:#fff}
 html .pulse-layout .pulse-today>summary{color:#f5f7fa}
 html .pulse-layout .pulse-today>summary::after{color:var(--pulse-orange)}
+
+/* CGA guided experience: progressive disclosure, not a different prescription. */
+.workout-panel .cga-density{gap:4px}
+.workout-panel .cga-density .button{min-height:44px;font-size:.88rem;padding:8px 4px}
+.workout-panel .cga-learn-note{display:none}
+.workout-panel[data-density="learn"] .cga-learn-note{display:block;background:var(--field-bg);border-left:3px solid var(--accent);padding:10px 12px;margin:0 0 10px;border-radius:8px}
+.cga-learn-note p{margin:5px 0;line-height:1.45}
+.workout-panel[data-density="learn"] .set-card .log-row .cga-effort-field,.workout-panel[data-density="guided"] .set-card .log-row .cga-effort-field{grid-column:1/-1}
+.workout-panel[data-density="learn"] .set-card .log-row,.workout-panel[data-density="guided"] .set-card .log-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.workout-panel[data-density="learn"] .set-card .set-done,.workout-panel[data-density="guided"] .set-card .set-done{grid-column:1/-1}
+.workout-panel[data-density="compact"] .cga-set-education,.set-card.collapsed .cga-set-education{display:none}
+.cga-set-coach{margin:8px 0 14px;border:1px solid var(--accent);border-radius:12px;padding:0 12px}
+.cga-set-coach summary{min-height:44px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--accent);font-weight:750}
+.cga-set-coach summary small{font-size:.78rem;font-weight:500;color:var(--muted);text-align:right}
+.cga-coach-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.cga-coach-choices .button{white-space:normal;height:auto;min-height:44px;padding:8px;font-size:.9rem;overflow-wrap:anywhere;line-height:1.3}
+.cga-coach-choices .button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:800}
+.cga-set-coach-answer,.cga-quick-answer{border-left:3px solid var(--accent);border-radius:8px;padding:10px 12px;background:var(--field-bg);margin:8px 0 12px;line-height:1.48}
+.cga-quick-answer[data-coaching-tone="stop"]{border-color:#f97316}
+.cga-quick-answer p{margin:6px 0 10px}
+.cga-quick-answer small{display:block;color:var(--muted);margin-top:8px}
+.cga-quick-coach h2{margin:0 0 6px}
+.cga-quick-coach .muted{margin:0}
+.cga-set-coach-answer[hidden]{display:none}
+/* Don't spend a full phone screen on a text-only poster. The exact player
+   still expands to 16:9 on tap; only the closed affordance is compact. */
+.workout-panel .inline-demo:not(.cga-demo-placeholder) summary{display:grid;grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 10px;min-height:62px;padding:10px;border:1px solid var(--accent);border-radius:12px}
+.workout-panel .inline-demo summary .inline-demo-poster{display:none}
+.workout-panel .inline-demo summary .inline-demo-play{display:flex;position:static;transform:none;width:36px;height:36px;font-size:.8rem;grid-row:1/3;box-shadow:none}
+.workout-panel .inline-demo summary .inline-demo-label{margin:0;font-size:1rem;color:var(--accent);grid-column:2}
+.workout-panel .inline-demo summary .cga-demo-origin{grid-column:2;color:var(--muted);font-weight:500;font-size:.78rem}
+.workout-panel .inline-demo[open] summary .inline-demo-play{display:none}
+.workout-panel .inline-demo[open] summary{grid-template-columns:1fr}
+.workout-panel .inline-demo[open] summary .inline-demo-label,.workout-panel .inline-demo[open] summary .cga-demo-origin{grid-column:1}
+.workout-panel .inline-demo[open] .inline-demo-frame{margin-top:8px}
+.workout-panel .cga-demo-placeholder{aspect-ratio:auto;min-height:64px;padding:12px}
+.workout-panel .cga-demo-placeholder .cga-demo-name{display:none}
+@media(max-width:350px){.cga-coach-choices{grid-template-columns:1fr}.cga-density .button{font-size:.8rem}}
+
+.workout-panel:not(.cga-focus) .cga-set-education{display:none}
+.workout-panel[data-density="learn"] .set-card .log-row:not(.loadless),.workout-panel[data-density="learn"] .set-card .log-row.loadless,.workout-panel[data-density="guided"] .set-card .log-row:not(.loadless),.workout-panel[data-density="guided"] .set-card .log-row.loadless{grid-template-columns:repeat(2,minmax(0,1fr))}
