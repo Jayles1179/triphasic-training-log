@@ -83,7 +83,6 @@ const pinnedExerciseVideos = {
   "Benchmark · Goblet squat reps": "CkFzgR55gho",
   "Benchmark · Hip thrust top set": "Zp26q4BY5HE",
   "Benchmark · Side plank hold": "0bBdgybHODU",
-  "Benchmark — broad jump": "96zJo3nlmHI",
   "Benchmark — power clean heavy single": "KjGvwQl8tis",
   "Benchmark — squat top set": "rrJIyZGlK8c",
   "Benchmark — vertical jump": "j260zYfRz8Q",
@@ -107,7 +106,6 @@ const pinnedExerciseVideos = {
   "Brisk walk + bodyweight squats": "ckvHymGK3s0",
   "Brisk walking intervals": "mtPeslIoU4w",
   "Broad hip snap": "2W_gXhut5S8",
-  "Broad jump": "96zJo3nlmHI",
   "Burpee": "NCqbpkoiyXE",
   "Cable chest press": "sh92B-_2O48",
   "Cable face pull": "eFxMixk_qPQ",
@@ -310,7 +308,6 @@ const pinnedExerciseVideos = {
   "Ring row": "xhlReCpAE9k",
   "Rotational med-ball throw": "4xNmrqVz4ZY",
   "Run + suitcase carry": "y-hn_Ha1-RE",
-  "Russian twist": "4wNNCQj2mV4",
   "Safety squat bar squat": "2bkidbmb8Tk",
   "Sandbag bear-hug carry": "eMJ4g9eQ5vs",
   "Sandbag front-load carry": "XEUS5zhAy6k",
@@ -362,7 +359,6 @@ const pinnedExerciseVideos = {
   "Stability-ball rollout": "zeSD85M2t6c",
   "Staggered glute bridge": "0rM_JMXgOZI",
   "Standing ankle rock": "Ft6Xswa4iXU",
-  "Standing broad jump": "96zJo3nlmHI",
   "Standing cable crunch": "g8YWFMSJFIc",
   "Standing cable rotation": "61ara6KJdrU",
   "Standing calf raise": "g_E7_q1z2bo",
@@ -412,12 +408,10 @@ const pinnedExerciseVideos = {
   "Treadmill walk": "jkJkmy8IHXU",
   "Treadmill walk · intervals": "jkJkmy8IHXU",
   "Treadmill walk · steady": "jkJkmy8IHXU",
-  "Tuck jump": "BDA3DERQKFk",
   "Vertical jump and stick": "gObPFKgofYE",
   "Walk-out burpee": "u6VuTOK4oko",
   "Wall balls + row": "fpUD0mcFp_0",
   "Wall push-up": "wIPJvBQs7RA",
-  "Wall sit": "-cdph8hv0O0",
   "Wall-supported shin raise": "0uqjYI0pwyc",
   "Wide-stance good morning": "z4csNMPWwx0",
   "Zone 2 · steady incline walk or jog": "NAsObfFJXvE"
@@ -457,6 +451,16 @@ const exerciseVideoNotAnExercise = new Set([
   "MID tier — 15-minute circuit",
   "LOW tier — 10-minute circuit"
 ]);
+
+// Trademark sweep (Jason, 2026-12-17 9:31 PM ET): demos whose frames carry
+// a third-party brand watermark (FitnessBlender) were removed. These
+// exercises show an elegant CGA placeholder + technique until an original
+// or unbranded licensed demo replaces them. No third-party marks in CGA UI.
+const cgaDemoPlaceholders = new Set([
+  "Benchmark — broad jump","Broad jump","Standing broad jump",
+  "Russian twist","Tuck jump","Wall sit"
+]);
+const brandedDemoBlocklist = ["96zJo3nlmHI","4wNNCQj2mV4","BDA3DERQKFk","-cdph8hv0O0"];
 
 function exerciseVideoPin(name) {
   const pin = pinnedExerciseVideos[name];
@@ -524,9 +528,10 @@ function exerciseInlineDemoHTML(name) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
-  if (!pin) return `<p class="inline-demo-unavailable">Demo not available for ${safe} yet.</p>`;
-  const poster = "https://i.ytimg.com/vi/" + pin.id + "/hqdefault.jpg";
-  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><img class="inline-demo-poster" src="${poster}" alt="" loading="lazy" decoding="async"><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">Watch demo</span></summary><div class="inline-demo-frame"></div></details>`;
+  if (!pin) return `<div class="inline-demo cga-demo-placeholder" data-demo-placeholder="${safe}"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span><span class="cga-demo-note">Demonstration coming soon — follow the technique below.</span></div>`;
+  // CGA-branded demo area: no third-party thumbnail, logo or watermark is
+  // shown on the CGA surface; the pinned video plays inline on tap.
+  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><span class="inline-demo-poster cga-demo-art" aria-hidden="true"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span></span><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">Watch demonstration</span></summary><div class="inline-demo-frame"></div></details>`;
 }
 function exerciseTechniqueCue(name) {
   return exerciseVideoVariantCues[name] || "";

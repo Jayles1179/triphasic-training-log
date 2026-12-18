@@ -939,3 +939,85 @@ body.cga-takeover .set-card.up-next input{min-height:48px;height:48px;font-size:
 body{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
 .workout-panel{padding-bottom:calc(156px + env(safe-area-inset-bottom))}
 @media(max-width:340px){.pulse-pt-bubble{right:10px;bottom:calc(88px + env(safe-area-inset-bottom))}.inline-demo-poster{width:96px;height:54px}.inline-demo-play{left:40px}}
+
+/* Elegant three-dimensional workout card (Jason, 2026-12-17 9:30 PM ET):
+   layered depth, generous spacing, no congestion. Tokens: ground #0A0C0F,
+   surface #12161C, elevated #181E27, accent #FF5A1F. */
+:root{--cga-elegant-ground:#0A0C0F;--cga-elegant-surface:#12161C;--cga-elegant-elevated:#181E27;--cga-elegant-accent:#FF5A1F;--cga-rail-gutter:26px;--cga-dock-clearance:calc(196px + env(safe-area-inset-bottom))}
+body{background:radial-gradient(120% 60% at 50% -10%,#1a212d 0%,var(--cga-elegant-ground) 55%)}
+.workout-panel{padding-bottom:var(--cga-dock-clearance)}
+body{padding-bottom:var(--cga-dock-clearance)}
+/* Rail gutter: progress rail lives in reserved space, never over card text */
+.workout-panel.cga-active,body.cga-takeover .workout-panel{padding-left:calc(var(--cga-rail-gutter) + 10px)}
+.workout-panel.cga-active .cga-progress,body.cga-takeover .cga-progress{left:max(8px,env(safe-area-inset-left));width:8px;z-index:55}
+.exercise{border-top:0;padding:26px 0 8px}
+.exercise h3{font-size:1.65rem;font-weight:850;letter-spacing:-.03em;line-height:1.12;margin:0 0 8px}
+.exercise .prescription{font-size:1rem;line-height:1.55;color:var(--muted);margin:0 0 18px}
+.workout-panel .set-card,body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{
+  background:linear-gradient(165deg,#1d2531 0%,var(--cga-elegant-elevated) 45%,var(--cga-elegant-surface) 100%);
+  border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:22px 20px;margin:16px 0;
+  box-shadow:0 24px 48px rgba(0,0,0,.5),0 4px 14px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08)}
+.set-card.recorded{border-left:1px solid rgba(34,197,94,.55);box-shadow:0 18px 38px rgba(0,0,0,.45),inset 3px 0 0 #22C55E,inset 0 1px 0 rgba(255,255,255,.07)}
+.set-target{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 6px}
+.set-target>strong{font-size:1.3rem;font-weight:850;letter-spacing:-.02em}
+.set-kind{color:var(--muted);font-size:.92rem;text-align:right}
+.set-prescription{color:var(--muted);font-size:.98rem;line-height:1.55;margin:0 0 18px}
+/* Large embedded demo area, full card width, CGA art (no third-party marks) */
+.inline-demo{margin:0 0 18px}
+.inline-demo summary{display:block;position:relative;cursor:pointer;list-style:none}
+.inline-demo summary::-webkit-details-marker{display:none}
+.inline-demo-poster.cga-demo-art{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px;padding:18px;
+  background:radial-gradient(90% 120% at 85% 0%,rgba(255,90,31,.34) 0%,transparent 55%),linear-gradient(150deg,#232d3b 0%,#12161C 70%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -28px 44px rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.4)}
+.cga-demo-brand{font-size:.72rem;font-weight:900;letter-spacing:.22em;color:#FF5A1F}
+.cga-demo-name{font-size:1.35rem;font-weight:850;letter-spacing:-.02em;color:#F5F7FA;line-height:1.15}
+.cga-demo-note{color:var(--muted);font-size:.92rem}
+.cga-demo-placeholder{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;aspect-ratio:16/9;border-radius:16px;padding:18px;margin:0 0 18px;
+  background:radial-gradient(90% 120% at 85% 0%,rgba(255,90,31,.28) 0%,transparent 55%),linear-gradient(150deg,#232d3b 0%,#12161C 70%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 14px 30px rgba(0,0,0,.4)}
+.inline-demo-play{left:50%;top:42%;width:58px;height:58px;font-size:1.15rem;color:#0A0C0F;background:linear-gradient(160deg,#ff7a45,#FF5A1F);box-shadow:0 12px 28px rgba(255,90,31,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+.inline-demo-label{display:block;margin-top:14px;font-size:1.05rem;font-weight:800;color:#FF8A5C}
+.inline-demo[open] .inline-demo-poster,.inline-demo[open] .inline-demo-play{display:none}
+.inline-demo-frame{border-radius:16px;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.technique{margin:0 0 18px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px}
+.technique summary{min-height:48px;font-size:1rem;font-weight:750}
+.technique p{line-height:1.6;margin:8px 0}
+/* Elegant three-box logging row */
+.workout-panel .set-card .log-row,
+.workout-panel[data-density="guided"] .set-card .log-row:not(.loadless),
+.workout-panel[data-density="compact"] .set-card .log-row:not(.loadless),
+.workout-panel .set-card .log-row.loadless,
+.workout-panel[data-density="guided"] .set-card .log-row.loadless,
+.workout-panel[data-density="compact"] .set-card .log-row.loadless{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;margin-top:4px}
+.workout-panel .set-card .log-row>label,.log-tile{display:grid;gap:8px;min-width:0;color:var(--muted);font-size:.95rem;font-weight:650}
+.workout-panel .set-card .log-row input,body.cga-takeover .set-card.up-next input,.log-tile-value{
+  min-height:64px;height:64px;border-radius:14px;font-size:1.45rem;font-weight:800;text-align:center;padding:10px 6px;
+  background:linear-gradient(170deg,#202936,#141a23);border:1px solid rgba(255,255,255,.1);color:#F5F7FA;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06),0 6px 14px rgba(0,0,0,.3)}
+.log-tile-value{display:flex;align-items:center;justify-content:center}
+.workout-panel .set-card .complete-set{min-height:62px;border-radius:16px;font-size:1.08rem;margin-top:16px;
+  background:linear-gradient(165deg,#ff7a45,#FF5A1F);box-shadow:0 16px 34px rgba(255,90,31,.4),inset 0 1px 0 rgba(255,255,255,.45)}
+.set-footer{margin-top:14px}
+.cga-next-line{margin-top:18px;padding-top:16px}
+/* Timer dock + PT bubble: floating depth, never covering COMPLETE SET */
+.workout-clock{border-radius:20px;padding:12px 16px;background:linear-gradient(165deg,#232d3b,#12161C);border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 26px 52px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.09);bottom:calc(12px + env(safe-area-inset-bottom))}
+.pulse-pt-bubble{bottom:calc(118px + env(safe-area-inset-bottom));background:linear-gradient(160deg,#ff7a45,#FF5A1F);
+  box-shadow:0 18px 38px rgba(255,90,31,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+.cga-density{border-radius:16px;padding:5px;background:linear-gradient(165deg,#1d2531,#12161C);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 24px rgba(0,0,0,.35)}
+.cga-density .button{border-radius:12px;min-height:50px}
+@media(max-width:430px){
+  .workout-panel .set-card,body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{padding:20px 16px;border-radius:20px}
+  .exercise h3{font-size:1.5rem}
+  .workout-panel .set-card .log-row{gap:9px}
+  .workout-panel .set-card .log-row input,.log-tile-value{min-height:58px;height:58px;font-size:1.3rem}
+}
+@media(max-width:340px){
+  :root{--cga-rail-gutter:20px}
+  .pulse-pt-bubble{right:10px;bottom:calc(118px + env(safe-area-inset-bottom))}
+  .inline-demo-poster.cga-demo-art{width:100%;height:auto}
+  .set-target>strong{font-size:1.15rem}
+}
+html[data-program="megan"] .workout-panel .set-card{background:linear-gradient(165deg,#ffffff,#faf5ff);box-shadow:0 18px 38px rgba(147,51,234,.14),inset 0 1px 0 #fff}
+html[data-program="megan"] .inline-demo-poster.cga-demo-art,html[data-program="megan"] .cga-demo-placeholder{background:linear-gradient(150deg,#f3eef9,#fbe9f4)}
+html[data-program="megan"] .cga-demo-name{color:#2e2235}
