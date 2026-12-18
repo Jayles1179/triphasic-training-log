@@ -16,7 +16,7 @@ const trainerGoals = {
 const trainerPrograms = {
   triphasic:"Forged Strength", megan:"Tone & Strength", rpe:"Readiness Training",
   athlete:"Athlete", furnace:"FURNACE", conjugate:"Tempered",
-  functional:"Functional Performance", essentials:"Foundry Strength", alloy:"ALLOY", tut:"CGA Pulse", ignition:"IGNITION"
+  functional:"Functional Performance", essentials:"Foundry Strength", alloy:"ALLOY", tut:"PULSE", ignition:"IGNITION"
 };
 const trainerGoalGuide = {
   maintain:["Repeat the training days you can reliably make.", "A repeatable schedule gives you enough comparable sessions to judge whether the plan is working."],

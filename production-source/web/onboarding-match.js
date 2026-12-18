@@ -11,7 +11,7 @@ const cgaProgramMatch = (() => {
     essentials:{name:"Foundry Strength", summary:"Full-body strength in two or three 15–30 minute sessions a week."},
     functional:{name:"Functional Performance", summary:"Single-leg strength, better movement, power and a strong core for everyday life and sport."},
     rpe:{name:"RPE Training", summary:"Full-body sessions around one main lift a day, adjusted every day to how you feel."},
-    tut:{name:"CGA Pulse", summary:"Controlled tempo training — every lowering, pause and lift is timed for you."},
+    tut:{name:"PULSE", summary:"Controlled tempo training — every lowering, pause and lift is timed for you."},
     furnace:{name:"FURNACE", summary:"Timed total-body circuits; your readiness check-in sets the clock."},
     alloy:{name:"ALLOY", summary:"Strength and fitness together: a heavy lift, power work and a short cardio finisher each session."},
     athlete:{name:"Athlete", summary:"Power and strength for sport: fast lifts like cleans, jumps and a main lift that changes each day."},
@@ -44,6 +44,8 @@ const cgaProgramMatch = (() => {
   // Plain-English guide to the words members see in the app (Jason,
   // 2026-12-18: clean up jargon for novices and experienced lifters).
   const GLOSSARY = [
+    ["CGA Coach", "Your in-app training guide. Share how training is going, review adjustments and find a different program when your goals change."],
+    ["PULSE", "An eight-week strength program built around controlled, timed repetitions. It is separate from CGA Coach."],
     ["RPE (effort score)", "How hard a set felt, from 1 to 10. 10 means you couldn’t do one more rep; 7 means about three reps left in the tank. Your RPE sets your next weights."],
     ["Readiness check-in", "A 20-second question set before each workout — sleep, soreness, energy. It picks today’s level so hard days stay safe and good days push."],
     ["HIGH / MID / LOW day", "Today’s level from your check-in: HIGH is the full workout, MID is a lighter version, LOW is an easy day that still counts."],

@@ -42,7 +42,7 @@ const tapSwitch = command => click(`selector => selector === "[data-pulse-switch
 const tapAnswer = (key, value) => click(`selector => selector === "[data-pulse-switch-answer]" ? {dataset:{pulseSwitchAnswer:${JSON.stringify(key)}, value:${JSON.stringify(value)}}} : null`);
 
 const entry = run("pulseSwitchHTML()");
-check("the PT offers a program switch, with history kept", entry.includes("I want to switch programs") && entry.includes("history here stays saved"));
+check("the PT offers a program switch, with history kept", entry.includes("I want to switch programs") && entry.includes("history here stays saved") && entry.includes("CGA Coach"));
 tapSwitch("start");
 let html = run("pulseSwitchHTML()");
 check("step 1 asks the goal question with every goal, including speed & agility",
@@ -57,7 +57,7 @@ check("Back returns to the previous question and keeps the answer", run("pulseSw
 tapAnswer("goal", "speed"); tapAnswer("experience", "intermediate"); tapAnswer("equipment", "gym"); tapAnswer("time", "standard");
 html = run("pulseSwitchHTML()");
 check("after four answers the PT recommends a best fit (speed + gym + experience → IGNITION)",
-  html.includes("Here’s your next program") && html.includes("BEST FIT FOR YOU") && html.indexOf("IGNITION") < html.indexOf("Also a good fit"));
+  html.includes("Here’s your next program") && html.includes("BEST FIT FOR YOU") && html.includes("CGA COACH RECOMMENDATION") && html.indexOf("IGNITION") < html.indexOf("Also a good fit"));
 check("one tap switches: the best fit links straight into the program", html.includes('href="/programs?p=ignition"') && html.includes("Switch to IGNITION"));
 check("a never-trained program says it starts at week 1", html.includes("start at week 1"));
 check("a program trained before says it picks up where they left off", html.includes('href="/programs?p=athlete"') && html.includes("pick up right where you left off"));
@@ -83,6 +83,9 @@ check("Keep my current program closes the flow and changes nothing", run("traine
 const pivot = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit:"pivot", barrier:"none", goal:"maintain"},
   plan:{tone:"plan", action:"Change it up", why:"You asked for a change.", alternative:null}}, {exercises:[]}, {}, {})`);
 check("a 'Need a change' check-in offers the four-question program finder", pivot.includes('data-pulse-switch="start"') && pivot.includes("Find my next program"));
+check("the PULSE program name and internal id are distinct from the coach",
+  run('trainerPrograms.tut') === "PULSE" && run('cgaProgramMatch.PROGRAMS.tut.name') === "PULSE" &&
+  run('cgaProgramMatch.GLOSSARY.some(item => item[0] === "CGA Coach")'));
 const fits = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit:"fits", barrier:"none", goal:"maintain"},
   plan:{tone:"plan", action:"Keep going", why:"Fits.", alternative:null}}, {exercises:[]}, {}, {})`);
 check("a check-in that fits doesn't push a switch", !fits.includes("Find my next program"));
@@ -115,7 +118,7 @@ const midProgram = { sessions: { "0-0": { finished: "2026-12-01T18:00:00.000Z", 
 await send("/api/journal", { method: "PATCH", headers: { Cookie: rpe, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(midProgram) });
 const before = database.prepare("SELECT data FROM training_logs WHERE user_id = 'mid-switch'").get().data;
 const shell = await (await send("/", { headers: { Cookie: rpe } })).text();
-check("the app shell loads the finder engine the PT uses", shell.includes('<script src="onboarding-match.js?v=20261218-switch" defer></script>') &&
+check("the app shell loads the finder engine the PT uses", shell.includes('<script src="onboarding-match.js?v=20261218-coach" defer></script>') &&
   shell.indexOf("onboarding-match.js") < shell.indexOf("trainer.js"));
 const chosen = await send("/programs?p=ignition", { headers: { Cookie: member } });
 check("the PT's switch link changes programs in one tap (signed selection, no PIN)", chosen.status === 303 && chosen.headers.get("location") === "/" && cookieOf(chosen).startsWith("triphasic_program=ignition."));

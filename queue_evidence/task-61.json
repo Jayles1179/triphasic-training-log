@@ -1,0 +1,11 @@
+{
+  "task": 61,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout and coaching assets and public value proposition verified",
+      "max_age_hours": 72
+    }
+  ]
+}

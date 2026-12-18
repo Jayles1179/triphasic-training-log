@@ -1089,3 +1089,16 @@ html[data-program="megan"] .week-nav-selected-status[data-status="In progress"]{
 .pulse-switch .pulse-actions,.pulse-switch-entry .pulse-actions{display:flex;gap:12px;flex-wrap:wrap}
 button.pulse-skip{background:none;border:0;cursor:pointer}
 @media(max-width:380px){.pulse-switch-options{grid-template-columns:1fr}}
+
+/* Consumer-first workout and coaching entry. The main action stays first;
+   progress is still available on demand and in the Progress tab. */
+.workout-momentum{margin:8px 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.workout-momentum>summary,.pulse-today>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;font-weight:750;color:var(--ink);list-style:none}
+.workout-momentum>summary::-webkit-details-marker,.pulse-today>summary::-webkit-details-marker{display:none}
+.workout-momentum>summary::after,.pulse-today>summary::after{content:"+";font-size:1.2rem;color:var(--orange)}
+.workout-momentum[open]>summary::after,.pulse-today[open]>summary::after{content:"−"}
+.workout-momentum>summary:focus-visible,.pulse-today>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.workout-momentum .momentum{margin:0;border:0;border-top:1px solid var(--line);border-radius:0 0 12px 12px}
+.workout-panel .trainer-workout-link{background:linear-gradient(140deg,#282119,#181e27);border-color:#ff5a1f;box-shadow:0 3px 12px rgba(255,90,31,.12)}
+.workout-panel .trainer-workout-link span{color:#d7dce5}
+@media(max-width:350px){.workout-panel .trainer-workout-link span{display:block;font-size:.72rem}}

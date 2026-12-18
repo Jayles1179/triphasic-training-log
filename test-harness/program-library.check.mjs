@@ -48,6 +48,9 @@ check("(a) every template states level, weekly shape, length and equipment",
 check("(a) categories are goal-based and named plainly",
   M.CATEGORIES.map(category => category.name).join("|") === "Start Here|Strength & Muscle|Speed, Power & Sport|Conditioning & Fat Loss|Move Better");
 const q = answers => M.quickMatch(answers);
+check("the tempo program has one distinct customer name, with its internal id kept",
+  M.PROGRAMS.tut.name === "PULSE" && M.GLOSSARY.some(term => term[0] === "PULSE") && M.GLOSSARY.some(term => term[0] === "CGA Coach"));
+
 const speedGym = q({ goal: "speed", experience: "intermediate", equipment: "gym", time: "standard" });
 check("(b) speed & agility with a gym and experience → IGNITION, then Athlete", speedGym.ok && speedGym.program === "ignition" && speedGym.alternatives.includes("athlete"), JSON.stringify(speedGym.alternatives));
 const speedHome = q({ goal: "speed", experience: "intermediate", equipment: "dumbbells", time: "standard" });
@@ -57,7 +60,7 @@ check("(b) a new lifter who wants speed starts on Foundry Strength with the spee
   speedNew.program === "essentials" && speedNew.alternatives.join() === "functional,ignition", speedNew.alternatives.join());
 check("(b) experienced strength, 4+ days in a gym → Tempered", q({ goal: "strength", experience: "advanced", equipment: "gym", time: "more" }).program === "conjugate");
 check("(b) conditioning in short sessions → FURNACE", q({ goal: "conditioning", experience: "intermediate", equipment: "gym", time: "short" }).program === "furnace");
-check("(b) achy joints → CGA Pulse", q({ goal: "joints", experience: "intermediate", equipment: "gym", time: "standard" }).program === "tut");
+check("(b) achy joints → PULSE", q({ goal: "joints", experience: "intermediate", equipment: "gym", time: "standard" }).program === "tut");
 check("(b) every answer set returns one best fit and two different alternatives",
   M.FINDER.goal.every(([goal]) => M.FINDER.experience.every(([experience]) => M.FINDER.equipment.every(([equipment]) => M.FINDER.time.every(([time]) => {
     const r = q({ goal, experience, equipment, time });

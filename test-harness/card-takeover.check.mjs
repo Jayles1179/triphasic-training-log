@@ -93,6 +93,15 @@ try {
   const lookBack = () => doc.body.classList.contains("cga-lookback");
   check("before Start workout the page is normal", !body() && shownCards() === total, `${shownCards()}/${total} sets shown`);
   const panel = doc.querySelector(".workout-panel");
+  const momentum = panel.querySelector("details.workout-momentum");
+  const start = panel.querySelector("#start-workout");
+  check("start workout leads and momentum is collapsed by default",
+    !!momentum && !momentum.open && !!start && !!(start.compareDocumentPosition(momentum) & window.Node.DOCUMENT_POSITION_FOLLOWING));
+  check("momentum expands on demand without starting a workout", !!momentum?.querySelector(".momentum-grid") && !body());
+  check("coach is clearly named in the workout and accessible from its bubble",
+    panel.querySelector(".trainer-workout-link")?.textContent.includes("CGA Coach") &&
+    doc.querySelector(".pulse-pt-bubble")?.getAttribute("aria-label").includes("CGA Coach"));
+
   check("Guided is the default display preference", panel.dataset.density === "guided" && panel.querySelector('[data-cga-density="guided"]')?.getAttribute("aria-pressed") === "true");
   check("pre-start universal cards visible (Jason defect 2026-12-17)", panel.classList.contains("cga-preview") && panel.classList.contains("cga-preview-expanded") && shownCards() === total);
   click(panel.querySelector("[data-cga-preview]"));
@@ -111,7 +120,7 @@ try {
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
   check("active movement has a direct video demonstration", !!doc.querySelector(".set-card.up-next .inline-demo"));
-  check("active workout has both presentation options and CGA Pulse", !!doc.querySelector("#cga-work-bar [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .trainer-in-workout"));
+  check("active workout has both presentation options and CGA Coach", !!doc.querySelector("#cga-work-bar [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .trainer-in-workout"));
   const activeCard = doc.querySelector(".set-card.up-next");
   click(doc.querySelector("#cga-work-bar [data-cga-density=compact]"));
   check("changing display during a workout preserves the active card", doc.querySelector(".workout-panel").dataset.density === "compact" && doc.querySelector(".set-card.up-next") === activeCard && shownCards() === 1);

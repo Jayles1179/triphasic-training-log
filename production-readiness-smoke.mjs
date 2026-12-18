@@ -24,7 +24,7 @@ const shell=await request(origin+'/',{headers});
 assert.equal(shell.status,200);
 const shellHTML=await shell.text();
 if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
-assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-switch')&&shellHTML.includes('trainer.js?v=20261218-switch'),'Live app does not load the PT program-switch build');
+assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-coach')&&shellHTML.includes('trainer.js?v=20261218-coach'),'Live app does not load the PT program-switch build');
 console.log('LIVE PT program switch: app loads the finder engine and the switch-enabled PT');
 // Program finder (2026-12-18): read-only, live on production.
 const finder=await request(origin+'/programs/find',{headers});
@@ -36,6 +36,27 @@ assert.ok(speedPick.includes('Your best fit')&&speedPick.includes('IGNITION')&&s
 const newPick=await (await request(origin+'/programs/find?goal=speed&experience=new&equipment=gym&time=standard',{headers})).text();
 assert.ok(newPick.includes('Foundry Strength')&&newPick.includes('Functional Performance'),'New lifter wanting speed did not start on Foundry Strength with Functional Performance next');
 console.log('LIVE program finder: questions, plain-English guide, speed → IGNITION, new lifter → Foundry Strength');
+// Member-first experience and branding: verify the authenticated shell and
+// live finder and the exact tested PULSE, coach and session assets.
+assert.ok(shellHTML.includes('aria-label="Open CGA Coach, your in-app training guide"') && shellHTML.includes('<span>COACH</span>'));
+assert.ok(finderText.includes('<dt>CGA Coach</dt>') && finderText.includes('<dt>PULSE</dt>'));
+const pulsePick=await request(origin+'/programs/find?goal=joints&experience=intermediate&equipment=gym&time=standard',{headers});
+assert.equal(pulsePick.status,200);
+const pulsePickText=await pulsePick.text();
+assert.match(pulsePickText,/RECOMMENDED FOR YOU<\/span><strong>PULSE<\/strong>/);
+assert.doesNotMatch(pulsePickText,/CGA Pulse/);
+const landing=await request('https://cgaathletics.fit/');
+assert.equal(landing.status,200);
+const landingText=await landing.text();
+assert.ok(landingText.includes('Strength for real life.') && landingText.includes('CGA Coach') && landingText.includes('<span>09</span>PULSE'));
+assert.doesNotMatch(landingText,/CGA Pulse/);
+for (const name of ['app.js','trainer.js','trainer-coaching.js','onboarding-match.js','program-tut.js','conditioning.js','style.css']) {
+  const asset=await request(origin+'/'+name+'?member-experience='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+  assert.equal(asset.status,200);
+  assert.equal(await asset.text(),await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'),'Live member experience asset mismatch: '+name);
+}
+console.log('LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout and coaching assets and public value proposition verified');
+
 const input={date:new Date().toISOString().slice(0,10),jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
 const post=(body,source=origin)=>request(endpoint,{method:'POST',headers:{...headers,Origin:source,'Content-Type':'application/json'},body:JSON.stringify(body)});
 assert.equal((await post({...input,userId:'jason'})).status,400);
