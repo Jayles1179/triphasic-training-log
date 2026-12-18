@@ -1,0 +1,7 @@
+# CGA Athletics original animation source
+
+Each supplied exercise name from the live catalog has a hand-assigned movement recipe in `catalog.py`; the order in `exercise-names.json` determines the stable asset ID. `render.py` uses a procedural human figure, hand-authored joint coordinates, unbranded geometry and Pillow rasterization. There are no downloaded exercise frames, footage, third-party marks or media service dependencies. Existing original CGA MP4 clips remain intact. The animated output is stylistic coaching illustration, not camera footage, motion capture, or professional anatomical certification.
+
+Build: `python3 -m pip install Pillow==11.3.0`, then `node production-source/scripts/build.mjs`. The build creates a manifest that records each name, movement family, station labels, URL, byte length, SHA-256 and GIF frame count. Local visual review sheets can be generated with `python3 production-source/demo-source/render.py --out production-source/dist/media --review /tmp/cga-review`. CI decodes every frame; deployment smoke matches each asset byte-for-byte against its local render. The app uses same-origin GIFs to avoid remote branding; they are rendered only when an exercise's player opens.
+
+**Review gate:** Follow the existing exercise visual standard. The animation recipes and asset manifest are not substitutes for individual motion review against exact coaching cues. Confirm the release's reviewed assets before merging. Do not represent algorithmic rendering as biomechanical or professional certification.

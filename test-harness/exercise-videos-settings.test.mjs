@@ -28,7 +28,7 @@ for(const program of files)test("Every generated exercise has a direct demo: "+p
  }
  }
  assert.ok(sessions>0&&names.size>0);
- const missing=[...names].filter(n=>!excluded.has(n)&&!Object.hasOwn(vid.api.cgaOriginalDemos,n)&&!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}(?:&t=\d+s)?$/.test(vid.api.exerciseVideoURL(n)??"")); assert.ok(!Object.values(vid.api.pinnedExerciseVideos).some(pin=>vid.api.brandedDemoBlocklist.includes(pin.split("@")[0])),"branded demo id pinned");
+ const missing=[...names].filter(n=>!excluded.has(n)&&(!Object.hasOwn(vid.api.cgaOriginalDemos,n)||!/^\/(?:demos\/g\d{3}\.gif|cga-demo-[a-z-]+\.mp4)$/.test(vid.api.exerciseVideoURL(n)??""))); assert.equal(Object.keys(vid.api.pinnedExerciseVideos).length,0,"third-party demo pinned");
  assert.deepEqual(missing,[]);
  console.log(program+": "+sessions+" generated sessions, "+names.size+" names checked");
 });

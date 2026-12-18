@@ -40,6 +40,12 @@ const port = Number(process.argv[2] ?? 8765);
 const origin = 'http://127.0.0.1:' + port;
 createServer(async (incoming, outgoing) => {
   try {
+    const path=new URL(incoming.url,origin).pathname;
+    if (incoming.method==="GET" && /^\/demos\/g\d{3}\.gif$/.test(path)) {
+      try { const bytes=await readFile("dist/media"+path);outgoing.writeHead(200,{"Content-Type":"image/gif"});outgoing.end(bytes); }
+      catch {outgoing.writeHead(404);outgoing.end();}
+      return;
+    }
     const headers = new Headers(incoming.headers);
     if (!headers.has('cookie') && incoming.headers['x-preview-no-auth'] !== '1') {
       headers.set('cookie', sessionCookie);

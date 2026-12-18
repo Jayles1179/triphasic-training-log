@@ -23,6 +23,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
+      - name: Install the pinned original media renderer
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cga-demo-venv"
+          "$RUNNER_TEMP/cga-demo-venv/bin/python" -m pip install "Pillow==11.3.0"
+          echo "$RUNNER_TEMP/cga-demo-venv/bin" >> "$GITHUB_PATH"
       - name: Build the production bundle
         working-directory: production-source
         run: node scripts/build.mjs
