@@ -90,6 +90,10 @@ function choicesFor(dateKey,week,entries) {
     const settings=rpeSettings();
     return {plans:["high","mid","low"].map((band,i)=>[["Brisk intervals + recovery","Steady aerobic work","Easy recovery"][i],[30,28,20][i],[7,4,2][i],athConditioningSession(week%4===3&&band==="high"?"mid":band,settings).map(ex=>ex.detail).join(" ")]),reason:"Functional Performance — match conditioning to readiness; weeks 4 and 8 reduce intensity. Skip if pain is present."};
   }
+  if (typeof programMeta !== "undefined" && programMeta.program === "ignition") {
+    const settings=rpeSettings();
+    return { plans:["mid","low"].map(band=>{const [ex]=athConditioningSession(band,settings);return [ex.name,ex.target,3,ex.detail];}),reason:"IGNITION — easy conversational recovery only; leave at least one rest day between contrast sessions. Skip if pain or illness is present." };
+  }
   if (typeof programMeta !== "undefined" && programMeta.program === "tut") {
     const settings=rpeSettings();
     return {plans:["high","mid","low"].map(band=>{const [ex]=athConditioningSession(band,settings);return [ex.name,ex.target,band==="low"?2:3,ex.detail];}),reason:"CGA Pulse tempo block — optional conversational conditioning between tempo days. Choose walking, a stationary bike or a rowing machine on Day 4. Skip if pain is present."};
@@ -135,7 +139,7 @@ function renderConditioning() {
   // list is exactly what it has always been.
   const types = typeof programMeta !== "undefined" && programMeta.program === "megan"
     ? ["Run","Run–walk","Walk","Bike","Other"]
-    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "functional", "essentials", "alloy", "tut"].includes(programMeta.program)
+    : typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "functional", "essentials", "alloy", "tut", "ignition"].includes(programMeta.program)
     ? ["Run","Run–walk","Walk","Treadmill","Bike","Rowing","Other"]
     : ["Run","Run–walk","Walk","Treadmill","Other"];
   const dateLabel = new Date(conditioningDate+"T12:00:00").toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});

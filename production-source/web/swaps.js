@@ -2,6 +2,33 @@ const alternative = (name, note, options = {}) => ({name,note,...options});
 const db = (name,note) => alternative(name,note,{weighted:true,perHand:true});
 const body = (name,note) => alternative(name,note,{weighted:false});
 const swaps = {
+  // IGNITION strength-to-speed pairs. Grounded options never increase impact.
+  "ig-squat":[alternative("Goblet squat","Use one light dumbbell, keep the prescribed reserve.",{weighted:true,perHand:false}),db("Dumbbell front squat","Log one dumbbell; keep at least two reps in reserve."),body("Bodyweight box squat","Use a stable bench.")],
+  "ig-goblet":[db("Dumbbell front squat","Dumbbells at shoulders."),alternative("Kettlebell goblet box squat","Sit to a stable box.",{weighted:true,perHand:false,needs:"kettlebells"}),body("Bodyweight box squat","Use a stable bench.")],
+  "ig-rdl":[db("Dumbbell Romanian deadlift","Log one dumbbell; controlled hinge."),alternative("Trap-bar deadlift","Light, controlled reps.",{weighted:true,perHand:false}),body("Hip hinge drill","No load.")],
+  "ig-dbrdl":[alternative("Kettlebell deadlift","One light bell.",{weighted:true,perHand:false,needs:"kettlebells"}),db("Kickstand dumbbell RDL","Rear foot as kickstand."),body("Hip hinge drill","No load.")],
+  "ig-bench":[db("Dumbbell bench press","Log one dumbbell."),db("Dumbbell floor press","Control the lowering."),body("Incline push-up","Hands on stable bench.")],
+  "ig-dbbench":[db("Neutral-grip dumbbell bench press","Palms face each other."),db("Dumbbell floor press","Control the lowering."),body("Incline push-up","Hands on stable bench.")],
+  "ig-box":[body("Sit-to-stand","Use a stable chair."),body("Supported squat","Hold a support."),body("Bodyweight squat","Comfortable range.")],
+  "ig-bridge":[body("Staggered glute bridge","Keep hips level."),body("Hip hinge drill","No load."),body("Heel-dig bridge","Press heels down.")],
+  "ig-incline":[body("Wall push-up","Higher hands, easy effort."),body("Counter push-up","Stable support."),body("High-incline push-up","Hands high.")],
+  "ig-jump":[alternative("Squat to calf raise","No jump; stand briskly.",{weighted:false,plyo:false}),alternative("Snap-down to athletic stance","No flight.",{weighted:false,plyo:false}),alternative("Bodyweight squat","Control the range.",{weighted:false,plyo:false})],
+  "ig-rise":[body("Bodyweight squat","Stand briskly, feet stay grounded."),body("Snap-down to athletic stance","Feet stay grounded."),body("Supported squat","Comfortable range.")],
+  "ig-squat-easy":[body("Supported squat","Hold a support."),body("Sit-to-stand","Use a stable chair."),body("Bodyweight box squat","Smooth controlled reps.")],
+  "ig-swing":[alternative("Broad hip snap","No load; reset every rep.",{weighted:false,perHand:false,powerLoad:false}),body("Hip hinge drill","No load; keep stance stable."),body("Glute bridge","Controlled floor alternative.")],
+  "ig-snap":[body("Hip hinge drill","Grounded, brisk rise."),body("Glute bridge","Smooth hip extension."),body("Heel-dig bridge","Controlled hip extension.")],
+  "ig-hinge-easy":[body("Glute bridge","Smooth reps."),body("Heel-dig bridge","Press heels down."),body("Staggered glute bridge","Hips level.")],
+  "ig-throw":[alternative("Fast incline push-up","Hands stay on a stable bench.",{weighted:false,plyo:false}),alternative("Fast wall push-up","Hands stay on the wall.",{weighted:false,plyo:false}),alternative("Wall push-up","Controlled and comfortable.",{weighted:false,plyo:false})],
+  "ig-fastpush":[body("Fast wall push-up","Hands stay on wall."),body("Fast knee push-up","Hands stay on floor."),body("Wall push-up","Controlled, easy.")],
+  "ig-wall":[body("Counter push-up","Stable support; easy."),body("High-incline push-up","Higher support."),body("Incline push-up","Controlled lowering.")],
+  "ig-lunge":[db("Dumbbell split squat","Log per hand and side."),db("Dumbbell step-up","Stable low step."),body("Supported reverse lunge","Hold a support.")],
+  "ig-split":[body("Supported reverse lunge","Hold support."),body("Shallow supported split squat","Reduce range."),body("Supported low step-up","Stable low step.")],
+  "ig-row":[db("Chest-supported dumbbell row","Log per hand."),alternative("Bench-supported dumbbell row","Log one dumbbell.",{weighted:true,perHand:false}),body("Prone W raise","No load.")],
+  "ig-prone":[body("Prone T raise","Slow."),body("Prone Y raise","Small range."),body("Standing scapular retraction","No load.")],
+  "ig-floor":[db("Dumbbell bench press","Use a stable bench."),db("Neutral-grip dumbbell bench press","Palms face each other."),body("Incline push-up","Hands on stable support.")],
+  "ig-push":[body("Counter push-up","Stable support."),body("High-incline push-up","Hands high."),body("Incline push-up","Smooth and controlled.")],
+  "ig-deadbug":[body("Heel tap dead bug","Keep low back still."),body("Bird dog","Reach slowly."),body("Supine alternating march","Ribs down.")]
+,
   // ALLOY (hybrid strength + engine, 2026-12-13). Bodyweight fallback last in every list.
   "al-squat":[alternative("Goblet squat","One dumbbell or kettlebell at the chest; log its weight.",{weighted:true,perHand:false}),alternative("Barbell front squat","Same reps; a lighter load than your back squat.",{weighted:true,perHand:false}),body("Bodyweight box squat","Sit back to a box; stand tall.")],
   "al-goblet":[alternative("Dumbbell front squat","Two dumbbells on the shoulders; log one.",{weighted:true,perHand:true}),alternative("Kettlebell goblet box squat","Sit to a box each rep.",{weighted:true,perHand:false}),body("Bodyweight box squat","Sit back to a box; stand tall.")],
