@@ -1,0 +1,195 @@
+// --- Public App Store pages + membership pages + business dashboard --------
+// Concatenated into the Worker bundle by scripts/build.mjs (shares scope).
+// The public pages live on the apex host (https://cgaathletics.fit/privacy
+// etc.) so the App Store listing can link to them; they use the gateway's
+// visual tokens and carry no personal data.
+
+const pageStyle = `
+:root{color-scheme:dark;--paper:#0b0d10;--surface:#14181e;--line:#445064;--ink:#f5f7fa;--muted:#c0c9d6;--brand:#fd4d01;--accent:#ff956c;font:16px/1.55 system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);padding:24px 20px 48px}
+main{width:min(760px,100%);margin:0 auto}
+header{border-top:2px solid var(--brand);padding-top:20px;margin-bottom:8px}
+.eyebrow{color:var(--accent);font-weight:750;letter-spacing:.1em;font-size:.78rem;margin:0 0 6px}
+h1{font-size:clamp(1.8rem,6vw,2.4rem);letter-spacing:-.04em;line-height:1.1;margin:0 0 8px}
+h2{font-size:1.15rem;margin:28px 0 8px}
+p,li{color:var(--muted)}a{color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}
+label{display:grid;gap:6px;margin:0 0 14px;color:var(--muted);font-size:.92rem}
+input,select,textarea{font:inherit;color:var(--ink);background:#121720;border:1px solid #718097;border-radius:8px;padding:10px;width:100%}
+textarea{min-height:140px}
+button{min-height:48px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#15100d;font:inherit;font-weight:750;padding:0 20px;cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 0;font-size:.92rem}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
+`;
+const PUBLIC_NAV = `<nav><a href="https://cgaathletics.fit/">CGA Athletics</a><a href="/privacy">Privacy</a><a href="/terms">Terms of Use</a><a href="/subscription">Subscription</a><a href="/support">Support</a></nav>`;
+const publicShell = (title, body) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d10"><title>${title} · CGA Athletics</title><style>${pageStyle}</style></head>
+<body><main><header><p class="eyebrow">CGA ATHLETICS</p><h1>${title}</h1>${PUBLIC_NAV}</header>
+${body}
+<footer><p>CGA Athletics · Where Strength Finds Purpose · cgaathletics.fit</p></footer></main></body></html>`;
+const LEGAL_UPDATED = "December 17, 2026";
+
+const privacyBody = `
+<p>Last updated ${LEGAL_UPDATED}. This policy explains what the CGA Athletics app and website (“CGA Athletics”, “we”) collect, why, and the choices you have. We collect only what the training service needs. We do not sell your information, show advertising, or use third-party tracking or advertising SDKs.</p>
+<h2>What we collect</h2>
+<ul>
+<li><strong>Account:</strong> your first name, email address and a salted, hashed password (we never store the password itself).</li>
+<li><strong>Assessment:</strong> your birth year, training experience, goals, equipment, schedule, workout length, any physical limitations you choose to tell us about, how physical your work is, usual sleep and stress, and how you feel today. We use these answers only to recommend and adapt your program.</li>
+<li><strong>Safety screening:</strong> the outcome of the PAR-Q+ screening (cleared or pending clearance) and the date. Your individual answers are not stored.</li>
+<li><strong>Training records:</strong> the workouts you log (exercises, loads, reps, effort ratings, notes, durations), readiness check-ins (for example sleep, soreness, stress and, only if you enter them, heart-rate variability and resting heart rate), achievements and Personal Trainer check-ins.</li>
+<li><strong>Feedback:</strong> CGA Pulse survey answers and messages you send to support.</li>
+<li><strong>Subscription:</strong> Apple handles all payments. We receive and verify Apple’s signed subscription records (transaction identifiers, product, purchase and expiry dates, renewal and refund status). We never see your payment card or Apple ID.</li>
+</ul>
+<h2>How we use it</h2>
+<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles.</p>
+<h2>Health and fitness information</h2>
+<p>Training and readiness information is used only to provide and improve your training. It is never used for advertising, never sold, and never shared with data brokers. CGA Athletics does not read Apple Health data. If you choose to save a finished workout to Apple Health, that happens on your device through Apple’s own tools.</p>
+<h2>Where it is stored and who processes it</h2>
+<p>Your data is stored with Cloudflare (Workers and D1 database), our hosting provider, which processes it on our behalf. Apple processes payments and subscriptions under Apple’s privacy policy. We share information only with these providers, or when the law requires it.</p>
+<h2>Retention and deletion</h2>
+<p>We keep your account and training history while your account exists — including after a subscription ends, so you can pick up where you left off. You can delete your account at any time in the app: <em>Profile → Delete account</em>. Deleting removes your account, assessment, training records, readiness check-ins, feedback and support messages. A minimal record of Apple subscription transactions (with no name, email or training data) is kept for accounting and fraud prevention. <strong>Deleting your account does not cancel an Apple subscription</strong> — cancel it in Settings → your name → Subscriptions.</p>
+<h2>Your choices and rights</h2>
+<p>You can view and correct your information in the app, request a copy, or ask us to delete it, through <a href="/support">Support</a>. Depending on where you live you may have additional rights (for example under the GDPR or US state privacy laws); we honor them for every customer.</p>
+<h2>Children</h2>
+<p>CGA Athletics programs are for adults 18 and over. Accounts whose birth year shows a person under 18 are placed on hold and cannot open training. We do not knowingly collect information from children under 13; if you believe a child has given us information, contact Support and we will delete it.</p>
+<h2>Security</h2>
+<p>Connections are encrypted (HTTPS), passwords are hashed with PBKDF2, sessions use signed, HttpOnly cookies or tokens, and Apple subscription data is accepted only after its Apple signature is verified.</p>
+<h2>Changes and contact</h2>
+<p>We will post any change to this policy here and update the date above. Questions: <a href="/support">cgaathletics.fit/support</a>.</p>`;
+
+const termsBody = `
+<p>Last updated ${LEGAL_UPDATED}. These terms apply to the CGA Athletics app and website. By creating an account you agree to them. Apple’s Licensed Application End User License Agreement (<a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/">Apple standard EULA</a>) also applies to the iOS app; where these terms and Apple’s EULA differ about the app itself, Apple’s EULA applies.</p>
+<h2>The service</h2>
+<p>CGA Athletics provides strength and conditioning programs, exercise education, readiness-based recommendations and workout tracking. It is fitness programming and education. <strong>It is not medical care</strong>: CGA Athletics does not diagnose, treat, cure or prevent any disease or condition, and nothing in it is medical advice.</p>
+<h2>Your safety</h2>
+<p>Exercise carries a risk of injury. Complete the PAR-Q+ safety screening honestly, and talk to a doctor or qualified health professional before you start if the screening, a health condition, an injury, pregnancy or medication gives you any reason to. Stop and seek help if you feel pain, dizziness, chest discomfort or shortness of breath beyond normal exertion. Use equipment safely, train within the effort limits the app gives you, and choose an exercise’s listed alternative whenever an exercise doesn’t suit you. Programs are for adults 18 and over.</p>
+<h2>Accounts</h2>
+<p>Keep your password private; you are responsible for activity on your account. Give accurate information — the recommendations and safety limits depend on it. You can delete your account in the app at any time.</p>
+<h2>Subscription</h2>
+<p>Training access requires an active CGA Athletics membership purchased through Apple. See <a href="/subscription">Subscription terms</a>. Prices, the free trial and renewal are as shown at purchase and handled by Apple.</p>
+<h2>Acceptable use</h2>
+<p>Don’t misuse the service: no attempts to access other accounts, interfere with the service, copy or resell the programs, or use it unlawfully. We may suspend accounts that do.</p>
+<h2>Content</h2>
+<p>Programs, text, the CGA Athletics name and logo belong to CGA Athletics. Exercise demonstration videos are provided by their creators through YouTube’s embedded player and remain theirs. Your training records are yours.</p>
+<h2>Disclaimers and liability</h2>
+<p>The service is provided “as is”. To the extent the law allows, CGA Athletics is not liable for indirect or consequential losses, or for injury arising from exercise performed contrary to these terms or the app’s safety guidance. Nothing here limits rights you have under consumer law that cannot be limited.</p>
+<h2>Changes</h2>
+<p>We may update these terms; we’ll post the new version here and, for material changes, tell you in the app. Questions: <a href="/support">Support</a>.</p>`;
+
+const subscriptionBody = `
+<div class="card"><p><strong>CGA Athletics Membership — $7.99 (USD) per month</strong>, or the equivalent price Apple shows in your country.</p>
+<p>Eligible new subscribers get a <strong>7-day free trial</strong>. When the trial ends, the monthly price is charged to your Apple ID unless you cancel at least 24 hours before the trial ends.</p></div>
+<ul>
+<li>Payment is charged to your Apple ID account at confirmation of purchase (or at the end of the free trial).</li>
+<li>The subscription renews automatically each month unless auto-renew is turned off at least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours before the end of the current period.</li>
+<li>Manage or cancel any time: in the app, <em>Profile → Manage subscription</em>, or iPhone Settings → your name → Subscriptions. There is no long-term commitment and no cancellation fee.</li>
+<li>If you cancel, you keep access until the end of the period you paid for (or the end of the trial). Your workout history is kept, so you can come back any time.</li>
+<li>The free trial is for eligible new subscribers only; Apple decides eligibility. If you are not eligible, the app shows the monthly price without a trial.</li>
+<li>Refunds are handled by Apple: <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.</li>
+<li>Already subscribed on another device, or reinstalled the app? Sign in and tap <em>Restore purchases</em> — you never need to buy a second subscription.</li>
+<li>One membership, everything included: personalized programs, adaptive recommendations, the Personal Trainer, exercise demonstrations, readiness tracking, progress tracking and the CGA training library. No ads and no add-ons.</li>
+</ul>
+<p>See also <a href="/terms">Terms of Use</a> and <a href="/privacy">Privacy Policy</a>.</p>`;
+
+const supportBody = sent => `
+${sent ? '<div class="card" role="status"><p><strong>Thanks — your message is in.</strong> We read every message and reply to the contact you gave, usually within two business days.</p></div>' : ""}
+<h2>Common questions</h2>
+<p><strong>Restore my membership on a new phone.</strong> Sign in with your CGA email and password, then tap <em>Restore purchases</em> on the membership screen.</p>
+<p><strong>Cancel or change my subscription.</strong> In the app: <em>Profile → Manage subscription</em>, or iPhone Settings → your name → Subscriptions.</p>
+<p><strong>Refunds.</strong> Apple handles refunds at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.</p>
+<p><strong>Delete my account.</strong> In the app: <em>Profile → Delete account</em>. This deletes your training records. It does not cancel an Apple subscription — cancel that in Subscriptions first.</p>
+<p><strong>My workouts are capped at a low effort.</strong> That is the safety screening: until a coach clears a “yes” answer, sessions stay bodyweight-only at RPE 5 or below; members 45 and over stay at RPE 7 or below until cleared. Send us a message to arrange clearance.</p>
+<h2>Contact us</h2>
+<form method="post" action="/support" class="card">
+<label>Your email (so we can reply)<input name="contact" type="email" required autocomplete="email"></label>
+<label>Topic<select name="topic"><option value="subscription">Subscription or billing</option><option value="account">Account or sign-in</option><option value="training">Training or program</option><option value="privacy">Privacy or data request</option><option value="other">Something else</option></select></label>
+<label>Message<textarea name="message" required maxlength="4000"></textarea></label>
+<button type="submit">Send message</button>
+</form>`;
+
+const deleteHelpBody = `
+<p>You can delete your CGA Athletics account and its data at any time, from inside the app:</p>
+<ol><li>Open the CGA Athletics app and sign in.</li><li>Go to <strong>Profile</strong>.</li><li>Tap <strong>Delete account</strong>, confirm with your password.</li></ol>
+<p>Deleting removes your account, assessment, training records, readiness check-ins, achievements, feedback and support messages. A minimal record of Apple subscription transactions (no name, email or training data) is kept for accounting.</p>
+<p><strong>Deleting your account does not cancel your Apple subscription.</strong> Cancel it in iPhone Settings → your name → Subscriptions.</p>
+<p>Can’t open the app? Send a deletion request through <a href="/support">Support</a> from the email on your account.</p>`;
+
+function publicPageResponse(request, env, url) {
+  const html = body => new Response(body, {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+  const pages = {
+    "/privacy":["Privacy Policy", privacyBody],
+    "/terms":["Terms of Use", termsBody],
+    "/subscription":["Subscription terms", subscriptionBody],
+    "/delete-account":["Delete your account", deleteHelpBody]
+  };
+  if (request.method === "GET" && Object.hasOwn(pages, url.pathname)) {
+    return html(publicShell(...pages[url.pathname]));
+  }
+  if (url.pathname === "/support") {
+    if (request.method === "GET") return html(publicShell("Support", supportBody(url.searchParams.has("sent"))));
+    if (request.method === "POST") {
+      return (async () => {
+        const response = await supportRequest(request, env, null);
+        if (response.status !== 200) return response;
+        return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/support?sent=1"}});
+      })();
+    }
+  }
+  return null;
+}
+
+// Shown at "/" to an App Store member whose membership is not active.
+// Their training history is kept; reactivation happens in the iOS app
+// (Apple in-app purchase) — this page links to nothing that sells.
+const membershipInactivePage = account => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d10"><title>Membership inactive · CGA Athletics</title><style>${pageStyle}</style></head>
+<body><main><header><p class="eyebrow">CGA ATHLETICS</p><h1>Your membership isn’t active</h1></header>
+<p>${account.name ? esc(account.name) + ", your" : "Your"} training history, progress and achievements are saved. Training opens again as soon as your membership is active.</p>
+<div class="card"><p>To reactivate or restore your membership, open the <strong>CGA Athletics</strong> app on your iPhone and go to <em>Profile → Membership</em>. If you already subscribed, tap <em>Restore purchases</em>.</p></div>
+<p><a href="/trainer-record">Your training record</a> · <a href="https://cgaathletics.fit/support">Support</a></p>
+</main></body></html>`;
+
+async function businessPageResponse(request, env, url) {
+  const m = await businessMetrics(env);
+  const pct = value => value === null ? "—" : (value * 100).toFixed(1) + "%";
+  const usd = value => "$" + value.toFixed(2);
+  const rows = [
+    ["App account registrations", m.registrations],
+    ["Assessments completed", m.assessments],
+    ["Members with a first finished workout", m.firstWorkouts],
+    ["Free trials started", m.trialsStarted],
+    ["Active free trials", m.activeTrials],
+    ["Trial-to-paid conversion (ended trials)", pct(m.trialToPaid)],
+    ["Active paid subscribers", m.activePaid],
+    ["Cancelling at period end", m.cancellingAtPeriodEnd],
+    ["Billing retry", m.billingRetry],
+    ["Expired", m.expired],
+    ["Refunded / revoked", m.refunded],
+    ["Retention (active ÷ trials started)", pct(m.retention)],
+    ["Monthly recurring revenue (gross)", usd(m.mrrGross)],
+    ["MRR after 15% Apple commission", usd(m.mrrAfterCommission)],
+    ["Workout completion rate (app members)", pct(m.workoutCompletionRate)]
+  ];
+  const {results:support} = await env.DB.prepare(
+    "SELECT id, created_at, topic, contact, message, done FROM support_requests ORDER BY id DESC LIMIT 25").all();
+  await env.DB.prepare(FEEDBACK_TABLE).run();
+  const {results:feedbackTrend} = await env.DB.prepare(`SELECT substr(created_at, 1, 7) AS month, COUNT(*) AS n
+    FROM feedback GROUP BY month ORDER BY month DESC LIMIT 6`).all();
+  return new Response(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Business · Control Room</title><style>${pageStyle}</style></head>
+<body><main><header><p class="eyebrow">CONTROL ROOM</p><h1>Business</h1>
+<nav><a href="/control">Control Room</a><a href="/members">Members</a><a href="/">App</a></nav></header>
+<p>Live App Store customers only: test and App Review accounts and Sandbox purchases are excluded (${m.sandboxSubscriptions} Sandbox subscription${m.sandboxSubscriptions === 1 ? "" : "s"} on record). Revenue here is an estimate from verified Apple records at $7.99/month; <strong>App Store Connect is the authoritative source</strong> for sales, proceeds, downloads, ratings and reviews.</p>
+<table><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join("")}</tbody></table>
+<h2>Apple notifications (production)</h2>
+<table><tbody>${m.notifications.length ? m.notifications.map(n => `<tr><th scope="row">${esc(n.type)}</th><td>${n.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
+<h2>CGA Pulse feedback by month</h2>
+<table><tbody>${feedbackTrend.length ? feedbackTrend.map(f => `<tr><th scope="row">${esc(f.month)}</th><td>${f.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
+<h2>Support requests</h2>
+${support.length ? support.map(s => `<div class="card"><p><strong>${esc(s.topic)}</strong> · ${esc(s.created_at.slice(0, 16).replace("T", " "))} · ${esc(s.contact)}</p><p>${esc(s.message)}</p></div>`).join("") : "<p>None yet.</p>"}
+</main></body></html>`, {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+}

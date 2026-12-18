@@ -1,0 +1,20 @@
+{
+  "name": "cga-athletics-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "CGA Athletics iOS app (Capacitor). Bundles the native onboarding, membership and account screens locally; training runs on the shared CGA engine at app.cgaathletics.fit.",
+  "scripts": {
+    "copy-shared": "node scripts/copy-shared.mjs",
+    "sync": "node scripts/copy-shared.mjs && cap sync ios",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/preferences": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}
