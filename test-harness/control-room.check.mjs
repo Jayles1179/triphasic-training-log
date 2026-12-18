@@ -270,9 +270,17 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
   check("preview forged: week 1 day 1 renders the squat day",
     await until(() => viewText(dom).includes("Back squat")));
   const firstText = viewText(dom);
+  dom.window.document.querySelector("#training-phases").open = true;
   dom.window.document.querySelector('[data-week="4"]')?.click();
   check("preview forged: week selector switches to week 5 (concentric, Explosive Power)",
-    await until(() => viewText(dom) !== firstText && viewText(dom).includes("Week 5 · Explosive Power")));
+    await until(() => {
+      const doc = dom.window.document;
+      return viewText(dom) !== firstText &&
+        doc.querySelector(".week-nav-week")?.textContent.trim() === "Week 5" &&
+        doc.querySelector(".week-nav-phase")?.textContent.trim() === "Explosive Power" &&
+        doc.querySelector('[data-week="4"]')?.getAttribute("aria-pressed") === "true" &&
+        doc.querySelector("#training-phases")?.open === false;
+    }));
   const videoLink = dom.window.document.querySelector(".exercise h3 a.exercise-video-link");
   check("preview forged: exercise names are links to their own pinned demo video (no photo toggle, no search results)",
     !!videoLink && /^[A-Za-z0-9_-]{11}$/.test(videoLink.dataset.videoId ?? "") &&
