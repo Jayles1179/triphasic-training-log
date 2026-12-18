@@ -1,0 +1,11 @@
+{
+  "task": 62,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE CGA GUIDED EXPERIENCE: exact learning UI assets, isolated authenticated coaching (pain stop, recovery, no save), original/external demo provenance passed",
+      "max_age_hours": 72
+    }
+  ]
+}

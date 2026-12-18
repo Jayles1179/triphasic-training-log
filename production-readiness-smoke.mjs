@@ -24,7 +24,7 @@ const shell=await request(origin+'/',{headers});
 assert.equal(shell.status,200);
 const shellHTML=await shell.text();
 if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
-assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-coach')&&shellHTML.includes('trainer.js?v=20261218-coach'),'Live app does not load the PT program-switch build');
+assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-coach')&&shellHTML.includes('trainer.js?v=20261218-guide'),'Live app does not load the PT program-switch build');
 console.log('LIVE PT program switch: app loads the finder engine and the switch-enabled PT');
 // Program finder (2026-12-18): read-only, live on production.
 const finder=await request(origin+'/programs/find',{headers});
@@ -122,6 +122,39 @@ const trainingRecord = await record.json();
 assert.ok(Array.isArray(trainingRecord.workouts));
 assert.equal(trainingRecord.checkins.filter(entry => entry.id === trainerInput.id).length,1);
 console.log('LIVE authenticated Personal Trainer: private record, shorter program recommendation with rationale, persistence and retry passed');
+
+// Execute the exact live coaching and video assets with the authenticated
+// test record in an isolated client context. This does not post a check-in.
+const guidanceAssetNames=['trainer-coaching.js','trainer.js','exercise-videos.js','app.js','style.css'];
+const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
+  const asset=await request(origin+'/'+name+'?guidance='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+  assert.equal(asset.status,200);
+  const live=await asset.text();
+  assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
+  return live;
+}));
+assert.ok(shellHTML.includes('app.js?v=20261218-guide')&&shellHTML.includes('style.css?v=20261218-guide')&&shellHTML.includes('exercise-videos.js?v=20261218-guide'));
+const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
+  state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
+  occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
+for(const code of guidanceAssets.slice(0,3))vm.runInContext(code,guidanceContext);
+const painHTML=vm.runInContext(`trainerState.record=productionRecord;trainerState.context="rpe:8-0";
+  trainerState.draft=trainerFormDefaults();trainerState.quick={intent:"pain",exercise:"",context:"rpe:8-0",applied:false};
+  trainerApplyQuick({});trainerQuickHelpHTML({exercises:[],rpePicker:true},{},{})`,guidanceContext);
+assert.match(painHTML,/data-coaching-tone="stop"/);assert.match(painHTML,/Stop the movement that causes pain/);
+assert.doesNotMatch(painHTML,/data-trainer-return/);
+const recoveryHTML=vm.runInContext(`trainerState.quick={intent:"recovery",exercise:"",context:"rpe:8-0",applied:false};
+  trainerApplyQuick({});trainerQuickHelpHTML({exercises:[],rpePicker:true},{},{})`,guidanceContext);
+assert.match(recoveryHTML,/data-coaching-tone="recovery"/);assert.match(recoveryHTML,/Review today’s readiness/);
+assert.match(recoveryHTML,/No changes have been applied/);
+assert.match(vm.runInContext('exerciseInlineDemoHTML("Broad jump")',guidanceContext),/Original CGA video/);
+assert.match(vm.runInContext('exerciseInlineDemoHTML(Object.keys(pinnedExerciseVideos).find(name=>!Object.hasOwn(cgaOriginalDemos,name)))',guidanceContext),/External video/);
+assert.ok(guidanceAssets[3].includes('data-cga-density="learn"')&&guidanceAssets[3].includes('cgaSetCoachAction'));
+assert.ok(guidanceAssets[4].includes('.cga-learn-note')&&guidanceAssets[4].includes('.cga-quick-answer'));
+const afterQuickRecord=await (await request(trainer,{headers})).json();
+assert.equal(afterQuickRecord.checkins.length,trainingRecord.checkins.length,'Quick help unexpectedly saved a check-in');
+console.log('LIVE CGA GUIDED EXPERIENCE: exact learning UI assets, isolated authenticated coaching (pain stop, recovery, no save), original/external demo provenance passed');
+
 
 // IGNITION: the new program asset itself must match the tested source and
 // execute from production, rather than infer release from the common shell.

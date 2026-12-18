@@ -172,6 +172,45 @@ try {
   window.location.hash = "#progress";
   await until(() => !body());
   check("leaving the Workouts tab ends the takeover", !body() && !lookBack());
+  // Learn/Guided/Compact are reversible visual levels, never a training tier.
+  window.location.hash="#workouts";
+  await until(() => body() && doc.querySelector(".set-card.up-next"));
+  const learningCard=doc.querySelector(".set-card.up-next");
+  const initial=Array.from(learningCard.querySelectorAll("input")).map(input=>input.value);
+  click(doc.querySelector('#cga-work-bar [data-cga-density="learn"]'));
+  check("Learn adds accessible education without moving or changing the current set",
+    doc.querySelector(".workout-panel").dataset.density==="learn" &&
+    window.localStorage.getItem("cga-workout-density-v1")==="learn" &&
+    learningCard===doc.querySelector(".set-card.up-next") &&
+    JSON.stringify(initial)===JSON.stringify(Array.from(learningCard.querySelectorAll("input")).map(input=>input.value)));
+  const help=learningCard.querySelector("details.cga-set-coach");
+  check("the active set exposes quick contextual help", !!help?.querySelector('[data-cga-coach-action="load"]'));
+  help.open=true;
+  click(help.querySelector('[data-cga-coach-action="load"]'));
+  const answer=help.querySelector(".cga-set-coach-answer");
+  check("load coaching is informational, with no field mutation", !answer.hidden && /effort limit/.test(answer.textContent) &&
+    JSON.stringify(initial)===JSON.stringify(Array.from(learningCard.querySelectorAll("input")).map(input=>input.value)));
+  click(help.querySelector('[data-cga-coach-action="demo"]'));
+  check("movement help reveals the exact in-place demo and technique", learningCard.querySelector("details.inline-demo")?.open===true && learningCard.querySelector("details.technique")?.open===true);
+  // Close before external playback can distract from the fixture.
+  learningCard.querySelector("details.inline-demo").open=false;
+  click(help.querySelector('[data-cga-coach-action="pain"]'));
+  await until(()=>doc.querySelector(".cga-quick-answer"));
+  const quick=doc.querySelector(".cga-quick-answer");
+  check("pain opens CGA Coach with immediate stop guidance and no swap action", window.location.hash==="#trainer" &&
+    quick?.dataset.coachingTone==="stop" && /Stop the movement/.test(quick?.textContent??"") && !quick?.querySelector("[data-trainer-return]"));
+  check("the relevant check-in is preselected but not saved", doc.querySelector('#trainer-checkin input[name="barrier"][value="pain"]')?.checked===true && !doc.querySelector(".trainer-response"));
+  click(doc.querySelector('[data-trainer-quick="time"]'));
+  await until(()=>doc.querySelector(".cga-quick-answer")?.dataset.coachingTone!=="stop");
+  check("a new coaching choice updates unsaved guidance without applying a workout change",
+    doc.querySelector('#trainer-checkin input[name="barrier"][value="time"]')?.checked===true &&
+    /No changes have been applied/.test(doc.querySelector(".cga-quick-answer")?.textContent??""));
+  window.location.hash="#workouts";
+  await until(()=>body() && doc.querySelector(".set-card.up-next"));
+  check("returning from coaching preserves the active exercise and logged data", 
+    doc.querySelector(".set-card.up-next")?.dataset.rowLogKey===learningCard.dataset.rowLogKey &&
+    doc.querySelector(".set-card.up-next")?.dataset.rowSet===learningCard.dataset.rowSet &&
+    doc.querySelector(".workout-panel")?.dataset.density==="learn");
   window.close();
 } finally {
   server.kill();

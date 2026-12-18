@@ -549,7 +549,7 @@ function exerciseInlineDemoHTML(name) {
   if (!pin) return `<div class="inline-demo cga-demo-placeholder" data-demo-placeholder="${safe}"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span><span class="cga-demo-note">Demonstration coming soon — follow the technique below.</span></div>`;
   // CGA-branded demo area: no third-party thumbnail, logo or watermark is
   // shown on the CGA surface; the pinned video plays inline on tap.
-  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><span class="inline-demo-poster cga-demo-art" aria-hidden="true"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span></span><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">Watch demonstration</span></summary><div class="inline-demo-frame"></div></details>`;
+  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><span class="inline-demo-poster cga-demo-art" aria-hidden="true"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span></span><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">Watch demonstration</span><small class="cga-demo-origin">${pin.kind === "local" ? "Original CGA video" : "External video · plays here"}</small></summary><div class="inline-demo-frame"></div></details>`;
 }
 function exerciseTechniqueCue(name) {
   return exerciseVideoVariantCues[name] || "";
