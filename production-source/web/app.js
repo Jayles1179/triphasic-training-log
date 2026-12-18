@@ -48,7 +48,8 @@ const functionalProgram = typeof programMeta !== "undefined" && programMeta.prog
 const essentialsProgram = typeof programMeta !== "undefined" && programMeta.program === "essentials";
 const alloyProgram = typeof programMeta !== "undefined" && programMeta.program === "alloy";
 const tutProgram = typeof programMeta !== "undefined" && programMeta.program === "tut";
-const templateProgram = rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
+const ignitionProgram = typeof programMeta !== "undefined" && programMeta.program === "ignition";
+const templateProgram = ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
 // The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
@@ -104,6 +105,7 @@ if (essentialsProgram) {
 if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower caps. LOW: supported, low-impact movement with no jumps. Pain overrides training.";
 if (tutProgram) infoTips.band.body = "HIGH: the full CGA Pulse tempo dose at the prescribed tempo. MID: one set cut and load down 10–20%, tempo unchanged. LOW: the lightest version — fewer sets, easy load, same honest tempo. Pain overrides training.";
 if (alloyProgram) infoTips.band.body = "HIGH: power opener, the heavy main lift under an RPE 8 cap, a unilateral pair and the full engine finisher. MID: fewer sets, cap 7, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. Pain overrides training.";
+if (ignitionProgram) infoTips.band.body = "HIGH: strength then explosive work with full recovery; only experienced, cleared lifters use jumps or throws. MID: grounded speed, lighter loading and fewer rounds. LOW: controlled bodyweight work only. Unload weeks use grounded work. Stop if pain or speed loss occurs.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
   return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;
@@ -608,9 +610,12 @@ function prescription(exercise) {
 // View-only: it reads the input's value and writes nothing anywhere.
 const rpeStripZones = ["z-gray","z-gray","z-gray","z-gray","z-teal","z-teal","z-amber","z-amber","z-red","z-red"];
 function rpeCaptionText(value) {
-  if (!validNumber(value)) return "How hard did that feel?";
+  // Empty/out-of-range: no caption. The field label already asks
+  // effort question — repeating it under the strip was the
+  // duplicate Jason flagged 2026-12-17 8:03 PM ET.
+  if (!validNumber(value)) return "";
   const rpe = Number(value);
-  if (rpe < 1 || rpe > 10) return "How hard did that feel?";
+  if (rpe < 1 || rpe > 10) return "";
   if (rpe >= 10) return "0 reps left — max effort";
   if (rpe >= 9) return "≈ 1 rep left";
   if (rpe >= 8) return "≈ 2 reps left";
@@ -894,7 +899,7 @@ function pairAccessoryBlocks(accessories) {
   if (pending) blocks.push([pending]);
   return blocks;
 }
-function accessoryPairHTML(a, b, advice, originals) {
+function accessoryPairHTML(a, b, advice, originals, contrast = false) {
   const head = (exercise,tag) => { return `<div class="cga-pair-heading" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
@@ -912,7 +917,7 @@ function accessoryPairHTML(a, b, advice, originals) {
     body += (aCards[index] ?? "") + (bCards[index] ?? "");
   }
   return `<section class="exercise superset-pair">
-    <p class="superset-note"><strong>Superset</strong> — alternate sets: A, then B, then A again. Each exercise rests while the other works, and the rest timer still runs after every set.</p>
+    <p class="superset-note">${contrast ? "<strong>Strength + speed pair</strong> — finish A, take the full rest, then B. Recover again before repeating. Stop if speed drops or technique changes." : "<strong>Superset</strong> — alternate sets: A, then B, then A again. Each exercise rests while the other works, and the rest timer still runs after every set."}</p>
     ${head(a,"A")}
     ${head(b,"B")}
     ${body}</section>`;
@@ -927,6 +932,13 @@ function sessionExercises(session) {
   const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : session.practice ? ["p-cmj","p-db","p-pogos"] : [];
   const advice = Object.fromEntries(session.exercises.map(item =>
     [item.id,recommendLift(state.sessions,state.week,state.day,item)]));
+  if (ignitionProgram) {
+    const strength = session.exercises.find(e => e.contrastRole === "strength");
+    const power = session.exercises.find(e => e.contrastRole === "power");
+    const paired = strength && power ? accessoryPairHTML(strength,power,advice,originals,true) : "";
+    return paired + session.exercises.filter(e => !paired || (e !== strength && e !== power))
+      .map(e => exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
+  }
   if (conjugateProgram) {
     // Conjugate (design §5A): the main work — the ME lift, the DE
     // speed lifts, the Week 8 tests — stands alone in straight sets;
@@ -1772,7 +1784,7 @@ function cgaExerciseGroups(cards) {
   }
   return [...groups.values()];
 }
-function cgaPaintWorkBar(panel,cards,completed,next,focus) {
+function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
   let bar=panel.querySelector("#cga-work-bar");
   if (!bar) {
     bar=document.createElement("div");
@@ -1781,8 +1793,9 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus) {
     panel.prepend(bar);
   }
   let line=panel.querySelector(".cga-next-line");
-  if (!focus || !next) { bar.hidden=true; line?.remove(); return; }
+  if (!next) { bar.hidden=true; line?.remove(); return; }
   bar.hidden=false;
+  bar.classList.toggle("cga-work-bar-compact",!focus);
   const groups=cgaExerciseGroups(cards);
   const index=groups.findIndex(group=>group.cards.includes(next));
   const group=groups[index];
@@ -2012,10 +2025,11 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const previousFocusCard=document.activeElement?.closest('.set-card');
   panel.classList.add("cga-flow");
   panel.classList.toggle("cga-focus",focus);
+  panel.classList.toggle("cga-active",active);
   // Card takeover: while focused, the current set fills the screen and the rest of the page is hidden.
   document.body.classList.toggle("cga-takeover",focus);
   document.body.classList.toggle("cga-lookback",lookBack);
-  cgaPaintWorkBar(panel,cards,completed,next,focus);
+  cgaPaintWorkBar(panel,cards,completed,next,focus,active);
   cgaPaintDensity(panel);
   cgaPaintLookBack(panel,cards,record,next,lookBack);
   let toolbar=panel.querySelector("#cga-workout-flow");

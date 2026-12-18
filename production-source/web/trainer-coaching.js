@@ -16,7 +16,7 @@ const trainerGoals = {
 const trainerPrograms = {
   triphasic:"Forged Strength", megan:"Tone & Strength", rpe:"Readiness Training",
   athlete:"Athlete", furnace:"FURNACE", conjugate:"Tempered",
-  functional:"Functional Performance", essentials:"Foundry Strength", alloy:"ALLOY", tut:"CGA Pulse"
+  functional:"Functional Performance", essentials:"Foundry Strength", alloy:"ALLOY", tut:"CGA Pulse", ignition:"IGNITION"
 };
 const trainerGoalGuide = {
   maintain:["Repeat the training days you can reliably make.", "A repeatable schedule gives you enough comparable sessions to judge whether the plan is working."],
@@ -76,6 +76,7 @@ const trainerProgramPriority = {
   functional:"Prioritize controlled unilateral work, stable positions and pain-free ranges.",
   essentials:"Protect foundational movement patterns and the nonconsecutive training days.",
   alloy:"Keep the main strength and engine work distinct; compare matching conditioning formats.",
+  ignition:"Keep strength and power pairs together with full recovery; NEVER increase power load or impact to chase fatigue. Grounded speed on MID and unload days; controlled bodyweight work on LOW days.",
   tut:"Hold the prescribed tempo on every rep; add load only where the full tempo held."
 };
 function trainerRecentSignals(recent) {

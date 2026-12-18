@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
 const origin='https://app.cgaathletics.fit';
 const pin=process.env.CGA_TEST_PIN;
 if(!pin) throw new Error('CGA_TEST_PIN is not configured');
@@ -86,3 +88,29 @@ const trainingRecord = await record.json();
 assert.ok(Array.isArray(trainingRecord.workouts));
 assert.equal(trainingRecord.checkins.filter(entry => entry.id === trainerInput.id).length,1);
 console.log('LIVE authenticated Personal Trainer: private record, shorter program recommendation with rationale, persistence and retry passed');
+
+// IGNITION: the new program asset itself must match the tested source and
+// execute from production, rather than infer release from the common shell.
+const ignitionAssets=['program-ignition.js','engine.js','conditioning.js','swaps.js','progression.js','cycles.js','unload.js','exercise-videos.js'];
+const liveSources=await Promise.all(ignitionAssets.map(async name=>{
+  const response=await request(origin+'/'+name+'?commit='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+  assert.equal(response.status,200,'IGNITION missing asset '+name);
+  const live=await response.text();
+  assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'),'IGNITION deployed asset differs: '+name);
+  return live;
+}));
+const ignitionContext=vm.createContext({console,URLSearchParams});
+const ignition=vm.runInContext(liveSources.join('\n;\n')+'\n;({getSession,weeks,days,exerciseVideoPin})',ignitionContext);
+assert.equal(ignition.weeks.length,8);assert.equal(ignition.days.length,4);
+for(let w=0;w<8;w++)for(let d=0;d<3;d++){
+  const session=ignition.getSession(w,d,{band:'high',sets:{},cycleVersion:1});
+  assert.equal(session.exercises[0].contrastRole,'strength');
+  assert.equal(session.exercises[1].contrastRole,'power');
+  assert.equal(session.exercises[0].sets,session.exercises[1].sets);
+  assert(session.exercises.every(e=>ignition.exerciseVideoPin(e.name)));
+  if(w===3||w===7)assert(session.unload&&session.exercises[0].sets<=2);
+}
+const gateway=await request('https://cgaathletics.fit/');
+assert.equal(gateway.status,200);
+assert.match(await gateway.text(),/<span>10<\/span>IGNITION/);
+console.log('LIVE IGNITION: exact tested program assets, 24 contrast sessions, paired sets and unload weeks, pinned demos and public gateway verified');

@@ -239,6 +239,12 @@ const PROGRAM_PAGES = {
     blurb:"Three strength-and-engine sessions and an optional engine day. Power first, one heavy lift, a unilateral pair, then a short HYROX-style finisher — the check-in deploys the tier.",
     brand:'ALLOY<span class="brand-light"> TRAINING</span>', brandLabel:"Alloy Training workouts",
     themeColor:"#101318", attrs:""},
+  ignition:{script:"program-ignition.js", title:"IGNITION Training Log",
+    description:"Eight weeks of strength and explosive power. Readiness-scaled contrast pairs, full recovery, and unload weeks 4 and 8.",
+    eyebrow:"8-WEEK STRENGTH + POWER", heading:"Build Strength. Move with Purpose.",
+    blurb:"Three strength-to-power sessions and optional easy recovery. Alternate strength and speed, with full rest. The daily readiness check-in scales work to your experience and recovery.",
+    brand:'IGNITION<span class="brand-light"> TRAINING</span>', brandLabel:"IGNITION workouts",
+    themeColor:"#101318", attrs:""},
   tut:{script:"program-tut.js", title:"CGA Pulse Training Log",
     description:"CGA Pulse: the intelligent coaching and adaptive training platform inside CGA Athletics, including the eight-week tempo block with prescribed lowering, hold and lifting seconds coached live by the Tempo Line.",
     eyebrow:"CGA PULSE · 8-WEEK TEMPO BLOCK", heading:"Own Every Second",
@@ -267,6 +273,7 @@ const MEMBER_PROGRAMS = [
   {id:"functional", name:"Functional Performance", station:"Functional Performance — unilateral strength, power & movement quality"},
   {id:"essentials", name:"Foundry Strength", station:"Foundry Strength — entry-level full-body strength"},
   {id:"alloy", name:"ALLOY", station:"ALLOY — hybrid strength + engine (8 weeks)"},
+  {id:"ignition", name:"IGNITION", station:"IGNITION — strength + explosive power (8 weeks)"},
   {id:"tut", name:"CGA Pulse", station:"CGA Pulse — intelligent coaching with the 8-week tempo block and Tempo Line"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
@@ -1192,7 +1199,7 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
 // Megan's program. "template" marks the readiness-check-in programs,
 // whose previews deploy at a chosen band; the week counts are the
 // program modules' own shapes, stated once here for the seed builder.
-const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8, tut:8};
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8, ignition:8, tut:8};
 const CONTROL_PROGRAMS = [
   {id:"triphasic", name:"Forged", template:false},
   ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
@@ -1230,7 +1237,7 @@ function previewBootScript(entry, band) {
     low:{workdayRpe:8, energy:3, soreness:8}
   };
   const scores = {high:26, mid:18, low:9};
-  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"], alloy:["squat", "hinge", "press"], tut:["squat", "hinge", "press"]};
+  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"], alloy:["squat", "hinge", "press"], ignition:["squat", "hinge", "press"], tut:["squat", "hinge", "press"]};
   const circuits = ["ember", "anvil", "kindling", "bellows", "slag",
     "coal-bed", "draft", "scorch", "hearth", "wildfire"];
   const gear = {
@@ -1241,6 +1248,7 @@ function previewBootScript(entry, band) {
     furnace:{plyoBox:true, medBalls:true},
     essentials:{cables:false, dipBars:false, stabilityBall:false, kettlebells:false, treadmill:true,bands:false,pullUp:false,plyoBox:false,medBalls:false},
     functional:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
+    ignition:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     alloy:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     conjugate:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true},
@@ -1248,7 +1256,7 @@ function previewBootScript(entry, band) {
       bands:true, pullUp:true, plyoBox:true, medBalls:true}
   };
   const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
-    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:", tut:"triphasic-tut-settings:"};
+    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:", ignition:"triphasic-ignition-settings:", tut:"triphasic-tut-settings:"};
   const settings = entry.template
     ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
         gear:gear[entry.id], conditioningModality:"treadmill",
@@ -1508,7 +1516,7 @@ footer p{margin:0}
 <p class="member-note">No PIN? Programs are set up in person — there’s no sign-up on this page.</p>
 </section>
 <h2>The training on offer</h2>
-<p class="intro">Eight training programs and CGA Pulse live here. Each program is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
+<p class="intro">Nine training programs and CGA Pulse live here. Each program is a complete plan — exercises, sets, and progression already decided — so a session is just training, not homework.</p>
 <div class="card">
 <h3><span>01</span>Forged Strength</h3>
 <p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
@@ -1579,6 +1587,11 @@ footer p{margin:0}
 <dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 25–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
 </div>
 
+<div class="card">
+<h3><span>10</span>IGNITION</h3>
+<p>Develop strength and explosive intent through paired sets: a controlled strength lift followed by a speed movement, with full recovery between them. Eight weeks, readiness-scaled; weeks 4 and 8 unload.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 25–55 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
+</div>
 <footer>
 <p class="brandline">CGA ATHLETICS</p>
 <p>cgaathletics.fit</p>
