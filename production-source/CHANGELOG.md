@@ -1,3 +1,21 @@
+## 2026-12-17 — Elegant 3D workout card + demo trademark sweep (Jason 9:30/9:31 PM ET)
+
+Jason: card "very congested, compact, and pushed together — I want it three
+dimensional and elegant"; remove demos with brand names/trademarks.
+Redesign (shared components, Guided + Compact, every template): layered
+surfaces #0A0C0F/#12161C/#181E27 with gradients, soft shadows, 22px radii,
+generous padding/gaps; progress rail in a reserved 26px gutter (no text
+clipping); single exercise title (card shows Set/Attempt + prescription);
+large full-width CGA demo area with inline playback; elegant Weight/Reps/RPE
+three-box row (BW tile for bodyweight); timer dock + PT bubble floating
+clear of COMPLETE SET with 196px content clearance. Trademark sweep: audit
+of 292 unique pinned demos (docs/DEMO-TRADEMARK-AUDIT-2026-12-17.md);
+FitnessBlender watermarked demos removed (6 exercises → CGA placeholder +
+technique; coverage 395 pinned + 6 placeholder = 401); third-party
+thumbnails no longer render in CGA. Assets 20261217f. Data/entitlements/
+timers/journal untouched. Rollback: revert the merge. PIN acceptance
+remains Jason's; issue #57 open.
+
 ## 2026-12-17 — IGNITION (contrast strength + power; Refs #65, task 60)
 
 New 8-week readiness-aware member template: three nonconsecutive strength-to-speed pair sessions plus optional easy recovery. Alternating strength and speed cards retain their own log keys and rest timers. Weeks 4 and 8 unload through existing shared rules; no jumps/throws on unload, LOW or MID days; experienced HIGH days alone enable ballistic options. Existing pinned exercise demonstrations, shared safety/readiness, swaps, progression, Control Room and member station reused. Research design context: Thapa et al. 2024, Sports Medicine–Open, doi:10.1186/s40798-024-00771-z (low certainty, optimal implementation and PAPE mediation remain unclear); coach consensus doi:10.1177/17479541241272256. No claim of superior outcomes. Rollback: revert IGNITION merge; other templates and journal schemas unchanged. Production verification required.

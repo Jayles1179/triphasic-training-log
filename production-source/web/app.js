@@ -724,14 +724,14 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   return `<div class="set-card ${confirmed?"recorded":""}${confirmed && !flowClass ? " collapsed" : ""}${flowClass}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
-    <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ` : ""}${swapLink(exercise)} · ${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong>
-    <span>${alreadyLogged ? "Logged as " + exercise.name :
-      "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></span></div>
+    <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ` : ""}${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
+    <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
+      "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></p>
     ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
     <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
-    ${exercise.weighted ? logField(exercise,index,"load","Weight (lb)",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : ""}
+    ${exercise.weighted ? logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
     ${logField(exercise,index,"rpe",(exercise.weighted || exercise.challengeOnly) && !rpeBodyweightChallengeSource(exercise) ? "RPE" : "RPE (optional)",values.rpe,10,0.5,"1–10",1)}

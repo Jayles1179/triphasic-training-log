@@ -75,3 +75,6 @@ template whose sets prescribe a tempo.
   deploy via existing pipeline, inspect authenticated production and
   Control Room, capture production screenshots. Tests/merge/deploy alone
   are not completion.
+
+## Elegant workout card (v4 — Jason, December 17, 2026 9:30 PM ET)
+Three-dimensional elegance: layered ground/surface/elevated (#0A0C0F/#12161C/#181E27), gradients, soft shadows, 22px card radius, generous spacing — never congested or pushed together. Progress rail in a reserved gutter, never clipping text. One exercise title; card carries set context. Large full-width CGA demo area (no third-party thumbnails/logos/watermarks in CGA UI; trademark sweep 9:31 PM ET, branded demos removed to CGA placeholders). Elegant Weight/Reps/RPE three-box row, BW for bodyweight. Timer dock and PT bubble never cover COMPLETE SET.

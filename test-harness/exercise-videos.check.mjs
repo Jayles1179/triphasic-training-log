@@ -44,10 +44,14 @@ async function until(fn, timeout = 8000, step = 25) {
 // ---------- Part A ----------
 const ctx = vm.createContext({ URLSearchParams });
 vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
-  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos };", ctx);
-const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos } = ctx.__v;
+  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaDemoPlaceholders, brandedDemoBlocklist };", ctx);
+const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaDemoPlaceholders, brandedDemoBlocklist } = ctx.__v;
 const pins = Object.entries(pinnedExerciseVideos);
 const isPinned = name => Object.prototype.hasOwnProperty.call(pinnedExerciseVideos, name);
+const hasDemo = name => isPinned(name) || cgaDemoPlaceholders.has(name);
+check("(a) trademark sweep: no branded/watermarked demo ids remain pinned (Jason 2026-12-17 9:31 PM)",
+  !pins.some(([,pin]) => brandedDemoBlocklist.includes(pin.split("@")[0])),
+  `${pins.length} pins, ${cgaDemoPlaceholders.size} CGA placeholders`);
 check("(a) every pinned demo is a YouTube video id (optionally @start seconds)",
   pins.length > 0 && pins.every(([, pin]) => /^[A-Za-z0-9_-]{11}(@\d+)?$/.test(pin)),
   pins.filter(([, pin]) => !/^[A-Za-z0-9_-]{11}(@\d+)?$/.test(pin)).slice(0, 3).map(p => p.join("=")).join(", "));
@@ -91,7 +95,7 @@ check("(a) FURNACE's tier circuits (not single exercises) carry no demo button",
     for (const m of readFileSync(WEB + file, "utf8").matchAll(/\["([A-Z][^"]{2,70})",\s*\d+,\s*\d+,/g))
       if (!["HIGH tier — 20-minute circuit", "MID tier — 15-minute circuit", "LOW tier — 10-minute circuit"].includes(m[1])) planNames.add(m[1]);
   for (const [label, set] of [["Alternatives option", altNames], ["adaptive RPE challenge", challengeNames], ["unload-week swap", unloadNames], ["conditioning plan", planNames]]) {
-    const missing = [...set].filter(name => !isPinned(name));
+    const missing = [...set].filter(name => !hasDemo(name));
     check(`(a) every ${label} has a pinned demo (${set.size} names)`, set.size > 0 && missing.length === 0,
       missing.length ? `${missing.length} missing: ${missing.slice(0, 6).join(", ")}` : "");
   }
@@ -186,10 +190,12 @@ function auditDay(doc) {
     if (!link) { problems.push(`${label}: no video link`); return; }
     const name = link.dataset.exerciseVideo;
     exercises++;
-    if (!isPinned(name)) problems.push(`${name}: no pinned demo`);
+    if (cgaDemoPlaceholders.has(name)) {
+      if (link.dataset.demoUnavailable !== "true") problems.push(`${name}: placeholder must not open a branded demo`);
+    } else if (!isPinned(name)) problems.push(`${name}: no pinned demo`);
     else if (link.dataset.videoId !== pinnedExerciseVideos[name].split("@")[0]) problems.push(`${name}: opens the wrong demo`);
-    if (link.href !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
-    if (link.target !== "_blank") problems.push(`${name}: does not open a new tab`);
+    if (!cgaDemoPlaceholders.has(name) && link.href !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
+    if (!cgaDemoPlaceholders.has(name) && link.target !== "_blank") problems.push(`${name}: does not open a new tab`);
     if (link.classList.contains("exercise-video-link") && link.textContent !== name)
       problems.push(`${name}: link text ${link.textContent}`);
     if (label.startsWith("Alternative ") && label !== `Alternative ${name}`) problems.push(`${label}: links to ${name}`);
@@ -272,7 +278,7 @@ try {
   const jason = await signin(JASON_PIN);
   const shell = await (await fetch(origin + "/", { headers: { Cookie: jason } })).text();
   check("(b) the shell loads exercise-videos.js before app.js",
-    shell.includes('<script src="exercise-videos.js?v=20261217e" defer></script>') &&
+    shell.includes('<script src="exercise-videos.js?v=20261217f" defer></script>') &&
     shell.indexOf("exercise-videos.js") < shell.indexOf("app.js"));
   check("(b) the photo book is no longer loaded",
     !shell.includes("exercise-media.js") && !shell.includes("movement-diagrams.js"));
