@@ -125,3 +125,20 @@ for(const slug of ['broad-jump','tuck-jump','wall-sit','russian-twist']){
   assert.deepEqual(Buffer.from(await first.arrayBuffer()),expected.subarray(0,32));
 }
 console.log('LIVE CGA original videos: 4 byte-identical MP4 clips; all 6 former placeholders have direct native video and range support');
+
+
+// Verify every generated first-party animation on the actual production hostname.
+// No count-only proxy, thumbnail check or third-party status is accepted.
+const catalog=JSON.parse(await readFile(new URL("./production-source/dist/media/demo-manifest.json",import.meta.url),"utf8"));
+assert.equal(catalog.count,395);
+assert.equal(new Set(catalog.records.map(r=>r.path)).size,395);
+for(let i=0;i<catalog.records.length;i+=12){
+  await Promise.all(catalog.records.slice(i,i+12).map(async r=>{
+    const expected=await readFile(new URL("./production-source/dist/media"+r.path,import.meta.url));
+    const response=await request(origin+r.path+"?commit="+encodeURIComponent(process.env.GITHUB_SHA??Date.now()));
+    assert.equal(response.status,200,r.name);
+    assert.match(response.headers.get("content-type")??"",/^image\/gif(?:;|$)/,r.name);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()),expected,r.name);
+  }));
+}
+console.log("LIVE all 401 original demo mappings: 395 byte-identical animated GIFs + 6 verified original MP4 exercise mappings, no third-party pins");

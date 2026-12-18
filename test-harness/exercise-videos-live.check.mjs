@@ -1,57 +1,38 @@
-// Exercise demo videos — LIVE check (needs the internet; runs in the PR
-// tests and in the deploy, before anything ships).
-//
-// Every pinned demo in exercise-videos.js must still exist, be public and
-// allow playing inside another site, or the in-app pop-up would show a
-// dead player. YouTube's oEmbed endpoint answers 200 for exactly those
-// videos, 401 when the owner turned embedding off, and 400/403/404 when
-// the video is gone or private. A network hiccup is retried; a video that
-// still fails after three tries fails the build, naming the exercises
-// that use it, so it gets replaced instead of shipping a blank demo.
-//
-// Run: node exercise-videos-live.check.mjs   (exit code 0 = all checks passed)
-import { readFileSync } from "node:fs";
+// Validate every first-party demo against the generated deployment directory.
+// The post-deploy smoke makes the same byte comparison over live HTTPS.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {execFileSync} from "node:child_process";
 import vm from "node:vm";
-
-const WEB = new URL("../production-source/web/", import.meta.url).pathname;
-const ctx = vm.createContext({});
-vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
-  ";globalThis.__p = pinnedExerciseVideos;", ctx);
-const byId = new Map();
-for (const [name, pin] of Object.entries(ctx.__p)) {
-  const id = String(pin).split("@")[0];
-  if (!byId.has(id)) byId.set(id, []);
-  byId.get(id).push(name);
+const root=new URL("../production-source/",import.meta.url);
+const read=(p)=>readFileSync(new URL(p,root));
+const ctx=vm.createContext({});
+const pins=vm.runInContext(read("web/exercise-videos.js").toString()+";({cgaOriginalDemos,pinnedExerciseVideos,exerciseVideoURL})",ctx);
+const manifest=JSON.parse(read("dist/media/demo-manifest.json"));
+const names=JSON.parse(read("demo-source/exercise-names.json"));
+assert.equal(manifest.count,395);
+assert.equal(Object.keys(pins.cgaOriginalDemos).length,401);
+assert.equal(Object.keys(pins.pinnedExerciseVideos).length,0);
+assert.deepEqual(manifest.records.map(r=>r.name),names);
+for(const rec of manifest.records){
+  assert.equal(pins.exerciseVideoURL(rec.name),rec.path);
+  assert.equal(rec.path,"/demos/"+rec.id+".gif");
+  const bytes=read("dist/media"+rec.path);
+  assert.equal(bytes.subarray(0,6).toString(),"GIF89a");
+  assert.equal(bytes.readUInt16LE(6),480);assert.equal(bytes.readUInt16LE(8),270);
+  assert.equal(bytes.length,rec.bytes);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"),rec.sha256);
+  assert.ok(rec.frames>1);
 }
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function oembed(id) {
-  const url = "https://www.youtube.com/oembed?format=json&url=" +
-    encodeURIComponent("https://www.youtube.com/watch?v=" + id);
-  let last = "";
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
-      if (response.status === 200) return { ok: true, title: (await response.json()).title };
-      last = "HTTP " + response.status + (response.status === 401 ? " (embedding turned off)" : response.status === 429 ? " (rate limited)" : "");
-      if (![429, 500, 502, 503, 504].includes(response.status)) break;
-    } catch (error) { last = String(error.cause?.code ?? error.name ?? error); }
-    await sleep(1500 * attempt);
-  }
-  return { ok: false, why: last };
-}
-
-const failed = [];
-const ids = [...byId.keys()];
-for (let i = 0; i < ids.length; i += 8) {
-  const batch = ids.slice(i, i + 8);
-  const results = await Promise.all(batch.map(oembed));
-  results.forEach((result, j) => {
-    if (!result.ok) failed.push(`${batch[j]} (${result.why}) — used by ${byId.get(batch[j]).join(", ")}`);
-  });
-}
-const pass = ids.length > 0 && failed.length === 0;
-console.log(`${pass ? "PASS" : "FAIL"}  (live) every pinned demo video is live and plays in the app (${ids.length} videos for ${Object.keys(ctx.__p).length} exercises)`);
-for (const line of failed) console.log("      " + line);
-console.log(`\n${pass ? 1 : 0}/1 checks passed`);
-process.exit(pass ? 0 : 1);
+execFileSync("python3",["-c",`from PIL import Image
+import json, pathlib
+root=pathlib.Path("dist/media")
+for r in json.loads((root/"demo-manifest.json").read_text())["records"]:
+    with Image.open(root/r["path"].lstrip("/")) as im:
+        assert im.n_frames==r["frames"] and im.n_frames>1, r["name"]
+        for j in range(im.n_frames):
+            im.seek(j); im.load()
+print("Decoded every frame of 395 original animations")
+`],{cwd:root.pathname,stdio:"inherit"});
+console.log("PASS: 395 generated GIFs with exact name-to-asset mapping and SHA256, plus six original MP4 mappings; no third-party pins");

@@ -1,5 +1,7 @@
-import {mkdir, readFile, readdir, writeFile} from "node:fs/promises";
+import {mkdir, readFile, readdir, writeFile, rm} from "node:fs/promises";
 import {dirname, join} from "node:path";
+import {createHash} from "node:crypto";
+import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
 // Anchor every path to this script's directory so the build works from any
@@ -32,3 +34,27 @@ const trainerCoaching = assets["/trainer-coaching.js"];
 const trainerWorker = await readFile(join(root, "worker", "trainer.mjs"), "utf8");
 await mkdir(join(root, "dist", "server"), {recursive:true});
 await writeFile(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\n" + baselines + "\n" + readinessBundle + "\n" + trainerCoaching + "\n" + trainerWorker + "\n" + assets["/onboarding-match.js"] + "\n" + membership + "\n" + appPages + "\n" + worker);
+
+
+// Original assets are generated from source, not bundled into Worker JS
+// (avoids Worker script size limits). The same output is used by the PR,
+// deployment and byte-for-byte production verification.
+const mediaDir=join(root,"dist","media");
+const demoSource=join(root,"demo-source");
+const demoFiles=["catalog.py","render.py","exercise-names.json"];
+const fingerprint=createHash("sha256");
+for (const f of demoFiles) fingerprint.update(await readFile(join(demoSource,f)));
+const signature=fingerprint.digest("hex");
+let cacheValid=false;
+try {
+  const saved=JSON.parse(await readFile(join(mediaDir,"demo-manifest.json"),"utf8"));
+  const stamp=await readFile(join(root,"dist","demo-fingerprint"),"utf8");
+  const generated=(await readdir(join(mediaDir,"demos"))).sort();
+  cacheValid=stamp===signature && saved.count===395 && generated.length===395 &&
+    saved.records.every(e=>generated.includes(e.id+".gif"));
+} catch {}
+if(!cacheValid) {
+  await rm(mediaDir,{recursive:true,force:true});
+  execFileSync("python3",[join(demoSource,"render.py"),"--out",mediaDir],{stdio:"inherit",timeout:240000});
+  await writeFile(join(root,"dist","demo-fingerprint"),signature);
+}
