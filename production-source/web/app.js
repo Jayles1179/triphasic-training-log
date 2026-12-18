@@ -566,13 +566,21 @@ function weekPlanHTML() {
   const oldUnload = legacyUnload(state.week,currentRecord());
   const cyclePhases = cgaCyclePhases();
   const visibleCycles = cgaVisibleCycles(state.sessions,state.week);
-  const dayLabels = days.map((day,index) => day.label ?? ["Squat","Press","Hinge","Conditioning"][index]);
+  const dayLabels = days.map((day,index) => day.label ?? ["Squat","Press","Hinge","Conditioning"][index] ?? day.name ?? "Workout");
+  const selectedDay = state.day;
+  const selectedStatus = sessionStatus(recordFor(state.week,selectedDay));
+  const phaseLabel = oldUnload ? "Unload (earlier plan)" : selectedPhase.name;
   // Every template runs 8-week cycles (2026-12-13): the picker shows the
   // viewed cycle's weeks, grouped by phase, with a button per cycle.
   return `<section class="panel week-plan" aria-label="Weekly training plan">
     <details id="training-phases" class="training-phases">
-    <summary><strong>${visibleCycles.length > 1 || cycleIndex > 0 ? `Cycle ${cycleIndex+1} · ` : ""}Week ${cgaCycleWeek(state.week)+1} · ${oldUnload ? "Unload (earlier plan)" : selectedPhase.name}</strong>
-      <span>Training phases</span></summary>
+    <summary class="week-nav-trigger">
+      <span class="week-nav-copy">
+        <strong class="week-nav-week">${visibleCycles.length > 1 || cycleIndex > 0 ? `Cycle ${cycleIndex+1} · ` : ""}Week ${cgaCycleWeek(state.week)+1}</strong>
+        <span class="week-nav-phase">${escapeHTML(phaseLabel)}</span>
+      </span>
+      <span class="week-nav-action">Change <i class="week-nav-chevron" aria-hidden="true"></i></span>
+    </summary>
     ${visibleCycles.length > 1 ? `<div class="cycle-picker" role="group" aria-label="Training cycles">${visibleCycles.map(cycle =>
       `<button type="button" class="phase-week cycle-button" data-week="${cycle*CGA_CYCLE_WEEKS + cgaCycleWeek(state.week)}" aria-pressed="${cycle===cycleIndex}" aria-label="Cycle ${cycle+1}">Cycle ${cycle+1}</button>`).join("")}</div>` : ""}
       <h3 class="block-heading">Cycle ${cycleIndex+1} · Weeks ${cycleStart+1}–${cycleStart+CGA_CYCLE_WEEKS}</h3>
@@ -590,11 +598,17 @@ function weekPlanHTML() {
     <p class="week-tally">${furnaceProgram ? `${finished} of 4 circuit days finished` : conjugateProgram ? `${finished} of 4 lifting days finished` : `${finished} of 3 lifting days finished`}</p>
     <div class="days" role="group" aria-label="Training days">${days.map((day,index) => {
       const status = sessionStatus(recordFor(state.week,index));
-      return `<button type="button" class="day" data-day="${index}" aria-pressed="${state.day===index}">
-        <span class="day-number">Day ${index+1}</span><small>${day.short} · ${dayLabels[index]}</small>
-        <span class="day-status ${status==="Finished" ? "finished" : ""}">${status}</span>
+      return `<button type="button" class="day" data-day="${index}" data-status="${status}" aria-pressed="${state.day===index}">
+        <span class="day-number">Day <b>${index+1}</b></span>
+        <small class="week-nav-sr">${escapeHTML(dayLabels[index])}</small>
+        <span class="day-status week-nav-sr ${status==="Finished" ? "finished" : ""}">${status}</span>
+        <span class="week-nav-status-icon" aria-hidden="true"></span>
       </button>`;
     }).join("")}</div>
+    <div class="week-nav-selected" aria-live="polite">
+      <strong>${escapeHTML(dayLabels[selectedDay] ?? "Workout")}</strong>
+      <span class="week-nav-selected-status" data-status="${selectedStatus}">${selectedStatus}</span>
+    </div>
   </section>`;
 }
 function setRecorded(exercise,row) {
@@ -2445,7 +2459,15 @@ view.addEventListener("input",event=>{
     const status = sessionStatus(record);
     view.querySelector("#start-workout").textContent = workoutAction(status);
     const statusLabel = view.querySelector(`[data-day="${state.day}"] .day-status`);
-    if (statusLabel) statusLabel.textContent = status;
+    if (statusLabel) {
+      statusLabel.textContent = status;
+      statusLabel.closest(".day").dataset.status = status;
+    }
+    const selectedStatus = view.querySelector(".week-nav-selected-status");
+    if (selectedStatus) {
+      selectedStatus.textContent = status;
+      selectedStatus.dataset.status = status;
+    }
   }
 });
 function advanceSet(button) {
