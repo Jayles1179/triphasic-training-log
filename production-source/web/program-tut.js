@@ -68,7 +68,7 @@ const phases = [
   { name: "Peak tension", style: "strength", start: 6, end: 7 },
   { name: "Deload + test", style: "unloading", start: 7, end: 8 }
 ];
-const phaseGroups = [["CGA Pulse · Tempo Block Weeks 1–8", phases]];
+const phaseGroups = [["PULSE · Tempo Block Weeks 1–8", phases]];
 const unloadWeek = 7;
 const isPowerWeek = () => false;
 const legacyUnload = () => false;

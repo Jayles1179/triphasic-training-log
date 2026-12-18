@@ -103,7 +103,7 @@ if (essentialsProgram) {
 <p>Keep optional conditioning at a pace that lets you speak in full sentences.</p>`;
 }
 if (functionalProgram) infoTips.band.body = "HIGH: full power and paired strength work. MID: fewer sets and lower effort limits. LOW: supported, low-impact movement with no jumps. If something hurts, stop and swap it.";
-if (tutProgram) infoTips.band.body = "HIGH: the full CGA Pulse workout at the timed pace. MID: one set fewer and 10–20% lighter, same timed pace. LOW: the lightest version — fewer sets, easy weights, same timed pace. If something hurts, stop and swap it.";
+if (tutProgram) infoTips.band.body = "HIGH: the full PULSE workout at the timed pace. MID: one set fewer and 10–20% lighter, same timed pace. LOW: the lightest version — fewer sets, easy weights, same timed pace. If something hurts, stop and swap it.";
 if (alloyProgram) infoTips.band.body = "HIGH: a quick power exercise, the heavy main lift at effort 8 or below, a single-leg pair and the full cardio finisher. MID: fewer sets, effort 7 or below, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. If something hurts, stop and swap it.";
 if (ignitionProgram) infoTips.band.body = "HIGH: a heavy set, then a fast movement, with full rest; only experienced, cleared lifters use jumps or throws. MID: fast movements that keep your feet on the ground, lighter weights and fewer rounds. LOW: slow, controlled bodyweight work only. Lighter weeks also keep your feet on the ground. Stop if something hurts or you slow down noticeably.";
 let openInfoTip = null;
@@ -1444,10 +1444,13 @@ function furnaceScoreHTML(session,saved) {
       `<p class="muted">First time on this circuit at this tier — this score sets the mark.</p>`}
   </section>`;
 }
+function workoutMomentumHTML(saved) {
+  if (saved?.finished || typeof momentumHTML !== "function") return "";
+  return `<details class="workout-momentum"><summary>Your momentum</summary>${momentumHTML()}</details>`;
+}
 function furnaceSessionHTML(session,saved) {
   const info = session.furnaceCircuit;
   return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
-    ${typeof momentumHTML === "function" && !saved?.finished ? momentumHTML() : ""}
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}${info.minutes} min · ${info.formatLabel}</span></div>
     <p class="intro">${session.focus}</p>
@@ -1457,6 +1460,7 @@ function furnaceSessionHTML(session,saved) {
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
     ${furnaceTimerHTML(session,saved)}
+    ${workoutMomentumHTML(saved)}
     ${restartDayHTML(saved)}
     ${furnaceMovementsHTML(session)}
     ${furnaceScoreHTML(session,saved)}
@@ -1471,22 +1475,22 @@ function renderSession() {
   session.exercises = activeExercises(session,saved);
   const action = workoutAction(sessionStatus(saved));
   if (templateProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
-    ${typeof momentumHTML === "function" && !saved?.finished ? momentumHTML() : ""}
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge">${session.rpeCircuit ? (session.pickerRange ?? "12–20") : session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
     ${rpeCheckinHTML(session)}
+    ${workoutMomentumHTML(saved)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
   return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
-    ${typeof momentumHTML === "function" && !saved.finished ? momentumHTML() : ""}
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${trainerWorkoutLink()}
+    ${workoutMomentumHTML(saved)}
     ${cgaDensityHTML()}
     ${workoutClockHTML(saved)}
     ${restartDayHTML(saved)}

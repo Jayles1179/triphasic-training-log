@@ -39,7 +39,7 @@ const privacyBody = `
 <li><strong>Assessment:</strong> your birth year, training experience, goals, equipment, schedule, workout length, any physical limitations you choose to tell us about, how physical your work is, usual sleep and stress, and how you feel today. We use these answers only to recommend and adapt your program.</li>
 <li><strong>Safety screening:</strong> the outcome of the PAR-Q+ screening (cleared or pending clearance) and the date. Your individual answers are not stored.</li>
 <li><strong>Training records:</strong> the workouts you log (exercises, loads, reps, effort ratings, notes, durations), readiness check-ins (for example sleep, soreness, stress and, only if you enter them, heart-rate variability and resting heart rate), achievements and Personal Trainer check-ins.</li>
-<li><strong>Feedback:</strong> CGA Pulse survey answers and messages you send to support.</li>
+<li><strong>Feedback:</strong> CGA Coach survey answers and messages you send to support.</li>
 <li><strong>Subscription:</strong> Apple handles all payments. We receive and verify Apple’s signed subscription records (transaction identifiers, product, purchase and expiry dates, renewal and refund status). We never see your payment card or Apple ID.</li>
 </ul>
 <h2>How we use it</h2>
@@ -187,7 +187,7 @@ async function businessPageResponse(request, env, url) {
 <table><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join("")}</tbody></table>
 <h2>Apple notifications (production)</h2>
 <table><tbody>${m.notifications.length ? m.notifications.map(n => `<tr><th scope="row">${esc(n.type)}</th><td>${n.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
-<h2>CGA Pulse feedback by month</h2>
+<h2>CGA Coach feedback by month</h2>
 <table><tbody>${feedbackTrend.length ? feedbackTrend.map(f => `<tr><th scope="row">${esc(f.month)}</th><td>${f.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
 <h2>Support requests</h2>
 ${support.length ? support.map(s => `<div class="card"><p><strong>${esc(s.topic)}</strong> · ${esc(s.created_at.slice(0, 16).replace("T", " "))} · ${esc(s.contact)}</p><p>${esc(s.message)}</p></div>`).join("") : "<p>None yet.</p>"}

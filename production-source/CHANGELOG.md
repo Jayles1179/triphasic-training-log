@@ -1,3 +1,13 @@
+## 2026-12-18 — Member-first experience and coach branding (Refs #74)
+
+- PULSE is exclusively the eight-week tempo program (internal id tut unchanged). CGA Coach is the training guide across the bubble, workout link, coach panel, finder, glossary, public copy and native notification source.
+- Workout action and readiness controls now precede the optional momentum details. Full progress remains available on the Progress tab. Coach actions lead the screen; plan explanation and status are collapsible, and program switching displays only the active finder flow.
+- Public entry copy emphasizes everyday training, actionable guidance and consistency without new claims, new pricing, new sign-up routes or changed access.
+- No changes to journals, entitlements, screening, program selection logic, readiness scoring, exercise prescriptions or deploy architecture.
+- Existing regression suites updated; added browser assertions for action priority and coach accessibility, program naming and authenticated production smoke (LIVE MEMBER EXPERIENCE). The production run is the release gate. Native notification wording requires a future native build.
+
+Rollback: revert the merge.
+
 ## 2026-12-18 — Switch programs through the PT (Jason 12:57 PM ET)
 
 Jason: let members switch programs mid-program by asking the PT; the PT asks a series of questions to find the right next program.

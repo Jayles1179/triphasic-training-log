@@ -7,8 +7,8 @@ function trainerHash(tab) {
 }
 function trainerWorkoutLink(inFocus = false) {
   const href = trainerHash("trainer");
-  return inFocus ? `<a class="trainer-in-workout" href="${href}">CGA Pulse</a>` :
-    `<a class="trainer-workout-link" href="${href}">CGA Pulse <span>Adjust today or plan ahead</span></a>`;
+  return inFocus ? `<a class="trainer-in-workout" href="${href}">CGA Coach</a>` :
+    `<a class="trainer-workout-link" href="${href}">CGA Coach <span>Short on time? Need an adjustment?</span></a>`;
 }
 function trainerRefresh(preserveInput = false) {
   if (activeTab() !== "trainer") return;
@@ -113,8 +113,8 @@ function pulseCheckin(draft, exercises, latest) {
   const fit = draft.fit || "";
   const goal = draft.goal || "maintain";
   return `<section class="panel trainer-checkin pulse-panel">
-    <div class="pulse-title"><div><p class="pulse-kicker">CGA ATHLETICS / COACHING</p><h2 tabindex="-1" id="trainer-heading">CGA PULSE</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
-    <p class="pulse-subtitle">${latest ? "Update your check-in" : "Your first check-in"} · 3 quick taps</p>
+    <div class="pulse-title"><div><p class="pulse-kicker">CGA ATHLETICS / COACHING</p><h2 tabindex="-1" id="trainer-heading">CGA COACH</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
+    <p class="pulse-subtitle">${latest ? "Update your check-in" : "Tell us how training is going"} · review your recommendations</p>
     <form id="trainer-checkin" data-session-key="${trainerKey()}">
       <fieldset ${trainerState.pending ? "disabled" : ""}>
         ${pulseChoices("fit","01 / How’s training fitting your life?",pulseFit,fit,true,"pulse-fit")}
@@ -184,7 +184,7 @@ function pulseSwitchHTML() {
   if (!flow) {
     return `<section class="panel pulse-switch-entry">
       <p class="pulse-kicker">CHANGE PROGRAMS</p>
-      <p>Want a different program — even partway through this one? Answer 4 quick questions and your PT will find the right next fit. Your history here stays saved.</p>
+      <p>Want a different program — even partway through this one? Answer 4 quick questions and CGA Coach will help you find a good fit. Your history here stays saved.</p>
       <button type="button" class="button" data-pulse-switch="start">I want to switch programs</button>
     </section>`;
   }
@@ -203,7 +203,7 @@ function pulseSwitchHTML() {
   if (!result.ok) { trainerState.switching = {step:0, answers:{}}; return pulseSwitchHTML(); }
   const currentName = trainerPrograms[current] ?? current;
   return `<section class="panel pulse-switch" aria-live="polite">
-    <p class="pulse-kicker">YOUR PT’S RECOMMENDATION</p>
+    <p class="pulse-kicker">CGA COACH RECOMMENDATION</p>
     <h2 tabindex="-1" id="pulse-switch-heading">${result.program === current ? "You’re in the right program" : "Here’s your next program"}</h2>
     <ul class="reasons">${result.reasons.map(reason => `<li>${escapeHTML(reason)}</li>`).join("")}</ul>
     ${pulseSwitchProgramCard(result.program, true, current)}
@@ -219,7 +219,7 @@ function renderTrainer() {
   if (previewActive()) trainerState.record ??= {checkins:[], workouts:[], entitlements:[]};
   if (!trainerState.record) {
     if (!trainerState.loading && !trainerState.error) trainerLoad();
-    return `<section class="panel"><h2>CGA Pulse</h2><p role="status">${escapeHTML(trainerState.error || "Loading your training record…")}</p>
+    return `<section class="panel"><h2>CGA Coach</h2><p role="status">${escapeHTML(trainerState.error || "Loading your training record…")}</p>
       ${trainerState.error ? '<button class="button" type="button" data-trainer-retry>Try again</button>' : ""}</section>`;
   }
   const context = `${trainerProgramId()}:${trainerKey()}`;
@@ -240,21 +240,22 @@ function renderTrainer() {
   const finished = trainerState.record.workouts.filter(workout => workout.program === trainerProgramId() &&
     workout.kind === "workout" && cgaCycleOf(Number(workout.key.split("-")[0])) + 1 === cycle).length;
   const tempoToday = (session.exercises ?? []).filter(exercise => exercise.tempo);
-  const pulseToday = `<section class="panel pulse-today" aria-label="CGA Pulse today">
-      <p class="pulse-kicker">PULSE TODAY</p>
-      <p>${saved.band ? `Readiness band <strong>${escapeHTML(String(saved.band).toUpperCase())}</strong> is steering today's dose. ` : "Complete today's readiness check-in in the workout and Pulse will steer the dose. "}${saved.occupationalTier ? `Occupational fatigue tier ${escapeHTML(String(saved.occupationalTier))} is factored into effort caps. ` : ""}${tempoToday.length ? `Tempo work today: ${tempoToday.map(exercise => escapeHTML(exercise.name) + " (" + escapeHTML(String(exercise.tempo)) + ")").join(", ")} — follow the Tempo Line and log only reps that met the tempo. ` : "No tempo prescription today; tempo tools appear on any template when a set prescribes one. "}Effort is adaptive: log honest RPE, and Pulse recommends load, swap, recovery or progression changes for your review — nothing changes your program until you approve it.</p>
+  const pulseToday = `<details class="panel pulse-today" aria-label="CGA Coach today">
+      <summary class="pulse-kicker">COACH TODAY · how your plan adapts</summary>
+      <p>${saved.band ? `Readiness band <strong>${escapeHTML(String(saved.band).toUpperCase())}</strong> is steering today's dose. ` : "Complete today's check-in in the workout to see your training level. "}${saved.occupationalTier ? `Occupational fatigue tier ${escapeHTML(String(saved.occupationalTier))} is factored into effort caps. ` : ""}${tempoToday.length ? `Tempo work today: ${tempoToday.map(exercise => escapeHTML(exercise.name) + " (" + escapeHTML(String(exercise.tempo)) + ")").join(", ")} — follow the Tempo Line and log only reps that met the tempo. ` : "No tempo prescription today; tempo tools appear on any template when a set prescribes one. "}Effort is adaptive: log honest RPE, and CGA Coach recommends load, swap, recovery or progression changes for your review — nothing changes your program until you approve it.</p>
       <p class="pulse-small">Recovery first when energy is low or pain is present. Progressive overload stays small and earned: full-tempo, pain-free sets at or below the effort cap before load goes up.</p>
-    </section>`;
+    </details>`;
+  // Keep the program finder focused while it is in progress.
+  if (trainerState.switching) return `<div class="trainer-layout pulse-layout">${pulseSwitchHTML()}</div>`;
   return `<div class="trainer-layout pulse-layout">
+    ${trainerState.saved ? trainerResponse(latest,session,saved,exercises) : ""}
+    ${pulseCheckin(draft,exercises,latest)}
+    ${pulseSwitchHTML()}
     ${pulseToday}
-    ${trainerState.switching ? pulseSwitchHTML() : ""}
     <details class="panel pulse-telemetry"><summary><span>TRAINING STATUS</span><span>BLOCK ${cycle} / WK ${cycleWeek}</span></summary>
       <p>${escapeHTML(trainerPrograms[trainerProgramId()])} · ${finished} finished in this block · Week ${cycleWeek} of ${CGA_CYCLE_WEEKS}</p>
     </details>
-    ${trainerState.saved ? trainerResponse(latest,session,saved,exercises) : ""}
-    ${pulseCheckin(draft,exercises,latest)}
     ${!trainerState.saved && latest ? `<details class="panel pulse-drawer"><summary>LAST RECOMMENDATION</summary>${trainerResponse(latest,session,saved,exercises)}</details>` : ""}
-    ${trainerState.switching ? "" : pulseSwitchHTML()}
     <details class="panel trainer-history pulse-drawer"><summary>TRAINING RECORD</summary>${trainerHistoryHTML(trainerState.record,escapeHTML)}</details>
   </div>`;
 }

@@ -348,7 +348,7 @@ async function setTrialReminders(on) {
   const price = S.product?.displayPrice ?? "the monthly price";
   const list = [
     { id: 7102, title: "Recovery is training too", body: "Day 2: sleep, food and easy movement drive your progress. Your program adapts on harder days — no need to train every day.", schedule: { at: at(5, 18) } },
-    { id: 7104, title: "How is your program feeling?", body: "A quick CGA Pulse check-in helps your training adapt to you.", schedule: { at: at(3, 18) } },
+    { id: 7104, title: "How is your program feeling?", body: "A quick CGA Coach check-in helps your training adapt to you.", schedule: { at: at(3, 18) } },
     { id: 7106, title: "Your free week ends tomorrow", body: `Your membership then renews at ${price}/month unless you cancel in Settings › Subscriptions. Thanks for training with us.`, schedule: { at: at(1, 12) } }
   ].filter(n => n.schedule.at.getTime() > Date.now());
   if (list.length) await ln.schedule({ notifications: list });

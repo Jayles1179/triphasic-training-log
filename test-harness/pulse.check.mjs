@@ -6,7 +6,7 @@ const ctx=vm.createContext({console,state:{week:0,day:0},keyFor:()=> "0-0",previ
 vm.runInContext(readFileSync(new URL("trainer-coaching.js",root),"utf8"),ctx);
 vm.runInContext(readFileSync(new URL("trainer.js",root),"utf8"),ctx);
 const html=vm.runInContext('pulseCheckin({fit:"fits",barrier:"none",focus:"none",goal:"maintain",minutes:"",exercise:"",change:"",direction:""},{"":"No specific exercise","squat":"Back squat"},null)',ctx);
-assert.match(html,/CGA PULSE/);
+assert.match(html,/CGA COACH/);
 assert.doesNotMatch(html,/<select/);
 for(const name of ["fit","barrier","goal","focus","minutes","exercise"])assert.match(html,new RegExp('name="'+name+'"'));
 assert.match(html,/name="goal" value="maintain" checked/);

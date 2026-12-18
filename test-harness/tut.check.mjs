@@ -87,5 +87,5 @@ ok(styleSrc.includes(".tb-focus{position:fixed;inset:0"), "full-screen focus sty
 // Worker validator accepts tutSeconds, stays closed to unknown fields.
 const worker = readFileSync(new URL("../production-source/worker/index.mjs", import.meta.url), "utf8");
 ok(worker.includes("tutSeconds:value => metric(value)"), "validator accepts tutSeconds");
-ok(worker.includes('id:"tut"') && worker.includes("<span>09</span>CGA Pulse"), "registry + gateway ninth program");
+ok(worker.includes('id:"tut"') && worker.includes("<span>09</span>PULSE"), "registry + gateway ninth program");
 console.log(`PASS tut.check — ${checks} checks passed`);
