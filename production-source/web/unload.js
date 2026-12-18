@@ -47,6 +47,8 @@ const cgaUnloadSwapNames = {
   "conj-paused-bench": "Dumbbell bench press", "conj-close-grip-incline": "Dumbbell bench press",
   "conj-pin-press": "Dumbbell bench press", "conj-board-press": "Dumbbell bench press",
   "conj-bb-row": "One-arm dumbbell row",
+  // IGNITION
+  "ig-squat": "Goblet squat", "ig-rdl": "Dumbbell Romanian deadlift", "ig-bench": "Dumbbell bench press",
   // ALLOY
   "al-squat": "Goblet squat", "al-rdl": "Dumbbell Romanian deadlift", "al-bench": "Dumbbell bench press"
 };

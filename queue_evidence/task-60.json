@@ -1,0 +1,11 @@
+{
+  "task": 60,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE IGNITION: exact tested program assets, 24 contrast sessions, paired sets and unload weeks, pinned demos and public gateway verified",
+      "max_age_hours": 72
+    }
+  ]
+}

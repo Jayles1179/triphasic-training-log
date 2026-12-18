@@ -1,3 +1,7 @@
+## 2026-12-17 — IGNITION (contrast strength + power; Refs #65, task 60)
+
+New 8-week readiness-aware member template: three nonconsecutive strength-to-speed pair sessions plus optional easy recovery. Alternating strength and speed cards retain their own log keys and rest timers. Weeks 4 and 8 unload through existing shared rules; no jumps/throws on unload, LOW or MID days; experienced HIGH days alone enable ballistic options. Existing pinned exercise demonstrations, shared safety/readiness, swaps, progression, Control Room and member station reused. Research design context: Thapa et al. 2024, Sports Medicine–Open, doi:10.1186/s40798-024-00771-z (low certainty, optimal implementation and PAPE mediation remain unclear); coach consensus doi:10.1177/17479541241272256. No claim of superior outcomes. Rollback: revert IGNITION merge; other templates and journal schemas unchanged. Production verification required.
+
 ## 2026-12-17 — Universal-card/layout defect fix (Jason 6:26 PM ET screenshot)
 
 Root cause: pre-start preview mode hid every universal set card until Start/Review, so templates appeared undeployed; header/tabs/day cards overflowed at phone widths; PT bubble overlapped controls; unversioned assets risked stale device cache. Fix: universal cards visible pre-start on every template, header wraps/ellipsizes, tabs single-row scrollable, day cards fit text, PT bubble safe-area padded clear of clock/controls, assets version-stamped 20261217c. Rollback: revert the merge. PIN visual acceptance remains Jason's; issue #57 open.

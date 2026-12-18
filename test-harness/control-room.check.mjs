@@ -161,7 +161,7 @@ check("chrome: default page (no query) opens Forged",
 for (const [program, script] of [["triphasic", "program.js"], ["rpe", "program-rpe.js"],
     ["athlete", "program-athlete.js"], ["furnace", "program-furnace.js"], ["megan", "program-megan.js"],
     ["conjugate", "program-conjugate.js"], ["functional", "program-functional.js"],
-    ["essentials", "program-essentials.js"], ["alloy", "program-alloy.js"]]) {
+    ["essentials", "program-essentials.js"], ["alloy", "program-alloy.js"], ["ignition", "program-ignition.js"]]) {
   const shell = await (await getControl(jason.cookie, `/control/preview/${program}`)).text();
   check(`shell: ${program} preview carries the preview-mode meta`,
     shell.includes('<meta name="preview-mode" content="control-room">'));
@@ -352,6 +352,23 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
     await until(() => viewText(dom).includes("Goblet squat")));
   check("preview megan: no journal cache key was written",
     dom.window.localStorage.getItem("triphasic-training-journal-v2:preview-megan") === null);
+  dom.window.close();
+}
+// IGNITION: real universal set order, pair rests, week selector, safe testing.
+{
+  const dom = await loadPreview("/control/preview/ignition?band=high");
+  const doc=dom.window.document;
+  check("IGNITION: strength-to-speed pair is rendered", await until(()=>viewText(dom).includes("Strength + speed pair")));
+  const cards=[...doc.querySelectorAll(".superset-pair .set-card")];
+  check("IGNITION: cards alternate A1/B1/A2/B2 with full rest", cards.length>=4 &&
+    cards[0].dataset.rowExercise===cards[2].dataset.rowExercise &&
+    cards[1].dataset.rowExercise===cards[3].dataset.rowExercise &&
+    cards[0].dataset.rowExercise!==cards[1].dataset.rowExercise &&
+    cards.slice(0,4).map(c=>c.dataset.restSeconds).join(",")==="120,180,120,180");
+  doc.querySelector('[data-week="3"]')?.click();
+  check("IGNITION: unload week keeps paired cards at reduced dose", await until(()=>viewText(dom).includes("Unload week")) &&
+    doc.querySelectorAll(".superset-pair .set-card").length===4);
+  check("IGNITION: preview uses no permanent journal cache",dom.window.localStorage.getItem("triphasic-training-journal-v2:preview-ignition")===null);
   dom.window.close();
 }
 check("preview: zero journal/feedback calls across every preview", apiCalls.length === 0,

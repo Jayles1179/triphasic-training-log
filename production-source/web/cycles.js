@@ -109,6 +109,8 @@ const cgaMainLiftIds = new Set([
   // unilateral pair and core move pivot each new cycle.
   "al-squat", "al-goblet", "al-rdl", "al-dbrdl", "al-bench", "al-dbbench", "al-boxsquat", "al-bridge", "al-incline",
   "al-boxjump", "al-squatjump", "al-snapdown", "al-march", "al-kbswing", "al-dbswing", "al-mbpass", "al-plyopush",
+  "ig-squat", "ig-goblet", "ig-rdl", "ig-dbrdl", "ig-bench", "ig-dbbench",
+  "ig-box", "ig-bridge", "ig-incline", "ig-jump", "ig-rise", "ig-squat-easy", "ig-swing", "ig-snap", "ig-hinge-easy", "ig-throw", "ig-fastpush", "ig-wall",
   "al-fin-carry", "al-fin-lunge", "al-fin-wallball", "al-fin-thruster"
 ]);
 function cgaIsMainWork(exercise) {
