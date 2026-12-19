@@ -1,3 +1,11 @@
+## 2026-12-19 — Universal template audit and inventory (master mandate §17, §18)
+
+- New template-audit.check.mjs renders every day of every week of all 12 templates as a real member and checks each set card against the shared workout requirements: performed exercise named, result and required RPE, a number or calibration guidance on weighted sets and never a weight on bodyweight sets, a set timer on timed sets, A/B pair text, Skip, and no per-card Coach banner. Templates come from the member station, so a future template is audited automatically. Totals: 12 templates, 96 weeks, 392 days, 4,749 set cards (3,535 weighted, 291 timed, 801 paired).
+- Found and fixed: in Forged, Tone & Strength, Tempered, IGNITION and COBALT, weighted exercises with no history and no programmed start opened with an empty hint. They now ask for a light calibration set (RPE 6 or less, or the cap if lower) that sets the next set's weight.
+- docs/TEMPLATE_INVENTORY.md records the inventory, the requirements, the suites that cover the rest, and what is not yet met.
+- Asset 20261219-audit (app.js).
+Rollback: revert the merge.
+
 ## 2026-12-19 — Skipped sets and unfinished movements (master mandate §4, §11)
 
 - Every open set card has a quiet "Couldn't do this set? Skip it" control. A skipped set is saved as skipped (never done), the workout moves to the next set, and the card says "skipped — not counted as done". Stats, volume, personal records and history read only done sets, so nothing is invented. "Log it instead" (on the card, or "Log it" in Whole workout) reopens it, and anything typed into it logs normally.
