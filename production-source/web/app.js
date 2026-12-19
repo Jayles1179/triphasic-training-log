@@ -274,7 +274,9 @@ function loadTarget(exercise, advice) {
   if (exercise.tempoGuidance && exercise.low) return `~${exercise.low} lb start · RPE 6–7`;
   if (exercise.high) return `${exercise.low}–${exercise.high} lb${exercise.id === "db-jump" ? " per hand or bodyweight" : ""}`;
   if (exercise.low) return exercise.cap ? `~${exercise.low} lb start` : `${exercise.low} lb`;
-  return startingLoads[exercise.id] ?? "";
+  if (startingLoads[exercise.id]) return startingLoads[exercise.id];
+  // Weighted with no history and no programmed start: a calibration set.
+  return exercise.weighted ? `calibration set: start light${exercise.perHand ? " (weight per hand)" : ""}, ${exercise.cap ? `RPE ${Math.min(6, exercise.cap)} or less` : "RPE 6 or less"} — your next set's weight is set from it` : "";
 }
 function workoutElapsed(record,now=Date.now()) {
   const raw = (record.workoutElapsedMs ?? 0) +
