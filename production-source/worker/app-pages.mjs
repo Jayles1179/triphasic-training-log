@@ -5,7 +5,7 @@
 // visual tokens and carry no personal data.
 
 const pageStyle = `
-:root{color-scheme:dark;--paper:#0b0d10;--surface:#14181e;--line:#445064;--ink:#f5f7fa;--muted:#c0c9d6;--brand:#fd4d01;--accent:#ff956c;font:16px/1.55 system-ui,-apple-system,sans-serif}
+:root{color-scheme:dark;--paper:#0C1828;--surface:#14263B;--line:#45607A;--ink:#f5f7fa;--muted:#B8CADB;--brand:#65B8F4;--accent:#7CC4FF;font:16px/1.55 system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);padding:24px 20px 48px}
 main{width:min(760px,100%);margin:0 auto}
 header{border-top:2px solid var(--brand);padding-top:20px;margin-bottom:8px}
@@ -15,9 +15,9 @@ h2{font-size:1.15rem;margin:28px 0 8px}
 p,li{color:var(--muted)}a{color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;margin:16px 0}
 label{display:grid;gap:6px;margin:0 0 14px;color:var(--muted);font-size:.92rem}
-input,select,textarea{font:inherit;color:var(--ink);background:#121720;border:1px solid #718097;border-radius:8px;padding:10px;width:100%}
+input,select,textarea{font:inherit;color:var(--ink);background:#102236;border:1px solid #7993AC;border-radius:8px;padding:10px;width:100%}
 textarea{min-height:140px}
-button{min-height:48px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#15100d;font:inherit;font-weight:750;padding:0 20px;cursor:pointer}
+button{min-height:48px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#0B1A2B;font:inherit;font-weight:750;padding:0 20px;cursor:pointer}
 nav{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 0;font-size:.92rem}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
@@ -25,7 +25,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
 const PUBLIC_NAV = `<nav><a href="https://cgaathletics.fit/">CGA Athletics</a><a href="/privacy">Privacy</a><a href="/terms">Terms of Use</a><a href="/subscription">Subscription</a><a href="/support">Support</a></nav>`;
 const publicShell = (title, body) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0d10"><title>${title} · CGA Athletics</title><style>${pageStyle}</style></head>
+<meta name="theme-color" content="#0C1828"><title>${title} · CGA Athletics</title><style>${pageStyle}</style></head>
 <body><main><header><p class="eyebrow">CGA ATHLETICS</p><h1>${title}</h1>${PUBLIC_NAV}</header>
 ${body}
 <footer><p>CGA Athletics · Where Strength Finds Purpose · cgaathletics.fit</p></footer></main></body></html>`;
@@ -145,7 +145,7 @@ function publicPageResponse(request, env, url) {
 // (Apple in-app purchase) — this page links to nothing that sells.
 const membershipInactivePage = account => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0d10"><title>Membership inactive · CGA Athletics</title><style>${pageStyle}</style></head>
+<meta name="theme-color" content="#0C1828"><title>Membership inactive · CGA Athletics</title><style>${pageStyle}</style></head>
 <body><main><header><p class="eyebrow">CGA ATHLETICS</p><h1>Your membership isn’t active</h1></header>
 <p>${account.name ? esc(account.name) + ", your" : "Your"} training history, progress and achievements are saved. Training opens again as soon as your membership is active.</p>
 <div class="card"><p>To reactivate or restore your membership, open the <strong>CGA Athletics</strong> app on your iPhone and go to <em>Profile → Membership</em>. If you already subscribed, tap <em>Restore purchases</em>.</p></div>

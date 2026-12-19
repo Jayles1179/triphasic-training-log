@@ -11,8 +11,8 @@ check("no truncated TIME UNDER branding", !worker.includes("TIME UNDER<") && !wo
 check("PULSE is the tut customer brand, id preserved", worker.includes('brand:\'PULSE<span class="brand-light"> TRAINING</span>\'') && worker.includes('{id:"tut", name:"PULSE"'));
 check("gateway lists PULSE, not separate TUT template", worker.includes("<span>09</span>PULSE") && !worker.includes("<span>09</span>Time Under Tension"));
 check("Personal Trainer nav text removed", !index.includes("Personal Trainer") && !trainer.includes(">Personal Trainer"));
-check("floating 56px orange PT bubble", index.includes('class="pulse-pt-bubble"') && style.includes(".pulse-pt-bubble{") && style.includes("width:56px;height:56px") && style.includes("background:#FF5A1F"));
-check("Jason color tokens", ["#0A0C0F","#12161C","#181E27","#FF5A1F","#22C55E","#F59E0B","#38BDF8"].every(c => style.includes(c)));
+check("floating 56px lavender CGA Coach bubble", index.includes('class="pulse-pt-bubble"') && style.includes(".pulse-pt-bubble{") && style.includes("width:56px;height:56px") && style.includes("background:var(--cga-coach)"));
+check("distinct CGA palette and semantic state tokens", ["#0C1828","#14263B","#1E344B","#65B8F4","#7CC4FF","#B7A9FF","#22C55E","#F59E0B","#38BDF8"].every(c => style.includes(c)));
 check("universal card: COMPLETE SET", app.includes(">COMPLETE SET</button>"));
 check("universal card: inline demo + technique", app.includes("exerciseInlineDemoHTML(exercise.name)") && app.includes('class="technique"') && videos.includes("function exerciseInlineDemoHTML"));
 check("universal card: name/set/rest header", app.includes('${setNumber} ${index+1}') && app.includes('" · Rest " + rest.text'));
@@ -26,7 +26,7 @@ check("mobile widths guarded", style.includes("@media(max-width:430px)") && styl
 check("universal cards visible pre-start (defect 2026-12-17)", app.includes("let cgaPreviewExpanded = true") && style.includes(".workout-panel.cga-preview:not(.cga-preview-expanded) .set-card{display:block}"));
 check("header/tabs/day overflow guards", style.includes("overflow-x:hidden") && style.includes(".tabs{flex-wrap:nowrap;overflow-x:auto") && style.includes("grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"));
 check("PT bubble clear of controls + safe-area", style.includes("env(safe-area-inset-bottom)") && style.includes(".pulse-pt-bubble{bottom:calc(118px"));
-check("cache-busting asset version", index.includes("app.js?v=20261218-effort") && index.includes("style.css?v=20261218-effort"));
+check("cache-busting asset version", index.includes("app.js?v=20261218-effort") && index.includes("style.css?v=20261218-navy"));
 check("single loaded font stack", style.includes('body,.pulse-panel,.pulse-layout .pulse-title h2{font-family:system-ui'));
 check("readable label minimum + 48px targets", style.includes("font-size:max(.8rem,12.8px)") && style.includes(".button,.tabs a,.day,.swap-fold{min-height:48px}"));
 check("single How-hard label (8:03 PM screenshot)", (app.match(/How hard did that feel\?/g) ?? []).length === 1 && style.includes(".rpe-caption:empty{display:none}"));
@@ -35,7 +35,7 @@ check("embedded CGA demo area, no third-party thumbnail", videos.includes("cga-d
 check("next line + vertical progress outside focus", app.includes("cga-work-bar-compact") && style.includes(".workout-panel .cga-next-line{display:flex") && style.includes(".workout-panel.cga-active .cga-progress,body.cga-takeover .cga-progress{position:fixed"));
 check("PT bubble above timer dock", style.includes("bottom:calc(118px + env(safe-area-inset-bottom))"));
 check("technique heading tightened", style.includes(".technique summary{font-size:.95rem"));
-check("elegant depth tokens + shadows (9:30 PM)", style.includes("--cga-elegant-elevated:#181E27") && style.includes("box-shadow:0 24px 48px") && style.includes("border-radius:22px"));
+check("elegant depth tokens + shadows (9:30 PM)", style.includes("--cga-elegant-elevated:var(--cga-raised)") && style.includes("box-shadow:0 24px 48px") && style.includes("border-radius:22px"));
 check("rail gutter no-clip", style.includes("--cga-rail-gutter:26px") && style.includes("padding-left:calc(var(--cga-rail-gutter)"));
 check("single exercise title in card", !app.includes("swapLink(exercise)} · ${setNumber}") && app.includes('class="set-prescription"'));
 check("large full-width demo area", style.includes("aspect-ratio:16/9") && style.includes(".inline-demo-poster.cga-demo-art{display:flex"));

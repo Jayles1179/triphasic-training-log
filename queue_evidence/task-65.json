@@ -1,0 +1,11 @@
+{
+  "task": 65,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE CGA NAVY IDENTITY: navy surfaces, glacier-blue actions, lavender Coach and unchanged effort colors verified",
+      "max_age_hours": 72
+    }
+  ]
+}

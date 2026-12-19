@@ -153,15 +153,15 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       /<script src="program-rpe\.js" defer>/.test(rpeShell) &&
       /<title>RPE Training Log<\/title>/.test(rpeShell) &&
       !rpeShell.includes("data-program") &&
-      /name="theme-color" content="#101318"/.test(rpeShell) &&
+      /name="theme-color" content="#0C1828"/.test(rpeShell) &&
       /<html lang="en">/.test(rpeShell));
 
     check("(b2) Megan's shell carries the theme hook + her theme-color",
       /<html lang="en" data-program="megan">/.test(meganShell) &&
       /name="theme-color" content="#9333ea"/.test(meganShell));
-    check("(b2) Jason's shell has no theme hook and keeps the dark theme-color",
+    check("(b2) Jason's shell has no theme hook and uses the CGA navy theme-color",
       !jasonShell.includes("data-program") &&
-      /name="theme-color" content="#101318"/.test(jasonShell) &&
+      /name="theme-color" content="#0C1828"/.test(jasonShell) &&
       /<html lang="en">/.test(jasonShell));
     check("(b2) header brand: Jason's shell reads FORGED TRAINING (v30), Megan's keeps the original brand markup",
       jasonShell.includes('FORGED<span class="brand-light"> TRAINING</span>') &&
@@ -187,7 +187,7 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
         .replace("__HTML_ATTRS__", "")
         .replace("__BRAND_LABEL__", "Forged Training workouts")
         .replace("__BRAND__", 'FORGED<span class="brand-light"> TRAINING</span>')
-        .replace("__THEME_COLOR__", "#101318")
+        .replace("__THEME_COLOR__", "#0C1828")
         .replace("__JOURNAL_ACCOUNT__", "jason")
         .replace("__PROGRAM_ID__", "triphasic")
         .replace("__PROGRAM_SCRIPT__", "program.js")
