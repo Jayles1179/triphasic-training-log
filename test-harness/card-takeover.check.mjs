@@ -86,6 +86,10 @@ try {
   const body = () => doc.body.classList.contains("cga-takeover");
   const shownCards = () => [...doc.querySelectorAll(".set-card")].filter(card => !card.hidden).length;
   const click = el => el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  const clickDensity = name => {
+    if (!doc.querySelector(`#cga-work-bar [data-cga-density="${name}"]`)) click(doc.querySelector("#cga-work-bar [data-cga-settings]"));
+    click(doc.querySelector(`#cga-work-bar [data-cga-density="${name}"]`));
+  };
   await until(() => doc.querySelector(".set-card") && doc.querySelector("#start-workout"), 8000);
   const total = doc.querySelectorAll(".set-card").length;
 
@@ -119,7 +123,7 @@ try {
   click(panel.querySelector('[data-cga-density="compact"]'));
   check("Compact changes presentation only and persists", panel.dataset.density === "compact" && window.localStorage.getItem("cga-workout-density-v1") === "compact" && shownCards() === total);
   click(panel.querySelector('[data-cga-density="guided"]'));
-  check("Guided restores plain-language effort labeling", panel.dataset.density === "guided" && !!panel.querySelector(".cga-effort-guided") && panel.querySelector(".cga-effort-guided").textContent.includes("How hard did that feel?"));
+  check("Guided restores plain-language effort labeling", panel.dataset.density === "guided" && !!panel.querySelector(".cga-effort-guided") && panel.querySelector(".cga-effort-guided").textContent.includes("How hard was that? (RPE 1–10)") && !/optional/i.test(panel.querySelector(".cga-effort-field")?.textContent ?? ""));
   check("weight rationale can be expanded on demand", [...panel.querySelectorAll(".load-advice")].every(el => el.tagName === "DETAILS" && !!el.querySelector("summary")));
   check("the workout logging instructions are expandable", !!panel.querySelector("details.cga-workout-help summary"));
 
@@ -128,11 +132,13 @@ try {
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
   check("active movement has a direct video demonstration", !!doc.querySelector(".set-card.up-next .inline-demo,.set-card.up-next .cga-photo-guide") && !!doc.querySelector(".set-card.up-next .cga-active-exercise-title"));
-  check("active workout has both presentation options and CGA Coach", !!doc.querySelector("#cga-work-bar [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .trainer-in-workout"));
+  check("guidance options live in Workout settings; no Coach banner in the bar", !doc.querySelector("#cga-work-bar [data-cga-density]") && !doc.querySelector("#cga-work-bar .trainer-in-workout") && !!doc.querySelector(".pulse-pt-bubble"));
+  click(doc.querySelector("#cga-work-bar [data-cga-settings]"));
+  check("Workout settings holds both presentation options and Reset workout", !!doc.querySelector("#cga-work-bar .cga-settings-menu [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar .cga-settings-menu [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .cga-settings-menu [data-restart-day]"));
   const activeCard = doc.querySelector(".set-card.up-next");
-  click(doc.querySelector("#cga-work-bar [data-cga-density=compact]"));
+  clickDensity("compact");
   check("changing display during a workout preserves the active card", doc.querySelector(".workout-panel").dataset.density === "compact" && doc.querySelector(".set-card.up-next") === activeCard && shownCards() === 1);
-  click(doc.querySelector("#cga-work-bar [data-cga-density=guided]"));
+  clickDensity("guided");
 
   const bar = doc.querySelector("#cga-work-bar");
   check("the existing workout header carries the compact CGA wordmark", bar?.querySelector(".cga-work-row strong")?.textContent === "CGA Athletics");
@@ -156,10 +162,10 @@ try {
     confirmedEffort.textContent.includes("7/10 · Hard") &&
     confirmedEffort.querySelector(".rpe-strip.confirmed")?.dataset.rpeZone==="yellow" &&
     confirmedEffort.querySelectorAll("i.on").length===7 && doc.querySelector(".set-card.up-next")!==first);
-  click(doc.querySelector('#cga-work-bar [data-cga-density="compact"]'));
+  clickDensity("compact");
   check("confirmed effort remains available in Compact mode", !confirmedEffort.hidden &&
     confirmedEffort.querySelectorAll("i.on").length===7);
-  click(doc.querySelector('#cga-work-bar [data-cga-density="guided"]'));
+  clickDensity("guided");
   click(doc.querySelector("[data-cga-lookback]"));
   await until(lookBack);
   check("Whole workout opens the read-only look-back", lookBack() && !body());
@@ -194,6 +200,11 @@ try {
   check("Resume brings the card back", body() && shownCards() === 1 && doc.querySelector("[data-workout-pause]").textContent === "Pause");
 
   click(doc.querySelector("[data-cga-finish]"));
+  check("Finish opens Pause / Finish / Continue without leaving the card", body() && !!doc.querySelector(".cga-finish-menu [data-cga-menu-pause]") && !!doc.querySelector(".cga-finish-menu [data-cga-menu-finish]") && !!doc.querySelector(".cga-finish-menu [data-cga-menu-continue]"));
+  click(doc.querySelector("[data-cga-menu-continue]"));
+  check("Continue training closes the menu and keeps the same card", body() && !doc.querySelector(".cga-finish-menu") && shownCards() === 1);
+  click(doc.querySelector("[data-cga-finish]"));
+  click(doc.querySelector("[data-cga-menu-finish]"));
   await until(() => !body());
   check("Finish leaves the card for the finish section", !body() && shownCards() === total);
   click(doc.querySelector("#start-workout"));
@@ -208,7 +219,7 @@ try {
   await until(() => body() && doc.querySelector(".set-card.up-next"));
   const learningCard=doc.querySelector(".set-card.up-next");
   const initial=Array.from(learningCard.querySelectorAll("input")).map(input=>input.value);
-  click(doc.querySelector('#cga-work-bar [data-cga-density="learn"]'));
+  clickDensity("learn");
   check("Learn adds accessible education without moving or changing the current set",
     doc.querySelector(".workout-panel").dataset.density==="learn" &&
     window.localStorage.getItem("cga-workout-density-v1")==="learn" &&
@@ -243,6 +254,7 @@ try {
     doc.querySelector(".set-card.up-next")?.dataset.rowSet===learningCard.dataset.rowSet &&
     doc.querySelector(".workout-panel")?.dataset.density==="learn");
   click(doc.querySelector("[data-cga-finish]"));
+  click(doc.querySelector("[data-cga-menu-finish]"));
   await until(() => !body());
   const healthToggle = doc.querySelector("#send-apple-health");
   if (healthToggle) healthToggle.checked = false;

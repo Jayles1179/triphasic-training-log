@@ -106,7 +106,7 @@ console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exa
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261219-setup'));
+assert.ok(shellHTML.includes('style.css?v=20261219-controls'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-setup')&&shellHTML.includes('style.css?v=20261219-setup')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-controls')&&shellHTML.includes('style.css?v=20261219-controls')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -289,7 +289,18 @@ for(const name of ['app.js','journal.js','program.js']){
 assert.match(liveReset['journal.js'],/function queueJournalReset\(key\)/);
 assert.match(liveReset['journal.js'],/legacyImported, pendingJournalResets\}/);
 assert.match(liveReset['app.js'],/queueJournalReset\(key\)/);
-assert.match(liveReset['app.js'],/data-cga-finish>Finish<\/button><\/div>\s*\$\{restartDayHTML\(currentRecord\(\)\)\}/);
+// Master mandate §4/§6/§11/§13 (2026-12-19): the live app is the tested build of
+// the Finish menu, Workout settings (the only Reset), mandatory RPE and the Coach sheet.
+const liveApp=liveReset['app.js'];
+for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>Finish workout','data-cga-menu-continue>Continue training',
+  'class="cga-settings-menu"','${restartDayHTML(record)}','How hard was that? (RPE 1–10)','Date.now()-cgaFinishedAt<1200','cga-coach-sheet'])
+  assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
+for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
+  assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
+const liveStyle=await (await request(origin+'/style.css?v=20261219-controls',{headers:{'Cache-Control':'no-cache'}})).text();
+assert.equal(liveStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'),'Live style.css mismatch');
+assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
+console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 const tempoStart=liveReset['app.js'].indexOf('const workoutTempoPatterns'),tempoEnd=liveReset['app.js'].indexOf('function logRow(');
 assert.ok(tempoStart>0&&tempoEnd>tempoStart,'Live app.js has no tempo strip');
 const tempoContext=vm.createContext({escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')});

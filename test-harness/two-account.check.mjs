@@ -755,6 +755,10 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
     check("(h) RPE: finish with the opt-in OFF stamps avgRpe 7.5 and fires nothing",
       await poll(async () => (await serverSession(rpe.cookie, "0-0")).avgRpe === 7.5) &&
       rpeNav.length === 0, rpeNav.join("; "));
+    // A second tap right after Finish is treated as a double tap and ignored.
+    clickEl(rDom, rDoc.querySelector("#finish"));
+    check("(h) a double tap on Finish never reopens the workout", rDoc.querySelector("#finish")?.textContent === "Reopen workout");
+    await sleep(1300);
     clickEl(rDom, rDoc.querySelector("#finish"));
     check("(h) RPE: reopening clears the stamp (it is recomputed at the next finish)",
       await poll(async () => {
@@ -775,13 +779,15 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
     await until(() => rDoc.querySelector(".set-card"), 8000);
     check("(h) RPE: the conditioning session's box shows an em dash (no set RPE)",
       avgBoxText(rDom).includes("—"), avgBoxText(rDom).trim());
-    fillSet(rDom, "rpe-cond-walk", 0, null, 28, null);
+    fillSet(rDom, "rpe-cond-walk", 0, null, 28, 4);
     typeIn(rDom, rDoc.querySelector("#duration"), "28");
     clickEl(rDom, rDoc.querySelector("#finish"));
-    check("(h) RPE: the finished conditioning record carries no avgRpe stamp",
+    // RPE is required on every set (master mandate §4), so the conditioning
+    // set's effort is recorded and stamps the session average like any set.
+    check("(h) RPE: the finished conditioning record stamps the recorded set effort",
       await poll(async () => {
         const record = await serverSession(rpe.cookie, "0-3");
-        return !!record.finished && !("avgRpe" in record);
+        return !!record.finished && record.avgRpe === 4;
       }));
     rDom.window.close();
   } finally {

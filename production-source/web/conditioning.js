@@ -168,7 +168,7 @@ function renderConditioning() {
           ${types.map(type=>`<option ${log.activity===type?"selected":""}>${type}</option>`).join("")}</select></label>
         <label class="field">Actual minutes<input name="minutes" type="number" min="1" max="600" step="1" inputmode="numeric" value="${escapeHTML(log.minutes)}" required></label>
         <label class="field">Distance (mi)<input name="miles" type="number" min="0.01" max="250" step="0.01" inputmode="decimal" value="${escapeHTML(log.miles)}" placeholder="Optional"></label>
-        <label class="field">Session RPE<input name="rpe" type="number" min="1" max="10" step="0.5" inputmode="decimal" value="${escapeHTML(log.rpe)}" placeholder="Optional"></label>
+        <label class="field">Session RPE<input name="rpe" type="number" min="1" max="10" step="0.5" inputmode="decimal" value="${escapeHTML(log.rpe)}" placeholder="1–10" required></label>
       </div><label class="field">Notes<textarea name="note" rows="2" placeholder="Route, intervals or how you felt">${escapeHTML(log.note)}</textarea></label>
       <div class="actions"><button type="submit" class="button primary">${log.finished?"Update conditioning log":"Save conditioning log"}</button><span id="conditioning-status" role="status">${log.finished?"Saved in this browser":""}</span></div></form>
     </section></section></div>`;

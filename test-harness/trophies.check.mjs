@@ -211,6 +211,7 @@ try {
     await until(async () => (await list()).filter(t => t.trophyId === "sessions-1").length === 1));
   const afterFinish = (await list()).length;
 
+  await sleep(1300); // a tap within 1.2 s of Finish is a double tap and is ignored
   click(doc.querySelector("#finish")); // reopen
   check("reopening hides the recap", await until(() => !doc.querySelector("#session-recap")));
   await sleep(900);

@@ -1,3 +1,12 @@
+## 2026-12-19 — Workout controls: Finish menu, Reset in Workout settings, required RPE, one-screen set card (master mandate §4, §6, §11, §13)
+
+- Finish (top of the active workout) now opens three choices: Pause workout (keeps sets, place and clock), Finish workout (goes to the finish section, where Finish workout is the second, explicit confirmation) and Continue training (closes the menu, changes nothing). A repeated tap within 1.2 s of finishing no longer reopens the workout.
+- Reset is no longer exposed: the second Reset on the floating clock is gone and Reset workout lives only in Workout settings (the ⚙ button during a workout, or the "Workout settings" fold on the paused page). It still takes two taps and now says that other workouts and history are kept. Guidance level (Learn / Guided / Compact) also moved into Workout settings.
+- The active set card fits one phone screen (390×844): the repeated exercise name, the duplicate target line, the "Bodyweight exercise" label, the CGA Coach banner in the bar and the per-card "Ask CGA Coach" banner are gone. The floating Coach bubble now opens that set's help (weight, movement, equipment, time, energy, pain) as a sheet over the workout; elsewhere it opens the full CGA Coach. The bubble sits beside the clock, never over an input, and the workout has bottom clearance for the clock.
+- RPE is required on every set ("How hard was that? (RPE 1–10)"); the word "optional" is gone from effort logging, including session RPE on conditioning.
+- Assets 20261219-controls (app.js, style.css, conditioning.js). Tests updated to the new spec: card-takeover (Finish menu, Continue, settings), restart-swap (Reset only in settings), workout-timer, furnace-ui, pulse-correction, survey-fixes, two-account (double-tap Finish), trophies. The production smoke checks the live build of every control.
+Rollback: revert the merge.
+
 ## 2026-12-19 — Customer journey: native onboarding identity and a workout-first screen (mandate priority 3)
 
 Audit (390×844, a new station member on Foundry Strength from sign-in to workout, plus the iPhone app's own screens):

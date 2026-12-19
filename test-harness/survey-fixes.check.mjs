@@ -325,7 +325,7 @@ try {
     pressHeadings.length === 5 && pressHeadings[3].includes("Glute bridge") &&
     pressHeadings[3].includes("Optional") && pressHeadings[4].includes("Mobility flow"),
     pressHeadings.join(" | "));
-  fillSet(rDom, "rpe-glute-bridge", 0, null, 12, null);
+  fillSet(rDom, "rpe-glute-bridge", 0, null, 12, 5);
   check("(a) a logged optional set journals under its own key like any other slot",
     await until(() => {
       const row = rpeState()?.sessions?.["0-1"]?.sets?.["rpe-glute-bridge"]?.["0"];
@@ -403,8 +403,8 @@ try {
   // Accept the fills on sets 2 and 3 (type only the reps), which walks
   // the flow across the exercise boundary into her Superset 1 exercises
   // (DB RDL, then DB bench press).
-  fillSet(mDom, "goblet-squat", 1, null, 8, null);
-  fillSet(mDom, "goblet-squat", 2, null, 8, null);
+  fillSet(mDom, "goblet-squat", 1, null, 8, 6);
+  fillSet(mDom, "goblet-squat", 2, null, 8, 6);
   check("(d) Megan: the first RDL set is NOT prefilled from the goblet squat",
     rowFor(mDoc, "db-rdl", 0).classList.contains("up-next") &&
     fieldOf(rowFor(mDoc, "db-rdl", 0), "load") === "" &&

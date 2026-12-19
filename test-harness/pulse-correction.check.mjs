@@ -16,7 +16,7 @@ check("distinct CGA palette and semantic state tokens", ["#0C1828","#14263B","#1
 check("universal card: COMPLETE SET", app.includes(">COMPLETE SET</button>"));
 check("universal card: inline demo + technique", app.includes("exerciseInlineDemoHTML(exercise.name)") && app.includes('class="technique"') && videos.includes("function exerciseInlineDemoHTML"));
 check("universal card: name/set/rest header", app.includes('${setNumber} ${index+1}') && app.includes('" · Rest " + rest.text'));
-check("RPE guidance present", app.includes("How hard did that feel?"));
+check("RPE guidance present, never optional", app.includes("How hard was that? (RPE 1–10)") && !app.includes("RPE (optional)") && !app.includes("data-optional-rpe"));
 check("distance units", app.includes('mi:"Miles"') && app.includes('km:"Kilometres"'));
 check("completed collapse + review/edit", app.includes('data-edit-set') && style.includes(".set-card.collapsed .log-row"));
 check("vertical tracker rail", style.includes("body.cga-takeover .cga-progress{position:fixed") && style.includes("flex-direction:column"));
@@ -26,10 +26,10 @@ check("mobile widths guarded", style.includes("@media(max-width:430px)") && styl
 check("universal cards visible pre-start (defect 2026-12-17)", app.includes("let cgaPreviewExpanded = true") && style.includes(".workout-panel.cga-preview:not(.cga-preview-expanded) .set-card{display:block}"));
 check("header/tabs/day overflow guards", style.includes("overflow-x:hidden") && style.includes(".tabs{flex-wrap:nowrap;overflow-x:auto") && style.includes("grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"));
 check("PT bubble clear of controls + safe-area", style.includes("env(safe-area-inset-bottom)") && style.includes(".pulse-pt-bubble{bottom:calc(118px"));
-check("cache-busting asset version", index.includes("app.js?v=20261219-setup") && index.includes("style.css?v=20261219-setup"));
+check("cache-busting asset version", index.includes("app.js?v=20261219-controls") && index.includes("style.css?v=20261219-controls"));
 check("single loaded font stack", style.includes('body,.pulse-panel,.pulse-layout .pulse-title h2{font-family:system-ui'));
 check("readable label minimum + 48px targets", style.includes("font-size:max(.8rem,12.8px)") && style.includes(".button,.tabs a,.day,.swap-fold{min-height:48px}"));
-check("single How-hard label (8:03 PM screenshot)", (app.match(/How hard did that feel\?/g) ?? []).length === 1 && style.includes(".rpe-caption:empty{display:none}"));
+check("single How-hard label (8:03 PM screenshot)", (app.match(/How hard was that\? \(RPE 1–10\)/g) ?? []).length === 1 && style.includes(".rpe-caption:empty{display:none}"));
 check("elegant three-box inputs incl loadless BW", style.includes("grid-template-columns:repeat(3,minmax(0,1fr))") && app.includes("log-tile-value") && app.includes(">BW</span>"));
 check("embedded CGA demo area, no third-party thumbnail", videos.includes("cga-demo-art") && !videos.includes("i.ytimg.com") && videos.includes("inline-demo-frame"));
 check("next line + vertical progress outside focus", app.includes("cga-work-bar-compact") && style.includes(".workout-panel .cga-next-line{display:flex") && style.includes(".workout-panel.cga-active .cga-progress,body.cga-takeover .cga-progress{position:fixed"));

@@ -163,6 +163,23 @@ function notify(message) {
 // a reopened and re-finished workout, a retry, a second tap — replaces the
 // earlier record instead of adding a duplicate. In a browser the plugin is
 // absent and nothing renders. The journal is never changed.
+// The floating CGA Coach bubble (master mandate §13): during an active set it
+// opens that set's contextual help as a sheet instead of leaving the workout.
+// Anywhere else it is the ordinary link to the full CGA Coach page.
+document.addEventListener("click",event=>{
+  const bubble=event.target.closest?.(".pulse-pt-bubble");
+  if (!bubble) {
+    if (document.body.classList.contains("cga-coach-sheet") && (!event.target.closest?.(".cga-set-coach") || event.target.closest?.("[data-cga-coach-close]"))) document.body.classList.remove("cga-coach-sheet");
+    return;
+  }
+  const help=document.querySelector("body.cga-takeover .workout-panel .set-card.up-next .cga-set-coach");
+  if (!help) return;
+  event.preventDefault();
+  const open=!document.body.classList.contains("cga-coach-sheet");
+  document.body.classList.toggle("cga-coach-sheet",open);
+  help.open=open;
+  if (open) help.querySelector("summary")?.focus({preventScroll:true});
+},true);
 const cgaHealthPrefKey = () => "cga-apple-health:" + (typeof journalAccount !== "undefined" ? journalAccount : "default");
 function cgaNativeHealth() {
   const plugin = window.Capacitor?.Plugins?.CGANative;
@@ -508,18 +525,14 @@ function restRecommendation(exercise) {
 }
 function workoutClockHTML(record) {
   const paused = workoutPaused(record);
-  const inProgress = !record.finished &&
-    (workoutRunning(record) || paused || record.workoutElapsedMs != null);
-  const armed = eraseArmed(keyFor(state.week,state.day));
   const notice = paused && record.workoutAutoStopped ?
-    `<div class="clock-notice">Workout auto-stopped at ${elapsedText(record)} — longer than a normal session. Your logged sets are saved. Resume to keep going, Reset to erase, or Finish to log it.</div>` :
+    `<div class="clock-notice">Workout auto-stopped at ${elapsedText(record)} — longer than a normal session. Your logged sets are saved. Resume to keep going, or Finish to log it. Reset is under Workout settings.</div>` :
     paused && record.workoutAutoPaused ?
-    `<div class="clock-notice">This workout was left running, so it was paused and saved at ${elapsedText(record)}. Resume when ready, or Reset to erase it.</div>` :
+    `<div class="clock-notice">This workout was left running, so it was paused and saved at ${elapsedText(record)}. Resume when ready, or reset it under Workout settings.</div>` :
     paused ? `<div class="clock-notice">Paused — saved. Resume any time; the clock restarts from ${elapsedText(record)}.</div>` : "";
   return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
     <div><span>${paused && record.workoutAutoStopped ? "Workout time · auto-stopped" : paused ? "Workout time · paused" : !record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
     ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" id="${record.workoutStartedAt || record.workoutElapsedMs == null ? "pause-workout" : "resume-workout"}" data-workout-pause aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
-    ${inProgress ? `<button type="button" class="button clock-btn clock-erase${armed ? " armed" : ""}" id="reset-workout" aria-label="${armed ? "Tap again to erase this workout" : "Reset this workout"}">${armed ? "Tap again to erase" : "Reset"}</button>` : ""}
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
       <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
     <button type="button" class="button clock-reset" id="stop-rest" hidden>Stop rest</button>
@@ -744,9 +757,9 @@ function logField(exercise,index,key,label,value,max,step,placeholder,min=0,conf
   if (key === "value" && !["min","ft","in","mi","km","yd","m"].includes(exercise.unit)) step = 1;
   // The RPE label carries the shared info button (survey fix): a client
   // who forgets what RPE means is looking at exactly this label.
-  const labelHTML = key === "rpe" ? `<span class="field-label"><span class="cga-effort-guided">How hard did that feel?${label.includes("optional") ? " (optional)" : ""}</span><span class="cga-effort-compact">${label}</span> ${infoButtonHTML("rpe")}</span>` : label;
+  const labelHTML = key === "rpe" ? `<span class="field-label"><span class="cga-effort-guided">How hard was that? (RPE 1–10)</span><span class="cga-effort-compact">${label}</span> ${infoButtonHTML("rpe")}</span>` : label;
   const hintHTML = key === "rpe" ? rpeStripHTML(value,confirmed) : "";
-  return `<label${key === "rpe" ? ' class="cga-effort-field"' : ""}>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && (rpeBodyweightChallengeSource(exercise) || label.includes("optional")) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
+  return `<label${key === "rpe" ? ' class="cga-effort-field"' : ""}>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
 const valueLabel = {reps:"Reps", "reps/side":"Reps per side", ft:"Feet", in:"Inches", sec:"Seconds", "sec/side":"Seconds per side", min:"Minutes", mi:"Miles", km:"Kilometres", yd:"Yards", m:"Metres"};
 // Store broad jumps in inches so old journals and synced entries share one format.
@@ -831,6 +844,7 @@ function cgaSetEducationHTML(exercise,index,confirmed) {
         <button type="button" class="button" data-cga-coach-action="pain">Movement hurts</button>
       </div>
       <p class="cga-set-coach-answer" role="status" hidden></p>
+      <p class="cga-coach-more"><a href="#trainer">Open full CGA Coach</a><button type="button" class="button" data-cga-coach-close>Close</button></p>
     </details></div>`;
 }
 function cgaSetCoachAction(button) {
@@ -927,7 +941,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${exercise.weighted ? logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
-    ${logField(exercise,index,"rpe",(exercise.weighted || exercise.challengeOnly) && !rpeBodyweightChallengeSource(exercise) ? "RPE" : "RPE (optional)",values.rpe,10,0.5,"1–10",1,confirmed)}
+    ${logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1,confirmed)}
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
     ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${validNumber(values.load) ? " · " + escapeHTML(String(values.load)) + " lb" : ""} · ${escapeHTML(String(displayResult(exercise,values.value)))} ${escapeHTML(valueLabel[exercise.unit] ?? "")}${validNumber(values.rpe) ? " · RPE " + escapeHTML(String(values.rpe)) : ""}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
@@ -1638,7 +1652,7 @@ function furnaceSessionHTML(session,saved) {
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
     ${furnaceTimerHTML(session,saved)}
-    ${restartDayHTML(saved)}
+    ${cgaRestartable(saved) ? `<details class="cga-workout-settings"><summary>Workout settings</summary>${restartDayHTML(saved)}</details>` : ""}
     ${furnaceMovementsHTML(session)}
     ${furnaceScoreHTML(session,saved)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="How the circuit felt, swaps or adjustments">${escapeHTML(saved.note)}</textarea></label>
@@ -1670,7 +1684,7 @@ function renderSession() {
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
     ${workoutClockHTML(saved)}
-    ${restartDayHTML(saved)}
+    ${cgaRestartable(saved) ? `<details class="cga-workout-settings"><summary>Workout settings</summary>${restartDayHTML(saved)}</details>` : ""}
     <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap COMPLETE SET to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
@@ -2004,11 +2018,9 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
     const done=g.cards.filter(card=>card.classList.contains("recorded")).length;
     return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%;height:${Math.round(done/g.cards.length*100)}%"></i></span>`;
   }).join("");
-  bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
-    ${restartDayHTML(currentRecord())}
+  bar.innerHTML=`${cgaBarRowHTML()}
+    ${cgaBarMenusHTML(currentRecord())}
     <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
-    ${trainerWorkoutLink(true)}
-    ${cgaDensityHTML()}
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
     ?? cards.slice(0,cards.indexOf(next)).find(card=>!card.classList.contains("recorded"));
@@ -2049,6 +2061,30 @@ function cgaPaintLookBack(panel,cards,record,next,lookBack) {
 // for that one day. Two taps (the first arms it) so a stray tap never wipes
 // a workout. The deletion syncs as a null patch, which the worker removes.
 let cgaRestartArmed=null;
+// Finish menu and Workout settings (master mandate §11): Finish offers Pause /
+// Finish / Continue; the destructive Reset lives only in Workout settings.
+let cgaFinishMenu=false;
+let cgaSettingsOpen=false;
+let cgaFinishedAt=0;
+function cgaBarMenusHTML(record) {
+  const finishMenu=cgaFinishMenu ? `<div class="cga-finish-menu" role="group" aria-label="Finish options">
+      <p class="cga-menu-title">End or pause this workout?</p>
+      <button type="button" class="button" data-cga-menu-pause>Pause workout<small>Keeps your sets, your place and the clock. Resume any time.</small></button>
+      <button type="button" class="button primary" data-cga-menu-finish>Finish workout<small>Review today's sets, then confirm to log the session.</small></button>
+      <button type="button" class="button" data-cga-menu-continue>Continue training</button>
+    </div>` : "";
+  const settings=cgaSettingsOpen ? `<div class="cga-settings-menu" role="group" aria-label="Workout settings">
+      <p class="cga-menu-title">Workout settings</p>
+      <p class="cga-menu-label">Guidance on screen</p>${cgaDensityHTML()}
+      ${typeof cgaVoicePrefsHTML==="function" ? cgaVoicePrefsHTML() : ""}
+      ${restartDayHTML(record)}
+      <button type="button" class="button" data-cga-settings>Close settings</button>
+    </div>` : "";
+  return finishMenu+settings;
+}
+function cgaBarRowHTML() {
+  return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button><button type="button" class="button" data-cga-finish aria-expanded="${cgaFinishMenu}">Finish</button></div>`;
+}
 function cgaRestartable(record) {
   return !!record && !record.finished && (!!record.workoutStartedAt || record.workoutElapsedMs != null ||
     !!record.circuitStartedAt || record.circuitElapsedMs != null ||
@@ -2089,7 +2125,7 @@ function restartDayHTML(record) {
   if (!cgaRestartable(record)) return "";
   const armed=cgaRestartArmed===keyFor(state.week,state.day);
   return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to reset this workout" : "Reset workout"}</button>
-    <small>${armed ? "Clears the clock and every set logged today. This can't be undone." : "Clears the clock and today's logged sets so you can start fresh."}</small></div>`;
+    <small>${armed ? "Clears the clock and every set logged today. This can't be undone." : "Clears this workout's clock and logged sets so you can start it fresh. Your other workouts and history are kept."}</small></div>`;
 }
 // One-time cleanup (Jason, 2026-12-13): a day whose clock was started under
 // the old plan (before 8-week cycles stamped cycleVersion) but that has
@@ -2174,10 +2210,8 @@ function cgaApplyCircuitFocus(panel) {
   if (!focus) { bar.hidden=true; line?.remove(); }
   else {
     bar.hidden=false;
-    bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
-    ${restartDayHTML(currentRecord())}
-      ${trainerWorkoutLink(true)}
-    ${cgaDensityHTML()}
+    bar.innerHTML=`${cgaBarRowHTML()}
+    ${cgaBarMenusHTML(currentRecord())}
       <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;
     if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
     line.innerHTML="<span>Next</span>When the clock ends, tap Finish and enter your score";
@@ -2200,7 +2234,7 @@ function cgaApplyCircuitFocus(panel) {
 }
 function cgaApplyWorkoutFocus(scroll=false) {
   const panel=view.querySelector(".workout-panel");
-  document.body.classList.remove("cga-takeover","cga-lookback","cga-circuit");
+  document.body.classList.remove("cga-takeover","cga-lookback","cga-circuit","cga-coach-sheet");
   if (!panel || activeTab()!=="workouts") return;
   const cards=[...panel.querySelectorAll(".set-card")];
   if (!cards.length) { // FURNACE circuits: the clock and the round's moves take over instead.
@@ -2334,7 +2368,12 @@ function cgaApplyWorkoutFocus(scroll=false) {
     if (focus && previousFocusCard && previousFocusCard!==next) {
       next.querySelector("[data-next-set]")?.focus({preventScroll:true});
     }
-    if (scroll && focus && typeof next.scrollIntoView==="function") next.scrollIntoView({block:"start",behavior:"instant"});
+    if (scroll && focus && typeof next.scrollIntoView==="function") {
+      // Show the whole one-exercise screen: the workout bar, then the card.
+      const top=panel.querySelector("#cga-work-bar:not([hidden])");
+      const fits=top && typeof window.innerHeight==="number" && next.getBoundingClientRect().bottom-top.getBoundingClientRect().top<=window.innerHeight;
+      (fits ? top : next).scrollIntoView({block:"start",behavior:"instant"});
+    }
   }
 }
 
@@ -2675,7 +2714,7 @@ function advanceSet(button) {
   const card = button.closest(".set-card");
   const fields = [...card.querySelectorAll("input")];
   if (currentRecord().finished || !fields.length) return;
-  const missing = fields.find(field=>!field.validity.valid || (field.value==="" && !field.hasAttribute("data-optional-rpe")));
+  const missing = fields.find(field=>!field.validity.valid || field.value==="");
   const status = card.querySelector(".set-status");
   if (missing) {
     status.textContent = missing.validity.valid ? `Enter ${missing.dataset.field==="rpe" ? "your RPE" :
@@ -2900,6 +2939,29 @@ view.addEventListener("click",event=>{
     return;
   }
   if (button.hasAttribute("data-cga-finish")) {
+    cgaFinishMenu=!cgaFinishMenu; cgaSettingsOpen=false;
+    cgaApplyWorkoutFocus(false);
+    view.querySelector(cgaFinishMenu ? "[data-cga-menu-continue]" : "[data-cga-finish]")?.focus({preventScroll:true});
+    return;
+  }
+  if (button.hasAttribute("data-cga-settings")) {
+    cgaSettingsOpen=!cgaSettingsOpen; cgaFinishMenu=false;
+    cgaApplyWorkoutFocus(false);
+    return;
+  }
+  if (button.hasAttribute("data-cga-menu-continue")) {
+    cgaFinishMenu=false;
+    cgaApplyWorkoutFocus(true);
+    return;
+  }
+  if (button.hasAttribute("data-cga-menu-pause")) {
+    cgaFinishMenu=false;
+    if (!workoutPaused(currentRecord())) cgaPauseToggle(); else render();
+    notify("Workout paused — your sets, place and time are saved. Tap Resume when you're ready.");
+    return;
+  }
+  if (button.hasAttribute("data-cga-menu-finish")) {
+    cgaFinishMenu=false;
     cgaFinishing=true; cgaFixKey=null;
     cgaApplyWorkoutFocus(false);
     (view.querySelector(".circuit-score") ?? view.querySelector(".finish-row"))?.scrollIntoView({block:"start",behavior:"instant"});
@@ -3257,8 +3319,15 @@ view.addEventListener("click",event=>{
     if (round) round.open = true;
     const target = set?.querySelector("[data-next-set]") ?? view.querySelector("#workout-warmup");
     cgaApplyWorkoutFocus(false);
-    target.focus({preventScroll:true});
-    (set ?? target).scrollIntoView({block:"start",behavior:"instant"});
+    const upNext=document.body.classList.contains("cga-takeover") ? view.querySelector(".set-card.up-next") : null;
+    if (upNext) {
+      // One-exercise screen: bring the bar and the active card into view.
+      cgaApplyWorkoutFocus(true);
+      view.querySelector(".set-card.up-next [data-next-set]")?.focus({preventScroll:true});
+    } else {
+      target.focus({preventScroll:true});
+      (set ?? target).scrollIntoView({block:"start",behavior:"instant"});
+    }
   } else if (button.dataset.circuitTimer!==undefined) {
     // Furnace circuit timer: start / pause / reset, persisted on the
     // record like the workout clock. Visual only — no sound, ever.
@@ -3299,6 +3368,8 @@ view.addEventListener("click",event=>{
       invalid.reportValidity();
       return;
     }
+    // A repeated tap on Finish (the button becomes Reopen) must not undo the finish.
+    if (currentRecord().finished && Date.now()-cgaFinishedAt<1200) return;
     const record = mutateCurrent();
     flowRestingKey = null;
     flowNextKey = null;
@@ -3347,6 +3418,7 @@ view.addEventListener("click",event=>{
       if (activeRest?.session===keyFor(state.week,state.day)) stopRest();
       const historicalUnload = legacyUnload(state.week,record);
       record.finished = new Date(now).toISOString();
+      cgaFinishedAt = now;
       record.volumeVersion = historicalUnload ? 2 : 3;
       if (conjugateProgram && typeof conjugateFinishStamps === "function") {
         // Conjugate: stamp the ME outcome from the logged ramp — the

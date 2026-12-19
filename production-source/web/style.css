@@ -1232,3 +1232,30 @@ details.rpe-setup>summary h2{margin:0}
 .rpe-setup-summary{color:var(--cga-accent,#7CC4FF);font-size:.86rem;font-weight:700}
 details.rpe-setup[open] .rpe-setup-summary{display:none}
 details.rpe-setup[open]>summary{margin-bottom:8px}
+/* Master mandate §6/§11/§13 (2026-12-19): one exercise at a time, Finish menu,
+   Reset only under Workout settings, CGA Coach help in the floating bubble. */
+body.cga-takeover:not(.cga-circuit) .workout-panel .exercise:has(>.set-card)>h3{display:none}
+/* the card repeats the target, and its Technique fold holds the same detail */
+body.cga-takeover:not(.cga-circuit) .workout-panel .exercise:has(>.set-card)>.prescription{display:none}
+body.cga-takeover .workout-panel .set-card .set-kind{display:none}
+body.cga-takeover .workout-panel{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+.cga-work-row .cga-settings-btn{min-width:44px;padding:4px 10px;font-size:1.1rem}
+.cga-finish-menu,.cga-settings-menu{display:grid;gap:8px;margin:8px 0 6px;padding:12px;border:1px solid var(--cga-line,#45607A);border-radius:14px;background:var(--cga-surface,#14263B)}
+.cga-menu-title{margin:0 0 2px;font-weight:800}
+.cga-finish-menu .button{min-height:52px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:2px}
+.cga-finish-menu .button small{font-weight:500;font-size:.78rem;opacity:.85}
+.cga-settings-menu .restart-day{margin:0}
+details.cga-workout-settings{margin:8px 0;border:1px solid var(--cga-line,#45607A);border-radius:12px;padding:0 12px}
+details.cga-workout-settings>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+/* The per-card "Ask CGA Coach" banner is gone: the floating Coach bubble opens
+   the same contextual help for the active set as a sheet. */
+.workout-panel .set-card .cga-set-coach{display:none}
+body.cga-coach-sheet .workout-panel .set-card.up-next .cga-set-coach{display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 20px));max-height:60vh;overflow:auto;z-index:70;margin:0;background:var(--cga-surface,#14263B);box-shadow:0 12px 40px rgba(0,0,0,.45);padding:4px 14px 12px}
+body.cga-coach-sheet .pulse-pt-bubble{outline:3px solid var(--cga-accent,#7CC4FF)}
+body.cga-takeover .workout-clock{left:10px;transform:none;width:calc(100% - 92px);margin-right:0}
+body.cga-takeover .pulse-pt-bubble,body.cga-takeover:has(.last-set-effort:not([hidden])) .pulse-pt-bubble{bottom:calc(14px + env(safe-area-inset-bottom,0px));right:12px;width:62px;height:62px}
+.cga-coach-more{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 0}
+body.cga-takeover .cga-work-row{grid-template-columns:auto 1fr auto auto;gap:6px}
+body.cga-takeover .cga-work-row strong{text-align:left}
+.cga-work-row .cga-settings-btn{justify-self:end;min-width:46px;padding-inline:8px}
+.cga-menu-label{margin:4px 0 0;font-size:.8rem;color:var(--muted)}
