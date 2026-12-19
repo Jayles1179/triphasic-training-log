@@ -1259,3 +1259,45 @@ body.cga-takeover .cga-work-row{grid-template-columns:auto 1fr auto auto;gap:6px
 body.cga-takeover .cga-work-row strong{text-align:left}
 .cga-work-row .cga-settings-btn{justify-self:end;min-width:46px;padding-inline:8px}
 .cga-menu-label{margin:4px 0 0;font-size:.8rem;color:var(--muted)}
+/* Paired exercises (master mandate §8): A is glacier blue, B is lavender, extra
+   letters get their own accessible accents. The letter is always written out,
+   so identity never relies on colour; green/yellow/red stay for effort. */
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.set-card[data-pair],.cga-pair-heading[data-pair],.pair-tag[data-pair]{--pair:#65B8F4;--pair-ink:#0B1A2B}
+.set-card[data-pair="B"],.cga-pair-heading[data-pair="B"],.pair-tag[data-pair="B"]{--pair:#B7A9FF}
+.set-card[data-pair="C"],.cga-pair-heading[data-pair="C"],.pair-tag[data-pair="C"]{--pair:#F2A7D0}
+.set-card[data-pair="D"],.cga-pair-heading[data-pair="D"],.pair-tag[data-pair="D"]{--pair:#9FE3F0}
+.set-card[data-pair]{border-top:4px solid var(--pair)!important}
+.cga-pair-heading[data-pair]{border-left:4px solid var(--pair);padding-left:10px}
+.cga-pair-heading[data-pair] .pair-tag,.set-card[data-pair] .pair-tag,.pair-tag[data-pair]{background:var(--pair);color:var(--pair-ink);border-color:var(--pair)}
+.cga-pair-label{display:flex;align-items:center;gap:8px;margin:0 0 6px;color:var(--pair);font-weight:850;font-size:.95rem;letter-spacing:.06em;text-transform:uppercase}
+.cga-pair-label small{font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);font-size:.8rem}
+.cga-pair-letter{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--pair);color:var(--pair-ink);font-size:1.05rem;letter-spacing:0}
+.set-card[data-pair] .cga-active-exercise-title{color:var(--ink)}
+.set-card[data-pair].collapsed .cga-pair-label{margin:0 0 2px;font-size:.78rem}
+.set-card[data-pair].collapsed .cga-pair-letter{width:22px;height:22px;font-size:.8rem}
+html[data-program="megan"] .set-card[data-pair],html[data-program="megan"] .cga-pair-heading[data-pair]{--pair:#1D6FB8;--pair-ink:#fff}
+html[data-program="megan"] .set-card[data-pair="B"],html[data-program="megan"] .cga-pair-heading[data-pair="B"]{--pair:#7E22CE}
+/* Exercise set timer (master mandate §10): its own clock on every timed card. */
+.cga-set-timer{display:grid;grid-template-columns:1fr;gap:8px;margin:6px 0 10px;padding:10px 12px;border:1px solid var(--cga-line,#45607A);border-radius:14px;background:var(--field-bg,#102236)}
+.cga-set-timer-face{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cga-set-timer-label{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:750}
+.cga-set-timer output{font-size:2rem;font-weight:850;font-variant-numeric:tabular-nums;line-height:1}
+.cga-set-timer-side{font-weight:750;color:var(--cga-coach,#B7A9FF)}
+.cga-set-timer-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cga-set-timer-controls .button{min-height:48px}
+.cga-set-timer-controls [hidden]{display:none}
+.cga-set-timer-prep{font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:8px}
+.cga-set-timer-prep input{width:20px;height:20px}
+.cga-set-timer-status:empty{display:none}
+.cga-set-timer-status{margin:0;font-size:.86rem}
+.cga-set-timer.running{border-color:var(--cga-accent,#7CC4FF)}
+.cga-set-timer.preparing output{color:var(--cga-coach,#B7A9FF)}
+.cga-set-timer.over output{color:#FFD166}
+.cga-set-timer.complete{border-color:#4ADE80}
+.set-card.collapsed .cga-set-timer{display:none}
+.cga-voice-prefs{display:grid;gap:6px}
+.cga-toggle{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start;font-weight:700}
+.cga-toggle input{width:22px;height:22px;margin-top:2px}
+.cga-toggle small{grid-column:2;font-weight:500;color:var(--muted);font-size:.8rem}
+.workout-panel .set-card .cga-set-timer input[type=checkbox],.cga-settings-menu input[type=checkbox]{min-height:0;width:22px;height:22px;padding:0;font-size:1rem;flex:0 0 auto}
