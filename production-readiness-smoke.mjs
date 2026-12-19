@@ -158,7 +158,11 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261218-progress')&&shellHTML.includes('style.css?v=20261218-progress')&&shellHTML.includes('exercise-videos.js?v=20261218-guide'));
+const expectedShell=await readFile(new URL('./production-source/web/index.html',import.meta.url),'utf8');
+for (const name of ['app.js','style.css','exercise-videos.js']) {
+  const expected=expectedShell.split('"').find(value=>value.startsWith(name+'?v='));
+  assert.ok(expected && shellHTML.includes(expected), 'Live shell does not load the tested cache-busted '+name);
+}
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
