@@ -1329,3 +1329,17 @@ html[data-program="megan"] .set-card[data-pair="B"],html[data-program="megan"] .
 .cga-skip-tag{color:#B7A9FF;font-weight:700;font-size:13px}
 .cga-lookback tr.skipped td{color:#B8CADB}
 .cga-unfinished{margin:8px 0;padding:8px 12px;border-left:3px solid #B7A9FF;color:#DCE7F2}
+/* Guided Practice Mode (master mandate §5): a practice round's drills share
+   one compact screen; the demo, coaching fold and per-drill buttons give way
+   to one "Log round" control. */
+.cga-practice-log{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid rgba(101,184,244,.45);border-radius:12px}
+.cga-practice-note{margin:0}
+.cga-practice-rpe{display:flex;flex-direction:column;gap:4px;font-weight:700}
+.cga-practice-rpe input{min-height:48px;font-size:1.2rem;text-align:center}
+.cga-practice-status{min-height:1.2em;color:#DCE7F2}
+body.cga-takeover.cga-practice .set-card:not([hidden]){min-height:0!important;flex:0 0 auto!important;padding:10px 12px!important}
+body.cga-takeover.cga-practice .set-card .cga-photo-guide,body.cga-takeover.cga-practice .set-card details.inline-demo,body.cga-takeover.cga-practice .set-card .technique,body.cga-takeover.cga-practice .set-card .cga-set-education,body.cga-takeover.cga-practice .set-card [data-next-set],body.cga-takeover.cga-practice .set-card .cga-effort-field,body.cga-takeover.cga-practice .set-card .tempo-bar,body.cga-takeover.cga-practice .set-card .set-footer{display:none!important}
+body.cga-takeover.cga-practice .set-card .log-row{margin-block:6px!important}
+body.cga-takeover.cga-practice .set-card input{min-height:48px!important;font-size:1.2rem!important}
+body.cga-takeover:not(.cga-practice) .cga-practice-log{display:none}
+body.cga-takeover.cga-practice .cga-next-line{display:none}

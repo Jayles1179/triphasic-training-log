@@ -106,7 +106,7 @@ console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exa
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261219-skip'));
+assert.ok(shellHTML.includes('style.css?v=20261219-practice'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-audit')&&shellHTML.includes('style.css?v=20261219-skip')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-practice')&&shellHTML.includes('style.css?v=20261219-practice')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -297,7 +297,7 @@ for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>F
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
   assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
-const liveStyle=await (await request(origin+'/style.css?v=20261219-skip',{headers:{'Cache-Control':'no-cache'}})).text();
+const liveStyle=await (await request(origin+'/style.css?v=20261219-practice',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(liveStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'),'Live style.css mismatch');
 assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
@@ -436,3 +436,12 @@ const auditApp=await (await request(origin+'/app.js?audit='+encodeURIComponent(p
 assert.equal(auditApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
 assert.ok(auditApp.includes('// Weighted with no history and no programmed start: a calibration set.')&&!auditApp.includes('return startingLoads[exercise.id] ?? "";'));
 console.log('LIVE TEMPLATE AUDIT: exact app.js; weighted sets with no history open with calibration guidance (12 templates, 392 days, 4,749 set cards audited in the deploy tests)');
+// Guided Practice Mode (master mandate §5): the live app.js groups a
+// practice round's drills and logs them with one control, asking for any
+// weight and never logging a skipped drill.
+const practiceApp=await (await request(origin+'/app.js?practice='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
+assert.equal(practiceApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
+assert.ok(practiceApp.includes('function cgaPracticeRoundHTML(')&&practiceApp.includes('data-practice-log')&&practiceApp.includes('(0 for bodyweight)')&&practiceApp.includes('return !row?.done && !row?.skipped;'));
+const practiceStyle=await (await request(origin+'/style.css?v=20261219-practice',{headers:{'Cache-Control':'no-cache'}})).text();
+assert.ok(practiceStyle.includes('body.cga-takeover.cga-practice .set-card:not([hidden])'));
+console.log('LIVE GUIDED PRACTICE: practice rounds share one screen and log with one control; weights asked, skipped drills kept skipped');
