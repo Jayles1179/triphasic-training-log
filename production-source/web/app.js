@@ -1197,6 +1197,7 @@ function rpeSetupPanelHTML() {
       <label><input type="checkbox" data-rpe-health ${settings.appleHealth ? "checked" : ""}> Upload finished workouts to Apple Health</label>
       <button type="button" class="button" data-rpe-health-setup aria-expanded="${rpeHealthSetupOpen}">Shortcut setup</button></div></div>
     ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}` : ""}${conjugateProgram && typeof conjugateSetupHTML === "function" ? conjugateSetupHTML(settings) : ""}
+    ${typeof cgaAboutSummaryHTML === "function" ? cgaAboutSummaryHTML() : ""}
   </details>`;
 }
 // The one-time Shortcut recipe, mirrored word-for-word in intent from the
@@ -1907,7 +1908,7 @@ function renderProgress() {
 }
 function activeTab() {
   const hash = location.hash.slice(1);
-  return ["progress","conditioning","swaps","achievements","trainer"].includes(hash) ? hash : "workouts";
+  return ["progress","conditioning","swaps","achievements","trainer","about"].includes(hash) ? hash : "workouts";
 }
 
 // CGA shared workout focus and performance monitoring. All limits are
@@ -2430,7 +2431,7 @@ function render() {
   const focusedKey = focusedField ? [focusedField.dataset.exercise,focusedField.dataset.set,focusedField.dataset.field] : null;
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
-  view.innerHTML = tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession();
+  view.innerHTML = tab==="about" && typeof renderAboutYou === "function" ? renderAboutYou() : tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : (typeof cgaAboutPromptHTML === "function" ? cgaAboutPromptHTML() : "") + renderSession();
   const phasesPanel = view.querySelector("#training-phases");
   if (phasesPanel && previousPhases?.open) phasesPanel.open = true;
   for (const round of view.querySelectorAll("[data-round]")) {
@@ -3592,7 +3593,10 @@ document.addEventListener("visibilitychange",()=>{
 window.addEventListener("hashchange",()=>{
   notify("");
   render();
-  if (activeTab()==="trainer") {
+  if (activeTab()==="about") {
+    view.querySelector("#cga-about-heading")?.focus({preventScroll:true});
+    window.scrollTo(0, Math.max(0, (view.getBoundingClientRect().top + window.scrollY) - 8));
+  } else if (activeTab()==="trainer") {
     view.querySelector("#trainer-heading")?.focus({preventScroll:true});
     if (trainerState.record) trainerLoad(true);
   } else if (activeTab()==="progress") {

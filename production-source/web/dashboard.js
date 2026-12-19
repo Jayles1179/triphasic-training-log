@@ -276,7 +276,7 @@ function weeklyReportHTML(now = new Date()) {
   if (typeof statsWeeklyReport !== "function") return "";
   const capped = dashCapped();
   const report = statsWeeklyReport(statsHistory(state.sessions), state.sessions, now,
-    {capped, weeklyTarget: typeof MOMENTUM_WEEKLY_TARGET !== "undefined" ? MOMENTUM_WEEKLY_TARGET : 2});
+    {capped, weeklyTarget: typeof cgaAboutWeeklyTarget === "function" ? cgaAboutWeeklyTarget(typeof MOMENTUM_WEEKLY_TARGET !== "undefined" ? MOMENTUM_WEEKLY_TARGET : 2) : (typeof MOMENTUM_WEEKLY_TARGET !== "undefined" ? MOMENTUM_WEEKLY_TARGET : 2)});
   const compare = (value, before, unit) => before ? `${value > before ? "up" : value < before ? "down" : "same as"} ${value === before ? "the 7 days before" : `from ${before}${unit}`}` : "first week to compare";
   const stats = [
     ["Workouts", `${report.workouts}`, compare(report.workouts, report.priorWorkouts, "")],

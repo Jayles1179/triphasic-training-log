@@ -218,6 +218,9 @@ async function ensureMembership(env) {
       program TEXT, result TEXT NOT NULL CHECK (json_valid(result)), created_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS app_handoffs (
       token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at INTEGER NOT NULL)`,
+    // "About you" (master mandate §1): one private row per account, metric.
+    `CREATE TABLE IF NOT EXISTS member_profiles (
+      user_id TEXT PRIMARY KEY, profile TEXT NOT NULL CHECK (json_valid(profile)), updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS support_requests (
       id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, user_id TEXT,
       contact TEXT NOT NULL, topic TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)`
@@ -591,6 +594,7 @@ async function appDeleteAccount(env, row, body) {
     ["DELETE FROM readiness_biometrics WHERE user_id = ?", [id]],
     ["DELETE FROM readiness_profiles WHERE user_id = ?", [id]],
     ["DELETE FROM onboarding_assessments WHERE user_id = ?", [id]],
+    ["DELETE FROM member_profiles WHERE user_id = ?", [id]],
     ["DELETE FROM app_handoffs WHERE user_id = ?", [id]],
     ["DELETE FROM support_requests WHERE user_id = ?", [id]],
     ["DELETE FROM entitlements WHERE user_id = ?", [id]],

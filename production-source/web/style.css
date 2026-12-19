@@ -1301,3 +1301,23 @@ html[data-program="megan"] .set-card[data-pair="B"],html[data-program="megan"] .
 .cga-toggle input{width:22px;height:22px;margin-top:2px}
 .cga-toggle small{grid-column:2;font-weight:500;color:var(--muted);font-size:.8rem}
 .workout-panel .set-card .cga-set-timer input[type=checkbox],.cga-settings-menu input[type=checkbox]{min-height:0;width:22px;height:22px;padding:0;font-size:1rem;flex:0 0 auto}
+/* About you (mandate §1) */
+.cga-about-prompt{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-left:4px solid var(--lavender,#B7A9FF)}
+.cga-about-prompt p{margin:0}.cga-about-prompt-actions{display:flex;gap:8px}
+.cga-about fieldset{border:0;padding:0;margin:0 0 18px}.cga-about legend{font-weight:700;margin-bottom:8px}
+.cga-about-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.cga-about .field{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.cga-about input[type=number]{min-height:48px;font-size:18px;padding:8px 10px;border-radius:10px}
+.cga-about-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cga-about-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.cga-about-days,.cga-about-units{display:flex;flex-wrap:wrap;gap:8px}
+.cga-about-choice{position:relative;display:block}
+.cga-about-choice input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.cga-about-choice span{display:flex;align-items:center;min-height:48px;padding:8px 14px;border:1px solid rgba(183,169,255,.45);border-radius:12px}
+.cga-about-days .cga-about-choice span{justify-content:center;min-width:48px}
+.cga-about-choice input:checked+span{background:rgba(101,184,244,.18);border-color:#65B8F4;font-weight:700}
+.cga-about-choice input:checked+span::before{content:"✓ "}
+.cga-about-choice input:focus-visible+span{outline:3px solid #65B8F4;outline-offset:2px}
+.cga-about-why{margin:4px 0 16px}.cga-about-why li{margin:6px 0}
+.cga-about-error{color:#ffb4a8;min-height:1.2em;font-weight:700}
+.cga-about-line{margin:10px 0 0;font-size:14px}
