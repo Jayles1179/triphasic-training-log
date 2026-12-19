@@ -198,6 +198,11 @@ try {
   const station = await (await fetch(origin + "/members", { headers: { Cookie: jason.cookie } })).text();
   check("(a) the station shows the member as every program, new programs included",
     station.includes("every program (new programs included)"));
+  const ops = await (await fetch(origin + "/api/ops/access-check", { headers: { Cookie: jason.cookie } })).json();
+  check("(a) the live access check reports the migration in aggregate, nothing missing",
+    ops.allAccessColumn === true && ops.programs === ALL.length && ops.everyProgramMissingATemplate === 0 && ops.everyProgramMembers === 1 && !JSON.stringify(ops).includes("chris"), JSON.stringify(ops));
+  check("(a) members cannot read the access check",
+    (await fetch(origin + "/api/ops/access-check", { headers: { Cookie: cousin.cookie } })).status === 403);
   // Revoking ends every-program access, so revocations are never undone.
   for (const program of ALL.filter(id => id !== "rpe"))
     await postMembers(jason.cookie, { action: "revoke", user_id: "chris-cousin", program });
