@@ -1,3 +1,8 @@
+## 2026-12-19 — Live evidence for every-program access (mandate priority 6)
+
+The deploy's D1 report could not run (the deploy token has no D1 read scope; the step was non-blocking). It is replaced by `GET /api/ops/access-check`: aggregate counts only (migration column present, active members, every-program members, every-program members missing a template), readable only by the owner and the production test account, never by members. The authenticated production smoke requires the migration and zero missing templates. entitlements.check.mjs 40/40.
+Rollback: revert the merge.
+
 ## 2026-12-19 — Every program for legacy PIN members, including future programs (mandate priority 6)
 
 Root cause: "every program" was a one-time copy of the program list. A member given every program received only the templates that existed that day, so IGNITION and COBALT (added later) never reached them, and PIN members issued before the program library held a single program.

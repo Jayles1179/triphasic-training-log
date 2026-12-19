@@ -112,20 +112,10 @@ jobs:
         run: node production-readiness-smoke.mjs
 
       # Every-program access (mandate priority 6): an unknown session makes the
-      # live worker run its account setup, then a read-only aggregate shows the
-      # migration on production D1 (counts only, no member data). Non-blocking
-      # so a token without D1 read scope can't fail an otherwise good deploy.
+      # live worker run its account setup; the authenticated smoke then reads
+      # the aggregate /api/ops/access-check (counts only, no member data).
       - name: Trigger live account setup for every-program access
         if: github.ref == 'refs/heads/main'
         run: |
           code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 -H 'Cookie: triphasic_session=deploy-check-unknown' https://app.cgaathletics.fit/)
           echo "LIVE unknown session answered HTTP $code (account setup ran)"
-      - name: Report every-program access on production (read-only)
-        if: github.ref == 'refs/heads/main'
-        continue-on-error: true
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: "3"
-          command: d1 execute triphasic-training-log --remote --config wrangler.toml --command "SELECT COUNT(*) AS active_members, SUM(all_access) AS every_program_members, SUM(CASE WHEN all_access = 1 AND (SELECT COUNT(*) FROM entitlements e WHERE e.user_id = a.user_id) < 10 THEN 1 ELSE 0 END) AS every_program_missing_a_template FROM accounts a WHERE disabled = 0"

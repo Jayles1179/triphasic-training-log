@@ -322,3 +322,14 @@ assert.equal(liveWeek.workouts,1);assert.equal(liveWeek.tonnage,2100);assert.equ
 const liveCard=vm.runInContext('weeklyReportHTML(new Date("2026-03-30T12:00:00.000Z"))',reportContext);
 assert.match(liveCard,/Your last 7 days/);assert.match(liveCard,/2,100 lb/);assert.match(liveCard,/Your next steps/);
 console.log('LIVE WEEKLY PROGRESS REPORT: exact stats.js/dashboard.js, mounted on My progress, live engine reproduces hand-computed week (2,100 lb, +110%, 1 PR) and renders the card');
+
+// Every-program access (mandate priority 6): live production D1 has the
+// all_access migration and no every-program member is missing a template.
+const access=await request(origin+'/api/ops/access-check',{headers});
+assert.equal(access.status,200);
+const accessFacts=await access.json();
+assert.equal(accessFacts.allAccessColumn,true,'all_access migration did not run on production');
+assert.equal(accessFacts.everyProgramMissingATemplate,0,'An every-program member is missing a template');
+assert.ok(accessFacts.everyProgramMembers<=accessFacts.activeMembers);
+assert.equal((await request(origin+'/api/ops/access-check')).status,401);
+console.log(`LIVE EVERY-PROGRAM ACCESS: migration present; ${accessFacts.everyProgramMembers} of ${accessFacts.activeMembers} active members hold every program (${accessFacts.programs} programs), none missing a template`);

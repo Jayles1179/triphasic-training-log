@@ -1828,6 +1828,26 @@ const worker = {
         return json({error:"Programs temporarily unavailable"}, 503);
       }
     }
+    // Every-program access, live evidence (mandate priority 6): aggregate
+    // counts only, no member identities, readable only by the owner and the
+    // production test account (fixed accounts, never members), GET only.
+    if (url.pathname === "/api/ops/access-check") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (account.member || !["jason","cga-production-test"].includes(account.id)) return json({error:"Not available"}, 403);
+      if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
+      try {
+        await ensureAccounts(env);
+        const columns = (await env.DB.prepare("PRAGMA table_info(accounts)").all()).results.map(row => row.name);
+        const row = await env.DB.prepare(`SELECT COUNT(*) AS active,
+          COALESCE(SUM(all_access),0) AS every,
+          COALESCE(SUM(CASE WHEN all_access = 1 AND (SELECT COUNT(DISTINCT e.program) FROM entitlements e WHERE e.user_id = a.user_id
+            AND e.program IN (${MEMBER_PROGRAMS.map(() => "?").join(",")})) < ? THEN 1 ELSE 0 END),0) AS missing
+          FROM accounts a WHERE disabled = 0`).bind(...MEMBER_PROGRAMS.map(p => p.id), MEMBER_PROGRAMS.length).first();
+        return json({allAccessColumn: columns.includes("all_access"), programs: MEMBER_PROGRAMS.length,
+          activeMembers: row.active, everyProgramMembers: row.every, everyProgramMissingATemplate: row.missing},
+          200);
+      } catch { return json({error:"Unavailable"}, 503); }
+    }
     if (url.pathname === "/api/screening") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (!account.member) return json({error:"Screening is for member accounts"}, 403);
