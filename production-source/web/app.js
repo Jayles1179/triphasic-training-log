@@ -919,6 +919,10 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
   const confirmed = recorded && (values.done || currentRecord().finished);
+  // Skipped (master mandate §4): the member could not do this set. It is
+  // passed over in the workout flow but never counted as done, and any
+  // value typed into it later logs it normally.
+  const skipped = values.skipped === true && !confirmed;
   // A within-session suggestion (v21) outranks the between-session starting
   // advice on rows after a logged set: it is based on what just happened.
   const within = alreadyLogged ? null : nextSetAdvice(exercise,index);
@@ -945,7 +949,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
   const broadJump = exerciseLogKey(exercise)==="broad-jump";
   const flowClass = restKey===flowRestingKey ? " resting" : restKey===flowNextKey ? " up-next" : "";
-  return `<div class="set-card ${confirmed?"recorded":""}${confirmed && !flowClass ? " collapsed" : ""}${flowClass}"${pairSide ? ` data-pair="${pairSide}"` : ""} data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
+  return `<div class="set-card ${confirmed || skipped ?"recorded":""}${skipped ? " cga-skipped" : ""}${(confirmed || skipped) && !flowClass ? " collapsed" : ""}${flowClass}"${pairSide ? ` data-pair="${pairSide}"` : ""} data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
     ${pairSide ? `<div class="cga-pair-label"><span class="cga-pair-letter" aria-hidden="true">${pairSide}</span>Exercise ${pairSide}<small>${pairSide==="A" ? "then B" : "after A"}</small></div>` : ""}<div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
@@ -965,11 +969,13 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1,confirmed)}
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
+    ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
+    ${skipped ? `<div class="set-summary cga-skip-summary"><span>Set ${index+1} skipped — not counted as done</span>${currentRecord().finished ? "" : `<button type="button" class="button set-edit" data-unskip-set>Log it instead</button>`}</div>` : ""}
     ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${validNumber(values.load) ? " · " + escapeHTML(String(values.load)) + " lb" : ""} · ${escapeHTML(String(displayResult(exercise,values.value)))} ${escapeHTML(valueLabel[exercise.unit] ?? "")}${validNumber(values.rpe) ? " · RPE " + escapeHTML(String(values.rpe)) : ""}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
     <div class="set-footer">
       ${values.tutSeconds ? `<span class="muted">TUT ${values.tutSeconds}s logged</span>` : ""}
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
-      <small class="set-status" aria-live="polite">${confirmed ? "Set logged" : recorded ? "Draft saved" : ""}</small>
+      <small class="set-status" aria-live="polite">${confirmed ? "Set logged" : skipped ? "Skipped" : recorded ? "Draft saved" : ""}</small>
     </div>${!furnaceProgram && index>0 && (exercise.challengeOnly || challengeVariantsFor(exercise).length) ? `<div data-rpe-challenge-panel>${rpeChallengePanel(exercise.id,index)}</div>` : ""}</div>`;
 }
 function adviceHTML(advice) {
@@ -1500,7 +1506,7 @@ function finishBoxesHTML(saved) {
         <p class="muted">${summary.count} ${summary.count === 1 ? "set" : "sets"} · total ${total} · average ${average}</p></div>`;
     }
   }
-  return `<div class="finish-row">
+  return `<p class="cga-unfinished" id="cga-unfinished" aria-live="polite" hidden></p><div class="finish-row">
     <label class="field duration">Actual duration (min)<input id="duration" ${saved.finished ? "readonly" : ""} type="number" min="0" max="300" step="1" inputmode="numeric" value="${escapeHTML(saved.duration)}" placeholder="${durationMinutes(saved)}"></label>
     <button type="button" class="avg-rpe-box" data-avg-rpe-toggle aria-expanded="${avgRpeBreakdownOpen}">
       <span>Avg RPE</span><span class="avg-rpe-value">${average}</span>
@@ -2037,12 +2043,12 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
   const group=groups[index];
   const setIndex=group.cards.indexOf(next);
   const segments=groups.map(g=>{
-    const done=g.cards.filter(card=>card.classList.contains("recorded")).length;
+    const done=g.cards.filter(card=>card.classList.contains("recorded") && !card.classList.contains("cga-skipped")).length;
     return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%;height:${Math.round(done/g.cards.length*100)}%"></i></span>`;
   }).join("");
   bar.innerHTML=`${cgaBarRowHTML()}
     ${cgaBarMenusHTML(currentRecord())}
-    <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
+    <div class="cga-progress" role="img" aria-label="${completed.filter(card=>!card.classList.contains("cga-skipped")).length} of ${cards.length} sets done${completed.some(card=>card.classList.contains("cga-skipped")) ? ", " + completed.filter(card=>card.classList.contains("cga-skipped")).length + " skipped" : ""}">${segments}</div>
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
     ?? cards.slice(0,cards.indexOf(next)).find(card=>!card.classList.contains("recorded"));
@@ -2061,18 +2067,19 @@ function cgaPaintLookBack(panel,cards,record,next,lookBack) {
     page.className="cga-lookback";
     panel.prepend(page);
   }
-  const done=cards.filter(card=>card.classList.contains("recorded")).length;
+  const done=cards.filter(card=>card.classList.contains("recorded") && !card.classList.contains("cga-skipped")).length;
   const sections=cgaExerciseGroups(cards).map(({ex,cards:group})=>{
     const weighted=!!ex?.weighted;
     const hasRpe=group.some(card=>card.querySelector('input[data-field="rpe"]'));
     const rows=group.map(card=>{
       const row=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet] ?? {};
-      const logged=card.classList.contains("recorded");
+      const skippedRow=card.classList.contains("cga-skipped");
+      const logged=card.classList.contains("recorded") && !skippedRow;
       const show=value=>logged && validNumber(value) ? escapeHTML(String(value)) : "—";
       const result=logged && validNumber(row.value) && ex ? escapeHTML(String(displayResult(ex,row.value))) : "—";
-      const action=logged ? `<button type="button" class="cga-fix" data-cga-fix="${escapeHTML(flowCardKey(card))}">Fix</button>` :
+      const action=logged || skippedRow ? `${skippedRow ? '<span class="cga-skip-tag">Skipped</span> ' : ""}<button type="button" class="cga-fix" data-cga-fix="${escapeHTML(flowCardKey(card))}">${skippedRow ? "Log it" : "Fix"}</button>` :
         card===next ? '<span class="cga-up">Up next</span>' : "";
-      return `<tr class="${logged ? "done" : card===next ? "current" : "todo"}"><td>${Number(card.dataset.rowSet)+1}</td>${weighted ? `<td>${show(row.load)}</td>` : ""}<td>${result}</td>${hasRpe ? `<td>${show(row.rpe)}</td>` : ""}<td>${action}</td></tr>`;
+      return `<tr class="${logged ? "done" : skippedRow ? "skipped" : card===next ? "current" : "todo"}"><td>${Number(card.dataset.rowSet)+1}</td>${weighted ? `<td>${show(row.load)}</td>` : ""}<td>${result}</td>${hasRpe ? `<td>${show(row.rpe)}</td>` : ""}<td>${action}</td></tr>`;
     }).join("");
     return `<section class="cga-lb-ex"><h3>${escapeHTML(ex?.name ?? "")}</h3><table><thead><tr><th>${cgaSetLabel(group[0])}</th>${weighted ? "<th>Weight (lb)</th>" : ""}<th>${escapeHTML(valueLabel[ex?.unit] ?? "Result")}</th>${hasRpe ? "<th>RPE</th>" : ""}<th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }).join("");
@@ -2278,6 +2285,16 @@ function cgaApplyWorkoutFocus(scroll=false) {
   }
   const completed=cards.filter(card=>card.classList.contains("recorded"));
   const remaining=cards.filter(card=>!card.classList.contains("recorded"));
+  // Unfinished movements (master mandate §4/§11): the finish section says
+  // what is not logged; finishing early never marks those sets done.
+  const unfinishedLine=panel.querySelector("#cga-unfinished");
+  if (unfinishedLine) {
+    const skippedCount=completed.filter(card=>card.classList.contains("cga-skipped")).length;
+    const openCount=remaining.length;
+    const parts=[openCount ? `${openCount} ${openCount===1?"set":"sets"} not logged` : "", skippedCount ? `${skippedCount} skipped` : ""].filter(Boolean);
+    unfinishedLine.hidden=!parts.length || (!record.finished && !completed.length);
+    unfinishedLine.textContent=parts.length ? (record.finished ? `Finished with ${parts.join(" and ")} — kept as not done.` : `Finishing now leaves ${parts.join(" and ")}. They stay unlogged, never counted as done.`) : "";
+  }
   const cursorKey="cga-workout-cursor:"+ (typeof journalAccount!=="undefined"?journalAccount:"local")+":"+ (typeof programMeta!=="undefined"?programMeta.program:"default")+":"+sessionKey;
   let storedCursor=null;
   try { if (!previewActive()) storedCursor=localStorage.getItem(cursorKey); } catch {}
@@ -2672,6 +2689,7 @@ function writeSetField(record,field) {
     Number((Number(field.value)*12).toFixed(2)) : field.value;
   if (row[property]!==value) row.done = false;
   row[property] = value;
+  if (value !== "") delete row.skipped;
   return row;
 }
 // Furnace score entry: rounds / reps land as their own fields; the
@@ -2757,6 +2775,8 @@ function advanceSet(button) {
     field.removeAttribute("aria-invalid");
   }
   record.sets[card.dataset.rowLogKey][card.dataset.rowSet].done = true;
+  delete record.sets[card.dataset.rowLogKey][card.dataset.rowSet].skipped;
+  card.classList.remove("cga-skipped");
   const saved = persist();
   refreshAvgRpe();
   scheduleJournalSync(0);
@@ -3380,6 +3400,24 @@ view.addEventListener("click",event=>{
     }
     persist();
     render();
+  } else if (button.hasAttribute("data-skip-set") || button.hasAttribute("data-unskip-set")) {
+    const card = button.closest(".set-card");
+    const record = mutateCurrent();
+    const rows = record.sets[card.dataset.rowLogKey] ??= {};
+    const row = rows[card.dataset.rowSet] ??= {};
+    if (button.hasAttribute("data-skip-set")) {
+      // Never done: stats, volume and history read only done sets.
+      row.skipped = true; row.done = false;
+      lastSetEffort = null;
+      if (flowNextKey === flowCardKey(card)) flowNextKey = null;
+    } else {
+      delete row.skipped;
+      cgaFixKey = flowCardKey(card);
+    }
+    persist();
+    scheduleJournalSync(0);
+    render();
+    if (button.hasAttribute("data-unskip-set")) view.querySelector(`[data-row-log-key="${CSS.escape(card.dataset.rowLogKey)}"][data-row-set="${card.dataset.rowSet}"] input[data-field]`)?.focus({preventScroll:true});
   } else if (button.hasAttribute("data-next-set")) {
     const fixing=cgaFixKey && flowCardKey(button.closest(".set-card"))===cgaFixKey;
     advanceSet(button);

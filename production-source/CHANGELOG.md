@@ -1,3 +1,10 @@
+## 2026-12-19 — Skipped sets and unfinished movements (master mandate §4, §11)
+
+- Every open set card has a quiet "Couldn't do this set? Skip it" control. A skipped set is saved as skipped (never done), the workout moves to the next set, and the card says "skipped — not counted as done". Stats, volume, personal records and history read only done sets, so nothing is invented. "Log it instead" (on the card, or "Log it" in Whole workout) reopens it, and anything typed into it logs normally.
+- The finish section now says what is left before finishing, for example "Finishing now leaves 4 sets not logged and 1 skipped. They stay unlogged, never counted as done." After finishing it reads "kept as not done". The progress bar counts only done sets and reports skipped ones separately.
+- Assets 20261219-skip (app.js, style.css). Tests: new skip-set.check.mjs (skip control, skipped-not-done record, card text, finish line, stats ignore it, log it instead, normal logging after). The production smoke checks the live build.
+Rollback: revert the merge.
+
 ## 2026-12-19 — Set-by-set recommended weight in the weight field (master mandate §3)
 
 - Every weighted set now opens with a number. With history for the exact exercise, set 1's weight field is prefilled from it. Each later set is prefilled from the previous set of the same movement (its weight, reps and RPE against the target, in loadable steps and per hand where it applies), as before. With no history, the program's starting weight shows inside the field (for example "~185"); nothing is logged until the member enters or confirms it. With no starting weight either, the hint asks for a light calibration set (RPE 6 or less) whose result sets the next set, in place of "choose a comfortable load".
