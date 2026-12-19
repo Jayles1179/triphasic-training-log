@@ -379,6 +379,25 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
   check("IGNITION: preview uses no permanent journal cache",dom.window.localStorage.getItem("triphasic-training-journal-v2:preview-ignition")===null);
   dom.window.close();
 }
+// Your plan setup (mandate priority 3): open on a first visit, folded to one
+// summary line once a workout has been started, and stays as the member left it.
+{
+  const dom = await loadPreview("/control/preview/essentials?band=high");
+  const doc = dom.window.document;
+  await until(() => doc.querySelector("details.rpe-setup"));
+  const setup = () => doc.querySelector("details.rpe-setup");
+  check("plan setup: plain-language heading, open on the first visit",
+    /Your plan setup/.test(setup()?.querySelector("summary")?.textContent ?? "") && setup()?.open === true && !/Template setup/.test(viewText(dom)));
+  dom.window.eval("state").sessions["0-1"] = { workoutStartedAt: Date.now(), sets: {} };
+  dom.window.render();
+  check("plan setup: folds to a one-line summary once a workout has been started",
+    setup()?.open === false && /· Edit/.test(setup()?.querySelector(".rpe-setup-summary")?.textContent ?? ""));
+  setup().querySelector("summary").click();
+  doc.querySelector('button[data-rpe-exp="experienced"]')?.click();
+  check("plan setup: a member who opened it keeps it open while changing a setting",
+    await until(() => setup()?.open === true && doc.querySelector('button[data-rpe-exp="experienced"]')?.getAttribute("aria-pressed") === "true"));
+  dom.window.close();
+}
 check("preview: zero journal/feedback calls across every preview", apiCalls.length === 0,
   apiCalls.join(", "));
 check("preview: no journal rows exist after all the driving", journalRowCount() === 0);

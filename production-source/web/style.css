@@ -1224,3 +1224,11 @@ html[data-program="megan"] .cga-tempo-phase small{color:var(--muted)}
 .weekly-report-list{margin:0;padding-left:1.2em;display:grid;gap:6px;line-height:1.4}
 .weekly-report-list.wins li::marker{color:var(--cga-success,#a3dfb8)}
 .weekly-report-list.next li::marker{color:var(--cga-coach,#B7A9FF)}
+
+/* Your plan setup (mandate priority 3): folds to one line once training starts. */
+details.rpe-setup>summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;cursor:pointer;list-style:none;min-height:44px}
+details.rpe-setup>summary::-webkit-details-marker{display:none}
+details.rpe-setup>summary h2{margin:0}
+.rpe-setup-summary{color:var(--cga-accent,#7CC4FF);font-size:.86rem;font-weight:700}
+details.rpe-setup[open] .rpe-setup-summary{display:none}
+details.rpe-setup[open]>summary{margin-bottom:8px}

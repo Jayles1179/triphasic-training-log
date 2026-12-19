@@ -228,9 +228,9 @@ const startingLoads = {
   "conj-test-squat": "Work up by feel — test day: the ramp finds the number",
   "conj-test-bench": "Work up by feel — test day: the ramp finds the number",
   "conj-test-deadlift": "Work up by feel — test day: the ramp finds the number",
-  "conj-speed-box-squat": "Enter your best squat so far in Template setup to get wave loads — until then, a load you can move fast on every rep",
-  "conj-speed-deadlift": "Enter your best deadlift so far in Template setup to get wave loads — until then, a load you can move fast on every rep",
-  "conj-speed-bench": "Enter your best bench so far in Template setup to get wave loads — until then, a load you can move fast on every rep",
+  "conj-speed-box-squat": "Enter your best squat so far in Your plan setup to get wave loads — until then, a load you can move fast on every rep",
+  "conj-speed-deadlift": "Enter your best deadlift so far in Your plan setup to get wave loads — until then, a load you can move fast on every rep",
+  "conj-speed-bench": "Enter your best bench so far in Your plan setup to get wave loads — until then, a load you can move fast on every rep",
   "conj-rdl": "Start light — a load you could lift for 10 clean reps",
   "conj-block-pull": "Start light — a load you could lift for 10 clean reps",
   "conj-gm-reps": "Start very light — good mornings for reps are a form lift first",
@@ -489,7 +489,7 @@ function conjDeDetail(kind, pct, sets, reps, max, liftLabel, settings) {
       ? `Speed box squat — sit back to the box and drive up as fast as you can, every rep. `
       : `Speed deadlift — every pull as fast as you can off the floor. `;
   const loadText = !wave.total
-    ? `The wave calls for ${pct}% of your best ${liftLabel} — enter it in Template setup and the load appears here. Until then, use a load you can move fast on every single rep. `
+    ? `The wave calls for ${pct}% of your best ${liftLabel} — enter it in Your plan setup and the load appears here. Until then, use a load you can move fast on every single rep. `
     : settings.gear.bands
       ? `The wave: ${sets} × ${reps} at ${pct}% of your ${max} lb ${liftLabel} best ≈ ${wave.total} lb at the top — about ${wave.bar} lb on the bar + your light bands ≈ ${wave.total} lb at the top. Bands count inside the total, never on top of it. `
       : `The wave: ${sets} × ${reps} at ${pct}% of your ${max} lb ${liftLabel} best ≈ ${wave.total} lb straight weight. `;

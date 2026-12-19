@@ -193,7 +193,7 @@ withMaxes();
 check("no maxes entered — no invented wave load", (() => {
   setSettings();
   const squat = byId(deLower(0), "conj-speed-box-squat");
-  return squat.low === undefined && squat.detail.includes("enter it in Template setup");
+  return squat.low === undefined && squat.detail.includes("enter it in Your plan setup");
 })());
 withMaxes();
 

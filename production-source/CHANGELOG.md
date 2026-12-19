@@ -1,3 +1,11 @@
+## 2026-12-19 — Customer journey: native onboarding identity and a workout-first screen (mandate priority 3)
+
+Audit (390×844, a new station member on Foundry Strength from sign-in to workout, plus the iPhone app's own screens):
+- The iPhone app's first screens (welcome, account, paywall, assessment, profile) still used the old orange-on-black palette, so a customer's first impression did not match CGA. They now use the same navy / glacier-blue / lavender tokens as the training app (actions glacier blue, eyebrows lavender); splash background, status-bar theme, notification accent and the in-app Profile button follow. The original logo is unchanged.
+- Every template opened with a full "Template setup" form (internal jargon) above today's workout, pushing the workout about 1,000 px down on a phone at every visit. It is now "Your plan setup": open on a first visit so a beginner sets experience and equipment first, then folded to one line ("Intermediate · 3 equipment choices · Edit") once any workout has been started. One tap reopens it; it stays as the member left it while they change settings. Tempered's prompts now say "Your plan setup" too.
+- No change to prescriptions, settings values, journals, entitlements, membership or safety. Assets 20261219-setup (app.js, style.css). Tests: control-room (3 new checks: heading, fold, stays open), brand-palette (native screens use CGA tokens, no legacy orange). The production smoke checks the live plan-setup build. Native screens ship with the next iPhone build.
+Rollback: revert the merge.
+
 ## 2026-12-19 — Apple Health export in the iPhone app (mandate priority 5)
 
 Inside the CGA Athletics iPhone app, every program's finish panel offers "Save workouts to Apple Health" (off until the member turns it on, remembered per account on that device). Turning it on shows Apple's permission sheet; finishing then saves the workout (strength or HIIT type, start time and duration — nothing else) through HealthKit.

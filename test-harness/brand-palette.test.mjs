@@ -45,3 +45,11 @@ test("program surfaces, original Tone variant and effort feedback retain their i
   }
   assert.match(css,/--cga-readiness:#22C55E;--cga-fatigue:#F59E0B;--cga-adaptation:#38BDF8/);
 });
+test("the iPhone app's own screens use the CGA navy / glacier-blue / lavender identity (mandate priority 3)",()=>{
+  const native=readFileSync(new URL("../ios-app/www/app.css",import.meta.url),"utf8");
+  for(const token of ["--paper:#0C1828","--surface:#14263B","--raised:#1E344B","--brand:#65B8F4","--accent:#7CC4FF","--on-accent:#0B1A2B","--coach:#B7A9FF"]) assert.ok(native.includes(token),token);
+  assert.doesNotMatch(native,/#(?:fd4d01|ff956c|0b0d10|2a1d17)\b/i);
+  const config=readFileSync(new URL("../ios-app/capacitor.config.json",import.meta.url),"utf8");
+  assert.match(config,/"backgroundColor": "#0C1828"/);assert.doesNotMatch(config,/#fd4d01/i);
+  assert.match(readFileSync(new URL("../ios-app/www/index.html",import.meta.url),"utf8"),/name="theme-color" content="#0C1828"/);
+});

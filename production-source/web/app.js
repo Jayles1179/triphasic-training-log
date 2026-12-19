@@ -1156,13 +1156,21 @@ function sessionExercises(session) {
 }
 // --- RPE template surfaces (rendered only when the rpe program is active;
 // every other program's markup passes through untouched) -------------------
+let cgaSetupOpen = null; // the member's own open/closed choice this visit
 function rpeSetupPanelHTML() {
   const settings = rpeSettings();
   const gearLabels = typeof templateGearLabels !== "undefined" ? templateGearLabels :
     {cables:"Cable machine", dipBars:"Dip bars", stabilityBall:"Stability ball", medicineBall:"Medicine ball", kettlebells:"Kettlebells", treadmill:"Treadmill", bands:"Resistance bands", pullUp:"Pull-up bar"};
   const expLabels = {novice:"Novice", intermediate:"Intermediate", experienced:"Experienced"};
-  return `<section class="panel rpe-setup" aria-label="Template setup">
-    <h2>Template setup</h2>
+  // Your plan setup (mandate priority 3): open on the first visit so a new
+  // member sets experience and equipment before training; once any workout
+  // in this program has been started it folds to one summary line, so
+  // today's workout leads the screen. The same controls sit one tap away.
+  const trained = Object.values(state.sessions ?? {}).some(record => record && (record.finished || record.workoutStartedAt || record.workoutElapsedMs != null || record.circuitStartedAt));
+  const gearCount = Object.entries(gearLabels).filter(([key]) => settings.gear[key]).length;
+  const summary = `${expLabels[settings.experience] ?? "Experience"} · ${gearCount ? gearCount + " equipment " + (gearCount === 1 ? "choice" : "choices") : "bodyweight and dumbbells"}`;
+  return `<details class="panel rpe-setup" aria-label="Your plan setup"${(cgaSetupOpen ?? !trained) ? " open" : ""}>
+    <summary><h2>Your plan setup</h2><span class="rpe-setup-summary">${escapeHTML(summary)} · Edit</span></summary>
     <p class="muted">${essentialsProgram
       ? "Weighted sessions use dumbbells and a stable bench. Every lifting exercise has a bodyweight alternative. Turn on cable access only if you have a cable machine."
       : "Experience and equipment resolve the preset swap chains and scale accessory volume. Pre-ticked for a full basement gym — untick anything you don't have. Barbell, bench and dumbbells are always assumed; bodyweight is the floor."}</p>
@@ -1174,7 +1182,7 @@ function rpeSetupPanelHTML() {
       <label><input type="checkbox" data-rpe-health ${settings.appleHealth ? "checked" : ""}> Upload finished workouts to Apple Health</label>
       <button type="button" class="button" data-rpe-health-setup aria-expanded="${rpeHealthSetupOpen}">Shortcut setup</button></div></div>
     ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}` : ""}${conjugateProgram && typeof conjugateSetupHTML === "function" ? conjugateSetupHTML(settings) : ""}
-  </section>`;
+  </details>`;
 }
 // The one-time Shortcut recipe, mirrored word-for-word in intent from the
 // template's companion guide (Apple-Health-Shortcut-Setup.md): the app
@@ -2806,6 +2814,9 @@ function selectWorkoutSwap(id,key) {
   else delete record.swaps[id];
   persist();
 }
+// Only a tap on the summary is the member's choice (a panel that renders
+// open also fires "toggle", which must not count as one).
+view.addEventListener("click",event=>{ const summary=event.target.closest?.("details.rpe-setup>summary"); if (summary) cgaSetupOpen = !summary.parentElement.open; },true);
 view.addEventListener("click",event=>{
   const upcoming = event.target.closest("[data-next-workout]");
   if (upcoming) {
