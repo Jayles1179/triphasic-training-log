@@ -815,6 +815,31 @@ function cgaSetCoachAction(button) {
   } else return;
   answer.hidden=false;
 }
+// Exercise-specific tempo (Refs #54): a read-only strip on the performed set
+// that restates the tempo the program already wrote in the exercise's
+// coaching text. It never infers a duration from a rest timer, hold target
+// or RPE, and it stays out of the way where the PULSE Tempo Line runs.
+const workoutTempoPatterns = [
+  [/Lower for about 2 sec, pause 3 sec, then drive up\./i, [["Lower","~2 sec"],["Pause","3 sec"],["Lift","Drive up"]]],
+  [/Lower 5 sec, then drive up\./i, [["Lower","5 sec"],["Lift","Drive up"]]],
+  [/Lower for three seconds\b/i, [["Lower","3 sec"]]],
+  [/full 3-second pause\b/i, [["Pause","3 sec"]]],
+  [/Control the descent and accelerate up\./i, [["Lower","Controlled"],["Lift","Accelerate"]]],
+  [/Lower under control, then explode up\./i, [["Lower","Controlled"],["Lift","Explosive intent"]]],
+  [/Lower under control and drive up smoothly\./i, [["Lower","Controlled"],["Lift","Smooth"]]],
+  [/\b(?:Control the lowering phase|Control the lowering|Lower under control|lower with control)\b/i, [["Lower","Controlled"]]],
+  [/Pause briefly at the top\./i, [["Top","Brief pause"]]]
+];
+function workoutTempoCue(exercise) {
+  if (!exercise || exercise.tempo || !["reps","reps/side"].includes(exercise.unit)) return null;
+  const detail = String(exercise.detail ?? "");
+  return workoutTempoPatterns.find(([pattern]) => pattern.test(detail))?.[1] ?? null;
+}
+function workoutTempoBanner(exercise) {
+  const phases = workoutTempoCue(exercise);
+  if (!phases) return "";
+  return `<p class="cga-tempo-banner" data-tempo-cue><span class="cga-tempo-label">Tempo</span>${phases.map(([phase,cue])=>`<span class="cga-tempo-phase"><small>${escapeHTML(phase)}</small> <strong>${escapeHTML(cue)}</strong></span>`).join("")}</p>`;
+}
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
@@ -843,6 +868,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ` : ""}${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
     <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
       "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></p>
+    ${alreadyLogged ? "" : workoutTempoBanner(exercise)}
     ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
     <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
@@ -1919,6 +1945,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
     return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%;height:${Math.round(done/g.cards.length*100)}%"></i></span>`;
   }).join("");
   bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+    ${restartDayHTML(currentRecord())}
     <div class="cga-progress" role="img" aria-label="${completed.length} of ${cards.length} sets done">${segments}</div>
     ${trainerWorkoutLink(true)}
     ${cgaDensityHTML()}
@@ -1980,6 +2007,16 @@ function cgaRestartDay() {
       if (item?.startsWith(prefix) && item.endsWith(":"+key)) localStorage.removeItem(item);
     }
   } catch {}
+  // Clear only the selected workout, plus its transient set navigation.
+  if (flowRestingKey?.startsWith(key+":")) flowRestingKey=null;
+  if (flowNextKey?.startsWith(key+":")) flowNextKey=null;
+  for (const field of [...touchedLoadFields]) if (field.startsWith(key+":")) touchedLoadFields.delete(field);
+  if (typeof healthExportOptOuts!=="undefined") healthExportOptOuts.delete(key);
+  if (rpeCheckinDraft?.key===key) rpeCheckinDraft=null;
+  rpeFatigueEditOpen=false; rpeFatigueDraft=null;
+  landingTouched=true;
+  // A deletion intent survives reloads, so a stale server snapshot can't revive the workout.
+  if (typeof queueJournalReset==="function") queueJournalReset(key);
   delete state.sessions[key];
   cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false;
   persist();
@@ -1991,7 +2028,7 @@ function cgaRestartDay() {
 function restartDayHTML(record) {
   if (!cgaRestartable(record)) return "";
   const armed=cgaRestartArmed===keyFor(state.week,state.day);
-  return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to clear this day" : "Restart day"}</button>
+  return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to reset this workout" : "Reset workout"}</button>
     <small>${armed ? "Clears the clock and every set logged today. This can't be undone." : "Clears the clock and today's logged sets so you can start fresh."}</small></div>`;
 }
 // One-time cleanup (Jason, 2026-12-13): a day whose clock was started under
@@ -2078,6 +2115,7 @@ function cgaApplyCircuitFocus(panel) {
   else {
     bar.hidden=false;
     bar.innerHTML=`<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button" data-cga-finish>Finish</button></div>
+    ${restartDayHTML(currentRecord())}
       ${trainerWorkoutLink(true)}
     ${cgaDensityHTML()}
       <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;

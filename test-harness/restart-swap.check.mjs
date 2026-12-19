@@ -97,20 +97,33 @@ try {
   check("after the swap the card stays in focus with the list closed",
     takeover() && !ex().querySelector(".inline-swap-options") && [...doc.querySelectorAll(".set-card")].filter(c => !c.hidden && !c.closest("[hidden]")).length >= 1);
 
-  // --- Restart day ------------------------------------------------------------
-  click(doc.querySelector("[data-workout-pause]"));
-  await until(() => doc.querySelector("[data-restart-day]"));
-  check("Restart day shows on a started, unfinished day", /Restart day/.test(doc.querySelector("[data-restart-day]").textContent));
-  click(doc.querySelector("[data-restart-day]"));
-  await until(() => /Tap again/.test(doc.querySelector("[data-restart-day]")?.textContent ?? ""));
+  // --- Reset workout (in the active set view, without pausing) --------------
+  const resetInFocus = () => doc.querySelector("#cga-work-bar [data-restart-day]");
+  await until(() => resetInFocus());
+  check("Reset workout is visible in the active set view without pausing", takeover() && !!resetInFocus() && /Reset workout/.test(resetInFocus().textContent));
+  click(resetInFocus());
+  await until(() => /Tap again/.test(resetInFocus()?.textContent ?? ""));
   check("the first tap only arms it", !!window.eval("state").sessions["0-0"]);
-  click(doc.querySelector("[data-restart-day]"));
+  click(resetInFocus());
   await until(() => !window.eval("state").sessions["0-0"]);
   await sleep(1500);
   const saved = await journal();
   check("the second tap clears the day here and on the server",
     !window.eval("state").sessions["0-0"] && !saved.sessions?.["0-0"] && doc.querySelector("#start-workout").textContent.trim() === "Start workout" && !doc.querySelector("[data-restart-day]"));
   check("the workout clock is back to 0:00", doc.querySelector("#workout-clock").textContent === "0:00");
+  check("focus exited and the transient set cursor cleared", !takeover() && window.eval("flowNextKey")===null && window.eval("flowRestingKey")===null);
+  check("no reset is left pending once the server confirmed it", Object.keys(window.eval("pendingJournalResets")).length === 0);
+  click(doc.querySelector("#start-workout"));
+  await until(takeover);
+  await until(() => /Exercise 1 of .* (?:Set|Attempt) 1 of /i.test(doc.querySelector("#cga-work-bar .cga-where")?.textContent ?? ""));
+  check("a fresh start opens exercise one, set one", /Exercise 1 of .* (?:Set|Attempt) 1 of /i.test(doc.querySelector("#cga-work-bar .cga-where")?.textContent ?? ""), doc.querySelector("#cga-work-bar .cga-where")?.textContent);
+  // --- Reset from the paused view still works ---------------------------------
+  click(doc.querySelector("[data-workout-pause]"));
+  await until(() => doc.querySelector("[data-restart-day]"));
+  check("Reset workout also shows on a paused workout", /Reset workout/.test(doc.querySelector("[data-restart-day]")?.textContent ?? ""));
+  window.cgaRestartDay();
+  await sleep(1500);
+  check("the paused reset also clears the server copy", !(await journal()).sessions?.["0-0"]);
   // --- A day with a logged set but no clock (older data) can still pause ----
   window.eval("state").sessions["0-0"] = { sets: { squat: { 0: { load: "215", value: "3", rpe: "6.5", done: true } } }, note: "" };
   window.render();
@@ -118,7 +131,7 @@ try {
   check("a day with sets but no clock shows Pause", doc.querySelector("[data-workout-pause]")?.textContent === "Pause");
   click(doc.querySelector("[data-workout-pause]"));
   await until(() => doc.querySelector("[data-restart-day]"));
-  check("Pause there leaves the card and shows Restart day and Resume",
+  check("Pause there leaves the card and shows Reset workout and Resume",
     !takeover() && !!doc.querySelector("[data-restart-day]") && doc.querySelector("[data-workout-pause]")?.textContent === "Resume");
   window.close();
 } finally {
