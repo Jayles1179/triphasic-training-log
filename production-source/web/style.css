@@ -200,17 +200,20 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 .rpe-row b{min-width:32px;color:var(--ink)}
 .rpe-row span{flex:1}
 .rpe-row em{font-style:normal;color:var(--ink);white-space:nowrap}
-.rpe-row.z-red{border-left-color:#e5484d}
-.rpe-row.z-amber{border-left-color:#e8930c}
-.rpe-row.z-teal{border-left-color:#12a594}
+.rpe-row.z-red{border-left-color:#f87171}
+.rpe-row.z-amber{border-left-color:#facc15}
+.rpe-row.z-teal{border-left-color:#22c55e}
 .rpe-row.z-gray{border-left-color:#718097}
 .rpe-strip{display:flex;gap:2px}
-.rpe-strip i{flex:1;height:6px;border-radius:2px;opacity:.25}
-.rpe-strip i.on{opacity:1}
-.rpe-strip i.z-gray{background:#718097}
-.rpe-strip i.z-teal{background:#12a594}
-.rpe-strip i.z-amber{background:#e8930c}
-.rpe-strip i.z-red{background:#e5484d}
+.rpe-strip i{flex:1;min-width:0;height:6px;border-radius:2px;background:#718097;opacity:.25}
+.rpe-strip[data-rpe-zone="green"]{--rpe-lamp:#22c55e}
+.rpe-strip[data-rpe-zone="yellow"]{--rpe-lamp:#facc15}
+.rpe-strip[data-rpe-zone="red"]{--rpe-lamp:#f87171}
+.rpe-strip i.on{background:var(--rpe-lamp,#718097);opacity:.72}
+.rpe-strip.confirmed i.on{opacity:1;box-shadow:0 0 7px var(--rpe-lamp,#718097)}
+html[data-program="megan"] .rpe-strip[data-rpe-zone="green"]{--rpe-lamp:#15803d}
+html[data-program="megan"] .rpe-strip[data-rpe-zone="yellow"]{--rpe-lamp:#b77908}
+html[data-program="megan"] .rpe-strip[data-rpe-zone="red"]{--rpe-lamp:#dc2626}
 .rpe-caption{font-size:.78rem;color:var(--muted);line-height:1.25}
 .optional-tag{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:5px;font-size:.72rem;font-weight:800;padding:1px 7px;letter-spacing:.06em;vertical-align:2px}
 html[data-program="megan"]{--set-resting:#f87171;--set-resting-bg:#fef2f2;--set-next:#15803d;--set-next-bg:#e6f6ec}
@@ -1179,3 +1182,14 @@ html .pulse-layout .pulse-today>summary::after{color:var(--pulse-orange)}
 .workout-panel .inline-demo summary .cga-demo-origin{font-size:.75rem}
 .workout-panel .inline-demo[open] summary{display:flex}
 @media(max-width:460px){body.cga-takeover .workout-panel .set-card.up-next .log-row.loadless,.workout-panel[data-density="guided"] .set-card .log-row.loadless,.workout-panel[data-density="learn"] .set-card .log-row.loadless{grid-template-columns:repeat(2,minmax(0,1fr))}.workout-panel .set-card .log-row.loadless .cga-effort-field{grid-column:1/-1}}
+
+/* Confirmed effort sits in the existing timer dock, even after focus advances.
+   Scope compact's override to this small feedback row; no timer or set delay. */
+.workout-clock>.last-set-effort{flex:1 0 100%;display:grid;grid-template-columns:auto minmax(56px,1fr);align-items:center;gap:8px;border-top:1px solid rgba(255,255,255,.18);padding-top:6px;min-width:0}
+.workout-clock .last-set-effort strong{font-size:.73rem;font-weight:750;line-height:1.25;white-space:nowrap}
+.workout-panel[data-density="compact"] .last-set-effort .rpe-strip{display:flex}
+.last-set-effort .rpe-strip i{height:6px}
+body:has(.last-set-effort:not([hidden])){--cga-dock-clearance:calc(232px + env(safe-area-inset-bottom))}
+body:has(.last-set-effort:not([hidden])) .workout-panel.panel{padding-bottom:var(--cga-dock-clearance)}
+body:has(.last-set-effort:not([hidden])) .pulse-pt-bubble{bottom:calc(154px + env(safe-area-inset-bottom,0px))}
+@media(max-width:340px){.workout-clock>.last-set-effort{grid-template-columns:minmax(0,1fr);gap:4px}}

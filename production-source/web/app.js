@@ -3,6 +3,8 @@ let storageAvailable = true;
 const view = document.querySelector("#view");
 const statusLine = document.querySelector("#status");
 let activeRest;
+// Presentation only: the last successfully completed set, not a new journal field.
+let lastSetEffort = null;
 let timerTick;
 const restedSets = new Set();
 // Traffic-light set flow (first-client survey fix, all programs): when
@@ -83,9 +85,10 @@ const infoTips = {
 <div class="rpe-row z-amber"><b>7</b><span>Challenging, reps still fast</span><em>3 left</em></div>
 <div class="rpe-row z-teal"><b>6</b><span>Moderate</span><em>4 left</em></div>
 <div class="rpe-row z-teal"><b>5</b><span>Comfortable work</span><em>5+ left</em></div>
-<div class="rpe-row z-gray"><b>3–4</b><span>Easy, can chat</span><em></em></div>
-<div class="rpe-row z-gray"><b>1–2</b><span>Very light, warm-up</span><em></em></div>
+<div class="rpe-row z-teal"><b>3–4</b><span>Easy, can chat</span><em></em></div>
+<div class="rpe-row z-teal"><b>1–2</b><span>Very light, warm-up</span><em></em></div>
 </div>
+<p>The colors describe effort, not whether you passed the set. Follow your prescribed effort limit.</p>
 <p><strong>How the weight moves:</strong> “Squat 3×5 @ RPE 8” means pick a weight where you finish each set with about 2 reps left. Log RPE after each set — the app sets the next set's weight from it: under the day's cap it goes up, over the cap it comes down, and missed reps bring it down too, however easy the set felt. When the same weight feels easier week to week, you're getting stronger.</p>
 <p><strong>Typical targets:</strong> warm-ups and technique 5–6 · muscle building 7–9 · strength 7–9, with an occasional top set at 9–10 · beginners 6–8 while you learn to judge reps left.</p>
 <p><strong>Cardio — the talk test:</strong> 3–4 full conversation · 5–6 short sentences · 7–8 a few words at a time · 9–10 can't talk.</p>
@@ -476,6 +479,7 @@ function workoutClockHTML(record) {
       <button type="button" class="rest-chip" data-rest-chip="90">90</button>
       <button type="button" class="rest-chip ready" data-rest-ready>Ready →</button>
     </div>
+    <div id="last-set-effort" class="last-set-effort" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     ${notice}
   </div>`;
 }
@@ -619,12 +623,19 @@ function setRecorded(exercise,row) {
 function prescription(exercise) {
   return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${exercise.detail}</p>`;
 }
-// The RPE field's live teaching strip: a slim 1–10 color strip under
-// the input — gray 1–4, teal 5–6, amber 7–8, red 9–10, the info
-// panel chart's zones — with the segments up to the entered value lit,
-// and a caption translating the number into reps left as it is typed.
-// View-only: it reads the input's value and writes nothing anywhere.
-const rpeStripZones = ["z-gray","z-gray","z-gray","z-gray","z-teal","z-teal","z-amber","z-amber","z-red","z-red"];
+// The RPE strip is a preview as you type and a bright, single-zone
+// confirmation after Complete Set. The number stays exactly as entered in
+// the journal; the ten lamps round half steps visually to the nearest lamp.
+// Color describes effort, not whether the set met its prescribed cap.
+function rpeVisual(value) {
+  if (!validNumber(value)) return null;
+  const number = Number(value);
+  if (number < 1 || number > 10 || !Number.isInteger(number * 2)) return null;
+  const level = Math.round(number);
+  const zone = level <= 6 ? "green" : level <= 8 ? "yellow" : "red";
+  const label = number === 10 ? "Max effort" : level >= 9 ? "Very hard" : level >= 7 ? "Hard" : level >= 5 ? "Moderate" : "Light";
+  return {number,level,zone,label};
+}
 function rpeCaptionText(value) {
   // Empty/out-of-range: no caption. The field label already asks
   // effort question — repeating it under the strip was the
@@ -641,27 +652,50 @@ function rpeCaptionText(value) {
   if (rpe >= 3) return "Easy — lots left";
   return "Warm-up light";
 }
-function rpeStripHTML(value) {
-  const level = validNumber(value) ? Math.round(Number(value)) : 0;
-  const segments = rpeStripZones.map((zone, i) =>
-    `<i class="${zone}${i < level ? " on" : ""}"></i>`).join("");
-  return `<span class="rpe-strip" aria-hidden="true">${segments}</span><span class="rpe-caption">${rpeCaptionText(value)}</span>`;
+function rpeMeterHTML(value,confirmed=false) {
+  const visual = rpeVisual(value);
+  return `<span class="rpe-strip${confirmed && visual ? " confirmed" : ""}" data-rpe-zone="${visual?.zone ?? ""}" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i class="${i < (visual?.level ?? 0) ? "on" : ""}"></i>`).join("")}</span>`;
 }
-function paintRpeHint(input) {
+function rpeStripHTML(value,confirmed=false) {
+  return `${rpeMeterHTML(value,confirmed)}<span class="rpe-caption">${rpeVisual(value) ? rpeCaptionText(value) : ""}</span>`;
+}
+function paintRpeHint(input,confirmed=false) {
   const label = input?.closest("label");
   if (!label) return;
+  const visual = rpeVisual(input.value);
   const caption = label.querySelector(".rpe-caption");
-  if (caption) caption.textContent = rpeCaptionText(input.value);
-  const level = validNumber(input.value) ? Math.round(Number(input.value)) : 0;
-  label.querySelectorAll(".rpe-strip i").forEach((segment, i) =>
-    segment.classList.toggle("on", i < level));
+  if (caption) caption.textContent = visual ? rpeCaptionText(input.value) : "";
+  const meter = label.querySelector(".rpe-strip");
+  if (!meter) return;
+  meter.dataset.rpeZone = visual?.zone ?? "";
+  meter.classList.toggle("confirmed",confirmed && !!visual);
+  meter.querySelectorAll("i").forEach((segment,i)=>segment.classList.toggle("on",i < (visual?.level ?? 0)));
 }
-function logField(exercise,index,key,label,value,max,step,placeholder,min=0) {
+function loggedEffortHTML(value) {
+  const visual = rpeVisual(value);
+  if (!visual) return "";
+  return `<strong>Last set · ${visual.number}/10 · ${visual.label}</strong>${rpeMeterHTML(value,true)}`;
+}
+function paintLastSetEffort() {
+  const region = view.querySelector("#last-set-effort");
+  if (!region) return;
+  const record = currentRecord();
+  const row = lastSetEffort?.session === keyFor(state.week,state.day) && !record.finished ?
+    record.sets?.[lastSetEffort.logKey]?.[lastSetEffort.set] : null;
+  const html = row?.done ? loggedEffortHTML(row.rpe) : "";
+  const signature = html ? JSON.stringify([lastSetEffort, row.rpe]) : "";
+  if (region.dataset.effortSignature !== signature) {
+    region.dataset.effortSignature = signature;
+    region.innerHTML = html;
+  }
+  region.hidden = !html;
+}
+function logField(exercise,index,key,label,value,max,step,placeholder,min=0,confirmed=false) {
   if (key === "value" && !["min","ft","in","mi","km","yd","m"].includes(exercise.unit)) step = 1;
   // The RPE label carries the shared info button (survey fix): a client
   // who forgets what RPE means is looking at exactly this label.
   const labelHTML = key === "rpe" ? `<span class="field-label"><span class="cga-effort-guided">How hard did that feel?${label.includes("optional") ? " (optional)" : ""}</span><span class="cga-effort-compact">${label}</span> ${infoButtonHTML("rpe")}</span>` : label;
-  const hintHTML = key === "rpe" ? rpeStripHTML(value) : "";
+  const hintHTML = key === "rpe" ? rpeStripHTML(value,confirmed) : "";
   return `<label${key === "rpe" ? ' class="cga-effort-field"' : ""}>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" ${key==="rpe" && (rpeBodyweightChallengeSource(exercise) || label.includes("optional")) ? "data-optional-rpe" : ""} type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
 const valueLabel = {reps:"Reps", "reps/side":"Reps per side", ft:"Feet", in:"Inches", sec:"Seconds", "sec/side":"Seconds per side", min:"Minutes", mi:"Miles", km:"Kilometres", yd:"Yards", m:"Metres"};
@@ -817,7 +851,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${exercise.weighted ? logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
-    ${logField(exercise,index,"rpe",(exercise.weighted || exercise.challengeOnly) && !rpeBodyweightChallengeSource(exercise) ? "RPE" : "RPE (optional)",values.rpe,10,0.5,"1–10",1)}
+    ${logField(exercise,index,"rpe",(exercise.weighted || exercise.challengeOnly) && !rpeBodyweightChallengeSource(exercise) ? "RPE" : "RPE (optional)",values.rpe,10,0.5,"1–10",1,confirmed)}
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
     ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${validNumber(values.load) ? " · " + escapeHTML(String(values.load)) + " lb" : ""} · ${escapeHTML(String(displayResult(exercise,values.value)))} ${escapeHTML(valueLabel[exercise.unit] ?? "")}${validNumber(values.rpe) ? " · RPE " + escapeHTML(String(values.rpe)) : ""}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
@@ -2338,6 +2372,7 @@ function updateTimer() {
   const visible = activeRest?.session===keyFor(state.week,state.day) ? activeRest : null;
   const banner = view.querySelector(".workout-clock");
   if (!banner) return;
+  paintLastSetEffort();
   const restLabel = banner.querySelector("#rest-label");
   const output = banner.querySelector("#timer");
   const stop = banner.querySelector("#stop-rest");
@@ -2497,6 +2532,7 @@ view.addEventListener("input",event=>{
   if (!field.matches("[data-field],[data-score],#notes,#duration") || currentRecord().finished) return;
   if (field.validity && !field.validity.valid) {
     field.setAttribute("aria-invalid","true");
+    if (field.dataset.field==="rpe") paintRpeHint(field);
     return;
   }
   field.removeAttribute("aria-invalid");
@@ -2521,6 +2557,7 @@ view.addEventListener("input",event=>{
     const logged = setRecorded(exercise,record.sets[exerciseLogKey(exercise)]?.[card.dataset.rowSet]);
     const confirmed = logged && (record.sets[exerciseLogKey(exercise)][card.dataset.rowSet].done || record.finished);
     card.classList.toggle("recorded",confirmed && saved);
+    paintLastSetEffort();
     card.querySelector(".set-status").textContent = saved ? (confirmed ? "Set logged" : logged ? "Draft saved" : "") : "Could not save in this browser.";
     const status = sessionStatus(record);
     view.querySelector("#start-workout").textContent = workoutAction(status);
@@ -2561,7 +2598,12 @@ function advanceSet(button) {
   status.textContent = saved ? "Set logged" : "Set waiting to sync";
   button.focus({preventScroll:true});
   updateNextSet(card);
-  if (saved) startSetRest(card);
+  if (saved) {
+    lastSetEffort = {session:keyFor(state.week,state.day),logKey:card.dataset.rowLogKey,set:card.dataset.rowSet};
+    paintRpeHint(card.querySelector('input[data-field="rpe"]'),true);
+    paintLastSetEffort();
+    startSetRest(card);
+  }
   if (saved) { advanceFlow(card); cgaApplyWorkoutFocus(true); }
   if (saved && !furnaceProgram) refreshRpeChallenges();
   // Conjugate: the ME panel — top set so far, the two-miss shutdown

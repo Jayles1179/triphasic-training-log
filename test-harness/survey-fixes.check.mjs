@@ -266,6 +266,9 @@ try {
     doneCard.querySelectorAll(".rpe-strip i.on").length === 5 &&
     doneCard.querySelector(".rpe-caption")?.textContent === "≈ 5+ reps left",
     doneCard.querySelector(".rpe-caption")?.textContent ?? "");
+  check("(d) RPE 5 confirms the green zone in the rest dock",
+    !rDoc.querySelector("#last-set-effort")?.hidden && rDoc.querySelector("#last-set-effort .rpe-strip.confirmed")?.dataset.rpeZone==="green" &&
+    rDoc.querySelectorAll("#last-set-effort i.on").length===5 && rDoc.querySelector("#last-set-effort").textContent.includes("5/10 · Moderate"));
   check("(d) the prefilled up-next card's strip and caption are painted too",
     nextCard.querySelectorAll(".rpe-strip i.on").length === 5 &&
     nextCard.querySelector(".rpe-caption")?.textContent === "≈ 5+ reps left",

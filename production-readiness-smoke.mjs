@@ -80,6 +80,28 @@ assert.match(completedProgress,/<summary>Your progress<\/summary>/);
 assert.match(completedProgress,/href="#progress">View full progress<\/a>/);
 assert.ok(dashboardSource.includes('Workouts completed')&&dashboardSource.includes('Readiness check-ins')&&dashboardSource.includes('Personal bests')&&!dashboardSource.includes('Your momentum'));
 console.log('LIVE POST-WORKOUT PROGRESS: plain-language progress, completed workout recap and My progress navigation verified');
+// Execute the actual deployed meter helper, not a parallel implementation.
+const effortStart = progressSource.indexOf("function rpeVisual(value)");
+const effortEnd = progressSource.indexOf("function paintLastSetEffort",effortStart);
+assert.ok(effortStart>=0 && effortEnd>effortStart);
+const effortContext=vm.createContext({validNumber:value=>value!=="" && value!=null && Number.isFinite(Number(value))});
+vm.runInContext(progressSource.slice(effortStart,effortEnd),effortContext);
+for (const [number,zone,level,label] of [[3,"green",3,"Light"],[6,"green",6,"Moderate"],[7,"yellow",7,"Hard"],[8,"yellow",8,"Hard"],[9,"red",9,"Very hard"],[10,"red",10,"Max effort"],[6.5,"yellow",7,"Hard"]]) {
+  const rendered=vm.runInContext(`loggedEffortHTML(${number})`,effortContext);
+  assert.ok(rendered.includes(`data-rpe-zone="${zone}"`) && rendered.includes(`${number}/10 · ${label}`));
+  assert.equal((rendered.match(/class="on"/g)??[]).length,level);
+  assert.match(rendered,/rpe-strip confirmed/);
+}
+assert.equal(vm.runInContext('loggedEffortHTML("")',effortContext),'');
+assert.equal(vm.runInContext('loggedEffortHTML(11)',effortContext),'');
+const effortCss=await request(origin+'/style.css?effort='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+assert.equal(effortCss.status,200);
+const effortStyle=await effortCss.text();
+assert.equal(effortStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'));
+for(const zone of ["green","yellow","red"])assert.ok(effortStyle.includes(`data-rpe-zone="${zone}"`));
+assert.ok(progressSource.includes('id="last-set-effort"')&&progressSource.includes('paintLastSetEffort();')&&effortStyle.includes('.rpe-strip.confirmed i.on'));
+console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exact rating and rest-dock feedback verified');
+
 
 
 const input={date:new Date().toISOString().slice(0,10),jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
@@ -158,7 +180,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261218-progress')&&shellHTML.includes('style.css?v=20261218-progress')&&shellHTML.includes('exercise-videos.js?v=20261218-guide'));
+assert.ok(shellHTML.includes('app.js?v=20261218-effort')&&shellHTML.includes('style.css?v=20261218-effort')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});

@@ -144,8 +144,22 @@ try {
   // Log the first set, then look back.
   const first = doc.querySelector(".set-card.up-next");
   for (const input of first.querySelectorAll("input")) { input.value = input.dataset.field === "rpe" ? "7" : "5"; input.dispatchEvent(new window.Event("input", { bubbles: true })); }
+  const firstMeter = first.querySelector(".rpe-strip");
+  check("typed effort previews seven yellow lamps, without a completion confirmation",
+    firstMeter.dataset.rpeZone==="yellow" && firstMeter.querySelectorAll("i.on").length===7 &&
+    !firstMeter.classList.contains("confirmed") && doc.querySelector("#last-set-effort").hidden);
   click(first.querySelector("[data-next-set]"));
   await until(() => first.classList.contains("recorded"));
+  const confirmedEffort = doc.querySelector("#last-set-effort");
+  check("Complete Set confirms the yellow meter and keeps it visible after advancing",
+    firstMeter.classList.contains("confirmed") && !confirmedEffort.hidden &&
+    confirmedEffort.textContent.includes("7/10 · Hard") &&
+    confirmedEffort.querySelector(".rpe-strip.confirmed")?.dataset.rpeZone==="yellow" &&
+    confirmedEffort.querySelectorAll("i.on").length===7 && doc.querySelector(".set-card.up-next")!==first);
+  click(doc.querySelector('#cga-work-bar [data-cga-density="compact"]'));
+  check("confirmed effort remains available in Compact mode", !confirmedEffort.hidden &&
+    confirmedEffort.querySelectorAll("i.on").length===7);
+  click(doc.querySelector('#cga-work-bar [data-cga-density="guided"]'));
   click(doc.querySelector("[data-cga-lookback]"));
   await until(lookBack);
   check("Whole workout opens the read-only look-back", lookBack() && !body());
@@ -154,8 +168,17 @@ try {
   click(doc.querySelector("[data-cga-fix]"));
   await until(body);
   check("Fix reopens that logged set as the card", body() && doc.querySelector(".set-card.up-next") === first && /fixing/.test(doc.querySelector(".cga-where").textContent));
+  const effortInput = first.querySelector('input[data-field="rpe"]');
+  effortInput.value="9";
+  effortInput.dispatchEvent(new window.Event("input",{bubbles:true}));
+  check("editing logged effort clears the confirmation until Complete Set",
+    doc.querySelector("#last-set-effort").hidden && !firstMeter.classList.contains("confirmed"));
   click(first.querySelector("[data-next-set]"));
   await until(() => doc.querySelector(".set-card.up-next") !== first);
+  check("edited effort is confirmed as nine red lamps, never the old seven",
+    doc.querySelector("#last-set-effort .rpe-strip.confirmed")?.dataset.rpeZone==="red" &&
+    doc.querySelector("#last-set-effort").textContent.includes("9/10 · Very hard") &&
+    doc.querySelectorAll("#last-set-effort i.on").length===9);
   check("after Fix + Done the next unlogged set returns", doc.querySelector(".set-card.up-next") !== first && shownCards() === 1);
 
   // Pause freezes the clock and shows the normal page; Resume returns to the card.
@@ -179,7 +202,7 @@ try {
 
   window.location.hash = "#progress";
   await until(() => !body());
-  check("leaving the Workouts tab ends the takeover", !body() && !lookBack());
+  check("leaving the Workouts tab ends the takeover", !body() && !lookBack() && !doc.querySelector("#last-set-effort"));
   // Learn/Guided/Compact are reversible visual levels, never a training tier.
   window.location.hash="#workouts";
   await until(() => body() && doc.querySelector(".set-card.up-next"));
@@ -225,6 +248,7 @@ try {
   if (healthToggle) healthToggle.checked = false;
   click(doc.querySelector("#finish"));
   await until(() => doc.querySelector("#finish")?.textContent === "Reopen workout");
+  check("finished workout hides the transient last-set effort", doc.querySelector("#last-set-effort")?.hidden===true);
   const endProgress = doc.querySelector(".workout-panel details.workout-momentum");
   check("completed workout displays progress at the end, expanded for the recap",
     !!endProgress?.open && endProgress === doc.querySelector(".workout-panel")?.lastElementChild &&
