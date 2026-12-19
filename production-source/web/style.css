@@ -1216,3 +1216,11 @@ body:not(.cga-takeover) .set-card.recorded .cga-tempo-banner{display:none}
 html[data-program="megan"] .cga-tempo-banner{background:var(--panel);border-color:var(--line);border-left-color:var(--accent);color:var(--ink)}
 html[data-program="megan"] .cga-tempo-label{color:var(--accent)}
 html[data-program="megan"] .cga-tempo-phase small{color:var(--muted)}
+/* Weekly progress report (mandate priority 4). */
+.weekly-report h2{margin:0 0 12px}
+.weekly-report h3{margin:16px 0 6px;font-size:.95rem}
+.weekly-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:720px){.weekly-report-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.weekly-report-list{margin:0;padding-left:1.2em;display:grid;gap:6px;line-height:1.4}
+.weekly-report-list.wins li::marker{color:var(--cga-success,#a3dfb8)}
+.weekly-report-list.next li::marker{color:var(--cga-coach,#B7A9FF)}

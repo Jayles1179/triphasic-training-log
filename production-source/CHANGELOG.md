@@ -1,3 +1,10 @@
+## 2026-12-19 — Personalized weekly progress report (mandate priority 4)
+
+My progress now opens (after the progress overview) with "Your last 7 days": workouts, sets completed, volume lifted (with the change against the 7 days before) and average effort; "Worth celebrating" (weekly milestone, lifetime workout milestones 1/5/10/25/50/…, new personal records, more workouts than the week before); and "Your next steps" — at most three actions chosen from the member's own history: restart after a quiet week, plan the workouts still needed to reach 2 a week, ease off when most rated sets were 9.5–10, follow the weight suggestion when sets were easy, recover after a 30%+ volume jump, a lift flat for three ordinary workouts (keep reps clean or ask CGA Coach about a swap), do the readiness check-in where the program uses one, and a lighter-week note on unload/recovery weeks.
+- Derived from finished workouts in the journal on every render; nothing stored, no journal or prescription change. Existing copy rules hold (no streak-loss, "beat" or verdict wording). Members under screening caps see bodyweight reps and no load figures, PRs or load advice.
+- Verification of the underlying figures: the new suite re-derives volume, sets, PRs and history windows from hand-computed fixtures over the real program tables (unfinished workouts never counted), alongside the existing volume/dashboard/trophy suites.
+- Assets 20261219-report (app.js, stats.js, dashboard.js, style.css); stats.js joins the deploy byte check; the production smoke runs the live report engine over live program tables and renders the live card.
+- Tests: new weekly-report.check.mjs (21 checks).
 ## 2026-12-19 — Reset workout from the active set, and exercise-specific tempo (Refs #45, #54; mandate priority 7)
 
 Reconciles the two stale, conflicting drafts (#45, #54) onto current main.

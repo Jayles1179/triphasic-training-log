@@ -59,7 +59,7 @@ console.log('LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout a
 // Confirm the post-workout progress disclosure and the permanent progress
 // destination on the exact live source, without writing a member record.
 assert.match(shellHTML, /href="#progress" data-tab="progress">My progress<\/a>/);
-assert.match(shellHTML, /dashboard\.js\?v=20261218-progress/);
+assert.match(shellHTML, /dashboard\.js\?v=20261219-report/);
 const progressAssetResponse=await request(origin+'/app.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
 const dashboardResponse=await request(origin+'/dashboard.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
 assert.equal(progressAssetResponse.status,200);
@@ -106,7 +106,7 @@ console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exa
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261219-reset'));
+assert.ok(shellHTML.includes('style.css?v=20261219-report'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-reset')&&shellHTML.includes('style.css?v=20261219-reset')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-report')&&shellHTML.includes('style.css?v=20261219-report')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -301,3 +301,24 @@ assert.equal(tempoContext.workoutTempoBanner({unit:'reps',detail:'Squat for reps
 assert.equal(tempoContext.workoutTempoBanner({unit:'sec',detail:'Lower 5 sec, then drive up.'}),'');
 assert.equal(tempoContext.workoutTempoBanner({unit:'reps',tempo:'3-1-2',detail:'Lower 5 sec, then drive up.'}),'');
 console.log('LIVE RESET WORKOUT + TEMPO: tested shell versions, exact app.js/journal.js/program.js, reset in the active set view with a durable deletion intent, tempo strip from live program text only');
+// Weekly progress report (mandate priority 4): the exact tested stats.js and
+// dashboard.js are live, My progress mounts the report, and the LIVE report
+// engine reproduces a hand-computed week over the LIVE program tables.
+const liveReport={};
+for(const name of ['stats.js','dashboard.js','program.js','engine.js','swaps.js','progression.js','trophies.js']){
+  const asset=await request(origin+'/'+name+'?report='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+  assert.equal(asset.status,200,name);
+  liveReport[name]=await asset.text();
+  if(['stats.js','dashboard.js'].includes(name)) assert.equal(liveReport[name],await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'),'Live asset mismatch: '+name);
+}
+const reportApp=await (await request(origin+'/app.js?report='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
+assert.ok(reportApp.includes('${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}'),'Live My progress does not mount the weekly report');
+const reportContext=vm.createContext({console,state:{week:0,day:0},document:{querySelector:()=>({content:'live-check'}),addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},screeningCaps:null});
+for(const name of ['program.js','engine.js','swaps.js','progression.js','stats.js','trophies.js','dashboard.js']) vm.runInContext(liveReport[name],reportContext,{filename:name});
+reportContext.state.sessions={"1-0":{finished:"2026-03-17T12:00:00.000Z",sets:{squat:{0:{load:200,value:5,rpe:7,done:true}}}},
+  "3-0":{finished:"2026-03-24T12:00:00.000Z",sets:{squat:{0:{load:210,value:5,rpe:7,done:true},1:{load:210,value:5,rpe:7,done:true}}}}};
+const liveWeek=JSON.parse(vm.runInContext('JSON.stringify(statsWeeklyReport(statsHistory(state.sessions),state.sessions,new Date("2026-03-30T12:00:00.000Z"),{}))',reportContext));
+assert.equal(liveWeek.workouts,1);assert.equal(liveWeek.tonnage,2100);assert.equal(liveWeek.priorTonnage,1000);assert.equal(liveWeek.volumeChange,110);assert.equal(liveWeek.records.length,1);
+const liveCard=vm.runInContext('weeklyReportHTML(new Date("2026-03-30T12:00:00.000Z"))',reportContext);
+assert.match(liveCard,/Your last 7 days/);assert.match(liveCard,/2,100 lb/);assert.match(liveCard,/Your next steps/);
+console.log('LIVE WEEKLY PROGRESS REPORT: exact stats.js/dashboard.js, mounted on My progress, live engine reproduces hand-computed week (2,100 lb, +110%, 1 PR) and renders the card');

@@ -1824,7 +1824,7 @@ function renderProgress() {
     <div class="metric"><span>${retestLabel || "Retest"}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?

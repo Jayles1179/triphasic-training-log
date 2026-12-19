@@ -268,3 +268,28 @@ document.addEventListener("click", event => {
   dashFrame = button.dataset.dashFrame;
   render();
 });
+
+// ---- Weekly progress report (mandate priority 4) -----------------------------
+// The top of My progress: the last 7 days against the 7 before, what to be
+// proud of, and up to three next steps from the member's own history.
+function weeklyReportHTML(now = new Date()) {
+  if (typeof statsWeeklyReport !== "function") return "";
+  const capped = dashCapped();
+  const report = statsWeeklyReport(statsHistory(state.sessions), state.sessions, now,
+    {capped, weeklyTarget: typeof MOMENTUM_WEEKLY_TARGET !== "undefined" ? MOMENTUM_WEEKLY_TARGET : 2});
+  const compare = (value, before, unit) => before ? `${value > before ? "up" : value < before ? "down" : "same as"} ${value === before ? "the 7 days before" : `from ${before}${unit}`}` : "first week to compare";
+  const stats = [
+    ["Workouts", `${report.workouts}`, compare(report.workouts, report.priorWorkouts, "")],
+    ["Sets completed", `${report.sets}`, compare(report.sets, report.priorSets, "")],
+    capped ? ["Bodyweight reps", `${report.bodyweightReps}`, "load figures stay off while screening caps apply"]
+      : ["Volume lifted", dashLb(report.tonnage ?? 0), report.volumeChange === null ? "first week to compare" : `${report.volumeChange > 0 ? "+" : ""}${report.volumeChange}% vs the 7 days before`],
+    ["Average effort", report.avgRpe === null ? "—" : `RPE ${report.avgRpe}`, "how hard sets felt, 1–10"]
+  ];
+  return `<section class="panel weekly-report" aria-labelledby="weekly-report-heading">
+    <h2 id="weekly-report-heading">Your last 7 days</h2>
+    <div class="weekly-report-grid">${stats.map(([label, value, note]) =>
+      `<div class="momentum-stat"><span>${dashEscape(label)}</span><strong>${dashEscape(value)}</strong><small>${dashEscape(note)}</small></div>`).join("")}</div>
+    ${report.recognition.length ? `<h3>Worth celebrating</h3><ul class="weekly-report-list wins">${report.recognition.map(line => `<li>${dashEscape(line)}</li>`).join("")}</ul>` : ""}
+    ${report.next.length ? `<h3>Your next steps</h3><ul class="weekly-report-list next">${report.next.map(step => `<li data-report-step="${dashEscape(step.id)}">${dashEscape(step.text)}</li>`).join("")}</ul>` : ""}
+  </section>`;
+}
