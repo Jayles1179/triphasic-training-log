@@ -326,7 +326,7 @@ assert.match(liveTempo,/Tempo<\/span>.*Lower.*5 sec.*Lift.*Drive up/);
 assert.equal(tempoContext.workoutTempoBanner({unit:'reps',detail:'Squat for reps.'}),'');
 assert.equal(tempoContext.workoutTempoBanner({unit:'sec',detail:'Lower 5 sec, then drive up.'}),'');
 assert.equal(tempoContext.workoutTempoBanner({unit:'reps',tempo:'3-1-2',detail:'Lower 5 sec, then drive up.'}),'');
-console.log('LIVE RESET WORKOUT + TEMPO: tested shell versions, exact app.js/journal.js/program.js, reset in the active set view with a durable deletion intent, tempo strip from live program text only');
+console.log('LIVE RESET WORKOUT + TEMPO: tested shell versions, exact app.js/journal.js/program.js, reset in Workout settings with a durable deletion intent, tempo strip from live program text only');
 // Weekly progress report (mandate priority 4): the exact tested stats.js and
 // dashboard.js are live, My progress mounts the report, and the LIVE report
 // engine reproduces a hand-computed week over the LIVE program tables.
