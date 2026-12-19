@@ -153,6 +153,56 @@ function furnaceStarted(record) {
 function notify(message) {
   statusLine.textContent = message;
 }
+// Apple Health (mandate priority 5): inside the CGA Athletics iPhone app a
+// finished workout can be saved to Apple Health by the app itself (HealthKit,
+// write-only: CGA asks to save workouts and never reads Health data). Off
+// until the member opts in on this device; ticking the box shows Apple's
+// permission sheet, and turning it off stops future saves (Health access
+// itself is managed in the Health app). Each workout carries one stable
+// HealthKit sync identifier (account, program, workout), so saving again —
+// a reopened and re-finished workout, a retry, a second tap — replaces the
+// earlier record instead of adding a duplicate. In a browser the plugin is
+// absent and nothing renders. The journal is never changed.
+const cgaHealthPrefKey = () => "cga-apple-health:" + (typeof journalAccount !== "undefined" ? journalAccount : "default");
+function cgaNativeHealth() {
+  const plugin = window.Capacitor?.Plugins?.CGANative;
+  return plugin?.healthSaveWorkout && plugin?.healthAuthorize ? plugin : null;
+}
+function cgaHealthOn() {
+  try { return localStorage.getItem(cgaHealthPrefKey()) === "on"; } catch { return false; }
+}
+function cgaHealthSetPref(on) {
+  try { localStorage.setItem(cgaHealthPrefKey(), on ? "on" : "off"); } catch {}
+}
+function cgaHealthWorkout(record, key, session) {
+  const finished = Date.parse(record?.finished);
+  const minutes = Number(durationMinutes(record ?? {}));
+  if (!Number.isFinite(finished) || !Number.isFinite(minutes) || minutes <= 0) return null;
+  const program = typeof programMeta !== "undefined" ? programMeta.program : "default";
+  const conditioning = !!(session?.furnaceCircuit || session?.rpeCircuit || session?.rpeAnchor === "conditioning");
+  return {
+    syncId: ["cga", typeof journalAccount !== "undefined" ? journalAccount : "default", program, key].join(":"),
+    start: new Date(finished - Math.round(minutes * 60000)).toISOString(),
+    end: new Date(finished).toISOString(),
+    activity: conditioning ? "hiit" : "strength",
+    title: String(session?.name ?? "CGA workout").slice(0, 80)
+  };
+}
+function cgaNativeHealthHTML(saved, session) {
+  if (!cgaNativeHealth() || saved.finished || session.optional) return "";
+  return `<label class="health-export"><input id="cga-native-health" type="checkbox" ${cgaHealthOn() ? "checked" : ""}>
+      <span><strong>Save workouts to Apple Health</strong><small>Saves this workout's type, start time and duration when you tap Finish. CGA only writes to Health; turn access off any time in the Health app.</small></span></label>`;
+}
+async function cgaNativeHealthSave(record, key, session) {
+  const plugin = cgaNativeHealth();
+  if (!plugin || !cgaHealthOn()) return;
+  const workout = cgaHealthWorkout(record, key, session);
+  if (!workout) { notify("Workout saved. Apple Health needs the workout clock or a duration."); return; }
+  try {
+    const result = await plugin.healthSaveWorkout(workout);
+    if (result?.saved) notify("Workout saved here and to Apple Health.");
+  } catch { notify("Workout saved. Apple Health didn't accept it — check CGA Athletics in the Health app's Sharing settings."); }
+}
 // iOS app hook: inside the CGA Athletics app, a finished workout tells the
 // native layer how many workouts this journal has finished, after the
 // completion summary has rendered — the native side decides, within
@@ -1585,6 +1635,7 @@ function furnaceSessionHTML(session,saved) {
     ${furnaceScoreHTML(session,saved)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="How the circuit felt, swaps or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
+    ${cgaNativeHealthHTML(saved,session)}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
     ${workoutProgressHTML(saved)}
     </section></div>`;
@@ -1622,7 +1673,8 @@ function renderSession() {
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
     ${typeof sessionRecapHTML === "function" ? sessionRecapHTML(saved) : ""}
-    ${!saved.finished && !session.optional && (typeof healthExportEnabled === "undefined" || healthExportEnabled) ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
+    ${cgaNativeHealthHTML(saved,session)}
+    ${!cgaNativeHealth() && !saved.finished && !session.optional && (typeof healthExportEnabled === "undefined" || healthExportEnabled) ? `<label class="health-export"><input id="send-apple-health" type="checkbox"
       ${healthExportOptOuts.has(keyFor(state.week,state.day)) ? "" : "checked"}>
       <span><strong>Send to Apple Health on finish</strong><small>Requires the Log Triphasic Workout iPhone Shortcut. Skip if your Watch recorded this session.</small></span></label>` : ""}
     ${rpeProgram && saved.finished && rpeSettings().appleHealth ? `<div class="rpe-health-send">
@@ -3312,6 +3364,7 @@ view.addEventListener("click",event=>{
     if (saved) notify(record.finished ? "Workout saved to your weekly and monthly logs." : "Workout reopened.");
     document.querySelector("#finish").focus({preventScroll:true});
     if (record.finished && saved && !previewActive()) cgaNativeWorkoutFinished();
+    if (record.finished && saved && !previewActive()) cgaNativeHealthSave(record, keyFor(state.week,state.day), getSession(state.week,state.day,record));
     if (sendToHealth && saved && !previewActive()) {
       const shortcut = healthShortcutURL(record);
       if (shortcut) window.location.href = shortcut;
@@ -3355,6 +3408,16 @@ view.addEventListener("change",event=>{
       rpeSaveSettings(settings);
     }
     render();
+  } else if (input.id==="cga-native-health") {
+    const plugin = cgaNativeHealth();
+    if (!input.checked || !plugin) { cgaHealthSetPref(false); return; }
+    input.disabled = true;
+    plugin.healthAuthorize().then(result => {
+      const ok = !!result?.available && !!result?.authorized;
+      cgaHealthSetPref(ok);
+      input.checked = ok;
+      if (!ok) notify(result?.available === false ? "Apple Health isn't available on this device." : "Apple Health access is off. Allow CGA Athletics to write workouts in the Health app, then try again.");
+    }).catch(() => { cgaHealthSetPref(false); input.checked = false; }).finally(() => { input.disabled = false; });
   } else if (input.id==="send-apple-health") {
     const key = keyFor(state.week,state.day);
     if (input.checked) healthExportOptOuts.delete(key);

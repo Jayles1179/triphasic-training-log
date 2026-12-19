@@ -1,3 +1,10 @@
+## 2026-12-19 — Apple Health export in the iPhone app (mandate priority 5)
+
+Inside the CGA Athletics iPhone app, every program's finish panel offers "Save workouts to Apple Health" (off until the member turns it on, remembered per account on that device). Turning it on shows Apple's permission sheet; finishing then saves the workout (strength or HIIT type, start time and duration — nothing else) through HealthKit.
+- Privacy: write-only — CGA requests permission to save workouts and no read access, so it never sees Health data; nothing leaves the phone; the journal is unchanged. Turning the box off stops saves; Health access is managed in the Health app.
+- No duplicates: each workout carries one HealthKit sync identifier (account, program, workout) with an increasing sync version, so a retry or a reopened and re-finished workout replaces the earlier record instead of adding another.
+- Native: HealthKit entitlement, usage descriptions, `healthAuthorize` / `healthSaveWorkout` in the CGA plugin (HKWorkoutBuilder; validated ids and times). The iOS build workflow asserts the entitlement and usage string. Browsers render nothing and keep the existing Shortcut flow for Jason's program.
+- Assets 20261219-health (app.js). Tests: new apple-health.test.mjs (7); the production smoke runs the live helpers against a stub of the native plugin. On-device HealthKit writes are verified via TestFlight (Apple account steps in ios-app/RELEASE.md).
 ## 2026-12-19 — Live evidence for every-program access (mandate priority 6)
 
 The deploy's D1 report could not run (the deploy token has no D1 read scope; the step was non-blocking). It is replaced by `GET /api/ops/access-check`: aggregate counts only (migration column present, active members, every-program members, every-program members missing a template), readable only by the owner and the production test account, never by members. The authenticated production smoke requires the migration and zero missing templates. entitlements.check.mjs 40/40.

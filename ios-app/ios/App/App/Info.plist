@@ -39,6 +39,10 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>CGA Athletics saves the workouts you finish (type, start time and duration) to Apple Health when you turn this on.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>CGA Athletics does not read your Health data. It only saves the workouts you finish, when you turn this on.</string>
 	<key>CGAAppStoreID</key>
 	<string></string>
 	<key>UIUserInterfaceStyle</key>
