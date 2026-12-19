@@ -1997,42 +1997,76 @@ function activeTab() {
   return ["progress","conditioning","swaps","achievements","trainer","about"].includes(hash) ? hash : "workouts";
 }
 
-// CGA shared workout focus and performance monitoring. All limits are
-// conservative training heuristics, not a diagnosis of overtraining.
-const cgaFatigueConfig = Object.freeze({"triggerRpe":8,"triggerSets":5,"recoveryRpe":7,"recoverySets":2,"reduction":0.05,"declineReduction":0.1,"trendDays":28,"trendDrop":0.1,"trendRpeRise":1});
+// Current-workout fatigue can ease a load suggestion. The separate
+// performance trend only describes comparable training history.
+const cgaFatigueConfig = Object.freeze({
+  triggerRpe:8, triggerSets:5, recoveryRpe:7, recoverySets:2, reduction:0.05, severeReduction:0.10,
+  trendDays:28, trendMinSpanDays:7, trendDrop:0.10, trendRpeRise:1
+});
 function cgaFatigueState(rows, config) {
   let streak=0, movements=new Set(), active=false, recovery=0, severity=0;
   for (const row of rows) {
     if (!row.done) continue;
-    const rpe=row.rpe==="" || row.rpe==null ? NaN : Number(row.rpe);
-    if (Number.isFinite(rpe) && rpe>=config.triggerRpe) {
+    const rpe=Number(row.rpe);
+    const rated=rpe>=1 && rpe<=10;
+    if (rated && rpe>=config.triggerRpe) {
       streak++; movements.add(row.movement); recovery=0;
       if (streak>=config.triggerSets && movements.size>=2) active=true;
-      if (active) severity=Math.max(severity, rpe>=9 || row.missed ? config.declineReduction : config.reduction);
+      if (active) severity=Math.max(severity, rpe>=9 || row.missed ? config.severeReduction : config.reduction);
     } else {
       streak=0; movements.clear();
-      if (Number.isFinite(rpe) && rpe<=config.recoveryRpe && !row.missed) recovery++;
+      if (rated && rpe<=config.recoveryRpe && !row.missed) recovery++;
       else recovery=0;
       if (recovery>=config.recoverySets) {active=false; severity=0;}
     }
   }
   return {active,streak,reduction:active?severity:0};
 }
-function cgaPerformanceTrend(sessions, logKey, config) {
-  const finished=Object.values(sessions).filter(s=>s.finished && Number.isFinite(Date.parse(s.finished)))
-    .sort((a,b)=>Date.parse(a.finished)-Date.parse(b.finished));
-  if (!finished.length) return null;
-  const cutoff=Date.parse(finished.at(-1).finished)-config.trendDays*86400000;
-  const summaries=finished.filter(s=>Date.parse(s.finished)>=cutoff).map(s=>{
-    const rows=Object.values(s.sets?.[logKey]??{}).filter(row=>row.done && row.load!=="" && row.load!=null && row.value!=="" && row.value!=null && row.rpe!=="" && row.rpe!=null && [row.load,row.value,row.rpe].every(v=>Number.isFinite(Number(v))));
-    if (!rows.length || !rows.every(row=>Number(row.load)===Number(rows[0].load))) return null;
-    return {load:Number(rows[0].load),count:rows.length,reps:rows.reduce((n,row)=>n+Number(row.value),0),rpe:rows.reduce((n,row)=>n+Number(row.rpe),0)/rows.length};
-  }).filter(Boolean);
-  const recent=summaries.slice(-3);
-  if (recent.length!==3 || !recent.every(s=>s.load===recent[0].load && s.count===recent[0].count)) return null;
-  const [a,b,c]=recent;
-  if (a.reps>0 && b.reps<a.reps && c.reps<b.reps && c.reps<=a.reps*(1-config.trendDrop) && b.rpe>=a.rpe && c.rpe>=b.rpe && c.rpe-a.rpe>=config.trendRpeRise) return {drop:Math.round(100*(a.reps-c.reps)/a.reps),rpeRise:Number((c.rpe-a.rpe).toFixed(1))};
+function cgaPerformanceTrend(sessions, logKey, config, now = Date.now()) {
+  const dayMs = 86400000;
+  const cutoff = now - config.trendDays * dayMs;
+  const attempts = Object.values(sessions).map(session => ({
+    date: new Date(session?.finished ?? NaN), rows: Object.values(session?.sets?.[logKey] ?? {})
+  })).filter(({date,rows}) => date >= cutoff && date <= now && rows.length)
+    .sort((a,b) => a.date - b.date);
+  // The latest attempt on each local training day counts once. If one of
+  // the latest days is incomplete or used a different load, wait for a
+  // clean comparison instead of looking past it to an older decline.
+  const byDay = new Map();
+  for (const {date,rows} of attempts) {
+    const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / dayMs;
+    byDay.set(day, rows);
+  }
+  const recent = [...byDay.entries()].slice(-3);
+  if (recent.length < 3 || recent[2][0] - recent[0][0] < config.trendMinSpanDays) return null;
+
+  const load = Number(recent[0][1][0]?.load);
+  const count = recent[0][1].length;
+  if (!Number.isFinite(load) || load <= 0) return null;
+  const summaries = recent.map(([,rows]) => {
+    if (rows.length !== count || !rows.every(row => {
+      const reps = Number(row?.value), rpe = Number(row?.rpe);
+      return row?.done && !row.skipped && Number(row.load) === load &&
+        row.value !== "" && row.value != null && Number.isInteger(reps) && reps >= 0 && rpe >= 1 && rpe <= 10;
+    })) return null;
+    return {
+      reps: rows.reduce((total,row) => total + Number(row.value), 0),
+      rpe: rows.reduce((total,row) => total + Number(row.rpe), 0) / count
+    };
+  });
+  if (summaries.some(summary => !summary)) return null;
+  const [a,b,c] = summaries;
+  if (b.reps < a.reps && c.reps < b.reps && c.reps <= a.reps * (1 - config.trendDrop) &&
+      b.rpe >= a.rpe && c.rpe >= b.rpe && c.rpe - a.rpe >= config.trendRpeRise) {
+    return {drop:Math.round(100 * (a.reps - c.reps) / a.reps), rpeRise:Number((c.rpe - a.rpe).toFixed(1))};
+  }
   return null;
+}
+function cgaFatigueMessages(fatigue, trend) {
+  const warnings = [];
+  if (fatigue.active) warnings.push("High effort in this workout: take more rest and use lighter loads within your effort cap. Stop if technique deteriorates.");
+  if (trend) warnings.push(`Recent performance trend: ${trend.drop}% fewer reps at the same load across three comparable training days, with RPE up ${trend.rpeRise}. Consider Recovery mode and check how the next session feels.`);
+  return warnings;
 }
 function cgaReducedLoad(base,suggested,increment,floor,reduction) {
   if (!Number.isFinite(base) || base<=0 || !Number.isFinite(increment) || increment<=0) return null;
@@ -2398,16 +2432,15 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const rows=cards.map(card=>{
     const row=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet];
     const ex=cgaCardExercise(card);
-    return {done:!!row?.done && card.classList.contains("recorded"),movement:card.dataset.rowExercise,rpe:row?.rpe,
+    return {done:!!row?.done && !row.skipped && card.classList.contains("recorded"),movement:card.dataset.rowExercise,rpe:row?.rpe,
       missed:ex?.unit==="reps" && validNumber(row?.value) && validNumber(ex.target) && Number(row.value)<Number(ex.target)};
   });
-  const fatigue=cgaFatigueState(rows,cgaFatigueConfig);
+  const fatigue=cgaFatigueState(record.finished ? [] : rows,cgaFatigueConfig);
   const trend=nextExercise?.unit==="reps" && nextExercise.weighted ? cgaPerformanceTrend(state.sessions,exerciseLogKey(nextExercise),cgaFatigueConfig):null;
   const warning=toolbar.querySelector("[data-cga-fatigue]");
   const warnings=[];
   if (record.occupationalTier>=3) warnings.push("Occupational readiness: reduced effort today; no optional harder-set challenges.");
-  if (fatigue.active) warnings.push("Sustained high effort: use a lighter load, allow extra rest and keep the prescribed effort cap. Stop if technique deteriorates.");
-  if (trend) warnings.push("Performance trend: "+trend.drop+"% fewer reps at the same load across three comparable sessions, with RPE up "+trend.rpeRise+". Consider a lighter session.");
+  warnings.push(...cgaFatigueMessages(fatigue,trend));
   warning.textContent=warnings.join(" ");
   warning.hidden=!warnings.length;
   // The old progress box and Full workout button are gone; the box stays

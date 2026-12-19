@@ -1,0 +1,11 @@
+{
+  "task": 75,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE FATIGUE REVIEW:",
+      "max_age_hours": 72
+    }
+  ]
+}

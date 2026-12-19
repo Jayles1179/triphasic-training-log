@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-recovery')&&shellHTML.includes('style.css?v=20261219-voice')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-fatigue')&&shellHTML.includes('style.css?v=20261219-voice')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -461,3 +461,8 @@ console.log('LIVE VOICE SET LOGGING: authenticated shell and live scripts keep d
 const {checkRecoveryMode} = await import('./test-harness/recovery-mode.check.mjs');
 await checkRecoveryMode(shellHTML, origin);
 console.log('LIVE RECOVERY MODE: deployed workout offered lower bands within readiness limits, preserved logged sets, and offered rest on pain, illness and readiness holds');
+
+// Run the actual byte-checked deployed fatigue engine against both scenarios.
+const {checkFatigueDistinction} = await import('./test-harness/fatigue-fixture.mjs');
+checkFatigueDistinction(progressSource);
+console.log('LIVE FATIGUE REVIEW: current-workout high effort eases load; a trend requires three comparable training days and gives separate guidance');
