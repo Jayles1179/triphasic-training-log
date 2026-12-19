@@ -32,6 +32,7 @@ Everything that can be built, tested and deployed without Apple account access i
 7. **App Store Server Notifications** — App Information → App Store Server Notifications: Production URL and Sandbox URL both `https://app.cgaathletics.fit/api/apple/notifications`, **Version 2**. (The endpoint is live after this PR deploys and rejects anything not signed by Apple.)
 8. **App ID in the app** — after the app record exists, copy its Apple ID (numeric) into `ios-app/ios/App/App/Info.plist` → `CGAAppStoreID` so Profile → "Rate CGA Athletics" opens the review page.
 9. **TestFlight pipeline secrets** — App Store Connect → Users and Access → Integrations → App Store Connect API → generate a key with **App Manager** role. In GitHub (repo Settings → Environments → create `app-store`, then add secrets): `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (full contents of the .p8), `APPLE_TEAM_ID`. Then Actions → *iOS app build* → Run workflow → tick *upload_to_testflight*. The job signs with automatic signing and uploads; build number = run number.
+9a. **HealthKit capability** — automatic signing adds HealthKit to the App ID from `App/App.entitlements`; if App Store Connect asks, enable HealthKit on `fit.cgaathletics.app`. App Privacy: CGA writes workouts to Health on the device only and collects no Health data.
 10. **Device testing (TestFlight + Sandbox)** — Settings → App Store → Sandbox Account on the iPhone. Walk the checklist below.
 11. **App Review demo account** — create it in the app (email at `@cgaathletics.fit`, e.g. `appreview@cgaathletics.fit`, which marks it as a test account so it never counts in business analytics) and enter the email and password in App Review Information. Reviewers purchase with their own Sandbox account.
 12. **App Privacy, age rating, listing, screenshots** — from `ios-app/store/listing.md`; screenshots from `ios-app/store/screenshots/appstore/`.
@@ -51,6 +52,7 @@ Sandbox renews monthly subscriptions every 5 minutes, up to 12 times — lifecyc
 - [ ] Delete the app, reinstall, sign in → Restore Purchases → active again, no second purchase
 - [ ] Second device, same account → Restore → active
 - [ ] Refund (Sandbox: App Store Connect → Users and Access → Sandbox → refund, or Xcode StoreKit Transaction Manager) → REFUNDED, training closed
+- [ ] Apple Health: finish panel → tick "Save workouts to Apple Health" → Apple's sheet asks to *write* Workouts only → Allow → Finish → the workout appears in Health → Summary → Workouts with source CGA Athletics; reopen and finish it again → still one entry
 - [ ] Delete account → warning about Apple subscription shown → account gone
 - [ ] Control Room → Business: Sandbox purchases listed separately, not in revenue
 

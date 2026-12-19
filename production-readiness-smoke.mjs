@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-report')&&shellHTML.includes('style.css?v=20261219-report')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-health')&&shellHTML.includes('style.css?v=20261219-report')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -333,3 +333,24 @@ assert.equal(accessFacts.everyProgramMissingATemplate,0,'An every-program member
 assert.ok(accessFacts.everyProgramMembers<=accessFacts.activeMembers);
 assert.equal((await request(origin+'/api/ops/access-check')).status,401);
 console.log(`LIVE EVERY-PROGRAM ACCESS: migration present; ${accessFacts.everyProgramMembers} of ${accessFacts.activeMembers} active members hold every program (${accessFacts.programs} programs), none missing a template`);
+// Apple Health (mandate priority 5): the live app.js carries the opt-in,
+// write-only, de-duplicated Health save; run the LIVE helpers with a stub of
+// the native plugin. (Only the iPhone app has the plugin; a browser renders
+// nothing.) On-device HealthKit itself is verified through TestFlight.
+const healthApp=await (await request(origin+'/app.js?health='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
+assert.equal(healthApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
+const hStart=healthApp.indexOf('const cgaHealthPrefKey'),hEnd=healthApp.indexOf('// iOS app hook: inside the CGA Athletics app');
+assert.ok(hStart>0&&hEnd>hStart,'Live app.js has no Apple Health export');
+const healthCalls=[],healthStore=new Map();
+const healthContext=vm.createContext({window:{Capacitor:{Plugins:{CGANative:{healthAuthorize:async()=>({available:true,authorized:true}),healthSaveWorkout:async w=>{healthCalls.push(w);return {saved:true};}}}}},
+  localStorage:{getItem:k=>healthStore.get(k)??null,setItem:(k,v)=>healthStore.set(k,v)},journalAccount:'live-check',programMeta:{program:'cobalt'},
+  durationMinutes:r=>r.workoutElapsedMs/60000,notify:()=>{}});
+vm.runInContext(healthApp.slice(hStart,hEnd)+';this.h={cgaHealthSetPref,cgaNativeHealthSave,cgaNativeHealthHTML};',healthContext);
+const liveRecord={finished:'2026-12-19T15:00:00.000Z',workoutElapsedMs:2700000};
+await healthContext.h.cgaNativeHealthSave(liveRecord,'3-1',{});
+assert.equal(healthCalls.length,0,'Saved to Health without opt-in');
+healthContext.h.cgaHealthSetPref(true);
+await healthContext.h.cgaNativeHealthSave(liveRecord,'3-1',{});await healthContext.h.cgaNativeHealthSave(liveRecord,'3-1',{});
+assert.deepEqual(healthCalls.map(w=>w.syncId),['cga:live-check:cobalt:3-1','cga:live-check:cobalt:3-1']);
+assert.equal(healthCalls[0].start,'2026-12-19T14:15:00.000Z');assert.equal(healthCalls[0].end,'2026-12-19T15:00:00.000Z');
+console.log('LIVE APPLE HEALTH: exact app.js; opt-in required, one stable HealthKit sync id per workout (no duplicates), exact start/end; browser renders nothing');

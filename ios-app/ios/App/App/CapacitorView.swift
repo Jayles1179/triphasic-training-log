@@ -2,6 +2,7 @@ import SwiftUI
 import StoreKit
 import WebKit
 import Capacitor
+import HealthKit
 
 // The app's root view: Capacitor's web view, hosted by CGABridgeViewController
 // so the native CGA plugin is registered before the bundled pages load.
@@ -59,8 +60,11 @@ public class CGANativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "restorePurchases", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "workoutFinished", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openReviewPage", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "openReviewPage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthAuthorize", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthSaveWorkout", returnType: CAPPluginReturnPromise)
     ]
+    private let healthStore = HKHealthStore()
     private var updatesTask: Task<Void, Never>?
 
     override public func load() {
@@ -239,6 +243,60 @@ public class CGANativePlugin: CAPPlugin, CAPBridgedPlugin {
         Task { @MainActor in
             await UIApplication.shared.open(url)
             call.resolve()
+        }
+    }
+
+    // Apple Health (mandate priority 5). Write-only: CGA asks to SAVE
+    // workouts and requests no read access, so it never sees Health data.
+    // Nothing is written until the member opts in and grants permission.
+    @objc func healthAuthorize(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else {
+            call.resolve(["available": false, "authorized": false]); return
+        }
+        let workouts = HKObjectType.workoutType()
+        healthStore.requestAuthorization(toShare: [workouts], read: []) { [weak self] _, error in
+            let status = self?.healthStore.authorizationStatus(for: workouts) ?? .notDetermined
+            call.resolve(["available": true, "authorized": error == nil && status == .sharingAuthorized])
+        }
+    }
+
+    // Saves one finished workout. HealthKit's sync identifier makes this
+    // idempotent: a workout with the same CGA id replaces the earlier one
+    // (newer sync version) instead of creating a duplicate.
+    @objc func healthSaveWorkout(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.reject("Apple Health is not available"); return }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let syncId = call.getString("syncId"), syncId.hasPrefix("cga:"), syncId.count <= 200,
+              let start = call.getString("start").flatMap({ iso.date(from: $0) }),
+              let end = call.getString("end").flatMap({ iso.date(from: $0) }),
+              end > start, end.timeIntervalSince(start) <= 6 * 3600, end <= Date().addingTimeInterval(300) else {
+            call.reject("Invalid workout"); return
+        }
+        guard healthStore.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else {
+            call.reject("Apple Health access is off"); return
+        }
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = call.getString("activity") == "hiit" ? .highIntensityIntervalTraining : .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        let builder = HKWorkoutBuilder(healthStore: healthStore, configuration: configuration, device: .local())
+        let metadata: [String: Any] = [
+            HKMetadataKeySyncIdentifier: syncId,
+            HKMetadataKeySyncVersion: NSNumber(value: Int64(Date().timeIntervalSince1970 * 1000)),
+            HKMetadataKeyWorkoutBrandName: "CGA Athletics",
+            HKMetadataKeyIndoorWorkout: true
+        ]
+        builder.beginCollection(withStart: start) { began, error in
+            guard began, error == nil else { call.reject("Apple Health did not accept the workout"); return }
+            builder.addMetadata(metadata) { _, _ in
+                builder.endCollection(withEnd: end) { ended, error in
+                    guard ended, error == nil else { call.reject("Apple Health did not accept the workout"); return }
+                    builder.finishWorkout { workout, error in
+                        if workout != nil && error == nil { call.resolve(["saved": true]) }
+                        else { call.reject("Apple Health did not accept the workout") }
+                    }
+                }
+            }
         }
     }
 }

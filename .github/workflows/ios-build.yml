@@ -56,6 +56,8 @@ jobs:
           test -f "$app/public/onboarding-match.js"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSHealthUpdateUsageDescription' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' App/App.entitlements
       - name: Boot a simulator and launch the app
         working-directory: ios-app/ios/App
         run: |
