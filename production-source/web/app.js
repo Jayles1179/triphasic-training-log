@@ -264,9 +264,11 @@ function loadTarget(exercise, advice) {
   if (advice) return advice.weight ? `start at ${advice.weight}${advice.units}` : "bodyweight";
   if (exercise.logKey) {
     if (!exercise.weighted) return "";
-    const effort = ((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) ? "light effort" : exercise.cap ? `RPE ${exercise.cap} or less` : "a comfortable load";
+    const effort = ((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) ? "light effort" : exercise.cap ? `RPE ${exercise.cap} or less` : "RPE 6 or less";
     if (exercise.low) return `try ~${exercise.low} lb${exercise.perHand ? " per hand" : ""} · ${effort}`;
-    return exercise.perHand ? `per hand · choose ${effort}` : `choose ${effort}`;
+    // No history for this exact exercise yet: a conservative calibration set.
+    // Its weight, reps and RPE set the next set's number.
+    return `calibration set: start light${exercise.perHand ? " (weight per hand)" : ""}, ${effort} — your next set's weight is set from it`;
   }
   if (exercise.id === "step-up" && ((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord()))) return "Bodyweight";
   if (exercise.tempoGuidance && exercise.low) return `~${exercise.low} lb start · RPE 6–7`;
@@ -904,6 +906,15 @@ function workoutTempoBanner(exercise) {
   if (!phases) return "";
   return `<p class="cga-tempo-banner" data-tempo-cue><span class="cga-tempo-label">Tempo</span>${phases.map(([phase,cue])=>`<span class="cga-tempo-phase"><small>${escapeHTML(phase)}</small> <strong>${escapeHTML(cue)}</strong></span>`).join("")}</p>`;
 }
+// A weight the app filled in (not typed) carries data-cga-prefill, so a later
+// recalculation — after the member edits an earlier set — may replace it;
+// a typed weight is never replaced.
+function cgaMarkPrefill(html, prefill) {
+  return prefill == null ? html : html.replace('data-field="load"', `data-field="load" data-cga-prefill="${escapeHTML(String(prefill))}"`);
+}
+function cgaPrefillable(input, touchKey) {
+  return !!input && !touchedLoadFields.has(touchKey) && (input.value === "" || (input.dataset.cgaPrefill !== undefined && input.value === input.dataset.cgaPrefill));
+}
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
@@ -918,8 +929,17 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   // not typed in the field (touchedLoadFields also covers type-then-clear).
   // It is a render-time default only — nothing is written to the journal
   // unless the user taps Done on this set, like anything typed.
-  const prefill = within && !validNumber(values.load) &&
-    !touchedLoadFields.has(loadTouchKey(exercise,index)) ? within.weight : null;
+  // Set-by-set recommendation (master mandate §3): with no logged set before
+  // this one, the between-session advice (this exact exercise's history)
+  // prefills the field too, so every weighted set opens with a number.
+  const recommended = within ? within.weight : (!alreadyLogged && validNumber(advice?.weight) && Number(advice.weight) > 0 && exercise.weighted ? Number(advice.weight) : null);
+  const prefill = recommended != null && !validNumber(values.load) &&
+    !touchedLoadFields.has(loadTouchKey(exercise,index)) ? recommended : null;
+  // The program's own starting weight (no history yet) shows inside the
+  // field as a placeholder: visible, but never logged until the member
+  // enters or confirms a number.
+  const loadPlaceholder = recommended != null ? String(recommended) :
+    validNumber(exercise.low) && (exercise.tempoGuidance || !exercise.high) && !advice ? `~${exercise.low}` : "—";
   const rest = restRecommendation(exercise);
   const restKey = `${keyFor(state.week,state.day)}:${exerciseLogKey(exercise)}:${index}`;
   const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
@@ -939,7 +959,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!alreadyLogged && !confirmed && !currentRecord().finished && typeof cgaSetTimerHTML==="function" ? cgaSetTimerHTML(exercise,restKey) : ""}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
-    ${exercise.weighted ? logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
+    ${exercise.weighted ? cgaMarkPrefill(logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,loadPlaceholder),prefill) : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
       exercise.unit==="reps" ? 100 : 2000,broadJump ? 0.01 : 0.25,"—")}
     ${logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1,confirmed)}
@@ -2820,6 +2840,7 @@ function prefillNextCard(next) {
   if (loadInput && exercise.weighted && validNumber(prior.load) && loadInput.value==="" &&
       !touchedLoadFields.has(touchKey) && !validNumber(held.load)) {
     loadInput.value = prior.load;
+    loadInput.dataset.cgaPrefill = loadInput.value;
   }
   const rpeInput = next.querySelector('input[data-field="rpe"]');
   if (rpeInput && !rpeBodyweightChallengeSource(exercise) && !exercise.challengeOnly && validNumber(prior.rpe) && rpeInput.value==="" &&
@@ -2851,8 +2872,12 @@ function updateNextSet(card) {
   }
   if (!within) return;
   const input = next.querySelector('input[data-field="load"]');
-  if (input && input.value==="" && !touchedLoadFields.has(loadTouchKey(exercise,index))) {
+  const held = currentRecord().sets?.[exerciseLogKey(exercise)]?.[index];
+  if (cgaPrefillable(input, loadTouchKey(exercise,index)) && !validNumber(held?.load)) {
+    const changed = input.value !== "" && input.value !== String(within.weight);
     input.value = within.weight;
+    input.dataset.cgaPrefill = input.value;
+    if (changed) input.closest(".set-card")?.classList.add("cga-load-updated");
   }
 }
 function selectWorkoutSwap(id,key) {
