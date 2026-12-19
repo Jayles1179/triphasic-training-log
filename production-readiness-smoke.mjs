@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-skip')&&shellHTML.includes('style.css?v=20261219-skip')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-audit')&&shellHTML.includes('style.css?v=20261219-skip')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -429,3 +429,10 @@ assert.ok(skipApp.includes('data-skip-set')&&skipApp.includes('row.skipped = tru
 const skipStats=await (await request(origin+'/stats.js?skip='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
 assert.ok(skipStats.includes('if (!row || !row.done) continue;'),'Live stats no longer skip not-done rows');
 console.log('LIVE SKIPPED SETS: skip records skipped (never done), the finish section names unlogged sets, stats count only done sets');
+// Universal template audit (master mandate §17): the live app.js gives a
+// weighted set with no history and no programmed start a calibration set,
+// never an empty hint (template-audit.check.mjs renders every template).
+const auditApp=await (await request(origin+'/app.js?audit='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
+assert.equal(auditApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
+assert.ok(auditApp.includes('// Weighted with no history and no programmed start: a calibration set.')&&!auditApp.includes('return startingLoads[exercise.id] ?? "";'));
+console.log('LIVE TEMPLATE AUDIT: exact app.js; weighted sets with no history open with calibration guidance (12 templates, 392 days, 4,749 set cards audited in the deploy tests)');
