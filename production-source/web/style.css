@@ -1343,3 +1343,12 @@ body.cga-takeover.cga-practice .set-card .log-row{margin-block:6px!important}
 body.cga-takeover.cga-practice .set-card input{min-height:48px!important;font-size:1.2rem!important}
 body.cga-takeover:not(.cga-practice) .cga-practice-log{display:none}
 body.cga-takeover.cga-practice .cga-next-line{display:none}
+
+.cga-voice-button{display:block;margin:8px auto 0}
+.set-card.recorded .cga-voice-button,body.cga-practice .cga-voice-button{display:none}
+.cga-voice-review{width:min(430px,calc(100% - 24px));max-height:calc(100% - 24px);padding:20px;border:1px solid var(--cga-brand);border-radius:16px;color:inherit;background:var(--cga-surface)}
+.cga-voice-review::backdrop{background:#080f1ac9}
+.cga-voice-review h2{margin-top:0}
+.cga-voice-fields,.cga-voice-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.cga-voice-fields label{flex:1 1 100px}
+.cga-voice-fields input{display:block;width:100%}
