@@ -764,12 +764,13 @@ function cgaSetCoachAction(button) {
       ? (hint ? "Your plan: "+hint+". " : "No starting weight is established for this set. ")+"Choose a controllable load within today's prescribed effort limit. Log the weight and reps you actually complete; stop if the movement causes pain."
       : "Follow the prescribed reps or time. Keep the movement controlled and stay within today's effort limit; stop if it causes pain.";
   } else if (action==="demo") {
+    const photo=card.querySelector(".cga-photo-guide");
     const demo=card.querySelector("details.inline-demo");
     const technique=card.querySelector("details.technique");
     if (demo) demo.open=true;
     if (technique) technique.open=true;
-    answer.textContent=demo ? "Watch the exact movement above, then review the technique cues." : "A video is not available for this movement. Review its technique; do not guess at an unfamiliar movement.";
-    (demo || technique)?.scrollIntoView?.({block:"nearest"});
+    answer.textContent=photo ? "Review the two positions above and the technique cues. Tap the pictures to enlarge them." : demo ? "View the exact movement above, then review the technique cues." : "A demonstration is not available for this movement. Review its technique; do not guess at an unfamiliar movement.";
+    (photo || demo || technique)?.scrollIntoView?.({block:"nearest"});
   } else if (["equipment","time","recovery","pain"].includes(action)) {
     if (action==="pain") {
       answer.textContent="Stop the movement that causes pain. Do not try to train through it or swap to another painful movement.";
@@ -804,6 +805,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   return `<div class="set-card ${confirmed?"recorded":""}${confirmed && !flowClass ? " collapsed" : ""}${flowClass}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
+    <div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
     <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ` : ""}${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
     <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
       "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></p>

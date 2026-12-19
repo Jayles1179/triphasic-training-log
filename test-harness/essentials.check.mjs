@@ -10,7 +10,7 @@ function checkInstructions(exercise) {
   const cues = api.foundryExerciseCues[exercise.name];
   assert.ok(cues?.length >= 2, `Missing instructions for ${exercise.name}`);
   assert.ok(exercise.detail.includes(cues[1]), `Prescription and how-to differ for ${exercise.name}`);
-  assert.ok(/^https:\/\//.test(api.videoFor(exercise.name) ?? ""), `Missing demonstration video for ${exercise.name}`);
+  assert.ok(/^(https:\/\/|\/cga-(?:photo|demo)-)/.test(api.videoFor(exercise.name) ?? ""), `Missing demonstration video for ${exercise.name}`);
   checkedNames.add(exercise.name);
 }
 for(let w=0;w<8;w++)for(const band of ["low","mid","high"]){

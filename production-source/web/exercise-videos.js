@@ -1,4 +1,5 @@
-// Exercise demo videos — shared by every program.
+// Exercise demonstrations — shared by every program.
+// Dec 18 update: reviewed original photo guides supersede external videos for exact listed names.
 //
 // STANDING RULE (Jason, 2026-12-14): every exercise on every template —
 // today's and every future one — opens a demonstration video when the
@@ -477,7 +478,29 @@ const cgaOriginalDemos = Object.freeze({
 const cgaDemoPlaceholders = new Set();
 const brandedDemoBlocklist = ["96zJo3nlmHI","4wNNCQj2mV4","BDA3DERQKFk","-cdph8hv0O0"];
 
+// Dec 18: first-party static photo sheets take precedence. Exact names only.
+const cgaPhotoDemonstrations = Object.freeze({
+  "Bodyweight squat jump": {slug:"squat-jump", left:"Load", right:"Jump", cue:"Land softly, reset, repeat.", alt:"Athlete in a loaded bodyweight squat, then airborne in a vertical jump."},
+  "Countermovement jump": {slug:"countermovement-jump", left:"Quick dip", right:"Jump", cue:"Dip quickly, jump tall, land softly and reset.", alt:"Athlete makes a shallow dip with arms back, then jumps vertically."},
+  "Practice countermovement jump": {slug:"countermovement-jump", left:"Quick dip", right:"Jump", cue:"Easy efforts. Land softly and reset between jumps.", alt:"Athlete makes a shallow dip with arms back, then jumps vertically."},
+  "Low pogos": {slug:"low-pogos", left:"Stand tall", right:"Small bounce", cue:"Keep the hops low and spring gently from your ankles.", alt:"Athlete stands upright, then makes a small airborne ankle-driven bounce."},
+  "Practice low pogos": {slug:"low-pogos", left:"Stand tall", right:"Small bounce", cue:"Keep the hops low, knees soft and torso tall.", alt:"Athlete stands upright, then makes a small airborne ankle-driven bounce."},
+  "Practice DB squat jump": {slug:"db-squat-jump", left:"Load", right:"Jump", cue:"Keep the weights steady at your sides, land quietly and reset.", alt:"Athlete holds a dumbbell in each hand while loading into a squat and jumping vertically."},
+  "Light DB squat jump": {slug:"db-squat-jump", left:"Load", right:"Jump", cue:"Keep the weights steady at your sides, land quietly and reset.", alt:"Athlete holds a dumbbell in each hand while loading into a squat and jumping vertically."}
+});
+function exercisePhotoFor(name) {
+  return Object.hasOwn(cgaPhotoDemonstrations,name) ? cgaPhotoDemonstrations[name] : null;
+}
+function exercisePhotoGuideHTML(name, interactive = true) {
+  const p = exercisePhotoFor(name);
+  if (!p) return "";
+  const safe = exerciseVideoEscape(name);
+  const picture = `<img class="cga-photo-image" src="/cga-photo-${p.slug}.webp" width="960" height="640" loading="lazy" decoding="async" alt="${exerciseVideoEscape(p.alt)}"><span class="cga-photo-labels"><span>${exerciseVideoEscape(p.left)}</span><span>${exerciseVideoEscape(p.right)}</span></span>`;
+  return `<figure class="cga-photo-guide" data-photo-exercise="${safe}">${interactive ? `<a class="cga-photo-enlarge" ${exerciseVideoAttrs(name)} aria-label="Enlarge the ${safe} demonstration">${picture}</a>` : picture}<figcaption>${exerciseVideoEscape(p.cue)}</figcaption></figure>`;
+}
 function exerciseVideoPin(name) {
+  const photo = exercisePhotoFor(name);
+  if (photo) return {id:photo.slug,start:0,kind:"photo"};
   if (Object.hasOwn(cgaOriginalDemos, name)) return {id:cgaOriginalDemos[name],start:0,kind:"local"};
   const pin = pinnedExerciseVideos[name];
   if (!pin) return null;
@@ -487,6 +510,7 @@ function exerciseVideoPin(name) {
 
 function exerciseVideoURL(name) {
   const pin = exerciseVideoPin(name);
+  if (pin?.kind === "photo") return "/cga-photo-" + pin.id + ".webp";
   if (pin?.kind === "local") return "/cga-demo-" + pin.id + ".mp4";
   if (pin) return "https://www.youtube.com/watch?v=" + pin.id + (pin.start ? "&t=" + pin.start + "s" : "");
   return null; // Never route an unpinned exercise to YouTube search.
@@ -497,7 +521,7 @@ function exerciseVideoURL(name) {
 // phones, no unrelated-channel suggestions at the end.
 function exerciseVideoEmbedURL(name) {
   const pin = exerciseVideoPin(name);
-  if (!pin || pin.kind === "local") return null;
+  if (!pin || pin.kind === "local" || pin.kind === "photo") return null;
   const params = new URLSearchParams({
     autoplay: "1", mute: "1", playsinline: "1", loop: "1", playlist: pin.id,
     rel: "0", modestbranding: "1"
@@ -517,6 +541,7 @@ function exerciseVideoEscape(value) {
 function exerciseVideoAttrs(name) {
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
+  if (pin?.kind === "photo") return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" data-exercise-video="${safe}" data-demo-photo="${exerciseVideoEscape(pin.id)}"`;
   if (pin?.kind === "local") return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" data-exercise-video="${safe}" data-video-local="${exerciseVideoEscape(pin.id)}"`;
   if (!pin) return `href="#demo-unavailable" data-exercise-video="${safe}" data-demo-unavailable="true"`;
   return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" target="_blank" rel="noopener noreferrer" data-exercise-video="${safe}" data-video-id="${exerciseVideoEscape(pin.id)}"`;
@@ -526,7 +551,7 @@ function exerciseVideoAttrs(name) {
 // by CSS so the link's text stays exactly the exercise name.
 function exerciseVideoLink(name) {
   const safe = exerciseVideoEscape(name);
-  return `<a class="exercise-video-link" ${exerciseVideoAttrs(name)} aria-label="${safe} — watch the demo">${safe}</a>`;
+  return `<a class="exercise-video-link" ${exerciseVideoAttrs(name)} aria-label="${safe} — view the demonstration">${safe}</a>`;
 }
 
 // A small "Watch how" link, for places where the exercise name sits
@@ -535,7 +560,7 @@ function exerciseVideoLink(name) {
 function exerciseVideoButtonHTML(name, compact = false) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const safe = exerciseVideoEscape(name);
-  return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="Watch how to do ${safe}"><span aria-hidden="true">▶</span> Watch how</a></div>`;
+  return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="View how to do ${safe}"><span aria-hidden="true">${exercisePhotoFor(name) ? "▧" : "▶"}</span> ${exercisePhotoFor(name) ? "View poses" : "Watch how"}</a></div>`;
 }
 
 // Inline demo for the active exercise card: an expandable 16:9 player
@@ -546,10 +571,11 @@ function exerciseInlineDemoHTML(name) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
+  if (pin?.kind === "photo") return exercisePhotoGuideHTML(name);
   if (!pin) return `<div class="inline-demo cga-demo-placeholder" data-demo-placeholder="${safe}"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span><span class="cga-demo-note">Demonstration coming soon — follow the technique below.</span></div>`;
   // CGA-branded demo area: no third-party thumbnail, logo or watermark is
   // shown on the CGA surface; the pinned video plays inline on tap.
-  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><span class="inline-demo-poster cga-demo-art" aria-hidden="true"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span></span><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">Watch demonstration</span><small class="cga-demo-origin">${pin.kind === "local" ? "Original CGA video" : "External video · plays here"}</small></summary><div class="inline-demo-frame"></div></details>`;
+  return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><span class="inline-demo-poster cga-demo-art" aria-hidden="true"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span></span><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">View demonstration</span><small class="cga-demo-origin">${pin.kind === "local" ? "Original CGA video" : "External video · plays here"}</small></summary><div class="inline-demo-frame"></div></details>`;
 }
 function exerciseTechniqueCue(name) {
   return exerciseVideoVariantCues[name] || "";
@@ -557,7 +583,8 @@ function exerciseTechniqueCue(name) {
 // One player factory is used by both inline cards and the exercise-name modal.
 function exerciseMountDemo(frame, name) {
   const pin = exerciseVideoPin(name);
-  if (!pin || frame.querySelector("iframe,video")) return false;
+  if (!pin || frame.querySelector("iframe,video,.cga-photo-guide")) return false;
+  if (pin.kind === "photo") { frame.innerHTML = exercisePhotoGuideHTML(name,false); return true; }
   if (pin.kind === "local") {
     const video = document.createElement("video");
     video.src = exerciseVideoURL(name);
