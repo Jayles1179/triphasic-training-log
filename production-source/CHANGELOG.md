@@ -1,3 +1,11 @@
+## 2026-12-18 — Progress belongs after the workout (Refs #80)
+
+Jason's mobile screenshot: “Your momentum” interrupted the workout entry and the wording was unclear. The progress summary now appears after Finish in ordinary and circuit workouts, collapsed until completion and expanded on completed workouts. The readiness picker does not carry the summary. A direct “View full progress” link opens the same report as the “My progress” tab and focuses its heading. “Consistency”, “Workouts completed”, “Readiness check-ins” and “Personal bests” explain what the existing journal-derived metrics mean; the plan week is named to avoid calendar-week confusion. No training, screening, entitlement, milestone scoring or journal behavior changed. Regression checks cover the original and circuit layouts, finished session, navigation and caps; authenticated deployment smoke checks the live assets and the new labels.
+
+Deployment gate: read public pages before matching their content (same narrow fix as draft #79) to prevent curl broken-pipe false failures; all HTTP, branding, price, authentication and live checks remain required.
+
+Rollback: revert the merge.
+
 ## 2026-12-18 — New template: COBALT (8-week stretch-focused muscle building), from the weekly trends + research pass
 
 Jason's weekly template drop. COBALT is the library's first dedicated muscle-building template: every exercise loads the muscle where it is longest, three sets at most, more legs and back than mirror muscles, plus an easy Zone 2 day. (Working name INGOT; renamed COBALT at Jason's choice, 2026-12-18.)

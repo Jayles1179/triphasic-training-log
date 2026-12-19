@@ -93,11 +93,19 @@ try {
   const lookBack = () => doc.body.classList.contains("cga-lookback");
   check("before Start workout the page is normal", !body() && shownCards() === total, `${shownCards()}/${total} sets shown`);
   const panel = doc.querySelector(".workout-panel");
-  const momentum = panel.querySelector("details.workout-momentum");
+  const progress = panel.querySelector("details.workout-momentum");
+  const finish = panel.querySelector("#finish");
   const start = panel.querySelector("#start-workout");
-  check("start workout leads and momentum is collapsed by default",
-    !!momentum && !momentum.open && !!start && !!(start.compareDocumentPosition(momentum) & window.Node.DOCUMENT_POSITION_FOLLOWING));
-  check("momentum expands on demand without starting a workout", !!momentum?.querySelector(".momentum-grid") && !body());
+  check("Your progress lives after Finish, not between the start and first exercise",
+    !!progress && !progress.open && progress.querySelector("summary")?.textContent === "Your progress" &&
+    !!finish && !!start && panel.lastElementChild === progress &&
+    !!(finish.compareDocumentPosition(progress) & window.Node.DOCUMENT_POSITION_FOLLOWING));
+  check("progress has a direct link and an always-available navigation destination",
+    progress.querySelector('a[href="#progress"]')?.textContent === "View full progress" &&
+    doc.querySelector('[data-tab="progress"]')?.textContent === "My progress");
+  progress.open=true;
+  check("progress expands on demand without starting a workout", !!progress.querySelector(".momentum-grid") && !body());
+  progress.open=false;
   check("coach is clearly named in the workout and accessible from its bubble",
     panel.querySelector(".trainer-workout-link")?.textContent.includes("CGA Coach") &&
     doc.querySelector(".pulse-pt-bubble")?.getAttribute("aria-label").includes("CGA Coach"));
@@ -211,6 +219,22 @@ try {
     doc.querySelector(".set-card.up-next")?.dataset.rowLogKey===learningCard.dataset.rowLogKey &&
     doc.querySelector(".set-card.up-next")?.dataset.rowSet===learningCard.dataset.rowSet &&
     doc.querySelector(".workout-panel")?.dataset.density==="learn");
+  click(doc.querySelector("[data-cga-finish]"));
+  await until(() => !body());
+  const healthToggle = doc.querySelector("#send-apple-health");
+  if (healthToggle) healthToggle.checked = false;
+  click(doc.querySelector("#finish"));
+  await until(() => doc.querySelector("#finish")?.textContent === "Reopen workout");
+  const endProgress = doc.querySelector(".workout-panel details.workout-momentum");
+  check("completed workout displays progress at the end, expanded for the recap",
+    !!endProgress?.open && endProgress === doc.querySelector(".workout-panel")?.lastElementChild &&
+    endProgress.textContent.includes("Workouts completed"));
+  endProgress.querySelector("a").click();
+  await until(() => doc.querySelector("#progress-heading"));
+  check("View full progress opens and focuses the My progress report",
+    window.location.hash === "#progress" && doc.activeElement === doc.querySelector("#progress-heading") &&
+    doc.querySelector('[data-tab="progress"]')?.getAttribute("aria-current") === "page" &&
+    !!doc.querySelector('.progress-overview .momentum-grid'));
   window.close();
 } finally {
   server.kill();

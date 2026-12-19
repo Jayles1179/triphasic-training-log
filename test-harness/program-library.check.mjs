@@ -195,16 +195,16 @@ check("(e) the live streak counts consecutive weeks with 2+ workouts (week 3 sti
 check("(e) this week's workouts and check-ins are counted from the journal", m.weekDone === 1 && m.checkins === 2 && m.total === 5, JSON.stringify(m));
 check("(e) personal records are listed newest first", m.records === 3 && m.newest === "2-0", JSON.stringify(m));
 const html = run(`return momentumHTML();`);
-check("(e) the panel shows streak, this week, check-ins, PRs and the next milestone",
-  ["2 weeks in a row", "1 workout", "1 more keeps your streak going", "2 this week", "Personal records", "PR</strong>", "Next:"].every(text => html.includes(text)), html.slice(0, 300));
+check("(e) the progress panel explains consistency, the plan week, check-ins, personal bests and the next milestone",
+  ["Consistency", "2 weeks in a row", "Workouts completed", "1 workout", "Week 3 · 1 to the 2-workout milestone", "2 in Week 3", "Personal bests", "Best</strong>", "Next milestone:"].every(text => html.includes(text)), html.slice(0, 300));
 check("(e) no lost-streak or 'beat' wording", !/lost|broke|missed|beat /i.test(html));
 context.state = { week: 0, day: 0, sessions: {} };
 const empty = run(`return momentumHTML();`);
-check("(e) with no workouts yet the panel invites a first streak", empty.includes("Start your streak") && empty.includes("Finish 2 workouts this week"));
+check("(e) with no workouts yet the panel encourages consistency without a score", empty.includes("Build your consistency") && empty.includes("Aim for 2 workouts per plan week") && empty.includes("None recorded yet"));
 context.screeningCaps = { bodyweightOnly: true };
 context.state = { week: 2, day: 0, sessions: fixture };
 const capped = run(`return momentumHTML();`);
-check("(e) capped members see consistency and check-ins, never load or PRs", !capped.includes("Personal records") && !capped.includes(" lb") && capped.includes("Check-ins"));
+check("(e) capped members see consistency and check-ins, never load or PRs", !capped.includes("Personal bests") && !capped.includes(" lb") && capped.includes("Readiness check-ins"));
 context.screeningCaps = null;
 context.keyFor = (week, day) => `${week}-${day}`;
 const recap = run(`return sessionRecordsHTML("2-0", statsHistory(state.sessions));`);

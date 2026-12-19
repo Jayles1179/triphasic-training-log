@@ -1151,3 +1151,10 @@ html .pulse-layout .pulse-today>summary::after{color:var(--pulse-orange)}
 
 .workout-panel:not(.cga-focus) .cga-set-education{display:none}
 .workout-panel[data-density="learn"] .set-card .log-row:not(.loadless),.workout-panel[data-density="learn"] .set-card .log-row.loadless,.workout-panel[data-density="guided"] .set-card .log-row:not(.loadless),.workout-panel[data-density="guided"] .set-card .log-row.loadless{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* End-of-session progress. Keep the report below Finish and make the same
+   destination visible in My progress, without a competing workout action. */
+.workout-panel>.workout-momentum{margin:16px 0 0}
+.workout-momentum .workout-progress-link{display:flex;justify-content:center;margin:10px 12px 12px;min-height:48px}
+.progress-overview>h2{margin:0 0 4px;scroll-margin-top:16px}
+.progress-overview>p{margin:0 0 12px}
