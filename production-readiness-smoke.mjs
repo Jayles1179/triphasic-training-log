@@ -106,7 +106,7 @@ console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exa
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261218-navy'));
+assert.ok(shellHTML.includes('style.css?v=20261219-reset'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261218-effort')&&shellHTML.includes('style.css?v=20261218-navy')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-reset')&&shellHTML.includes('style.css?v=20261219-reset')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -272,3 +272,32 @@ for(const slug of ['broad-jump','tuck-jump','wall-sit','russian-twist']){
   assert.deepEqual(Buffer.from(await first.arrayBuffer()),expected.subarray(0,32));
 }
 console.log('LIVE CGA original videos: 4 byte-identical MP4 clips; all 6 former placeholders have direct native video and range support');
+
+// Reset workout + exercise-specific tempo (Refs #45, #54): the live shell
+// loads every tested asset version, the exact tested app.js/journal.js are
+// served, the live reset keeps a deletion intent, and the live tempo strip
+// restates the tempo written in the live program text, without inventing one.
+const testedShell=await readFile(new URL('./production-source/web/index.html',import.meta.url),'utf8');
+for(const [,asset] of testedShell.matchAll(/(?:src|href)="([a-z0-9.-]+\.(?:js|css)\?v=[^"]+)"/g)) assert.ok(shellHTML.includes(asset),'Live shell does not load tested '+asset);
+const liveReset={};
+for(const name of ['app.js','journal.js','program.js']){
+  const asset=await request(origin+'/'+name+'?reset='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+  assert.equal(asset.status,200);
+  liveReset[name]=await asset.text();
+  assert.equal(liveReset[name],await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'),'Live asset mismatch: '+name);
+}
+assert.match(liveReset['journal.js'],/function queueJournalReset\(key\)/);
+assert.match(liveReset['journal.js'],/legacyImported, pendingJournalResets\}/);
+assert.match(liveReset['app.js'],/queueJournalReset\(key\)/);
+assert.match(liveReset['app.js'],/data-cga-finish>Finish<\/button><\/div>\s*\$\{restartDayHTML\(currentRecord\(\)\)\}/);
+const tempoStart=liveReset['app.js'].indexOf('const workoutTempoPatterns'),tempoEnd=liveReset['app.js'].indexOf('function logRow(');
+assert.ok(tempoStart>0&&tempoEnd>tempoStart,'Live app.js has no tempo strip');
+const tempoContext=vm.createContext({escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')});
+vm.runInContext(liveReset['app.js'].slice(tempoStart,tempoEnd)+';this.workoutTempoBanner=workoutTempoBanner;',tempoContext);
+assert.ok(liveReset['program.js'].includes('Lower 5 sec, then drive up.'),'Live program text changed');
+const liveTempo=tempoContext.workoutTempoBanner({unit:'reps',detail:'Box squat. Lower 5 sec, then drive up.'});
+assert.match(liveTempo,/Tempo<\/span>.*Lower.*5 sec.*Lift.*Drive up/);
+assert.equal(tempoContext.workoutTempoBanner({unit:'reps',detail:'Squat for reps.'}),'');
+assert.equal(tempoContext.workoutTempoBanner({unit:'sec',detail:'Lower 5 sec, then drive up.'}),'');
+assert.equal(tempoContext.workoutTempoBanner({unit:'reps',tempo:'3-1-2',detail:'Lower 5 sec, then drive up.'}),'');
+console.log('LIVE RESET WORKOUT + TEMPO: tested shell versions, exact app.js/journal.js/program.js, reset in the active set view with a durable deletion intent, tempo strip from live program text only');
