@@ -1071,17 +1071,32 @@ function exerciseHTML(exercise,advice,original) {
       return logRow(performed,index,false,performed===exercise ? advice : null,performed!==planned || (!!performed.challengeOnly && !!currentRecord().sets?.[exerciseLogKey(performed)]?.[index]?.done));
     }).join("")}</section>`;
 }
+// Guided Practice Mode (master mandate §5): a practice round's short drills
+// show together on one screen and can be logged with one tap at the end of
+// the round. Each drill keeps its own row in the journal; results start at
+// the prescribed reps only when the member taps "Log round", and any drill
+// they changed or skipped keeps what they entered.
+function cgaPracticeRoundHTML(drills, index) {
+  if (currentRecord().finished) return "";
+  const contacts = drills.reduce((sum, item) => sum + (Number(item.target) || 0), 0);
+  return `<div class="cga-practice-log" data-practice-log-round="${index}">
+    <p class="cga-practice-note"><strong>Practice round ${index+1}</strong> · ${contacts} easy contacts · quality over effort. Did every drill as written? Log the whole round at once.</p>
+    <label class="cga-practice-rpe">Round RPE (1–10)<input type="number" min="1" max="10" step="0.5" inputmode="decimal" data-practice-rpe placeholder="1–10"></label>
+    <button type="button" class="button set-done" data-practice-log>LOG ROUND AS WRITTEN</button>
+    <small class="cga-practice-status" aria-live="polite"></small>
+  </div>`;
+}
 function drillGroup(session,advice,originals) {
   const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : ["p-cmj","p-db","p-pogos"];
   const drills = session.exercises.filter(item=>groupIds.includes(item.id));
   return `<section class="exercise"><h3>${session.contrast ? "French Contrast" : "Jump practice"}</h3>
     <p>${session.contrast ? `After the primer, complete ${drills[0].sets} rounds for ${drills[0].sets + 1} squat working sets total. End the complex if jump height drops, landings get loud, or the squat grinds.` : "2 easy rounds before the squat."}</p>
     ${session.contrast ? `<div data-cga-exercise-context="squat"><h4>${swapLink(drills[0])}</h4>${inlineSwapsHTML(drills[0],originals.get("squat"))}</div>` : ""}
-    ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${swapLink(item)}</h4></div>`).join("")}
-    ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}" ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
+    ${drills.slice(session.contrast?1:0).map(item=>`<div class="drill-demo"><h4>${swapLink(item)}</h4>${session.contrast ? "" : inlineSwapsHTML(item,originals.get(item.id))}</div>`).join("")}
+    ${Array.from({length:drills[0].sets},(_,index)=>`<details class="round" data-round="${keyFor(state.week,state.day)}:${index}"${session.contrast ? "" : ` data-cga-practice-round="${index}"`} ${index===0?"open":""}><summary>Round ${index+1}</summary>${drills.map(item=>{
       const performed = performedExercise(item,index,originals.get(item.id));
       return `<div class="drill"><p>${performed.detail}</p>${logRow(performed,index,true,advice[item.id],performed!==item)}</div>`;
-    }).join("")}</details>`).join("")}</section>`;
+    }).join("")}${session.contrast ? "" : cgaPracticeRoundHTML(drills,index)}</details>`).join("")}</section>`;
 }
 // --- Superset flow (v26, Jason's program only) -------------------------
 // On Jason's lifting days the main lift stays standalone in straight
@@ -2354,8 +2369,12 @@ function cgaApplyWorkoutFocus(scroll=false) {
   // The old progress box and Full workout button are gone; the box stays
   // only to carry a safety warning when there is one.
   toolbar.hidden=!warnings.length;
+  const practiceRound=next?.closest("[data-cga-practice-round]") ?? null;
+  const practiceOpen=card=>{ const row=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet]; return !row?.done && !row?.skipped; };
+  if (practiceRound && focus) practiceRound.open=true;
+  document.body.classList.toggle("cga-practice",!!practiceRound && focus);
   for (const card of cards) {
-    card.hidden=focus && card!==next;
+    card.hidden=focus && card!==next && !(practiceRound && practiceOpen(card) && card.closest("[data-cga-practice-round]")===practiceRound);
     card.classList.toggle("up-next",card===next && active);
     // Never overwrite a saved draft, completed set, or user-entered load.
     if (card.classList.contains("recorded")) continue;
@@ -2396,7 +2415,8 @@ function cgaApplyWorkoutFocus(scroll=false) {
       round.hidden=focus && !round.contains(next);
       if (focus && round.contains(next)) round.open=true;
     }
-    for (const drill of section.querySelectorAll(".drill")) drill.hidden=focus && !drill.contains(next);
+    for (const drill of section.querySelectorAll(".drill")) drill.hidden=focus && !drill.contains(next) &&
+      !(practiceRound && drill.closest("[data-cga-practice-round]")===practiceRound && [...drill.querySelectorAll(".set-card")].some(practiceOpen));
   }
   if (!next || record.finished) {
     try { if (!previewActive()) localStorage.removeItem(cursorKey); } catch {}
@@ -3402,6 +3422,41 @@ view.addEventListener("click",event=>{
     }
     persist();
     render();
+  } else if (button.hasAttribute("data-practice-log")) {
+    const round = button.closest("[data-cga-practice-round]");
+    const footer = button.closest(".cga-practice-log");
+    const rpe = footer.querySelector("[data-practice-rpe]");
+    const status = footer.querySelector(".cga-practice-status");
+    if (!validNumber(rpe.value) || Number(rpe.value) < 1 || Number(rpe.value) > 10) {
+      status.textContent = "Enter the round's RPE (1–10) first.";
+      rpe.focus();
+      return;
+    }
+    // Open drills: not yet confirmed and not skipped (a typed draft is open).
+    const openCards = [...round.querySelectorAll(".set-card")].filter(card => {
+      const row = currentRecord().sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet];
+      return !row?.done && !row?.skipped;
+    });
+    // A weighted drill needs its weight from the member (0 = bodyweight).
+    const noWeight = openCards.map(card => card.querySelector('input[data-field="load"]')).find(input => input && input.value === "");
+    if (noWeight) {
+      status.textContent = `Enter the weight for ${cgaCardExercise(noWeight.closest(".set-card"))?.name ?? "the weighted drill"} (0 for bodyweight).`;
+      noWeight.focus();
+      return;
+    }
+    // Only open drills: a logged or skipped drill keeps what the member chose.
+    for (const card of openCards) {
+      const ex = cgaCardExercise(card);
+      const value = card.querySelector('input[data-field="value"]');
+      const load = card.querySelector('input[data-field="load"]');
+      const effort = card.querySelector('input[data-field="rpe"]');
+      if (value && value.value === "" && validNumber(ex?.target)) { value.value = String(ex.target); value.dispatchEvent(new Event("input",{bubbles:true})); }
+      if (effort && effort.value === "") { effort.value = rpe.value; effort.dispatchEvent(new Event("input",{bubbles:true})); }
+      advanceSet(card.querySelector("[data-next-set]"));
+    }
+    const left = openCards.filter(card => !currentRecord().sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet]?.done).length;
+    status.textContent = left ? `${left} drill${left===1?"":"s"} still need a value.` : "Round logged.";
+    if (!left) cgaApplyWorkoutFocus(true);
   } else if (button.hasAttribute("data-skip-set") || button.hasAttribute("data-unskip-set")) {
     const card = button.closest(".set-card");
     const record = mutateCurrent();

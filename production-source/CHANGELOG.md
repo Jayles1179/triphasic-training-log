@@ -1,3 +1,11 @@
+## 2026-12-19 — Guided Practice Mode for practice rounds (master mandate §5)
+
+- Audit: the only practice circuit is Forged's jump practice (the other templates' jumps and throws are prescribed power sets with full rest, not practice). It is 2 rounds of 2 countermovement jumps, 2 DB squat jumps and 4 low pogos, so 8 easy contacts a round and 16 in total, before the squat. The dose is light and fits its purpose, so it is unchanged.
+- During the workout a practice round's drills now share one screen as compact cards (no repeated demo, coaching fold or per-drill buttons). The round says its contacts and "quality over effort". One "Log round as written" control takes the round RPE and logs every open drill: prescribed reps unless the member changed them, and its own journal row each. A weighted drill asks for its weight (0 for bodyweight), never assumed. A skipped drill stays skipped. The workout then moves to the next round.
+- Each drill now shows its Alternatives (lower-impact options) in the jump-practice header.
+- Assets 20261219-practice (app.js, style.css). Tests: new practice-round.check.mjs (10 checks). The production smoke checks the live build.
+Rollback: revert the merge.
+
 ## 2026-12-19 — Universal template audit and inventory (master mandate §17, §18)
 
 - New template-audit.check.mjs renders every day of every week of all 12 templates as a real member and checks each set card against the shared workout requirements: performed exercise named, result and required RPE, a number or calibration guidance on weighted sets and never a weight on bodyweight sets, a set timer on timed sets, A/B pair text, Skip, and no per-card Coach banner. Templates come from the member station, so a future template is audited automatically. Totals: 12 templates, 96 weeks, 392 days, 4,749 set cards (3,535 weighted, 291 timed, 801 paired).
