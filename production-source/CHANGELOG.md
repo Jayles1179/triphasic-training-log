@@ -1,3 +1,9 @@
+## Fatigue engine review
+
+- High effort in the current workout can still ease a load suggestion. It clears after the existing recovery-set rule and does not become a history warning.
+- Performance trends require three comparable days within the last 28 days, spanning at least seven days. The latest attempt on each day counts once. Each needs the same working load and completed set count, with falling reps and rising RPE. Recent skipped, incomplete, differently loaded, or improved attempts prevent a trend from being shown.
+- A trend offers Recovery mode guidance. It never changes the prescription or labels a condition.
+
 ## Recovery mode
 
 - Recovery mode is available before and during a workout. It offers the existing lower levels once readiness is set, and suggests rest or easy unloaded movement when appropriate. Lower levels use the existing downgrade path, preserving logged work, screening and readiness caps.
