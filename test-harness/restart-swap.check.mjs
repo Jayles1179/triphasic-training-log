@@ -97,10 +97,12 @@ try {
   check("after the swap the card stays in focus with the list closed",
     takeover() && !ex().querySelector(".inline-swap-options") && [...doc.querySelectorAll(".set-card")].filter(c => !c.hidden && !c.closest("[hidden]")).length >= 1);
 
-  // --- Reset workout (in the active set view, without pausing) --------------
+  // --- Reset workout (Workout settings in the active set view, no pausing) ---
   const resetInFocus = () => doc.querySelector("#cga-work-bar [data-restart-day]");
+  check("Reset is not exposed in the workout bar until Workout settings is opened", takeover() && !resetInFocus());
+  click(doc.querySelector("#cga-work-bar [data-cga-settings]"));
   await until(() => resetInFocus());
-  check("Reset workout is visible in the active set view without pausing", takeover() && !!resetInFocus() && /Reset workout/.test(resetInFocus().textContent));
+  check("Reset workout is in Workout settings in the active set view without pausing", takeover() && !!resetInFocus()?.closest(".cga-settings-menu") && /Reset workout/.test(resetInFocus().textContent) && /history are kept/.test(resetInFocus().closest(".restart-day").textContent));
   click(resetInFocus());
   await until(() => /Tap again/.test(resetInFocus()?.textContent ?? ""));
   check("the first tap only arms it", !!window.eval("state").sessions["0-0"]);

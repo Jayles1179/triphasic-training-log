@@ -154,6 +154,7 @@ try {
   await until(() => doc.body.classList.contains("cga-takeover"));
   check("Back to clock returns to the workout screen", doc.body.classList.contains("cga-takeover") && !doc.querySelector("#cga-lookback"));
   doc.querySelector("[data-cga-finish]").click();
+  doc.querySelector("[data-cga-menu-finish]").click();
   await until(() => !doc.body.classList.contains("cga-takeover"));
   check("Finish leaves the workout screen for the score section",
     !doc.body.classList.contains("cga-takeover") && !doc.body.classList.contains("cga-circuit") && !!doc.querySelector('[data-score="rounds"]'));

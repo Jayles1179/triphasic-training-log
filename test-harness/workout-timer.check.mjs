@@ -204,11 +204,12 @@ check("stamp rounds estimate up to 5 min and never restamps",
   T.stampPlannedWorkoutMinutes(stamp, 30) === false && stamp.workoutPlannedMin === 60);
 
 // (f) wiring in shipped sources
-for (const token of ['"pause-workout"', '"resume-workout"', 'id="reset-workout"',
-    "Tap again to erase", "paused and saved", "settleStaleWorkouts();",
+for (const token of ['"pause-workout"', '"resume-workout"', "data-cga-menu-pause",
+    "cga-settings-menu", "paused and saved", "settleStaleWorkouts();",
     'window.addEventListener("pagehide", stampWorkoutActivity)']) {
   check(`app.js wires ${JSON.stringify(token)}`, appJs.includes(token));
 }
+check("the floating clock no longer carries a second Reset (it lives in Workout settings)", !appJs.includes('id="reset-workout"'));
 check("journal sync settles stale workouts after merge",
   journalJs.includes("settleStaleWorkouts"));
 for (const token of ["auto-stopped at", "longer than a normal session",
