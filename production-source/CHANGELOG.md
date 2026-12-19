@@ -1,3 +1,8 @@
+## Recovery mode
+
+- Recovery mode is available before and during a workout. It offers the existing lower levels once readiness is set, and suggests rest or easy unloaded movement when appropriate. Lower levels use the existing downgrade path, preserving logged work, screening and readiness caps.
+- Pain, illness and readiness rest recommendations show rest guidance without an exercise alternative. Opening Recovery mode changes nothing in the journal.
+
 ## Voice set logging
 
 - Supported browsers offer Log by voice on open individual sets. Members explicitly start the microphone, review editable set values, and confirm before the existing set logging flow runs. Cancel, incomplete recognition and invalid inputs leave the journal untouched. Manual logging remains available.

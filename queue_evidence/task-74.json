@@ -1,0 +1,11 @@
+{
+  "task": 74,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE RECOVERY MODE:",
+      "max_age_hours": 72
+    }
+  ]
+}
