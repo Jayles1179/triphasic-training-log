@@ -971,6 +971,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1,confirmed)}
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
+    ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished && typeof cgaVoiceRecognition !== "undefined" && cgaVoiceRecognition ? `<button type="button" class="button cga-voice-button" data-cga-voice-set>Log by voice</button>` : ""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
     ${skipped ? `<div class="set-summary cga-skip-summary"><span>Set ${index+1} skipped — not counted as done</span>${currentRecord().finished ? "" : `<button type="button" class="button set-edit" data-unskip-set>Log it instead</button>`}</div>` : ""}
     ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${validNumber(values.load) ? " · " + escapeHTML(String(values.load)) + " lb" : ""} · ${escapeHTML(String(displayResult(exercise,values.value)))} ${escapeHTML(valueLabel[exercise.unit] ?? "")}${validNumber(values.rpe) ? " · RPE " + escapeHTML(String(values.rpe)) : ""}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
@@ -2473,6 +2474,7 @@ function mountTempoBars() {
   }
 }
 function render() {
+  if (typeof cgaCloseVoiceReview === "function") cgaCloseVoiceReview();
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
   const count = completed().filter(([key])=>cgaCycleOf(Number(key.split("-")[0]))===viewedCycle &&
@@ -2954,6 +2956,24 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (button.hasAttribute("data-cga-voice-set")) {
+    const card = button.closest(".set-card");
+    const session = keyFor(state.week,state.day);
+    const row = () => currentRecord().sets[card.dataset.rowLogKey]?.[card.dataset.rowSet];
+    if (currentRecord().finished || row()?.done || row()?.skipped) return;
+    cgaOpenVoiceReview(card, inputs => {
+      if (activeTab() !== "workouts" || keyFor(state.week,state.day) !== session ||
+          currentRecord().finished || row()?.done || row()?.skipped) return;
+      const touchKey = session + ":" + card.dataset.rowLogKey + ":" + card.dataset.rowSet;
+      for (const {field,input} of inputs) {
+        field.value = input.value;
+        if (field.dataset.field === "load") touchedLoadFields.add(touchKey);
+        if (field.dataset.field === "rpe") touchedRpeFields.add(touchKey);
+      }
+      advanceSet(card.querySelector("[data-next-set]"));
+    });
+    return;
+  }
   if (button.hasAttribute("data-cga-job")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(Number(button.dataset.cgaJob)); render(); return; }
   if (button.hasAttribute("data-cga-job-change")) { if (typeof cgaSetJobTier === "function") cgaSetJobTier(null); render(); return; }
   if (button.hasAttribute("data-workout-pause")) { cgaPauseToggle(); return; }

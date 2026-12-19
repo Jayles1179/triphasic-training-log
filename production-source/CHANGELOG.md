@@ -1,3 +1,9 @@
+## Voice set logging
+
+- Supported browsers offer Log by voice on open individual sets. Members explicitly start the microphone, review editable set values, and confirm before the existing set logging flow runs. Cancel, incomplete recognition and invalid inputs leave the journal untouched. Manual logging remains available.
+- CGA uses browser speech recognition and discloses that the browser may use its speech provider. The feature plays no audio and sends no recording or transcript to CGA.
+- The deploy smoke runs the served scripts with simulated recognition and an isolated journal.
+
 ## 2026-12-19 — Guided Practice Mode for practice rounds (master mandate §5)
 
 - Audit: the only practice circuit is Forged's jump practice (the other templates' jumps and throws are prescribed power sets with full rest, not practice). It is 2 rounds of 2 countermovement jumps, 2 DB squat jumps and 4 low pogos, so 8 easy contacts a round and 16 in total, before the squat. The dose is light and fits its purpose, so it is unchanged.
