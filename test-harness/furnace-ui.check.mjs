@@ -168,6 +168,10 @@ try {
   doc.querySelector("#finish").click();
   await waitFor(async () => (await journal(memberCookie))["0-0"]?.finished);
   const finished = (await journal(memberCookie))["0-0"];
+  const endProgress = doc.querySelector(".workout-panel details.workout-momentum");
+  check("circuit completion shows Your progress below Finish, with a link to the full report",
+    !!endProgress?.open && endProgress === doc.querySelector(".workout-panel")?.lastElementChild &&
+    endProgress.querySelector('a[href="#progress"]')?.textContent === "View full progress");
   check("finishing journals the score with circuit + tier + computedBand",
     finished?.scoreRounds === 7 && finished?.scoreReps === 12 && finished?.band === "high" &&
     finished?.circuit === "ember" && !!finished?.finished && finished?.circuitStartedAt === undefined);

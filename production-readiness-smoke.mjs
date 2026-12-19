@@ -56,6 +56,31 @@ for (const name of ['app.js','trainer.js','trainer-coaching.js','onboarding-matc
   assert.equal(await asset.text(),await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'),'Live member experience asset mismatch: '+name);
 }
 console.log('LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout and coaching assets and public value proposition verified');
+// Confirm the post-workout progress disclosure and the permanent progress
+// destination on the exact live source, without writing a member record.
+assert.match(shellHTML, /href="#progress" data-tab="progress">My progress<\/a>/);
+assert.match(shellHTML, /dashboard\.js\?v=20261218-progress/);
+const progressAssetResponse=await request(origin+'/app.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+const dashboardResponse=await request(origin+'/dashboard.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+assert.equal(progressAssetResponse.status,200);
+assert.equal(dashboardResponse.status,200);
+const progressSource=await progressAssetResponse.text(), dashboardSource=await dashboardResponse.text();
+assert.equal(progressSource,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
+assert.equal(dashboardSource,await readFile(new URL('./production-source/web/dashboard.js',import.meta.url),'utf8'));
+const progressFnStart=progressSource.indexOf('function workoutProgressHTML(saved)');
+const progressFnEnd=progressSource.indexOf('function furnaceSessionHTML',progressFnStart);
+assert.ok(progressFnStart>=0&&progressFnEnd>progressFnStart);
+const progressContext=vm.createContext({momentumHTML:()=>'<section>Progress metrics</section>'});
+vm.runInContext(progressSource.slice(progressFnStart,progressFnEnd),progressContext);
+const unfinishedProgress=vm.runInContext('workoutProgressHTML({})',progressContext);
+const completedProgress=vm.runInContext('workoutProgressHTML({finished:"2026-12-18"})',progressContext);
+assert.match(unfinishedProgress,/<details class="workout-momentum">/);
+assert.match(completedProgress,/<details class="workout-momentum" open>/);
+assert.match(completedProgress,/<summary>Your progress<\/summary>/);
+assert.match(completedProgress,/href="#progress">View full progress<\/a>/);
+assert.ok(dashboardSource.includes('Workouts completed')&&dashboardSource.includes('Readiness check-ins')&&dashboardSource.includes('Personal bests')&&!dashboardSource.includes('Your momentum'));
+console.log('LIVE POST-WORKOUT PROGRESS: plain-language progress, completed workout recap and My progress navigation verified');
+
 
 const input={date:new Date().toISOString().slice(0,10),jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
 const post=(body,source=origin)=>request(endpoint,{method:'POST',headers:{...headers,Origin:source,'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -133,7 +158,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261218-cobalt')&&shellHTML.includes('style.css?v=20261218-guide')&&shellHTML.includes('exercise-videos.js?v=20261218-guide'));
+assert.ok(shellHTML.includes('app.js?v=20261218-progress')&&shellHTML.includes('style.css?v=20261218-progress')&&shellHTML.includes('exercise-videos.js?v=20261218-guide'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});

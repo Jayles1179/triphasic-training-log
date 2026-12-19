@@ -87,10 +87,14 @@ jobs:
         run: |
           set -euo pipefail
           for page in privacy terms subscription support delete-account; do
-            curl --fail --silent --show-error --max-time 20 "https://cgaathletics.fit/$page" | grep -q "CGA ATHLETICS"
+            # Read the whole page before searching it: grep -q can close the
+            # pipe early and curl then fails with code 23 under pipefail.
+            body="$(curl --fail --silent --show-error --max-time 20 "https://cgaathletics.fit/$page")"
+            grep -q "CGA ATHLETICS" <<<"$body"
             echo "LIVE HTTP 200 https://cgaathletics.fit/$page"
           done
-          curl --silent --max-time 20 "https://cgaathletics.fit/subscription" | grep -q '\$7.99'
+          body="$(curl --fail --silent --show-error --max-time 20 "https://cgaathletics.fit/subscription")"
+          grep -q '\$7.99' <<<"$body"
           code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 -X POST -H 'Content-Type: application/json' --data '{"signedPayload":"a.b.c"}' https://app.cgaathletics.fit/api/apple/notifications)
           [ "$code" = 401 ] || { echo "::error::unsigned Apple notification returned $code, expected 401"; exit 1; }
           echo "LIVE forged Apple notification refused: HTTP $code"

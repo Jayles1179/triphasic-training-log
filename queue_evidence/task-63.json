@@ -1,0 +1,11 @@
+{
+  "task": 63,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE POST-WORKOUT PROGRESS: plain-language progress, completed workout recap and My progress navigation verified",
+      "max_age_hours": 72
+    }
+  ]
+}

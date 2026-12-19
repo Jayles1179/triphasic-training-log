@@ -164,23 +164,24 @@ function momentumHTML() {
   const {earned, metrics} = achievementsMerged(data.history);
   const next = trophyProgress(metrics, new Set(earned.map(trophy => trophy.id)), {capped})[0];
   const weekLeft = Math.max(0, MOMENTUM_WEEKLY_TARGET - data.weekDone);
+  const planWeek = typeof cgaWeekLabel === "function" ? cgaWeekLabel(state.week) : "Week " + (state.week + 1);
   const streakText = data.streak > 0
     ? `${data.streak} ${data.streak === 1 ? "week" : "weeks"} in a row`
-    : "Start your streak";
+    : "Build your consistency";
   const streakNote = data.streak > 0
-    ? `${MOMENTUM_WEEKLY_TARGET}+ workouts each week`
-    : `Finish ${MOMENTUM_WEEKLY_TARGET} workouts this week`;
+    ? `${MOMENTUM_WEEKLY_TARGET}+ workouts each plan week`
+    : `Aim for ${MOMENTUM_WEEKLY_TARGET} workouts per plan week`;
   const recent = capped ? [] : data.records.slice(0, 3);
-  return `<section class="momentum" aria-label="Your momentum">
+  return `<section class="momentum" aria-label="Training progress summary">
     <div class="momentum-grid">
-      <div class="momentum-stat"><span>Streak</span><strong>${dashEscape(streakText)}</strong><small>${dashEscape(streakNote)}</small></div>
-      <div class="momentum-stat"><span>This week</span><strong>${data.weekDone} ${data.weekDone === 1 ? "workout" : "workouts"}</strong><small>${weekLeft ? `${weekLeft} more keeps your streak going` : "Weekly goal reached"}</small></div>
-      <div class="momentum-stat"><span>Check-ins</span><strong>${data.checkins} this week</strong><small>${data.totalCheckins} in total</small></div>
-      ${capped ? "" : `<div class="momentum-stat"><span>Personal records</span><strong>${data.records.length}</strong><small>${recent.length ? "Newest below" : "Your first one is coming"}</small></div>`}
+      <div class="momentum-stat"><span>Consistency</span><strong>${dashEscape(streakText)}</strong><small>${dashEscape(streakNote)}</small></div>
+      <div class="momentum-stat"><span>Workouts completed</span><strong>${data.weekDone} ${data.weekDone === 1 ? "workout" : "workouts"}</strong><small>${dashEscape(planWeek)} · ${weekLeft ? `${weekLeft} to the ${MOMENTUM_WEEKLY_TARGET}-workout milestone` : "Weekly milestone reached"}</small></div>
+      <div class="momentum-stat"><span>Readiness check-ins</span><strong>${data.checkins} in ${dashEscape(planWeek)}</strong><small>${data.totalCheckins} in total</small></div>
+      ${capped ? "" : `<div class="momentum-stat"><span>Personal bests</span><strong>${data.records.length}</strong><small>${recent.length ? "Newest below" : "None recorded yet"}</small></div>`}
     </div>
     ${recent.length ? `<ul class="momentum-prs">${recent.map(record =>
-      `<li><strong>PR</strong> ${dashEscape(record.name)} · est. ${dashLb(record.estimate)} <small>up from ${dashLb(record.previous)}</small></li>`).join("")}</ul>` : ""}
-    ${next ? `<div class="trophy-line momentum-next"><span>Next: ${dashEscape(next.text)}</span><progress max="100" value="${next.percent}" aria-label="${dashEscape(next.title)}"></progress></div>` : ""}
+      `<li><strong>Best</strong> ${dashEscape(record.name)} · est. ${dashLb(record.estimate)} <small>up from ${dashLb(record.previous)}</small></li>`).join("")}</ul>` : ""}
+    ${next ? `<div class="trophy-line momentum-next"><span>Next milestone: ${dashEscape(next.text)}</span><progress max="100" value="${next.percent}" aria-label="${dashEscape(next.title)}"></progress></div>` : ""}
   </section>`;
 }
 // The personal records set in one session, for its recap.

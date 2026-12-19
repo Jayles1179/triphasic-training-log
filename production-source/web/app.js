@@ -1498,9 +1498,13 @@ function furnaceScoreHTML(session,saved) {
       `<p class="muted">First time on this circuit at this tier — this score sets the mark.</p>`}
   </section>`;
 }
-function workoutMomentumHTML(saved) {
-  if (saved?.finished || typeof momentumHTML !== "function") return "";
-  return `<details class="workout-momentum"><summary>Your momentum</summary>${momentumHTML()}</details>`;
+// Progress belongs at the end, not between the start action and the workout.
+function workoutProgressHTML(saved) {
+  if (typeof momentumHTML !== "function") return "";
+  return `<details class="workout-momentum"${saved?.finished ? " open" : ""}>
+    <summary>Your progress</summary>${momentumHTML()}
+    <a class="button workout-progress-link" href="#progress">View full progress</a>
+  </details>`;
 }
 function furnaceSessionHTML(session,saved) {
   const info = session.furnaceCircuit;
@@ -1514,13 +1518,13 @@ function furnaceSessionHTML(session,saved) {
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
     ${furnaceTimerHTML(session,saved)}
-    ${workoutMomentumHTML(saved)}
     ${restartDayHTML(saved)}
     ${furnaceMovementsHTML(session)}
     ${furnaceScoreHTML(session,saved)}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="How the circuit felt, swaps or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
+    ${workoutProgressHTML(saved)}
     </section></div>`;
 }
 function renderSession() {
@@ -1535,7 +1539,6 @@ function renderSession() {
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
     ${rpeCheckinHTML(session)}
-    ${workoutMomentumHTML(saved)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
   return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
@@ -1544,7 +1547,6 @@ function renderSession() {
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${trainerWorkoutLink()}
-    ${workoutMomentumHTML(saved)}
     ${cgaDensityHTML()}
     ${workoutClockHTML(saved)}
     ${restartDayHTML(saved)}
@@ -1565,6 +1567,7 @@ function renderSession() {
       <button type="button" class="button" data-rpe-health-send>Send to Apple Health</button>
       <p class="muted">Hands this workout to your “Log RPE Workout” Shortcut — the Shortcut writes it to Apple Health.</p></div>` : ""}
     <div class="actions"><button type="button" class="button primary" id="finish">${saved.finished ? "Reopen workout" : "Finish workout"}</button></div>
+    ${workoutProgressHTML(saved)}
     </section></div>`;
 }
 function bestJump(week,day) {
@@ -1759,7 +1762,7 @@ function renderProgress() {
     <div class="metric"><span>${retestLabel || "Retest"}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `${typeof momentumHTML === "function" ? `<section class="panel">${momentumHTML()}</section>` : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?
@@ -3354,6 +3357,10 @@ window.addEventListener("hashchange",()=>{
   if (activeTab()==="trainer") {
     view.querySelector("#trainer-heading")?.focus({preventScroll:true});
     if (trainerState.record) trainerLoad(true);
+  } else if (activeTab()==="progress") {
+    const heading = view.querySelector("#progress-heading");
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView?.({block:"start"});
   } else if (activeTab()==="swaps") {
     const picker = view.querySelector("#swap-exercise");
     picker.focus();
