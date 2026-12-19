@@ -59,7 +59,7 @@ console.log('LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout a
 // Confirm the post-workout progress disclosure and the permanent progress
 // destination on the exact live source, without writing a member record.
 assert.match(shellHTML, /href="#progress" data-tab="progress">My progress<\/a>/);
-assert.match(shellHTML, /dashboard\.js\?v=20261218-progress/);
+assert.match(shellHTML, /dashboard\.js\?v=20261219-report/);
 const progressAssetResponse=await request(origin+'/app.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
 const dashboardResponse=await request(origin+'/dashboard.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
 assert.equal(progressAssetResponse.status,200);
@@ -106,7 +106,7 @@ console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exa
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261219-reset'));
+assert.ok(shellHTML.includes('style.css?v=20261219-report'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-reset')&&shellHTML.includes('style.css?v=20261219-reset')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-report')&&shellHTML.includes('style.css?v=20261219-report')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
