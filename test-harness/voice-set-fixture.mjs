@@ -3,7 +3,11 @@ import {JSDOM} from "jsdom";
 
 export async function checkVoiceSet(html, origin) {
   let attempt;
-  let remote = {sessions:{}, conditioning:{}};
+  // The production test account uses RPE, which opens on its readiness
+  // picker until a band is selected. Seed only the disposable journal.
+  const sessions = html.includes('src="program-rpe.js') ?
+    {"0-0":{sets:{}, band:"mid", anchor:"squat"}} : {};
+  let remote = {sessions, conditioning:{}};
   const patches = [];
   const dom = new JSDOM(html, {
     url: origin + "/",
