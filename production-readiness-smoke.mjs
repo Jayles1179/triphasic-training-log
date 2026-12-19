@@ -102,6 +102,29 @@ for(const zone of ["green","yellow","red"])assert.ok(effortStyle.includes(`data-
 assert.ok(progressSource.includes('id="last-set-effort"')&&progressSource.includes('paintLastSetEffort();')&&effortStyle.includes('.rpe-strip.confirmed i.on'));
 console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exact rating and rest-dock feedback verified');
 
+// Distinct CGA identity on the exact authenticated app, member and public pages.
+// Verify the actual served stylesheet and page-level tokens, rather than only
+// the cache version. Keep the previous readiness and effort checks intact.
+assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
+assert.ok(shellHTML.includes('style.css?v=20261218-navy'));
+for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
+assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
+assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
+assert.doesNotMatch(effortStyle,/#(?:ff5a1f|fd4d01|ff956c|ffaf8f)\b/i);
+for(const [zone,hex] of [['green','#22c55e'],['yellow','#facc15'],['red','#f87171']])assert.ok(effortStyle.includes('data-rpe-zone="'+zone+'"]{--rpe-lamp:'+hex+'}'));
+assert.ok(landingText.includes('--cga-paper:#0C1828')&&landingText.includes('--cga-brand:#65B8F4'));
+assert.ok(finderText.includes('--brand:#65B8F4')&&finderText.includes('background:#0C1828'));
+const navySignIn=await request(origin+'/signin');
+assert.equal(navySignIn.status,200);
+const navySignInHTML=await navySignIn.text();
+assert.ok(navySignInHTML.includes('content="#0C1828"')&&navySignInHTML.includes('background:#7CC4FF'));
+const navyMembership=await request('https://cgaathletics.fit/subscription');
+assert.equal(navyMembership.status,200);
+const navyMembershipHTML=await navyMembership.text();
+assert.ok(navyMembershipHTML.includes('--paper:#0C1828')&&navyMembershipHTML.includes('--accent:#7CC4FF'));
+console.log('LIVE CGA NAVY IDENTITY: navy surfaces, glacier-blue actions, lavender Coach and unchanged effort colors verified');
+
+
 
 
 const input={date:new Date().toISOString().slice(0,10),jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
@@ -180,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261218-effort')&&shellHTML.includes('style.css?v=20261218-effort')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261218-effort')&&shellHTML.includes('style.css?v=20261218-navy')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});

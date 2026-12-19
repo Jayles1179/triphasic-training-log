@@ -1,6 +1,6 @@
 # CGA Athletics visual standard — v1 (candidate)
 
-Status: proposed, not production-approved. The Figma concepts and this branch are the design foundation. Do not deploy or merge without the existing exact-commit test and production gate.
+Status: existing design standard; v6 palette below supersedes the older orange palette. Deploy only after the existing exact-commit test and production gate.
 
 ## Source audit (2026-12-16)
 - Public gateway in production-source/worker/index.mjs: eight program descriptions, embedded original CGA logo, system font, one member PIN sign-in link. Previously, member access followed the long program catalog. Preserve the logo, all descriptions, one link, apex/app separation and no public signup.
@@ -9,8 +9,8 @@ Status: proposed, not production-approved. The Figma concepts and this branch ar
 
 ## Permanent visual rules (once approved)
 Use native system-ui/-apple-system/sans-serif (no remote font or paid asset). In Figma, Inter is the editable representation, not a new production dependency.
-- Ground #0B0D10; surface #14181E; raised #1F2733; border #445064.
-- Text #F5F7FA; secondary #C0C9D6; original brand orange #FD4D01; interactive accent #FF956C with dark #15100D text; success #A3DFB8; danger #FF998A.
+- Ground #0C1828; surface #14263B; raised #1E344B; border #45607A.
+- Text #F5F7FA; secondary #B8CADB; action #65B8F4; interactive accent #7CC4FF with dark #0B1A2B text; Coach #B7A9FF; success #A3DFB8; danger #FF998A. Keep original logo pixels unchanged.
 - Spacing scale 4,8,12,16,20,24,32,40,48px. Radius 8/12/16px. Use one main action per view; use borders and spacing, not excess gradients, badges or shadows.
 - Type roles: display 38px, title 27px, heading 20px, body 15px or larger when appropriate, label 12px, button 15px. Never shrink text to fix layout.
 - Touch targets >=44px where practical; use text in addition to color, focus-visible, accessible names, safe-area and keyboard support; respect reduced motion. Verify at widths 320/375/390/430/768/1440 with large text and keyboard.
@@ -39,7 +39,7 @@ Reference patterns only: Hevy and Strong (efficient logging), Fitbod (exercise-s
 - Active: the existing focus controller presents the current set, progress, next movement, plan/review, timer and a prominent trainer link. Completed sets remain editable through Whole workout / Fix. Use existing exercise-specific in-app video links, including the explicit Watch how control on the active card.
 - Ask "How hard did that feel?" in Guided, retain numeric RPE and optionality. Compact shows RPE and denser fields. Switching views must preserve the same active set, entries, timers, prescription, safety caps and all saved data.
 - Load rationale belongs to the matching exercise, including paired and contrast sets. Do not show a squat load recommendation during unrelated jump practice. Required technique, safety, pain, readiness and fatigue warnings must remain visible in context, not removed as clutter.
-- Keep original branding and Tone's established theme, avoid redundant borders, large decorative elements and duplicate exercise headings. Orange is for actions and coaching emphasis; state is conveyed with text as well as color.
+- Keep original branding and Tone's established theme, avoid redundant borders, large decorative elements and duplicate exercise headings. Glacier blue is for actions and lavender is for coaching; state is conveyed with text as well as color (v6 supersedes the earlier orange palette).
 - FURNACE retains its clock and circuit mechanics; shared trainer and display controls follow the same design system without altering the circuit.
 - Acceptance: existing full test suite on exact head; validate all member programs and custom themes, pre-start and pause, resume, review/edit, demo and terminology controls, effort fields, trainer, load advice, tempo and circuit controls, safety warnings and rest timers. Review actual browser layout at 320/375/390/430 CSS pixels with large text and keyboard. Deploy only by the existing authorized pipeline; verify live assets and authenticated behaviors before closing #57.
 
@@ -85,3 +85,6 @@ Three-dimensional elegance: layered ground/surface/elevated (#0A0C0F/#12161C/#18
 - Each active set includes collapsed Ask CGA Coach help. Weight guidance reads the existing rendered plan (including fatigue adjustments), not an independently invented load. Movement help opens the exact video and existing technique details. Time, recovery, equipment and pain requests open the existing Coach with the current movement and relevant check-in context preselected; nothing is applied or persisted until the existing controls are used. Pain always returns stop guidance, never a swap suggestion.
 - Coach quick choices use the existing trainerPlan engine, current program, goals and recent journal, with the full check-in and program switch retained. Preserve current set, saved journal, timer, control-room isolation, safety, entitlements and exercise keys. FURNACE retains its clock and circuit mechanics with the same Coach.
 - Acceptance: regression check exercises mode changes, exact demo, informational weight help, pain STOP and unsaved quick guidance, return to same set. Deploy only the existing test-gated pipeline and verify exact assets plus authenticated live smoke. This release does not clear the remaining third-party demo licenses.
+
+## CGA independent visual identity (v6 — Dec 18, 2026)
+Jason identified visual proximity to SHRED's orange-on-black styling. CGA uses a visibly navy rather than black canvas and neutral, original component geometry: #0C1828 ground, #14263B surface, #1E344B raised, #45607A line; #F5F7FA and #B8CADB text; #65B8F4 solid action, #7CC4FF interactive accent, #0B1A2B action text. #B7A9FF Coach, #2C2F50 Coach surface, #897AC9 Coach line. Use a low-key shadow; avoid orange gradients, neon orange buttons, or branded competitor references. Keep the actual CGA logo and original exercise art unchanged. Preserve Tone's light/purple design. Semantic training feedback is invariant: RPE green #22C55E, yellow #FACC15, red #F87171; readiness green #22C55E, fatigue amber #F59E0B, adaptation #38BDF8, danger #FF998A. Colors never judge a set or replace a text status. Shared app, member sign-in, program picker/finder, public gateway, membership pages and custom tool share the palette. Validate solid button/text contrast, body/secondary and Coach text contrast, exact asset and shell versions, and original logo identity. Existing layout, program, journal, auth, billing and safety remain unchanged. Older orange tokens and screenshot descriptions in v1-v5 are historical.

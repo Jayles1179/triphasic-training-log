@@ -196,7 +196,7 @@ const PROGRAM_PAGES = {
     eyebrow:"8-WEEK TRAINING CYCLES", heading:"Strength &amp; Power",
     blurb:"Eccentric, isometric and concentric phases, then power, an unload and a retest — repeated in 8-week cycles with fresh accessories.",
     brand:'FORGED<span class="brand-light"> TRAINING</span>', brandLabel:"Forged Training workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   megan:{script:"program-megan.js", title:"Megan's Training Log",
     description:"Log and progress your 8-week toning and strength program.",
     eyebrow:"8-WEEK TRAINING PLAN", heading:"Tone & Strength",
@@ -208,61 +208,61 @@ const PROGRAM_PAGES = {
     eyebrow:"RPE TRAINING TEMPLATE", heading:"Train by Feel",
     blurb:"Full-body sessions built around one main lift that changes each day. A quick check-in on how you feel picks today's level — full, medium or easy — and an effort limit (RPE) keeps every set in the right zone.",
     brand:'RPE<span class="brand-light"> TRAINING</span>', brandLabel:"RPE Training workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   athlete:{script:"program-athlete.js", title:"Athlete Training Log",
     description:"Power and strength for athletes: fast lifts, jumps and one main lift a day, adjusted to how you feel.",
     eyebrow:"ATHLETE TRAINING TEMPLATE", heading:"Built for Sport",
     blurb:"Total-body sessions built around fast lifts (cleans and snatches), jumps and one main lift that changes each day. A quick check-in on how you feel picks today's level, and the fast lifts stay light enough to move quickly with good form.",
     brand:'ATHLETE<span class="brand-light"> TRAINING</span>', brandLabel:"Athlete Training workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   furnace:{script:"program-furnace.js", title:"Furnace Training Log",
     description:"Timed total-body circuits. How you feel today sets how long the clock runs.",
     eyebrow:"FURNACE TRAINING TEMPLATE", heading:"Beat the Clock",
     blurb:"Total-body circuits against the clock. Your check-in sets the clock: 20 minutes on a strong day, 15 on a medium day, 10 on an easy day. Every circuit keeps a score — beat it over time and you're getting fitter.",
     brand:'FURNACE<span class="brand-light"> TRAINING</span>', brandLabel:"Furnace Training workouts",
-    themeColor:"#fd4d01", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   functional:{script:"program-functional.js", title:"Functional Performance Training Log",
     description:"Eight weeks of single-leg strength, power in every direction, better movement and conditioning.",
     eyebrow:"8-WEEK FUNCTIONAL PERFORMANCE", heading:"Move Strong. Move Well.",
     blurb:"Three full-body sessions and optional conditioning. A thorough warm-up, quick power work, paired strength exercises and core stability — adjusted to how you feel.",
     brand:'FUNCTIONAL<span class="brand-light"> PERFORMANCE</span>', brandLabel:"Functional Performance workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   essentials:{script:"program-essentials.js", title:"Foundry Strength Training Log",
     description:"Eight weeks of full-body strength for adults who are new to lifting or getting back into it.",
     eyebrow:"8-WEEK STRENGTH FOUNDATION", heading:"Strength That Fits Your Life",
     blurb:"Two strength days with a rest day between, and an optional third when you feel recovered. Four basic movements — squat, hinge, push, pull — in 15–30 minutes, adjusted to how you feel.",
     brand:'FOUNDRY<span class="brand-light"> STRENGTH</span>', brandLabel:"Foundry Strength workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   alloy:{script:"program-alloy.js", title:"Alloy Training Log",
     description:"Eight weeks of strength and fitness together: a heavy lift, power work and a short cardio finisher, plus an interval cardio day.",
     eyebrow:"8-WEEK HYBRID TEMPLATE", heading:"Strong and Fit. Same Program.",
     blurb:"Three strength-and-cardio sessions and an optional cardio day. Power first, one heavy lift, a single-leg pair, then a short race-style finisher — your check-in picks today's level.",
     brand:'ALLOY<span class="brand-light"> TRAINING</span>', brandLabel:"Alloy Training workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   ignition:{script:"program-ignition.js", title:"IGNITION Training Log",
     description:"Eight weeks to get faster and more explosive: each heavy set is paired with a jump, throw or sprint drill. Weeks 4 and 8 are lighter recovery weeks.",
     eyebrow:"8-WEEK STRENGTH + POWER", heading:"Build Strength. Move with Purpose.",
     blurb:"Three strength-and-speed sessions and optional easy recovery. A heavy set, then a fast jump, throw or sprint, with full rest between. Your daily check-in adjusts the work to your experience and recovery.",
     brand:'IGNITION<span class="brand-light"> TRAINING</span>', brandLabel:"IGNITION workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   cobalt:{script:"program-cobalt.js", title:"COBALT Training Log",
     description:"Eight weeks of muscle building: three full-body sessions where every exercise works the muscle in its stretched position, plus an easy Zone 2 day. Week 4 is a lighter bridge week; week 8 unloads and retests.",
     eyebrow:"8-WEEK MUSCLE BUILDING", heading:"Build Muscle Where It Counts.",
     blurb:"Three full-body sessions and an optional easy cardio day. One main lift taken deep, two stretch-focused pairs, three sets at most — more legs and back than mirror muscles. Your check-in picks today's level.",
     brand:'COBALT<span class="brand-light"> TRAINING</span>', brandLabel:"COBALT workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   tut:{script:"program-tut.js", title:"PULSE Training Log",
     description:"PULSE is eight weeks of controlled strength training. Follow the on-screen Tempo Line for every lowering, pause and lift.",
     eyebrow:"PULSE · 8-WEEK TEMPO BLOCK", heading:"Own Every Second",
     blurb:"Build strength with controlled reps. PULSE times each lowering, pause and lift; your daily check-in adjusts the workout to how you feel.",
     brand:'PULSE<span class="brand-light"> TRAINING</span>', brandLabel:"PULSE workouts",
-    themeColor:"#101318", attrs:""},
+    themeColor:"#0C1828", attrs:""},
   conjugate:{script:"program-conjugate.js", title:"Tempered Training Log",
     description:"For experienced lifters: two heavy days and two fast days each week. The heavy lift changes every week, and fast days use set percentages of your tested best.",
     eyebrow:"TEMPERED TRAINING TEMPLATE", heading:"Heavy & Speed",
     blurb:"Four lifting days — two heavy, two fast — plus an optional extra day. Heavy days build to one hard set on a lift that changes every week; fast days use lighter set percentages of your tested best, moved quickly. Your check-in keeps the day safe; it never moves it.",
     brand:'TEMPERED<span class="brand-light"> TRAINING</span>', brandLabel:"Tempered Training workouts",
-    themeColor:"#fd4d01", attrs:""}
+    themeColor:"#0C1828", attrs:""}
 };
 // The member-template registry: the programs a member account can be
 // granted, in the order the station and the program picker list them.
@@ -339,7 +339,7 @@ async function accountForRequest(request, env) {
 // of the fill too (RPE v3): the RPE shell's brand reads "RPE TRAINING";
 // Megan's fill carries the original brand markup, so her shell stays
 // byte for byte what it was; Jason's fill carries the FORGED brand
-// since v30. The triphasic values (empty attrs, #101318) otherwise
+// since v30. The triphasic values (empty attrs, #0C1828) otherwise
 // reproduce the pre-theme shell byte for byte.
 function shellFor(account, fill = {}) {
   const page = PROGRAM_PAGES[account.program] ?? PROGRAM_PAGES.triphasic;
@@ -367,20 +367,20 @@ const signinPage = failed => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101318">
+<meta name="theme-color" content="#0C1828">
 <title>Sign in · Triphasic Training Log</title>
 <style>
 :root{color-scheme:dark;font:16px/1.48 system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101318;color:#f5f7fa;padding:20px}
-main{width:min(340px,100%);background:#1a2029;border:1px solid #445064;border-radius:10px;padding:24px 22px}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0C1828;color:#f5f7fa;padding:20px}
+main{width:min(340px,100%);background:#14263B;border:1px solid #45607A;border-radius:10px;padding:24px 22px}
 h1{font-size:1.25rem;margin:0 0 6px;letter-spacing:-.02em}
-p{color:#c0c9d6;margin:0 0 16px;font-size:.94rem}
+p{color:#B8CADB;margin:0 0 16px;font-size:.94rem}
 .error{color:#ff998a}
-label{display:grid;gap:6px;color:#c0c9d6;font-size:.9rem;margin-bottom:14px}
-input{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
-button{width:100%;min-height:47px;border-radius:6px;border:1px solid #ff956c;background:#ff956c;color:#151922;font:inherit;font-weight:750;cursor:pointer}
-.app-signin{margin-top:18px;border-top:1px solid #445064;padding-top:14px;color:#c0c9d6;font-size:.92rem}
+label{display:grid;gap:6px;color:#B8CADB;font-size:.9rem;margin-bottom:14px}
+input{color:#f5f7fa;background:#102236;border:1px solid #7993AC;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
+button{width:100%;min-height:47px;border-radius:6px;border:1px solid #7CC4FF;background:#7CC4FF;color:#0B1A2B;font:inherit;font-weight:750;cursor:pointer}
+.app-signin{margin-top:18px;border-top:1px solid #45607A;padding-top:14px;color:#B8CADB;font-size:.92rem}
 .app-signin summary{cursor:pointer;margin-bottom:12px}
 </style>
 </head>
@@ -469,32 +469,32 @@ async function signin(request, env, url) {
 // a member whose grants have all been revoked gets the plain
 // no-programs page at "/" instead of an error.
 const pickerStyle = `
-:root{color-scheme:dark;--brand:#fd4d01;font:16px/1.48 system-ui,-apple-system,sans-serif}
+:root{color-scheme:dark;--brand:#65B8F4;font:16px/1.48 system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101318;color:#f5f7fa;padding:20px}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0C1828;color:#f5f7fa;padding:20px}
 main{width:min(420px,100%)}
 h1{font-size:1.3rem;margin:0 0 6px;letter-spacing:-.02em}
-p{color:#c0c9d6;margin:0 0 16px;font-size:.94rem}
-.card{display:block;background:#1a2029;border:1px solid #445064;border-radius:10px;padding:18px;margin:0 0 12px;color:#f5f7fa;text-decoration:none}
+p{color:#B8CADB;margin:0 0 16px;font-size:.94rem}
+.card{display:block;background:#14263B;border:1px solid #45607A;border-radius:10px;padding:18px;margin:0 0 12px;color:#f5f7fa;text-decoration:none}
 .card strong{display:block;font-size:1.08rem;color:var(--brand);letter-spacing:.04em;margin:0 0 4px}
-.card span{color:#c0c9d6;font-size:.92rem}
+.card span{color:#B8CADB;font-size:.92rem}
 .card em{display:block;font-style:normal;color:#8fa0b8;font-size:.82rem;margin-top:6px}
 .card.recommended{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
-.badge{display:inline-block;background:var(--brand);color:#151922;font-size:.72rem;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:2px 9px;margin:0 0 6px}
+.badge{display:inline-block;background:var(--brand);color:#0B1A2B;font-size:.72rem;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:2px 9px;margin:0 0 6px}
 h2{font-size:1rem;margin:22px 0 2px;color:#f5f7fa}
 .cat-blurb{margin:0 0 10px;font-size:.88rem}
-.finder-link{display:block;text-align:center;background:var(--brand);color:#151922;font-weight:800;border-radius:10px;padding:14px;text-decoration:none;margin:0 0 6px}
-details.glossary{background:#1a2029;border:1px solid #445064;border-radius:10px;padding:12px 16px;margin:22px 0 0}
+.finder-link{display:block;text-align:center;background:var(--brand);color:#0B1A2B;font-weight:800;border-radius:10px;padding:14px;text-decoration:none;margin:0 0 6px}
+details.glossary{background:#14263B;border:1px solid #45607A;border-radius:10px;padding:12px 16px;margin:22px 0 0}
 details.glossary summary{cursor:pointer;font-weight:700}
 details.glossary dt{font-weight:700;margin-top:10px;color:#f5f7fa}
-details.glossary dd{margin:2px 0 0;color:#c0c9d6;font-size:.9rem}
-form.finder fieldset{border:1px solid #445064;border-radius:10px;padding:12px 14px;margin:0 0 14px}
+details.glossary dd{margin:2px 0 0;color:#B8CADB;font-size:.9rem}
+form.finder fieldset{border:1px solid #45607A;border-radius:10px;padding:12px 14px;margin:0 0 14px}
 form.finder legend{font-weight:700;padding:0 6px}
 form.finder label{display:flex;gap:10px;align-items:center;padding:7px 0;color:#f5f7fa;font-size:.95rem}
 form.finder input{accent-color:var(--brand);width:20px;height:20px}
-form.finder button{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--brand);color:#151922;font:inherit;font-weight:800;cursor:pointer}
-.reasons{margin:8px 0 0;padding-left:18px;color:#c0c9d6;font-size:.92rem}
-a{color:#ff956c}
+form.finder button{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--brand);color:#0B1A2B;font:inherit;font-weight:800;cursor:pointer}
+.reasons{margin:8px 0 0;padding-left:18px;color:#B8CADB;font-size:.92rem}
+a{color:#7CC4FF}
 `;
 // The program library, organized (Jason, 2026-12-18): one shared
 // catalog (web/onboarding-match.js) puts every template in exactly one
@@ -517,7 +517,7 @@ const pickerPage = (account, entitlements, recommended = null) => `<!doctype htm
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101318">
+<meta name="theme-color" content="#0C1828">
 <title>Your programs · CGA Athletics</title>
 <style>${pickerStyle}</style>
 </head>
@@ -543,7 +543,7 @@ const finderPage = (account, entitlements, answers, result) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101318">
+<meta name="theme-color" content="#0C1828">
 <title>Find my program · CGA Athletics</title>
 <style>${pickerStyle}</style>
 </head>
@@ -573,7 +573,7 @@ const noProgramsPage = account => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101318">
+<meta name="theme-color" content="#0C1828">
 <title>No programs yet · CGA Athletics</title>
 <style>${pickerStyle}</style>
 </head>
@@ -606,7 +606,7 @@ const underagePage = account => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101318">
+<meta name="theme-color" content="#0C1828">
 <title>Adults only · CGA Athletics</title>
 <style>${pickerStyle}</style>
 </head>
@@ -1022,38 +1022,38 @@ const membersPage = (members, entitlements, survey, notice, numbers) => `<!docty
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101318">
+<meta name="theme-color" content="#0C1828">
 <title>Members · CGA Athletics</title>
 <style>
 :root{color-scheme:dark;font:16px/1.48 system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#101318;color:#f5f7fa;padding:20px}
-main{width:min(600px,100%);margin:0 auto;background:#1a2029;border:1px solid #445064;border-radius:10px;padding:24px 22px}
+body{margin:0;min-height:100vh;background:#0C1828;color:#f5f7fa;padding:20px}
+main{width:min(600px,100%);margin:0 auto;background:#14263B;border:1px solid #45607A;border-radius:10px;padding:24px 22px}
 h1{font-size:1.3rem;margin:0 0 6px;letter-spacing:-.02em}
 h2{font-size:1.02rem;margin:26px 0 8px}
-p{color:#c0c9d6;margin:0 0 14px;font-size:.94rem}
-a{color:#ff956c}
-.notice{background:#252e3c;border-left:3px solid #ff6b35;padding:12px 14px;border-radius:3px;color:#f5f7fa;margin:0 0 16px}
+p{color:#B8CADB;margin:0 0 14px;font-size:.94rem}
+a{color:#7CC4FF}
+.notice{background:#263E56;border-left:3px solid #7CC4FF;padding:12px 14px;border-radius:3px;color:#f5f7fa;margin:0 0 16px}
 .notice strong{font-size:1.2rem;letter-spacing:.06em}
-label{display:grid;gap:6px;color:#c0c9d6;font-size:.9rem;margin-bottom:12px}
-input{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
-button{min-height:44px;border-radius:6px;border:1px solid #ff956c;background:#ff956c;color:#151922;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
-button.quiet{background:transparent;color:#ff956c}
+label{display:grid;gap:6px;color:#B8CADB;font-size:.9rem;margin-bottom:12px}
+input{color:#f5f7fa;background:#102236;border:1px solid #7993AC;border-radius:5px;padding:10px;min-height:47px;font-size:1.05rem;width:100%}
+button{min-height:44px;border-radius:6px;border:1px solid #7CC4FF;background:#7CC4FF;color:#0B1A2B;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
+button.quiet{background:transparent;color:#7CC4FF}
 .programs{display:grid;gap:8px;margin-bottom:14px}
 .programs label{display:flex;gap:8px;align-items:flex-start;margin:0}
 .programs input{width:auto;min-height:0;margin-top:3px}
 label.check{display:flex;gap:8px;align-items:flex-start;color:#f5f7fa}
 label.check input{width:auto;min-height:0;margin-top:3px}
-.member{border-top:1px solid #445064;padding:12px 0}
+.member{border-top:1px solid #45607A;padding:12px 0}
 .member-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
 .member-head strong{font-size:1.02rem}
-.member-head span{color:#c0c9d6;font-size:.86rem}
+.member-head span{color:#B8CADB;font-size:.86rem}
 .member-actions{display:flex;gap:8px;margin-top:8px}
 .member-actions form{margin:0}
-.survey-row{border-top:1px solid #445064;padding:10px 0;font-size:.92rem}
-.survey-row span{color:#c0c9d6}
+.survey-row{border-top:1px solid #45607A;padding:10px 0;font-size:.92rem}
+.survey-row span{color:#B8CADB}
 .survey-row p{margin:4px 0 0;color:#f5f7fa}
-.empty{color:#c0c9d6;font-size:.94rem}
+.empty{color:#B8CADB;font-size:.94rem}
 </style>
 </head>
 <body>
@@ -1467,40 +1467,40 @@ const controlPage = (entry, band, notes, notice) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101318">
+<meta name="theme-color" content="#0C1828">
 <title>Control Room · CGA Athletics</title>
 <style>
 :root{color-scheme:dark;font:16px/1.48 system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:#101318;color:#f5f7fa;padding:20px}
+body{margin:0;min-height:100vh;background:#0C1828;color:#f5f7fa;padding:20px}
 main{width:min(760px,100%);margin:0 auto}
 h1{font-size:1.3rem;margin:0 0 6px;letter-spacing:-.02em}
 h2{font-size:1.02rem;margin:26px 0 8px}
-p{color:#c0c9d6;margin:0 0 14px;font-size:.94rem}
-a{color:#ff956c}
-.notice{background:#252e3c;border-left:3px solid #ff6b35;padding:12px 14px;border-radius:3px;color:#f5f7fa;margin:0 0 16px}
+p{color:#B8CADB;margin:0 0 14px;font-size:.94rem}
+a{color:#7CC4FF}
+.notice{background:#263E56;border-left:3px solid #7CC4FF;padding:12px 14px;border-radius:3px;color:#f5f7fa;margin:0 0 16px}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.tabs a{display:inline-block;padding:9px 14px;border:1px solid #445064;border-radius:999px;color:#f5f7fa;text-decoration:none;font-weight:650}
-.tabs a[aria-current="page"]{background:#ff956c;border-color:#ff956c;color:#151922}
+.tabs a{display:inline-block;padding:9px 14px;border:1px solid #45607A;border-radius:999px;color:#f5f7fa;text-decoration:none;font-weight:650}
+.tabs a[aria-current="page"]{background:#7CC4FF;border-color:#7CC4FF;color:#0B1A2B}
 .bands{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
-.bands span{color:#c0c9d6;font-size:.9rem}
-.bands a{display:inline-block;padding:7px 12px;border:1px solid #445064;border-radius:999px;color:#f5f7fa;text-decoration:none;font-weight:650;font-size:.9rem}
-.bands a[aria-current="true"]{background:#ff956c;border-color:#ff956c;color:#151922}
-iframe.preview{width:100%;height:min(820px,82vh);border:1px solid #445064;border-radius:10px;background:#101318}
-label{display:grid;gap:6px;color:#c0c9d6;font-size:.9rem;margin-bottom:12px}
-input,textarea{color:#f5f7fa;background:#121720;border:1px solid #718097;border-radius:5px;padding:10px;font:inherit;width:100%}
+.bands span{color:#B8CADB;font-size:.9rem}
+.bands a{display:inline-block;padding:7px 12px;border:1px solid #45607A;border-radius:999px;color:#f5f7fa;text-decoration:none;font-weight:650;font-size:.9rem}
+.bands a[aria-current="true"]{background:#7CC4FF;border-color:#7CC4FF;color:#0B1A2B}
+iframe.preview{width:100%;height:min(820px,82vh);border:1px solid #45607A;border-radius:10px;background:#0C1828}
+label{display:grid;gap:6px;color:#B8CADB;font-size:.9rem;margin-bottom:12px}
+input,textarea{color:#f5f7fa;background:#102236;border:1px solid #7993AC;border-radius:5px;padding:10px;font:inherit;width:100%}
 textarea{min-height:76px;resize:vertical}
-button{min-height:44px;border-radius:6px;border:1px solid #ff956c;background:#ff956c;color:#151922;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
-button.quiet{background:transparent;color:#ff956c}
-.note{border-top:1px solid #445064;padding:12px 0}
+button{min-height:44px;border-radius:6px;border:1px solid #7CC4FF;background:#7CC4FF;color:#0B1A2B;font:inherit;font-weight:750;cursor:pointer;padding:8px 16px}
+button.quiet{background:transparent;color:#7CC4FF}
+.note{border-top:1px solid #45607A;padding:12px 0}
 .note-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
 .note-head strong{font-size:.98rem}
-.note-head span{color:#c0c9d6;font-size:.86rem}
+.note-head span{color:#B8CADB;font-size:.86rem}
 .note p{margin:6px 0 0;color:#f5f7fa;white-space:pre-wrap}
-.note.done p,.note.done .note-head strong{text-decoration:line-through;color:#c0c9d6}
+.note.done p,.note.done .note-head strong{text-decoration:line-through;color:#B8CADB}
 .note-actions{display:flex;gap:8px;margin-top:8px}
 .note-actions form{margin:0}
-.empty{color:#c0c9d6;font-size:.94rem}
+.empty{color:#B8CADB;font-size:.94rem}
 </style>
 </head>
 <body>
@@ -1606,11 +1606,11 @@ const gatewayPage = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#0C1828">
 <meta name="description" content="CGA Athletics — real training programs, written out in advance. Members enter with their PIN.">
 <title>CGA Athletics</title>
 <style>
-:root{color-scheme:dark;--cga-paper:#0b0d10;--cga-surface:#14181e;--cga-raised:#1f2733;--cga-line:#445064;--cga-ink:#f5f7fa;--cga-muted:#c0c9d6;--cga-brand:#fd4d01;--cga-accent:#ff956c;--cga-onAccent:#15100d;--cga-space-8:8px;--cga-space-16:16px;--cga-space-24:24px;--cga-space-32:32px;--cga-radius-12:12px;font:16px/1.55 system-ui,-apple-system,sans-serif}
+:root{color-scheme:dark;--cga-paper:#0C1828;--cga-surface:#14263B;--cga-raised:#1E344B;--cga-line:#45607A;--cga-ink:#f5f7fa;--cga-muted:#B8CADB;--cga-brand:#65B8F4;--cga-accent:#7CC4FF;--cga-onAccent:#0B1A2B;--cga-space-8:8px;--cga-space-16:16px;--cga-space-24:24px;--cga-space-32:32px;--cga-radius-12:12px;font:16px/1.55 system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--cga-paper);color:var(--cga-ink);padding:24px 20px 44px}
 main{width:min(960px,100%);margin:0 auto}
 .hero{text-align:left;padding:24px 0 8px;border-top:2px solid var(--cga-brand)}
