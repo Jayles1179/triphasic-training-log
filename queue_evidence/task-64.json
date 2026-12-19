@@ -1,0 +1,11 @@
+{
+  "task": 64,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exact rating and rest-dock feedback verified",
+      "max_age_hours": 72
+    }
+  ]
+}
