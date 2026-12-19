@@ -84,6 +84,11 @@ database.prepare(`INSERT INTO accounts
     "rpe", "Chris Cousin", "2026-12-03T22:00:00.000Z");
 database.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?)")
   .run("chris-cousin", COUSIN_JOURNAL);
+// A disabled legacy member: migration must leave them exactly as they are.
+database.prepare(`INSERT INTO accounts
+  (user_id, pin_hash, session_hash, program, display_name, created_at, disabled)
+  VALUES (?, ?, ?, ?, ?, ?, 1)`)
+  .run("former-member", hmac("pin:135791"), hmac("former-member"), "athlete", "Former Member", "2026-12-02T22:00:00.000Z");
 
 const env = {
   DB: { prepare(sql) {
@@ -160,17 +165,50 @@ try {
   let cousin = await signin(COUSIN_PIN);
   check("(a) the pre-entitlement member still signs in with the same cookie",
     cousin.status === 303 && cousin.cookie === "triphasic_session=" + hmac("chris-cousin"));
-  check("(a) the first request backfills the home program as the entitlement",
-    JSON.stringify(grantsOf("chris-cousin")) === JSON.stringify(["rpe"]));
+  // Every-program access (mandate priority 6, 2026-12-19): a legacy PIN
+  // member who holds a program is moved onto every current AND future
+  // program, with no PIN re-entry, and their journal stays exactly as stored.
+  const ALL = ["alloy","athlete","cobalt","conjugate","essentials","functional","furnace","ignition","rpe","tut"];
+  check("(a) the first request grants the legacy PIN member every program",
+    JSON.stringify(grantsOf("chris-cousin")) === JSON.stringify(ALL));
+  await signin("135791");
+  check("(a) a disabled legacy member is not widened",
+    JSON.stringify(grantsOf("former-member")) === JSON.stringify(["athlete"]) &&
+    database.prepare("SELECT all_access FROM accounts WHERE user_id = ?").get("former-member").all_access === 0);
+  check("(a) the legacy member is marked every-program (new programs included)",
+    database.prepare("SELECT all_access FROM accounts WHERE user_id = ?").get("chris-cousin").all_access === 1);
+  check("(a) the home program and its bare-id journal key are unchanged",
+    database.prepare("SELECT program FROM accounts WHERE user_id = ?").get("chris-cousin").program === "rpe");
+  const legacyPicker = await getRoot(cousin.cookie);
+  const legacyPickerText = await legacyPicker.text();
+  check("(a) the same session (no PIN re-entry) now opens the full program library",
+    legacyPicker.status === 200 && legacyPickerText.includes("every CGA program") && legacyPickerText.includes('href="/programs?p=cobalt"'));
+  const legacyHome = await selectProgram(cousin.cookie, "rpe");
+  const legacyHomeCookie = (legacyHome.headers.get("set-cookie") ?? "").split(";")[0];
+  check("(a) the migrated journal is served exactly as stored",
+    canonical(await (await getJournal(cousin.cookie, legacyHomeCookie)).json()) === canonical(JSON.parse(COUSIN_JOURNAL)));
+  check("(a) the stored journal row is untouched by the migration",
+    rawRow("chris-cousin") === COUSIN_JOURNAL);
+  // A future template reaches every-program members automatically.
+  database.prepare("DELETE FROM entitlements WHERE user_id = ? AND program = ?").run("chris-cousin", "cobalt");
+  await (await fetch(origin + "/members", { headers: { Cookie: jason.cookie } })).text();
+  await postMembers(jason.cookie, { action: "enable", user_id: "chris-cousin" });
+  check("(a) a program missing from an every-program member is restored by the sync",
+    grantsOf("chris-cousin").includes("cobalt"));
+  const station = await (await fetch(origin + "/members", { headers: { Cookie: jason.cookie } })).text();
+  check("(a) the station shows the member as every program, new programs included",
+    station.includes("every program (new programs included)"));
+  // Revoking ends every-program access, so revocations are never undone.
+  for (const program of ALL.filter(id => id !== "rpe"))
+    await postMembers(jason.cookie, { action: "revoke", user_id: "chris-cousin", program });
+  check("(a) a revocation ends every-program access and sticks",
+    JSON.stringify(grantsOf("chris-cousin")) === JSON.stringify(["rpe"]) &&
+    database.prepare("SELECT all_access FROM accounts WHERE user_id = ?").get("chris-cousin").all_access === 0);
   const cousinShell = await (await getRoot(cousin.cookie)).text();
-  check("(a) the migrated member's shell is the plain single-program RPE shell",
+  check("(a) back to one program, the member's shell is the plain single-program RPE shell",
     /name="journal-account" content="chris-cousin"/.test(cousinShell) &&
     /name="program-id" content="rpe"/.test(cousinShell) &&
     !cousinShell.includes("My programs") && !cousinShell.includes("/programs"));
-  check("(a) the migrated journal is served exactly as stored",
-    canonical(await (await getJournal(cousin.cookie)).json()) === canonical(JSON.parse(COUSIN_JOURNAL)));
-  check("(a) the stored journal row is untouched by the migration",
-    rawRow("chris-cousin") === COUSIN_JOURNAL);
 
   // (b) Grant a second program: picker, selection, isolated journal.
   await postMembers(jason.cookie, { action: "grant", user_id: "chris-cousin", program: "athlete" });

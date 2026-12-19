@@ -527,6 +527,8 @@ async function appAssessment(env, row, body) {
     await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
       .bind(row.user_id, program.id, now).run();
   }
+  // Every current and future program (the all_access sync in index.mjs).
+  await env.DB.prepare("UPDATE accounts SET all_access = 1 WHERE user_id = ?").bind(row.user_id).run();
   return json(result);
 }
 async function completedWorkouts(env, userId) {

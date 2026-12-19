@@ -900,7 +900,39 @@ async function ensureAccounts(env) {
     await env.DB.prepare(`INSERT OR IGNORE INTO entitlements (user_id, program, granted_at)
       SELECT user_id, program, created_at FROM accounts`).run();
   }
+  // Every-program access (mandate priority 6, 2026-12-19). A member given
+  // "every program" used to receive only the templates that existed that
+  // day, so a template added later (IGNITION, COBALT) never reached them,
+  // and members issued before the library held a single program. The
+  // all_access flag means "every current AND future CGA program". The
+  // first time the column appears, every active member who holds at least
+  // one program is moved onto it (legacy PIN members included). Disabled
+  // members and accounts whose last program was revoked are left as they
+  // are. Nothing is ever removed, journals are untouched (the home program
+  // and its journal row keep their key), and screening, the age gate and
+  // App Store membership gating still apply on every request.
+  if (!haveColumn("all_access")) {
+    await env.DB.prepare("ALTER TABLE accounts ADD COLUMN all_access INTEGER NOT NULL DEFAULT 0").run();
+    await env.DB.prepare(`UPDATE accounts SET all_access = 1 WHERE disabled = 0
+      AND EXISTS (SELECT 1 FROM entitlements WHERE entitlements.user_id = accounts.user_id)`).run();
+  }
+  await syncAllAccess(env);
   accountsEnsured = true;
+}
+// Materialize every registry program for all-access members. Idempotent
+// (INSERT OR IGNORE), so it is safe on every isolate start; a new template
+// reaches all-access members with the deploy that adds it.
+async function syncAllAccess(env, userId = null) {
+  const now = new Date().toISOString();
+  for (const program of MEMBER_PROGRAMS) {
+    await env.DB.prepare(`INSERT OR IGNORE INTO entitlements (user_id, program, granted_at)
+      SELECT user_id, ?, ? FROM accounts WHERE all_access = 1 AND disabled = 0${userId ? " AND user_id = ?" : ""}`)
+      .bind(...(userId ? [program.id, now, userId] : [program.id, now])).run();
+  }
+}
+async function setAllAccess(env, userId, on) {
+  await env.DB.prepare("UPDATE accounts SET all_access = ? WHERE user_id = ?").bind(on ? 1 : 0, userId).run();
+  if (on) await syncAllAccess(env, userId);
 }
 const pinHash = (secret, pin) => sessionCookieValue(secret, "pin:" + pin);
 const memberFromRow = row => row ? {
@@ -1082,7 +1114,7 @@ ${members.length ? members.map(member => {
     : "UNSCREENED — capped";
   const ageText = member.birth_year ? ` · born ${member.birth_year}${(new Date().getFullYear() - member.birth_year) >= 45 ? " · 45+" : ""}` : "";
   return `<div class="member">
-<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · programs: ${heldNames.length ? esc(heldNames.join(" · ")) : "none yet"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"} · ${esc(screenText)}${esc(ageText)}</span></div>
+<div class="member-head"><strong>${esc(member.display_name)}</strong><span>id ${esc(member.user_id)} · programs: ${member.all_access ? "every program (new programs included) · " : ""}${heldNames.length ? esc(heldNames.join(" · ")) : "none yet"} · since ${esc(String(member.created_at).slice(0, 10))} · ${member.disabled ? "disabled" : "active"} · ${esc(screenText)}${esc(ageText)}</span></div>
 <p><a href="/trainer-record?member=${encodeURIComponent(member.user_id)}">View training record</a></p>
 <div class="member-actions">
 ${MEMBER_PROGRAMS.some(program => !held.includes(program.id)) ? `<form method="post" action="/members"><input type="hidden" name="action" value="grantall"><input type="hidden" name="user_id" value="${esc(member.user_id)}"><button type="submit">Grant every program</button></form>` : ""}
@@ -1152,12 +1184,7 @@ async function membersStation(request, env) {
             .bind(id, program, createdAt).run();
           // Every program (Jason, 2026-12-18), unless the box is cleared.
           const everyProgram = form.get("all") === "1";
-          if (everyProgram) {
-            for (const other of MEMBER_PROGRAMS) {
-              await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
-                .bind(id, other.id, createdAt).run();
-            }
-          }
+          if (everyProgram) await setAllAccess(env, id, true);
           notice = `Account created for ${esc(name)}${everyProgram ? " with every program" : ""} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
         }
       }
@@ -1171,10 +1198,7 @@ async function membersStation(request, env) {
       } else {
         const before = (await env.DB.prepare("SELECT program FROM entitlements WHERE user_id = ?").bind(id).all()).results.map(r => r.program);
         const now = new Date().toISOString();
-        for (const program of MEMBER_PROGRAMS) {
-          await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
-            .bind(id, program.id, now).run();
-        }
+        await setAllAccess(env, id, true);
         const added = MEMBER_PROGRAMS.filter(program => !before.includes(program.id));
         if (added.length) await resetMemberSession(env, id);
         notice = added.length ? `${esc(row.display_name)} now has every program. On their next visit they enter their PIN once, then pick from “My programs.”`
@@ -1206,6 +1230,10 @@ async function membersStation(request, env) {
         // history is right where they left it. Revoking the LAST
         // program is allowed — the account then signs in to a plain
         // "no programs yet" page until a program is granted again.
+        // A revoked program ends every-program access for this member (the
+        // rest stay granted as rows), so the revocation is never undone by
+        // the all-access sync and future programs are granted by hand.
+        await env.DB.prepare("UPDATE accounts SET all_access = 0 WHERE user_id = ?").bind(id).run();
         await env.DB.prepare("DELETE FROM entitlements WHERE user_id = ? AND program = ?")
           .bind(id, program).run();
         notice = `${esc(row.display_name)} no longer has ${esc(entry.name)}. Their journal in it is kept, and comes back if you grant it again.`;
@@ -1249,6 +1277,7 @@ async function membersStation(request, env) {
       } else {
         await env.DB.prepare("UPDATE accounts SET disabled = ? WHERE user_id = ?")
           .bind(action === "disable" ? 1 : 0, id).run();
+        if (action === "enable") await syncAllAccess(env, id);
         notice = action === "disable" ?
           `${esc(row.display_name)}'s account is disabled — they are signed out everywhere.` :
           `${esc(row.display_name)}'s account is enabled again.`;
@@ -1258,7 +1287,7 @@ async function membersStation(request, env) {
     return json({error:"Method not allowed"}, 405);
   }
   const list = await env.DB.prepare(
-    "SELECT user_id, display_name, program, created_at, disabled, birth_year, screen_status, screened_at, coach_cleared, underage FROM accounts ORDER BY created_at").all();
+    "SELECT user_id, display_name, program, created_at, disabled, birth_year, screen_status, screened_at, coach_cleared, underage, all_access FROM accounts ORDER BY created_at").all();
   const grants = await env.DB.prepare(
     "SELECT user_id, program FROM entitlements ORDER BY granted_at, program").all();
   const entitlements = new Map();
