@@ -119,7 +119,7 @@ try {
   const pairSections = () => sections().filter(s => s.classList.contains("superset-pair"));
   const cardsOf = section => [...section.querySelectorAll(".set-card")];
   const orderOf = section => cardsOf(section).map(card =>
-    `${card.dataset.rowLogKey}#${card.dataset.rowSet}:${card.querySelector(".pair-tag")?.textContent ?? "-"}`);
+    `${card.dataset.rowLogKey}#${card.dataset.rowSet}:${card.dataset.pair ?? "-"}`);
   const sectionFor = logKey => sections().find(s =>
     s.querySelector(`[data-row-log-key="${logKey}"]`));
   const pairHeads = section => [...section.querySelectorAll("h3")].map(h => h.textContent.trim());
@@ -132,6 +132,21 @@ try {
     !!bench && !bench.classList.contains("superset-pair") &&
     cardsOf(bench).length === 4 && !bench.querySelector(".pair-tag"));
   const pairs = pairSections();
+  // Master mandate §8: A and B are distinguishable without colour (the letter is
+  // written out above each name) and carry their own accent tokens.
+  const firstPair = pairs[0];
+  const pairACard = firstPair && cardsOf(firstPair).find(card => card.dataset.pair === "A");
+  const pairBCard = firstPair && cardsOf(firstPair).find(card => card.dataset.pair === "B");
+  check("(b) pair cards name Exercise A / Exercise B in text directly above the exercise name",
+    /Exercise A/.test(pairACard?.querySelector(".cga-pair-label")?.textContent ?? "") &&
+    /Exercise B/.test(pairBCard?.querySelector(".cga-pair-label")?.textContent ?? "") &&
+    pairACard?.querySelector(".cga-pair-label")?.nextElementSibling?.classList.contains("cga-active-exercise-title"));
+  check("(b) each pair heading carries its letter for the accent colour",
+    [...firstPair.querySelectorAll(".cga-pair-heading")].map(h => h.dataset.pair).join("") === "AB");
+  const css = (await import("node:fs")).readFileSync(new URL("../production-source/web/style.css", import.meta.url), "utf8");
+  check("(b) A is glacier blue and B is lavender; effort colours untouched",
+    css.includes('.set-card[data-pair],.cga-pair-heading[data-pair],.pair-tag[data-pair]{--pair:#65B8F4') &&
+    css.includes('.set-card[data-pair="B"],.cga-pair-heading[data-pair="B"],.pair-tag[data-pair="B"]{--pair:#B7A9FF}'));
   check("(b) week 5 press day: two superset pairs render", pairs.length === 2,
     `found ${pairs.length}`);
   check("(b) pair 1 is A row / B lunge, interleaved A,B,A,B,A,B",

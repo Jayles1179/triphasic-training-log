@@ -925,11 +925,11 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
   const broadJump = exerciseLogKey(exercise)==="broad-jump";
   const flowClass = restKey===flowRestingKey ? " resting" : restKey===flowNextKey ? " up-next" : "";
-  return `<div class="set-card ${confirmed?"recorded":""}${confirmed && !flowClass ? " collapsed" : ""}${flowClass}" data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
+  return `<div class="set-card ${confirmed?"recorded":""}${confirmed && !flowClass ? " collapsed" : ""}${flowClass}"${pairSide ? ` data-pair="${pairSide}"` : ""} data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
-    <div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
-    <div class="set-target"><strong>${pairSide ? `<span class="pair-tag">${pairSide}</span> ` : ""}${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
+    ${pairSide ? `<div class="cga-pair-label"><span class="cga-pair-letter" aria-hidden="true">${pairSide}</span>Exercise ${pairSide}<small>${pairSide==="A" ? "then B" : "after A"}</small></div>` : ""}<div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
+    <div class="set-target"><strong>${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
     <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
       "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></p>
     ${alreadyLogged ? "" : workoutTempoBanner(exercise)}
@@ -937,6 +937,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
     ${cgaSetEducationHTML(exercise,index,confirmed)}
+    ${!alreadyLogged && !confirmed && !currentRecord().finished && typeof cgaSetTimerHTML==="function" ? cgaSetTimerHTML(exercise,restKey) : ""}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
     ${exercise.weighted ? logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,"—") : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
@@ -1094,7 +1095,7 @@ function pairAccessoryBlocks(accessories) {
   return blocks;
 }
 function accessoryPairHTML(a, b, advice, originals, contrast = false) {
-  const head = (exercise,tag) => { return `<div class="cga-pair-heading" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
+  const head = (exercise,tag) => { return `<div class="cga-pair-heading" data-pair="${tag}" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
@@ -2026,7 +2027,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
     ?? cards.slice(0,cards.indexOf(next)).find(card=>!card.classList.contains("recorded"));
   if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
   const afterEx=after ? cgaCardExercise(after) : null;
-  line.innerHTML=after ? `<span>Next</span>${escapeHTML(afterEx?.name ?? "")} · ${cgaSetLabel(after)} ${Number(after.dataset.rowSet)+1}` :
+  line.innerHTML=after ? `<span>Next</span>${after.dataset.pair ? `<b class="pair-tag" data-pair="${after.dataset.pair}">${after.dataset.pair}</b> ` : ""}${escapeHTML(afterEx?.name ?? "")} · ${cgaSetLabel(after)} ${Number(after.dataset.rowSet)+1}` :
     `<span>Next</span>${cgaFixKey ? "Back to your workout" : "Last set — then Finish"}`;
   next.after(line);
 }
@@ -2064,6 +2065,7 @@ let cgaRestartArmed=null;
 // Finish menu and Workout settings (master mandate §11): Finish offers Pause /
 // Finish / Continue; the destructive Reset lives only in Workout settings.
 let cgaFinishMenu=false;
+let cgaAnnouncedKey=null; // the set card most recently announced by spoken cues
 let cgaSettingsOpen=false;
 let cgaFinishedAt=0;
 function cgaBarMenusHTML(record) {
@@ -2101,6 +2103,7 @@ function cgaRestartDay() {
     for (let i=localStorage.length-1;i>=0;i--) {
       const item=localStorage.key(i);
       if (item?.startsWith(prefix) && item.endsWith(":"+key)) localStorage.removeItem(item);
+      else if (item?.startsWith("cga-set-timer:"+key+":")) localStorage.removeItem(item);
     }
   } catch {}
   // Clear only the selected workout, plus its transient set navigation.
@@ -2365,6 +2368,9 @@ function cgaApplyWorkoutFocus(scroll=false) {
       const round=next.closest(".round");
       if (round) round.open=true;
     }
+    if (focus && typeof cgaAnnounceCard==="function" && cgaAnnouncedKey!==flowNextKey && !(activeRest && !activeRest.finished)) {
+      cgaAnnouncedKey=flowNextKey; cgaAnnounceCard(next);
+    } else if (focus) cgaAnnouncedKey=flowNextKey;
     if (focus && previousFocusCard && previousFocusCard!==next) {
       next.querySelector("[data-next-set]")?.focus({preventScroll:true});
     }
@@ -2503,6 +2509,7 @@ function updateTimer() {
   if (activeRest && !activeRest.finished && activeRest.end<=now) {
     activeRest.finished = true;
     restedSets.add(activeRest.key);
+    if (typeof cgaRestCue==="function") cgaRestCue("end",0,view.querySelector(".set-card.up-next .cga-active-exercise-title")?.textContent?.replace(/^Exercise [A-Z]: /,"").trim());
     clearInterval(timerTick);
     timerTick = undefined;
   }
@@ -2566,6 +2573,7 @@ function startSetRest(card) {
   activeRest = {key:restKey, label:restLabel, session:keyFor(state.week,state.day),
     end:Date.now()+Number(restSeconds)*1000, finished:false};
   updateTimer();
+  if (typeof cgaRestCue==="function") setTimeout(()=>cgaRestCue("start",Number(restSeconds),view.querySelector(".set-card.up-next .cga-active-exercise-title")?.textContent?.replace(/^Exercise [A-Z]: /,"").trim()),50);
   timerTick = setInterval(updateTimer,250);
 }
 // Keep the screen awake while the app is open (v26, framework-wide):
@@ -2712,7 +2720,7 @@ view.addEventListener("input",event=>{
 });
 function advanceSet(button) {
   const card = button.closest(".set-card");
-  const fields = [...card.querySelectorAll("input")];
+  const fields = [...card.querySelectorAll("input[data-field]")];
   if (currentRecord().finished || !fields.length) return;
   const missing = fields.find(field=>!field.validity.valid || field.value==="");
   const status = card.querySelector(".set-status");
@@ -2736,6 +2744,8 @@ function advanceSet(button) {
   button.focus({preventScroll:true});
   updateNextSet(card);
   if (saved) {
+    const timerKey = card.querySelector("[data-set-timer]")?.dataset.setTimer;
+    if (timerKey && typeof cgaSetTimerClear==="function") cgaSetTimerClear(timerKey);
     lastSetEffort = {session:keyFor(state.week,state.day),logKey:card.dataset.rowLogKey,set:card.dataset.rowSet};
     paintRpeHint(card.querySelector('input[data-field="rpe"]'),true);
     paintLastSetEffort();
