@@ -1158,3 +1158,24 @@ html .pulse-layout .pulse-today>summary::after{color:var(--pulse-orange)}
 .workout-momentum .workout-progress-link{display:flex;justify-content:center;margin:10px 12px 12px;min-height:48px}
 .progress-overview>h2{margin:0 0 4px;scroll-margin-top:16px}
 .progress-overview>p{margin:0 0 12px}
+
+/* CGA original photo instruction: actual performed movement, two poses. */
+.workout-panel .cga-active-exercise-title{font-size:clamp(1.25rem,5vw,1.7rem);font-weight:850;letter-spacing:-.025em;line-height:1.15;color:var(--ink);margin:0 0 9px;overflow-wrap:anywhere}
+.workout-panel .set-card.collapsed .cga-active-exercise-title{font-size:1rem;margin-bottom:4px}
+.cga-photo-guide{margin:8px 0 12px;overflow:hidden;min-width:0;color:var(--ink)}
+.cga-photo-enlarge{display:block;text-decoration:none;color:inherit;border-radius:10px;overflow:hidden;background:#25292d}
+.cga-photo-enlarge:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.cga-photo-image{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#26282b;border-radius:10px 10px 0 0}
+.cga-photo-labels{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--panel);font-size:.9rem;font-weight:800;text-align:center}
+.cga-photo-labels>span{padding:7px 4px}
+.cga-photo-labels>span+span{border-inline-start:1px solid var(--line)}
+.cga-photo-guide figcaption{font-size:.9rem;font-weight:650;line-height:1.35;margin:8px 0 0;text-align:center;overflow-wrap:anywhere}
+.set-card.collapsed .cga-photo-guide{display:none}
+.demo-player-frame:has(.cga-photo-guide){aspect-ratio:auto;background:var(--panel);padding:10px;overflow:auto}
+.demo-player-frame .cga-photo-guide{margin:0}
+.workout-panel .inline-demo:not(.cga-demo-placeholder) summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-height:44px;padding:6px 0;border:0;border-radius:0;box-shadow:none;background:none}
+.workout-panel .inline-demo summary .inline-demo-play{width:20px;height:20px;background:none;color:var(--accent);font-size:.75rem}
+.workout-panel .inline-demo summary .inline-demo-label{font-size:.9rem;font-weight:700}
+.workout-panel .inline-demo summary .cga-demo-origin{font-size:.75rem}
+.workout-panel .inline-demo[open] summary{display:flex}
+@media(max-width:460px){body.cga-takeover .workout-panel .set-card.up-next .log-row.loadless,.workout-panel[data-density="guided"] .set-card .log-row.loadless,.workout-panel[data-density="learn"] .set-card .log-row.loadless{grid-template-columns:repeat(2,minmax(0,1fr))}.workout-panel .set-card .log-row.loadless .cga-effort-field{grid-column:1/-1}}

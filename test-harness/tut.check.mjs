@@ -20,13 +20,13 @@ for (let w = 0; w < 8; w++) for (const band of ["high", "mid", "low"]) {
     for (const e of s.exercises) {
       ok(/^\d+-\d+-\d+$/.test(e.tempo), `${e.name} tempo prescribed`);
       ok(e.sets >= 1 && e.sets <= 4, `${e.name} sets in range`);
-      ok(/^https:\/\//.test(api.videoFor(e.name) ?? ""), `${e.name} pinned demo`);
+      ok(/^(https:\/\/|\/cga-(?:photo|demo)-)/.test(api.videoFor(e.name) ?? ""), `${e.name} pinned demo`);
       const options = api.swapChoices(e);
       ok(options.length === 3, `${e.name} three swaps`);
       ok(options.some(o => !o.weighted), `${e.name} bodyweight fallback`);
       for (const o of options) {
         ok(o.tempo === e.tempo, `${o.name} inherits tempo`);
-        ok(/^https:\/\//.test(api.videoFor(o.name) ?? ""), `${o.name} pinned demo`);
+        ok(/^(https:\/\/|\/cga-(?:photo|demo)-)/.test(api.videoFor(o.name) ?? ""), `${o.name} pinned demo`);
       }
     }
   }

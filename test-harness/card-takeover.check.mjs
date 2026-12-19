@@ -127,7 +127,7 @@ try {
   await until(body);
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
-  check("active movement has a direct video demonstration", !!doc.querySelector(".set-card.up-next .inline-demo"));
+  check("active movement has a direct video demonstration", !!doc.querySelector(".set-card.up-next .inline-demo,.set-card.up-next .cga-photo-guide") && !!doc.querySelector(".set-card.up-next .cga-active-exercise-title"));
   check("active workout has both presentation options and CGA Coach", !!doc.querySelector("#cga-work-bar [data-cga-density=guided]") && !!doc.querySelector("#cga-work-bar [data-cga-density=compact]") && !!doc.querySelector("#cga-work-bar .trainer-in-workout"));
   const activeCard = doc.querySelector(".set-card.up-next");
   click(doc.querySelector("#cga-work-bar [data-cga-density=compact]"));
@@ -199,9 +199,9 @@ try {
   check("load coaching is informational, with no field mutation", !answer.hidden && /effort limit/.test(answer.textContent) &&
     JSON.stringify(initial)===JSON.stringify(Array.from(learningCard.querySelectorAll("input")).map(input=>input.value)));
   click(help.querySelector('[data-cga-coach-action="demo"]'));
-  check("movement help reveals the exact in-place demo and technique", learningCard.querySelector("details.inline-demo")?.open===true && learningCard.querySelector("details.technique")?.open===true);
+  check("movement help reveals the exact in-place demo and technique", (learningCard.querySelector("details.inline-demo")?.open===true || !!learningCard.querySelector(".cga-photo-guide")) && learningCard.querySelector("details.technique")?.open===true);
   // Close before external playback can distract from the fixture.
-  learningCard.querySelector("details.inline-demo").open=false;
+  if (learningCard.querySelector("details.inline-demo")) learningCard.querySelector("details.inline-demo").open=false;
   click(help.querySelector('[data-cga-coach-action="pain"]'));
   await until(()=>doc.querySelector(".cga-quick-answer"));
   const quick=doc.querySelector(".cga-quick-answer");

@@ -173,11 +173,21 @@ const recoveryHTML=vm.runInContext(`trainerState.quick={intent:"recovery",exerci
 assert.match(recoveryHTML,/data-coaching-tone="recovery"/);assert.match(recoveryHTML,/Review today’s readiness/);
 assert.match(recoveryHTML,/No changes have been applied/);
 assert.match(vm.runInContext('exerciseInlineDemoHTML("Broad jump")',guidanceContext),/Original CGA video/);
-assert.match(vm.runInContext('exerciseInlineDemoHTML(Object.keys(pinnedExerciseVideos).find(name=>!Object.hasOwn(cgaOriginalDemos,name)))',guidanceContext),/External video/);
+assert.match(vm.runInContext('exerciseInlineDemoHTML(Object.keys(pinnedExerciseVideos).find(name=>!Object.hasOwn(cgaOriginalDemos,name)&&!Object.hasOwn(cgaPhotoDemonstrations,name)))',guidanceContext),/External video/);
 assert.ok(guidanceAssets[3].includes('data-cga-density="learn"')&&guidanceAssets[3].includes('cgaSetCoachAction'));
 assert.ok(guidanceAssets[4].includes('.cga-learn-note')&&guidanceAssets[4].includes('.cga-quick-answer'));
 const afterQuickRecord=await (await request(trainer,{headers})).json();
 assert.equal(afterQuickRecord.checkins.length,trainingRecord.checkins.length,'Quick help unexpectedly saved a check-in');
+for (const name of ['Practice countermovement jump','Practice DB squat jump','Practice low pogos','Bodyweight squat jump']) {
+  const html=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(name)+')',guidanceContext);
+  assert.match(html,/data-photo-exercise=/); assert.doesNotMatch(html,/External video|youtube/);
+  const path=vm.runInContext('exerciseVideoURL('+JSON.stringify(name)+')',guidanceContext);
+  const response=await request(origin+path);
+  assert.equal(response.status,200); assert.equal(response.headers.get('content-type'),'image/webp');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(new URL('./production-source/web'+path,import.meta.url)));
+}
+assert.ok(guidanceAssets[3].includes('class="cga-active-exercise-title"'));
+console.log('LIVE CGA ORIGINAL PHOTO GUIDES: correct active movement title and exact first-party WebP assets; no external player for approved movements');
 console.log('LIVE CGA GUIDED EXPERIENCE: exact learning UI assets, isolated authenticated coaching (pain stop, recovery, no save), original/external demo provenance passed');
 
 
