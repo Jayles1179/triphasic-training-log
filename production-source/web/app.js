@@ -1451,6 +1451,45 @@ function rpeFatigueEditorHTML(logged) {
     : "Applying re-deploys today's easings. Your check-in answers and computed band stay as recorded."}</p>
   <div class="rpe-band-actions"><button type="button" class="button primary" data-rpe-edit-done>Apply fatigue changes</button></div>`;
 }
+// Recovery only offers actions at or below the already deployed plan.
+function cgaRecoveryStop(record) {
+  const draft = templateProgram && !record.band ? rpeDraft() : null;
+  const illness = draft?.illness ?? record.checkin?.illness;
+  const overrides = record.readinessScore?.overrides ?? [];
+  if (["above","below"].includes(illness) || overrides.includes("feeling_sick")) {
+    return "Rest today. Check in again when you’re feeling well.";
+  }
+  if (overrides.includes("acute_pain") || record.checkin?.fatigue?.some(flag => flag.kind === "pain") ||
+      Object.values(draft?.fatigue ?? {}).includes("pain")) {
+    return "Stop any movement that hurts. Rest today, and seek qualified advice if pain persists.";
+  }
+  if ((occupationalCurrent(record) && (record.occupationalHold || record.occupationalTier === 4)) ||
+      record.readinessScore?.restRecommended || record.readinessScore?.tier === 4) {
+    return "Your readiness check recommends rest today. Check in again on your next training day.";
+  }
+  return "";
+}
+function cgaRecoveryBands(record) {
+  if (!templateProgram || !record.band || record.finished || cgaRecoveryStop(record)) return [];
+  const bands = ["low","mid","high"];
+  return bands.slice(0, Math.max(0, bands.indexOf(record.band)))
+    .filter(band => occupationalBand(band,record) === band).reverse();
+}
+function cgaRecoveryHTML(record) {
+  if (record.finished) return "";
+  const stop = cgaRecoveryStop(record);
+  const bands = cgaRecoveryBands(record);
+  return `<details class="quick-note cga-workout-help cga-recovery">
+    <summary>Recovery mode</summary>
+    ${stop ? `<p role="status">${stop}</p>` : `
+      ${templateProgram && !record.band ? "<p>Rest today if you need it. Complete your readiness check before choosing a workout.</p>" : `
+        ${bands.length ? `<p>Use a lighter version of this workout. Today’s readiness and screening limits still apply.</p>
+          <div class="rpe-band-actions">${bands.map(band => `<button type="button" class="button" data-cga-recovery-band="${band}">Use ${rpeBandLabels[band]} level</button>`).join("")}</div>` : ""}
+        <p>Or take a rest day. If movement feels comfortable, choose a short, easy walk or gentle unloaded mobility at a conversational pace. Stop if you feel pain or feel unwell.</p>
+      `}
+    `}
+  </details>`;
+}
 function rpeBandBannerHTML(session,saved) {
   const band = session.rpeBand;
   const order = {high:3, mid:2, low:1};
@@ -1694,6 +1733,7 @@ function furnaceSessionHTML(session,saved) {
     <p class="intro">${session.focus}</p>
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
+    ${cgaRecoveryHTML(saved)}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
@@ -1720,6 +1760,7 @@ function renderSession() {
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
     ${rpeCheckinHTML(session)}
+    ${cgaRecoveryHTML(saved)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
   return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
@@ -1730,6 +1771,7 @@ function renderSession() {
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
     ${workoutClockHTML(saved)}
+    ${cgaRecoveryHTML(saved)}
     ${cgaRestartable(saved) ? `<details class="cga-workout-settings"><summary>Workout settings</summary>${restartDayHTML(saved)}</details>` : ""}
     <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap COMPLETE SET to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
     ${infoPanelHTML()}
@@ -2125,6 +2167,7 @@ function cgaBarMenusHTML(record) {
       <p class="cga-menu-title">Workout settings</p>
       <p class="cga-menu-label">Guidance on screen</p>${cgaDensityHTML()}
       ${typeof cgaVoicePrefsHTML==="function" ? cgaVoicePrefsHTML() : ""}
+      ${cgaRecoveryHTML(record)}
       ${restartDayHTML(record)}
       <button type="button" class="button" data-cga-settings>Close settings</button>
     </div>` : "";
@@ -3269,11 +3312,13 @@ view.addEventListener("click",event=>{
     rpeFatigueDraft = null;
     persist();
     render();
-  } else if (button.dataset.rpeBand!==undefined) {
+  } else if (button.dataset.rpeBand!==undefined || button.dataset.cgaRecoveryBand!==undefined) {
     // RPE template: free re-pick before the first logged set; after that
     // the band can only drop, and the drop is journaled as a downgrade.
     if (currentRecord().finished) return;
-    const next = button.dataset.rpeBand;
+    const recovery = button.dataset.cgaRecoveryBand;
+    const next = recovery ?? button.dataset.rpeBand;
+    if (recovery !== undefined && !cgaRecoveryBands(currentRecord()).includes(next)) return;
     const record = mutateCurrent();
     const current = record.band;
     if (["high","mid","low"].includes(next) && next!==current && occupationalBand(next,record)===next) {
@@ -3300,6 +3345,7 @@ view.addEventListener("click",event=>{
       }
     }
     render();
+    if (recovery !== undefined) notify("Lighter level applied. Your logged sets and readiness check are kept.");
   } else if (button.dataset.rpeExp!==undefined) {
     const settings = rpeSettings();
     settings.experience = button.dataset.rpeExp;
