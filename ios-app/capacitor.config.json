@@ -7,12 +7,12 @@
   },
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#0b0d10",
+    "backgroundColor": "#0C1828",
     "limitsNavigationsToAppBoundDomains": false
   },
   "plugins": {
     "LocalNotifications": {
-      "iconColor": "#fd4d01"
+      "iconColor": "#65B8F4"
     }
   }
 }

@@ -33,7 +33,7 @@ final class CGABridgeViewController: CAPBridgeViewController {
             a.setAttribute('aria-label', 'Profile and membership');
             a.textContent = 'Profile';
             a.style.cssText = 'position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top) + 8px);right:12px;' +
-              'padding:6px 12px;border-radius:999px;background:rgba(20,24,30,.92);border:1px solid #445064;' +
+              'padding:6px 12px;border-radius:999px;background:rgba(20,38,59,.94);border:1px solid #45607A;' +
               'color:#f5f7fa;font:600 13px/1.2 -apple-system,system-ui,sans-serif;text-decoration:none;';
             document.body.appendChild(a);
           }
