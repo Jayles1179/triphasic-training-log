@@ -1,3 +1,13 @@
+## 2026-12-19 — About you: one short profile that feeds plan setup, readiness, progress and the Coach (master mandate §1)
+
+- New "About you" screen (#about): birth year, height and bodyweight (imperial ft/in · lb or metric cm · kg; both optional), training experience, up to three goals, how physical the member's work is, usual training days a week, and equipment. Tap-sized choices replace typing wherever possible. "How CGA uses this" explains each answer.
+- Stored privately on the server (new member_profiles table, metric), only for the signed-in account. No request can name another member. Control-room previews are read-only, accounts on the age-gate hold are refused, and deleting an account deletes the profile.
+- No repeated questions: answers already given in the iPhone app's assessment, and the birth year from screening, prefill the form. CGA Coach's program finder skips every question the profile answers.
+- What the answers change: work demands set the readiness check-in's usual-work tier; experience sets this program's plan-setup level when saved (exercise variations, accessory volume, the newer-lifter readiness caution); training days set the weekly target in "Your last 7 days" (1–5). Age, height and bodyweight are context only. They never set a weight, level or limit on their own, and nothing diagnoses anything. PAR-Q+ screening, the age gate, coach clearance and RPE caps are unchanged.
+- A one-line invitation on Workouts (Set up / Later) until it is answered; the plan setup shows an "About you · Edit" line.
+- Assets 20261219-about (app.js, style.css, trainer.js, dashboard.js) and new about-you.js and profile-rules.js (deploy byte check added). Tests: new about-you.check.mjs (rules, worker security, prefill, preview read-only, age gate, the real form end to end, Coach finder and weekly target). The production smoke saves and reads back the test account's profile.
+Rollback: revert the merge (the member_profiles table is left in place, unused).
+
 ## 2026-12-19 — Workout guidance: A/B pair colours, an independent set timer, hands-free cues (master mandate §8, §10, §12)
 
 - Paired exercises: every superset or contrast card now says "Exercise A" / "Exercise B" above the name (and in the accessible title), with A in glacier blue and B in lavender on the card's top edge, the pair headings and the letter badge (C and D have their own accents). Identity never relies on colour alone; green / yellow / red stay reserved for effort. The Next line shows the next movement's letter.

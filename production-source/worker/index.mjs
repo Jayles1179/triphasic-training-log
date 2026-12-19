@@ -1848,6 +1848,40 @@ const worker = {
           200);
       } catch { return json({error:"Unavailable"}, 503); }
     }
+    // "About you" (master mandate §1): the signed-in account's own profile
+    // only — no id in the request, so no account can read another's. Control
+    // room previews are read-only; the age gate holds the account.
+    if (url.pathname === "/api/profile") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (account.member && account.underage) return json({error:"Account held by the age gate"}, 403);
+      try {
+        await ensureMembership(env);
+        if (request.method === "GET") {
+          const row = await env.DB.prepare("SELECT profile, updated_at FROM member_profiles WHERE user_id = ?").bind(account.id).first();
+          let prefill = null;
+          if (!row) {
+            const assessed = await env.DB.prepare("SELECT answers FROM onboarding_assessments WHERE user_id = ?").bind(account.id).first();
+            try { prefill = assessed ? cgaProfileRules.fromAssessment(JSON.parse(assessed.answers)) : null; } catch { prefill = null; }
+            // The birth year from screening is not asked again either.
+            if (Number.isInteger(account.birthYear) && !prefill?.birthYear) prefill = {...(prefill ?? {}), birthYear: account.birthYear};
+          }
+          return new Response(JSON.stringify({profile: row ? JSON.parse(row.profile) : null, updatedAt: row?.updated_at ?? null, prefill}),
+            {status:200, headers:{...responseHeaders, "Content-Type":"application/json", "Cache-Control":"no-store"}});
+        }
+        if (request.method !== "PUT") return json({error:"Method not allowed"}, 405);
+        if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+        let body = null;
+        try { body = await request.json(); } catch { body = null; }
+        const checked = cgaProfileRules.validate(body?.profile);
+        if (!checked.ok) return json({error:checked.error}, 400);
+        const profile = cgaProfileRules.normalize(body.profile);
+        const now = new Date().toISOString();
+        await env.DB.prepare(`INSERT INTO member_profiles (user_id, profile, updated_at) VALUES (?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET profile = excluded.profile, updated_at = excluded.updated_at`)
+          .bind(account.id, JSON.stringify(profile), now).run();
+        return json({profile, updatedAt: now});
+      } catch { return json({error:"Profile temporarily unavailable"}, 503); }
+    }
     if (url.pathname === "/api/screening") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (!account.member) return json({error:"Screening is for member accounts"}, 403);

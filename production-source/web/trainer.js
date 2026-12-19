@@ -199,7 +199,15 @@ const pulseSwitchSteps = [
   ["time", "How much time do you have each week?"]
 ];
 function pulseSwitchStart() {
-  trainerState.switching = {step:0, answers:{}};
+  // About you (mandate §1): answers the member already gave are not asked
+  // again — the finder starts at the first question the profile can't answer.
+  const known = typeof cgaAboutFinderAnswers === "function" ? cgaAboutFinderAnswers() : null;
+  const answers = {};
+  for (const [key] of pulseSwitchSteps) {
+    const value = known?.[key];
+    if (value && cgaProgramMatch.FINDER[key]?.some(([option]) => option === value)) answers[key] = value; else break;
+  }
+  trainerState.switching = {step:Object.keys(answers).length, answers, fromProfile:Object.keys(answers).length > 0};
 }
 function pulseSwitchProgramCard(id, best, current) {
   const held = (trainerState.record?.entitlements ?? []).includes(id);
@@ -233,6 +241,7 @@ function pulseSwitchHTML() {
     const [key, question] = pulseSwitchSteps[flow.step];
     return `<section class="panel pulse-switch" aria-live="polite">
       <p class="pulse-kicker">FIND YOUR NEXT PROGRAM · ${flow.step + 1} OF ${pulseSwitchSteps.length}</p>
+      ${flow.fromProfile ? '<p class="pulse-small">Earlier answers come from <a href="#about">About you</a>.</p>' : ""}
       <h2 tabindex="-1" id="pulse-switch-heading">${escapeHTML(question)}</h2>
       <div class="pulse-grid pulse-switch-options">${cgaProgramMatch.FINDER[key].map(([value, label]) =>
         `<button type="button" class="pulse-tile" data-pulse-switch-answer="${escapeHTML(key)}" data-value="${escapeHTML(value)}">${escapeHTML(label)}</button>`).join("")}</div>
