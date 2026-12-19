@@ -1,3 +1,10 @@
+## 2026-12-19 — Set-by-set recommended weight in the weight field (master mandate §3)
+
+- Every weighted set now opens with a number. With history for the exact exercise, set 1's weight field is prefilled from it. Each later set is prefilled from the previous set of the same movement (its weight, reps and RPE against the target, in loadable steps and per hand where it applies), as before. With no history, the program's starting weight shows inside the field (for example "~185"); nothing is logged until the member enters or confirms it. With no starting weight either, the hint asks for a light calibration set (RPE 6 or less) whose result sets the next set, in place of "choose a comfortable load".
+- Editing an earlier set and confirming it again recalculates the next set. An app-filled weight is replaced and the change is highlighted with its reason. A weight the member typed is never replaced. Bodyweight movements still show BW and never get a weight. The fatigue reduction, effort caps and screening limits are unchanged.
+- Assets 20261219-weights (app.js, style.css). Tests: new set-weight-recalc.check.mjs (placeholder, history prefill, unweighted, high / low / target RPE, edit recalculation, typed weight kept, journal holds only confirmed or typed values). The production smoke runs the live prefill helpers.
+Rollback: revert the merge.
+
 ## 2026-12-19 — About you: one short profile that feeds plan setup, readiness, progress and the Coach (master mandate §1)
 
 - New "About you" screen (#about): birth year, height and bodyweight (imperial ft/in · lb or metric cm · kg; both optional), training experience, up to three goals, how physical the member's work is, usual training days a week, and equipment. Tap-sized choices replace typing wherever possible. "How CGA uses this" explains each answer.
