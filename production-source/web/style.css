@@ -1322,3 +1322,10 @@ html[data-program="megan"] .set-card[data-pair="B"],html[data-program="megan"] .
 .cga-about-error{color:#ffb4a8;min-height:1.2em;font-weight:700}
 .cga-about-line{margin:10px 0 0;font-size:14px}
 .set-card.cga-load-updated .load-hint{color:#B7A9FF;font-weight:700}
+/* Skipped sets (master mandate §4) */
+.cga-skip-set{display:block;margin:10px auto 0;background:none;border:0;color:#B8CADB;text-decoration:underline;font-size:14px;min-height:40px;cursor:pointer}
+.set-card.cga-skipped{opacity:.8;border-style:dashed}
+.cga-skip-summary span{color:#B8CADB;font-style:italic}
+.cga-skip-tag{color:#B7A9FF;font-weight:700;font-size:13px}
+.cga-lookback tr.skipped td{color:#B8CADB}
+.cga-unfinished{margin:8px 0;padding:8px 12px;border-left:3px solid #B7A9FF;color:#DCE7F2}
