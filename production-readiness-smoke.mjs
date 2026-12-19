@@ -301,3 +301,24 @@ assert.equal(tempoContext.workoutTempoBanner({unit:'reps',detail:'Squat for reps
 assert.equal(tempoContext.workoutTempoBanner({unit:'sec',detail:'Lower 5 sec, then drive up.'}),'');
 assert.equal(tempoContext.workoutTempoBanner({unit:'reps',tempo:'3-1-2',detail:'Lower 5 sec, then drive up.'}),'');
 console.log('LIVE RESET WORKOUT + TEMPO: tested shell versions, exact app.js/journal.js/program.js, reset in the active set view with a durable deletion intent, tempo strip from live program text only');
+// Weekly progress report (mandate priority 4): the exact tested stats.js and
+// dashboard.js are live, My progress mounts the report, and the LIVE report
+// engine reproduces a hand-computed week over the LIVE program tables.
+const liveReport={};
+for(const name of ['stats.js','dashboard.js','program.js','engine.js','swaps.js','progression.js','trophies.js']){
+  const asset=await request(origin+'/'+name+'?report='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
+  assert.equal(asset.status,200,name);
+  liveReport[name]=await asset.text();
+  if(['stats.js','dashboard.js'].includes(name)) assert.equal(liveReport[name],await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'),'Live asset mismatch: '+name);
+}
+const reportApp=await (await request(origin+'/app.js?report='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
+assert.ok(reportApp.includes('${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}'),'Live My progress does not mount the weekly report');
+const reportContext=vm.createContext({console,state:{week:0,day:0},document:{querySelector:()=>({content:'live-check'}),addEventListener:()=>{}},localStorage:{getItem:()=>null,setItem:()=>{}},screeningCaps:null});
+for(const name of ['program.js','engine.js','swaps.js','progression.js','stats.js','trophies.js','dashboard.js']) vm.runInContext(liveReport[name],reportContext,{filename:name});
+reportContext.state.sessions={"1-0":{finished:"2026-03-17T12:00:00.000Z",sets:{squat:{0:{load:200,value:5,rpe:7,done:true}}}},
+  "3-0":{finished:"2026-03-24T12:00:00.000Z",sets:{squat:{0:{load:210,value:5,rpe:7,done:true},1:{load:210,value:5,rpe:7,done:true}}}}};
+const liveWeek=JSON.parse(vm.runInContext('JSON.stringify(statsWeeklyReport(statsHistory(state.sessions),state.sessions,new Date("2026-03-30T12:00:00.000Z"),{}))',reportContext));
+assert.equal(liveWeek.workouts,1);assert.equal(liveWeek.tonnage,2100);assert.equal(liveWeek.priorTonnage,1000);assert.equal(liveWeek.volumeChange,110);assert.equal(liveWeek.records.length,1);
+const liveCard=vm.runInContext('weeklyReportHTML(new Date("2026-03-30T12:00:00.000Z"))',reportContext);
+assert.match(liveCard,/Your last 7 days/);assert.match(liveCard,/2,100 lb/);assert.match(liveCard,/Your next steps/);
+console.log('LIVE WEEKLY PROGRESS REPORT: exact stats.js/dashboard.js, mounted on My progress, live engine reproduces hand-computed week (2,100 lb, +110%, 1 PR) and renders the card');

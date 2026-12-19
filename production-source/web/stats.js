@@ -373,3 +373,82 @@ function statsFramingFor(period) {
   if (rpe !== null && rpe !== undefined && rpe >= 9) lines.push("Effort ran high — recovery is part of progress.");
   return {change, baseline: baselineName, changeText, lines, tone: "neutral", lighter: kinds.length > 0};
 }
+
+// ---- Weekly progress report (mandate priority 4, 2026-12-19) -----------------
+// A personal report for the last 7 days, compared with the 7 days before,
+// built only from finished workouts in the journal (nothing stored). It
+// recognizes what was done (workouts, consistency, personal records,
+// milestones) and gives at most three plain-language next steps drawn from
+// the member's own history. Copy rules above still hold: a lower number is
+// context, never a verdict; no streak-loss or "beat" wording; members under
+// the screening caps get no load figures and no load advice.
+const STATS_DAY_MS = 86400000;
+const STATS_WORKOUT_MILESTONES = [1, 5, 10, 25, 50, 75, 100, 150, 200, 300, 500];
+function statsWeeklyReport(history, sessions, now = new Date(), opts = {}) {
+  const target = opts.weeklyTarget ?? 2;
+  const capped = !!opts.capped;
+  const end = new Date(now).getTime();
+  const start = end - 7 * STATS_DAY_MS, priorStart = start - 7 * STATS_DAY_MS;
+  const time = session => Date.parse(session.finished);
+  const inWindow = history.filter(session => time(session) > start && time(session) <= end);
+  const prior = history.filter(session => time(session) > priorStart && time(session) <= start);
+  const totals = statsTotals(inWindow), priorTotals = statsTotals(prior);
+  const pct = (now, before) => before > 0 ? Math.round((now - before) / before * 1000) / 10 : null;
+  const progress = statsExerciseProgress(history);
+  const records = [];
+  for (const item of Object.values(progress)) for (const record of item.records) {
+    const at = Date.parse(record.at);
+    if (at > start && at <= end) records.push({name: item.name, estimate: record.estimate, previous: record.previous});
+  }
+  records.sort((a, b) => (b.estimate - b.previous) - (a.estimate - a.previous));
+  // Lifetime count before and after the window, for milestone recognition.
+  const before = history.filter(session => time(session) <= start).length;
+  const lifetime = before + inWindow.length;
+  const milestone = STATS_WORKOUT_MILESTONES.filter(count => count > before && count <= lifetime).pop() ?? null;
+  // Rated sets inside the window, for effort guidance.
+  let rated = 0, hard = 0;
+  for (const session of inWindow) for (const entry of Object.values(session.exercises)) for (const set of entry.sets) {
+    if (set.rpe === null || !(set.rpe > 0)) continue;
+    rated++;
+    if (set.rpe >= 9.5) hard++;
+  }
+  const deload = inWindow.length > 0 && inWindow.every(session => session.context === "deload" || session.context === "recovery");
+  const checkinsUsed = Object.values(sessions ?? {}).some(record => record?.checkin);
+  const checkins = inWindow.filter(session => sessions?.[session.key]?.checkin).length;
+  // A loaded lift whose estimated top performance has not moved for its
+  // last three ordinary sessions (deload and recovery days excluded).
+  const stalled = capped ? [] : Object.values(progress).map(item => {
+    const points = item.points.filter(point => point.context === "normal" && point.estimate !== null);
+    if (points.length < 4) return null;
+    const lastThree = points.slice(-3), earlierBest = Math.max(...points.slice(0, -3).map(point => point.estimate));
+    if (!lastThree.some(point => Date.parse(point.at) > start)) return null;
+    return Math.max(...lastThree.map(point => point.estimate)) <= earlierBest ? {name: item.name, estimate: earlierBest} : null;
+  }).filter(Boolean);
+  const volumeChange = capped ? null : pct(totals.tonnage, priorTotals.tonnage);
+  const recognition = [];
+  if (inWindow.length >= target) recognition.push(`${inWindow.length} workouts in 7 days — you reached the ${target}-workout weekly milestone.`);
+  else if (inWindow.length) recognition.push(`${inWindow.length} workout finished in the last 7 days.`);
+  if (milestone) recognition.push(milestone === 1 ? "Your first CGA workout is in the books." : `${milestone} workouts completed with CGA.`);
+  if (!capped && records.length) recognition.push(`${records.length} new personal ${records.length === 1 ? "record" : "records"}: ${records.slice(0, 2).map(record => record.name).join(" and ")}${records.length > 2 ? " and more" : ""}.`);
+  if (totals.completedSets && inWindow.length > prior.length && prior.length) recognition.push("More workouts than the 7 days before.");
+  const next = [];
+  if (!inWindow.length) next.push({id: "restart", text: history.length
+    ? "No workouts in the last 7 days. Open your next workout and do it today — a short session still counts."
+    : "Finish your first workout and your weekly report starts here."});
+  else if (inWindow.length < target) next.push({id: "frequency", text: `Plan ${target - inWindow.length} more ${target - inWindow.length === 1 ? "workout" : "workouts"} in the next few days to reach ${target} a week, the habit that drives progress.`});
+  if (rated >= 4 && hard / rated >= 0.5) next.push({id: "effort-high", text: "Most rated sets were 9.5–10, near your limit. Keep the next workout at the effort shown on each set, and stop with a rep or two in reserve."});
+  else if (!capped && !deload && rated >= 4 && totals.avgRpe !== null && totals.avgRpe <= 5.5 && totals.tonnage > 0) next.push({id: "effort-low", text: `Sets averaged RPE ${totals.avgRpe}, which is easy. Use the weight suggestion on each set — it rises after an easy last set.`});
+  if (volumeChange !== null && volumeChange >= 30 && priorTotals.tonnage > 0 && !deload) next.push({id: "volume-jump", text: `Volume rose ${volumeChange}% on the 7 days before. Sleep well and keep the next workout at the prescribed effort.`});
+  if (stalled.length) next.push({id: "stalled", text: `${stalled[0].name} has held near ${Math.round(stalled[0].estimate)} lb for three workouts. Keep the reps clean at the suggested weight, or ask CGA Coach about a swap.`});
+  if (checkinsUsed && inWindow.length && !checkins) next.push({id: "checkin", text: "Do the readiness check-in before your next workout so the plan matches how you feel that day."});
+  if (deload) next.push({id: "deload", text: "This was a lighter week by design. Recovery now is what lets the next weeks build."});
+  return {
+    window: {start: new Date(start).toISOString(), end: new Date(end).toISOString()},
+    workouts: inWindow.length, priorWorkouts: prior.length, target,
+    sets: totals.completedSets, priorSets: priorTotals.completedSets,
+    tonnage: capped ? null : totals.tonnage, priorTonnage: capped ? null : priorTotals.tonnage, volumeChange,
+    bodyweightReps: totals.bodyweight.reps, timedSeconds: totals.timed.seconds,
+    avgRpe: totals.avgRpe, records: capped ? [] : records, milestone, lifetime,
+    recognition, next: next.slice(0, 3)
+  };
+}
