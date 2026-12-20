@@ -106,7 +106,7 @@ console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exa
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261219-voice'));
+assert.ok(shellHTML.includes('style.css?v=20261219-voice-dock'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-fatigue')&&shellHTML.includes('style.css?v=20261219-voice')&&shellHTML.includes('exercise-videos.js?v=20261218-photos'));
+assert.ok(shellHTML.includes('app.js?v=20261219-fatigue-dock')&&shellHTML.includes('style.css?v=20261219-voice-dock')&&shellHTML.includes('exercise-videos.js?v=20261218-photos-split'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -223,7 +223,7 @@ assert.ok(guidanceAssets[3].includes('data-cga-density="learn"')&&guidanceAssets
 assert.ok(guidanceAssets[4].includes('.cga-learn-note')&&guidanceAssets[4].includes('.cga-quick-answer'));
 const afterQuickRecord=await (await request(trainer,{headers})).json();
 assert.equal(afterQuickRecord.checkins.length,trainingRecord.checkins.length,'Quick help unexpectedly saved a check-in');
-for (const name of ['Practice countermovement jump','Practice DB squat jump','Practice low pogos','Bodyweight squat jump']) {
+for (const name of ['Practice countermovement jump','Practice DB squat jump','Practice low pogos','Bodyweight squat jump','Dumbbell split squat']) {
   const html=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(name)+')',guidanceContext);
   assert.match(html,/data-photo-exercise=/); assert.doesNotMatch(html,/External video|youtube/);
   const path=vm.runInContext('exerciseVideoURL('+JSON.stringify(name)+')',guidanceContext);
@@ -297,7 +297,7 @@ for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>F
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
   assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
-const liveStyle=await (await request(origin+'/style.css?v=20261219-voice',{headers:{'Cache-Control':'no-cache'}})).text();
+const liveStyle=await (await request(origin+'/style.css?v=20261219-voice-dock',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(liveStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'),'Live style.css mismatch');
 assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
@@ -419,7 +419,26 @@ assert.ok(weightsContext.w.cgaMarkPrefill('<input data-field="load">',170).inclu
 assert.equal(weightsContext.w.cgaPrefillable({value:'170',dataset:{cgaPrefill:'170'}},'k'),true);
 assert.equal(weightsContext.w.cgaPrefillable({value:'200',dataset:{cgaPrefill:'170'}},'k'),false);
 assert.equal(weightsContext.w.cgaPrefillable({value:'',dataset:{}},'typed'),false);
-console.log('LIVE SET WEIGHTS: every weighted set opens with a number (history prefill or the program start inside the field); edits recalculate app-filled weights only, never typed ones');
+assert.ok(weightsApp.includes('data-cga-weight-guidance') && weightsApp.includes('function cgaInitialLoadNumber('));
+const initialSource=weightsApp.slice(weightsApp.indexOf('function cgaInitialLoadNumber('),weightsApp.indexOf('function logRow('));
+const initialContext=vm.createContext({startingLoads:{},validNumber:v=>v!=null&&v!==""&&Number.isFinite(Number(v))});
+vm.runInContext(initialSource+';this.initial=cgaInitialLoadNumber;',initialContext);
+assert.equal(initialContext.initial({weighted:true,low:10,high:20}),10);
+assert.equal(initialContext.initial({weighted:true,name:"Dumbbell split squat",logKey:"split"}),0);
+assert.equal(initialContext.initial({weighted:true,name:"Unfamiliar cable movement",logKey:"unknown"}),null);
+assert.match(liveStyle,/body:has\(\.workout-panel \.cga-workout-coach\) \.pulse-pt-bubble\{display:none!important\}/);
+assert.match(liveStyle,/flex:1 1 0;min-height:0;overflow-y:auto/);
+assert.ok(weightsApp.includes('class="cga-workout-coach"'));
+const fallbackStart=weightsApp.indexOf('function cgaCompletedPrior('),fallbackEnd=weightsApp.indexOf('function loadTarget(');
+const fallbackContext=vm.createContext({exerciseLogKey:e=>e.logKey??e.id,validNumber:v=>v!=null&&v!==""&&Number.isFinite(Number(v))});
+vm.runInContext(weightsApp.slice(fallbackStart,fallbackEnd)+';this.f={cgaCompletedPrior,cgaFallbackNextWeight};',fallbackContext);
+const fallbackExercise={id:"other",weighted:true,unit:"reps",perHand:true,target:8,cap:6};
+const fallbackRecord={sets:{other:{"0":{done:true,load:10,value:8,rpe:8},"1":{done:false,load:20,value:8,rpe:4}}}};
+const priorAdvice=fallbackContext.f.cgaCompletedPrior(fallbackRecord,fallbackExercise,2);
+assert.equal(priorAdvice.load,10);assert.ok(fallbackContext.f.cgaFallbackNextWeight(fallbackExercise,priorAdvice).weight<10);
+assert.equal(fallbackContext.f.cgaFallbackNextWeight(fallbackExercise,{load:0,reps:8,rpe:8}).weight,0);
+console.log('LIVE MOBILE DOCK REPAIR: in-flow Coach and timer, independently scrolling active exercise region, explicit load guidance and exact split-squat calibration');
+console.log('LIVE SET WEIGHTS: authored or history-based weight guidance, safe calibration when a safe starting load is unknown; edits recalculate app-filled weights only, never typed ones');
 // Skipped sets (master mandate §4/§11): the live app.js offers a skip that
 // records skipped (never done), names unlogged sets before finishing, and
 // stats count only done sets.
@@ -442,7 +461,7 @@ console.log('LIVE TEMPLATE AUDIT: exact app.js; weighted sets with no history op
 const practiceApp=await (await request(origin+'/app.js?practice='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(practiceApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
 assert.ok(practiceApp.includes('function cgaPracticeRoundHTML(')&&practiceApp.includes('data-practice-log')&&practiceApp.includes('(0 for bodyweight)')&&practiceApp.includes('return !row?.done && !row?.skipped;'));
-const practiceStyle=await (await request(origin+'/style.css?v=20261219-voice',{headers:{'Cache-Control':'no-cache'}})).text();
+const practiceStyle=await (await request(origin+'/style.css?v=20261219-voice-dock',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.ok(practiceStyle.includes('body.cga-takeover.cga-practice .set-card:not([hidden])'));
 console.log('LIVE GUIDED PRACTICE: practice rounds share one screen and log with one control; weights asked, skipped drills kept skipped');
 

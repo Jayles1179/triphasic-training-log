@@ -1352,3 +1352,60 @@ body.cga-takeover.cga-practice .cga-next-line{display:none}
 .cga-voice-fields,.cga-voice-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .cga-voice-fields label{flex:1 1 100px}
 .cga-voice-fields input{display:block;width:100%}
+
+/* Workout dock repair: timer and Coach share one in-flow dock. No independent
+   floating control can cover fields or COMPLETE SET in any workout view. */
+.workout-panel .workout-clock,
+body.cga-takeover .workout-panel .workout-clock {
+  position:static;inset:auto;transform:none;width:100%;max-width:none;
+  margin:6px 0;padding:8px 10px;gap:6px 8px;border-radius:14px;flex-shrink:0;
+}
+.workout-panel .workout-clock .rest-chips{flex-wrap:wrap;min-width:0}
+.workout-panel .cga-workout-coach{
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  padding:6px 12px;border-radius:12px;background:var(--cga-coach,#B7A9FF);
+  color:#0C1828;font-weight:800;text-decoration:none;margin-left:auto;flex-shrink:0;
+}
+.workout-panel .cga-workout-coach:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+body:has(.workout-panel .cga-workout-coach) .pulse-pt-bubble{display:none!important}
+body.cga-coach-sheet .cga-workout-coach{outline:3px solid var(--accent)}
+.workout-panel .circuit-timer .cga-workout-coach{margin:8px auto 0}
+.workout-panel .set-card .set-kind{display:none}
+.workout-panel .set-card .cga-load-guidance{
+  display:grid;gap:2px;margin:6px 0 8px;padding:8px 10px;border-left:3px solid var(--cga-brand);
+  background:var(--field-bg);border-radius:8px;font-size:.85rem;line-height:1.35;
+}
+.cga-load-guidance strong{color:var(--accent);font-size:.8rem}
+.cga-load-guidance .load-hint{color:var(--muted)}
+.cga-load-guidance:has(.load-hint:empty),.set-card.collapsed .cga-load-guidance{display:none}
+@media(max-width:600px){
+  /* The focused movement is the scrolling region, not the whole viewport.
+     Timer controls occupy a separate lower flex row (never over the card). */
+  body.cga-takeover:not(.cga-circuit){height:100dvh;overflow:hidden;padding-bottom:0}
+  body.cga-takeover:not(.cga-circuit) main.shell,
+  body.cga-takeover:not(.cga-circuit) #view,
+  body.cga-takeover:not(.cga-circuit) .workout-layout{height:100%;min-height:0;overflow:hidden}
+  body.cga-takeover:not(.cga-circuit) #view>:not(.workout-layout){display:none!important}
+  body.cga-takeover:not(.cga-circuit) .workout-panel{
+    display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;
+    padding:8px 10px max(8px,env(safe-area-inset-bottom,0px));
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel #cga-work-bar{
+    flex-shrink:0;max-height:38dvh;overflow:auto;overscroll-behavior:contain
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel>.exercise:not([hidden]){
+    flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;scroll-padding-block:8px;display:block;
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel .workout-clock{order:100}
+  body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{
+    margin:4px 0;padding:12px 10px;min-height:0;flex:none;display:block;
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel .set-card .log-row>label,
+  body.cga-takeover:not(.cga-circuit) .workout-panel .set-card .log-row>label input{min-width:0;width:100%}
+  body.cga-takeover:not(.cga-circuit) .workout-panel .set-card input{min-height:48px;height:48px}
+  body.cga-takeover:not(.cga-circuit) .workout-panel .set-card .complete-set{min-height:48px;margin-top:4px}
+  body.cga-takeover:not(.cga-circuit) .workout-panel .cga-photo-guide{max-width:100%;margin:4px 0 8px}
+  body.cga-takeover:not(.cga-circuit) .workout-panel .technique{margin:0 0 6px}
+  body:not(.cga-takeover):not(.cga-lookback) .workout-panel.panel{padding-bottom:16px}
+}
