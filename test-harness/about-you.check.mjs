@@ -185,8 +185,9 @@ try {
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
     input.dispatchEvent(new window.Event("change", { bubbles: true }));
   };
-  check("the workout page invites a new member to fill in About you", await until(() => doc.querySelector(".cga-about-prompt a[href='#about']")), "no prompt");
-  check("the plan setup shows the About you line", !!doc.querySelector(".rpe-setup .cga-about-line a[href='#about']") || !doc.querySelector(".rpe-setup"));
+  check("the workouts feed has no About you banner or setup line", !doc.querySelector(".cga-about-prompt,.rpe-setup .cga-about-line"));
+  window.location.hash="#progress";
+  check("My progress has a subtle profile setup link", await until(() => doc.querySelector(".cga-about-line a[href='#about']")));
   window.location.hash = "#about";
   check("#about opens the form", await until(() => doc.querySelector("#cga-about-form")));
   check("the form explains how each answer is used", doc.querySelectorAll(".cga-about-why li").length >= 5);

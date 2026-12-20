@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Two-account checks for the multi-account release (v23).
 //
 // Spins up the REAL built worker with its own in-memory D1 and BOTH test
@@ -410,7 +411,7 @@ async function loadRpeApp(origin, cookie) {
       };
     }
   });
-  const picker = await until(() => dom.window.document.querySelector("[data-rpe-checkin='energy']"), 8000);
+  const picker = await until(() => openDetailedPreflight(dom.window.document), 8000);
   if (!picker) throw new Error("rpe app did not render the pre-workout check-in");
   return dom;
 }
@@ -539,7 +540,7 @@ async function loadRpeApp(origin, cookie) {
     const toggleShown = await until(() => doc.querySelector("[data-rpe-modality='bike']"), 4000);
     check("(g) the conditioning view carries the Treadmill / Bike / Rower toggle", !!toggleShown);
     clickEl(doc.querySelector("[data-rpe-modality='bike']"));
-    const checkinAgain = await until(() => doc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    const checkinAgain = await until(() => openDetailedPreflight(doc), 4000);
     if (checkinAgain) deployCheckin(1, 10, 1);
     const bikeShown = await until(() =>
       doc.querySelector("[data-row-log-key='rpe-cond-bike-sprints']") ||
@@ -604,7 +605,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       };
     }
   });
-  const ready = await until(() => dom.window.document.querySelector(readySelector), 8000);
+  const ready = await until(() => (readySelector.includes("data-rpe-checkin") ? openDetailedPreflight(dom.window.document) : dom.window.document.querySelector(readySelector)), 8000);
   if (!ready) throw new Error("app did not render " + readySelector);
   const synced = await until(() =>
     dom.window.document.querySelector("#journal-status")?.textContent === "Log synced", 8000);
@@ -774,7 +775,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
       await poll(async () => (await serverSession(rpe.cookie, "0-0")).avgRpe === 7.5) &&
       await until(() => rpeNav.length > 0, 4000), rpeNav.join("; "));
     clickEl(rDom, rDoc.querySelector("[data-day='3']"));
-    await until(() => rDoc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    await until(() => openDetailedPreflight(rDoc), 4000);
     deployCheckinV4(5, 5, 5); // score 17 -> MID, the old readiness-5 tier
     await until(() => rDoc.querySelector(".set-card"), 8000);
     check("(h) RPE: the conditioning session's box shows an em dash (no set RPE)",
@@ -862,7 +863,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
     // (ii) The extreme-input cap: energy 1 on a fresh day scores 21,
     // which would be HIGH — the cap deploys MID and the why-line says why.
     tap("[data-day='1']");
-    await until(() => doc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    await until(() => openDetailedPreflight(doc), 4000);
     deploy(1, 1, 1);
     await until(() => doc.querySelector(".set-card"), 8000);
     check("(ii) v5: energy 1 deploys MID despite a HIGH score, and the why-line names the cap",
@@ -883,7 +884,7 @@ async function loadAppV4(origin, cookie, navErrors, readySelector) {
 
     // (iii) Pain on the conditioning day deploys the gentlest tier.
     tap("[data-day='3']");
-    await until(() => doc.querySelector("[data-rpe-checkin='energy']"), 4000);
+    await until(() => openDetailedPreflight(doc), 4000);
     deploy(1, 10, 1, [["grip", "pain"]]);
     await until(() => doc.querySelector("[data-row-log-key='rpe-cond-walk']"), 8000);
     check("(iii) v5: a pain flag deploys the gentlest conditioning tier with the stop note",

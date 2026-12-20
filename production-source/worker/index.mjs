@@ -23,7 +23,35 @@ const set = value => safeRecord(value, {load:metric, value:metric, rpe:metric, d
   // the set, written by the tempo bar. Additive; other programs never write it.
   tutSeconds:value => metric(value) && Number(value) >= 0 && Number(value) <= 3600});
 const exercise = value => dictionary(value, setKeys, set);
+const preFlightZones = ["Recover","Manage","Steady","Sharp","Go"];
+const preFlightTags = ["Low Sleep","Sore / Beat Up","Work Shift","Short on Time"];
+const validPreFlight = value => {
+  if (!object(value) || Object.keys(value).length!==5 ||
+      !["readiness_score","zone","tags","skipped","timestamp"].every(key=>Object.hasOwn(value,key)) ||
+      typeof value.skipped!=="boolean" || !date(value.timestamp) || !Number.isFinite(Date.parse(value.timestamp)) ||
+      !Array.isArray(value.tags) || value.tags.length>4 || new Set(value.tags).size!==value.tags.length ||
+      !value.tags.every(tag=>preFlightTags.includes(tag))) return false;
+  if (value.skipped) return value.readiness_score===null && value.zone===null && value.tags.length===0;
+  const n=value.readiness_score;
+  return Number.isInteger(n) && n>=1 && n<=10 && value.zone===preFlightZones[Math.floor((n-1)/2)] &&
+    (n<=4 || value.tags.length===0);
+};
+// Replace each validated preFlight atomically after the standard merge patch.
+// Unlike RFC 7396 json_patch, json_set preserves the two literal nulls on skip.
+// Only regex-validated session keys reach the SQL paths; all data is bound.
+// Groups keep the SQLite function argument count below 100 even on offline sync.
+function journalPatchExpression(base,patch) {
+  let expression=`json_patch(${base}, ?2)`;
+  const paths=Object.entries(patch.sessions ?? {}).filter(([,record])=>record?.preFlight)
+    .map(([key])=>`$.sessions."${key}".preFlight`);
+  for(let i=0;i<paths.length;i+=40){
+    const args=paths.slice(i,i+40).map(path=>`'${path}', json_extract(?2, '${path}')`);
+    expression=`json_set(${expression}, ${args.join(", ")})`;
+  }
+  return expression;
+}
 const session = value => safeRecord(value, {
+  preFlight:validPreFlight,
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
@@ -827,10 +855,10 @@ async function journal(request, env, userId, url) {
   }
   if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
   const row = await env.DB.prepare(`
-    INSERT INTO training_logs (user_id, data) VALUES (?, json_patch('{}', ?))
-    ON CONFLICT(user_id) DO UPDATE SET data = json_patch(training_logs.data, ?)
+    INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
+    ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}
     RETURNING data
-  `).bind(userId, JSON.stringify(patch), JSON.stringify(patch)).first();
+  `).bind(userId, JSON.stringify(patch)).first();
   return json(JSON.parse(row.data));
 }
 

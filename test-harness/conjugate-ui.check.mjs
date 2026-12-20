@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Conjugate end to end through the real worker + app shell (jsdom):
 // the station lists Conjugate and creates a member on it, the member
 // sets bests + a weak point through the real setup UI, deploys a
@@ -71,7 +72,7 @@ async function loadApp(cookie, selector) {
   const html = await (await nodeFetch(origin + "/", { headers: { Cookie: cookie } })).text();
   const dom = new JSDOM(html, { url: origin + "/", resources: "usable", runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(window) { window.structuredClone = v => nodeClone(v); window.CSS = window.CSS || {}; window.CSS.escape = window.CSS.escape || (v => String(v).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c)); if (!window.Element.prototype.scrollIntoView) window.Element.prototype.scrollIntoView = () => {}; window.fetch = async (input, init = {}) => { const url = new URL(typeof input === "string" ? input : input.url, origin + "/"); const headers = new Headers(init.headers || {}); if (!headers.has("Origin")) headers.set("Origin", origin); headers.set("Cookie", cookie); return nodeFetch(url, { ...init, headers }); }; } });
-  if (!(await until(() => dom.window.document.querySelector(selector)))) throw new Error("no render " + selector);
+  if (!(await until(() => (selector.includes("data-rpe-checkin") ? openDetailedPreflight(dom.window.document) : dom.window.document.querySelector(selector))))) throw new Error("no render " + selector);
   return dom;
 }
 
@@ -188,7 +189,7 @@ try {
   };
   setMax2("squat", 315); setMax2("bench", 225); setMax2("deadlift", 405);
   doc2.querySelector("button.day[data-day='2']").click();
-  await until(() => doc2.querySelector("[data-rpe-checkin='energy']"));
+  await until(() => openDetailedPreflight(doc2));
   doc2.querySelector(`[data-rpe-checkin='workday'][data-value='1']`).click();
   doc2.querySelector(`[data-rpe-checkin='energy'][data-value='10']`).click();
   doc2.querySelector(`[data-rpe-checkin='soreness'][data-value='1']`).click();
@@ -222,7 +223,7 @@ try {
   doc3.querySelector("[data-week='7']").click();
   await until(() => doc3.querySelector("button.day[data-day='0']"));
   doc3.querySelector("button.day[data-day='0']").click();
-  await until(() => doc3.querySelector("[data-rpe-checkin='energy']"));
+  await until(() => openDetailedPreflight(doc3));
   check("week 8's check-in names the test week",
     doc3.querySelector("#view").textContent.includes("Heavy Day: Legs · Max Effort Lower · Week 8 of 8"));
   doc3.querySelector(`[data-rpe-checkin='workday'][data-value='1']`).click();

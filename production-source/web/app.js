@@ -127,6 +127,177 @@ function infoPanelHTML() {
 // three score rows start unselected (the honesty rule — no defaults).
 // The band banner's fatigue editor has its own draft for the same reason.
 let rpeCheckinDraft = null;
+const cgaPreflightZones = [
+  { zone:"Recover", color:"red", cue:"Cap volume, prioritize crisp technique & mobility." },
+  { zone:"Manage", color:"amber", cue:"Trim 1 accessory set if needed, keep main lifts controlled." },
+  { zone:"Steady", color:"yellow", cue:"Hit prescribed weights and target RPE." },
+  { zone:"Sharp", color:"lime", cue:"Good energy—chase clean bar speed and solid top sets." },
+  { zone:"Go", color:"green", cue:"Fully locked in. Attack today's prescribed loads." }
+];
+const cgaPreflightTags = ["Low Sleep", "Sore / Beat Up", "Work Shift", "Short on Time"];
+let cgaPreflightDraft = null;
+const cgaDismissedPreflights = new Set();
+function cgaPreflightZone(score) { return cgaPreflightZones[Math.floor((score-1)/2)]; }
+function cgaPreflightPayload(draft, skipped, now = new Date()) {
+  const score = skipped ? null : draft.score;
+  return { readiness_score:score, zone:skipped ? null : cgaPreflightZone(score).zone,
+    tags:!skipped && score<=4 ? cgaPreflightTags.filter(tag=>draft.tags.has(tag)) : [],
+    skipped, timestamp:now.toISOString() };
+}
+function cgaPreflightNeeded(record) {
+  return sessionStatus(record)==="Ready" && !record.preFlight && !record.band && !record.checkin;
+}
+function cgaPreflightBlocked(record) {
+  return (occupationalCurrent(record) && (record.occupationalHold || record.occupationalTier===4)) ||
+    record?.readinessScore?.restRecommended || record?.readinessScore?.overrides?.includes("feeling_sick");
+}
+function cgaOpenPreflight() {
+  if (!cgaPreflightNeeded(currentRecord())) return;
+  landingTouched=true;
+  rpeCheckinDraft=null;
+  cgaPreflightDraft={key:keyFor(state.week,state.day), score:6, tags:new Set(), detailed:false};
+  render();
+}
+function cgaClosePreflight() {
+  cgaPreflightDraft=null;
+  rpeCheckinDraft=null;
+  render();
+  view.querySelector("#start-workout")?.focus({preventScroll:true});
+}
+function cgaPreflightHTML() {
+  const draft=cgaPreflightDraft;
+  if (!draft || draft.key!==keyFor(state.week,state.day) || !cgaPreflightNeeded(currentRecord())) return "";
+  const z=cgaPreflightZone(draft.score);
+  // Known safety holds are never bypassed by either quick action.
+  const detailed=rpeCheckinDraft;
+  const safetyHold=cgaPreflightBlocked(currentRecord()) || detailed?.illness==="below" ||
+    detailed?.illness==="above" || Object.values(detailed?.fatigue ?? {}).includes("pain");
+  return `<dialog class="cga-preflight" id="cga-preflight" aria-labelledby="cga-preflight-title" aria-describedby="cga-preflight-sub">
+    <div class="cga-preflight-inner">
+      <div class="cga-preflight-head"><div><h2 id="cga-preflight-title">Pre-Flight Check</h2><p id="cga-preflight-sub">Slide to set today's pace · ~5 sec</p></div>
+        <button type="button" class="cga-preflight-close" data-preflight-cancel aria-label="Cancel pre-flight check">×</button></div>
+      <div class="cga-preflight-zone" data-color="${z.color}" role="status" aria-live="polite">
+        <div><strong data-preflight-score>${draft.score} / 10</strong><span data-preflight-zone>${z.zone}</span></div>
+        <p data-preflight-cue>${z.cue}</p>
+      </div>
+      <label class="cga-preflight-range"><span class="sr-only">Today's readiness, 1 exhausted to 10 ready to go</span>
+        <input data-preflight-slider type="range" min="1" max="10" step="1" value="${draft.score}" aria-valuetext="${draft.score} out of 10, ${z.zone}" aria-label="Today's readiness">
+      </label>
+      <div class="cga-preflight-endpoints"><span>1 · Exhausted</span><span>10 · Ready to Go</span></div>
+      <div class="cga-preflight-context${draft.score<=4?" is-open":""}" data-preflight-context ${draft.score<=4?"":"inert"} aria-hidden="${draft.score>4}">
+        <div class="cga-preflight-context-inner">
+          <p>What's affecting you today? <small>Optional</small></p>
+          <div class="cga-preflight-tags">${cgaPreflightTags.map(tag=>`<button type="button" data-preflight-tag="${tag}" aria-pressed="${draft.tags.has(tag)}">${tag}</button>`).join("")}</div>
+        </div>
+      </div>
+      ${safetyHold ? '<p class="cga-preflight-hold" role="alert">Your safety details call for caution. Rest or complete the detailed check below; quick start and skip are unavailable.</p>' : ""}
+      <button type="button" class="cga-preflight-start" data-preflight-start ${safetyHold?"disabled":""}>Start Session</button>
+      <button type="button" class="cga-preflight-skip" data-preflight-skip ${safetyHold?"disabled":""}>Skip for today</button>
+      ${templateProgram ? `<details class="cga-preflight-details" ${draft.detailed?"open":""}><summary>Detailed safety check (optional)</summary>${rpeCheckinHTML(getSession(state.week,state.day,currentRecord()))}</details>` : '<p class="cga-preflight-safety">If you feel sick or have new pain, rest instead of training.</p>'}
+    </div></dialog>`;
+}
+function cgaPaintPreflightSlider(input) {
+  const draft=cgaPreflightDraft;
+  const modal=input.closest(".cga-preflight");
+  if (!draft || !modal) return;
+  const score=Number(input.value);
+  if (!Number.isInteger(score) || score<1 || score>10) return;
+  draft.score=score;
+  if (score>4) draft.tags.clear();
+  const z=cgaPreflightZone(score);
+  modal.querySelector(".cga-preflight-zone").dataset.color=z.color;
+  modal.querySelector("[data-preflight-score]").textContent=score+" / 10";
+  modal.querySelector("[data-preflight-zone]").textContent=z.zone;
+  modal.querySelector("[data-preflight-cue]").textContent=z.cue;
+  input.setAttribute("aria-valuetext",score+" out of 10, "+z.zone);
+  const context=modal.querySelector("[data-preflight-context]");
+  context.classList.toggle("is-open",score<=4);
+  context.toggleAttribute("inert",score>4);
+  context.setAttribute("aria-hidden",String(score>4));
+  for (const chip of context.querySelectorAll("[data-preflight-tag]")) chip.setAttribute("aria-pressed",String(draft.tags.has(chip.dataset.preflightTag)));
+}
+function cgaMountPreflight(previous) {
+  const modal=view.querySelector("#cga-preflight");
+  if (!modal) return;
+  modal.addEventListener("cancel", e=>{e.preventDefault(); cgaClosePreflight();});
+  modal.addEventListener("click",e=>{if(e.target===modal)cgaClosePreflight();});
+  modal.querySelector(".cga-preflight-details")?.addEventListener("toggle",e=>{
+    if (cgaPreflightDraft && e.target.isConnected) cgaPreflightDraft.detailed=e.target.open;
+  });
+  if (typeof modal.showModal==="function") modal.showModal();
+  else modal.setAttribute("open",""); // DOM test harness
+  const preferred=previous?.selector ? modal.querySelector(previous.selector) : null;
+  (preferred ?? modal.querySelector("[data-preflight-slider]"))?.focus({preventScroll:true});
+  if (previous) modal.scrollTop=previous.scroll;
+}
+function cgaPreflightPillHTML(record) {
+  const p=record?.preFlight;
+  if (!p || p.skipped || record.finished || cgaDismissedPreflights.has(p.timestamp)) return "";
+  const z=cgaPreflightZone(p.readiness_score);
+  if (!z) return "";
+  return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
+}
+function cgaStartWorkout() {
+    cgaLookBack=false; cgaFinishing=false; cgaFixKey=null;
+    if (furnaceProgram) {
+      persist(); render();
+      view.querySelector(".circuit-moves")?.scrollIntoView({block:"start",behavior:"instant"});
+      return;
+    }
+    const status = sessionStatus(currentRecord());
+    if (status!=="Finished" && !currentRecord().workoutStartedAt) {
+      const record = mutateCurrent();
+      stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
+      resumeWorkout(record);
+      persist();
+      render();
+    }
+    const selector = status==="Finished" ? ".set-card.recorded" : ".set-card:not(.recorded)";
+    const set = status==="Ready" ? null : view.querySelector(selector);
+    const round = set?.closest(".round");
+    if (round) round.open = true;
+    const target = set?.querySelector("[data-next-set]") ?? view.querySelector("#workout-warmup");
+    cgaApplyWorkoutFocus(false);
+    const upNext=document.body.classList.contains("cga-takeover") ? view.querySelector(".set-card.up-next") : null;
+    if (upNext) {
+      // One-exercise screen: bring the bar and the active card into view.
+      cgaApplyWorkoutFocus(true);
+      view.querySelector(".set-card.up-next [data-next-set]")?.focus({preventScroll:true});
+    } else {
+      target?.focus({preventScroll:true});
+      (set ?? target)?.scrollIntoView({block:"start",behavior:"instant"});
+    }
+}
+function cgaStampTemplateDay(session,record) {
+  if (furnaceProgram) {
+    if (session.furnaceCircuit) Object.assign(record,{circuit:session.furnaceCircuit.id,format:session.furnaceCircuit.format});
+  } else if (conjugateProgram) {
+    if (typeof conjugateDeployStamps==="function") Object.assign(record,conjugateDeployStamps(state.week,state.day));
+  } else {
+    if (session.rpeAnchor) record.anchor=session.rpeAnchor;
+    if (session.rpeAnchor==="conditioning") record.modality=session.rpeModality;
+    record.block=session.rpeBlock;
+    record.blockWeek=session.rpeBlockWeek;
+  }
+}
+function cgaCommitPreflight(skipped) {
+  const draft=cgaPreflightDraft;
+  if (!draft || draft.key!==keyFor(state.week,state.day) || !cgaPreflightNeeded(currentRecord()) ||
+      cgaPreflightBlocked(currentRecord()) || ["above","below"].includes(rpeCheckinDraft?.illness) ||
+      Object.values(rpeCheckinDraft?.fatigue ?? {}).includes("pain")) return;
+  const session=getSession(state.week,state.day,currentRecord());
+  const record=mutateCurrent();
+  record.preFlight=cgaPreflightPayload(draft,skipped);
+  if (templateProgram && session.rpePicker) {
+    // The authored preview's band (usually HIGH) is the default prescription.
+    // The slider is pace guidance, not invented sleep/workday/illness answers.
+    if(!occupationalCurrent(record))for(const key of ["occupationalTier","occupationalScore","occupationalHold","occupationalCheckin","occupationalDate"])delete record[key];
+    record.band=occupationalBand(session.rpeBand,record);
+    cgaStampTemplateDay(session,record);
+  }
+  cgaPreflightDraft=null; rpeCheckinDraft=null;
+  cgaStartWorkout();
+}
 let rpeFatigueEditOpen = false;
 let rpeFatigueDraft = null;
 function rpeDraft() {
@@ -817,7 +988,7 @@ function rpeBodyweightChallengeSource(exercise) {
 }
 function rpeChallengeKey(id,index) { return keyFor(state.week,state.day) + ":" + id + ":" + index; }
 function rpeChallengeChoices(id,index) {
-  if (currentRecord().occupationalTier>=3) return [];
+  if (currentRecord().occupationalTier>=3 || (currentRecord().preFlight?.skipped===false && currentRecord().preFlight.readiness_score<=4)) return [];
   if (furnaceProgram) return [];
   const record = currentRecord();
   const session = getSession(state.week,state.day,record);
@@ -1288,7 +1459,7 @@ function rpeSetupPanelHTML() {
       <label><input type="checkbox" data-rpe-health ${settings.appleHealth ? "checked" : ""}> Upload finished workouts to Apple Health</label>
       <button type="button" class="button" data-rpe-health-setup aria-expanded="${rpeHealthSetupOpen}">Shortcut setup</button></div></div>
     ${rpeHealthSetupOpen ? rpeHealthSetupHTML() : ""}` : ""}${conjugateProgram && typeof conjugateSetupHTML === "function" ? conjugateSetupHTML(settings) : ""}
-    ${typeof cgaAboutSummaryHTML === "function" ? cgaAboutSummaryHTML() : ""}
+    
   </details>`;
 }
 // The one-time Shortcut recipe, mirrored word-for-word in intent from the
@@ -1417,7 +1588,7 @@ function rpeCheckinHTML(session) {
     <div class="cga-scale-words" aria-hidden="true"><span>1 · ${scaleWords[field][0]}</span><span>5 · ${scaleWords[field][1]}</span><span>10 · ${scaleWords[field][2]}</span></div></div>`;
   const sleepChoices = [["5", "Under 5½ h"], ["6.5", "5½–7 h"], ["7.5", "7–8 h"], ["8.5", "8 h or more"]];
   const record = currentRecord();
-  const occupationalHold = occupationalCurrent(record) && record.occupationalHold;
+  const occupationalHold = cgaPreflightBlocked(record);
   const sickRest = draft.illness === "below";
   const answered = draft.workday !== null && draft.energy !== null && draft.soreness !== null;
   const ready = answered && !occupationalHold && !draft.occPending && !sickRest;
@@ -1538,6 +1709,7 @@ function cgaRecoveryHTML(record) {
   </details>`;
 }
 function rpeBandBannerHTML(session,saved) {
+  if (saved.preFlight && !saved.checkin) return "";
   const band = session.rpeBand;
   const order = {high:3, mid:2, low:1};
   const logged = rpeSetsLogged(saved) || (furnaceProgram && furnaceStarted(saved));
@@ -1785,6 +1957,7 @@ function furnaceSessionHTML(session,saved) {
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
+    ${!furnaceStarted(saved) ? cgaPreflightPillHTML(saved) : ""}
     ${furnaceTimerHTML(session,saved)}
     ${cgaRestartable(saved) ? `<details class="cga-workout-settings"><summary>Workout settings</summary>${restartDayHTML(saved)}</details>` : ""}
     ${furnaceMovementsHTML(session)}
@@ -1807,7 +1980,7 @@ function renderSession() {
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
-    ${rpeCheckinHTML(session)}
+    <button id="start-workout" class="button primary workout-start" type="button">Start workout</button>
     ${cgaRecoveryHTML(saved)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
@@ -2034,7 +2207,7 @@ function renderProgress() {
     <div class="metric"><span>${retestLabel || "Retest"}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `${typeof cgaAboutSummaryHTML === "function" ? cgaAboutSummaryHTML() : ""}${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?
@@ -2190,6 +2363,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
   }).join("");
   bar.innerHTML=`${cgaBarRowHTML()}
     ${cgaBarMenusHTML(currentRecord())}
+    ${focus && index===0 ? cgaPreflightPillHTML(currentRecord()) : ""}
     <div class="cga-progress" role="img" aria-label="${completed.filter(card=>!card.classList.contains("cga-skipped")).length} of ${cards.length} sets done${completed.some(card=>card.classList.contains("cga-skipped")) ? ", " + completed.filter(card=>card.classList.contains("cga-skipped")).length + " skipped" : ""}">${segments}</div>
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
@@ -2386,6 +2560,7 @@ function cgaApplyCircuitFocus(panel) {
     bar.hidden=false;
     bar.innerHTML=`${cgaBarRowHTML()}
     ${cgaBarMenusHTML(currentRecord())}
+      ${cgaPreflightPillHTML(record)}
       <p class="cga-where">${escapeHTML(panel.querySelector(".session-head h2")?.textContent ?? "Circuit")} · ${moveList.length} ${moveList.length===1?"move":"moves"}</p>`;
     if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
     line.innerHTML="<span>Next</span>When the clock ends, tap Finish and enter your score";
@@ -2616,9 +2791,21 @@ function render() {
   });
   const focusedField = document.activeElement?.matches?.("#view input[data-field]") ? document.activeElement : null;
   const focusedKey = focusedField ? [focusedField.dataset.exercise,focusedField.dataset.set,focusedField.dataset.field] : null;
+  const previousDialog=view.querySelector("#cga-preflight");
+  let preflightFocus=null;
+  if (previousDialog) {
+    const focused=document.activeElement;
+    const details=previousDialog.querySelector(".cga-preflight-details");
+    if (details && cgaPreflightDraft) cgaPreflightDraft.detailed=details.open;
+    // Keep a tapped detailed control focused when the options rerender.
+    const selector=focused?.closest?.("#cga-preflight")===previousDialog && focused.tagName==="BUTTON"
+      ? "button"+[...focused.attributes].filter(attr=>attr.name.startsWith("data-")).map(attr=>`[${attr.name}="${CSS.escape(attr.value)}"]`).join("") : null;
+    preflightFocus={scroll:previousDialog.scrollTop,selector};
+  }
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
-  view.innerHTML = tab==="about" && typeof renderAboutYou === "function" ? renderAboutYou() : tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : (typeof cgaAboutPromptHTML === "function" ? cgaAboutPromptHTML() : "") + renderSession();
+  view.innerHTML = tab==="about" && typeof renderAboutYou === "function" ? renderAboutYou() : tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession() + cgaPreflightHTML();
+  if (tab!=="workouts" || (cgaPreflightDraft && !view.querySelector("#cga-preflight"))) { cgaPreflightDraft=null; rpeCheckinDraft=null; }
   const phasesPanel = view.querySelector("#training-phases");
   if (phasesPanel && previousPhases?.open) phasesPanel.open = true;
   for (const round of view.querySelectorAll("[data-round]")) {
@@ -2633,6 +2820,7 @@ function render() {
   syncCircuitClock();
   cgaApplyWorkoutFocus(cgaResumePending);
   cgaResumePending=false;
+  cgaMountPreflight(preflightFocus);
 }
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
@@ -3058,6 +3246,9 @@ function selectWorkoutSwap(id,key) {
 // Only a tap on the summary is the member's choice (a panel that renders
 // open also fires "toggle", which must not count as one).
 view.addEventListener("click",event=>{ const summary=event.target.closest?.("details.rpe-setup>summary"); if (summary) cgaSetupOpen = !summary.parentElement.open; },true);
+view.addEventListener("input",event=>{
+  if (event.target.matches("[data-preflight-slider]")) cgaPaintPreflightSlider(event.target);
+});
 view.addEventListener("click",event=>{
   const upcoming = event.target.closest("[data-next-workout]");
   if (upcoming) {
@@ -3078,6 +3269,23 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (button.hasAttribute("data-preflight-cancel")) { cgaClosePreflight(); return; }
+  if (button.hasAttribute("data-preflight-start") || button.hasAttribute("data-preflight-skip")) {
+    cgaCommitPreflight(button.hasAttribute("data-preflight-skip")); return;
+  }
+  if (button.hasAttribute("data-preflight-tag")) {
+    const draft=cgaPreflightDraft, tag=button.dataset.preflightTag;
+    if (!draft || draft.score>4 || !cgaPreflightTags.includes(tag)) return;
+    if (draft.tags.has(tag)) draft.tags.delete(tag); else draft.tags.add(tag);
+    button.setAttribute("aria-pressed",String(draft.tags.has(tag)));
+    return;
+  }
+  if (button.hasAttribute("data-preflight-dismiss")) {
+    const stamp=currentRecord().preFlight;
+    if (stamp) cgaDismissedPreflights.add(stamp.timestamp);
+    button.remove();
+    return;
+  }
   if (button.hasAttribute("data-cga-voice-set")) {
     const card = button.closest(".set-card");
     const session = keyFor(state.week,state.day);
@@ -3246,6 +3454,7 @@ view.addEventListener("click",event=>{
     // v5 check-in: tapping a score selects it; tapping it again clears it.
     if (currentRecord().finished) return;
     const draft = rpeDraft();
+    if(cgaPreflightDraft)cgaPreflightDraft.detailed=true;
     const field = button.dataset.rpeCheckin;
     const value = Number(button.dataset.value);
     if (["workday", "energy", "soreness"].includes(field)) {
@@ -3285,7 +3494,7 @@ view.addEventListener("click",event=>{
     // gone from new deploys — the three inputs are the record now.
     if (currentRecord().finished) return;
     const draft = rpeDraft();
-    if (draft.workday === null || draft.energy === null || draft.soreness === null || draft.occPending || draft.illness === "below" || (occupationalCurrent(currentRecord())&&currentRecord().occupationalHold)) return;
+    if (!cgaPreflightDraft || !cgaPreflightNeeded(currentRecord()) || draft.workday === null || draft.energy === null || draft.soreness === null || draft.occPending || draft.illness === "below" || cgaPreflightBlocked(currentRecord())) return;
     const session = getSession(state.week, state.day, currentRecord());
     const checkin = {
       workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness,
@@ -3295,6 +3504,7 @@ view.addEventListener("click",event=>{
     if (draft.illness === "above") checkin.illness = "above";
     const result = rpeCheckinResult(checkin, rpeSettings().experience);
     const record = mutateCurrent();
+    record.preFlight=cgaPreflightPayload(cgaPreflightDraft,false);
     record.checkin = checkin;
     record.computedScore = result.score;
     record.computedBand = result.templateBand ?? result.band;
@@ -3338,9 +3548,8 @@ view.addEventListener("click",event=>{
     if (plan.adaptations.length) record.adaptations = plan.adaptations;
     else delete record.adaptations;
     record.whyLine = plan.whyLine;
-    rpeCheckinDraft = null;
-    persist();
-    render();
+    rpeCheckinDraft = null; cgaPreflightDraft=null;
+    cgaStartWorkout();
   } else if (button.dataset.rpeFatigueEdit !== undefined) {
     rpeFatigueEditOpen = !rpeFatigueEditOpen;
     if (rpeFatigueEditOpen) {
@@ -3527,30 +3736,8 @@ view.addEventListener("click",event=>{
     render();
     view.querySelector(`[data-day="${day}"]`).focus({preventScroll:true});
   } else if (button.id==="start-workout") {
-    cgaLookBack=false; cgaFinishing=false; cgaFixKey=null;
-    const status = sessionStatus(currentRecord());
-    if (status!=="Finished" && !currentRecord().workoutStartedAt) {
-      const record = mutateCurrent();
-      stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
-      resumeWorkout(record);
-      persist();
-      render();
-    }
-    const selector = status==="Finished" ? ".set-card.recorded" : ".set-card:not(.recorded)";
-    const set = status==="Ready" ? null : view.querySelector(selector);
-    const round = set?.closest(".round");
-    if (round) round.open = true;
-    const target = set?.querySelector("[data-next-set]") ?? view.querySelector("#workout-warmup");
-    cgaApplyWorkoutFocus(false);
-    const upNext=document.body.classList.contains("cga-takeover") ? view.querySelector(".set-card.up-next") : null;
-    if (upNext) {
-      // One-exercise screen: bring the bar and the active card into view.
-      cgaApplyWorkoutFocus(true);
-      view.querySelector(".set-card.up-next [data-next-set]")?.focus({preventScroll:true});
-    } else {
-      target.focus({preventScroll:true});
-      (set ?? target).scrollIntoView({block:"start",behavior:"instant"});
-    }
+    if (cgaPreflightNeeded(currentRecord())) cgaOpenPreflight();
+    else cgaStartWorkout();
   } else if (button.dataset.circuitTimer!==undefined) {
     // Furnace circuit timer: start / pause / reset, persisted on the
     // record like the workout clock. Visual only — no sound, ever.

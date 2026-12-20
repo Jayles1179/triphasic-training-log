@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Readiness-based prescriptions in the browser (queue task 36; Rubric v2
 // from the Dec 9 Roundtable Packet v2, settled in task 33, wired into the
 // daily check-in in task 35). On EVERY check-in template, through the real
@@ -101,7 +102,7 @@ async function loadApp(cookie) {
       };
     }
   });
-  await until(() => dom.window.document.querySelector(".exercise, [data-rpe-checkin='energy']"), 10000);
+  await until(() => (dom.window.document.querySelector(".exercise") || openDetailedPreflight(dom.window.document)), 10000);
   return dom;
 }
 
@@ -176,7 +177,7 @@ try {
   async function run(program, name, answers) {
     const cookie = await newMember(jason, program, name);
     const dom = await loadApp(cookie);
-    if (!dom.window.document.querySelector("[data-rpe-checkin='energy']")) { dom.window.close(); return null; }
+    if (!openDetailedPreflight(dom.window.document)) { dom.window.close(); return null; }
     await answer(dom, answers);
     const level = levelText(dom);
     const startOn = !dom.window.document.querySelector("[data-rpe-deploy]")?.disabled;

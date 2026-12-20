@@ -1,3 +1,10 @@
+## 2026-12-20 — Pre-Flight Check
+
+- New shared Start workout gate: accessible mobile bottom sheet with a default 6/10 slider, five live zones, optional low-score context chips, direct Start Session, silent Skip for today, and cancel without a journal write. Resuming or viewing an already-started session does not re-ask.
+- The first active exercise shows a dismissible readiness pill; skipped check-ins show nothing. Profile setup is available from My progress rather than the Workouts feed. The detailed occupational readiness and pain/illness safety checks remain opt-in before launch; known safety holds cannot be skipped.
+- Journal persists a validated atomic preFlight payload, including literal null score and zone on skip; legacy journals stay compatible. Low non-skipped scores may lower existing effort caps and suppress optional harder-set challenges without changing authored exercises or sets. Recovery/unload, circuit clocks, screening, and set-by-set autoregulation remain intact.
+- Added real signed-in UI and journal regression coverage plus authenticated live smoke verification; deployment status requires the normal main workflow.
+
 ## 2026-12-20 — Personalized program intake (Refs #118)
 
 - Added a mobile-friendly About you intake and sport/lifestyle pathways to the program finder, including birth year, optional height/weight, goals, training history, work demands, equipment and schedule. Member submissions save only the authenticated member’s profile; coach previews remain read-only and no demographics appear in URL parameters.

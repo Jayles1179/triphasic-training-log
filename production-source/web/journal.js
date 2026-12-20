@@ -52,7 +52,10 @@ function journalDelta(before, after) {
   }
   for (const [key,value] of Object.entries(after)) {
     const prior = Object.hasOwn(before,key) ? before[key] : undefined;
-    if (journalObject(value) && journalObject(prior)) {
+    if (key === "preFlight" && journalObject(value)) {
+      // Atomic value: JSON null on a skipped readiness is data, not deletion.
+      if (JSON.stringify(value)!==JSON.stringify(prior)) patch[key]=value;
+    } else if (journalObject(value) && journalObject(prior)) {
       const nested = journalDelta(prior,value);
       if (Object.keys(nested).length) patch[key] = nested;
     } else if (value !== prior) patch[key] = value;
@@ -64,6 +67,7 @@ function mergeJournal(base, patch) {
   for (const [key,value] of Object.entries(patch)) {
     if (["__proto__","constructor","prototype"].includes(key)) continue;
     if (value === null) delete merged[key];
+    else if (key === "preFlight" && journalObject(value)) merged[key] = structuredClone(value);
     else if (journalObject(value)) merged[key] = mergeJournal(journalObject(merged[key]) ? merged[key] : {}, value);
     else merged[key] = value;
   }

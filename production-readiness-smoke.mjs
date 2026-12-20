@@ -71,7 +71,7 @@ console.log('LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout a
 // Confirm the post-workout progress disclosure and the permanent progress
 // destination on the exact live source, without writing a member record.
 assert.match(shellHTML, /href="#progress" data-tab="progress">My progress<\/a>/);
-assert.match(shellHTML, /dashboard\.js\?v=20261219-about/);
+assert.match(shellHTML, /dashboard\.js\?v=20261220-preflight/);
 const progressAssetResponse=await request(origin+'/app.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
 const dashboardResponse=await request(origin+'/dashboard.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
 assert.equal(progressAssetResponse.status,200);
@@ -118,7 +118,7 @@ console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exa
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261219-voice-dock'));
+assert.ok(shellHTML.includes('style.css?v=20261220-preflight'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -215,7 +215,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-fatigue-dock')&&shellHTML.includes('style.css?v=20261219-voice-dock')&&shellHTML.includes('exercise-videos.js?v=20261220-realistic-guides'));
+assert.ok(shellHTML.includes('app.js?v=20261220-preflight')&&shellHTML.includes('style.css?v=20261220-preflight')&&shellHTML.includes('exercise-videos.js?v=20261220-realistic-guides'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -341,7 +341,7 @@ for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>F
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
   assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
-const liveStyle=await (await request(origin+'/style.css?v=20261219-voice-dock',{headers:{'Cache-Control':'no-cache'}})).text();
+const liveStyle=await (await request(origin+'/style.css?v=20261220-preflight',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(liveStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'),'Live style.css mismatch');
 assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
@@ -436,9 +436,10 @@ console.log('LIVE PLAN SETUP: plain-language plan setup that folds once training
 // signed-out requests, invalid answers and control-room previews, and saves
 // and reads back the test account's own profile (metric storage).
 for (const asset of ['about-you.js','profile-rules.js']) {
-  const live=await (await request(origin+'/'+asset+'?v=20261219-about',{headers:{'Cache-Control':'no-cache'}})).text();
+  const version=asset==='about-you.js'?'20261220-preflight':'20261219-about';
+  const live=await (await request(origin+'/'+asset+'?v='+version,{headers:{'Cache-Control':'no-cache'}})).text();
   assert.equal(live,await readFile(new URL('./production-source/web/'+asset,import.meta.url),'utf8'),'Live '+asset+' differs');
-  assert.ok(shellHTML.includes(asset+'?v=20261219-about'),'Live shell does not load '+asset);
+  assert.ok(shellHTML.includes(asset+'?v='+version),'Live shell does not load '+asset);
 }
 assert.equal((await request(origin+'/api/profile')).status,401);
 const aboutProfile={units:'imperial',birthYear:1985,heightCm:180.3,weightKg:81.6,experience:'intermediate',goals:['strength','health'],jobTier:2,daysPerWeek:3,equipment:'full_gym'};
@@ -505,7 +506,7 @@ console.log('LIVE TEMPLATE AUDIT: exact app.js; weighted sets with no history op
 const practiceApp=await (await request(origin+'/app.js?practice='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(practiceApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
 assert.ok(practiceApp.includes('function cgaPracticeRoundHTML(')&&practiceApp.includes('data-practice-log')&&practiceApp.includes('(0 for bodyweight)')&&practiceApp.includes('return !row?.done && !row?.skipped;'));
-const practiceStyle=await (await request(origin+'/style.css?v=20261219-voice-dock',{headers:{'Cache-Control':'no-cache'}})).text();
+const practiceStyle=await (await request(origin+'/style.css?v=20261220-preflight',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.ok(practiceStyle.includes('body.cga-takeover.cga-practice .set-card:not([hidden])'));
 console.log('LIVE GUIDED PRACTICE: practice rounds share one screen and log with one control; weights asked, skipped drills kept skipped');
 
@@ -552,3 +553,15 @@ assert.equal((await request(origin+'/api/connected/import',{method:'POST',header
 const stravaStatus=(await request(origin+'/api/strava/webhook?hub.mode=subscribe&hub.verify_token=x&hub.challenge=abc')).status;
 assert.ok([403,503].includes(stravaStatus),'Strava webhook answered an unverified challenge: '+stravaStatus);
 console.log(`LIVE CONNECTED EQUIPMENT: page and API load signed in, refuse signed out; same-key import stored once (second call: duplicate); cross-site import refused; Strava webhook ${stravaStatus === 503 ? 'off until configured' : 'refuses a bad token'}`);
+
+// Pre-Flight: verify the actual signed-in shell's served code and quick launch
+// against an isolated browser journal, then the live validator using only an
+// invalid request (non-mutating). The real journal round-trip is covered by
+// preflight.check.mjs in the deploy gate.
+assert.ok(shellHTML.includes('unload.js?v=20261220-preflight'));
+assert.equal(await (await request(origin+'/unload.js?v=20261220-preflight',{headers:{'Cache-Control':'no-cache'}})).text(),await readFile(new URL('./production-source/web/unload.js',import.meta.url),'utf8'));
+const {checkPreflightLive}=await import('./test-harness/preflight-live-fixture.mjs');
+await checkPreflightLive(shellHTML,origin);
+const invalidPreflight=await request(origin+'/api/journal',{method:'PATCH',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({sessions:{'0-0':{preFlight:{readiness_score:6,zone:'Go',tags:[],skipped:false,timestamp:new Date().toISOString()}}}})});
+assert.equal(invalidPreflight.status,400,'Live journal accepted an invalid readiness zone');
+console.log('LIVE PRE-FLIGHT: default, low-score tag disclosure, quick start, compact pill, skip and resume exercised on actual published shell; invalid payload refused.');
