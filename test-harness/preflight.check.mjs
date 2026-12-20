@@ -197,6 +197,33 @@ try {
     {...payload(2,"Recover",["Low Sleep","Low Sleep"],false),timestamp:now},
     {...payload(6,"Steady",[],false),timestamp:"bad"}
   ])check("server rejects malformed preFlight "+JSON.stringify(bad), (await invalid(bad)).status===400);
+ const station=await(await fetch(origin+"/members",{headers:{Cookie:jason.cookie}})).text();
+ const programs=[...new Set([...station.matchAll(/name="program" value="([a-z0-9-]+)"/g)].map(m=>m[1]))];
+ for(const program of programs) {
+  const created=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:jason.cookie},body:new URLSearchParams({action:"create",name:"PF "+program,program})})).text();
+  const pin=created.match(/<strong>(\d{6})<\/strong>/)?.[1];
+  if(!pin){check(program+" member",false);continue;}
+  const c=(await signin(origin,pin)).cookie;
+  const dom=await loadApp(origin,c,"#start-workout"),d=dom.window.document;
+  const plan=()=>JSON.parse(dom.window.eval("JSON.stringify(getSession(state.week,state.day,currentRecord()).exercises.map(e=>({id:e.id,sets:e.sets,target:e.target,cap:e.cap})))"));
+  const before=plan();
+  d.querySelector("#start-workout").click();d.querySelector("[data-preflight-start]").click();
+  const after=plan();
+  check(program+" default launches without changing prescription",JSON.stringify(before)===JSON.stringify(after)&&!d.querySelector("#cga-preflight")&&(d.querySelector(".set-card.up-next")||d.querySelector(".circuit-moves")));
+  dom.window.eval("state.day=1;render()");
+  const before2=plan();
+  d.querySelector("#start-workout").click();
+  const slider=d.querySelector("[data-preflight-slider]");slider.value="2";slider.dispatchEvent(new dom.window.Event("input",{bubbles:true}));
+  d.querySelector("[data-preflight-start]").click();
+  const after2=plan();
+  check(program+" low score keeps exercises, sets and targets and never raises caps",before2.length===after2.length&&before2.every((ex,i)=>ex.id===after2[i].id&&ex.sets===after2[i].sets&&ex.target===after2[i].target&&(ex.cap==null||after2[i].cap<=ex.cap)));
+  dom.window.eval("state.week=3;state.day=0;render()");
+  const before3=plan();
+  d.querySelector("#start-workout").click();d.querySelector("[data-preflight-skip]").click();
+  check(program+" skip does not alter unload prescription",JSON.stringify(before3)===JSON.stringify(plan()));
+  if(program==="furnace")check("FURNACE unload keeps the authored 10-minute clock and does not start it automatically",dom.window.eval("currentRecord().band==='low' && getSession(state.week,state.day,currentRecord()).furnaceCircuit.minutes===10 && !currentRecord().circuitStartedAt"));
+  dom.window.close();
+ }
 }finally{server.close();}
 if(results.some(r=>!r.pass))process.exitCode=1;
 else console.log("All "+results.length+" pre-flight checks passed");

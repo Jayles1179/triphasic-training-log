@@ -116,9 +116,12 @@ const cgaTemplateGetSession = getSession;
 // eslint-disable-next-line no-global-assign
 getSession = function (week, day, record) {
   let base = record;
-  // FURNACE: an unload week deploys the LOW level of the day's circuit.
-  if (cgaProgramName() === "furnace" && cgaIsUnloadWeek(week) && record?.band && record.band !== "low") base = { ...record, band: "low" };
-  return cgaUnloadSession(cgaTemplateGetSession(week, day, base), week, record);
+  // FURNACE: preview and deploy the same recovery circuit on an unload week.
+  // For a fresh day keep the launch gate; only its authored preview is LOW.
+  const furnaceUnload = cgaProgramName() === "furnace" && cgaIsUnloadWeek(week);
+  if (furnaceUnload && record?.band !== "low") base = { ...record, band: "low" };
+  const session = cgaUnloadSession(cgaTemplateGetSession(week, day, base), week, record);
+  return furnaceUnload && !record?.band ? { ...session, rpePicker: true } : session;
 };
 
 // --- Wrap the between-session weight suggestion --------------------------

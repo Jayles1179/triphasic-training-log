@@ -148,7 +148,8 @@ function cgaPreflightNeeded(record) {
   return sessionStatus(record)==="Ready" && !record.preFlight && !record.band && !record.checkin;
 }
 function cgaPreflightBlocked(record) {
-  return occupationalCurrent(record) && (record.occupationalHold || record.occupationalTier===4);
+  return (occupationalCurrent(record) && (record.occupationalHold || record.occupationalTier===4)) ||
+    record?.readinessScore?.restRecommended || record?.readinessScore?.overrides?.includes("feeling_sick");
 }
 function cgaOpenPreflight() {
   if (!cgaPreflightNeeded(currentRecord())) return;
@@ -215,7 +216,7 @@ function cgaPaintPreflightSlider(input) {
   context.setAttribute("aria-hidden",String(score>4));
   for (const chip of context.querySelectorAll("[data-preflight-tag]")) chip.setAttribute("aria-pressed",String(draft.tags.has(chip.dataset.preflightTag)));
 }
-function cgaMountPreflight() {
+function cgaMountPreflight(previous) {
   const modal=view.querySelector("#cga-preflight");
   if (!modal) return;
   modal.addEventListener("cancel", e=>{e.preventDefault(); cgaClosePreflight();});
@@ -225,7 +226,9 @@ function cgaMountPreflight() {
   });
   if (typeof modal.showModal==="function") modal.showModal();
   else modal.setAttribute("open",""); // DOM test harness
-  modal.querySelector("[data-preflight-slider]")?.focus({preventScroll:true});
+  const preferred=previous?.selector ? modal.querySelector(previous.selector) : null;
+  (preferred ?? modal.querySelector("[data-preflight-slider]"))?.focus({preventScroll:true});
+  if (previous) modal.scrollTop=previous.scroll;
 }
 function cgaPreflightPillHTML(record) {
   const p=record?.preFlight;
@@ -2788,6 +2791,17 @@ function render() {
   });
   const focusedField = document.activeElement?.matches?.("#view input[data-field]") ? document.activeElement : null;
   const focusedKey = focusedField ? [focusedField.dataset.exercise,focusedField.dataset.set,focusedField.dataset.field] : null;
+  const previousDialog=view.querySelector("#cga-preflight");
+  let preflightFocus=null;
+  if (previousDialog) {
+    const focused=document.activeElement;
+    const details=previousDialog.querySelector(".cga-preflight-details");
+    if (details && cgaPreflightDraft) cgaPreflightDraft.detailed=details.open;
+    // Keep a tapped detailed control focused when the options rerender.
+    const selector=focused?.closest?.("#cga-preflight")===previousDialog && focused.tagName==="BUTTON"
+      ? "button"+[...focused.attributes].filter(attr=>attr.name.startsWith("data-")).map(attr=>`[${attr.name}="${CSS.escape(attr.value)}"]`).join("") : null;
+    preflightFocus={scroll:previousDialog.scrollTop,selector};
+  }
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
   view.innerHTML = tab==="about" && typeof renderAboutYou === "function" ? renderAboutYou() : tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession() + cgaPreflightHTML();
@@ -2806,7 +2820,7 @@ function render() {
   syncCircuitClock();
   cgaApplyWorkoutFocus(cgaResumePending);
   cgaResumePending=false;
-  cgaMountPreflight();
+  cgaMountPreflight(preflightFocus);
 }
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);

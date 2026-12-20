@@ -558,6 +558,8 @@ console.log(`LIVE CONNECTED EQUIPMENT: page and API load signed in, refuse signe
 // against an isolated browser journal, then the live validator using only an
 // invalid request (non-mutating). The real journal round-trip is covered by
 // preflight.check.mjs in the deploy gate.
+assert.ok(shellHTML.includes('unload.js?v=20261220-preflight'));
+assert.equal(await (await request(origin+'/unload.js?v=20261220-preflight',{headers:{'Cache-Control':'no-cache'}})).text(),await readFile(new URL('./production-source/web/unload.js',import.meta.url),'utf8'));
 const {checkPreflightLive}=await import('./test-harness/preflight-live-fixture.mjs');
 await checkPreflightLive(shellHTML,origin);
 const invalidPreflight=await request(origin+'/api/journal',{method:'PATCH',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({sessions:{'0-0':{preFlight:{readiness_score:6,zone:'Go',tags:[],skipped:false,timestamp:new Date().toISOString()}}}})});

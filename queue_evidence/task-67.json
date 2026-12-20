@@ -1,0 +1,11 @@
+{
+  "task": 67,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE PRE-FLIGHT: default, low-score tag disclosure, quick start, compact pill, skip and resume exercised on actual published shell; invalid payload refused.",
+      "max_age_hours": 72
+    }
+  ]
+}
