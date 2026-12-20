@@ -42,6 +42,20 @@
       "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
     },
     {
+      "exercise": "Bird dog",
+      "slug": "bird-dog-f6c91bdf",
+      "sha256": "0e5a411b8afca916110973844cdf033123babd855e894460ca1a92e58d68cbf6",
+      "bytes": 83482,
+      "note": "One hand and opposite knee stay planted while the other arm and leg extend; both images show the full body and mat."
+    },
+    {
+      "exercise": "Bodyweight reverse lunge",
+      "slug": "bodyweight-reverse-lunge-65969c55",
+      "sha256": "7c8189f4cd18576bc4068621884a114874053f3b7185a8d35dc25b83be8de522",
+      "bytes": 75414,
+      "note": "No load or hand support. The back knee lowers toward the floor, the rear heel lifts, and the front shoe stays flat."
+    },
+    {
       "exercise": "Box jump",
       "slug": "box-jump-3c303660",
       "sha256": "f10489c22778941268cb1bd9e27007576b050bfc4784a8ec6fa0b578f1358110",
@@ -166,6 +180,13 @@
       "sha256": "d25d1c251a31866ff1aee3c3c4bb9b0070e09e9d96e28a00e3cf118979cec312",
       "bytes": 86458,
       "note": "The single handle and tether stay connected; feet are braced, elbows bend, and torso remains steady."
+    },
+    {
+      "exercise": "Side plank",
+      "slug": "side-plank-07eb2c05",
+      "sha256": "f2646870a78562f96a8bb5d72634548f79fca6e064968240fc80055b5500abae",
+      "bytes": 79892,
+      "note": "Shows the forearm and outer foot supporting the lifted position, with no knee support or rotation."
     },
     {
       "exercise": "Standing calf raise",
@@ -403,20 +424,12 @@
       "slug": "bike-farmer-carry-354c6d94"
     },
     {
-      "exercise": "Bird dog",
-      "slug": "bird-dog-f6c91bdf"
-    },
-    {
       "exercise": "Board press",
       "slug": "board-press-528615d2"
     },
     {
       "exercise": "Bodyweight box squat",
       "slug": "bodyweight-box-squat-c85efe7f"
-    },
-    {
-      "exercise": "Bodyweight reverse lunge",
-      "slug": "bodyweight-reverse-lunge-65969c55"
     },
     {
       "exercise": "Bodyweight split squat",
@@ -1285,10 +1298,6 @@
     {
       "exercise": "Short-range hamstring walkout",
       "slug": "short-range-hamstring-walkout-53e0e3f3"
-    },
-    {
-      "exercise": "Side plank",
-      "slug": "side-plank-07eb2c05"
     },
     {
       "exercise": "Side plank with rotation",

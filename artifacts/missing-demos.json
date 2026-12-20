@@ -1128,17 +1128,22 @@
       ],
       "slug": "bird-dog-f6c91bdf",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-bird-dog-f6c91bdf.webp",
-      "sha256": "7ca3669b9f1e15c52bd6558021073d1f8124b00d89f0428651112654c41dfe1a",
-      "bytes": 8372,
-      "width": 960,
-      "height": 640,
+      "sha256": "0e5a411b8afca916110973844cdf033123babd855e894460ca1a92e58d68cbf6",
+      "bytes": 83482,
+      "width": 1440,
+      "height": 960,
       "left": "Hands and knees",
-      "right": "Opposite arm and leg",
+      "right": "Reach opposite arm and leg",
       "cue": "Keep your trunk stable and move the limbs without rocking side to side.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "One hand and opposite knee stay planted while the other arm and leg extend; both images show the full body and mat."
+      }
     },
     {
       "id": 53,
@@ -1193,17 +1198,22 @@
       ],
       "slug": "bodyweight-reverse-lunge-65969c55",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-bodyweight-reverse-lunge-65969c55.webp",
-      "sha256": "d79f2ff86e9130ca16917166f469d38b0dc7dd93ffab7b1ceedc629c5e9ea4d7",
-      "bytes": 8532,
-      "width": 960,
-      "height": 640,
-      "left": "Stand",
-      "right": "Lower",
+      "sha256": "7c8189f4cd18576bc4068621884a114874053f3b7185a8d35dc25b83be8de522",
+      "bytes": 75414,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand tall",
+      "right": "Step back and lower",
       "cue": "Keep stable foot contact on the front leg; lower with the front knee tracking over the foot.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "No load or hand support. The back knee lowers toward the floor, the rear heel lifts, and the front shoe stays flat."
+      }
     },
     {
       "id": 56,
@@ -6282,17 +6292,22 @@
       ],
       "slug": "side-plank-07eb2c05",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 12,
       "asset": "production-source/media/cga-photo-side-plank-07eb2c05.webp",
-      "sha256": "56cc1fe9d510e3de5faa8036eb1c405b4ea4589c8c51e362432e77a8a40fe2d6",
-      "bytes": 7516,
-      "width": 960,
-      "height": 640,
-      "left": "Set side support",
-      "right": "Lift and hold",
+      "sha256": "f2646870a78562f96a8bb5d72634548f79fca6e064968240fc80055b5500abae",
+      "bytes": 79892,
+      "width": 1440,
+      "height": 960,
+      "left": "Set forearm and feet",
+      "right": "Lift hips and hold",
       "cue": "Keep your hips lifted and your body aligned; use the prescribed range.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Shows the forearm and outer foot supporting the lifted position, with no knee support or rotation."
+      }
     },
     {
       "id": 292,

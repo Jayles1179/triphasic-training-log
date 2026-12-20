@@ -1,3 +1,9 @@
+## 2026-12-20 — Keep set entry directly beneath exercise photos
+
+- The visible two-pose guide is immediately followed by set entry on the active card. Optional technique and coaching no longer interrupt that flow. Time-based exercises retain the independent set timer; load recommendations and all existing log fields and rules remain available.
+- Replace illustrations for Bird dog, Bodyweight reverse lunge and Side plank with individually reviewed two-pose photos.
+- Exercise-media template tests enforce inline poses followed by logging. Production checks verify the order in the deployed workout script. Photorealistic catalog replacement remains tracked in #111.
+
 ## 2026-12-20 — Connected equipment (Phase 1) and older-iPhone voice fix
 
 Jason: log home-equipment workouts (Echelon, Peloton, NordicTrack, Stride) in one place, and make voice set logging fail gracefully on older iPhones.
