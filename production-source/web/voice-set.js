@@ -1,6 +1,18 @@
 // Browser dictation is opt-in per set. The review inputs have no journal
 // bindings. Only the confirmation callback can hand their values to the app.
-const cgaVoiceRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+//
+// Older iPhones (Safari before 16.4) must load this file without a syntax
+// error, and browsers without speech recognition or a modal <dialog>
+// (Safari before 15.4) simply get no voice button — never a console error.
+// So: no regex lookbehind, no Array#at, no Object.hasOwn in this file
+// (test-harness/legacy-safari.check.mjs enforces it).
+const cgaVoiceRecognition = (() => {
+  try {
+    const recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const dialogs = typeof HTMLDialogElement === "function" && typeof HTMLDialogElement.prototype.showModal === "function";
+    return recognition && dialogs ? recognition : null;
+  } catch { return null; }
+})();
 let cgaVoiceReview = null;
 
 function cgaSpokenNumber(text) {
@@ -31,13 +43,13 @@ function cgaSpokenNumber(text) {
 
 function cgaVoiceValues(transcript, labels) {
   const text = transcript.toLowerCase().replace(/\br\s+p\s+e\b/g, "rpe")
-    .replace(/[.,!?](?!\d)/g, " ").replace(/(?<=[a-z])-(?=[a-z])/g, " ").replace(/\s+/g, " ").trim();
+    .replace(/[.,!?](?!\d)/g, " ").replace(/([a-z])-(?=[a-z])/g, "$1 ").replace(/\s+/g, " ").trim();
   const tokens = text.split(/\b(weight|result|rpe)\b/);
   if (tokens[0].trim()) return {};
   const draft = {};
   for (let i = 1; i < tokens.length; i += 2) {
     const key = tokens[i];
-    if (!labels.includes(key) || Object.hasOwn(draft, key)) return {};
+    if (!labels.includes(key) || Object.prototype.hasOwnProperty.call(draft, key)) return {};
     draft[key] = cgaSpokenNumber(tokens[i + 1].trim().replace(/ and$/, ""));
   }
   return draft;
@@ -66,7 +78,7 @@ function cgaOpenVoiceReview(card, confirm) {
   </form>`;
   const set = Number(card.dataset.rowSet) + 1;
   dialog.querySelector("[data-voice-set]").textContent = card.querySelector(".cga-active-exercise-title").textContent + " · Set " + set;
-  const resultLabel = fields.find(field => field.dataset.field === "value").getAttribute("aria-label").split(", ").at(-1);
+  const resultLabel = fields.find(field => field.dataset.field === "value").getAttribute("aria-label").split(", ").slice(-1)[0];
   const weighted = fields.some(field => field.dataset.field === "load");
   const exampleResult = /Second/.test(resultLabel) ? 30 : 5;
   dialog.querySelector("[data-voice-example]").textContent =

@@ -494,7 +494,7 @@ console.log('LIVE GUIDED PRACTICE: practice rounds share one screen and log with
 // Exercise the authenticated live shell and served scripts in a disposable
 // browser DOM. Microphone events and the journal endpoint are isolated so the
 // check neither sends speech nor writes a production member's log.
-const voiceScript = await request(origin+'/voice-set.js?v=20261219-voice');
+const voiceScript = await request(origin+'/voice-set.js?v=20261220-equipment');
 assert.equal(voiceScript.status,200);
 assert.equal(await voiceScript.text(),await readFile(new URL('./production-source/web/voice-set.js',import.meta.url),'utf8'));
 const {checkVoiceSet} = await import('./test-harness/voice-set-fixture.mjs');
@@ -512,3 +512,25 @@ const {checkFatigueDistinction} = await import('./test-harness/fatigue-fixture.m
 checkFatigueDistinction(progressSource);
 console.log('LIVE FATIGUE REVIEW: current-workout high effort eases load; a trend requires three comparable training days and gives separate guidance');
 
+
+// Connected equipment, Phase 1 (2026-12-20): signed-out refusal, the page,
+// the API, the production test account's idempotent quick log (a fixed
+// key, so every deploy re-proves de-duplication without adding rows), and
+// the Strava webhook staying off until its secrets exist.
+assert.equal((await request(origin+'/api/connected')).status,401,'Connected equipment API answered a signed-out request');
+const connectedPage=await request(origin+'/connected',{headers});
+assert.equal(connectedPage.status,200,'Connected equipment page did not load');
+const connectedHTML=await connectedPage.text();
+for (const text of ['Connected equipment','Echelon','Peloton','NordicTrack · ProForm (iFIT)','Quick log']) assert.ok(connectedHTML.includes(text),'Connected equipment page is missing '+text);
+const connectedAPI=await (await request(origin+'/api/connected',{headers})).json();
+assert.deepEqual(connectedAPI.sources.map(source=>source.id),['echelon','peloton','ifit','other']);
+const smokeWorkout={externalId:'cga-production-smoke-ride',source:'echelon',activity:'ride',date:new Date().toISOString().slice(0,10),minutes:20};
+const postSmoke=()=>request(origin+'/api/connected/import',{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(smokeWorkout)});
+const firstImport=await postSmoke();
+assert.equal(firstImport.status,200,'Connected equipment import failed');
+const secondImport=await (await postSmoke()).json();
+assert.equal(secondImport.status,'duplicate','The same workout was stored twice');
+assert.equal((await request(origin+'/api/connected/import',{method:'POST',headers:{...headers,Origin:'https://evil.example','Content-Type':'application/json'},body:JSON.stringify(smokeWorkout)})).status,403,'Cross-site import was not refused');
+const stravaStatus=(await request(origin+'/api/strava/webhook?hub.mode=subscribe&hub.verify_token=x&hub.challenge=abc')).status;
+assert.ok([403,503].includes(stravaStatus),'Strava webhook answered an unverified challenge: '+stravaStatus);
+console.log(`LIVE CONNECTED EQUIPMENT: page and API load signed in, refuse signed out; same-key import stored once (second call: duplicate); cross-site import refused; Strava webhook ${stravaStatus === 503 ? 'off until configured' : 'refuses a bad token'}`);

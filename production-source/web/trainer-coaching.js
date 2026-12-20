@@ -104,7 +104,7 @@ function trainerPlan(profile, program, workouts) {
     .filter(exercise => exercise.id === profile.exerciseKey)
     .map(exercise => ({workout, exercise}))) : [];
   const lastMovement = movementHistory[0];
-  const lastWorkingSet = lastMovement?.exercise.sets.filter(set => Number(set.load) > 0).at(-1);
+  const lastWorkingSet = lastMovement?.exercise.sets.filter(set => Number(set.load) > 0).slice(-1)[0];
   const movementNote = lastWorkingSet && profile.exercise
     ? `The last logged loaded set for ${profile.exercise} in this program was ${lastWorkingSet.load} lb${lastWorkingSet.rpe ? ` at effort ${lastWorkingSet.rpe}/10` : ""}. Use it as a reference for the same movement and dose.`
     : "";
@@ -176,7 +176,7 @@ function trainerHistoryHTML({checkins, workouts}, escape, limit = 6) {
     return `<details class="trainer-entry"><summary>${date} · ${name(entry.program)} · ${workout}</summary>
       ${metrics ? `<p>${escape(metrics)}</p>` : ""}
       ${entry.note ? `<p>${escape(entry.note)}</p>` : ""}
-      ${entry.exercises.length ? `<ul>${entry.exercises.map(exercise => `<li><strong>${escape(exercise.id.split(":").at(-1).replaceAll("-", " "))}</strong>
+      ${entry.exercises.length ? `<ul>${entry.exercises.map(exercise => `<li><strong>${escape(exercise.id.split(":").slice(-1)[0].replaceAll("-", " "))}</strong>
         ${exercise.sets.map(set => escape([set.load !== "" ? `${set.load} lb` : "", set.value,
           set.rpe !== "" ? `effort ${set.rpe}/10` : ""].filter(value => value !== "").join(" · "))).join(" / ")}</li>`).join("")}</ul>` : ""}
     </details>`;
