@@ -1,3 +1,8 @@
+## 2026-12-20 — First realistic two-pose exercise cards
+
+- Replace ten exact exercise illustrations with visually reviewed AI-generated studio guides, including rear-foot-elevated split squat, seated cable row and back squat. Store 1440×960 WebPs under the existing exercise slugs so every workout template uses the replacements.
+- Importing reviewed cards uses local resizing and WebP encoding. The Blender renderer preserves the replacements. The production smoke verifies the exact names, dimensions declared by the workout card, and every served catalog asset against the release bytes.
+
 ## Mobile workout correction — 2026-12-19
 
 ## 2026-12-19 — Complete first-party exercise guide catalog (release candidate)

@@ -26,3 +26,14 @@ Review evidence is in `artifacts/visual-review.json`. These guides are
 illustrations of the exercise positions and equipment, not individualized
 medical or technique evaluation. The member's actual prescription remains
 the source of set, rep, load, timing, readiness and fatigue decisions.
+
+### Import reviewed realistic cards
+
+Review the pose pair, equipment and anatomy before importing. Pass a JSON array
+to `python3 renderer/import-photos.py reviewed.json`. Each record contains the
+exact `exercise`, its `slug`, the source image `path` relative to the JSON,
+and the matching `left` and `right` pose labels. The importer resizes the
+existing render to 1440×960 and encodes the WebP locally. It uses no image
+generation service. Run `python3 renderer/finalize.py` and the media gate.
+The existing slug publishes the reviewed pair wherever the exercise is used.
+Blender skips these replacements when the illustration batches are rerun.

@@ -1,7 +1,7 @@
 """Build exact-name registry only after all 394 render checkpoints exist.
 The generated images and their hashes are committed; no runtime image generation.
 """
-import pathlib,json,hashlib,re,subprocess
+import pathlib,json,hashlib,re,shutil,subprocess
 from poses import guide
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 manifest= json.loads((ROOT/'artifacts/missing-demos.json').read_text())
@@ -16,6 +16,8 @@ corrected={**review['complete'],**focal['complete']}
 assert len(all_checks)==394, len(all_checks)
 assert set(redo)<=set(x['id'] for x in corrected.values()), 'A requested visual retry remains incomplete'
 registry={}
+magick = shutil.which('magick')
+identify = [magick, 'identify'] if magick else ['identify']
 entries=manifest['entries']
 # Group by the equipment actually authored into the two images, not by a loose
 # substring in the exercise title (e.g., 'benchmark' is not a bench).
@@ -40,22 +42,29 @@ def actual_equipment(entry):
     return list(dict.fromkeys(result)) or ['bodyweight']
 
 for e in manifest['entries']:
-    s=e['slug'];r=all_checks[s];
-    # Supply the frozen catalog for compound movements. Remove this temporary
-    # reference immediately; it must never enter the JSON manifest.
-    e['_all']=entries
-    e['equipment']=actual_equipment(e)
-    del e['_all']
+    s=e['slug'];r=all_checks[s]
     f=ROOT/'production-source/media'/('cga-photo-'+s+'.webp')
     assert r['exercise']==e['exercise'] and r['id']==e['id']
     b=f.read_bytes()
-    assert hashlib.sha256(b).hexdigest()==r['sha256'],e['exercise']
     assert 1000<len(b)<150000,e['exercise']
     assert b[:4]==b'RIFF' and b[8:12]==b'WEBP',f
-    dim=subprocess.check_output(['magick','identify','-format','%wx%h',str(f)],text=True)
-    assert dim=='960x640',(f,dim)
-    e.update({'status':'rendered-integrity-checked','asset':'production-source/media/'+f.name,'sha256':r['sha256'],'bytes':len(b),'width':960,'height':640,'left':r['left'],'right':r['right'],'cue':r['cue'],'retry':e['id'] in redo})
-    registry[e['exercise']]={'slug':s,'left':r['left'],'right':r['right'],'cue':r['cue'],'alt':f"Original CGA exercise illustration: {e['exercise']}. Left: {r['left']}. Right: {r['right']}."}
+    dim=subprocess.check_output([*identify,'-format','%wx%h',str(f)],text=True)
+    realistic=e.get('source')=='original CGA AI-generated realistic pose pair'
+    if realistic:
+        assert hashlib.sha256(b).hexdigest()==e['sha256'] and len(b)==e['bytes'],e['exercise']
+        assert dim=='1440x960' and [e['width'],e['height']]==[1440,960],(f,dim)
+    else:
+        # Supply the catalog to the pose builder for compound exercises.
+        e['_all']=entries
+        e['equipment']=actual_equipment(e)
+        del e['_all']
+        assert hashlib.sha256(b).hexdigest()==r['sha256'],e['exercise']
+        assert dim=='960x640',(f,dim)
+        e.update({'status':'rendered-integrity-checked','asset':'production-source/media/'+f.name,'sha256':r['sha256'],'bytes':len(b),'width':960,'height':640,'left':r['left'],'right':r['right'],'cue':r['cue'],'retry':e['id'] in redo})
+    description='AI-generated CGA exercise photo guide' if realistic else 'Original CGA exercise illustration'
+    registry[e['exercise']]={'slug':s,'left':e['left'],'right':e['right'],'cue':e['cue'],'alt':f"{description}: {e['exercise']}. Left: {e['left']}. Right: {e['right']}."}
+    if realistic:
+        registry[e['exercise']].update(width=e['width'],height=e['height'])
 assert len(set(x['slug'] for x in manifest['entries']))==394
 assert set(f.name for f in (ROOT/'production-source/media').glob('*.webp'))=={pathlib.Path(e['asset']).name for e in manifest['entries']}
 manifest['rendered_count']=394
@@ -68,7 +77,7 @@ manifest['batches']=[{'batch':i,'count':len([e for e in manifest['entries'] if e
 (ROOT/'artifacts/missing-demos.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')
 p=ROOT/'production-source/web/exercise-videos.js'
 s=p.read_text()
-s=re.sub(r'/\* CGA_GENERATED_GUIDES_BEGIN \*/[\s\S]*?/\* CGA_GENERATED_GUIDES_END \*/','',s)
+s=re.sub(r'\n  /\* CGA_GENERATED_GUIDES_BEGIN \*/[\s\S]*?  /\* CGA_GENERATED_GUIDES_END \*/','',s)
 tag='const cgaPhotoDemonstrations = Object.freeze({'
 addition='\n  /* CGA_GENERATED_GUIDES_BEGIN */\n'+''.join('  '+json.dumps(k,ensure_ascii=False)+': '+json.dumps(v,ensure_ascii=False,separators=(',',':'))+',\n' for k,v in registry.items())+'  /* CGA_GENERATED_GUIDES_END */'
 assert s.count(tag)==1
