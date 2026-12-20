@@ -173,6 +173,8 @@ try {
   check("college football profile leads to existing Athlete template", athleteCard.includes("Your best fit")&&athleteCard.includes('href="/programs?p=athlete"'));
   const saved = JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='sam-sprint'").get().profile);
   check("intake saves metric context on the signed-in profile, not entitlements",saved.pathway==="sport"&&saved.sport==="football"&&saved.weightKg===90.7&&saved.heightCm===185.4&&grantsOf("sam-sprint").join()===before);
+  const updatedPicker=await (await get("/programs",sam)).text();
+  check("program picker reflects the saved profile recommendation without switching the member", /href="\/programs\?p=athlete"><span class="badge">RECOMMENDED FOR YOU/.test(updatedPicker));
   const personal = await (await get("/programs/find?personal=1",sam)).text();
   check("saved profile can immediately regenerate its matching workout card", personal.includes("Your best fit")&&personal.includes('href="/programs?p=athlete"'));
   const busy={...fields,birthYear:"1980",pathway:"work",sport:"none",goals:"conditioning",jobTier:"3",equipment:"dumbbells",daysPerWeek:"2",minutes:"20"};

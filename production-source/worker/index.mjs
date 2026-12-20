@@ -702,6 +702,17 @@ async function recommendedProgram(env, account) {
       if (row?.program && memberProgram(row.program)) return row.program;
     } catch { /* no assessment table yet */ }
   }
+  // For web members the saved intake is the recommendation shown in the
+  // program picker. This does not change the selected program or grants.
+  if (account.member && !account.underage) {
+    try {
+      const profile = await finderProfile(env,account);
+      if (profile.pathway && profile.minutes) {
+        const match = cgaProgramMatch.profileMatch(profile);
+        if (match.ok && memberProgram(match.program)) return match.program;
+      }
+    } catch { /* fall back to the existing home program */ }
+  }
   return memberProgram(account.home) ? account.home : null;
 }
 async function finderProfile(env, account) {
