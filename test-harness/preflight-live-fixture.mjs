@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 export async function checkPreflightLive(html, origin) {
   let remote={sessions:{},conditioning:{}};
+  let releaseFirst, firstRequest=true;
+  const hold=new Promise(resolve=>{releaseFirst=resolve;});
   const dom=new JSDOM(html,{url:origin+"/",resources:"usable",runScripts:"dangerously",pretendToBeVisual:true,beforeParse(window){
     window.CSS??={};window.CSS.escape??=value=>String(value).replace(/[^a-z0-9_-]/gi,char=>"\\"+char);
     window.Element.prototype.scrollIntoView??=()=>{};window.scrollTo=()=>{};window.structuredClone=structuredClone;
     window.fetch=async (path,init)=>{
       if(path!=="/api/journal")return new Response(null,{status:404});
+      if(firstRequest) { firstRequest=false; await hold; }
       if(init?.method==="PATCH") remote=window.mergeJournal(remote,JSON.parse(init.body));
       return Response.json(remote);
     };
@@ -14,6 +17,10 @@ export async function checkPreflightLive(html, origin) {
   const {window}=dom,d=window.document;
   try {
     const until=Date.now()+12000;
+    while(!d.querySelector("#start-workout")&&Date.now()<until) await new Promise(r=>setTimeout(r,25));
+    assert.ok(d.querySelector("#start-workout"),"live workout waits for a journal response to render");
+    assert.notEqual(d.querySelector("#journal-status")?.textContent,"Log synced");
+    releaseFirst();
     while(d.querySelector("#journal-status")?.textContent!=="Log synced"&&Date.now()<until)await new Promise(r=>setTimeout(r,25));
     assert.equal(d.querySelector("#journal-status")?.textContent,"Log synced");
     const tap=selector=>{const btn=d.querySelector(selector);assert.ok(btn,selector);btn.click();};
@@ -42,5 +49,5 @@ export async function checkPreflightLive(html, origin) {
     await new Promise(resolve=>setTimeout(resolve,850));
     assert.equal(remote.sessions["0-1"]?.preFlight?.readiness_score,null);
     assert.equal(remote.sessions["0-1"]?.preFlight?.zone,null);
-  }finally{dom.window.close();}
+  }finally{releaseFirst();dom.window.close();}
 }

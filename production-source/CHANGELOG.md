@@ -1,3 +1,8 @@
+## 2026-12-20 — Keep workouts available during sync
+
+- The workout opens from this device while journal sync runs in the background. A stalled response times out and retries without removing the workout or clearing saved edits. If the workout view itself fails to load, the shell shows a reload link rather than a blank panel.
+- The Train by Feel regression test opens a workout with the journal held, then verifies retry and persistence. The authenticated deployment check verifies the live journal and uses the live scripts with the first sync deliberately held.
+
 ## 2026-12-20 — Pre-Flight Check
 
 - New shared Start workout gate: accessible mobile bottom sheet with a default 6/10 slider, five live zones, optional low-score context chips, direct Start Session, silent Skip for today, and cancel without a journal write. Resuming or viewing an already-started session does not re-ask.
