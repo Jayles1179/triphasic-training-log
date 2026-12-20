@@ -429,6 +429,14 @@ assert.equal(initialContext.initial({weighted:true,name:"Unfamiliar cable moveme
 assert.match(liveStyle,/body:has\(\.workout-panel \.cga-workout-coach\) \.pulse-pt-bubble\{display:none!important\}/);
 assert.match(liveStyle,/flex:1 1 0;min-height:0;overflow-y:auto/);
 assert.ok(weightsApp.includes('class="cga-workout-coach"'));
+const fallbackStart=weightsApp.indexOf('function cgaCompletedPrior('),fallbackEnd=weightsApp.indexOf('function loadTarget(');
+const fallbackContext=vm.createContext({exerciseLogKey:e=>e.logKey??e.id,validNumber:v=>v!=null&&v!==""&&Number.isFinite(Number(v))});
+vm.runInContext(weightsApp.slice(fallbackStart,fallbackEnd)+';this.f={cgaCompletedPrior,cgaFallbackNextWeight};',fallbackContext);
+const fallbackExercise={id:"other",weighted:true,unit:"reps",perHand:true,target:8,cap:6};
+const fallbackRecord={sets:{other:{"0":{done:true,load:10,value:8,rpe:8},"1":{done:false,load:20,value:8,rpe:4}}}};
+const priorAdvice=fallbackContext.f.cgaCompletedPrior(fallbackRecord,fallbackExercise,2);
+assert.equal(priorAdvice.load,10);assert.ok(fallbackContext.f.cgaFallbackNextWeight(fallbackExercise,priorAdvice).weight<10);
+assert.equal(fallbackContext.f.cgaFallbackNextWeight(fallbackExercise,{load:0,reps:8,rpe:8}).weight,0);
 console.log('LIVE MOBILE DOCK REPAIR: in-flow Coach and timer, independently scrolling active exercise region, explicit load guidance and exact split-squat calibration');
 console.log('LIVE SET WEIGHTS: authored or history-based weight guidance, safe calibration when a safe starting load is unknown; edits recalculate app-filled weights only, never typed ones');
 // Skipped sets (master mandate §4/§11): the live app.js offers a skip that

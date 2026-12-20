@@ -1,7 +1,7 @@
 ## Mobile workout correction — 2026-12-19
 
 - Shared timer dock and Coach are in flow; focused phone layouts reserve separate scrolling exercise space. FURNACE retains its clock and receives an in-flow Coach link. The clock state and journal are unchanged.
-- Numeric suggestions use the authored low end where available, and the exact Dumbbell split squat can start unloaded for calibration. Unfamiliar movements without a safe authored load require light calibration; prior-set progression and typed load protection remain unchanged. Guidance lives by the weight field.
+- Numeric suggestions use the authored low end where available, and the exact Dumbbell split squat can start unloaded for calibration. Unfamiliar movements without a safe authored load require light calibration; prior-set progression and typed load protection remain intact; only completed same-exercise set data can guide the next set, and non-table movements hold or reduce conservatively. Guidance lives by the weight field.
 - New original two-pose WebP for the exact Dumbbell split squat, with matching in-app guide and production byte check. Other unconverted movements retain their specific fallbacks; complete catalog conversion remains open (Refs #82).
 
 ## Fatigue engine review

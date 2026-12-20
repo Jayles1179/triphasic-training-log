@@ -256,9 +256,39 @@ const targetText = exercise => exercise.target === undefined ?
 // The within-session suggestion for one set row (v21): keyed off the last
 // set actually logged for this exercise in the current record, via
 // progression.js. Null when there is nothing to base one on.
+// Recommendations are based on an explicitly completed set of this exact
+// performed exercise, not a typed draft or a skipped superset partner.
+function cgaCompletedPrior(record, exercise, beforeIndex) {
+  const rows=record?.sets?.[exerciseLogKey(exercise)] ?? {};
+  for(let i=beforeIndex-1;i>=0;i--){
+    const row=rows[i];
+    if(!row || row.skipped || !(row.done===true || (record.finished && row.done!==false))) continue;
+    if(!validNumber(row.load)||!validNumber(row.value)||!validNumber(row.rpe)) continue;
+    const load=Number(row.load),reps=Number(row.value),rpe=Number(row.rpe);
+    if(load>=0 && rpe>=1 && rpe<=10)return {load,reps,rpe};
+  }
+  return null;
+}
+// For weighted movements outside the existing progression tables, never
+// manufacture an increase: hold or ease the last real load using the cap.
+// This also handles a bodyweight calibration without guessing a DB load.
+function cgaFallbackNextWeight(exercise, prior) {
+  if(!exercise?.weighted || !prior || prior.load<0) return null;
+  const load=prior.load,rpe=prior.rpe;
+  const cap=validNumber(exercise.cap)?Number(exercise.cap):5;
+  const short=/^reps(?:\/side)?$/.test(exercise.unit) && validNumber(exercise.target) && prior.reps<Number(exercise.target);
+  const ease=rpe>cap || short;
+  const units=exercise.perHand?" lb per hand":" lb";
+  if(load===0)return {weight:0,units,pct:0,direction:"Hold",reason:ease?`RPE ${rpe}: stay unloaded; rest or choose an easier movement`:`RPE ${rpe}: hold the unloaded calibration; use a light load only if appropriate`};
+  const step=exercise.perHand?2.5:5;
+  const floor=!exercise.logKey&&["squat","bench","deadlift"].includes(exercise.id)&&load>=45?45:Math.min(step,load);
+  const reduced=ease?Math.min(load,Math.max(floor,Math.min(load-step,Math.round(load*.9/step)*step))):load;
+  return {weight:reduced,units,pct:load?Math.round((reduced/load-1)*100):0,direction:reduced<load?"Reduce":"Hold",reason:ease?`RPE ${rpe}${short?", reps below target":""}: ${reduced<load?"down to a lighter load":"hold only if comfortable; choose a lighter available option"}`:`hold — RPE ${rpe} within the target`};
+}
 function nextSetAdvice(exercise, index) {
-  const prior = loggedSetRow(currentRecord(),exercise,index);
-  return prior ? nextSetSuggestion(exercise,prior) : null;
+  if(!exercise.weighted)return null;
+  const prior=cgaCompletedPrior(currentRecord(),exercise,index);
+  return prior ? nextSetSuggestion(exercise,prior) ?? cgaFallbackNextWeight(exercise,prior) : null;
 }
 function loadTarget(exercise, advice) {
   if (advice) return advice.weight ? `start at ${advice.weight}${advice.units}` : "bodyweight";
@@ -2967,19 +2997,17 @@ function advanceFlow(card) {
 // and what the inputs hold when the set is confirmed is exactly what
 // journals, in the journal's existing shape.
 function prefillNextCard(next) {
-  const session = getSession(state.week,state.day,currentRecord());
-  const original = session.exercises.find(item=>item.id===next.dataset.rowExercise);
-  if (!original) return;
-  const exercise = performedSwapChoices(original).find(option => option.logKey===next.dataset.rowLogKey) ?? original;
+  const exercise=cgaCardExercise(next);
+  if(!exercise)return;
   const index = Number(next.dataset.rowSet);
-  const prior = loggedSetRow(currentRecord(),exercise,index);
+  const prior=exercise.weighted?cgaCompletedPrior(currentRecord(),exercise,index):loggedSetRow(currentRecord(),exercise,index);
   if (!prior) return;
   const touchKey = loadTouchKey(exercise,index);
   const held = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const loadInput = next.querySelector('input[data-field="load"]');
   if (loadInput && exercise.weighted && validNumber(prior.load) && loadInput.value==="" &&
       !touchedLoadFields.has(touchKey) && !validNumber(held.load)) {
-    loadInput.value = prior.load;
+    loadInput.value = nextSetAdvice(exercise,index)?.weight ?? prior.load;
     loadInput.dataset.cgaPrefill = loadInput.value;
   }
   const rpeInput = next.querySelector('input[data-field="rpe"]');
@@ -2998,12 +3026,10 @@ function updateNextSet(card) {
   const next = view.querySelector(
     `[data-row-log-key="${CSS.escape(card.dataset.rowLogKey)}"][data-row-set="${Number(card.dataset.rowSet)+1}"]`);
   if (!next) return;
-  const session = getSession(state.week,state.day,currentRecord());
-  const original = session.exercises.find(item=>item.id===next.dataset.rowExercise);
-  if (!original) return;
-  const exercise = performedSwapChoices(original).find(option => option.logKey===next.dataset.rowLogKey) ?? original;
-  const index = Number(next.dataset.rowSet);
-  const within = nextSetAdvice(exercise,index);
+  const exercise=cgaCardExercise(next);
+  if(!exercise)return;
+  const index=Number(next.dataset.rowSet);
+  const within=nextSetAdvice(exercise,index);
   const hint = next.querySelector(".load-hint");
   if (hint) {
     const text = within ? `try ~${within.weight}${within.units} (${within.reason})` :

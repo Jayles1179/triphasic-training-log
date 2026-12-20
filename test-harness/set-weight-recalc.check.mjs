@@ -102,6 +102,12 @@ try {
   check("Dumbbell split squat has an unloaded calibration recommendation beside logging", calibrationRow.includes('data-cga-weight-guidance') && calibrationRow.includes('placeholder="~0"') && calibrationRow.includes("bodyweight (0 lb)"));
   const rangeRow=window.eval(`logRow({id:"test-range",name:"Range example",unit:"reps",target:8,weighted:true,sets:2,low:10,high:20,cap:5},0)`);
   check("authored ranges show their lower end inside the weight field",rangeRow.includes('placeholder="~10"'));
+  const fallbackCheck=window.eval(`(()=>{const e={id:"other",logKey:"other",name:"Other weighted movement",unit:"reps",target:8,weighted:true,perHand:true,cap:6};
+    const record={sets:{other:{"0":{load:"10",value:"8",rpe:"8",done:true},"1":{load:"20",value:"8",rpe:"4",done:false}}}};
+    const prior=cgaCompletedPrior(record,e,2);
+    return {prior,rec:cgaFallbackNextWeight(e,prior),zero:cgaFallbackNextWeight(e,{load:0,reps:8,rpe:8})};
+  })()`);
+  check("fallback uses confirmed prior RPE, not a full draft, and reduces excessive effort",fallbackCheck.prior.load===10 && fallbackCheck.rec.weight<10 && fallbackCheck.rec.units===" lb per hand" && fallbackCheck.zero.weight===0);
   const historyRow = window.eval(`logRow(getSession(state.week,state.day,currentRecord()).exercises.find(e=>e.id==="squat"),0,false,{weight:200,units:" lb"})`);
   check("history for the exact exercise prefills set 1 (app-filled, recalculable)",
     /data-field="load" data-cga-prefill="200"/.test(historyRow) && /value="200"/.test(historyRow));
