@@ -55,3 +55,17 @@ test('all eight existing guide names still map to the original five photo files'
   }
   for(const [a,b] of [['Back squat','Goblet squat'],['Dumbbell reverse lunge','Bodyweight reverse lunge'],['Band-assisted vertical jump or pogos','Low pogos'],['Barbell front squat','Double dumbbell front squat']])assert.notEqual(exerciseVideoURL(a),exerciseVideoURL(b),a+' / '+b);
 });
+
+
+test('photorealistic replacement review tracks exact names and byte integrity separately from structural coverage',()=>{
+  const review=JSON.parse(readFileSync(path('artifacts/photo-quality-review.json'),'utf8'));
+  const approved=new Map(review.approved_for_staging.map(x=>[x.exercise,x]));
+  const pending=new Set(review.remaining_procedural.map(x=>x.exercise));
+  assert.equal(approved.size+pending.size,manifest.entries.length);
+  for(const e of manifest.entries){
+    assert.ok(approved.has(e.exercise)!==pending.has(e.exercise),e.exercise);
+    if(approved.has(e.exercise)){
+      const a=approved.get(e.exercise);assert.equal(e.slug,a.slug);assert.equal(e.sha256,a.sha256);assert.equal(e.bytes,a.bytes);assert.ok(e.photo_review?.note);assert.match(e.source,/photorealistic/);assert.match(guides[e.exercise].alt,/AI-generated photo guide/);
+    }else{assert.doesNotMatch(e.source,/photorealistic/);}
+  }
+});

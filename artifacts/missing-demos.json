@@ -234,17 +234,22 @@
       ],
       "slug": "back-squat-2c449a9f",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-back-squat-2c449a9f.webp",
-      "sha256": "8a9545f6af2c794e6692071c2b9a5625784aba11627c4b35a985743927c46f10",
-      "bytes": 10182,
+      "sha256": "e2b34e11beb4ea4ad80f37f1f8352e9dffb209fd10d03d826d8d336a79f051c9",
+      "bytes": 57728,
       "width": 960,
       "height": 640,
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Bar across back in both panels; planted feet and knee tracking shown in standing and bottom position."
+      }
     },
     {
       "id": 12,
@@ -595,17 +600,22 @@
       ],
       "slug": "barbell-deadlift-f4e6c3ff",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-deadlift-f4e6c3ff.webp",
-      "sha256": "7ff2639f4b69b1f606086d0dc410d5c83a8767c7c1466ba5411f3394b3d67b29",
-      "bytes": 10572,
+      "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
+      "bytes": 66598,
       "width": 960,
       "height": 640,
       "left": "Set up over load",
       "right": "Stand tall",
       "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Plates on floor in setup; straight arms, hip and knee extension in finish; bar close to body."
+      }
     },
     {
       "id": 29,
@@ -637,17 +647,22 @@
       ],
       "slug": "barbell-front-squat-948c1e25",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-front-squat-948c1e25.webp",
-      "sha256": "3b25c82e7e6b7a59944c0ec1802efe2d34ff1c0ebabed027f6bed0fe69ab57de",
-      "bytes": 10578,
+      "sha256": "834bd383bd873d456c9014bcef41194317996a26be0d31b4c2610738f3bfd8cc",
+      "bytes": 57046,
       "width": 960,
       "height": 640,
       "left": "Stand tall",
       "right": "Lower under control",
-      "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "cue": "Rest the bar across the front of your shoulders with arms crossed and elbows forward. Keep your feet planted, lower with control, and stand tall.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
+      }
     },
     {
       "id": 31,

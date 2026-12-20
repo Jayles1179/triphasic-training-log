@@ -1,3 +1,9 @@
+## Photorealistic original guides — 2026-12-20
+
+- Replace exactly three procedural movement guide assets (Back squat, Barbell deadlift, Barbell front squat) with original AI-generated two-panel photographs, individually inspected for correct equipment and positions. The front squat uses an explicit crossed-arm rack. Reject inaccurate candidates rather than publishing them.
+- Preserve exact slugs, 960×640 WebP, all 402 catalog mappings, existing deploy/byte checks and training logic. Record updated asset hashes and a separate photo-quality ledger; 391 procedural guides still require realistic replacements. Structural coverage is not photo-quality completion.
+- No external service purchase, no change to training/safety logic. Require exact PR CI and normal main production deployment before calling these replacements live.
+
 ## Mobile workout correction — 2026-12-19
 
 ## 2026-12-19 — Complete first-party exercise guide catalog (release candidate)
