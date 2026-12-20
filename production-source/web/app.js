@@ -1005,12 +1005,8 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
       "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}</p>
     ${alreadyLogged ? "" : workoutTempoBanner(exercise)}
-    ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
-    <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
-    ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
-    ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!alreadyLogged && !confirmed && !currentRecord().finished && typeof cgaSetTimerHTML==="function" ? cgaSetTimerHTML(exercise,restKey) : ""}
-    ${exercise.weighted ? `<div class="cga-load-guidance" data-cga-weight-guidance><strong>Suggested load</strong><span class="load-hint">${alreadyLogged || !suggestion ? "" : escapeHTML(suggestion)}</span></div>` : ""}
+    ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
     ${exercise.weighted ? cgaMarkPrefill(logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,loadPlaceholder),prefill) : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
@@ -1018,6 +1014,10 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1,confirmed)}
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
+    ${exercise.weighted ? `<div class="cga-load-guidance" data-cga-weight-guidance><strong>Suggested load</strong><span class="load-hint">${alreadyLogged || !suggestion ? "" : escapeHTML(suggestion)}</span></div>` : ""}
+    <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
+    ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
+    ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished && typeof cgaVoiceRecognition !== "undefined" && cgaVoiceRecognition ? `<button type="button" class="button cga-voice-button" data-cga-voice-set>Log by voice</button>` : ""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
     ${skipped ? `<div class="set-summary cga-skip-summary"><span>Set ${index+1} skipped — not counted as done</span>${currentRecord().finished ? "" : `<button type="button" class="button set-edit" data-unskip-set>Log it instead</button>`}</div>` : ""}

@@ -258,6 +258,12 @@ console.log('LIVE ORIGINAL GUIDE COVERAGE: '+originalGuideNames.length+' exact n
 {
 }
 assert.ok(guidanceAssets[3].includes('class="cga-active-exercise-title"'));
+const liveInlineDemo=guidanceAssets[3].indexOf('typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name)');
+const liveLoggingRow=guidanceAssets[3].indexOf('<div class="log-row',liveInlineDemo);
+assert.ok(liveInlineDemo>=0&&liveLoggingRow>liveInlineDemo);
+assert.match(guidanceAssets[3].slice(liveInlineDemo,liveLoggingRow),/^typeof exerciseInlineDemoHTML[^\n]+\n\s*$/,'Live set logging must directly follow the visible demo');
+console.log('LIVE CGA PHOTO-FIRST SET LOGGING: exact exercise photos immediately precede the set inputs in the deployed workout renderer');
+
 console.log('LIVE CGA ORIGINAL PHOTO GUIDES: correct active movement title and exact first-party WebP assets; no external player for approved movements');
 console.log('LIVE CGA GUIDED EXPERIENCE: exact learning UI assets, isolated authenticated coaching (pain stop, recovery, no save), full original guide provenance passed');
 

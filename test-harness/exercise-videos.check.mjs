@@ -223,6 +223,10 @@ function auditDay(doc) {
     const photo=card.querySelector(".cga-photo-guide");
     if (name && Object.hasOwn(cgaPhotoDemonstrations,name)) {
       if (!photo || photo.dataset.photoExercise!==name || photo.querySelector("img")?.getAttribute("src")!==exerciseVideoURL(name) || card.querySelector("details.inline-demo")) problems.push(name+": incorrect active photo guide");
+      const logging=photo?.nextElementSibling;
+      if (!logging?.matches(".log-row") || logging.querySelectorAll('input').length<2 ||
+          !logging.querySelector("[data-next-set]") || photo.querySelectorAll(".cga-photo-labels > span").length!==2)
+        problems.push(name+": expected two inline poses immediately before set logging");
     } else if(name) problems.push(name+": missing original two-image guide");
   }
   if (doc.querySelector(".howto-toggle, .howto-panel")) problems.push("a Show me how toggle is still rendered");
