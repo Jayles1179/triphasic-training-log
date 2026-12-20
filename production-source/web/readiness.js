@@ -148,7 +148,21 @@ function cgaReadinessPrimaryIds(week, day, record) {
 }
 function cgaReadinessSession(session, week, day, record) {
   const stamp = record?.readinessScore;
-  if (!session || !Array.isArray(session.exercises) || !stamp || stamp.version !== "readiness-v2") return session;
+  if (!session || !Array.isArray(session.exercises)) return session;
+  if (!stamp || stamp.version !== "readiness-v2") {
+    const pre=record?.preFlight;
+    // New slider answers are subjective pace guidance, never fabricated
+    // rubric inputs. For low readings, only lower existing effort ceilings.
+    // Keep all primary/secondary exercise IDs and sets, tests, circuit
+    // clocks, optional/recovery and unload sessions exactly as authored.
+    if (!pre || pre.skipped || pre.readiness_score>4 || !Number.isInteger(pre.readiness_score) ||
+        session.optional || session.rpeDeload || session.rpeAnchor==="conditioning" ||
+        session.furnaceCircuit || (typeof cgaIsUnloadWeek==="function" && cgaIsUnloadWeek(week))) return session;
+    const cap=pre.readiness_score<=2 ? 5 : 7;
+    return {...session, exercises:session.exercises.map(exercise=>
+      (typeof cgaIsTestExercise==="function" && cgaIsTestExercise(exercise)) || exercise.benchmark ||
+        !Number.isFinite(exercise.cap) || exercise.cap<=cap ? exercise : {...exercise,cap})};
+  }
   if (typeof programMeta !== "undefined" && programMeta.program === "furnace") return session;
   const rx = cgaReadinessRx(stamp.tier);
   if (!rx) return session;

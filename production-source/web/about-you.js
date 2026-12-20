@@ -17,13 +17,6 @@
 // screening, the age gate, coach clearance and RPE caps are unchanged.
 
 const cgaAboutState = { loaded: false, profile: null, prefill: null, draft: null, saving: false, error: "" };
-const CGA_ABOUT_LATER_KEY = "cga-about-later";
-
-function cgaAboutAccountKey(base) {
-  let account = "local";
-  try { if (typeof journalAccount !== "undefined" && journalAccount) account = journalAccount; } catch {}
-  return base + ":" + account;
-}
 function cgaAboutPreview() {
   try { return typeof previewActive === "function" && previewActive(); } catch { return false; }
 }
@@ -36,17 +29,9 @@ async function cgaAboutLoad() {
     cgaAboutState.prefill = body.prefill ?? null;
     cgaAboutState.loaded = true;
     if (cgaAboutState.profile) cgaAboutApply(cgaAboutState.profile, false);
-    // Only the About you screen re-renders. On Workouts the invitation is
-    // inserted on its own so nothing the member is typing is redrawn.
-    if (location.hash === "#about") { if (typeof render === "function") render(); }
-    else {
-      const view = document.querySelector("#view");
-      const layout = view?.querySelector(":scope > .workout-layout");
-      const prompt = cgaAboutPromptHTML();
-      if (layout && prompt && !view.querySelector(".cga-about-prompt")) layout.insertAdjacentHTML("beforebegin", prompt);
-      const setup = view?.querySelector(".rpe-setup");
-      if (setup && !setup.querySelector(".cga-about-line")) setup.insertAdjacentHTML("beforeend", cgaAboutSummaryHTML());
-    }
+    // Profile setup is intentionally absent from the workout feed.
+    // Refresh only its own screen or the small indicator in My progress.
+    if (["#about","#progress"].includes(location.hash) && typeof render === "function") render();
   } catch { /* offline: the form shows when the profile can be read */ }
 }
 // Feed the profile into the existing systems. On save the member's explicit
@@ -91,20 +76,12 @@ function cgaAboutAge(profile) {
   return profile?.birthYear ? new Date().getFullYear() - profile.birthYear : null;
 }
 // The workout page's one-line invitation until the member answers or says later.
-function cgaAboutPromptHTML() {
-  if (!cgaAboutState.loaded || cgaAboutState.profile || cgaAboutPreview()) return "";
-  try { if (localStorage.getItem(cgaAboutAccountKey(CGA_ABOUT_LATER_KEY))) return ""; } catch {}
-  return `<section class="panel cga-about-prompt" aria-label="About you">
-    <div><p class="eyebrow">ABOUT YOU · 1 MINUTE</p><p>Tell CGA a little about you so your plan, readiness and coaching fit${cgaAboutState.prefill ? " — your app answers are already filled in" : ""}.</p></div>
-    <div class="cga-about-prompt-actions"><a class="button primary" href="#about">Set up</a><button type="button" class="button" data-cga-about-later>Later</button></div>
-  </section>`;
-}
 function cgaAboutSummaryHTML() {
   const p = cgaAboutState.profile;
   if (!cgaAboutState.loaded || cgaAboutPreview()) return "";
-  if (!p) return `<p class="cga-about-line"><a href="#about">About you</a> · not set up yet</p>`;
+  if (!p) return `<p class="cga-about-line"><a href="#about">My profile · Set up</a> <small>Optional</small></p>`;
   const L = cgaProfileRules.LABELS;
-  return `<p class="cga-about-line"><a href="#about">About you</a> · ${escapeHTML(L.experience[p.experience] ?? "")} · ${p.daysPerWeek} ${p.daysPerWeek === 1 ? "day" : "days"} a week · Edit</p>`;
+  return `<p class="cga-about-line"><a href="#about">My profile</a> · ${escapeHTML(L.experience[p.experience] ?? "")} · ${p.daysPerWeek} ${p.daysPerWeek === 1 ? "day" : "days"} a week · Edit</p>`;
 }
 function cgaAboutDraft() {
   if (cgaAboutState.draft) return cgaAboutState.draft;
@@ -216,10 +193,5 @@ document.addEventListener("submit", async event => {
     cgaAboutState.saving = false;
     if (typeof render === "function") render();
   }
-});
-document.addEventListener("click", event => {
-  if (!event.target.closest?.("[data-cga-about-later]")) return;
-  try { localStorage.setItem(cgaAboutAccountKey(CGA_ABOUT_LATER_KEY), "1"); } catch {}
-  event.target.closest(".cga-about-prompt")?.remove();
 });
 if (typeof window !== "undefined" && typeof fetch === "function") cgaAboutLoad();

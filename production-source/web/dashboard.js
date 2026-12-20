@@ -148,8 +148,8 @@ function momentumData(sessions, viewedWeek) {
     while (week >= 0 && (perWeek.get(week) ?? 0) >= MOMENTUM_WEEKLY_TARGET) { streak++; week--; }
   }
   const checkins = Object.entries(sessions ?? {}).filter(([key, record]) =>
-    /^\d+-\d+$/.test(key) && record?.checkin && Number(key.split("-")[0]) === viewedWeek).length;
-  const totalCheckins = Object.entries(sessions ?? {}).filter(([key, record]) => /^\d+-\d+$/.test(key) && record?.checkin).length;
+    /^\d+-\d+$/.test(key) && (record?.preFlight?.skipped === false || record?.checkin) && Number(key.split("-")[0]) === viewedWeek).length;
+  const totalCheckins = Object.entries(sessions ?? {}).filter(([key, record]) => /^\d+-\d+$/.test(key) && (record?.preFlight?.skipped === false || record?.checkin)).length;
   const records = [];
   for (const item of Object.values(statsExerciseProgress(history))) {
     for (const record of item.records) records.push({name: item.name, ...record});
