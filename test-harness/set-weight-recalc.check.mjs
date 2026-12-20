@@ -98,6 +98,10 @@ try {
   const placeholder = field(window, 0, "load").getAttribute("placeholder");
   check("no history: the program's starting weight shows inside the field, nothing filled",
     placeholder === "~185" && field(window, 0, "load").value === "", `placeholder=${placeholder}`);
+  const calibrationRow=window.eval(`logRow({id:"test-split",logKey:"test-split",name:"Dumbbell split squat",unit:"reps/side",target:8,weighted:true,sets:2,cap:5},0)`);
+  check("Dumbbell split squat has an unloaded calibration recommendation beside logging", calibrationRow.includes('data-cga-weight-guidance') && calibrationRow.includes('placeholder="~0"') && calibrationRow.includes("bodyweight (0 lb)"));
+  const rangeRow=window.eval(`logRow({id:"test-range",name:"Range example",unit:"reps",target:8,weighted:true,sets:2,low:10,high:20,cap:5},0)`);
+  check("authored ranges show their lower end inside the weight field",rangeRow.includes('placeholder="~10"'));
   const historyRow = window.eval(`logRow(getSession(state.week,state.day,currentRecord()).exercises.find(e=>e.id==="squat"),0,false,{weight:200,units:" lb"})`);
   check("history for the exact exercise prefills set 1 (app-filled, recalculable)",
     /data-field="load" data-cga-prefill="200"/.test(historyRow) && /value="200"/.test(historyRow));

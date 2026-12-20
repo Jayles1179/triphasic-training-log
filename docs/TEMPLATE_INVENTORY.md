@@ -40,5 +40,5 @@ The first audit run found weighted sets with no recommendation in five templates
 
 ## Not yet met
 
-- **Original two-image demonstrations for every exercise (§7).** Most exercises still use a pinned external demo. Original imagery needs an image generator, which this environment doesn't have and the no-paid-services rule rules out.
-- **Guided Practice Mode (§5):** consolidated practice rounds are not built yet.
+- **Original two-image demonstrations for every exercise (§7).** The exact Dumbbell split squat guide joins the four existing original image assets (five sheets, eight exact names); most exercises remain on the exact external fallback. Coverage remains explicitly incomplete; do not certify full migration until the entire catalog is reviewed.
+- Guided Practice Mode was subsequently deployed in PR #101; the catalog migration remains open.

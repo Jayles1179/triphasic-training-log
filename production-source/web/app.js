@@ -167,7 +167,7 @@ function notify(message) {
 // opens that set's contextual help as a sheet instead of leaving the workout.
 // Anywhere else it is the ordinary link to the full CGA Coach page.
 document.addEventListener("click",event=>{
-  const bubble=event.target.closest?.(".pulse-pt-bubble");
+  const bubble=event.target.closest?.(".pulse-pt-bubble, .cga-workout-coach");
   if (!bubble) {
     if (document.body.classList.contains("cga-coach-sheet") && (!event.target.closest?.(".cga-set-coach") || event.target.closest?.("[data-cga-coach-close]"))) document.body.classList.remove("cga-coach-sheet");
     return;
@@ -262,6 +262,7 @@ function nextSetAdvice(exercise, index) {
 }
 function loadTarget(exercise, advice) {
   if (advice) return advice.weight ? `start at ${advice.weight}${advice.units}` : "bodyweight";
+  if (exercise.weighted && exercise.name === "Dumbbell split squat" && !(exercise.low != null && validNumber(exercise.low))) return "Calibration: start with bodyweight (0 lb), then use a light pair only if appropriate. Log effort to set the next load.";
   if (exercise.logKey) {
     if (!exercise.weighted) return "";
     const effort = ((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) ? "light effort" : exercise.cap ? `RPE ${exercise.cap} or less` : "RPE 6 or less";
@@ -546,6 +547,7 @@ function workoutClockHTML(record) {
       <button type="button" class="rest-chip" data-rest-chip="90">90</button>
       <button type="button" class="rest-chip ready" data-rest-ready>Ready →</button>
     </div>
+    <a class="cga-workout-coach" href="#trainer" aria-label="Open CGA Coach, your in-app training guide">Coach</a>
     <div id="last-set-effort" class="last-set-effort" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     ${notice}
   </div>`;
@@ -917,6 +919,19 @@ function cgaMarkPrefill(html, prefill) {
 function cgaPrefillable(input, touchKey) {
   return !!input && !touchedLoadFields.has(touchKey) && (input.value === "" || (input.dataset.cgaPrefill !== undefined && input.value === input.dataset.cgaPrefill));
 }
+// A numeric placeholder is guidance, not a fabricated journal entry. Only use
+// an authored starting load, or the exact DB split squat's unloaded calibration.
+// Never infer a weight for an unknown strength movement from age or body mass.
+function cgaInitialLoadNumber(exercise) {
+  if (!exercise.weighted) return null;
+  if (exercise.low != null && validNumber(exercise.low)) return Number(exercise.low);
+  if (exercise.name === "Dumbbell split squat") return 0;
+  if (exercise.logKey) return null; // alternative: do not borrow the original lift's load
+  const authored=String(startingLoads[exercise.id]??"");
+  if (/^bodyweight or /i.test(authored)) return 0;
+  const match=authored.match(/(\d+(?:\.\d+)?)(?:\s*[–-]\s*\d+(?:\.\d+)?)?\s*lb\b/i);
+  return match ? Number(match[1]) : null;
+}
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
@@ -944,8 +959,9 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   // The program's own starting weight (no history yet) shows inside the
   // field as a placeholder: visible, but never logged until the member
   // enters or confirms a number.
+  const initialLoad = !advice ? cgaInitialLoadNumber(exercise) : advice.weight === 0 ? 0 : null;
   const loadPlaceholder = recommended != null ? String(recommended) :
-    validNumber(exercise.low) && (exercise.tempoGuidance || !exercise.high) && !advice ? `~${exercise.low}` : "—";
+    initialLoad != null ? `~${initialLoad}` : "Start light";
   const rest = restRecommendation(exercise);
   const restKey = `${keyFor(state.week,state.day)}:${exerciseLogKey(exercise)}:${index}`;
   const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
@@ -957,13 +973,14 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${pairSide ? `<div class="cga-pair-label"><span class="cga-pair-letter" aria-hidden="true">${pairSide}</span>Exercise ${pairSide}<small>${pairSide==="A" ? "then B" : "after A"}</small></div>` : ""}<div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
     <div class="set-target"><strong>${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
     <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
-      "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}<span class="load-hint">${alreadyLogged || !suggestion ? "" : " · "+escapeHTML(suggestion)}</span></p>
+      "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}</p>
     ${alreadyLogged ? "" : workoutTempoBanner(exercise)}
     ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
     <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
     ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!alreadyLogged && !confirmed && !currentRecord().finished && typeof cgaSetTimerHTML==="function" ? cgaSetTimerHTML(exercise,restKey) : ""}
+    ${exercise.weighted ? `<div class="cga-load-guidance" data-cga-weight-guidance><strong>Suggested load</strong><span class="load-hint">${alreadyLogged || !suggestion ? "" : escapeHTML(suggestion)}</span></div>` : ""}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
     ${exercise.weighted ? cgaMarkPrefill(logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,loadPlaceholder),prefill) : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
     ${logField(exercise,index,"value",valueLabel[exercise.unit] ?? "Result",displayResult(exercise,values.value),
@@ -1673,6 +1690,7 @@ function furnaceTimerHTML(session,saved) {
         `<button type="button" class="button primary" data-circuit-timer="start">${started ? "Resume the clock" : "Start the clock"}</button>`}
       ${started ? `<button type="button" class="button" data-circuit-timer="reset">Reset</button>` : ""}
     </div>`}
+    <a class="cga-workout-coach" href="#trainer" aria-label="Open CGA Coach, your in-app training guide">Coach</a>
   </div>`;
 }
 function furnaceMovementsHTML(session) {
@@ -2478,7 +2496,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
     const reduced=cgaReducedLoad(base,validNumber(suggestion?.weight)?Number(suggestion.weight):NaN,increment,floor,fatigue.reduction);
     card.dataset.cgaBaseHint=hint.textContent;
     card.dataset.cgaBaseValue=input.value;
-    hint.textContent=reduced==null?" · Fatigue: choose a "+Math.round(fatigue.reduction*100)+"% lighter load":" · Fatigue-adjusted: "+reduced+" lb"+(perHand?" per hand":"");
+    hint.textContent=reduced==null?"Fatigue: choose a "+Math.round(fatigue.reduction*100)+"% lighter load":"Fatigue-adjusted: "+reduced+" lb"+(perHand?" per hand":"");
     if (!touched && reduced!=null) input.value=String(reduced);
   }
   for (const context of panel.querySelectorAll("[data-cga-exercise-context]")) {
@@ -2515,7 +2533,9 @@ function cgaApplyWorkoutFocus(scroll=false) {
       // Show the whole one-exercise screen: the workout bar, then the card.
       const top=panel.querySelector("#cga-work-bar:not([hidden])");
       const fits=top && typeof window.innerHeight==="number" && next.getBoundingClientRect().bottom-top.getBoundingClientRect().top<=window.innerHeight;
-      (fits ? top : next).scrollIntoView({block:"start",behavior:"instant"});
+      // Mobile uses a separate scrolling exercise region above the timer.
+      // Scroll that region rather than the fixed header when advancing.
+      (window.innerWidth<=600 ? next : fits ? top : next).scrollIntoView({block:"start",behavior:"instant"});
     }
   }
 }
@@ -2988,7 +3008,7 @@ function updateNextSet(card) {
   if (hint) {
     const text = within ? `try ~${within.weight}${within.units} (${within.reason})` :
       loadTarget(exercise,recommendLift(state.sessions,state.week,state.day,exercise));
-    hint.textContent = text ? " · " + text : "";
+    hint.textContent = text || "";
   }
   if (!within) return;
   const input = next.querySelector('input[data-field="load"]');

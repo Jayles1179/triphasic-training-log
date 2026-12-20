@@ -134,6 +134,7 @@ function auditDay(window) {
     if (info.weighted) {
       tally.weighted++;
       if (!load) problems.push(label + ": weighted set has no weight field");
+      if (!card.classList.contains("recorded") && !card.querySelector("[data-cga-weight-guidance] .load-hint")?.textContent.trim()) problems.push(label + ": no visible load guidance beside logging");
       else if (!card.classList.contains("recorded") && load.value === "" && !/\d/.test(load.getAttribute("placeholder") ?? "") && !(card.querySelector(".load-hint")?.textContent ?? "").trim())
         problems.push(label + ": weighted set opens with no recommended weight or calibration hint");
     } else if (load) problems.push(label + ": bodyweight set offers a weight field");

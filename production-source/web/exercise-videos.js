@@ -480,6 +480,7 @@ const brandedDemoBlocklist = ["96zJo3nlmHI","4wNNCQj2mV4","BDA3DERQKFk","-cdph8h
 
 // Dec 18: first-party static photo sheets take precedence. Exact names only.
 const cgaPhotoDemonstrations = Object.freeze({
+  "Dumbbell split squat": {slug:"db-split-squat", left:"Start", right:"Lower", cue:"Keep both feet in place; lower the rear knee toward the floor, then stand. Drive through the front foot.", alt:"Athlete in a stationary split stance with two dumbbells at her sides, then lowering her rear knee toward the floor."},
   "Bodyweight squat jump": {slug:"squat-jump", left:"Load", right:"Jump", cue:"Land softly, reset, repeat.", alt:"Athlete in a loaded bodyweight squat, then airborne in a vertical jump."},
   "Countermovement jump": {slug:"countermovement-jump", left:"Quick dip", right:"Jump", cue:"Dip quickly, jump tall, land softly and reset.", alt:"Athlete makes a shallow dip with arms back, then jumps vertically."},
   "Practice countermovement jump": {slug:"countermovement-jump", left:"Quick dip", right:"Jump", cue:"Easy efforts. Land softly and reset between jumps.", alt:"Athlete makes a shallow dip with arms back, then jumps vertically."},

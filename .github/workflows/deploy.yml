@@ -62,7 +62,7 @@ jobs:
           temp="$(mktemp -d)"
           trap 'rm -rf "$temp"' EXIT
           base="https://app.cgaathletics.fit"
-          for asset in app.js journal.js set-timer.js about-you.js profile-rules.js onboarding-match.js dashboard.js stats.js swaps.js program.js program-rpe.js program-megan.js program-athlete.js program-functional.js program-alloy.js program-ignition.js program-cobalt.js program-conjugate.js program-furnace.js exercise-videos.js style.css readiness.js trainer.js trainer-coaching.js cga-demo-broad-jump.mp4 cga-demo-tuck-jump.mp4 cga-demo-wall-sit.mp4 cga-demo-russian-twist.mp4 cga-photo-squat-jump.webp cga-photo-countermovement-jump.webp cga-photo-low-pogos.webp cga-photo-db-squat-jump.webp; do
+          for asset in app.js journal.js set-timer.js about-you.js profile-rules.js onboarding-match.js dashboard.js stats.js swaps.js program.js program-rpe.js program-megan.js program-athlete.js program-functional.js program-alloy.js program-ignition.js program-cobalt.js program-conjugate.js program-furnace.js exercise-videos.js style.css readiness.js trainer.js trainer-coaching.js cga-demo-broad-jump.mp4 cga-demo-tuck-jump.mp4 cga-demo-wall-sit.mp4 cga-demo-russian-twist.mp4 cga-photo-squat-jump.webp cga-photo-countermovement-jump.webp cga-photo-low-pogos.webp cga-photo-db-squat-jump.webp cga-photo-db-split-squat.webp; do
             verified=false
             for attempt in 1 2 3 4 5 6; do
               if curl --fail --silent --show-error --connect-timeout 10 --max-time 20 -H 'Cache-Control: no-cache' "$base/$asset?commit=$GITHUB_SHA&attempt=$attempt" -o "$temp/$asset" &&

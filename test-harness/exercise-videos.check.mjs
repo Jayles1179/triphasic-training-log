@@ -291,13 +291,14 @@ try {
   const jason = await signin(JASON_PIN);
   const shell = await (await fetch(origin + "/", { headers: { Cookie: jason } })).text();
   check("(b) the shell loads exercise-videos.js before app.js",
-    shell.includes('<script src="exercise-videos.js?v=20261218-photos" defer></script>') &&
+    shell.includes('<script src="exercise-videos.js?v=20261218-photos-split" defer></script>') &&
     shell.indexOf("exercise-videos.js") < shell.indexOf("app.js"));
   check("(b) the photo book is no longer loaded",
     !shell.includes("exercise-media.js") && !shell.includes("movement-diagrams.js"));
   check("(b) /exercise-videos.js serves",
     (await fetch(origin + "/exercise-videos.js")).status === 200);
 
+  check("(b) the reported Dumbbell split squat has its own original two-pose guide", exerciseVideoURL("Dumbbell split squat")==="/cga-photo-db-split-squat.webp" && exerciseVideoEmbedURL("Dumbbell split squat")===null);
   // Original static guides: exact local image, no external player or generic substitute.
   for (const [name, guide] of Object.entries(cgaPhotoDemonstrations)) {
     const path=exerciseVideoURL(name);
