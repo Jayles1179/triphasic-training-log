@@ -1,3 +1,8 @@
+## 2026-12-20 — Second realistic studio card release
+
+- Publish nine newly rendered two-pose studio images and reuse reviewed positions for seven exact movement aliases or prescription variants. Variants retain their own catalog names and their workout-specific tempo, load and reps.
+- Retain the current Barbell bench press guide while the realistic replacement is pending visual review.
+
 ## 2026-12-20 — Realistic studio exercise cards
 
 - Publish ten visually reviewed 1440×960 two-pose studio guides with a consistent athlete and wardrobe. The Back squat image uses this studio version. The independently reviewed Barbell deadlift and Barbell front squat guides stay available at their existing slugs.
