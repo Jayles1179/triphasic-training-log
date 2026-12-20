@@ -1,0 +1,11 @@
+{
+  "task": 66,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE CGA PERSONALIZED INTAKE: private demographic card, football Athlete, work FURNACE and adult-only recommendation verified",
+      "max_age_hours": 72
+    }
+  ]
+}

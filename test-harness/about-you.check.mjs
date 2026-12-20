@@ -54,7 +54,7 @@ check("5 ft 11 in and 180 lb convert to cm and kg", R.ftInToCm(5, 11) === 180.3 
 check("cm and kg convert back for the imperial form", R.cmToFtIn(180.3).ft === 5 && R.cmToFtIn(180.3).in === 11 && R.kgToLb(81.6) === 180);
 const pre = R.fromAssessment({ birthYear: 1990, experience: "new", goals: ["muscle", "bogus"], jobTier: 2, daysPerWeek: 3, equipment: "full_gym", minutes: 45, sleepHours: 7 });
 check("iPhone assessment answers prefill the form (known fields only)",
-  pre.birthYear === 1990 && pre.experience === "new" && pre.goals.length === 1 && pre.jobTier === 2 && pre.daysPerWeek === 3 && pre.equipment === "full_gym" && !("minutes" in pre));
+  pre.birthYear === 1990 && pre.experience === "new" && pre.goals.length === 1 && pre.jobTier === 2 && pre.daysPerWeek === 3 && pre.equipment === "full_gym" && pre.minutes === 45 && !("sleepHours" in pre));
 check("experience maps to the plan-setup levels",
   R.planExperience("new") === "novice" && R.planExperience("returning") === "novice" && R.planExperience("intermediate") === "intermediate" && R.planExperience("advanced") === "experienced");
 const bodyLine = R.profileUses.find(([k]) => k.startsWith("Age"))?.[1] ?? "";
