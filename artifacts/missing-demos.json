@@ -260,17 +260,22 @@
       ],
       "slug": "back-squat-primer-2bc3a4d6",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-back-squat-primer-2bc3a4d6.webp",
-      "sha256": "8a9545f6af2c794e6692071c2b9a5625784aba11627c4b35a985743927c46f10",
-      "bytes": 10182,
-      "width": 960,
-      "height": 640,
+      "sha256": "6468d843475057644b3c5b604e91653ccc89eca7d90c37fa85fdc5cbad32fc1f",
+      "bytes": 75892,
+      "width": 1440,
+      "height": 960,
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Reviewed these two exact positions against Back squat primer. This name uses the same motion and equipment as Back squat; the workout supplies the prescribed pace, load and reps."
+      }
     },
     {
       "id": 13,
@@ -1616,17 +1621,22 @@
       ],
       "slug": "cable-pallof-press-0218ce4c",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-cable-pallof-press-0218ce4c.webp",
-      "sha256": "6fd5497c1f74e9878959e3d5171ca63ad226f265fb6e7bed3db549030becb6f6",
-      "bytes": 10188,
-      "width": 960,
-      "height": 640,
-      "left": "Handle close",
-      "right": "Press straight out",
+      "sha256": "7dcc46e3669339cea877e3ae1002b63545009c92e12d9f7fe9792f29d2c6cd7f",
+      "bytes": 88810,
+      "width": 1440,
+      "height": 960,
+      "left": "Handle at chest",
+      "right": "Press straight ahead",
       "cue": "Do not let the cable or band rotate your trunk.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "One lateral cable remains connected while both hands press the handle forward without rotating the pelvis."
+      }
     },
     {
       "id": 76,
@@ -1916,17 +1926,22 @@
       ],
       "slug": "db-bench-press-69ed8d18",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-db-bench-press-69ed8d18.webp",
-      "sha256": "a3f922d10448f9fbce7e9ada5672fbe248fae26b466c946fdab7c19743d2dfe4",
-      "bytes": 15074,
-      "width": 960,
-      "height": 640,
+      "sha256": "7c6493b73195273573541f508249f76905e53a688edf2ce8276394eb8327f7be",
+      "bytes": 68802,
+      "width": 1440,
+      "height": 960,
       "left": "Lower to chest",
       "right": "Press up",
       "cue": "Lower the load with control and press above your chest without bouncing.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Reviewed these two exact positions against DB bench press. This name uses the same motion and equipment as Dumbbell bench press; the workout supplies the prescribed pace, load and reps."
+      }
     },
     {
       "id": 90,
@@ -1937,17 +1952,22 @@
       ],
       "slug": "db-farmer-carry-9f3848a3",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-db-farmer-carry-9f3848a3.webp",
-      "sha256": "222bd85005ead13a73f52474fe19f1b38861c6d4654cc5f005655246737d625a",
-      "bytes": 10004,
-      "width": 960,
-      "height": 640,
-      "left": "Set posture",
+      "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
+      "bytes": 74812,
+      "width": 1440,
+      "height": 960,
+      "left": "Begin stepping",
       "right": "Walk tall",
       "cue": "Keep your trunk tall and level and avoid leaning toward the load.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Reviewed these two exact positions against DB farmer carry. This name uses the same motion and equipment as Farmer carry; the workout supplies the prescribed pace, load and reps."
+      }
     },
     {
       "id": 91,
@@ -2000,17 +2020,22 @@
       ],
       "slug": "db-romanian-deadlift-4f200066",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-db-romanian-deadlift-4f200066.webp",
-      "sha256": "4e51cb71e1753a52f6bbc3f7066c098455566af6c7c364d0f6cf0d55dc20fc44",
-      "bytes": 9190,
-      "width": 960,
-      "height": 640,
+      "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
+      "bytes": 58456,
+      "width": 1440,
+      "height": 960,
       "left": "Stand tall",
       "right": "Hinge at hips",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Reviewed these two exact positions against DB Romanian deadlift. This name uses the same motion and equipment as Dumbbell Romanian deadlift; the workout supplies the prescribed pace, load and reps."
+      }
     },
     {
       "id": 94,
@@ -2626,17 +2651,22 @@
       ],
       "slug": "dumbbell-step-up-ffe154b1",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-step-up-ffe154b1.webp",
-      "sha256": "4a08aa685d84b7c71ed5bb696813738cfef6ef813305d7fa3181c4ede9d9a81b",
-      "bytes": 10280,
-      "width": 960,
-      "height": 640,
-      "left": "Place foot on step",
-      "right": "Stand on step",
+      "sha256": "e4d248ead52cd97374105eaf4ffbbdeb37fe846855266e9d16a49f7631832249",
+      "bytes": 59272,
+      "width": 1440,
+      "height": 960,
+      "left": "Set lead foot",
+      "right": "Stand on box",
       "cue": "Place the whole foot on the step and drive through it under control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "One foot starts flat on the platform; both feet finish on top with a dumbbell held in each hand."
+      }
     },
     {
       "id": 123,
@@ -3142,17 +3172,22 @@
       ],
       "slug": "farmer-s-carry-08dfc288",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 6,
       "asset": "production-source/media/cga-photo-farmer-s-carry-08dfc288.webp",
-      "sha256": "222bd85005ead13a73f52474fe19f1b38861c6d4654cc5f005655246737d625a",
-      "bytes": 10004,
-      "width": 960,
-      "height": 640,
-      "left": "Set posture",
+      "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
+      "bytes": 74812,
+      "width": 1440,
+      "height": 960,
+      "left": "Begin stepping",
       "right": "Walk tall",
       "cue": "Keep your trunk tall and level and avoid leaning toward the load.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Reviewed these two exact positions against Farmer's carry. This name uses the same motion and equipment as Farmer carry; the workout supplies the prescribed pace, load and reps."
+      }
     },
     {
       "id": 147,
@@ -3374,17 +3409,22 @@
       ],
       "slug": "glute-bridge-366dcd03",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 7,
       "asset": "production-source/media/cga-photo-glute-bridge-366dcd03.webp",
-      "sha256": "9c541e1dd55cc964ddeee93225fa1eb2772cc49bd7d9667dd40e0e359d0ed36c",
-      "bytes": 11044,
-      "width": 960,
-      "height": 640,
+      "sha256": "03b677965c3805c4e35170534f31abfdcd98b0dcc55db0bfc258638ff34b00d6",
+      "bytes": 67448,
+      "width": 1440,
+      "height": 960,
       "left": "Hips down",
       "right": "Lift hips",
       "cue": "Press into your feet and raise your hips without overextending the lower back.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Floor setup and raised hips are clear; shoulders and shoes stay grounded."
+      }
     },
     {
       "id": 158,
@@ -3458,17 +3498,22 @@
       ],
       "slug": "goblet-squat-3357cfd4",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 7,
       "asset": "production-source/media/cga-photo-goblet-squat-3357cfd4.webp",
-      "sha256": "445249476abba31da2a3b247bdb0f312d9a6f6f3d3e1d13a7c4d7c91bb2a3298",
-      "bytes": 9758,
-      "width": 960,
-      "height": 640,
+      "sha256": "8bf18e3a2df3c3a4f62f90a545aac4c9fa206066d5552b56d0c46f89fe81462f",
+      "bytes": 63672,
+      "width": 1440,
+      "height": 960,
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "One vertical dumbbell at the chest in both frames, with planted feet and an upright squat."
+      }
     },
     {
       "id": 162,
@@ -4071,17 +4116,22 @@
       ],
       "slug": "incline-db-bench-press-4daae386",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-incline-db-bench-press-4daae386.webp",
-      "sha256": "0f07d119279a6f16798cf8f259344ed3f5028caf687ba552a4f57871820128db",
-      "bytes": 15746,
-      "width": 960,
-      "height": 640,
-      "left": "Lower to chest",
+      "sha256": "58158867b9aef225163abd7756d06c4e2a334e6f12a66501e4f488a379887c1d",
+      "bytes": 80678,
+      "width": 1440,
+      "height": 960,
+      "left": "Lower to upper chest",
       "right": "Press up",
       "cue": "Lower the load with control and press above your chest without bouncing.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "The incline bench supports the back; two dumbbells are lowered to the upper chest and pressed."
+      }
     },
     {
       "id": 191,
@@ -4408,17 +4458,22 @@
       ],
       "slug": "lateral-raise-1f8b39fc",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-lateral-raise-1f8b39fc.webp",
-      "sha256": "dfb25c78c24cf659eeb0c7c5e2bc91289e2baadf8044aea51f373866895e41eb",
-      "bytes": 8138,
-      "width": 960,
-      "height": 640,
-      "left": "Arms down",
-      "right": "Raise out to sides",
+      "sha256": "3083c1e6b1115fb101a694fe95c3cb67dfa3d63e45a1be314ef8400bba1f9f38",
+      "bytes": 64922,
+      "width": 1440,
+      "height": 960,
+      "left": "Weights at sides",
+      "right": "Raise to shoulder height",
       "cue": "Move smoothly through a comfortable range; return with control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Two dumbbells move from the sides to near shoulder height while posture remains upright."
+      }
     },
     {
       "id": 207,
@@ -5487,17 +5542,22 @@
       ],
       "slug": "pull-up-46c2adbf",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 11,
       "asset": "production-source/media/cga-photo-pull-up-46c2adbf.webp",
-      "sha256": "1ee59e9fc2036a0a9de22796b9e56ab075b42883f34181c3da6ebed4556c9434",
-      "bytes": 10460,
-      "width": 960,
-      "height": 640,
-      "left": "Hang",
-      "right": "Pull chin above bar",
+      "sha256": "1ad03ab38a37f41cef80b8264f886756049aed14cf5805e13ce8d9b1b3ab0359",
+      "bytes": 66590,
+      "width": 1440,
+      "height": 960,
+      "left": "Hang with control",
+      "right": "Chin above bar",
       "cue": "Pull elbows down, then lower to a controlled hang.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Both hands use an overhand grip and the athlete moves from a hang to chin above the bar with feet off the floor."
+      }
     },
     {
       "id": 258,
@@ -7046,17 +7106,22 @@
       ],
       "slug": "standing-calf-raise-1e0cc350",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 14,
       "asset": "production-source/media/cga-photo-standing-calf-raise-1e0cc350.webp",
-      "sha256": "fbc49fbbc13b513f0d6737a7df951037ab1b92b81b911092c88c6e0b0c0c6b8e",
-      "bytes": 8358,
-      "width": 960,
-      "height": 640,
+      "sha256": "e1cd1df46d5c03f38ac08a6511f7eac0c205068181aabb983e998177ca13782c",
+      "bytes": 57382,
+      "width": 1440,
+      "height": 960,
       "left": "Heels down",
-      "right": "Raise heels",
+      "right": "Rise onto toes",
       "cue": "Rise through the balls of your feet and lower the heels with control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Both heels rise from the floor with toes grounded and knees nearly straight."
+      }
     },
     {
       "id": 331,
@@ -7804,17 +7869,22 @@
       ],
       "slug": "supported-split-squat-ea39b946",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 15,
       "asset": "production-source/media/cga-photo-supported-split-squat-ea39b946.webp",
-      "sha256": "166430253f6ea4a7c1a6b938b939d9365881464e1c19743bc5a3ed89e45654d6",
-      "bytes": 10510,
-      "width": 960,
-      "height": 640,
-      "left": "Set stance",
-      "right": "Lower",
+      "sha256": "a9cfa60efe6d0f1f0f1a808820a096ddd4c39e438e6b3dc702c53846765e83e8",
+      "bytes": 71898,
+      "width": 1440,
+      "height": 960,
+      "left": "Set split stance",
+      "right": "Lower rear knee",
       "cue": "Keep stable foot contact on the front leg; lower with the front knee tracking over the foot.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "A hand maintains light rail contact and both feet keep their split stance through the lowering phase."
+      }
     },
     {
       "id": 367,
@@ -7973,17 +8043,22 @@
       ],
       "slug": "tempo-dumbbell-rdl-bd6e4215",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 15,
       "asset": "production-source/media/cga-photo-tempo-dumbbell-rdl-bd6e4215.webp",
-      "sha256": "4e51cb71e1753a52f6bbc3f7066c098455566af6c7c364d0f6cf0d55dc20fc44",
-      "bytes": 9190,
-      "width": 960,
-      "height": 640,
+      "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
+      "bytes": 58456,
+      "width": 1440,
+      "height": 960,
       "left": "Stand tall",
       "right": "Hinge at hips",
       "cue": "Keep your spine long, push your hips back, and keep the load close. Follow the prescribed tempo.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Reviewed these two exact positions against Tempo dumbbell RDL. This name uses the same motion and equipment as Dumbbell Romanian deadlift; the workout supplies the prescribed pace, load and reps."
+      }
     },
     {
       "id": 375,
@@ -8057,17 +8132,22 @@
       ],
       "slug": "tempo-push-up-af739ea6",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 16,
       "asset": "production-source/media/cga-photo-tempo-push-up-af739ea6.webp",
-      "sha256": "8c5a530c35a9397a1f8e6c4d2b6a4ef7bd1cfe38559eb756e0b6ef225921f452",
-      "bytes": 9734,
-      "width": 960,
-      "height": 640,
+      "sha256": "abb8858651a72ce9e314cdda633c2e69146224345fea50bb5d6d010b2b805a4f",
+      "bytes": 54940,
+      "width": 1440,
+      "height": 960,
       "left": "Arms straight",
       "right": "Lower chest",
       "cue": "Keep your trunk braced as a unit and lower with control. Follow the prescribed tempo.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Reviewed these two exact positions against Tempo push-up. This name uses the same motion and equipment as Push-up; the workout supplies the prescribed pace, load and reps."
+      }
     },
     {
       "id": 379,

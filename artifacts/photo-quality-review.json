@@ -14,6 +14,13 @@
       "note": "Standard barbell across the back, full foot contact, and a visible change from standing to the squat."
     },
     {
+      "exercise": "Back squat primer",
+      "slug": "back-squat-primer-2bc3a4d6",
+      "sha256": "6468d843475057644b3c5b604e91653ccc89eca7d90c37fa85fdc5cbad32fc1f",
+      "bytes": 75892,
+      "note": "Reviewed these two exact positions against Back squat primer. This name uses the same motion and equipment as Back squat; the workout supplies the prescribed pace, load and reps."
+    },
+    {
       "exercise": "Band pull-apart",
       "slug": "band-pull-apart-14e55336",
       "sha256": "75809c698e21f39af968e90d11bb9d92064250a830ca87ef9c8608a1a6bd51dd",
@@ -42,6 +49,34 @@
       "note": "Shows the unloaded position in front of the box and a two-foot landing atop the box with bent knees."
     },
     {
+      "exercise": "Cable Pallof press",
+      "slug": "cable-pallof-press-0218ce4c",
+      "sha256": "7dcc46e3669339cea877e3ae1002b63545009c92e12d9f7fe9792f29d2c6cd7f",
+      "bytes": 88810,
+      "note": "One lateral cable remains connected while both hands press the handle forward without rotating the pelvis."
+    },
+    {
+      "exercise": "DB bench press",
+      "slug": "db-bench-press-69ed8d18",
+      "sha256": "7c6493b73195273573541f508249f76905e53a688edf2ce8276394eb8327f7be",
+      "bytes": 68802,
+      "note": "Reviewed these two exact positions against DB bench press. This name uses the same motion and equipment as Dumbbell bench press; the workout supplies the prescribed pace, load and reps."
+    },
+    {
+      "exercise": "DB farmer carry",
+      "slug": "db-farmer-carry-9f3848a3",
+      "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
+      "bytes": 74812,
+      "note": "Reviewed these two exact positions against DB farmer carry. This name uses the same motion and equipment as Farmer carry; the workout supplies the prescribed pace, load and reps."
+    },
+    {
+      "exercise": "DB Romanian deadlift",
+      "slug": "db-romanian-deadlift-4f200066",
+      "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
+      "bytes": 58456,
+      "note": "Reviewed these two exact positions against DB Romanian deadlift. This name uses the same motion and equipment as Dumbbell Romanian deadlift; the workout supplies the prescribed pace, load and reps."
+    },
+    {
       "exercise": "Dumbbell bench press",
       "slug": "dumbbell-bench-press-bf0d26b0",
       "sha256": "7c6493b73195273573541f508249f76905e53a688edf2ce8276394eb8327f7be",
@@ -56,11 +91,60 @@
       "note": "Both dumbbells stay close to the legs while the hips move back and the knees remain softly bent."
     },
     {
+      "exercise": "Dumbbell step-up",
+      "slug": "dumbbell-step-up-ffe154b1",
+      "sha256": "e4d248ead52cd97374105eaf4ffbbdeb37fe846855266e9d16a49f7631832249",
+      "bytes": 59272,
+      "note": "One foot starts flat on the platform; both feet finish on top with a dumbbell held in each hand."
+    },
+    {
       "exercise": "Farmer carry",
       "slug": "farmer-carry-06325cfd",
       "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
       "bytes": 74812,
       "note": "Equal dumbbells hang at the sides with a level torso and feet visible across two walking frames."
+    },
+    {
+      "exercise": "Farmer's carry",
+      "slug": "farmer-s-carry-08dfc288",
+      "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
+      "bytes": 74812,
+      "note": "Reviewed these two exact positions against Farmer's carry. This name uses the same motion and equipment as Farmer carry; the workout supplies the prescribed pace, load and reps."
+    },
+    {
+      "exercise": "Glute bridge",
+      "slug": "glute-bridge-366dcd03",
+      "sha256": "03b677965c3805c4e35170534f31abfdcd98b0dcc55db0bfc258638ff34b00d6",
+      "bytes": 67448,
+      "note": "Floor setup and raised hips are clear; shoulders and shoes stay grounded."
+    },
+    {
+      "exercise": "Goblet squat",
+      "slug": "goblet-squat-3357cfd4",
+      "sha256": "8bf18e3a2df3c3a4f62f90a545aac4c9fa206066d5552b56d0c46f89fe81462f",
+      "bytes": 63672,
+      "note": "One vertical dumbbell at the chest in both frames, with planted feet and an upright squat."
+    },
+    {
+      "exercise": "Incline DB bench press",
+      "slug": "incline-db-bench-press-4daae386",
+      "sha256": "58158867b9aef225163abd7756d06c4e2a334e6f12a66501e4f488a379887c1d",
+      "bytes": 80678,
+      "note": "The incline bench supports the back; two dumbbells are lowered to the upper chest and pressed."
+    },
+    {
+      "exercise": "Lateral raise",
+      "slug": "lateral-raise-1f8b39fc",
+      "sha256": "3083c1e6b1115fb101a694fe95c3cb67dfa3d63e45a1be314ef8400bba1f9f38",
+      "bytes": 64922,
+      "note": "Two dumbbells move from the sides to near shoulder height while posture remains upright."
+    },
+    {
+      "exercise": "Pull-up",
+      "slug": "pull-up-46c2adbf",
+      "sha256": "1ad03ab38a37f41cef80b8264f886756049aed14cf5805e13ce8d9b1b3ab0359",
+      "bytes": 66590,
+      "note": "Both hands use an overhand grip and the athlete moves from a hang to chin above the bar with feet off the floor."
     },
     {
       "exercise": "Push-up",
@@ -84,6 +168,34 @@
       "note": "The single handle and tether stay connected; feet are braced, elbows bend, and torso remains steady."
     },
     {
+      "exercise": "Standing calf raise",
+      "slug": "standing-calf-raise-1e0cc350",
+      "sha256": "e1cd1df46d5c03f38ac08a6511f7eac0c205068181aabb983e998177ca13782c",
+      "bytes": 57382,
+      "note": "Both heels rise from the floor with toes grounded and knees nearly straight."
+    },
+    {
+      "exercise": "Supported split squat",
+      "slug": "supported-split-squat-ea39b946",
+      "sha256": "a9cfa60efe6d0f1f0f1a808820a096ddd4c39e438e6b3dc702c53846765e83e8",
+      "bytes": 71898,
+      "note": "A hand maintains light rail contact and both feet keep their split stance through the lowering phase."
+    },
+    {
+      "exercise": "Tempo dumbbell RDL",
+      "slug": "tempo-dumbbell-rdl-bd6e4215",
+      "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
+      "bytes": 58456,
+      "note": "Reviewed these two exact positions against Tempo dumbbell RDL. This name uses the same motion and equipment as Dumbbell Romanian deadlift; the workout supplies the prescribed pace, load and reps."
+    },
+    {
+      "exercise": "Tempo push-up",
+      "slug": "tempo-push-up-af739ea6",
+      "sha256": "abb8858651a72ce9e314cdda633c2e69146224345fea50bb5d6d010b2b805a4f",
+      "bytes": 54940,
+      "note": "Reviewed these two exact positions against Tempo push-up. This name uses the same motion and equipment as Push-up; the workout supplies the prescribed pace, load and reps."
+    },
+    {
       "exercise": "Wall sit",
       "slug": "wall-sit-d8740765",
       "sha256": "678a30161087e68d6ea8970469c364fc3795826cadb81b93e303e019ddcd6374",
@@ -99,6 +211,10 @@
     {
       "exercise": "Barbell front squat",
       "reason": "First attempt had ambiguous grip; accepted second attempt with clear crossed-arm front rack."
+    },
+    {
+      "exercise": "Barbell bench press",
+      "reason": "The rendered bottom position placed the bar too close to the neckline. A retry returned no image; the existing guide remains pending replacement."
     }
   ],
   "remaining_procedural": [
@@ -141,10 +257,6 @@
     {
       "exercise": "Assisted pull-up",
       "slug": "assisted-pull-up-24d26923"
-    },
-    {
-      "exercise": "Back squat primer",
-      "slug": "back-squat-primer-2bc3a4d6"
     },
     {
       "exercise": "Band crunch",
@@ -379,10 +491,6 @@
       "slug": "cable-lift-8845a2e1"
     },
     {
-      "exercise": "Cable Pallof press",
-      "slug": "cable-pallof-press-0218ce4c"
-    },
-    {
       "exercise": "Cable pull-through",
       "slug": "cable-pull-through-19646e03"
     },
@@ -435,24 +543,12 @@
       "slug": "counter-push-up-76fb5155"
     },
     {
-      "exercise": "DB bench press",
-      "slug": "db-bench-press-69ed8d18"
-    },
-    {
-      "exercise": "DB farmer carry",
-      "slug": "db-farmer-carry-9f3848a3"
-    },
-    {
       "exercise": "DB overhead press",
       "slug": "db-overhead-press-b4109852"
     },
     {
       "exercise": "DB reverse lunge",
       "slug": "db-reverse-lunge-69d273b2"
-    },
-    {
-      "exercise": "DB Romanian deadlift",
-      "slug": "db-romanian-deadlift-4f200066"
     },
     {
       "exercise": "Dead bug",
@@ -559,10 +655,6 @@
       "slug": "dumbbell-squat-to-a-bench-42bce233"
     },
     {
-      "exercise": "Dumbbell step-up",
-      "slug": "dumbbell-step-up-ffe154b1"
-    },
-    {
       "exercise": "Dumbbell suitcase carry",
       "slug": "dumbbell-suitcase-carry-b488753c"
     },
@@ -651,10 +743,6 @@
       "slug": "extra-work-day-incline-walk-band-work-c8f79bc2"
     },
     {
-      "exercise": "Farmer's carry",
-      "slug": "farmer-s-carry-08dfc288"
-    },
-    {
       "exercise": "Fast incline push-up",
       "slug": "fast-incline-push-up-9485f10a"
     },
@@ -695,10 +783,6 @@
       "slug": "gentle-treadmill-walk-6148f93f"
     },
     {
-      "exercise": "Glute bridge",
-      "slug": "glute-bridge-366dcd03"
-    },
-    {
       "exercise": "Goblet carry",
       "slug": "goblet-carry-a1cf1199"
     },
@@ -709,10 +793,6 @@
     {
       "exercise": "Goblet reverse lunge",
       "slug": "goblet-reverse-lunge-331e84bd"
-    },
-    {
-      "exercise": "Goblet squat",
-      "slug": "goblet-squat-3357cfd4"
     },
     {
       "exercise": "Goblet squat + push press + bike",
@@ -827,10 +907,6 @@
       "slug": "incline-chest-supported-dumbbell-row-7f23c9bb"
     },
     {
-      "exercise": "Incline DB bench press",
-      "slug": "incline-db-bench-press-4daae386"
-    },
-    {
       "exercise": "Incline push-up",
       "slug": "incline-push-up-ccc9948b"
     },
@@ -889,10 +965,6 @@
     {
       "exercise": "Lateral bound and stick",
       "slug": "lateral-bound-and-stick-41f6a69a"
-    },
-    {
-      "exercise": "Lateral raise",
-      "slug": "lateral-raise-1f8b39fc"
     },
     {
       "exercise": "Lateral step and stick",
@@ -1093,10 +1165,6 @@
     {
       "exercise": "Prone Y raise",
       "slug": "prone-y-raise-6d791b9c"
-    },
-    {
-      "exercise": "Pull-up",
-      "slug": "pull-up-46c2adbf"
     },
     {
       "exercise": "Push jerk",
@@ -1375,10 +1443,6 @@
       "slug": "standing-cable-rotation-66b1646c"
     },
     {
-      "exercise": "Standing calf raise",
-      "slug": "standing-calf-raise-1e0cc350"
-    },
-    {
       "exercise": "Standing controlled march",
       "slug": "standing-controlled-march-4173438e"
     },
@@ -1519,10 +1583,6 @@
       "slug": "supported-single-leg-stance-d9ce2c18"
     },
     {
-      "exercise": "Supported split squat",
-      "slug": "supported-split-squat-ea39b946"
-    },
-    {
       "exercise": "Supported squat",
       "slug": "supported-squat-0fb36564"
     },
@@ -1551,10 +1611,6 @@
       "slug": "tempo-band-resisted-push-up-83265e0e"
     },
     {
-      "exercise": "Tempo dumbbell RDL",
-      "slug": "tempo-dumbbell-rdl-bd6e4215"
-    },
-    {
       "exercise": "Tempo dumbbell row",
       "slug": "tempo-dumbbell-row-eb4a595e"
     },
@@ -1565,10 +1621,6 @@
     {
       "exercise": "Tempo inverted row",
       "slug": "tempo-inverted-row-da763830"
-    },
-    {
-      "exercise": "Tempo push-up",
-      "slug": "tempo-push-up-af739ea6"
     },
     {
       "exercise": "Trap-bar deadlift",

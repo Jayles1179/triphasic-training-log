@@ -16,6 +16,11 @@ Jason: log home-equipment workouts (Echelon, Peloton, NordicTrack, Stride) in on
 Assets 20261220-equipment (conditioning.js, trainer-coaching.js, voice-set.js); voice-set.js and conditioning.js join the deploy's live asset check. Tests: new `test-harness/connected-equipment.check.mjs` and `test-harness/legacy-safari.check.mjs`; production smoke adds LIVE CONNECTED EQUIPMENT (signed-out refusal, page and API, same-key import stored once, cross-site refusal, Strava off until configured).
 Rollback: revert the merge. The new tables are additive and unused by existing features.
 
+## 2026-12-20 — Second realistic studio card release
+
+- Publish nine newly rendered two-pose studio images and reuse reviewed positions for seven exact movement aliases or prescription variants. Variants retain their own catalog names and their workout-specific tempo, load and reps.
+- Retain the current Barbell bench press guide while the realistic replacement is pending visual review.
+
 ## 2026-12-20 — Realistic studio exercise cards
 
 - Publish ten visually reviewed 1440×960 two-pose studio guides with a consistent athlete and wardrobe. The Back squat image uses this studio version. The independently reviewed Barbell deadlift and Barbell front squat guides stay available at their existing slugs.
