@@ -42,6 +42,20 @@
       "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
     },
     {
+      "exercise": "Bench-supported dumbbell row",
+      "slug": "bench-supported-dumbbell-row-878fe61a",
+      "sha256": "e5ef1cead71bd898d90b42b12a089dfea10edc8630d7646367bbdbb49d13845a",
+      "bytes": 34940,
+      "note": "One hand and knee on a flat bench with a flat back; the working arm hangs, then the elbow rows the hex dumbbell to the lower ribs."
+    },
+    {
+      "exercise": "Bent-over dumbbell row",
+      "slug": "bent-over-dumbbell-row-67e5ab98",
+      "sha256": "b8c1996b251d5c3b05cf9d81350260c374a8decbefbbfa5145ba64325d572a00",
+      "bytes": 25306,
+      "note": "Standing hip hinge with soft knees and a flat back; both dumbbells hang, then both elbows row back with the torso angle unchanged."
+    },
+    {
       "exercise": "Bird dog",
       "slug": "bird-dog-f6c91bdf",
       "sha256": "0e5a411b8afca916110973844cdf033123babd855e894460ca1a92e58d68cbf6",
@@ -68,6 +82,13 @@
       "sha256": "7dcc46e3669339cea877e3ae1002b63545009c92e12d9f7fe9792f29d2c6cd7f",
       "bytes": 88810,
       "note": "One lateral cable remains connected while both hands press the handle forward without rotating the pelvis."
+    },
+    {
+      "exercise": "Chest-supported dumbbell row",
+      "slug": "chest-supported-dumbbell-row-4ec76e74",
+      "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
+      "bytes": 32552,
+      "note": "Chest stays on an incline bench with toes on the floor; both dumbbells hang, then row beside the ribs."
     },
     {
       "exercise": "DB bench press",
@@ -105,6 +126,13 @@
       "note": "Both dumbbells stay close to the legs while the hips move back and the knees remain softly bent."
     },
     {
+      "exercise": "Dumbbell row",
+      "slug": "dumbbell-row-659e29f8",
+      "sha256": "e5ef1cead71bd898d90b42b12a089dfea10edc8630d7646367bbdbb49d13845a",
+      "bytes": 34940,
+      "note": "One hand and knee on a flat bench with a flat back; the working arm hangs, then the elbow rows the hex dumbbell to the lower ribs."
+    },
+    {
       "exercise": "Dumbbell step-up",
       "slug": "dumbbell-step-up-ffe154b1",
       "sha256": "e4d248ead52cd97374105eaf4ffbbdeb37fe846855266e9d16a49f7631832249",
@@ -140,6 +168,13 @@
       "note": "One vertical dumbbell at the chest in both frames, with planted feet and an upright squat."
     },
     {
+      "exercise": "Incline chest-supported dumbbell row",
+      "slug": "incline-chest-supported-dumbbell-row-7f23c9bb",
+      "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
+      "bytes": 32552,
+      "note": "Chest stays on an incline bench with toes on the floor; both dumbbells hang, then row beside the ribs."
+    },
+    {
       "exercise": "Incline DB bench press",
       "slug": "incline-db-bench-press-4daae386",
       "sha256": "58158867b9aef225163abd7756d06c4e2a334e6f12a66501e4f488a379887c1d",
@@ -152,6 +187,13 @@
       "sha256": "3083c1e6b1115fb101a694fe95c3cb67dfa3d63e45a1be314ef8400bba1f9f38",
       "bytes": 64922,
       "note": "Two dumbbells move from the sides to near shoulder height while posture remains upright."
+    },
+    {
+      "exercise": "One-arm dumbbell row",
+      "slug": "one-arm-dumbbell-row-fec410d5",
+      "sha256": "e5ef1cead71bd898d90b42b12a089dfea10edc8630d7646367bbdbb49d13845a",
+      "bytes": 34940,
+      "note": "One hand and knee on a flat bench with a flat back; the working arm hangs, then the elbow rows the hex dumbbell to the lower ribs."
     },
     {
       "exercise": "Pull-up",
@@ -236,6 +278,10 @@
     {
       "exercise": "Barbell bench press",
       "reason": "The rendered bottom position placed the bar too close to the neckline. A retry returned no image; the existing guide remains pending replacement."
+    },
+    {
+      "exercise": "Dumbbell overhead press",
+      "reason": "Canva candidate fused both dumbbells into one bar-like shape overhead. Retain existing guide, pending realistic replacement."
     }
   ],
   "remaining_procedural": [
@@ -372,10 +418,6 @@
       "slug": "below-knee-hang-power-clean-4ce5359f"
     },
     {
-      "exercise": "Bench-supported dumbbell row",
-      "slug": "bench-supported-dumbbell-row-878fe61a"
-    },
-    {
       "exercise": "Benchmark — broad jump",
       "slug": "benchmark-broad-jump-4207cd97"
     },
@@ -414,10 +456,6 @@
     {
       "exercise": "Bent-knee side plank reach-through",
       "slug": "bent-knee-side-plank-reach-through-8d69db9c"
-    },
-    {
-      "exercise": "Bent-over dumbbell row",
-      "slug": "bent-over-dumbbell-row-67e5ab98"
     },
     {
       "exercise": "Bike + farmer carry",
@@ -526,10 +564,6 @@
     {
       "exercise": "Chest-supported dumbbell reverse fly",
       "slug": "chest-supported-dumbbell-reverse-fly-a9301a7f"
-    },
-    {
-      "exercise": "Chest-supported dumbbell row",
-      "slug": "chest-supported-dumbbell-row-4ec76e74"
     },
     {
       "exercise": "Chin-up",
@@ -654,10 +688,6 @@
     {
       "exercise": "Dumbbell reverse lunge",
       "slug": "dumbbell-reverse-lunge-de66111b"
-    },
-    {
-      "exercise": "Dumbbell row",
-      "slug": "dumbbell-row-659e29f8"
     },
     {
       "exercise": "Dumbbell snatch",
@@ -916,10 +946,6 @@
       "slug": "hip-thrust-f8b4300d"
     },
     {
-      "exercise": "Incline chest-supported dumbbell row",
-      "slug": "incline-chest-supported-dumbbell-row-7f23c9bb"
-    },
-    {
       "exercise": "Incline push-up",
       "slug": "incline-push-up-ccc9948b"
     },
@@ -1086,10 +1112,6 @@
     {
       "exercise": "Norwegian 4×4 · treadmill",
       "slug": "norwegian-44-treadmill-e319000d"
-    },
-    {
-      "exercise": "One-arm dumbbell row",
-      "slug": "one-arm-dumbbell-row-fec410d5"
     },
     {
       "exercise": "Pallof press",

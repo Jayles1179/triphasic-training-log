@@ -27,6 +27,11 @@ Rollback: revert the merge. The new tables are additive and unused by existing f
 - Publish nine newly rendered two-pose studio images and reuse reviewed positions for seven exact movement aliases or prescription variants. Variants retain their own catalog names and their workout-specific tempo, load and reps.
 - Retain the current Barbell bench press guide while the realistic replacement is pending visual review.
 
+## 2026-12-20 — Realistic dumbbell row cards (Canva batch, Refs #111)
+
+- Replace six procedural guides with three individually reviewed 1440×960 studio photo pairs made in Canva (free plan) from the approved back squat card as the athlete/style reference: one-arm bench row (Dumbbell row, One-arm dumbbell row, Bench-supported dumbbell row), Bent-over dumbbell row, and incline chest-supported row (Chest-supported and Incline chest-supported dumbbell row). Same slugs and exact-name mapping; labels describe each pose.
+- Reject the Dumbbell overhead press candidate (dumbbells fused overhead) and keep its existing guide. 357 procedural guides remain; #111 stays open. No training logic, service or cost change. Rollback: revert this merge.
+
 ## 2026-12-20 — Realistic studio exercise cards
 
 - Publish ten visually reviewed 1440×960 two-pose studio guides with a consistent athlete and wardrobe. The Back squat image uses this studio version. The independently reviewed Barbell deadlift and Barbell front squat guides stay available at their existing slugs.
