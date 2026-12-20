@@ -309,7 +309,7 @@ try {
     check("(b) "+name+" exact static photo, asset bytes and MIME",path==="/cga-photo-"+guide.slug+".webp" && response.status===200 &&
       response.headers.get("content-type")==="image/webp" && head.status===200 && expected.equals(actual) &&
       actual.subarray(0,4).toString()==="RIFF" && actual.subarray(8,12).toString()==="WEBP" &&
-      exerciseInlineDemoHTML(name).includes('data-photo-exercise="'+name+'"') &&
+      JSDOM.fragment(exerciseInlineDemoHTML(name)).querySelector(".cga-photo-guide")?.dataset.photoExercise === name &&
       exerciseInlineDemoHTML(name).includes('src="'+path+'"') && !exerciseInlineDemoHTML(name).includes("External video") &&
       exerciseVideoEmbedURL(name)===null);
   }

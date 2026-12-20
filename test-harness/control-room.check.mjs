@@ -282,9 +282,11 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
         doc.querySelector("#training-phases")?.open === false;
     }));
   const videoLink = dom.window.document.querySelector(".exercise h3 a.exercise-video-link");
-  check("preview forged: exercise names are links to their own pinned demo video (no photo toggle, no search results)",
-    !!videoLink && /^[A-Za-z0-9_-]{11}$/.test(videoLink.dataset.videoId ?? "") &&
-    videoLink.href.startsWith("https://www.youtube.com/watch?v=" + videoLink.dataset.videoId) &&
+  check("preview forged: exercise names link to their exact original two-image guides (no external player or photo toggle)",
+    !!videoLink && /^[a-z0-9-]+$/.test(videoLink.dataset.demoPhoto ?? "") &&
+    new URL(videoLink.href).pathname === dom.window.eval("exerciseVideoURL("+JSON.stringify(videoLink.dataset.exerciseVideo)+")") &&
+    new URL(videoLink.href).pathname === "/cga-photo-"+videoLink.dataset.demoPhoto+".webp" &&
+    !videoLink.dataset.videoId && !videoLink.dataset.videoLocal &&
     !dom.window.document.querySelector(".howto-toggle"));
   check("preview forged: no journal cache key was written",
     dom.window.localStorage.getItem("triphasic-training-journal-v2:preview-triphasic") === null);
@@ -406,3 +408,4 @@ const failures = results.filter(r => !r.pass);
 console.log(`\n${results.length - failures.length}/${results.length} control-room checks passed`);
 server.close();
 process.exit(failures.length ? 1 : 0);
+
