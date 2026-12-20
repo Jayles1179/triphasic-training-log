@@ -28,4 +28,9 @@ database_id = "eb3b7aa7-9719-4dc7-822f-4fbd6b17a0a9"
 # branch builds failed on every pull request. Do not reconnect it. build.mjs
 # uses only Node built-ins and resolves paths from its own location.
 [build]
-command = "node production-source/scripts/build.mjs"
+command = "node production-source/scripts/build.mjs --deploy"
+
+
+# Public, first-party exercise guide images only. No member data is stored here.
+[assets]
+directory = "./production-source/media"

@@ -1,5 +1,13 @@
 ## Mobile workout correction — 2026-12-19
 
+## 2026-12-19 — Complete first-party exercise guide catalog (release candidate)
+
+- Author 394 original articulated two-phase raster guides, grouped into 61 movement families and 16 deterministic batches. Keep the eight existing photo guide names and five sheets untouched; replace external video precedence for the full 402-name catalog.
+- Checkpoint and re-render 152 distinct exercises after visual review; zero unresolved renderer errors. Media integrity tests cover exact keys, file hashes, dimensions, and unchanged prior guide mappings.
+- Serve the new public WebP assets through the same existing Cloudflare Worker static asset directory; keep the production bundle small and preview bytes identical. No training, RPE, readiness, fatigue, accessory rotation, or program logic changes.
+- Require zero missing original guides, full template/set-card audit, all Node and harness tests, and exact-byte verification of every guide in the production workflow before closing #82. This entry does not claim that deployment has completed.
+
+
 - Shared timer dock and Coach are in flow; focused phone layouts reserve separate scrolling exercise space. FURNACE retains its clock and receives an in-flow Coach link. The clock state and journal are unchanged.
 - Numeric suggestions use the authored low end where available, and the exact Dumbbell split squat can start unloaded for calibration. Unfamiliar movements without a safe authored load require light calibration; prior-set progression and typed load protection remain intact; only completed same-exercise set data can guide the next set, and non-table movements hold or reduce conservatively. Guidance lives by the weight field.
 - New original two-pose WebP for the exact Dumbbell split squat, with matching in-app guide and production byte check. Other unconverted movements retain their specific fallbacks; complete catalog conversion remains open (Refs #82).
