@@ -216,7 +216,9 @@ async function restore() {
 // ---------- assessment ----------
 const year = new Date().getFullYear();
 const QUESTIONS = [
-  { key: "birthYear", title: "What year were you born?", why: "Age guides safe starting points. CGA programs are for adults 18+.", type: "year" },
+  { key: "birthYear", title: "About you", why: "CGA programs are for adults 18+. Height and weight are optional coaching context; they never set your lifting loads.", type: "year" },
+  { key: "pathway", title: "What are you training for?", options: cgaProgramMatch.PATHWAYS },
+  { key: "sport", title: "What sport do you train for?", why: "Choose no specific sport if you train for everyday life.", options: cgaProgramMatch.SPORTS },
   { key: "experience", title: "How much strength training have you done?", options: [
     ["new", "New to it", "Little or no lifting experience"], ["returning", "Returning", "I used to train and am getting back to it"],
     ["intermediate", "Consistent", "I’ve trained regularly for a year or more"], ["advanced", "Experienced", "Several years of structured barbell training"]] },
@@ -243,7 +245,13 @@ function assessment(step = 0) {
   const selected = v => q.multi ? (value ?? []).includes(v) : value === v;
   let body;
   if (q.type === "year") {
-    body = `<label>Birth year<input id="answer" type="number" inputmode="numeric" min="1900" max="${year}" value="${esc(value ?? "")}" placeholder="e.g. 1988"></label>`;
+    body = `<div class="card"><label>Birth year (for age)<input id="answer" type="number" inputmode="numeric" min="1900" max="${year}" value="${esc(value ?? "")}" placeholder="e.g. 1988"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label>Height (ft)<input id="height-ft" type="number" inputmode="numeric" min="3" max="7" value="${S.answers.heightCm ? Math.floor(Math.round(S.answers.heightCm/2.54)/12) : ""}" placeholder="Optional"></label>
+        <label>Height (in)<input id="height-in" type="number" inputmode="numeric" min="0" max="11" value="${S.answers.heightCm ? Math.round(S.answers.heightCm/2.54)%12 : ""}" placeholder="Optional"></label>
+      </div>
+      <label>Weight (lb)<input id="weight-lb" type="number" inputmode="decimal" min="66" max="662" value="${S.answers.weightKg ? Math.round(S.answers.weightKg/0.45359237) : ""}" placeholder="Optional"></label>
+      </div>`;
   } else if (q.type === "scale") {
     body = `<div class="choices" style="grid-template-columns:repeat(5,1fr)">${Array.from({ length: 10 }, (_, i) => i + 1).map(n =>
       `<button class="choice" style="justify-content:center" data-pick="${n}" aria-pressed="${selected(n)}">${n}</button>`).join("")}</div>`;
@@ -280,7 +288,21 @@ function pick(raw) {
 }
 async function nextQuestion() {
   const q = QUESTIONS[S.step];
-  if (q.type === "year") S.answers.birthYear = Number(document.getElementById("answer").value);
+  if (q.type === "year") {
+    const num = id => { const v = document.getElementById(id).value; return v === "" ? null : Number(v); };
+    const birthYear = num("answer"), ft = num("height-ft"), inch = num("height-in"), lb = num("weight-lb");
+    const heightCm = ft == null ? null : Math.round((ft*12+(inch ?? 0))*2.54*10)/10;
+    const weightKg = lb == null ? null : Math.round(lb*0.45359237*10)/10;
+    if ((ft == null && inch != null) || (ft != null && (!Number.isInteger(ft) || ft < 3 || ft > 7)) ||
+        (inch != null && (!Number.isInteger(inch) || inch < 0 || inch > 11)) ||
+        (heightCm != null && !(heightCm >= 120 && heightCm <= 230)) || (weightKg != null && !(weightKg >= 30 && weightKg <= 300))) {
+      document.getElementById("q-error").textContent = "Check your height and weight, or leave them blank."; return;
+    }
+    Object.assign(S.answers,{birthYear,heightCm,weightKg,units:"imperial"});
+  }
+  if (q.key === "sport" && S.answers.pathway === "sport" && S.answers.sport === "none") {
+    document.getElementById("q-error").textContent = "Choose your sport or all-around athlete."; return;
+  }
   const v = S.answers[q.key];
   const missing = v === undefined || v === null || (Array.isArray(v) && !v.length) || (q.type === "year" && !(v >= 1900 && v <= year));
   if (missing) { document.getElementById("q-error").textContent = q.type === "year" ? "Enter a valid birth year." : "Choose an answer to continue."; return; }
@@ -307,8 +329,9 @@ function recommendation() {
   }
   const entitled = S.me?.membership?.entitled;
   show(`<p class="eyebrow">Step 3 of 3 · Your program</p>
-  <h1 tabindex="-1">${esc(r.name)}</h1>
+  <div class="card"><p class="eyebrow">Recommended for you</p><h1 tabindex="-1">${esc(r.name)}</h1>
   <p class="lede">${esc(r.summary)}</p>
+  ${cgaProgramMatch.DETAILS[r.program] ? `<p>${esc(cgaProgramMatch.DETAILS[r.program].week)} · ${esc(cgaProgramMatch.DETAILS[r.program].minutes)} · ${esc(cgaProgramMatch.DETAILS[r.program].equipment)}</p>` : ""}</div>
   <div class="card"><h2>Why it fits you</h2><ul class="reasons">${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
   ${(r.alternatives ?? []).length ? `<div class="card"><h2>Your membership includes every program</h2><p style="margin:0 0 8px">Start here, and switch any time from “My programs.” Also a good fit for you:</p><ul class="reasons">${r.alternatives.map(id => cgaProgramMatch.PROGRAMS[id]).filter(Boolean).map(p => `<li><strong>${esc(p.name)}</strong> — ${esc(p.summary)}</li>`).join("")}</ul></div>` : ""}
   <div class="card"><h2>Before your first workout</h2><p style="margin:0">You’ll answer a short PAR-Q+ safety screening. Some answers keep effort capped until a CGA coach clears you — that’s by design. CGA Athletics is fitness programming and education, not medical care.</p></div>

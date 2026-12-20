@@ -36,6 +36,18 @@ assert.ok(speedPick.includes('Your best fit')&&speedPick.includes('IGNITION')&&s
 const newPick=await (await request(origin+'/programs/find?goal=speed&experience=new&equipment=gym&time=standard',{headers})).text();
 assert.ok(newPick.includes('Foundry Strength')&&newPick.includes('Functional Performance'),'New lifter wanting speed did not start on Foundry Strength with Functional Performance next');
 console.log('LIVE program finder: questions, plain-English guide, speed → IGNITION, new lifter → Foundry Strength');
+assert.ok(finderText.includes('action="/programs/profile-match"') && ['birthYear','heightFt','weightLb','pathway','sport','minutes','jobTier'].every(n=>finderText.includes('name="'+n+'"')));
+const intakeFields={units:'imperial',birthYear:'2003',heightFt:'6',heightIn:'1',weightLb:'200',pathway:'sport',sport:'football',goals:'sport',experience:'intermediate',jobTier:'1',equipment:'full_gym',daysPerWeek:'3',minutes:'60'};
+const intakePreview=async fields=>request(origin+'/programs/profile-match',{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields)});
+const sportPreview=await intakePreview(intakeFields);
+assert.equal(sportPreview.status,200); const sportHTML=await sportPreview.text();
+assert.match(sportHTML,/RECOMMENDED FOR YOU<\/span><strong>Athlete<\/strong>/);
+const workPreview=await intakePreview({...intakeFields,birthYear:'1980',pathway:'work',sport:'none',goals:'conditioning',jobTier:'3',equipment:'dumbbells',daysPerWeek:'2',minutes:'20'});
+assert.equal(workPreview.status,200);
+assert.match(await workPreview.text(),/RECOMMENDED FOR YOU<\/span><strong>FURNACE<\/strong>/);
+const underagePreview=await intakePreview({...intakeFields,birthYear:String(new Date().getFullYear()-16)});
+assert.doesNotMatch(await underagePreview.text(),/RECOMMENDED FOR YOU<\/span>/);
+console.log('LIVE CGA PERSONALIZED INTAKE: private demographic card, football Athlete, work FURNACE and adult-only recommendation verified');
 // Member-first experience and branding: verify the authenticated shell and
 // live finder and the exact tested PULSE, coach and session assets.
 assert.ok(shellHTML.includes('aria-label="Open CGA Coach, your in-app training guide"') && shellHTML.includes('<span>COACH</span>'));

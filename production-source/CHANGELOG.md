@@ -1,3 +1,9 @@
+## 2026-12-20 — Personalized program intake (Refs #118)
+
+- Added a mobile-friendly About you intake and sport/lifestyle pathways to the program finder, including birth year, optional height/weight, goals, training history, work demands, equipment and schedule. Member submissions save only the authenticated member’s profile; coach previews remain read-only and no demographics appear in URL parameters.
+- The existing recommendation engine routes qualified sport profiles to existing Athlete, IGNITION or Functional Performance, short work/busy profiles to FURNACE, and beginners to Foundry Strength. The recommendation uses actual catalog durations and does not compute loads from height or weight. The app assessment and existing About you profile use the same pathway context; screening, readiness, RPE, entitlements and program journals are unchanged.
+- Added regression and authenticated live checks, including the adults-only boundary. Native iOS source changes require the next signed app build; the web flow deploys through the normal CGA workflow.
+
 ## 2026-12-20 — Keep set entry directly beneath exercise photos
 
 - The visible two-pose guide is immediately followed by set entry on the active card. Optional technique and coaching no longer interrupt that flow. Time-based exercises retain the independent set timer; load recommendations and all existing log fields and rules remain available.
