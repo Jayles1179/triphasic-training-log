@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-fatigue-dock')&&shellHTML.includes('style.css?v=20261219-voice-dock')&&shellHTML.includes('exercise-videos.js?v=20261219-original-catalog'));
+assert.ok(shellHTML.includes('app.js?v=20261219-fatigue-dock')&&shellHTML.includes('style.css?v=20261219-voice-dock')&&shellHTML.includes('exercise-videos.js?v=20261220-realistic-guides'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -244,6 +244,16 @@ for(let i=0;i<guidePaths.length;i+=12) await Promise.all(guidePaths.slice(i,i+12
   }
   assert.equal(response.status,200,path);assert.match(response.headers.get('content-type'),/^image\/webp(?:;|$)/);assert.deepEqual(actual,expected,path);
 }));
+const guideManifest=JSON.parse(await readFile(new URL('./artifacts/missing-demos.json',import.meta.url),'utf8'));
+const realisticGuides=guideManifest.entries.filter(entry=>entry.source==="original AI-generated photorealistic two-phase exercise demonstration");
+assert.ok(realisticGuides.length>0);
+for(const entry of realisticGuides) {
+  const realCard=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(entry.exercise)+')',guidanceContext);
+  assert.ok(realCard.includes('/cga-photo-'+entry.slug+'.webp'),entry.exercise);
+  assert.ok(realCard.includes(`width="${entry.width}" height="${entry.height}"`),entry.exercise);
+  assert.match(realCard,/AI-generated photo guide/,entry.exercise);
+}
+console.log('LIVE REALISTIC EXERCISE CARDS: '+realisticGuides.length+' exact-name two-pose photos rendered by the workout template and served byte-identical');
 console.log('LIVE ORIGINAL GUIDE COVERAGE: '+originalGuideNames.length+' exact names, '+guidePaths.length+' unique first-party WebP images, zero missing, every asset byte-identical');
 {
 }

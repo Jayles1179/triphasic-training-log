@@ -308,6 +308,7 @@ def render(p,fn,target,view,scale):
     scene.render.filepath=str(fn);bpy.ops.render.render(write_still=True)
 def main():
     for e in entries:
+        if e.get("source") == "original AI-generated photorealistic two-phase exercise demonstration":continue
         if not first<=e['batch']<=last:continue
         if len(argv)>2 and e['id'] not in set(map(int,argv[2:])):continue
         name=e['exercise'];slug=e['slug'];dest=out/('cga-photo-'+slug+'.webp')

@@ -45,7 +45,13 @@ test('original generated guide bytes, dimensions, exact registry and no orphan a
     assert.ok(g.alt.includes(e.exercise));assert.equal(exerciseVideoURL(e.exercise),'/cga-photo-'+e.slug+'.webp');
     const b=readFileSync(path(e.asset));assert.ok(b.length>1000&&b.length<150000,e.exercise);
     assert.equal(b.length,e.bytes);assert.equal(createHash('sha256').update(b).digest('hex'),e.sha256,e.exercise);
-    assert.deepEqual(dimensions(b),[960,640],e.exercise);
+    const realistic=e.source==="original AI-generated photorealistic two-phase exercise demonstration";
+    const expected=realistic?[e.width,e.height]:[960,640];
+    if (realistic) assert.ok(expected[0]===1440&&expected[1]===960 || expected[0]===960&&expected[1]===640,e.exercise);
+    assert.deepEqual(dimensions(b),expected,e.exercise);
+    assert.deepEqual([e.width,e.height],expected,e.exercise);
+    assert.match(exerciseInlineDemoHTML(e.exercise),new RegExp(`width="${expected[0]}" height="${expected[1]}"`),e.exercise);
+    if (realistic) assert.match(g.alt,/AI-generated photo guide/,e.exercise);
   }
 });
 test('all eight existing guide names still map to the original five photo files',()=>{

@@ -3,15 +3,22 @@
   "baseline": "2aab7a0c7e669260c9caf837398bdcc45893151f",
   "date": "2026-12-20",
   "scope": "Photorealistic upgrade, distinct from technical first-party two-image coverage.",
-  "method": "Image generation, individual visual inspection of actual two panels, review of named equipment, positions and leg/arm placement, WebP 960x640, SHA-256.",
-  "limitation": "Visual checks are not independent strength-coach/clinical certification. Only listed names upgraded by this PR. Do not claim the procedural catalog is photorealistic.",
+  "method": "Individual visual checks of both poses, equipment, hand and foot placement, WebP dimensions and SHA-256.",
+  "limitation": "Visual checks do not provide independent coaching or clinical certification. The catalog counts photorealistic replacements separately from existing guide coverage.",
   "approved_for_staging": [
     {
       "exercise": "Back squat",
       "slug": "back-squat-2c449a9f",
-      "sha256": "e2b34e11beb4ea4ad80f37f1f8352e9dffb209fd10d03d826d8d336a79f051c9",
-      "bytes": 57728,
-      "note": "Bar across back in both panels; planted feet and knee tracking shown in standing and bottom position."
+      "sha256": "6468d843475057644b3c5b604e91653ccc89eca7d90c37fa85fdc5cbad32fc1f",
+      "bytes": 75892,
+      "note": "Standard barbell across the back, full foot contact, and a visible change from standing to the squat."
+    },
+    {
+      "exercise": "Band pull-apart",
+      "slug": "band-pull-apart-14e55336",
+      "sha256": "75809c698e21f39af968e90d11bb9d92064250a830ca87ef9c8608a1a6bd51dd",
+      "bytes": 58416,
+      "note": "Both hands hold the same flat band; it moves from straight ahead to extended across the chest."
     },
     {
       "exercise": "Barbell deadlift",
@@ -26,6 +33,62 @@
       "sha256": "834bd383bd873d456c9014bcef41194317996a26be0d31b4c2610738f3bfd8cc",
       "bytes": 57046,
       "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
+    },
+    {
+      "exercise": "Box jump",
+      "slug": "box-jump-3c303660",
+      "sha256": "f10489c22778941268cb1bd9e27007576b050bfc4784a8ec6fa0b578f1358110",
+      "bytes": 58354,
+      "note": "Shows the unloaded position in front of the box and a two-foot landing atop the box with bent knees."
+    },
+    {
+      "exercise": "Dumbbell bench press",
+      "slug": "dumbbell-bench-press-bf0d26b0",
+      "sha256": "7c6493b73195273573541f508249f76905e53a688edf2ce8276394eb8327f7be",
+      "bytes": 68802,
+      "note": "Both dumbbells and the flat bench are visible; wrist and elbow alignment reads at chest height and at the press."
+    },
+    {
+      "exercise": "Dumbbell Romanian deadlift",
+      "slug": "dumbbell-romanian-deadlift-2be52bed",
+      "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
+      "bytes": 58456,
+      "note": "Both dumbbells stay close to the legs while the hips move back and the knees remain softly bent."
+    },
+    {
+      "exercise": "Farmer carry",
+      "slug": "farmer-carry-06325cfd",
+      "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
+      "bytes": 74812,
+      "note": "Equal dumbbells hang at the sides with a level torso and feet visible across two walking frames."
+    },
+    {
+      "exercise": "Push-up",
+      "slug": "push-up-e0a78c5e",
+      "sha256": "abb8858651a72ce9e314cdda633c2e69146224345fea50bb5d6d010b2b805a4f",
+      "bytes": 54940,
+      "note": "Hands and toes stay planted, and the athlete lowers as a unit from a straight-arm plank."
+    },
+    {
+      "exercise": "Rear-foot-elevated split squat",
+      "slug": "rear-foot-elevated-split-squat-0719e42b",
+      "sha256": "04e34ffc1f6088c67fbafc704f10a80598a9137f0a62b28fb9d625c07bdfdcc3",
+      "bytes": 62050,
+      "note": "Rear shoe stays on the box and front foot stays grounded as the rear knee lowers."
+    },
+    {
+      "exercise": "Seated cable row",
+      "slug": "seated-cable-row-e2117131",
+      "sha256": "d25d1c251a31866ff1aee3c3c4bb9b0070e09e9d96e28a00e3cf118979cec312",
+      "bytes": 86458,
+      "note": "The single handle and tether stay connected; feet are braced, elbows bend, and torso remains steady."
+    },
+    {
+      "exercise": "Wall sit",
+      "slug": "wall-sit-d8740765",
+      "sha256": "678a30161087e68d6ea8970469c364fc3795826cadb81b93e303e019ddcd6374",
+      "bytes": 64914,
+      "note": "Back stays against the wall as the athlete lowers to the hold with both feet planted."
     }
   ],
   "rejected": [
@@ -94,10 +157,6 @@
     {
       "exercise": "Band Pallof press",
       "slug": "band-pallof-press-f13e1c32"
-    },
-    {
-      "exercise": "Band pull-apart",
-      "slug": "band-pull-apart-14e55336"
     },
     {
       "exercise": "Band pull-through",
@@ -258,10 +317,6 @@
     {
       "exercise": "Bodyweight squats + brisk walk",
       "slug": "bodyweight-squats-brisk-walk-9312d376"
-    },
-    {
-      "exercise": "Box jump",
-      "slug": "box-jump-3c303660"
     },
     {
       "exercise": "Box squat",
@@ -432,10 +487,6 @@
       "slug": "double-dumbbell-front-rack-carry-ecd110c6"
     },
     {
-      "exercise": "Dumbbell bench press",
-      "slug": "dumbbell-bench-press-bf0d26b0"
-    },
-    {
       "exercise": "Dumbbell box squat",
       "slug": "dumbbell-box-squat-063d98e7"
     },
@@ -494,10 +545,6 @@
     {
       "exercise": "Dumbbell reverse lunge",
       "slug": "dumbbell-reverse-lunge-de66111b"
-    },
-    {
-      "exercise": "Dumbbell Romanian deadlift",
-      "slug": "dumbbell-romanian-deadlift-2be52bed"
     },
     {
       "exercise": "Dumbbell row",
@@ -602,10 +649,6 @@
     {
       "exercise": "Extra Work Day — incline walk + band work",
       "slug": "extra-work-day-incline-walk-band-work-c8f79bc2"
-    },
-    {
-      "exercise": "Farmer carry",
-      "slug": "farmer-carry-06325cfd"
     },
     {
       "exercise": "Farmer's carry",
@@ -1064,10 +1107,6 @@
       "slug": "push-press-c1ed44dc"
     },
     {
-      "exercise": "Push-up",
-      "slug": "push-up-e0a78c5e"
-    },
-    {
       "exercise": "Quadruped reach-through",
       "slug": "quadruped-reach-through-ae03f883"
     },
@@ -1090,10 +1129,6 @@
     {
       "exercise": "Rear-delt raise",
       "slug": "rear-delt-raise-7d0186c8"
-    },
-    {
-      "exercise": "Rear-foot-elevated split squat",
-      "slug": "rear-foot-elevated-split-squat-0719e42b"
     },
     {
       "exercise": "Recovery walk",
@@ -1138,10 +1173,6 @@
     {
       "exercise": "Seated ankle dorsiflexion",
       "slug": "seated-ankle-dorsiflexion-e205b157"
-    },
-    {
-      "exercise": "Seated cable row",
-      "slug": "seated-cable-row-e2117131"
     },
     {
       "exercise": "Seated dumbbell calf raise",
@@ -1578,10 +1609,6 @@
     {
       "exercise": "Wall push-up",
       "slug": "wall-push-up-a00f0ec1"
-    },
-    {
-      "exercise": "Wall sit",
-      "slug": "wall-sit-d8740765"
     },
     {
       "exercise": "Wall-supported shin raise",

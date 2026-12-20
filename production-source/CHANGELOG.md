@@ -1,3 +1,8 @@
+## 2026-12-20 — Realistic studio exercise cards
+
+- Publish ten visually reviewed 1440×960 two-pose studio guides with a consistent athlete and wardrobe. The Back squat image uses this studio version. The independently reviewed Barbell deadlift and Barbell front squat guides stay available at their existing slugs.
+- Encode approved images offline and keep the exact exercise mapping across templates. The live smoke checks realistic guide markup and byte-identical media.
+
 ## Photorealistic original guides — 2026-12-20
 
 - Replace exactly three procedural movement guide assets (Back squat, Barbell deadlift, Barbell front squat) with original AI-generated two-panel photographs, individually inspected for correct equipment and positions. The front squat uses an explicit crossed-arm rack. Reject inaccurate candidates rather than publishing them.
