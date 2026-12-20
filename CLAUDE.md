@@ -21,6 +21,10 @@ The Worker bundle `production-source/dist/server/index.js` is build output and i
 
 Production deploys only through the GitHub **Deploy Triphasic Training Log** workflow: full tests, deploy, live asset check, authenticated readiness check. Cloudflare's Git builder (Workers Builds) is disconnected because it deployed untested code (2026-12-09, commit 2e18809 went live after the GitHub tests failed). Never reconnect Workers Builds or add another deploy path that skips the test gate. If a "Workers Builds" check ever appears on a commit again, treat it as a production-safety problem and tell Jason.
 
+## Debug production through Cloudflare first — save credits (Jason, 2026-12-20)
+
+Workers Logs is on for the `triphasic-training-log` Worker (`[observability]` in `wrangler.toml`, Workers Free plan, $0). When something breaks on cgaathletics.fit or app.cgaathletics.fit, read the Worker's logs, deployments and D1 state through the Cloudflare connector (or the Workers observability query API) before asking Jason for screenshots, pasted errors or step-by-step reproduction. Read-only: the connector is never a deploy path — production still deploys only through the GitHub workflow above.
+
 ## Exercise demonstrations — every exercise, every template (Jason, 2026-12-18)
 
 Updated by Jason’s approval of the CGA original two-pose card. Every active set names the actual performed exercise. First-party exact-name visual guides take precedence over external videos and open enlarged in-app; no generic or mismatched movement substitutions. Keep the existing exact embedded demo as an optional quiet disclosure until that exercise has a reviewed original guide. Existing local MP4s remain available. The original-catalog migration is not complete until every exercise has its own individually reviewed media. The same coverage, no search, no off-app redirect, no paid service, and live production checks apply.

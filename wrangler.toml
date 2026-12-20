@@ -31,6 +31,19 @@ database_id = "eb3b7aa7-9719-4dc7-822f-4fbd6b17a0a9"
 command = "node production-source/scripts/build.mjs --deploy"
 
 
+# Workers Logs (Jason, 2026-12-20): lets Claude read production errors and
+# request logs straight from Cloudflare through the Cloudflare connector, so
+# debugging doesn't burn AI credits on screenshots and pasted errors. The
+# account is on the Workers Free plan: 0.5 GB/day ingestion, 7-day retention,
+# and Cloudflare simply stops ingesting at the daily cap — it never bills.
+# Keep this $0: do not turn on traces/export destinations that need Paid.
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = true
+head_sampling_rate = 1
+
 # Public, first-party exercise guide images only. No member data is stored here.
 [assets]
 directory = "./production-source/media"
