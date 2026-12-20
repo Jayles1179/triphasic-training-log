@@ -1,3 +1,21 @@
+## 2026-12-20 — Connected equipment (Phase 1) and older-iPhone voice fix
+
+Jason: log home-equipment workouts (Echelon, Peloton, NordicTrack, Stride) in one place, and make voice set logging fail gracefully on older iPhones.
+
+**Connected equipment, Phase 1** (`worker/connected.mjs`, bundled ahead of the Worker)
+- New page `/connected` (linked from the Conditioning tab): Echelon (Connect bikes, rowers, Stride treadmills), Peloton, NordicTrack · ProForm (iFIT) and Other. Each card states how it connects and whether that path is live today: Apple Health (coming with the next iPhone app build), Strava (coming soon; turns "Ready" once its secrets exist) and Quick log (ready). Per-source "I use this" flags.
+- Quick log: equipment, activity, date (no future, last 12 months), minutes (1–360), optional miles and calories. Shows the member's recent equipment workouts.
+- Schema (created on first use, D1): `connected_sources` (member × source flag), `imported_workouts` (one row per workout, primary key member × dedupe key), `strava_webhook_events` (queued Strava activity events).
+- De-duplication: keys `manual:<form nonce>` (a double tap stores once), `strava:<activity id>`, `healthkit:<workout uuid>`; a cross-provider fingerprint (same activity and day, start within 10 min when known, duration within 2 min) reports the same session from a second provider as a duplicate instead of storing it.
+- API: `GET /api/connected` (own flags, method status, recent workouts), `POST /api/connected/import` (same-origin JSON; manual provider only in Phase 1). Strava webhook `GET/POST /api/strava/webhook` answers Strava's challenge and queues activity events for the configured subscription only; it returns 503 until `STRAVA_CLIENT_ID`, `STRAVA_VERIFY_TOKEN` and `STRAVA_SUBSCRIPTION_ID` are set. Fetching activities needs each member's Strava OAuth (Phase 2). No paid service.
+- Guards: signed-out 401/redirect, age-gate hold, same-origin writes, control-room previews read-only, each member sees only their own data.
+
+**Older-iPhone voice fix**
+- `voice-set.js` used a regex lookbehind, a syntax error on Safari before 16.4, so the file failed to load there (the app itself kept working; voice silently vanished with a console error). Rewritten without lookbehind, `Array#at` or `Object.hasOwn`; voice is offered only where speech recognition and a modal dialog both exist, otherwise no button and no error. `trainer-coaching.js` `.at(-1)` replaced too.
+
+Assets 20261220-equipment (conditioning.js, trainer-coaching.js, voice-set.js); voice-set.js and conditioning.js join the deploy's live asset check. Tests: new `test-harness/connected-equipment.check.mjs` and `test-harness/legacy-safari.check.mjs`; production smoke adds LIVE CONNECTED EQUIPMENT (signed-out refusal, page and API, same-key import stored once, cross-site refusal, Strava off until configured).
+Rollback: revert the merge. The new tables are additive and unused by existing features.
+
 ## 2026-12-20 — Second realistic studio card release
 
 - Publish nine newly rendered two-pose studio images and reuse reviewed positions for seven exact movement aliases or prescription variants. Variants retain their own catalog names and their workout-specific tempo, load and reps.

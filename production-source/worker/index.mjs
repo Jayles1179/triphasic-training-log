@@ -1793,6 +1793,10 @@ const worker = {
     const membershipResponse = await membershipRoutes(request, env, url);
     if (membershipResponse) return membershipResponse;
     const account = await accountForRequest(request, env);
+    // Connected equipment: the page, its API and the (off-until-configured)
+    // Strava webhook — worker/connected.mjs.
+    const connectedResponse = await connectedRoutes(request, env, account, url);
+    if (connectedResponse) return connectedResponse;
     // Custom training is a separate account-scoped local module; existing
     // program journals, entitlement routing and screening are untouched.
     if (url.pathname === "/library" || url.pathname === "/builder" ||

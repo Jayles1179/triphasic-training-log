@@ -151,7 +151,8 @@ function renderConditioning() {
     <h2>Conditioning history</h2>${history.length ? `<ul class="history">${history.map(([date,entry])=>
       `<li><div><strong>${escapeHTML(entry.activity)}</strong><small>${date} · ${entry.minutes} min${entry.miles ? " · "+entry.miles+" mi" : ""}</small></div>
       <button type="button" class="button" data-conditioning-history="${date}" aria-label="Open conditioning log for ${date}">Open</button></li>`).join("")}</ul>` :
-      '<p class="muted">Saved conditioning sessions will appear here.</p>'}</aside>
+      '<p class="muted">Saved conditioning sessions will appear here.</p>'}
+    <p class="muted connected-link"><a href="/connected">Connected equipment</a> — log rides, runs and rows from Echelon, Peloton, NordicTrack and other home equipment.</p></aside>
     <section class="panel"><div class="session-head"><div><p class="eyebrow">${dateLabel}</p><h2>Conditioning</h2></div></div>
     <div class="conditioning-filters"><label class="field">Session date<input id="conditioning-date" type="date" min="2000-01-01" max="2100-12-31" value="${conditioningDate}"></label>
     <label class="field">Training week<select id="conditioning-week">${typeof cgaCycleWeekOptions === "function" ? cgaCycleWeekOptions(week) : weeks.map((item,index)=>`<option value="${index}" ${week===index?"selected":""}>Week ${index+1} · ${item.phase}</option>`).join("")}</select></label></div>
