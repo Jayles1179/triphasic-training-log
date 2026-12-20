@@ -1,0 +1,1634 @@
+{
+  "schema": 1,
+  "baseline": "2aab7a0c7e669260c9caf837398bdcc45893151f",
+  "date": "2026-12-20",
+  "scope": "Photorealistic upgrade, distinct from technical first-party two-image coverage.",
+  "method": "Individual visual checks of both poses, equipment, hand and foot placement, WebP dimensions and SHA-256.",
+  "limitation": "Visual checks do not provide independent coaching or clinical certification. The catalog counts photorealistic replacements separately from existing guide coverage.",
+  "approved_for_staging": [
+    {
+      "exercise": "Back squat",
+      "slug": "back-squat-2c449a9f",
+      "sha256": "6468d843475057644b3c5b604e91653ccc89eca7d90c37fa85fdc5cbad32fc1f",
+      "bytes": 75892,
+      "note": "Standard barbell across the back, full foot contact, and a visible change from standing to the squat."
+    },
+    {
+      "exercise": "Band pull-apart",
+      "slug": "band-pull-apart-14e55336",
+      "sha256": "75809c698e21f39af968e90d11bb9d92064250a830ca87ef9c8608a1a6bd51dd",
+      "bytes": 58416,
+      "note": "Both hands hold the same flat band; it moves from straight ahead to extended across the chest."
+    },
+    {
+      "exercise": "Barbell deadlift",
+      "slug": "barbell-deadlift-f4e6c3ff",
+      "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
+      "bytes": 66598,
+      "note": "Plates on floor in setup; straight arms, hip and knee extension in finish; bar close to body."
+    },
+    {
+      "exercise": "Barbell front squat",
+      "slug": "barbell-front-squat-948c1e25",
+      "sha256": "834bd383bd873d456c9014bcef41194317996a26be0d31b4c2610738f3bfd8cc",
+      "bytes": 57046,
+      "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
+    },
+    {
+      "exercise": "Box jump",
+      "slug": "box-jump-3c303660",
+      "sha256": "f10489c22778941268cb1bd9e27007576b050bfc4784a8ec6fa0b578f1358110",
+      "bytes": 58354,
+      "note": "Shows the unloaded position in front of the box and a two-foot landing atop the box with bent knees."
+    },
+    {
+      "exercise": "Dumbbell bench press",
+      "slug": "dumbbell-bench-press-bf0d26b0",
+      "sha256": "7c6493b73195273573541f508249f76905e53a688edf2ce8276394eb8327f7be",
+      "bytes": 68802,
+      "note": "Both dumbbells and the flat bench are visible; wrist and elbow alignment reads at chest height and at the press."
+    },
+    {
+      "exercise": "Dumbbell Romanian deadlift",
+      "slug": "dumbbell-romanian-deadlift-2be52bed",
+      "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
+      "bytes": 58456,
+      "note": "Both dumbbells stay close to the legs while the hips move back and the knees remain softly bent."
+    },
+    {
+      "exercise": "Farmer carry",
+      "slug": "farmer-carry-06325cfd",
+      "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
+      "bytes": 74812,
+      "note": "Equal dumbbells hang at the sides with a level torso and feet visible across two walking frames."
+    },
+    {
+      "exercise": "Push-up",
+      "slug": "push-up-e0a78c5e",
+      "sha256": "abb8858651a72ce9e314cdda633c2e69146224345fea50bb5d6d010b2b805a4f",
+      "bytes": 54940,
+      "note": "Hands and toes stay planted, and the athlete lowers as a unit from a straight-arm plank."
+    },
+    {
+      "exercise": "Rear-foot-elevated split squat",
+      "slug": "rear-foot-elevated-split-squat-0719e42b",
+      "sha256": "04e34ffc1f6088c67fbafc704f10a80598a9137f0a62b28fb9d625c07bdfdcc3",
+      "bytes": 62050,
+      "note": "Rear shoe stays on the box and front foot stays grounded as the rear knee lowers."
+    },
+    {
+      "exercise": "Seated cable row",
+      "slug": "seated-cable-row-e2117131",
+      "sha256": "d25d1c251a31866ff1aee3c3c4bb9b0070e09e9d96e28a00e3cf118979cec312",
+      "bytes": 86458,
+      "note": "The single handle and tether stay connected; feet are braced, elbows bend, and torso remains steady."
+    },
+    {
+      "exercise": "Wall sit",
+      "slug": "wall-sit-d8740765",
+      "sha256": "678a30161087e68d6ea8970469c364fc3795826cadb81b93e303e019ddcd6374",
+      "bytes": 64914,
+      "note": "Back stays against the wall as the athlete lowers to the hold with both feet planted."
+    }
+  ],
+  "rejected": [
+    {
+      "exercise": "Barbell bench press",
+      "reason": "First attempt placed bar too high near neck; replacement generation did not complete. Retain existing guide, pending realistic replacement."
+    },
+    {
+      "exercise": "Barbell front squat",
+      "reason": "First attempt had ambiguous grip; accepted second attempt with clear crossed-arm front rack."
+    }
+  ],
+  "remaining_procedural": [
+    {
+      "exercise": "Acceleration wall drive",
+      "slug": "acceleration-wall-drive-913ebb21"
+    },
+    {
+      "exercise": "Aerobic run–walk",
+      "slug": "aerobic-runwalk-cc51f345"
+    },
+    {
+      "exercise": "Air squats + row",
+      "slug": "air-squats-row-7c909b65"
+    },
+    {
+      "exercise": "Alactic bike sprints",
+      "slug": "alactic-bike-sprints-56e41084"
+    },
+    {
+      "exercise": "Alactic bike sprints + steady ride",
+      "slug": "alactic-bike-sprints-steady-ride-e0b2bc8c"
+    },
+    {
+      "exercise": "Alactic rowing sprints",
+      "slug": "alactic-rowing-sprints-7d3479da"
+    },
+    {
+      "exercise": "Alactic rowing sprints + steady row",
+      "slug": "alactic-rowing-sprints-steady-row-962e9185"
+    },
+    {
+      "exercise": "Alactic treadmill sprints",
+      "slug": "alactic-treadmill-sprints-382bd4e3"
+    },
+    {
+      "exercise": "Alactic treadmill sprints + steady walk",
+      "slug": "alactic-treadmill-sprints-steady-walk-d6250498"
+    },
+    {
+      "exercise": "Assisted pull-up",
+      "slug": "assisted-pull-up-24d26923"
+    },
+    {
+      "exercise": "Back squat primer",
+      "slug": "back-squat-primer-2bc3a4d6"
+    },
+    {
+      "exercise": "Band crunch",
+      "slug": "band-crunch-9abccfa8"
+    },
+    {
+      "exercise": "Band face pull",
+      "slug": "band-face-pull-931c6e8d"
+    },
+    {
+      "exercise": "Band Pallof press",
+      "slug": "band-pallof-press-f13e1c32"
+    },
+    {
+      "exercise": "Band pull-through",
+      "slug": "band-pull-through-ac308d37"
+    },
+    {
+      "exercise": "Band pulldown",
+      "slug": "band-pulldown-d15945cb"
+    },
+    {
+      "exercise": "Band push-up",
+      "slug": "band-push-up-0845b95b"
+    },
+    {
+      "exercise": "Band pushdown",
+      "slug": "band-pushdown-8e9f5ba3"
+    },
+    {
+      "exercise": "Band row",
+      "slug": "band-row-ecdcae26"
+    },
+    {
+      "exercise": "Band-assisted pull-up",
+      "slug": "band-assisted-pull-up-8baa1c5e"
+    },
+    {
+      "exercise": "Band-assisted vertical jump or pogos",
+      "slug": "band-assisted-vertical-jump-or-pogos-f968d70b"
+    },
+    {
+      "exercise": "Band-resisted push-up",
+      "slug": "band-resisted-push-up-294c1d1a"
+    },
+    {
+      "exercise": "Banded abduction",
+      "slug": "banded-abduction-c8b0761b"
+    },
+    {
+      "exercise": "Barbell bench press",
+      "slug": "barbell-bench-press-1e520ed3"
+    },
+    {
+      "exercise": "Barbell block pull",
+      "slug": "barbell-block-pull-49b6b2b8"
+    },
+    {
+      "exercise": "Barbell floor press",
+      "slug": "barbell-floor-press-640a647b"
+    },
+    {
+      "exercise": "Barbell glute bridge",
+      "slug": "barbell-glute-bridge-78795007"
+    },
+    {
+      "exercise": "Barbell incline press",
+      "slug": "barbell-incline-press-8a013fb9"
+    },
+    {
+      "exercise": "Barbell overhead press",
+      "slug": "barbell-overhead-press-22b5faf7"
+    },
+    {
+      "exercise": "Barbell Romanian deadlift",
+      "slug": "barbell-romanian-deadlift-66052fc1"
+    },
+    {
+      "exercise": "Barbell row",
+      "slug": "barbell-row-41e34473"
+    },
+    {
+      "exercise": "Barbell speed deadlift",
+      "slug": "barbell-speed-deadlift-4e8d4000"
+    },
+    {
+      "exercise": "Bear crawl",
+      "slug": "bear-crawl-0ca0b6ba"
+    },
+    {
+      "exercise": "Below-knee hang power clean",
+      "slug": "below-knee-hang-power-clean-4ce5359f"
+    },
+    {
+      "exercise": "Bench-supported dumbbell row",
+      "slug": "bench-supported-dumbbell-row-878fe61a"
+    },
+    {
+      "exercise": "Benchmark — broad jump",
+      "slug": "benchmark-broad-jump-4207cd97"
+    },
+    {
+      "exercise": "Benchmark — power clean heavy single",
+      "slug": "benchmark-power-clean-heavy-single-ce5dd65e"
+    },
+    {
+      "exercise": "Benchmark — squat top set",
+      "slug": "benchmark-squat-top-set-a4ac194c"
+    },
+    {
+      "exercise": "Benchmark — vertical jump",
+      "slug": "benchmark-vertical-jump-36a528fa"
+    },
+    {
+      "exercise": "Benchmark · Goblet squat reps",
+      "slug": "benchmark-goblet-squat-reps-9788b0a0"
+    },
+    {
+      "exercise": "Benchmark · Hip thrust top set",
+      "slug": "benchmark-hip-thrust-top-set-5ba2cbfe"
+    },
+    {
+      "exercise": "Benchmark · Side plank hold",
+      "slug": "benchmark-side-plank-hold-119fc0c5"
+    },
+    {
+      "exercise": "Bent-knee calf raise",
+      "slug": "bent-knee-calf-raise-e6e82f50"
+    },
+    {
+      "exercise": "Bent-knee side plank",
+      "slug": "bent-knee-side-plank-5b743d71"
+    },
+    {
+      "exercise": "Bent-knee side plank reach-through",
+      "slug": "bent-knee-side-plank-reach-through-8d69db9c"
+    },
+    {
+      "exercise": "Bent-over dumbbell row",
+      "slug": "bent-over-dumbbell-row-67e5ab98"
+    },
+    {
+      "exercise": "Bike + farmer carry",
+      "slug": "bike-farmer-carry-354c6d94"
+    },
+    {
+      "exercise": "Bird dog",
+      "slug": "bird-dog-f6c91bdf"
+    },
+    {
+      "exercise": "Board press",
+      "slug": "board-press-528615d2"
+    },
+    {
+      "exercise": "Bodyweight box squat",
+      "slug": "bodyweight-box-squat-c85efe7f"
+    },
+    {
+      "exercise": "Bodyweight reverse lunge",
+      "slug": "bodyweight-reverse-lunge-65969c55"
+    },
+    {
+      "exercise": "Bodyweight split squat",
+      "slug": "bodyweight-split-squat-9e85b457"
+    },
+    {
+      "exercise": "Bodyweight squat",
+      "slug": "bodyweight-squat-52021c0b"
+    },
+    {
+      "exercise": "Bodyweight squats + brisk walk",
+      "slug": "bodyweight-squats-brisk-walk-9312d376"
+    },
+    {
+      "exercise": "Box squat",
+      "slug": "box-squat-3bbb3606"
+    },
+    {
+      "exercise": "Brisk intervals + recovery",
+      "slug": "brisk-intervals-recovery-9c705e19"
+    },
+    {
+      "exercise": "Brisk treadmill walk",
+      "slug": "brisk-treadmill-walk-5537459c"
+    },
+    {
+      "exercise": "Brisk walk + bodyweight squats",
+      "slug": "brisk-walk-bodyweight-squats-1ac8529e"
+    },
+    {
+      "exercise": "Brisk walking intervals",
+      "slug": "brisk-walking-intervals-dc05d5dd"
+    },
+    {
+      "exercise": "Broad hip snap",
+      "slug": "broad-hip-snap-5a48b5b2"
+    },
+    {
+      "exercise": "Broad jump",
+      "slug": "broad-jump-2e48b517"
+    },
+    {
+      "exercise": "Burpee",
+      "slug": "burpee-9ebce038"
+    },
+    {
+      "exercise": "Cable chest press",
+      "slug": "cable-chest-press-24a89fd2"
+    },
+    {
+      "exercise": "Cable face pull",
+      "slug": "cable-face-pull-17200d41"
+    },
+    {
+      "exercise": "Cable glute kickback",
+      "slug": "cable-glute-kickback-cad8ed1f"
+    },
+    {
+      "exercise": "Cable hip abduction",
+      "slug": "cable-hip-abduction-b9b14868"
+    },
+    {
+      "exercise": "Cable lat pulldown",
+      "slug": "cable-lat-pulldown-f4dc933d"
+    },
+    {
+      "exercise": "Cable lateral raise",
+      "slug": "cable-lateral-raise-fc6e3e25"
+    },
+    {
+      "exercise": "Cable lift",
+      "slug": "cable-lift-8845a2e1"
+    },
+    {
+      "exercise": "Cable Pallof press",
+      "slug": "cable-pallof-press-0218ce4c"
+    },
+    {
+      "exercise": "Cable pull-through",
+      "slug": "cable-pull-through-19646e03"
+    },
+    {
+      "exercise": "Cable pushdown",
+      "slug": "cable-pushdown-ff0b2cd7"
+    },
+    {
+      "exercise": "Cable reverse fly",
+      "slug": "cable-reverse-fly-2a5d5f33"
+    },
+    {
+      "exercise": "Cable wood chop",
+      "slug": "cable-wood-chop-7b7d763f"
+    },
+    {
+      "exercise": "Chest-supported DB row",
+      "slug": "chest-supported-db-row-1a81830e"
+    },
+    {
+      "exercise": "Chest-supported dumbbell reverse fly",
+      "slug": "chest-supported-dumbbell-reverse-fly-a9301a7f"
+    },
+    {
+      "exercise": "Chest-supported dumbbell row",
+      "slug": "chest-supported-dumbbell-row-4ec76e74"
+    },
+    {
+      "exercise": "Chin-up",
+      "slug": "chin-up-6eb2d1ea"
+    },
+    {
+      "exercise": "Close-grip bench press",
+      "slug": "close-grip-bench-press-2d6cd57b"
+    },
+    {
+      "exercise": "Close-grip incline press",
+      "slug": "close-grip-incline-press-f89edf53"
+    },
+    {
+      "exercise": "Close-grip push-up",
+      "slug": "close-grip-push-up-76545798"
+    },
+    {
+      "exercise": "Conversational run",
+      "slug": "conversational-run-f70239f6"
+    },
+    {
+      "exercise": "Counter push-up",
+      "slug": "counter-push-up-76fb5155"
+    },
+    {
+      "exercise": "DB bench press",
+      "slug": "db-bench-press-69ed8d18"
+    },
+    {
+      "exercise": "DB farmer carry",
+      "slug": "db-farmer-carry-9f3848a3"
+    },
+    {
+      "exercise": "DB overhead press",
+      "slug": "db-overhead-press-b4109852"
+    },
+    {
+      "exercise": "DB reverse lunge",
+      "slug": "db-reverse-lunge-69d273b2"
+    },
+    {
+      "exercise": "DB Romanian deadlift",
+      "slug": "db-romanian-deadlift-4f200066"
+    },
+    {
+      "exercise": "Dead bug",
+      "slug": "dead-bug-9dbe1775"
+    },
+    {
+      "exercise": "Deadlift",
+      "slug": "deadlift-33cabc52"
+    },
+    {
+      "exercise": "Decline push-up",
+      "slug": "decline-push-up-4aeb8698"
+    },
+    {
+      "exercise": "Deficit deadlift",
+      "slug": "deficit-deadlift-0325d13a"
+    },
+    {
+      "exercise": "Diagonal step and stick",
+      "slug": "diagonal-step-and-stick-bd00f307"
+    },
+    {
+      "exercise": "Dips",
+      "slug": "dips-25efb1bd"
+    },
+    {
+      "exercise": "Double dumbbell front squat",
+      "slug": "double-dumbbell-front-squat-0f67d183"
+    },
+    {
+      "exercise": "Double dumbbell front-rack carry",
+      "slug": "double-dumbbell-front-rack-carry-ecd110c6"
+    },
+    {
+      "exercise": "Dumbbell box squat",
+      "slug": "dumbbell-box-squat-063d98e7"
+    },
+    {
+      "exercise": "Dumbbell deadlift",
+      "slug": "dumbbell-deadlift-c69c4776"
+    },
+    {
+      "exercise": "Dumbbell floor extension",
+      "slug": "dumbbell-floor-extension-ed4174ea"
+    },
+    {
+      "exercise": "Dumbbell floor press",
+      "slug": "dumbbell-floor-press-99504ce2"
+    },
+    {
+      "exercise": "Dumbbell front squat",
+      "slug": "dumbbell-front-squat-3b4c6a54"
+    },
+    {
+      "exercise": "Dumbbell hang clean",
+      "slug": "dumbbell-hang-clean-8f82f701"
+    },
+    {
+      "exercise": "Dumbbell hang high pull",
+      "slug": "dumbbell-hang-high-pull-2e5c289b"
+    },
+    {
+      "exercise": "Dumbbell kickstand RDL, shorter range",
+      "slug": "dumbbell-kickstand-rdl-shorter-range-ca78d7d0"
+    },
+    {
+      "exercise": "Dumbbell kickstand Romanian deadlift",
+      "slug": "dumbbell-kickstand-romanian-deadlift-3724fa2a"
+    },
+    {
+      "exercise": "Dumbbell lateral lunge",
+      "slug": "dumbbell-lateral-lunge-20021567"
+    },
+    {
+      "exercise": "Dumbbell lateral step-up",
+      "slug": "dumbbell-lateral-step-up-561b5b3c"
+    },
+    {
+      "exercise": "Dumbbell overhead press",
+      "slug": "dumbbell-overhead-press-1b3b23d2"
+    },
+    {
+      "exercise": "Dumbbell pullover",
+      "slug": "dumbbell-pullover-ba471250"
+    },
+    {
+      "exercise": "Dumbbell push press",
+      "slug": "dumbbell-push-press-34ece9e3"
+    },
+    {
+      "exercise": "Dumbbell reverse lunge",
+      "slug": "dumbbell-reverse-lunge-de66111b"
+    },
+    {
+      "exercise": "Dumbbell row",
+      "slug": "dumbbell-row-659e29f8"
+    },
+    {
+      "exercise": "Dumbbell snatch",
+      "slug": "dumbbell-snatch-184a85d1"
+    },
+    {
+      "exercise": "Dumbbell squat to a bench",
+      "slug": "dumbbell-squat-to-a-bench-42bce233"
+    },
+    {
+      "exercise": "Dumbbell step-up",
+      "slug": "dumbbell-step-up-ffe154b1"
+    },
+    {
+      "exercise": "Dumbbell suitcase carry",
+      "slug": "dumbbell-suitcase-carry-b488753c"
+    },
+    {
+      "exercise": "Dumbbell swing",
+      "slug": "dumbbell-swing-07d34e02"
+    },
+    {
+      "exercise": "Dumbbell thruster",
+      "slug": "dumbbell-thruster-fbbfb46e"
+    },
+    {
+      "exercise": "Dumbbell thrusters + row",
+      "slug": "dumbbell-thrusters-row-103b4254"
+    },
+    {
+      "exercise": "Easy incline treadmill walk",
+      "slug": "easy-incline-treadmill-walk-ebda15ff"
+    },
+    {
+      "exercise": "Easy mobility walk",
+      "slug": "easy-mobility-walk-1d4c0e9f"
+    },
+    {
+      "exercise": "Easy outdoor run–walk",
+      "slug": "easy-outdoor-runwalk-15254c41"
+    },
+    {
+      "exercise": "Easy recovery",
+      "slug": "easy-recovery-e9d9ed3c"
+    },
+    {
+      "exercise": "Easy row",
+      "slug": "easy-row-fa2398ff"
+    },
+    {
+      "exercise": "Easy spin",
+      "slug": "easy-spin-69a1038f"
+    },
+    {
+      "exercise": "Easy treadmill walk",
+      "slug": "easy-treadmill-walk-88d783b0"
+    },
+    {
+      "exercise": "Easy walk",
+      "slug": "easy-walk-b3fcd89e"
+    },
+    {
+      "exercise": "Easy walk outdoors",
+      "slug": "easy-walk-outdoors-a25ff349"
+    },
+    {
+      "exercise": "Elevated side plank",
+      "slug": "elevated-side-plank-1aa100bd"
+    },
+    {
+      "exercise": "Engine finisher · dumbbell thrusters + row",
+      "slug": "engine-finisher-dumbbell-thrusters-row-bdac3c40"
+    },
+    {
+      "exercise": "Engine finisher · lunges + engine",
+      "slug": "engine-finisher-lunges-engine-8202a5d0"
+    },
+    {
+      "exercise": "Engine finisher · row + farmer carry",
+      "slug": "engine-finisher-row-farmer-carry-aed26399"
+    },
+    {
+      "exercise": "Engine finisher · wall balls + row",
+      "slug": "engine-finisher-wall-balls-row-2c7caba3"
+    },
+    {
+      "exercise": "Explosive cable press",
+      "slug": "explosive-cable-press-0b6e585a"
+    },
+    {
+      "exercise": "Extra Work Day — carries + incline walk",
+      "slug": "extra-work-day-carries-incline-walk-20986d0e"
+    },
+    {
+      "exercise": "Extra Work Day — easy walk + mobility",
+      "slug": "extra-work-day-easy-walk-mobility-9aa60162"
+    },
+    {
+      "exercise": "Extra Work Day — incline walk + band work",
+      "slug": "extra-work-day-incline-walk-band-work-c8f79bc2"
+    },
+    {
+      "exercise": "Farmer's carry",
+      "slug": "farmer-s-carry-08dfc288"
+    },
+    {
+      "exercise": "Fast incline push-up",
+      "slug": "fast-incline-push-up-9485f10a"
+    },
+    {
+      "exercise": "Fast knee push-up",
+      "slug": "fast-knee-push-up-8f775170"
+    },
+    {
+      "exercise": "Fast squat to calf raise",
+      "slug": "fast-squat-to-calf-raise-f5718db3"
+    },
+    {
+      "exercise": "Fast standing march",
+      "slug": "fast-standing-march-9b31eeaf"
+    },
+    {
+      "exercise": "Fast wall push-up",
+      "slug": "fast-wall-push-up-f2d5eae6"
+    },
+    {
+      "exercise": "Flat dumbbell bench press",
+      "slug": "flat-dumbbell-bench-press-7c317a44"
+    },
+    {
+      "exercise": "Flat walk",
+      "slug": "flat-walk-cc492e3f"
+    },
+    {
+      "exercise": "Frog pump",
+      "slug": "frog-pump-91281bd2"
+    },
+    {
+      "exercise": "Gentle mobility",
+      "slug": "gentle-mobility-064ac15e"
+    },
+    {
+      "exercise": "Gentle treadmill walk",
+      "slug": "gentle-treadmill-walk-6148f93f"
+    },
+    {
+      "exercise": "Glute bridge",
+      "slug": "glute-bridge-366dcd03"
+    },
+    {
+      "exercise": "Goblet carry",
+      "slug": "goblet-carry-a1cf1199"
+    },
+    {
+      "exercise": "Goblet lateral lunge",
+      "slug": "goblet-lateral-lunge-dfe4b047"
+    },
+    {
+      "exercise": "Goblet reverse lunge",
+      "slug": "goblet-reverse-lunge-331e84bd"
+    },
+    {
+      "exercise": "Goblet squat",
+      "slug": "goblet-squat-3357cfd4"
+    },
+    {
+      "exercise": "Goblet squat + push press + bike",
+      "slug": "goblet-squat-push-press-bike-db7bb5fa"
+    },
+    {
+      "exercise": "Good morning",
+      "slug": "good-morning-90a90a48"
+    },
+    {
+      "exercise": "Half-kneeling ankle rock",
+      "slug": "half-kneeling-ankle-rock-62960718"
+    },
+    {
+      "exercise": "Half-kneeling cable chop",
+      "slug": "half-kneeling-cable-chop-4b1e12c1"
+    },
+    {
+      "exercise": "Half-kneeling cable lift",
+      "slug": "half-kneeling-cable-lift-1e0820f5"
+    },
+    {
+      "exercise": "Half-kneeling cable Pallof press",
+      "slug": "half-kneeling-cable-pallof-press-9e256638"
+    },
+    {
+      "exercise": "Half-kneeling cable rotation",
+      "slug": "half-kneeling-cable-rotation-7441b111"
+    },
+    {
+      "exercise": "Half-kneeling medicine-ball chop",
+      "slug": "half-kneeling-medicine-ball-chop-fbfaf2fa"
+    },
+    {
+      "exercise": "Half-kneeling pallof press",
+      "slug": "half-kneeling-pallof-press-35377d8a"
+    },
+    {
+      "exercise": "Half-kneeling single-arm cable press",
+      "slug": "half-kneeling-single-arm-cable-press-c87b2f5c"
+    },
+    {
+      "exercise": "Half-kneeling single-arm DB press",
+      "slug": "half-kneeling-single-arm-db-press-0f44dab1"
+    },
+    {
+      "exercise": "Half-kneeling single-arm dumbbell press",
+      "slug": "half-kneeling-single-arm-dumbbell-press-f3ae1c9e"
+    },
+    {
+      "exercise": "Half-kneeling thoracic rotation",
+      "slug": "half-kneeling-thoracic-rotation-36341c9f"
+    },
+    {
+      "exercise": "Hamstring walkout",
+      "slug": "hamstring-walkout-258cb0e8"
+    },
+    {
+      "exercise": "Hand-release push-up",
+      "slug": "hand-release-push-up-52532644"
+    },
+    {
+      "exercise": "Hang power clean",
+      "slug": "hang-power-clean-7d477f7c"
+    },
+    {
+      "exercise": "Hang power snatch",
+      "slug": "hang-power-snatch-8b04e2dc"
+    },
+    {
+      "exercise": "Hanging knee raise",
+      "slug": "hanging-knee-raise-ff79ab4b"
+    },
+    {
+      "exercise": "Heel tap",
+      "slug": "heel-tap-20e12904"
+    },
+    {
+      "exercise": "Heel tap dead bug",
+      "slug": "heel-tap-dead-bug-122f77ee"
+    },
+    {
+      "exercise": "Heel walk",
+      "slug": "heel-walk-4903779c"
+    },
+    {
+      "exercise": "Heel-dig bridge",
+      "slug": "heel-dig-bridge-3f9fe043"
+    },
+    {
+      "exercise": "Hex-bar deadlift",
+      "slug": "hex-bar-deadlift-e6cf7153"
+    },
+    {
+      "exercise": "High-bar back squat",
+      "slug": "high-bar-back-squat-7e007312"
+    },
+    {
+      "exercise": "High-incline push-up",
+      "slug": "high-incline-push-up-ee12e9ef"
+    },
+    {
+      "exercise": "Hip hinge drill",
+      "slug": "hip-hinge-drill-f6a0851c"
+    },
+    {
+      "exercise": "Hip thrust",
+      "slug": "hip-thrust-f8b4300d"
+    },
+    {
+      "exercise": "Incline chest-supported dumbbell row",
+      "slug": "incline-chest-supported-dumbbell-row-7f23c9bb"
+    },
+    {
+      "exercise": "Incline DB bench press",
+      "slug": "incline-db-bench-press-4daae386"
+    },
+    {
+      "exercise": "Incline push-up",
+      "slug": "incline-push-up-ccc9948b"
+    },
+    {
+      "exercise": "Inverted barbell row",
+      "slug": "inverted-barbell-row-efbe484b"
+    },
+    {
+      "exercise": "Inverted row",
+      "slug": "inverted-row-d43b218a"
+    },
+    {
+      "exercise": "Jumping lunges",
+      "slug": "jumping-lunges-27d056ec"
+    },
+    {
+      "exercise": "Kettlebell deadlift",
+      "slug": "kettlebell-deadlift-234970d9"
+    },
+    {
+      "exercise": "Kettlebell goblet box squat",
+      "slug": "kettlebell-goblet-box-squat-4e5226f3"
+    },
+    {
+      "exercise": "Kettlebell goblet carry",
+      "slug": "kettlebell-goblet-carry-145b0c85"
+    },
+    {
+      "exercise": "Kettlebell high pull",
+      "slug": "kettlebell-high-pull-a8e1afdc"
+    },
+    {
+      "exercise": "Kettlebell Romanian deadlift",
+      "slug": "kettlebell-romanian-deadlift-e581f441"
+    },
+    {
+      "exercise": "Kettlebell swing",
+      "slug": "kettlebell-swing-0a58c708"
+    },
+    {
+      "exercise": "Kettlebell thruster",
+      "slug": "kettlebell-thruster-dd331c03"
+    },
+    {
+      "exercise": "Kickstand dumbbell RDL",
+      "slug": "kickstand-dumbbell-rdl-6ac3f518"
+    },
+    {
+      "exercise": "Landmine press",
+      "slug": "landmine-press-addf8fd2"
+    },
+    {
+      "exercise": "Lat pulldown",
+      "slug": "lat-pulldown-8a9f60a3"
+    },
+    {
+      "exercise": "Lateral bound and stick",
+      "slug": "lateral-bound-and-stick-41f6a69a"
+    },
+    {
+      "exercise": "Lateral raise",
+      "slug": "lateral-raise-1f8b39fc"
+    },
+    {
+      "exercise": "Lateral step and stick",
+      "slug": "lateral-step-and-stick-eb195793"
+    },
+    {
+      "exercise": "Lateral step-overs",
+      "slug": "lateral-step-overs-5fec62d6"
+    },
+    {
+      "exercise": "Lateral two-foot hop and stick",
+      "slug": "lateral-two-foot-hop-and-stick-e33a7189"
+    },
+    {
+      "exercise": "Light suitcase carry",
+      "slug": "light-suitcase-carry-8bebcda4"
+    },
+    {
+      "exercise": "Light treadmill walk",
+      "slug": "light-treadmill-walk-5ffa4854"
+    },
+    {
+      "exercise": "Low alternating step taps",
+      "slug": "low-alternating-step-taps-5007fdd7"
+    },
+    {
+      "exercise": "Low box jump",
+      "slug": "low-box-jump-9ac2961b"
+    },
+    {
+      "exercise": "Low dumbbell step-up",
+      "slug": "low-dumbbell-step-up-3000e9dd"
+    },
+    {
+      "exercise": "Low step-up",
+      "slug": "low-step-up-76e84777"
+    },
+    {
+      "exercise": "Low vertical jump and stick",
+      "slug": "low-vertical-jump-and-stick-1b2c5acb"
+    },
+    {
+      "exercise": "Lying knee tuck",
+      "slug": "lying-knee-tuck-b2087ac7"
+    },
+    {
+      "exercise": "Lying leg curl",
+      "slug": "lying-leg-curl-e4cf63f7"
+    },
+    {
+      "exercise": "March in place",
+      "slug": "march-in-place-9bb31277"
+    },
+    {
+      "exercise": "Med-ball chest throw",
+      "slug": "med-ball-chest-throw-c5288546"
+    },
+    {
+      "exercise": "Medicine-ball chest pass",
+      "slug": "medicine-ball-chest-pass-6b3fd74c"
+    },
+    {
+      "exercise": "Medicine-ball overhead throw",
+      "slug": "medicine-ball-overhead-throw-d2b4b0d6"
+    },
+    {
+      "exercise": "Medicine-ball scoop toss",
+      "slug": "medicine-ball-scoop-toss-43c8e051"
+    },
+    {
+      "exercise": "Medicine-ball slam",
+      "slug": "medicine-ball-slam-3734a620"
+    },
+    {
+      "exercise": "Medicine-ball wall throw",
+      "slug": "medicine-ball-wall-throw-1f001da0"
+    },
+    {
+      "exercise": "Mobility flow",
+      "slug": "mobility-flow-eeae4491"
+    },
+    {
+      "exercise": "Mountain climbers",
+      "slug": "mountain-climbers-e4f60fad"
+    },
+    {
+      "exercise": "Neutral-grip dumbbell bench press",
+      "slug": "neutral-grip-dumbbell-bench-press-4ad112aa"
+    },
+    {
+      "exercise": "Neutral-grip pulldown",
+      "slug": "neutral-grip-pulldown-927648ed"
+    },
+    {
+      "exercise": "Nordic curl negatives",
+      "slug": "nordic-curl-negatives-8e10e596"
+    },
+    {
+      "exercise": "Norwegian 4×4 · bike",
+      "slug": "norwegian-44-bike-cdc7948a"
+    },
+    {
+      "exercise": "Norwegian 4×4 · rower",
+      "slug": "norwegian-44-rower-c11fc59f"
+    },
+    {
+      "exercise": "Norwegian 4×4 · treadmill",
+      "slug": "norwegian-44-treadmill-e319000d"
+    },
+    {
+      "exercise": "One-arm dumbbell row",
+      "slug": "one-arm-dumbbell-row-fec410d5"
+    },
+    {
+      "exercise": "Pallof press",
+      "slug": "pallof-press-76481480"
+    },
+    {
+      "exercise": "Paused bench press",
+      "slug": "paused-bench-press-04e11b8f"
+    },
+    {
+      "exercise": "Paused bodyweight squat",
+      "slug": "paused-bodyweight-squat-e7830318"
+    },
+    {
+      "exercise": "Paused chest-supported row",
+      "slug": "paused-chest-supported-row-d641d3e5"
+    },
+    {
+      "exercise": "Paused dead bug",
+      "slug": "paused-dead-bug-b5fc7cdf"
+    },
+    {
+      "exercise": "Paused dumbbell box squat",
+      "slug": "paused-dumbbell-box-squat-af5fc037"
+    },
+    {
+      "exercise": "Paused dumbbell overhead press",
+      "slug": "paused-dumbbell-overhead-press-d873d564"
+    },
+    {
+      "exercise": "Paused glute bridge",
+      "slug": "paused-glute-bridge-3c69b8d1"
+    },
+    {
+      "exercise": "Paused goblet squat",
+      "slug": "paused-goblet-squat-68ba6981"
+    },
+    {
+      "exercise": "Paused split squat",
+      "slug": "paused-split-squat-ea06f1bc"
+    },
+    {
+      "exercise": "Pike push-up",
+      "slug": "pike-push-up-d4089afb"
+    },
+    {
+      "exercise": "Pin press",
+      "slug": "pin-press-fd95a2cd"
+    },
+    {
+      "exercise": "Plank",
+      "slug": "plank-74c0ca2f"
+    },
+    {
+      "exercise": "Plyo push-up",
+      "slug": "plyo-push-up-bb0b92a7"
+    },
+    {
+      "exercise": "Power clean",
+      "slug": "power-clean-3575aa0b"
+    },
+    {
+      "exercise": "Prone band hamstring curl",
+      "slug": "prone-band-hamstring-curl-65043c3a"
+    },
+    {
+      "exercise": "Prone glute squeeze",
+      "slug": "prone-glute-squeeze-a2b7d4bb"
+    },
+    {
+      "exercise": "Prone single-arm W raise",
+      "slug": "prone-single-arm-w-raise-583ce1b6"
+    },
+    {
+      "exercise": "Prone snow angel",
+      "slug": "prone-snow-angel-d16a4437"
+    },
+    {
+      "exercise": "Prone T raise",
+      "slug": "prone-t-raise-a76aeed9"
+    },
+    {
+      "exercise": "Prone W raise",
+      "slug": "prone-w-raise-fd498ff2"
+    },
+    {
+      "exercise": "Prone Y raise",
+      "slug": "prone-y-raise-6d791b9c"
+    },
+    {
+      "exercise": "Pull-up",
+      "slug": "pull-up-46c2adbf"
+    },
+    {
+      "exercise": "Push jerk",
+      "slug": "push-jerk-97a24a3d"
+    },
+    {
+      "exercise": "Push press",
+      "slug": "push-press-c1ed44dc"
+    },
+    {
+      "exercise": "Quadruped reach-through",
+      "slug": "quadruped-reach-through-ae03f883"
+    },
+    {
+      "exercise": "Quadruped shoulder reach",
+      "slug": "quadruped-shoulder-reach-b8b7725b"
+    },
+    {
+      "exercise": "Quick heel raises",
+      "slug": "quick-heel-raises-b1213ff5"
+    },
+    {
+      "exercise": "Quick low line hops",
+      "slug": "quick-low-line-hops-d66134a7"
+    },
+    {
+      "exercise": "Rack pull",
+      "slug": "rack-pull-471a9e03"
+    },
+    {
+      "exercise": "Rear-delt raise",
+      "slug": "rear-delt-raise-7d0186c8"
+    },
+    {
+      "exercise": "Recovery walk",
+      "slug": "recovery-walk-25f22f40"
+    },
+    {
+      "exercise": "Relaxed outdoor walk",
+      "slug": "relaxed-outdoor-walk-53d3f90e"
+    },
+    {
+      "exercise": "Reverse lunges + engine",
+      "slug": "reverse-lunges-engine-f29af56e"
+    },
+    {
+      "exercise": "Ring row",
+      "slug": "ring-row-b000b32c"
+    },
+    {
+      "exercise": "Rotational med-ball throw",
+      "slug": "rotational-med-ball-throw-5b3cb209"
+    },
+    {
+      "exercise": "Run + suitcase carry",
+      "slug": "run-suitcase-carry-d7afb025"
+    },
+    {
+      "exercise": "Russian twist",
+      "slug": "russian-twist-55334f50"
+    },
+    {
+      "exercise": "Safety squat bar squat",
+      "slug": "safety-squat-bar-squat-a42c3b75"
+    },
+    {
+      "exercise": "Sandbag bear-hug carry",
+      "slug": "sandbag-bear-hug-carry-a975bee4"
+    },
+    {
+      "exercise": "Sandbag front-load carry",
+      "slug": "sandbag-front-load-carry-51f80191"
+    },
+    {
+      "exercise": "Seated ankle dorsiflexion",
+      "slug": "seated-ankle-dorsiflexion-e205b157"
+    },
+    {
+      "exercise": "Seated dumbbell calf raise",
+      "slug": "seated-dumbbell-calf-raise-dde7ab9b"
+    },
+    {
+      "exercise": "Seated dumbbell overhead press",
+      "slug": "seated-dumbbell-overhead-press-aa1849d8"
+    },
+    {
+      "exercise": "Seated fast march",
+      "slug": "seated-fast-march-195b929f"
+    },
+    {
+      "exercise": "Seated march",
+      "slug": "seated-march-26f3ff39"
+    },
+    {
+      "exercise": "Seated medicine-ball chest pass",
+      "slug": "seated-medicine-ball-chest-pass-3e413204"
+    },
+    {
+      "exercise": "Seated single-arm dumbbell press",
+      "slug": "seated-single-arm-dumbbell-press-30cb0690"
+    },
+    {
+      "exercise": "Seated toe raise",
+      "slug": "seated-toe-raise-89ecf195"
+    },
+    {
+      "exercise": "Shallow supported split squat",
+      "slug": "shallow-supported-split-squat-c38556fd"
+    },
+    {
+      "exercise": "Short lateral bound and stick",
+      "slug": "short-lateral-bound-and-stick-834a4291"
+    },
+    {
+      "exercise": "Short run–walk",
+      "slug": "short-runwalk-beb4d6d7"
+    },
+    {
+      "exercise": "Short-range hamstring walkout",
+      "slug": "short-range-hamstring-walkout-53e0e3f3"
+    },
+    {
+      "exercise": "Side plank",
+      "slug": "side-plank-07eb2c05"
+    },
+    {
+      "exercise": "Side plank with rotation",
+      "slug": "side-plank-with-rotation-67933fc4"
+    },
+    {
+      "exercise": "Side plank with staggered feet",
+      "slug": "side-plank-with-staggered-feet-14bed46a"
+    },
+    {
+      "exercise": "Side steps",
+      "slug": "side-steps-9faad17b"
+    },
+    {
+      "exercise": "Side-lying abduction",
+      "slug": "side-lying-abduction-ec68b2ac"
+    },
+    {
+      "exercise": "Single-arm cable pulldown",
+      "slug": "single-arm-cable-pulldown-458bdd6f"
+    },
+    {
+      "exercise": "Single-arm cable row",
+      "slug": "single-arm-cable-row-f7ff6388"
+    },
+    {
+      "exercise": "Single-arm dumbbell row",
+      "slug": "single-arm-dumbbell-row-cc319eb7"
+    },
+    {
+      "exercise": "Single-arm front rack carry",
+      "slug": "single-arm-front-rack-carry-8fb2cfc3"
+    },
+    {
+      "exercise": "Single-arm wall press",
+      "slug": "single-arm-wall-press-7a9a2ce0"
+    },
+    {
+      "exercise": "Single-leg balance reach",
+      "slug": "single-leg-balance-reach-030fd54c"
+    },
+    {
+      "exercise": "Single-leg bridge, shorter range",
+      "slug": "single-leg-bridge-shorter-range-510fe703"
+    },
+    {
+      "exercise": "Single-leg dumbbell Romanian deadlift",
+      "slug": "single-leg-dumbbell-romanian-deadlift-7a058a1f"
+    },
+    {
+      "exercise": "Single-leg glute bridge",
+      "slug": "single-leg-glute-bridge-9196cfbb"
+    },
+    {
+      "exercise": "Single-leg Romanian deadlift",
+      "slug": "single-leg-romanian-deadlift-1e3fe051"
+    },
+    {
+      "exercise": "Sit-to-stand",
+      "slug": "sit-to-stand-337baf77"
+    },
+    {
+      "exercise": "Skater hops",
+      "slug": "skater-hops-c10d9380"
+    },
+    {
+      "exercise": "Slider hamstring curl",
+      "slug": "slider-hamstring-curl-5541de86"
+    },
+    {
+      "exercise": "Slow treadmill walk",
+      "slug": "slow-treadmill-walk-f872a03a"
+    },
+    {
+      "exercise": "Small diagonal hop and stick",
+      "slug": "small-diagonal-hop-and-stick-1f5969da"
+    },
+    {
+      "exercise": "Small two-foot line hop",
+      "slug": "small-two-foot-line-hop-70d85400"
+    },
+    {
+      "exercise": "Snap-down to athletic stance",
+      "slug": "snap-down-to-athletic-stance-a9c4832e"
+    },
+    {
+      "exercise": "Snatch balance drill",
+      "slug": "snatch-balance-drill-a656a183"
+    },
+    {
+      "exercise": "Speed bench press",
+      "slug": "speed-bench-press-1285c690"
+    },
+    {
+      "exercise": "Speed box squat",
+      "slug": "speed-box-squat-9aa08fc9"
+    },
+    {
+      "exercise": "Split squat",
+      "slug": "split-squat-13d76c42"
+    },
+    {
+      "exercise": "Split-stance cross-body reach",
+      "slug": "split-stance-cross-body-reach-94bb5109"
+    },
+    {
+      "exercise": "Squat to calf raise",
+      "slug": "squat-to-calf-raise-4963099e"
+    },
+    {
+      "exercise": "Squat to pins",
+      "slug": "squat-to-pins-adcc7195"
+    },
+    {
+      "exercise": "Stability-ball back extension",
+      "slug": "stability-ball-back-extension-5e2abda9"
+    },
+    {
+      "exercise": "Stability-ball dead bug",
+      "slug": "stability-ball-dead-bug-ed8209fb"
+    },
+    {
+      "exercise": "Stability-ball dumbbell bench press",
+      "slug": "stability-ball-dumbbell-bench-press-21162987"
+    },
+    {
+      "exercise": "Stability-ball hamstring curl",
+      "slug": "stability-ball-hamstring-curl-f5b24146"
+    },
+    {
+      "exercise": "Stability-ball rollout",
+      "slug": "stability-ball-rollout-be38c9be"
+    },
+    {
+      "exercise": "Staggered glute bridge",
+      "slug": "staggered-glute-bridge-873d668f"
+    },
+    {
+      "exercise": "Standing ankle rock",
+      "slug": "standing-ankle-rock-7a88a473"
+    },
+    {
+      "exercise": "Standing broad jump",
+      "slug": "standing-broad-jump-2064998d"
+    },
+    {
+      "exercise": "Standing cable crunch",
+      "slug": "standing-cable-crunch-ded539eb"
+    },
+    {
+      "exercise": "Standing cable rotation",
+      "slug": "standing-cable-rotation-66b1646c"
+    },
+    {
+      "exercise": "Standing calf raise",
+      "slug": "standing-calf-raise-1e0cc350"
+    },
+    {
+      "exercise": "Standing controlled march",
+      "slug": "standing-controlled-march-4173438e"
+    },
+    {
+      "exercise": "Standing fast arm drive",
+      "slug": "standing-fast-arm-drive-c40ca5eb"
+    },
+    {
+      "exercise": "Standing medicine-ball chop",
+      "slug": "standing-medicine-ball-chop-dc7d3dcb"
+    },
+    {
+      "exercise": "Standing medicine-ball lift",
+      "slug": "standing-medicine-ball-lift-bddb04fa"
+    },
+    {
+      "exercise": "Standing medicine-ball scoop toss",
+      "slug": "standing-medicine-ball-scoop-toss-88e4c3da"
+    },
+    {
+      "exercise": "Standing one-arm dumbbell press",
+      "slug": "standing-one-arm-dumbbell-press-ba0142b8"
+    },
+    {
+      "exercise": "Standing scapular retraction",
+      "slug": "standing-scapular-retraction-758df0ad"
+    },
+    {
+      "exercise": "Standing single-arm dumbbell press",
+      "slug": "standing-single-arm-dumbbell-press-d71d90d6"
+    },
+    {
+      "exercise": "Standing toe raise with support",
+      "slug": "standing-toe-raise-with-support-db351be0"
+    },
+    {
+      "exercise": "Standing trunk rotation",
+      "slug": "standing-trunk-rotation-3821797c"
+    },
+    {
+      "exercise": "Standing vertical jump",
+      "slug": "standing-vertical-jump-e10ca1cc"
+    },
+    {
+      "exercise": "Steady aerobic work",
+      "slug": "steady-aerobic-work-41357583"
+    },
+    {
+      "exercise": "Steady bike",
+      "slug": "steady-bike-ab9cdf60"
+    },
+    {
+      "exercise": "Steady brisk walk",
+      "slug": "steady-brisk-walk-618d327b"
+    },
+    {
+      "exercise": "Steady incline walk",
+      "slug": "steady-incline-walk-150caec7"
+    },
+    {
+      "exercise": "Steady row",
+      "slug": "steady-row-5a56db88"
+    },
+    {
+      "exercise": "Step-back push-up burpee",
+      "slug": "step-back-push-up-burpee-b26be68d"
+    },
+    {
+      "exercise": "Step-up",
+      "slug": "step-up-f82eba1e"
+    },
+    {
+      "exercise": "Step-ups + engine",
+      "slug": "step-ups-engine-7ee4db3e"
+    },
+    {
+      "exercise": "Suitcase carry",
+      "slug": "suitcase-carry-c4240900"
+    },
+    {
+      "exercise": "Suitcase hold",
+      "slug": "suitcase-hold-528d1076"
+    },
+    {
+      "exercise": "Suitcase march",
+      "slug": "suitcase-march-f002f9f1"
+    },
+    {
+      "exercise": "Sumo deadlift",
+      "slug": "sumo-deadlift-498b3752"
+    },
+    {
+      "exercise": "Supine alternating march",
+      "slug": "supine-alternating-march-11e8cbb4"
+    },
+    {
+      "exercise": "Supported ankle circles",
+      "slug": "supported-ankle-circles-25436ca7"
+    },
+    {
+      "exercise": "Supported hip extension",
+      "slug": "supported-hip-extension-cc255930"
+    },
+    {
+      "exercise": "Supported knee drive",
+      "slug": "supported-knee-drive-9f53bd86"
+    },
+    {
+      "exercise": "Supported lateral lunge",
+      "slug": "supported-lateral-lunge-c7efeece"
+    },
+    {
+      "exercise": "Supported lateral weight shift",
+      "slug": "supported-lateral-weight-shift-a5a5687d"
+    },
+    {
+      "exercise": "Supported low step-up",
+      "slug": "supported-low-step-up-02eabbe0"
+    },
+    {
+      "exercise": "Supported reverse lunge",
+      "slug": "supported-reverse-lunge-ce6d4438"
+    },
+    {
+      "exercise": "Supported single-leg balance reach",
+      "slug": "supported-single-leg-balance-reach-7884b8fe"
+    },
+    {
+      "exercise": "Supported single-leg calf raise",
+      "slug": "supported-single-leg-calf-raise-2679f7a4"
+    },
+    {
+      "exercise": "Supported single-leg dumbbell RDL",
+      "slug": "supported-single-leg-dumbbell-rdl-ba93374c"
+    },
+    {
+      "exercise": "Supported single-leg stance",
+      "slug": "supported-single-leg-stance-d9ce2c18"
+    },
+    {
+      "exercise": "Supported split squat",
+      "slug": "supported-split-squat-ea39b946"
+    },
+    {
+      "exercise": "Supported squat",
+      "slug": "supported-squat-0fb36564"
+    },
+    {
+      "exercise": "Supported step-up",
+      "slug": "supported-step-up-29972c0a"
+    },
+    {
+      "exercise": "Supported toe tap",
+      "slug": "supported-toe-tap-23aba5d7"
+    },
+    {
+      "exercise": "Tall clean drill",
+      "slug": "tall-clean-drill-2ec7aca8"
+    },
+    {
+      "exercise": "Tall-kneeling medicine-ball slam",
+      "slug": "tall-kneeling-medicine-ball-slam-940a6dfe"
+    },
+    {
+      "exercise": "Tandem stance reach",
+      "slug": "tandem-stance-reach-7d894799"
+    },
+    {
+      "exercise": "Tempo band-resisted push-up",
+      "slug": "tempo-band-resisted-push-up-83265e0e"
+    },
+    {
+      "exercise": "Tempo dumbbell RDL",
+      "slug": "tempo-dumbbell-rdl-bd6e4215"
+    },
+    {
+      "exercise": "Tempo dumbbell row",
+      "slug": "tempo-dumbbell-row-eb4a595e"
+    },
+    {
+      "exercise": "Tempo incline push-up",
+      "slug": "tempo-incline-push-up-27383948"
+    },
+    {
+      "exercise": "Tempo inverted row",
+      "slug": "tempo-inverted-row-da763830"
+    },
+    {
+      "exercise": "Tempo push-up",
+      "slug": "tempo-push-up-af739ea6"
+    },
+    {
+      "exercise": "Trap-bar deadlift",
+      "slug": "trap-bar-deadlift-9bfcee6f"
+    },
+    {
+      "exercise": "Treadmill test · 15 min at 4% incline",
+      "slug": "treadmill-test-15-min-at-4-incline-afea9599"
+    },
+    {
+      "exercise": "Treadmill walk",
+      "slug": "treadmill-walk-47fa31df"
+    },
+    {
+      "exercise": "Treadmill walk · intervals",
+      "slug": "treadmill-walk-intervals-f424f5ff"
+    },
+    {
+      "exercise": "Treadmill walk · steady",
+      "slug": "treadmill-walk-steady-c11dfe6a"
+    },
+    {
+      "exercise": "Tuck jump",
+      "slug": "tuck-jump-72737802"
+    },
+    {
+      "exercise": "Vertical jump and stick",
+      "slug": "vertical-jump-and-stick-86f9e52e"
+    },
+    {
+      "exercise": "Walk-out burpee",
+      "slug": "walk-out-burpee-c4392282"
+    },
+    {
+      "exercise": "Wall balls + row",
+      "slug": "wall-balls-row-7c6c5bf7"
+    },
+    {
+      "exercise": "Wall push-up",
+      "slug": "wall-push-up-a00f0ec1"
+    },
+    {
+      "exercise": "Wall-supported shin raise",
+      "slug": "wall-supported-shin-raise-386296f9"
+    },
+    {
+      "exercise": "Wide-stance good morning",
+      "slug": "wide-stance-good-morning-5e63537f"
+    },
+    {
+      "exercise": "Zone 2 · steady bike",
+      "slug": "zone-2-steady-bike-1ef290ba"
+    },
+    {
+      "exercise": "Zone 2 · steady incline walk or jog",
+      "slug": "zone-2-steady-incline-walk-or-jog-fde9b697"
+    },
+    {
+      "exercise": "Zone 2 · steady row",
+      "slug": "zone-2-steady-row-97ac7fc4"
+    }
+  ]
+}

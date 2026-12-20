@@ -234,7 +234,7 @@
       ],
       "slug": "back-squat-2c449a9f",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-back-squat-2c449a9f.webp",
       "sha256": "6468d843475057644b3c5b604e91653ccc89eca7d90c37fa85fdc5cbad32fc1f",
@@ -244,7 +244,12 @@
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Standard barbell across the back, full foot contact, and a visible change from standing to the squat."
+      }
     },
     {
       "id": 12,
@@ -339,7 +344,7 @@
       ],
       "slug": "band-pull-apart-14e55336",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-band-pull-apart-14e55336.webp",
       "sha256": "75809c698e21f39af968e90d11bb9d92064250a830ca87ef9c8608a1a6bd51dd",
@@ -349,7 +354,12 @@
       "left": "Band in front",
       "right": "Pull apart",
       "cue": "Move smoothly through a comfortable range; return with control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Both hands hold the same flat band; it moves from straight ahead to extended across the chest."
+      }
     },
     {
       "id": 17,
@@ -595,17 +605,22 @@
       ],
       "slug": "barbell-deadlift-f4e6c3ff",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-deadlift-f4e6c3ff.webp",
-      "sha256": "7ff2639f4b69b1f606086d0dc410d5c83a8767c7c1466ba5411f3394b3d67b29",
-      "bytes": 10572,
+      "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
+      "bytes": 66598,
       "width": 960,
       "height": 640,
       "left": "Set up over load",
       "right": "Stand tall",
       "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Plates on floor in setup; straight arms, hip and knee extension in finish; bar close to body."
+      }
     },
     {
       "id": 29,
@@ -637,17 +652,22 @@
       ],
       "slug": "barbell-front-squat-948c1e25",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-front-squat-948c1e25.webp",
-      "sha256": "3b25c82e7e6b7a59944c0ec1802efe2d34ff1c0ebabed027f6bed0fe69ab57de",
-      "bytes": 10578,
+      "sha256": "834bd383bd873d456c9014bcef41194317996a26be0d31b4c2610738f3bfd8cc",
+      "bytes": 57046,
       "width": 960,
       "height": 640,
       "left": "Stand tall",
       "right": "Lower under control",
-      "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "cue": "Rest the bar across the front of your shoulders with arms crossed and elbows forward. Keep your feet planted, lower with control, and stand tall.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
+      }
     },
     {
       "id": 31,
@@ -1252,7 +1272,7 @@
       ],
       "slug": "box-jump-3c303660",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-box-jump-3c303660.webp",
       "sha256": "f10489c22778941268cb1bd9e27007576b050bfc4784a8ec6fa0b578f1358110",
@@ -1262,7 +1282,12 @@
       "left": "Load",
       "right": "Land on box",
       "cue": "Use a controlled loading position, land softly, and regain balance between efforts.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Shows the unloaded position in front of the box and a two-foot landing atop the box with bent knees."
+      }
     },
     {
       "id": 60,
@@ -2166,7 +2191,7 @@
       ],
       "slug": "dumbbell-bench-press-bf0d26b0",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-bench-press-bf0d26b0.webp",
       "sha256": "7c6493b73195273573541f508249f76905e53a688edf2ce8276394eb8327f7be",
@@ -2176,7 +2201,12 @@
       "left": "Lower to chest",
       "right": "Press up",
       "cue": "Lower the load with control and press above your chest without bouncing.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Both dumbbells and the flat bench are visible; wrist and elbow alignment reads at chest height and at the press."
+      }
     },
     {
       "id": 103,
@@ -2505,7 +2535,7 @@
       ],
       "slug": "dumbbell-romanian-deadlift-2be52bed",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-romanian-deadlift-2be52bed.webp",
       "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
@@ -2515,7 +2545,12 @@
       "left": "Stand tall",
       "right": "Hinge at hips",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Both dumbbells stay close to the legs while the hips move back and the knees remain softly bent."
+      }
     },
     {
       "id": 119,
@@ -3081,7 +3116,7 @@
       ],
       "slug": "farmer-carry-06325cfd",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 6,
       "asset": "production-source/media/cga-photo-farmer-carry-06325cfd.webp",
       "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
@@ -3091,7 +3126,12 @@
       "left": "Begin stepping",
       "right": "Walk tall",
       "cue": "Keep your trunk tall and level and avoid leaning toward the load.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Equal dumbbells hang at the sides with a level torso and feet visible across two walking frames."
+      }
     },
     {
       "id": 146,
@@ -5510,7 +5550,7 @@
       ],
       "slug": "push-up-e0a78c5e",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 11,
       "asset": "production-source/media/cga-photo-push-up-e0a78c5e.webp",
       "sha256": "abb8858651a72ce9e314cdda633c2e69146224345fea50bb5d6d010b2b805a4f",
@@ -5520,7 +5560,12 @@
       "left": "Arms straight",
       "right": "Lower chest",
       "cue": "Keep your trunk braced as a unit and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Hands and toes stay planted, and the athlete lowers as a unit from a straight-arm plank."
+      }
     },
     {
       "id": 261,
@@ -5658,7 +5703,7 @@
       ],
       "slug": "rear-foot-elevated-split-squat-0719e42b",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 11,
       "asset": "production-source/media/cga-photo-rear-foot-elevated-split-squat-0719e42b.webp",
       "sha256": "04e34ffc1f6088c67fbafc704f10a80598a9137f0a62b28fb9d625c07bdfdcc3",
@@ -5668,7 +5713,12 @@
       "left": "Set stance",
       "right": "Lower",
       "cue": "Keep stable foot contact on the front leg; lower with the front knee tracking over the foot.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Rear shoe stays on the box and front foot stays grounded as the rear knee lowers."
+      }
     },
     {
       "id": 268,
@@ -5911,7 +5961,7 @@
       ],
       "slug": "seated-cable-row-e2117131",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 12,
       "asset": "production-source/media/cga-photo-seated-cable-row-e2117131.webp",
       "sha256": "d25d1c251a31866ff1aee3c3c4bb9b0070e09e9d96e28a00e3cf118979cec312",
@@ -5921,7 +5971,12 @@
       "left": "Extend arms",
       "right": "Row to ribs",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "The single handle and tether stay connected; feet are braced, elbows bend, and torso remains steady."
+      }
     },
     {
       "id": 280,
@@ -8235,7 +8290,7 @@
       ],
       "slug": "wall-sit-d8740765",
       "status": "rendered-integrity-checked",
-      "source": "original CGA AI-generated realistic pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 16,
       "asset": "production-source/media/cga-photo-wall-sit-d8740765.webp",
       "sha256": "678a30161087e68d6ea8970469c364fc3795826cadb81b93e303e019ddcd6374",
@@ -8245,7 +8300,12 @@
       "left": "Back to wall",
       "right": "Hold seated position",
       "cue": "Keep your back against the wall and hold at a comfortable depth.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Back stays against the wall as the athlete lowers to the hold with both feet planted."
+      }
     },
     {
       "id": 390,

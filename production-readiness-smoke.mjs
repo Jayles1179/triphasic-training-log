@@ -245,13 +245,13 @@ for(let i=0;i<guidePaths.length;i+=12) await Promise.all(guidePaths.slice(i,i+12
   assert.equal(response.status,200,path);assert.match(response.headers.get('content-type'),/^image\/webp(?:;|$)/);assert.deepEqual(actual,expected,path);
 }));
 const guideManifest=JSON.parse(await readFile(new URL('./artifacts/missing-demos.json',import.meta.url),'utf8'));
-const realisticGuides=guideManifest.entries.filter(entry=>entry.source==='original CGA AI-generated realistic pose pair');
+const realisticGuides=guideManifest.entries.filter(entry=>entry.source==="original AI-generated photorealistic two-phase exercise demonstration");
 assert.ok(realisticGuides.length>0);
 for(const entry of realisticGuides) {
   const realCard=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(entry.exercise)+')',guidanceContext);
   assert.ok(realCard.includes('/cga-photo-'+entry.slug+'.webp'),entry.exercise);
-  assert.match(realCard,/width="1440" height="960"/,entry.exercise);
-  assert.match(realCard,/AI-generated CGA exercise photo guide/,entry.exercise);
+  assert.ok(realCard.includes(`width="${entry.width}" height="${entry.height}"`),entry.exercise);
+  assert.match(realCard,/AI-generated photo guide/,entry.exercise);
 }
 console.log('LIVE REALISTIC EXERCISE CARDS: '+realisticGuides.length+' exact-name two-pose photos rendered by the workout template and served byte-identical');
 console.log('LIVE ORIGINAL GUIDE COVERAGE: '+originalGuideNames.length+' exact names, '+guidePaths.length+' unique first-party WebP images, zero missing, every asset byte-identical');

@@ -1,7 +1,13 @@
-## 2026-12-20 — First realistic two-pose exercise cards
+## 2026-12-20 — Realistic studio exercise cards
 
-- Replace ten exact exercise illustrations with visually reviewed AI-generated studio guides, including rear-foot-elevated split squat, seated cable row and back squat. Store 1440×960 WebPs under the existing exercise slugs so every workout template uses the replacements.
-- Importing reviewed cards uses local resizing and WebP encoding. The Blender renderer preserves the replacements. The production smoke verifies the exact names, dimensions declared by the workout card, and every served catalog asset against the release bytes.
+- Publish ten visually reviewed 1440×960 two-pose studio guides with a consistent athlete and wardrobe. The Back squat image uses this studio version. The independently reviewed Barbell deadlift and Barbell front squat guides stay available at their existing slugs.
+- Encode approved images offline and keep the exact exercise mapping across templates. The live smoke checks realistic guide markup and byte-identical media.
+
+## Photorealistic original guides — 2026-12-20
+
+- Replace exactly three procedural movement guide assets (Back squat, Barbell deadlift, Barbell front squat) with original AI-generated two-panel photographs, individually inspected for correct equipment and positions. The front squat uses an explicit crossed-arm rack. Reject inaccurate candidates rather than publishing them.
+- Preserve exact slugs, 960×640 WebP, all 402 catalog mappings, existing deploy/byte checks and training logic. Record updated asset hashes and a separate photo-quality ledger; 391 procedural guides still require realistic replacements. Structural coverage is not photo-quality completion.
+- No external service purchase, no change to training/safety logic. Require exact PR CI and normal main production deployment before calling these replacements live.
 
 ## Mobile workout correction — 2026-12-19
 

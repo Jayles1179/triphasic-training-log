@@ -49,10 +49,10 @@ for e in manifest['entries']:
     assert 1000<len(b)<150000,e['exercise']
     assert b[:4]==b'RIFF' and b[8:12]==b'WEBP',f
     dim=subprocess.check_output([*identify,'-format','%wx%h',str(f)],text=True)
-    realistic=e.get('source')=='original CGA AI-generated realistic pose pair'
+    realistic=e.get('source')=="original AI-generated photorealistic two-phase exercise demonstration"
     if realistic:
         assert hashlib.sha256(b).hexdigest()==e['sha256'] and len(b)==e['bytes'],e['exercise']
-        assert dim=='1440x960' and [e['width'],e['height']]==[1440,960],(f,dim)
+        assert (e['width'],e['height']) in [(960,640),(1440,960)] and dim==f"{e['width']}x{e['height']}",(f,dim)
     else:
         # Supply the catalog to the pose builder for compound exercises.
         e['_all']=entries
@@ -61,7 +61,7 @@ for e in manifest['entries']:
         assert hashlib.sha256(b).hexdigest()==r['sha256'],e['exercise']
         assert dim=='960x640',(f,dim)
         e.update({'status':'rendered-integrity-checked','asset':'production-source/media/'+f.name,'sha256':r['sha256'],'bytes':len(b),'width':960,'height':640,'left':r['left'],'right':r['right'],'cue':r['cue'],'retry':e['id'] in redo})
-    description='AI-generated CGA exercise photo guide' if realistic else 'Original CGA exercise illustration'
+    description='Original CGA AI-generated photo guide' if realistic else 'Original CGA exercise illustration'
     registry[e['exercise']]={'slug':s,'left':e['left'],'right':e['right'],'cue':e['cue'],'alt':f"{description}: {e['exercise']}. Left: {e['left']}. Right: {e['right']}."}
     if realistic:
         registry[e['exercise']].update(width=e['width'],height=e['height'])
@@ -77,7 +77,7 @@ manifest['batches']=[{'batch':i,'count':len([e for e in manifest['entries'] if e
 (ROOT/'artifacts/missing-demos.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+'\n')
 p=ROOT/'production-source/web/exercise-videos.js'
 s=p.read_text()
-s=re.sub(r'\n  /\* CGA_GENERATED_GUIDES_BEGIN \*/[\s\S]*?  /\* CGA_GENERATED_GUIDES_END \*/','',s)
+s=re.sub(r'\n  /\* CGA_GENERATED_GUIDES_BEGIN \*/[\s\S]*?  /\* CGA_GENERATED_GUIDES_END \*/(?:\n[ \t]*)*(?=\n)','',s)
 tag='const cgaPhotoDemonstrations = Object.freeze({'
 addition='\n  /* CGA_GENERATED_GUIDES_BEGIN */\n'+''.join('  '+json.dumps(k,ensure_ascii=False)+': '+json.dumps(v,ensure_ascii=False,separators=(',',':'))+',\n' for k,v in registry.items())+'  /* CGA_GENERATED_GUIDES_END */'
 assert s.count(tag)==1
