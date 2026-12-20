@@ -40,5 +40,6 @@ The first audit run found weighted sets with no recommendation in five templates
 
 ## Not yet met
 
-- **Original two-image demonstrations for every exercise (§7).** The exact Dumbbell split squat guide joins the four existing original image assets (five sheets, eight exact names); most exercises remain on the exact external fallback. Coverage remains explicitly incomplete; do not certify full migration until the entire catalog is reviewed.
+- **Original two-image demonstrations for every exercise (§7).** The eight existing photo-guide names map to their original five sheets unchanged. The 394 remaining names now have original articulated two-phase illustrations, one exact-name file per exercise. The manifest records movement families, authored equipment, batch/checkpoint and byte hashes. The release gate rejects any missing guide, non-original demo in a workout, incorrect key, broken asset, or live byte mismatch; production completion requires the deploy workflow to pass.
 - Guided Practice Mode was subsequently deployed in PR #101; the catalog migration remains open.
+

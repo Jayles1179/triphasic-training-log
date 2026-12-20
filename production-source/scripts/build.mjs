@@ -10,6 +10,16 @@ const webDir = join(root, "web");
 const sources = await readdir(webDir);
 const assets = Object.fromEntries(await Promise.all(sources.map(async name =>
   [name === "index.html" ? "/" : "/" + name, await readFile(join(webDir, name), /\.(mp4|webp)$/.test(name) ? "base64" : "utf8")])));
+// Generated original guides are static Worker assets in production. The
+// disposable preview has no Assets binding, so inline the exact same files
+// there to exercise the real public route, MIME and byte integrity.
+if (!process.argv.includes("--deploy")) {
+  const mediaDir = join(root, "media");
+  for (const name of await readdir(mediaDir)) {
+    if (!/^cga-photo-[a-z0-9-]+\.webp$/.test(name)) throw new Error("Unexpected guide asset: "+name);
+    assets["/"+name] = await readFile(join(mediaDir,name),"base64");
+  }
+}
 const worker = await readFile(join(root, "worker", "index.mjs"), "utf8");
 // App Store membership (iOS subscriptions, app accounts, public App Store
 // pages) — plain scripts in the bundle's scope, ahead of the worker.
@@ -32,3 +42,4 @@ const trainerCoaching = assets["/trainer-coaching.js"];
 const trainerWorker = await readFile(join(root, "worker", "trainer.mjs"), "utf8");
 await mkdir(join(root, "dist", "server"), {recursive:true});
 await writeFile(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\n" + baselines + "\n" + readinessBundle + "\n" + trainerCoaching + "\n" + trainerWorker + "\n" + assets["/onboarding-match.js"] + "\n" + assets["/profile-rules.js"] + "\n" + membership + "\n" + appPages + "\n" + worker);
+

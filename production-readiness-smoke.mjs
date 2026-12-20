@@ -203,7 +203,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261219-fatigue-dock')&&shellHTML.includes('style.css?v=20261219-voice-dock')&&shellHTML.includes('exercise-videos.js?v=20261218-photos-split'));
+assert.ok(shellHTML.includes('app.js?v=20261219-fatigue-dock')&&shellHTML.includes('style.css?v=20261219-voice-dock')&&shellHTML.includes('exercise-videos.js?v=20261219-original-catalog'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -217,23 +217,39 @@ const recoveryHTML=vm.runInContext(`trainerState.quick={intent:"recovery",exerci
   trainerApplyQuick({});trainerQuickHelpHTML({exercises:[],rpePicker:true},{},{})`,guidanceContext);
 assert.match(recoveryHTML,/data-coaching-tone="recovery"/);assert.match(recoveryHTML,/Review today’s readiness/);
 assert.match(recoveryHTML,/No changes have been applied/);
-assert.match(vm.runInContext('exerciseInlineDemoHTML("Broad jump")',guidanceContext),/Original CGA video/);
-assert.match(vm.runInContext('exerciseInlineDemoHTML(Object.keys(pinnedExerciseVideos).find(name=>!Object.hasOwn(cgaOriginalDemos,name)&&!Object.hasOwn(cgaPhotoDemonstrations,name)))',guidanceContext),/External video/);
+assert.match(vm.runInContext('exerciseInlineDemoHTML("Broad jump")',guidanceContext),/data-photo-exercise=/);
+assert.equal(vm.runInContext('new Set([...Object.keys(pinnedExerciseVideos),...Object.keys(cgaOriginalDemos)].filter(name=>!Object.hasOwn(cgaPhotoDemonstrations,name))).size',guidanceContext),0);
 assert.ok(guidanceAssets[3].includes('data-cga-density="learn"')&&guidanceAssets[3].includes('cgaSetCoachAction'));
 assert.ok(guidanceAssets[4].includes('.cga-learn-note')&&guidanceAssets[4].includes('.cga-quick-answer'));
 const afterQuickRecord=await (await request(trainer,{headers})).json();
 assert.equal(afterQuickRecord.checkins.length,trainingRecord.checkins.length,'Quick help unexpectedly saved a check-in');
-for (const name of ['Practice countermovement jump','Practice DB squat jump','Practice low pogos','Bodyweight squat jump','Dumbbell split squat']) {
+const originalGuideNames=vm.runInContext('Object.keys(cgaPhotoDemonstrations)',guidanceContext);
+assert.equal(originalGuideNames.length,402);
+const uniqueGuidePaths=new Set();
+// Limit concurrency to avoid hammering the public app; compare bytes on the live host.
+for (const name of originalGuideNames) {
   const html=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(name)+')',guidanceContext);
   assert.match(html,/data-photo-exercise=/); assert.doesNotMatch(html,/External video|youtube/);
   const path=vm.runInContext('exerciseVideoURL('+JSON.stringify(name)+')',guidanceContext);
-  const response=await request(origin+path);
-  assert.equal(response.status,200); assert.equal(response.headers.get('content-type'),'image/webp');
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(new URL('./production-source/web'+path,import.meta.url)));
+  uniqueGuidePaths.add(path);
+}
+const guidePaths=[...uniqueGuidePaths];
+for(let i=0;i<guidePaths.length;i+=12) await Promise.all(guidePaths.slice(i,i+12).map(async path=>{
+  const localWeb=new URL('./production-source/web'+path,import.meta.url);
+  const expected=await readFile(localWeb).catch(e=>{if(e.code!=='ENOENT')throw e;return readFile(new URL('./production-source/media'+path,import.meta.url));});
+  let response, actual;
+  for(let attempt=1;attempt<=5;attempt++){
+    try {response=await request(origin+path+'?catalog='+encodeURIComponent(process.env.GITHUB_SHA??Date.now())+'&attempt='+attempt,{headers:{'Cache-Control':'no-cache'}});actual=Buffer.from(await response.arrayBuffer());if(response.status===200&&response.headers.get('content-type')?.startsWith('image/webp')&&expected.equals(actual))break;}catch(e){if(attempt===5)throw e;}
+    if(attempt<5)await new Promise(r=>setTimeout(r,2000));
+  }
+  assert.equal(response.status,200,path);assert.match(response.headers.get('content-type'),/^image\/webp(?:;|$)/);assert.deepEqual(actual,expected,path);
+}));
+console.log('LIVE ORIGINAL GUIDE COVERAGE: '+originalGuideNames.length+' exact names, '+guidePaths.length+' unique first-party WebP images, zero missing, every asset byte-identical');
+{
 }
 assert.ok(guidanceAssets[3].includes('class="cga-active-exercise-title"'));
 console.log('LIVE CGA ORIGINAL PHOTO GUIDES: correct active movement title and exact first-party WebP assets; no external player for approved movements');
-console.log('LIVE CGA GUIDED EXPERIENCE: exact learning UI assets, isolated authenticated coaching (pain stop, recovery, no save), original/external demo provenance passed');
+console.log('LIVE CGA GUIDED EXPERIENCE: exact learning UI assets, isolated authenticated coaching (pain stop, recovery, no save), full original guide provenance passed');
 
 
 // IGNITION: the new program asset itself must match the tested source and
@@ -485,3 +501,4 @@ console.log('LIVE RECOVERY MODE: deployed workout offered lower bands within rea
 const {checkFatigueDistinction} = await import('./test-harness/fatigue-fixture.mjs');
 checkFatigueDistinction(progressSource);
 console.log('LIVE FATIGUE REVIEW: current-workout high effort eases load; a trend requires three comparable training days and gives separate guidance');
+

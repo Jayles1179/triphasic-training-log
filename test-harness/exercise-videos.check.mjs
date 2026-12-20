@@ -20,7 +20,7 @@
 // Run: node exercise-videos.check.mjs   (exit code 0 = all checks passed)
 import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
@@ -48,11 +48,14 @@ vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
 const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist } = ctx.__v;
 const pins = Object.entries(pinnedExerciseVideos);
 const isPinned = name => Object.prototype.hasOwnProperty.call(pinnedExerciseVideos, name);
-const hasDemo = name => isPinned(name) || Object.hasOwn(cgaOriginalDemos,name) || Object.hasOwn(cgaPhotoDemonstrations,name);
+const hasDemo = name => Object.hasOwn(cgaPhotoDemonstrations,name);
+const legacyContext=vm.createContext({URLSearchParams});
+vm.runInContext(readFileSync(WEB+"exercise-videos.js","utf8").replace(/\/\* CGA_GENERATED_GUIDES_BEGIN \*\/[\s\S]*?\/\* CGA_GENERATED_GUIDES_END \*\//,"") + ";globalThis.__legacy={exerciseVideoURL,exerciseVideoLink,exerciseVideoEmbedURL};",legacyContext);
+const legacy=legacyContext.__legacy;
 check("(a) no known placeholders remain; all original names map to a real local demo",
   cgaDemoPlaceholders.size===0 && Object.keys(cgaOriginalDemos).length>=6 &&
-  Object.entries(cgaOriginalDemos).every(([name,slug])=>exerciseVideoURL(name)==="/cga-demo-"+slug+".mp4" &&
-    exerciseVideoLink(name).includes('data-video-local="'+slug+'"') && !exerciseVideoLink(name).includes("youtube.")));
+  Object.entries(cgaOriginalDemos).every(([name,slug])=>legacy.exerciseVideoURL(name)==="/cga-demo-"+slug+".mp4" &&
+    legacy.exerciseVideoLink(name).includes('data-video-local="'+slug+'"') && !legacy.exerciseVideoLink(name).includes("youtube.")));
 check("(a) trademark sweep: known blocked FitnessBlender demo ids are not pinned",
   !pins.some(([,pin]) => brandedDemoBlocklist.includes(pin.split("@")[0])),
   `${pins.length} pins, ${cgaDemoPlaceholders.size} CGA placeholders`);
@@ -60,17 +63,17 @@ check("(a) every pinned demo is a YouTube video id (optionally @start seconds)",
   pins.length > 0 && pins.every(([, pin]) => /^[A-Za-z0-9_-]{11}(@\d+)?$/.test(pin)),
   pins.filter(([, pin]) => !/^[A-Za-z0-9_-]{11}(@\d+)?$/.test(pin)).slice(0, 3).map(p => p.join("=")).join(", "));
 {
-  const [name, pin] = pins.find(([n, p]) => !p.includes("@") && !Object.hasOwn(cgaPhotoDemonstrations,n)) ?? ["", ""];
+  const [name, pin] = pins.find(([n, p]) => !p.includes("@") && !Object.hasOwn(cgaOriginalDemos,n)) ?? ["", ""];
   check("(a) a pinned exercise links to its own video, never search results",
-    exerciseVideoURL(name) === "https://www.youtube.com/watch?v=" + pin);
+    legacy.exerciseVideoURL(name) === "https://www.youtube.com/watch?v=" + pin);
   check("(a) a pinned exercise opens in the in-app player (youtube-nocookie embed, muted autoplay, inline)",
-    exerciseVideoLink(name).includes(`data-video-id="${pin}"`) &&
-    exerciseVideoEmbedURL(name).startsWith("https://www.youtube-nocookie.com/embed/" + pin + "?") &&
-    /autoplay=1/.test(exerciseVideoEmbedURL(name)) && /mute=1/.test(exerciseVideoEmbedURL(name)) && /playsinline=1/.test(exerciseVideoEmbedURL(name)));
-  const started = pins.find(([n, p]) => p.includes("@") && !Object.hasOwn(cgaPhotoDemonstrations,n));
+    legacy.exerciseVideoLink(name).includes(`data-video-id="${pin}"`) &&
+    legacy.exerciseVideoEmbedURL(name).startsWith("https://www.youtube-nocookie.com/embed/" + pin + "?") &&
+    /autoplay=1/.test(legacy.exerciseVideoEmbedURL(name)) && /mute=1/.test(legacy.exerciseVideoEmbedURL(name)) && /playsinline=1/.test(legacy.exerciseVideoEmbedURL(name)));
+  const started = pins.find(([n, p]) => p.includes("@") && !Object.hasOwn(cgaOriginalDemos,n));
   if (started) check("(a) a demo pinned with @start begins at that second",
-    exerciseVideoURL(started[0]).endsWith("&t=" + started[1].split("@")[1] + "s") &&
-    exerciseVideoEmbedURL(started[0]).includes("start=" + started[1].split("@")[1]));
+    legacy.exerciseVideoURL(started[0]).endsWith("&t=" + started[1].split("@")[1] + "s") &&
+    legacy.exerciseVideoEmbedURL(started[0]).includes("start=" + started[1].split("@")[1]));
 }
 check("(a) unknown exercise never generates a YouTube search or watch URL",
   !isPinned("Zz harness-only lift (30 s)") &&
@@ -196,10 +199,7 @@ function auditDay(doc) {
     exercises++;
     if (Object.hasOwn(cgaPhotoDemonstrations,name)) {
       if (link.dataset.demoPhoto !== cgaPhotoDemonstrations[name].slug || link.dataset.videoId || link.dataset.videoLocal) problems.push(`${name}: incorrect static demo`);
-    } else if (Object.hasOwn(cgaOriginalDemos,name)) {
-      if (link.dataset.videoLocal !== cgaOriginalDemos[name] || link.hasAttribute("data-demo-unavailable") || link.dataset.videoId) problems.push(`${name}: incorrect local demo`);
-    } else if (!isPinned(name)) problems.push(`${name}: no pinned demo`);
-    else if (link.dataset.videoId !== pinnedExerciseVideos[name].split("@")[0]) problems.push(`${name}: opens the wrong demo`);
+    } else problems.push(name+": missing original two-image guide");
     if (link.getAttribute("href") !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
     if (link.classList.contains("exercise-video-link") && link.textContent !== name)
       problems.push(`${name}: link text ${link.textContent}`);
@@ -223,7 +223,7 @@ function auditDay(doc) {
     const photo=card.querySelector(".cga-photo-guide");
     if (name && Object.hasOwn(cgaPhotoDemonstrations,name)) {
       if (!photo || photo.dataset.photoExercise!==name || photo.querySelector("img")?.getAttribute("src")!==exerciseVideoURL(name) || card.querySelector("details.inline-demo")) problems.push(name+": incorrect active photo guide");
-    } else if(photo) problems.push(name+": unexpected photo guide");
+    } else if(name) problems.push(name+": missing original two-image guide");
   }
   if (doc.querySelector(".howto-toggle, .howto-panel")) problems.push("a Show me how toggle is still rendered");
   if ([...doc.querySelectorAll("img")].some(img => /free-exercise-db|data:image\/svg/.test(img.src)))
@@ -291,7 +291,7 @@ try {
   const jason = await signin(JASON_PIN);
   const shell = await (await fetch(origin + "/", { headers: { Cookie: jason } })).text();
   check("(b) the shell loads exercise-videos.js before app.js",
-    shell.includes('<script src="exercise-videos.js?v=20261218-photos-split" defer></script>') &&
+    shell.includes('<script src="exercise-videos.js?v=20261219-original-catalog" defer></script>') &&
     shell.indexOf("exercise-videos.js") < shell.indexOf("app.js"));
   check("(b) the photo book is no longer loaded",
     !shell.includes("exercise-media.js") && !shell.includes("movement-diagrams.js"));
@@ -303,16 +303,17 @@ try {
   for (const [name, guide] of Object.entries(cgaPhotoDemonstrations)) {
     const path=exerciseVideoURL(name);
     const response=await fetch(origin+path);
-    const expected=readFileSync(WEB+path.slice(1)),actual=Buffer.from(await response.arrayBuffer());
+    const local=WEB+path.slice(1);
+    const expected=readFileSync(existsSync(local)?local:SOURCE_DIR+"media/"+path.slice(1)),actual=Buffer.from(await response.arrayBuffer());
     const head=await fetch(origin+path,{method:"HEAD"});
     check("(b) "+name+" exact static photo, asset bytes and MIME",path==="/cga-photo-"+guide.slug+".webp" && response.status===200 &&
       response.headers.get("content-type")==="image/webp" && head.status===200 && expected.equals(actual) &&
       actual.subarray(0,4).toString()==="RIFF" && actual.subarray(8,12).toString()==="WEBP" &&
-      exerciseInlineDemoHTML(name).includes('data-photo-exercise="'+name+'"') &&
+      JSDOM.fragment(exerciseInlineDemoHTML(name)).querySelector(".cga-photo-guide")?.dataset.photoExercise === name &&
       exerciseInlineDemoHTML(name).includes('src="'+path+'"') && !exerciseInlineDemoHTML(name).includes("External video") &&
       exerciseVideoEmbedURL(name)===null);
   }
-  check("(a) similarly named weighted/assisted moves never borrow a bodyweight image",!Object.hasOwn(cgaPhotoDemonstrations,"Band-assisted vertical jump or pogos"));
+  check("(a) similarly named weighted/assisted moves never borrow a bodyweight image",Object.hasOwn(cgaPhotoDemonstrations,"Band-assisted vertical jump or pogos") && exerciseVideoURL("Band-assisted vertical jump or pogos")!==exerciseVideoURL("Low pogos") && exerciseVideoURL("Back squat")!==exerciseVideoURL("Goblet squat"));
   // Check exact bytes, MIME and range support for every original movement.
   for (const slug of new Set(Object.values(cgaOriginalDemos))) {
     const path="/cga-demo-"+slug+".mp4";
@@ -330,10 +331,11 @@ try {
   const localDom=await loadApp(jason);
   const localDoc=localDom.window.document;
   let allLocal=true;
+  localDom.window.eval("globalThis.__originalPhotoFor=exercisePhotoFor;exercisePhotoFor=()=>null;");
   for (const name of Object.keys(cgaOriginalDemos)) {
     localDom.window.eval("exerciseVideoOpen("+JSON.stringify(name)+",null)");
     const d=localDoc.getElementById("demo-player"), video=d?.querySelector("video");
-    allLocal &&=!!video && !d.querySelector("iframe") && new URL(video.src).pathname===exerciseVideoURL(name) && video.playsInline && video.muted;
+    allLocal &&=!!video && !d.querySelector("iframe") && new URL(video.src).pathname===legacy.exerciseVideoURL(name) && video.playsInline && video.muted;
     localDom.window.eval("exerciseVideoClose()");
     allLocal &&=!d.querySelector("video,iframe");
     const holder=localDoc.createElement("div");
@@ -342,11 +344,12 @@ try {
     const details=holder.querySelector("details"); details.open=true;
     details.dispatchEvent(new localDom.window.Event("toggle"));
     const inline=details.querySelector("video");
-    allLocal &&=!!inline && new URL(inline.src).pathname===exerciseVideoURL(name);
+    allLocal &&=!!inline && new URL(inline.src).pathname===legacy.exerciseVideoURL(name);
     details.open=false; details.dispatchEvent(new localDom.window.Event("toggle"));
     allLocal &&=!details.querySelector("video,iframe");
     holder.remove();
   }
+  localDom.window.eval("exercisePhotoFor=globalThis.__originalPhotoFor;delete globalThis.__originalPhotoFor;");
   for (const name of Object.keys(cgaPhotoDemonstrations)) {
     localDom.window.eval("exerciseVideoOpen("+JSON.stringify(name)+",null)");
     const d=localDoc.getElementById("demo-player");
@@ -386,3 +389,4 @@ try {
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 process.exit(failed.length ? 1 : 0);
+
