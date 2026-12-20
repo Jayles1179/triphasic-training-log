@@ -101,7 +101,9 @@ try {
   check("each practice round is a guided round with one Log round control", rounds.length === 2 && [...rounds].every(r => r.querySelector("[data-practice-log]")));
   check("the round states its contacts and quality focus", /8 easy contacts · quality over effort/.test(rounds[0].querySelector(".cga-practice-note").textContent), rounds[0].querySelector(".cga-practice-note")?.textContent);
   check("every drill offers its alternatives (lower-impact options)", doc.querySelectorAll(".drill-demo [data-swap-fold], .drill-demo .inline-swaps, .drill-demo details").length >= 3);
-  click(window, doc.querySelector("#start-workout")); await sleep(300);
+  click(window, doc.querySelector("#start-workout")); await sleep(50);
+  check("guided practice opens the pre-flight gate before the round", !!doc.querySelector("[data-preflight-start]"));
+  click(window, doc.querySelector("[data-preflight-start]")); await sleep(300);
   const live = () => doc.querySelectorAll("[data-cga-practice-round]");
   const shown = () => [...live()[0].querySelectorAll(".set-card")].filter(c => !c.hidden && !c.closest("[hidden]")).length;
   check("during the workout the whole round shows on one screen", doc.body.classList.contains("cga-practice") && shown() === 3, `shown=${shown()}`);
@@ -133,3 +135,4 @@ try {
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed.`);
 process.exit(failed.length ? 1 : 0);
+
