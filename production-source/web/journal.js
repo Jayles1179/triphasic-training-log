@@ -110,19 +110,39 @@ async function synchronizeJournal() {
   }
   if (syncInFlight) return;
   syncInFlight = true;
-  const sent = structuredClone(journalData(state));
-  const patch = journalDelta(journalBase,sent);
-  const sentResets = {...pendingJournalResets};
-  // Delete first; a workout started again after the reset syncs on the next pass.
-  for (const key of Object.keys(sentResets)) (patch.sessions ??= {})[key] = null;
-  const changed = Object.keys(patch).length > 0;
-  if (changed || !journalReady) journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";
+  let responseTimedOut = false;
+  let requestTimer;
   try {
-    const response = await fetch("/api/journal", changed ? {
-      method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(patch)
-    } : {cache:"no-store"});
-    if (!response.ok) throw new Error(String(response.status));
-    const remote = journalData(await response.json());
+    const sent = structuredClone(journalData(state));
+    const patch = journalDelta(journalBase,sent);
+    const sentResets = {...pendingJournalResets};
+    // Delete first; a workout started again after the reset syncs on the next pass.
+    for (const key of Object.keys(sentResets)) (patch.sessions ??= {})[key] = null;
+    const changed = Object.keys(patch).length > 0;
+    if (changed || !journalReady) journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";
+    // Abort the network request where Fetch's native Request is available.
+    // The deadline also covers the response body and older browser shims.
+    const controller = typeof Request === "function" && typeof AbortController === "function" ?
+      new AbortController() : null;
+    const deadline = new Promise((_,reject) => {
+      requestTimer = setTimeout(() => {
+        responseTimedOut = true;
+        reject(new Error("Journal sync timed out"));
+        controller?.abort();
+      }, 8000);
+    });
+    const request = (async () => {
+      const response = await fetch("/api/journal", {
+        ...(changed ? {
+          method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(patch)
+        } : {}),
+        cache:"no-store", ...(controller ? {signal:controller.signal} : {})
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      return journalData(await response.json());
+    })();
+    const remote = await Promise.race([request,deadline]);
+    clearTimeout(requestTimer);
     const pending = journalDelta(sent,journalData(state));
     const combined = mergeJournal(remote,pending);
     combined.sessions = {...combined.sessions};
@@ -168,8 +188,10 @@ async function synchronizeJournal() {
     }
     journalStatus.textContent = error.message === "401" ?
       "Sign in again to sync your log." : storageAvailable ?
-      "Sync unavailable. Edits are saved in this browser." : "Sync unavailable. Keep this tab open to protect unsaved edits.";
+      "Sync paused. Edits are saved on this device." : "Sync unavailable. Keep this tab open to protect unsaved edits.";
+    if (responseTimedOut && !document.hidden) scheduleJournalSync(5000);
   } finally {
+    clearTimeout(requestTimer);
     syncInFlight = false;
   }
 }
@@ -182,7 +204,7 @@ function refreshSyncedJournal() {
       `[data-row-log-key="${CSS.escape(focused.closest(".set-card").dataset.rowLogKey)}"][data-row-set="${focused.closest(".set-card").dataset.rowSet}"] [data-next-set]` :
     focused?.dataset.week !== undefined ? '[data-week="' + focused.dataset.week + '"]' :
     focused?.dataset.day !== undefined ? '[data-day="' + focused.dataset.day + '"]' : null;
-  render();
+  if (!renderWorkoutView()) renderSyncedJournal = true;
   if (selector && !focused.isConnected) view.querySelector(selector)?.focus({preventScroll:true});
 }
 function importLegacyJournal() {

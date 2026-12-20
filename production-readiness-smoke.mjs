@@ -215,7 +215,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261220-preflight')&&shellHTML.includes('style.css?v=20261220-preflight')&&shellHTML.includes('exercise-videos.js?v=20261220-realistic-guides'));
+assert.ok(shellHTML.includes('app.js?v=20261220-sync-recovery')&&shellHTML.includes('style.css?v=20261220-preflight')&&shellHTML.includes('exercise-videos.js?v=20261220-realistic-guides'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -561,6 +561,10 @@ console.log(`LIVE CONNECTED EQUIPMENT: page and API load signed in, refuse signe
 assert.ok(shellHTML.includes('unload.js?v=20261220-preflight'));
 assert.equal(await (await request(origin+'/unload.js?v=20261220-preflight',{headers:{'Cache-Control':'no-cache'}})).text(),await readFile(new URL('./production-source/web/unload.js',import.meta.url),'utf8'));
 const {checkPreflightLive}=await import('./test-harness/preflight-live-fixture.mjs');
+assert.match(shellHTML,/data-workout-loading/);
+const syncRead=await request(origin+'/api/journal',{headers});
+assert.equal(syncRead.status,200,'Authenticated production journal did not load');
+assert.ok(Object.hasOwn(await syncRead.json(),'sessions'));
 await checkPreflightLive(shellHTML,origin);
 const invalidPreflight=await request(origin+'/api/journal',{method:'PATCH',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({sessions:{'0-0':{preFlight:{readiness_score:6,zone:'Go',tags:[],skipped:false,timestamp:new Date().toISOString()}}}})});
 assert.equal(invalidPreflight.status,400,'Live journal accepted an invalid readiness zone');

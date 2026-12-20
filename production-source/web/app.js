@@ -2822,6 +2822,21 @@ function render() {
   cgaResumePending=false;
   cgaMountPreflight(preflightFocus);
 }
+// The journal must start even if the view fails to boot. A render error
+// must not turn an otherwise successful journal sync into a sync error.
+function renderWorkoutView() {
+  try {
+    render();
+    return true;
+  } catch (error) {
+    console.error("CGA could not render the workout view.", error);
+    // Keep the last usable view, if any. The initial shell has its own
+    // reload link so it is never an empty screen, even without JavaScript.
+    const fallback = view.querySelector("[data-workout-loading]");
+    if (fallback) fallback.querySelector("strong").textContent = "Workout didn’t load.";
+    return false;
+  }
+}
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
@@ -4086,5 +4101,5 @@ settleStaleWorkouts();
 applyLanding();
 bootWeek = state.week;
 bootDay = state.day;
-render();
+renderWorkoutView();
 synchronizeJournal();

@@ -77,7 +77,7 @@ async function signin(origin, pin) {
 const getJournal = (origin, cookie) =>
   fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
 
-async function loadApp(origin, cookie, readySelector) {
+async function loadApp(origin, cookie, readySelector, options = {}) {
   const nodeFetch = globalThis.fetch;
   const nodeClone = globalThis.structuredClone;
   const virtualConsole = new VirtualConsole();
@@ -91,6 +91,7 @@ async function loadApp(origin, cookie, readySelector) {
     virtualConsole,
     beforeParse(window) {
       window.structuredClone = value => nodeClone(value);
+      options.prepare?.(window);
       window.CSS = window.CSS || {};
       window.CSS.escape = window.CSS.escape ||
         (value => String(value).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c));
@@ -101,12 +102,14 @@ async function loadApp(origin, cookie, readySelector) {
         const headers = new Headers(init.headers || {});
         if (!headers.has("Origin")) headers.set("Origin", origin);
         headers.set("Cookie", cookie);
+        if (options.fetch) return options.fetch(url, { ...init, headers });
         return nodeFetch(url, { ...init, headers });
       };
     }
   });
   const ready = await until(() => dom.window.document.querySelector(readySelector), 8000);
   if (!ready) throw new Error("app did not render " + readySelector);
+  if (options.withoutSync) return dom;
   const synced = await until(() =>
     dom.window.document.querySelector("#journal-status")?.textContent === "Log synced", 8000);
   if (!synced) throw new Error("app did not sync");
@@ -186,6 +189,39 @@ try {
   check("default 6 launches the authored readiness template and saves Steady", match(comparable(dynamicSaved?.preFlight),payload(6,"Steady",[],false)) && prescription(dynamic)===dynamicPlan && rd.querySelector(".set-card.up-next"));
   check("no invented legacy occupational inputs",!dynamicSaved?.checkin && !dynamicSaved?.readinessScore);
   dynamic.window.close();
+  // Reproduce the mobile report: an existing journal and a stalled
+  // journal response. The workout must render, unlock, and sync later.
+  let journalAttempts=0, expired=false;
+  const held=await loadApp(origin,rpe.cookie,"#start-workout",{
+    withoutSync:true,
+    prepare(w) {
+      w.Request=globalThis.Request;
+      w.AbortController=globalThis.AbortController;
+      const delay=w.setTimeout.bind(w);
+      w.setTimeout=(fn,ms,...args)=>delay(fn,ms===8000 ? 1250 : ms===5000 ? 350 : ms,...args);
+    },
+    async fetch(url,init) {
+      if(url.pathname==="/api/journal" && ++journalAttempts===1) {
+        return new Promise((_,reject)=> {
+          init.signal?.addEventListener("abort",()=>{expired=true;reject(init.signal.reason);},{once:true});
+        });
+      }
+      return fetch(url,init);
+    }
+  });
+  const hd=held.window.document;
+  check("workout renders without waiting on the journal", journalAttempts===1 && !expired && !hd.querySelector("[data-workout-loading]"));
+  hd.querySelector("#start-workout").click();
+  hd.querySelector("[data-preflight-start]").click();
+  check("workout can open its first exercise while sync is stalled", !!hd.querySelector(".set-card.up-next"));
+  const timedOut=await until(()=>hd.querySelector("#journal-status")?.textContent.startsWith("Sync paused"),4000);
+  check("stalled journal request times out without blanking the app", expired && timedOut && !!hd.querySelector(".set-card.up-next"));
+  const recovered=await until(()=>hd.querySelector("#journal-status")?.textContent==="Log synced",5000);
+  const recoveryLog=await getJournal(origin,rpe.cookie);
+  check("journal retries and retains the workout and preflight", recovered && journalAttempts>=2 &&
+    !!recoveryLog.sessions?.["0-0"]?.preFlight && !!recoveryLog.sessions?.["0-0"]?.workoutStartedAt);
+  held.window.close();
+
   const invalid=(value)=>fetch(origin+"/api/journal",{method:"PATCH",headers:{"Content-Type":"application/json",Origin:origin,Cookie:rpe.cookie},body:JSON.stringify({sessions:{"5-1":{preFlight:value}}})});
   const now=new Date().toISOString();
   for(const bad of [
