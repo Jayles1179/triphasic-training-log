@@ -242,7 +242,7 @@ const recoveryHTML=vm.runInContext(`trainerState.quick={intent:"recovery",exerci
   trainerApplyQuick({});trainerQuickHelpHTML({exercises:[],rpePicker:true},{},{})`,guidanceContext);
 assert.match(recoveryHTML,/data-coaching-tone="recovery"/);assert.match(recoveryHTML,/Review today’s readiness/);
 assert.match(recoveryHTML,/No changes have been applied/);
-assert.match(vm.runInContext('exerciseInlineDemoHTML("Broad jump")',guidanceContext),/data-photo-exercise=/);
+assert.match(vm.runInContext('exerciseInlineDemoHTML("Broad jump")',guidanceContext),/inline-demo--photoreal/);
 assert.equal(vm.runInContext('new Set([...Object.keys(pinnedExerciseVideos),...Object.keys(cgaOriginalDemos)].filter(name=>!Object.hasOwn(cgaPhotoDemonstrations,name))).size',guidanceContext),0);
 assert.ok(guidanceAssets[3].includes('data-cga-density="learn"')&&guidanceAssets[3].includes('cgaSetCoachAction'));
 assert.ok(guidanceAssets[4].includes('.cga-learn-note')&&guidanceAssets[4].includes('.cga-quick-answer'));
@@ -254,9 +254,17 @@ const uniqueGuidePaths=new Set();
 // Limit concurrency to avoid hammering the public app; compare bytes on the live host.
 for (const name of originalGuideNames) {
   const html=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(name)+')',guidanceContext);
-  assert.match(html,/data-photo-exercise=/); assert.doesNotMatch(html,/External video|youtube/);
+  assert.doesNotMatch(html,/External video|youtube/);
   const path=vm.runInContext('exerciseVideoURL('+JSON.stringify(name)+')',guidanceContext);
-  uniqueGuidePaths.add(path);
+  if (path.startsWith('/cga-photoreal-')) {
+    // REC-VIS-002 Tranche 1: photoreal reel is primary over the photo guide.
+    assert.match(html,/inline-demo--photoreal/,name);
+    uniqueGuidePaths.add(path);
+    uniqueGuidePaths.add(path.replace(/\.mp4$/,'-poster.webp'));
+  } else {
+    assert.match(html,/data-photo-exercise=/,name);
+    uniqueGuidePaths.add(path);
+  }
 }
 const guidePaths=[...uniqueGuidePaths];
 for(let i=0;i<guidePaths.length;i+=12) await Promise.all(guidePaths.slice(i,i+12).map(async path=>{
@@ -264,16 +272,17 @@ for(let i=0;i<guidePaths.length;i+=12) await Promise.all(guidePaths.slice(i,i+12
   const expected=await readFile(localWeb).catch(e=>{if(e.code!=='ENOENT')throw e;return readFile(new URL('./production-source/media'+path,import.meta.url));});
   let response, actual;
   for(let attempt=1;attempt<=5;attempt++){
-    try {response=await request(origin+path+'?catalog='+encodeURIComponent(process.env.GITHUB_SHA??Date.now())+'&attempt='+attempt,{headers:{'Cache-Control':'no-cache'}});actual=Buffer.from(await response.arrayBuffer());if(response.status===200&&response.headers.get('content-type')?.startsWith('image/webp')&&expected.equals(actual))break;}catch(e){if(attempt===5)throw e;}
+    try {response=await request(origin+path+'?catalog='+encodeURIComponent(process.env.GITHUB_SHA??Date.now())+'&attempt='+attempt,{headers:{'Cache-Control':'no-cache'}});actual=Buffer.from(await response.arrayBuffer());if(response.status===200&&response.headers.get('content-type')?.startsWith(path.endsWith('.mp4')?'video/mp4':'image/webp')&&expected.equals(actual))break;}catch(e){if(attempt===5)throw e;}
     if(attempt<5)await new Promise(r=>setTimeout(r,2000));
   }
-  assert.equal(response.status,200,path);assert.match(response.headers.get('content-type'),/^image\/webp(?:;|$)/);assert.deepEqual(actual,expected,path);
+  assert.equal(response.status,200,path);assert.match(response.headers.get('content-type'),path.endsWith('.mp4')?/^video\/mp4(?:;|$)/:/^image\/webp(?:;|$)/);assert.deepEqual(actual,expected,path);
 }));
 const guideManifest=JSON.parse(await readFile(new URL('./artifacts/missing-demos.json',import.meta.url),'utf8'));
 const realisticGuides=guideManifest.entries.filter(entry=>entry.source==="original AI-generated photorealistic two-phase exercise demonstration");
 assert.ok(realisticGuides.length>0);
 for(const entry of realisticGuides) {
   const realCard=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(entry.exercise)+')',guidanceContext);
+  if (realCard.includes('inline-demo--photoreal')) continue; // Tranche 1 reel supersedes the photo guide
   assert.ok(realCard.includes('/cga-photo-'+entry.slug+'.webp'),entry.exercise);
   assert.ok(realCard.includes(`width="${entry.width}" height="${entry.height}"`),entry.exercise);
   assert.match(realCard,/AI-generated photo guide/,entry.exercise);
@@ -350,7 +359,7 @@ assert.match(liveReset['app.js'],/queueJournalReset\(key\)/);
 // the Finish menu, Workout settings (the only Reset), mandatory RPE and the Coach sheet.
 const liveApp=liveReset['app.js'];
 for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>Finish workout','data-cga-menu-continue>Continue training',
-  'class="cga-settings-menu"','${restartDayHTML(record)}','How hard was that? (RPE 1–10)','Date.now()-cgaFinishedAt<1200','cga-coach-sheet'])
+  'class="cga-settings-menu"','${restartDayHTML(record)}','How hard did that feel? (RPE 1–10)','Date.now()-cgaFinishedAt<1200','cga-coach-sheet'])
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
   assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
