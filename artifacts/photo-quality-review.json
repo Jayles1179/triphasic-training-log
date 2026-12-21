@@ -161,6 +161,20 @@
       "note": "One vertical dumbbell at the chest in both frames, with planted feet and an upright squat."
     },
     {
+      "exercise": "Good morning",
+      "slug": "good-morning-90a90a48",
+      "sha256": "9094a4d630260c50f5ebc31c46f2804a36f7c3129ca3c25423cb792e93f13296",
+      "bytes": 65210,
+      "note": "Hip-width stance, training bar stays on upper back, both feet stay flat, and hips move back without turning the hinge into a squat. Head follows the torso."
+    },
+    {
+      "exercise": "Hip hinge drill",
+      "slug": "hip-hinge-drill-f6a0851c",
+      "sha256": "5e94320fada6c24a13a9d25eeb43fef7cbad6306e2fc1883d3b303b662a4f104",
+      "bytes": 58490,
+      "note": "Unloaded, both hands stay at the hip creases; feet stay planted and the hips travel back with little knee bend."
+    },
+    {
       "exercise": "Incline chest-supported dumbbell row",
       "slug": "incline-chest-supported-dumbbell-row-7f23c9bb",
       "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
@@ -843,10 +857,6 @@
       "slug": "goblet-squat-push-press-bike-db7bb5fa"
     },
     {
-      "exercise": "Good morning",
-      "slug": "good-morning-90a90a48"
-    },
-    {
       "exercise": "Half-kneeling ankle rock",
       "slug": "half-kneeling-ankle-rock-62960718"
     },
@@ -937,10 +947,6 @@
     {
       "exercise": "High-incline push-up",
       "slug": "high-incline-push-up-ee12e9ef"
-    },
-    {
-      "exercise": "Hip hinge drill",
-      "slug": "hip-hinge-drill-f6a0851c"
     },
     {
       "exercise": "Hip thrust",

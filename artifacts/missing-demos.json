@@ -3572,17 +3572,22 @@
       ],
       "slug": "good-morning-90a90a48",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 7,
       "asset": "production-source/media/cga-photo-good-morning-90a90a48.webp",
-      "sha256": "9fdad107025367d34cbfd1f2b40299ad31ad8436fe25203ca8bf70e26248e43e",
-      "bytes": 9356,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
-      "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "sha256": "9094a4d630260c50f5ebc31c46f2804a36f7c3129ca3c25423cb792e93f13296",
+      "bytes": 65210,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand tall, bar on upper back",
+      "right": "Hinge back with soft knees",
+      "cue": "Keep the bar supported on your upper back, soften your knees, then push your hips back. Keep your back long as you stand again.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Hip-width stance, training bar stays on upper back, both feet stay flat, and hips move back without turning the hinge into a squat. Head follows the torso."
+      }
     },
     {
       "id": 164,
@@ -4076,17 +4081,22 @@
       ],
       "slug": "hip-hinge-drill-f6a0851c",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-hip-hinge-drill-f6a0851c.webp",
-      "sha256": "6a0168351a46204ae5aaf5a835baeab3091df7b80efe1fb690feeb62f67fc3bd",
-      "bytes": 8814,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
-      "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "sha256": "5e94320fada6c24a13a9d25eeb43fef7cbad6306e2fc1883d3b303b662a4f104",
+      "bytes": 58490,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand tall, hands at hips",
+      "right": "Push hips back",
+      "cue": "Place your hands at your hips. With soft knees and feet flat, push your hips back, then stand tall.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Unloaded, both hands stay at the hip creases; feet stay planted and the hips travel back with little knee bend."
+      }
     },
     {
       "id": 188,
