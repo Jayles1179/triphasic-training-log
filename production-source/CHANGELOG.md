@@ -1,3 +1,7 @@
+## 2026-12-20 — Realistic hip-hinge photos (Refs #111)
+
+- Replace placeholder art for Hip hinge drill and standard-stance Good morning with individually reviewed two-pose studio photos and movement-specific captions. Preserve the wide-stance variant and all workout logging. 356 procedural entries remain; the barbell Romanian deadlift video pilot is unchanged.
+
 ## 2026-12-20 — Realistic dumbbell row cards (Refs #111)
 
 - Replace five existing row illustrations with three individually reviewed studio photo pairs: supported one-arm row, two-dumbbell bent-over row, and two-dumbbell incline chest-supported row. Keep exact names, slugs, instructional cues, and workout logging unchanged.
