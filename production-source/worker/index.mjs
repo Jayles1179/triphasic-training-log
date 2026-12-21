@@ -1941,6 +1941,31 @@ footer p{margin:0}
 </body>
 </html>`;
 
+// --- Static asset caching (Batch 2, 2026-12-21) --------------------------
+// app.js, style.css, the program scripts and the rest used to go out with
+// "private, no-store": about 815 KB (≈207 KB compressed) downloaded on
+// every app open, and each file request also ran the account lookup (and
+// the session-renewal lookup) against D1. They are public and the same
+// for everyone, so now they answer before any account work with
+// "no-cache" plus a strong content-hash ETag: the browser keeps its copy
+// and revalidates; an unchanged file is an empty 304. A deploy that
+// changes a file changes its ETag, so nobody keeps stale code.
+// The member shell ("/") and the custom-training page stay no-store.
+function isStaticAssetRequest(request, url) {
+  return (request.method === "GET" || request.method === "HEAD") &&
+    typeof assetEtags !== "undefined" && Object.hasOwn(assetEtags, url.pathname);
+}
+function staticAssetResponse(request, url) {
+  const etag = assetEtags[url.pathname];
+  const headers = {"Cache-Control":"public, no-cache", "ETag":etag, "X-Content-Type-Options":"nosniff",
+    "Content-Type":mediaTypes[url.pathname.slice(url.pathname.lastIndexOf("."))]};
+  const sent = request.headers.get("If-None-Match");
+  if (sent && sent.split(",").some(tag => tag.trim().replace(/^W\//, "") === etag)) {
+    return new Response(null, {status:304, headers});
+  }
+  return new Response(request.method === "HEAD" ? null : assets[url.pathname], {headers});
+}
+
 const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1961,6 +1986,10 @@ const worker = {
       return new Response("Not found", {status:404, headers:responseHeaders});
     }
     if (url.pathname === "/signin") return signin(request, env, url);
+    // Static scripts and the stylesheet are public, identical for every
+    // member, and served before any account lookup (Batch 2): no D1 read,
+    // no session renewal, and a 304 when the browser already holds them.
+    if (isStaticAssetRequest(request, url)) return staticAssetResponse(request, url);
     // The iOS app's API, Apple's server notifications and the app's
     // one-time training handoff.
     const membershipResponse = await membershipRoutes(request, env, url);
@@ -2277,6 +2306,7 @@ const worker = {
 async function withRenewedSession(request, env, response) {
   const url = new URL(request.url);
   if (url.hostname === "www.cgaathletics.fit" || url.hostname === "cgaathletics.fit") return response;
+  if (isStaticAssetRequest(request, url)) return response;
   const sessionValue = cookieValue(request, SESSION_COOKIE);
   if (sessionValue === null) return response;
   const setCookie = response.headers.get("Set-Cookie") ?? "";
