@@ -1,3 +1,7 @@
+## 2026-12-21 — Deficit deadlift photo (Refs #111)
+
+- Replace the Deficit deadlift placeholder with a reviewed low-platform setup and standing finish. 342 procedural entries remain.
+
 ## 2026-12-21 — Sumo deadlift photo (Refs #111)
 
 - Replace the Sumo deadlift placeholder with a reviewed wide-stance floor start and standing finish. 343 procedural entries remain.
