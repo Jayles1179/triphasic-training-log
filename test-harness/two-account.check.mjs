@@ -157,6 +157,12 @@ const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
       /name="theme-color" content="#0C1828"/.test(rpeShell) &&
       /<html lang="en">/.test(rpeShell));
 
+    check("(b) Only the RPE workout uses the Relatable Training heading",
+      rpeShell.includes('<p class="eyebrow">RELATABLE TRAINING</p><h1>Strength That Adapts</h1>') &&
+      !rpeShell.includes("<h1>Train by Feel</h1>") &&
+      !jasonShell.includes("<h1>Strength That Adapts</h1>") &&
+      !meganShell.includes("<h1>Strength That Adapts</h1>"));
+
     check("(b2) Megan's shell carries the theme hook + her theme-color",
       /<html lang="en" data-program="megan">/.test(meganShell) &&
       /name="theme-color" content="#9333ea"/.test(meganShell));

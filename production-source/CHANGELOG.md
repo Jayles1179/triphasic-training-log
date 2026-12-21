@@ -1,3 +1,7 @@
+## 2026-12-20 — Strength That Adapts workout heading
+
+- Rename the Train by Feel workout heading to Strength That Adapts under Relatable Training. Keep the RPE program, readiness rules, account access and workout history unchanged.
+
 ## 2026-12-20 — Realistic kettlebell hinge and wide-stance good morning (Refs #111)
 
 - Replace two placeholder cards with separately reviewed, exact-exercise photo pairs. Preserve logging and the barbell Romanian deadlift filming pilot. 354 procedural entries remain.
