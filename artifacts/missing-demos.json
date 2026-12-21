@@ -693,17 +693,22 @@
       ],
       "slug": "barbell-glute-bridge-78795007",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-glute-bridge-78795007.webp",
-      "sha256": "274bf042c1caccde34155bc1fa4e9963e45831069c3e526cae22334864612520",
-      "bytes": 12502,
-      "width": 960,
-      "height": 640,
-      "left": "Hips down",
-      "right": "Lift hips",
+      "sha256": "37ca526ac035af99dfc2851b1805340f92909542b77904089daca20f311cfd9c",
+      "bytes": 92836,
+      "width": 1440,
+      "height": 960,
+      "left": "Hips down, shoulders on the floor",
+      "right": "Drive through your feet and lift your hips",
       "cue": "Press into your feet and raise your hips without overextending the lower back.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Checked the exact floor bridge in both panels: padded bar at the hip crease, no bench, shoulders remain down, feet flat, and hips rise without a lower-back arch."
+      }
     },
     {
       "id": 32,
