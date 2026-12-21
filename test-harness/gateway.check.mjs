@@ -2,8 +2,8 @@
 //
 // Drives the REAL built worker by hostname and proves:
 //  (a) the apex root serves the CGA Athletics gateway page — badge,
-//      tagline, the six program cards, and exactly ONE link on the
-//      page: the door to https://app.cgaathletics.fit/signin. No
+//      tagline, the program cards, the member sign-in door, and only the
+//      two public marketing links plus the canonical metadata link. No
 //      workers.dev or muse.ai address appears anywhere, and the page
 //      carries no form and no script (a one-way street);
 //  (b) nothing of the app exists on the apex host — /signin, /members,
@@ -63,10 +63,12 @@ check("page names all programs, PULSE and CGA Coach",
   body.includes("Functional Performance") && body.includes("Foundry Strength") &&
   body.includes("<span>09</span>PULSE") && body.includes("CGA Coach") && body.includes("<span>10</span>IGNITION") && body.includes("Ten structured plans"));
 check("conjugate is card 06 (Tempered)", body.includes("<span>06</span>Tempered"));
-check("page has exactly one link", (body.match(/href=/g) ?? []).length === 1,
-  `found ${(body.match(/href=/g) ?? []).length}`);
-check("the one link is the branded door",
-  body.includes('href="https://app.cgaathletics.fit/signin"'));
+const hrefs=[...body.matchAll(/href="([^"]+)"/g)].map(match=>match[1]).sort();
+const expected=["/learn","/refer","https://app.cgaathletics.fit/signin","https://cgaathletics.fit/"].sort();
+check("gateway links are exactly the public allowlist and member door",
+  JSON.stringify(hrefs)===JSON.stringify(expected),`found ${hrefs.join(", ")}`);
+check("the branded door remains an anchor", /<a[^>]+href="https:\/\/app\.cgaathletics\.fit\/signin"/.test(body));
+check("canonical link is metadata", body.includes('<link rel="canonical" href="https://cgaathletics.fit/">'));
 check("door reads as the member door", body.includes("Members — enter with your PIN"));
 check("no workers.dev address anywhere", !body.includes("workers.dev"));
 check("no muse.ai address anywhere", !body.includes("muse.ai"));
