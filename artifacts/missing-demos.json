@@ -375,17 +375,22 @@
       ],
       "slug": "band-pull-through-ac308d37",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-band-pull-through-ac308d37.webp",
-      "sha256": "450143c95e5654d2827896bb234d9bb2893c9d0f214b39db1a85d35847629fa8",
-      "bytes": 10654,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
+      "sha256": "77f12c3ac9133ad5da0a1898769a6e03228f89c54e044cb8c3c07a519ecb2455",
+      "bytes": 79122,
+      "width": 1440,
+      "height": 960,
+      "left": "Hinge at hips",
+      "right": "Stand tall",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Flat loop band anchored low to a fixed post behind the coach. Band runs through the legs; feet stay planted, hips hinge back and then extend to stand tall. No cable equipment or branding."
+      }
     },
     {
       "id": 18,

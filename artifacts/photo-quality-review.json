@@ -28,6 +28,13 @@
       "note": "Both hands hold the same flat band; it moves from straight ahead to extended across the chest."
     },
     {
+      "exercise": "Band pull-through",
+      "slug": "band-pull-through-ac308d37",
+      "sha256": "77f12c3ac9133ad5da0a1898769a6e03228f89c54e044cb8c3c07a519ecb2455",
+      "bytes": 79122,
+      "note": "Flat loop band anchored low to a fixed post behind the coach. Band runs through the legs; feet stay planted, hips hinge back and then extend to stand tall. No cable equipment or branding."
+    },
+    {
       "exercise": "Barbell deadlift",
       "slug": "barbell-deadlift-f4e6c3ff",
       "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
@@ -403,10 +410,6 @@
     {
       "exercise": "Band Pallof press",
       "slug": "band-pallof-press-f13e1c32"
-    },
-    {
-      "exercise": "Band pull-through",
-      "slug": "band-pull-through-ac308d37"
     },
     {
       "exercise": "Band pulldown",

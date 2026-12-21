@@ -1,3 +1,7 @@
+## 2026-12-21 — Band pull-through photo (Refs #111)
+
+- Replace the Band pull-through placeholder with a reviewed photo pair showing a low band anchor, hip hinge and standing finish. 347 procedural entries remain.
+
 ## 2026-12-21 — Cable pull-through photo (Refs #111)
 
 - Replace the Cable pull-through placeholder with a reviewed two-position guide showing the low cable and rope setup. 348 procedural entries remain.
