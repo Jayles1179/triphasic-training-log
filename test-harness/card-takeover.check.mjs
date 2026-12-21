@@ -123,8 +123,8 @@ try {
   click(panel.querySelector('[data-cga-density="compact"]'));
   check("Compact changes presentation only and persists", panel.dataset.density === "compact" && window.localStorage.getItem("cga-workout-density-v1") === "compact" && shownCards() === total);
   click(panel.querySelector('[data-cga-density="guided"]'));
-  check("Guided restores plain-language effort labeling", panel.dataset.density === "guided" && !!panel.querySelector(".cga-effort-guided") && panel.querySelector(".cga-effort-guided").textContent.includes("How hard was that? (RPE 1–10)") && !/optional/i.test(panel.querySelector(".cga-effort-field")?.textContent ?? ""));
-  check("weight rationale can be expanded on demand", [...panel.querySelectorAll(".load-advice")].every(el => el.tagName === "DETAILS" && !!el.querySelector("summary")));
+  check("Guided restores plain-language effort labeling", panel.dataset.density === "guided" && !!panel.querySelector(".cga-effort-guided") && panel.querySelector(".cga-effort-guided").textContent.includes("How hard did that feel? (RPE 1–10)") && !/optional/i.test(panel.querySelector(".cga-effort-field")?.textContent ?? ""));
+  check("weight rationale can be expanded on demand (Why this weight?)", panel.querySelectorAll(".cga-live-why").length > 0 && [...panel.querySelectorAll(".cga-live-why")].every(el => el.tagName === "DETAILS" && el.querySelector("summary")?.textContent.includes("Why this weight?")));
   check("the workout logging instructions are expandable", !!panel.querySelector("details.cga-workout-help summary"));
 
   click(doc.querySelector("#start-workout"));

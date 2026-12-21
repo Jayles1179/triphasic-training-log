@@ -446,9 +446,9 @@ function cgaCompletedPrior(record, exercise, beforeIndex) {
 function cgaFallbackNextWeight(exercise, prior) {
   if(!exercise?.weighted || !prior || prior.load<0) return null;
   const load=prior.load,rpe=prior.rpe;
-  const cap=validNumber(exercise.cap)?Number(exercise.cap):5;
+  const cap=validNumber(exercise.cap)?Number(exercise.cap):null;
   const short=/^reps(?:\/side)?$/.test(exercise.unit) && validNumber(exercise.target) && prior.reps<Number(exercise.target);
-  const ease=rpe>cap || short;
+  const ease=(cap!=null && rpe>cap) || short;
   const units=exercise.perHand?" lb per hand":" lb";
   if(load===0)return {weight:0,units,pct:0,direction:"Hold",reason:ease?`RPE ${rpe}: stay unloaded; rest or choose an easier movement`:`RPE ${rpe}: hold the unloaded calibration; use a light load only if appropriate`};
   const step=exercise.perHand?2.5:5;
@@ -479,6 +479,119 @@ function loadTarget(exercise, advice) {
   if (startingLoads[exercise.id]) return startingLoads[exercise.id];
   // Weighted with no history and no programmed start: a calibration set.
   return exercise.weighted ? `calibration set: start light${exercise.perHand ? " (weight per hand)" : ""}, ${exercise.cap ? `RPE ${Math.min(6, exercise.cap)} or less` : "RPE 6 or less"} — your next set's weight is set from it` : "";
+}
+
+// ---- CGA Live Coaching (Jason directive, Dec 21 2026) -------------------
+// Presentation over the existing autoregulation: simplify the experience,
+// not the intelligence. One panel per active set card — direction state,
+// large recommended weight, dose chips, one coaching instruction, and an
+// expandable "Why this weight?" — replacing the duplicated suggested-load
+// line and exercise-level advice fold. Missing history is "Not recorded",
+// never evidence for a conclusion; maintain/reduce are the plan working,
+// not failure. Nothing here writes to the journal or changes a dose: the
+// member can always adjust the weight by hand.
+function cgaLiveDirection(source) {
+  const raw = String(source?.direction ?? "").toLowerCase();
+  if (["increase","up","work up"].includes(raw)) return {key:"increase",label:"Increase",icon:"▲"};
+  if (["reduce","down"].includes(raw)) return {key:"reduce",label:"Reduce",icon:"▼"};
+  if (["hold","maintain"].includes(raw)) return {key:"maintain",label:"Maintain",icon:"●"};
+  return {key:"maintain",label:"Maintain",icon:"●"};
+}
+function cgaLivePrevious(exercise, index) {
+  const prior = cgaCompletedPrior(currentRecord(), exercise, index);
+  if (prior) return {...prior, label:"Last set"};
+  const key = exerciseLogKey(exercise);
+  const currentKey = keyFor(state.week, state.day);
+  const keys = Object.keys(state.sessions ?? {})
+    .filter(k => k !== currentKey && state.sessions[k]?.finished)
+    .sort((a,b) => { const [aw,ad]=a.split("-").map(Number), [bw,bd]=b.split("-").map(Number);
+      return bw-aw || bd-ad; });
+  for (const k of keys) {
+    const rows = Object.values(state.sessions[k].sets?.[key] ?? {})
+      .filter(row => row && !row.skipped && validNumber(row.load) && Number(row.load) >= 0 &&
+        validNumber(row.value) && Number(row.value) >= 0);
+    if (!rows.length) continue;
+    const row = rows[rows.length-1];
+    return {load:Number(row.load), reps:Number(row.value),
+      rpe:validNumber(row.rpe) && Number(row.rpe) >= 1 && Number(row.rpe) <= 10 ? Number(row.rpe) : null,
+      label:"Previous session"};
+  }
+  return null;
+}
+function cgaLiveReadinessText() {
+  const record = currentRecord();
+  const parts = [];
+  if (record.band) parts.push(String(record.band).toUpperCase() + " day");
+  if (validNumber(record.preFlight?.readiness_score)) parts.push("readiness " + record.preFlight.readiness_score + "/10");
+  if (validNumber(record.readinessScore?.total)) parts.push("readiness score " + record.readinessScore.total + "/100");
+  if (validNumber(record.occupationalTier)) parts.push("work tier " + record.occupationalTier);
+  return parts.length ? parts.join(" · ") : "Not recorded";
+}
+function cgaLiveCoachingHTML(exercise, index, within, advice, suggestion, recommended, initialLoad) {
+  const source = within ?? advice;
+  const direction = cgaLiveDirection(source);
+  const weight = recommended != null ? recommended :
+    validNumber(advice?.weight) ? Number(advice.weight) : initialLoad;
+  const units = source?.units ?? (exercise.perHand ? " lb per hand" : " lb");
+  const bigWeight = !exercise.weighted ? "Bodyweight" :
+    weight != null && weight > 0 ? weight + units :
+    weight === 0 ? "Bodyweight (0 lb)" : "Start light";
+  const doseText = (exercise.sets ? exercise.sets + " sets × " : "") + dose(exercise);
+  const tempoText = exercise.tempo ? "Tempo " + exercise.tempo : null;
+  const rpeText = validNumber(exercise.cap) ? "Target RPE ≤ " + exercise.cap : "Controlled, pain-free effort";
+  const cue = (typeof exerciseTechniqueCue === "function" ? exerciseTechniqueCue(exercise.name) : "") ||
+    String(exercise.detail ?? "");
+  const instruction = (cue.match(/^[^.!]+[.!]?/)?.[0] ?? "").trim();
+  const prev = cgaLivePrevious(exercise, index);
+  const prevText = prev
+    ? prev.label + ": " + prev.load + " lb × " + prev.reps + " reps · RPE " +
+      (prev.rpe == null ? "Not recorded" : prev.rpe)
+    : "Previous weight/reps/RPE: Not recorded";
+  const rationale = source?.reason ||
+    (exercise.weighted
+      ? "No logged history for this exact exercise yet — this calibration set, logged with reps and RPE, sets the next weight."
+      : "Follow the prescribed dose and log how hard it felt; effort guides the next set.");
+  const stateLine = direction.key === "increase" ? "You earned a small step up." :
+    direction.key === "reduce" ? "Lighter today protects the next session — this is the plan working, not a failure." :
+    "Holding steady builds consistency — maintain is progress, not a stall.";
+  return `<section class="cga-live-coach cga-live-${direction.key}" data-cga-weight-guidance data-live-direction="${direction.key}" aria-label="Live coaching for ${escapeHTML(exercise.name)} set ${index+1}">
+    <div class="cga-live-top"><span class="cga-live-badge"><span aria-hidden="true">${direction.icon}</span> ${direction.label}</span>
+    <span class="cga-live-state">${stateLine}</span></div>
+    <p class="cga-live-weight"><small>Recommended weight</small><strong>${escapeHTML(bigWeight)}</strong></p>
+    <p class="cga-live-chips"><span>${escapeHTML(doseText)}</span>${tempoText ? `<span>${escapeHTML(tempoText)}</span>` : ""}<span>${escapeHTML(rpeText)}</span></p>
+    ${instruction ? `<p class="cga-live-instruction">${escapeHTML(instruction)}</p>` : ""}
+    ${suggestion ? `<p class="cga-live-hint"><span class="load-hint">${escapeHTML(suggestion)}</span></p>` : `<span class="load-hint" hidden></span>`}
+    <details class="cga-live-why"><summary>Why this weight?</summary>
+      <ul>
+        <li>${escapeHTML(prevText)}</li>
+        <li>Readiness today: ${escapeHTML(cgaLiveReadinessText())}</li>
+        <li>${escapeHTML(rationale)}</li>
+        <li>Safety limits: ${validNumber(exercise.cap) ? "stay at or under RPE " + exercise.cap + "; " : ""}stop if it hurts, keep technique clean, and adjust the weight by hand any time — your logged weight, reps and RPE set the next recommendation.</li>
+      </ul>
+    </details>
+  </section>`;
+}
+// Rest-period tips: a small curated local library (no external AI calls).
+// Shown only while a rest is actually running; timers are untouched.
+const cgaRestTips = Object.freeze([
+  "Breathe out slowly through your mouth; let your shoulders drop before the next set.",
+  "Shake out your hands and forearms — grip recovers faster when it relaxes.",
+  "Picture the first rep: setup, brace, then move. One clean rep sets the tone.",
+  "Walk a few easy steps. Light movement beats standing still between sets.",
+  "Check your setup now — plates, pins, bench — so the next set starts calm.",
+  "Sip water if you're thirsty. Small sips, no need to force it.",
+  "Relax your jaw and neck. Tension there steals strength from the lift.",
+  "Think about one cue only for the next set. One cue, executed well.",
+  "Notice how the last set felt. That RPE you logged is already coaching the next one.",
+  "Keep warm: gentle movement of the joints you just used, nothing that tires you.",
+  "Slow nasal breaths — in for four counts, out for six — settle your heart rate.",
+  "Set your feet and grip in your mind before you touch the weight."
+]);
+let cgaRestTipHidden = false;
+function cgaRestTipFor(key) {
+  let hash = 0;
+  for (const ch of String(key ?? "")) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return cgaRestTips[hash % cgaRestTips.length];
 }
 function workoutElapsed(record,now=Date.now()) {
   const raw = (record.workoutElapsedMs ?? 0) +
@@ -749,6 +862,7 @@ function workoutClockHTML(record) {
       <button type="button" class="rest-chip ready" data-rest-ready>Ready →</button>
     </div>
     <a class="cga-workout-coach" href="#trainer" aria-label="Open CGA Coach, your in-app training guide">Coach</a>
+    <p id="cga-rest-tip" class="cga-rest-tip" hidden></p>
     <div id="last-set-effort" class="last-set-effort" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     ${notice}
   </div>`;
@@ -929,7 +1043,29 @@ function rpeMeterHTML(value,confirmed=false) {
 function rpeStripHTML(value,confirmed=false) {
   return `${rpeMeterHTML(value,confirmed)}<span class="rpe-caption">${rpeVisual(value) ? rpeCaptionText(value) : ""}</span>`;
 }
+function cgaRpePickerHTML(exercise,index,value) {
+  const visual = rpeVisual(value);
+  const target = validNumber(exercise.cap) ? "Target RPE ≤ " + exercise.cap + " · " : "";
+  return `<div class="cga-rpe-picker" role="group" aria-label="How hard did that feel? Choose RPE 1 to 10 for set ${index+1}">
+    <p class="cga-rpe-question"><strong>How hard did that feel?</strong><span>${target}tap your effort</span></p>
+    <div class="cga-rpe-scale">${Array.from({length:10},(_,i)=>i+1).map(n =>
+      `<button type="button" class="cga-rpe-choice" data-cga-rpe="${n}" data-zone="${n<=4?"easy":n<=6?"moderate":n<=8?"hard":"max"}" aria-pressed="${visual != null && visual.level===n}" aria-label="RPE ${n} of 10">${n}</button>`).join("")}</div>
+    <p class="cga-rpe-plain" aria-live="polite">${visual ? "You rated " + visual.number + "/10 — " + escapeHTML(rpeCaptionText(value)) + "." : "1 is very light · 10 is max effort. Half points can be typed below."}</p>
+  </div>`;
+}
 function paintRpeHint(input,confirmed=false) {
+  const card = input?.closest(".set-card");
+  const picker = card?.querySelector(".cga-rpe-picker");
+  if (picker && input) {
+    const visual = rpeVisual(input.value);
+    for (const button of picker.querySelectorAll("[data-cga-rpe]")) {
+      button.setAttribute("aria-pressed", String(visual != null && Number(button.dataset.cgaRpe) === visual.level));
+    }
+    const plain = picker.querySelector(".cga-rpe-plain");
+    if (plain) plain.textContent = visual
+      ? "You rated " + visual.number + "/10 — " + rpeCaptionText(input.value) + "."
+      : "1 is very light · 10 is max effort. Half points can be typed below.";
+  }
   const label = input?.closest("label");
   if (!label) return;
   const visual = rpeVisual(input.value);
@@ -964,7 +1100,7 @@ function logField(exercise,index,key,label,value,max,step,placeholder,min=0,conf
   if (key === "value" && !["min","ft","in","mi","km","yd","m"].includes(exercise.unit)) step = 1;
   // The RPE label carries the shared info button (survey fix): a client
   // who forgets what RPE means is looking at exactly this label.
-  const labelHTML = key === "rpe" ? `<span class="field-label"><span class="cga-effort-guided">How hard was that? (RPE 1–10)</span><span class="cga-effort-compact">${label}</span> ${infoButtonHTML("rpe")}</span>` : label;
+  const labelHTML = key === "rpe" ? `<span class="field-label"><span class="cga-effort-guided">How hard did that feel? (RPE 1–10)</span><span class="cga-effort-compact">${label}</span> ${infoButtonHTML("rpe")}</span>` : label;
   const hintHTML = key === "rpe" ? rpeStripHTML(value,confirmed) : "";
   return `<label${key === "rpe" ? ' class="cga-effort-field"' : ""}>${labelHTML}<input aria-label="${exercise.name}, set ${index+1}, ${label}" data-exercise="${exerciseLogKey(exercise)}" data-set="${index}" data-field="${key}" type="number" min="${min}" max="${max}" step="${step}" inputmode="${step===1 ? "numeric" : "decimal"}" value="${escapeHTML(value)}" placeholder="${placeholder}" ${currentRecord().finished ? "readonly" : ""}>${hintHTML}</label>`;
 }
@@ -1040,7 +1176,7 @@ function cgaSetEducationHTML(exercise,index,confirmed) {
   const first=index===0;
   const cue=typeof exerciseTechniqueCue==="function" ? exerciseTechniqueCue(exercise.name) : "";
   return `<div class="cga-set-education">
-    ${first ? `<div class="cga-learn-note"><strong>Learn this movement</strong><p>${escapeHTML(cue || exercise.detail || "Watch the demonstration and review the technique before beginning.")}</p><p>Practice controlled, pain-free repetitions within the prescribed effort limit.</p></div>` : ""}
+    ${first ? `<div class="cga-learn-note"><strong>Learn this movement</strong><p>Watch the demonstration above and review Technique &amp; coaching before beginning.</p><p>Practice controlled, pain-free repetitions within the prescribed effort limit.</p></div>` : ""}
     <details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small></summary>
       <div class="cga-coach-choices">
         <button type="button" class="button" data-cga-coach-action="load">${exercise.weighted?"Choose my weight":"How hard should I work?"}</button>
@@ -1175,6 +1311,8 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <div class="set-target"><strong>${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
     <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
       "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}</p>
+    ${alreadyLogged || confirmed || skipped || currentRecord().finished ? "" :
+      cgaLiveCoachingHTML(exercise,index,within,advice,suggestion,recommended,initialLoad)}
     ${alreadyLogged ? "" : workoutTempoBanner(exercise)}
     ${!alreadyLogged && !confirmed && !currentRecord().finished && typeof cgaSetTimerHTML==="function" ? cgaSetTimerHTML(exercise,restKey) : ""}
     ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
@@ -1185,14 +1323,13 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${logField(exercise,index,"rpe","RPE",values.rpe,10,0.5,"1–10",1,confirmed)}
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
-    ${exercise.weighted ? `<div class="cga-load-guidance" data-cga-weight-guidance><strong>Suggested load</strong><span class="load-hint">${alreadyLogged || !suggestion ? "" : escapeHTML(suggestion)}</span></div>` : ""}
+    ${alreadyLogged || confirmed || skipped || currentRecord().finished ? "" : cgaRpePickerHTML(exercise,index,values.rpe)}
     <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
-    ${inRound && !alreadyLogged && index===0 ? adviceHTML(advice) : ""}
     ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished && typeof cgaVoiceRecognition !== "undefined" && cgaVoiceRecognition ? `<button type="button" class="button cga-voice-button" data-cga-voice-set>Log by voice</button>` : ""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
     ${skipped ? `<div class="set-summary cga-skip-summary"><span>Set ${index+1} skipped — not counted as done</span>${currentRecord().finished ? "" : `<button type="button" class="button set-edit" data-unskip-set>Log it instead</button>`}</div>` : ""}
-    ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${validNumber(values.load) ? " · " + escapeHTML(String(values.load)) + " lb" : ""} · ${escapeHTML(String(displayResult(exercise,values.value)))} ${escapeHTML(valueLabel[exercise.unit] ?? "")}${validNumber(values.rpe) ? " · RPE " + escapeHTML(String(values.rpe)) : ""}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
+    ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${exercise.weighted ? " · " + (validNumber(values.load) ? escapeHTML(String(values.load)) + " lb" : "weight Not recorded") : ""} · ${validNumber(values.value) ? escapeHTML(String(displayResult(exercise,values.value))) + " " + escapeHTML(valueLabel[exercise.unit] ?? "") : "result Not recorded"} · ${validNumber(values.rpe) ? "RPE " + escapeHTML(String(values.rpe)) : "RPE Not recorded"}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
     <div class="set-footer">
       ${values.tutSeconds ? `<span class="muted">TUT ${values.tutSeconds}s logged</span>` : ""}
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
@@ -1283,7 +1420,7 @@ function exerciseHTML(exercise,advice,original) {
     ${conditioningAlternativesHTML(exercise,original)}
     ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
       "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
-    ${adviceHTML(advice)}${exercise.conjMe && typeof conjugateMePanelHTML === "function" ? conjugateMePanelHTML(exercise,original) : ""}
+    ${exercise.conjMe && typeof conjugateMePanelHTML === "function" ? conjugateMePanelHTML(exercise,original) : ""}
     ${Array.from({length:exercise.sets},(_,index)=>{
       const planned = rpeChallengeSelected(exercise,index);
       const performed = performedExercise(planned,index,original);
@@ -2236,7 +2373,7 @@ function cgaFatigueState(rows, config) {
       if (active) severity=Math.max(severity, rpe>=9 || row.missed ? config.severeReduction : config.reduction);
     } else {
       streak=0; movements.clear();
-      if (rated && rpe<=config.recoveryRpe && !row.missed) recovery++;
+      if (rpe<=config.recoveryRpe && !row.missed) recovery++;
       else recovery=0;
       if (recovery>=config.recoverySets) {active=false; severity=0;}
     }
@@ -2365,7 +2502,9 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
     ${cgaBarMenusHTML(currentRecord())}
     ${focus && index===0 ? cgaPreflightPillHTML(currentRecord()) : ""}
     <div class="cga-progress" role="img" aria-label="${completed.filter(card=>!card.classList.contains("cga-skipped")).length} of ${cards.length} sets done${completed.some(card=>card.classList.contains("cga-skipped")) ? ", " + completed.filter(card=>card.classList.contains("cga-skipped")).length + " skipped" : ""}">${segments}</div>
-    <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>`;
+    <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>
+    ${previewActive() ? `<details class="cga-preview-chip"><summary>Preview · synthetic data</summary><p>Control Room preview — synthetic isolation: nothing here is saved to a member journal. Guidance: ${cgaWorkoutDensity} (change in Workout settings). Week ${state.week+1} · Day ${state.day+1}.</p></details>` :
+      !active ? `<details class="cga-preview-chip"><summary>Preview</summary><p>Review the workout before you start. Guidance: ${cgaWorkoutDensity} (change in Workout settings once started). Week ${state.week+1} · Day ${state.day+1}.</p></details>` : ""}`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
     ?? cards.slice(0,cards.indexOf(next)).find(card=>!card.classList.contains("recorded"));
   if (!line) { line=document.createElement("p"); line.className="cga-next-line"; }
@@ -2391,8 +2530,8 @@ function cgaPaintLookBack(panel,cards,record,next,lookBack) {
       const row=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet] ?? {};
       const skippedRow=card.classList.contains("cga-skipped");
       const logged=card.classList.contains("recorded") && !skippedRow;
-      const show=value=>logged && validNumber(value) ? escapeHTML(String(value)) : "—";
-      const result=logged && validNumber(row.value) && ex ? escapeHTML(String(displayResult(ex,row.value))) : "—";
+      const show=value=>logged && validNumber(value) ? escapeHTML(String(value)) : logged ? "Not recorded" : "—";
+      const result=logged && validNumber(row.value) && ex ? escapeHTML(String(displayResult(ex,row.value))) : logged ? "Not recorded" : "—";
       const action=logged || skippedRow ? `${skippedRow ? '<span class="cga-skip-tag">Skipped</span> ' : ""}<button type="button" class="cga-fix" data-cga-fix="${escapeHTML(flowCardKey(card))}">${skippedRow ? "Log it" : "Fix"}</button>` :
         card===next ? '<span class="cga-up">Up next</span>' : "";
       return `<tr class="${logged ? "done" : skippedRow ? "skipped" : card===next ? "current" : "todo"}"><td>${Number(card.dataset.rowSet)+1}</td>${weighted ? `<td>${show(row.load)}</td>` : ""}<td>${result}</td>${hasRpe ? `<td>${show(row.rpe)}</td>` : ""}<td>${action}</td></tr>`;
@@ -2919,6 +3058,16 @@ function updateTimer() {
   // The rest chips ride only while a rest is actually running.
   const chips = banner.querySelector("#rest-chips");
   if (chips) chips.hidden = !(visible && !visible.finished);
+  const tip = banner.querySelector("#cga-rest-tip");
+  if (tip) {
+    const showTip = Boolean(visible && !visible.finished && !cgaRestTipHidden);
+    if (showTip && tip.dataset.tipKey !== visible.key) {
+      tip.dataset.tipKey = visible.key;
+      tip.innerHTML = "<strong>Rest tip</strong> " + escapeHTML(cgaRestTipFor(visible.key)) +
+        ' <button type="button" class="cga-rest-tip-hide" data-cga-rest-tip-hide aria-label="Hide rest tips">Hide</button>';
+    }
+    tip.hidden = !showTip;
+  }
   banner.classList.toggle("rest-expired",Boolean(visible?.finished));
   for (const card of view.querySelectorAll("[data-rest-key]")) {
     card.classList.toggle("rest-expired",restedSets.has(card.dataset.restKey));
@@ -3346,6 +3495,21 @@ view.addEventListener("click",event=>{
     return;
   }
   if (cgaRestartArmed) cgaRestartArmed=null;
+  if (button.hasAttribute("data-cga-rpe")) {
+    const card = button.closest(".set-card");
+    const input = card?.querySelector('input[data-field="rpe"]');
+    if (!input || currentRecord().finished) return;
+    input.value = button.dataset.cgaRpe;
+    input.dispatchEvent(new Event("input", {bubbles:true}));
+    paintRpeHint(input);
+    return;
+  }
+  if (button.hasAttribute("data-cga-rest-tip-hide")) {
+    cgaRestTipHidden = true;
+    const tip = view.querySelector("#cga-rest-tip");
+    if (tip) tip.hidden = true;
+    return;
+  }
   if (button.hasAttribute("data-cga-coach-action")) { cgaSetCoachAction(button); return; }
   if (button.hasAttribute("data-cga-density")) {
     const density=button.dataset.cgaDensity;

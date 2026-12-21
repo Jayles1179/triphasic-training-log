@@ -1,3 +1,12 @@
+## 2026-12-21 · CGA Live Coaching
+
+- Active set card now leads with one Live Coaching panel: green Increase / amber Maintain / blue Reduce state (text + icon), large recommended weight, sets/reps, tempo and target-RPE chips, one coaching instruction, and an expandable "Why this weight?" (previous weight/reps/RPE, readiness, rationale, safety limits). Maintain/reduce are framed as the plan working, not failure. Set-by-set recommendations still come from the existing autoregulation; manual adjustment is unchanged.
+- Interactive RPE 1–10 picker ("How hard did that feel?") with large colored targets on the active card, prescribed target beside the actual rating, plain-language feedback; half points still typeable.
+- Optional rest-period tips from a curated local library (no external AI calls); timers untouched. Learn/Guided/Compact progressive education retained; compact preview indicator with expandable config; Control Room synthetic isolation preserved.
+- Missing-data fixes: null/empty/invalid reps or RPE no longer produce effort-cap conclusions in any program module or the stock progression engine (previously a missing RPE read as 0, "under the cap"); missing logged fields read "Not recorded", never "null". Regression tests: test-harness/live-coaching.test.mjs.
+- Preview reliability: photoreal reels/posters are no longer inlined into the disposable preview bundle (29 MB → 13 MB; parallel test previews were exiting early in CI); local-preview serves the exact decoded media files from disk with range support. Production Workers Assets serving is unchanged.
+- Jason's Live Coaching directive Dec 21, 2026, 1:08 PM ET; go-ahead 1:29 PM, build-what-you-can 1:48 PM.
+
 ## 2026-12-21 · REC-VIS-002 Tranche 1 photoreal demos
 
 - Integrated 46 original CGA photoreal demo reels (40 new frame-inspected PASS + 6 approved sample) covering 48 exact exercise names, poster-first and lazy in the elegant card demo area, taking precedence over photo guides and external pins. Barbell bench press and Kettlebell swing failed inspection and keep their existing exact demos. Licensing register: docs/DEMO-LICENSING-REGISTER.md. Jason's integration go-ahead Dec 21, 2026, 1:29 PM ET.

@@ -133,6 +133,27 @@ const env = {
 const port = 8823, origin = "http://127.0.0.1:" + port;
 const server = createServer(async (incoming, outgoing) => {
   try {
+    // Photoreal reels/posters are not inlined into the preview bundle
+    // (scripts/build.mjs); serve the exact decoded media/ files from disk,
+    // mirroring local-preview.mjs and the production Workers Assets route.
+    const pathname = new URL(incoming.url, origin).pathname;
+    if ((incoming.method === "GET" || incoming.method === "HEAD") &&
+        /^\/cga-photoreal-[a-z0-9-]+\.(mp4|webp)$/.test(pathname)) {
+      const bytes = await readFile(SOURCE_DIR + "media/" + pathname.slice(1));
+      const type = pathname.endsWith(".mp4") ? "video/mp4" : "image/webp";
+      const range = /^bytes=(\d+)-(\d*)$/.exec(incoming.headers.range ?? "");
+      if (range && incoming.method === "GET") {
+        const start = Number(range[1]);
+        const end = Math.min(range[2] ? Number(range[2]) : bytes.length - 1, bytes.length - 1);
+        outgoing.writeHead(206, { "content-type": type, "content-length": end - start + 1,
+          "content-range": `bytes ${start}-${end}/${bytes.length}`, "accept-ranges": "bytes" });
+        outgoing.end(bytes.subarray(start, end + 1));
+      } else {
+        outgoing.writeHead(200, { "content-type": type, "content-length": bytes.length, "accept-ranges": "bytes" });
+        outgoing.end(incoming.method === "HEAD" ? undefined : bytes);
+      }
+      return;
+    }
     const method = incoming.method;
     const body = method === "GET" || method === "HEAD" ? undefined : Readable.toWeb(incoming);
     const request = new Request(new URL(incoming.url, origin),

@@ -1483,3 +1483,68 @@ body.cga-coach-sheet .cga-workout-coach{outline:3px solid var(--accent)}
 .inline-demo-frame--photoreal{aspect-ratio:9/16;max-height:72vh;width:min(100%,405px);margin:10px auto 0;background:#0A0C0F}
 .inline-demo-frame--photoreal video{width:100%;height:100%;object-fit:contain;display:block}
 @media(max-width:340px){.workout-panel .inline-demo--photoreal summary{grid-template-columns:46px 34px minmax(0,1fr)}.workout-panel .inline-demo--photoreal summary .inline-demo-poster--photoreal{width:46px;height:62px}}
+
+/* CGA Live Coaching (Dec 21 2026): one elegant graphite panel per active
+   set — direction state (green increase / amber maintain / blue reduce,
+   always text + icon, never color alone), large recommended weight, dose
+   chips, one instruction, expandable Why. Layered depth, one-handed
+   targets, density-aware progressive education. */
+.cga-live-coach{--live-state:#F59E0B;margin:10px 0;padding:14px;border-radius:16px;color:#F5F7FA;
+  background:linear-gradient(160deg,#232E3D,#141C28 62%,#101722);
+  border:1px solid #3A4A5E;border-top:3px solid var(--live-state);
+  box-shadow:0 14px 28px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08)}
+.cga-live-increase{--live-state:#22C55E}
+.cga-live-maintain{--live-state:#F59E0B}
+.cga-live-reduce{--live-state:#38BDF8}
+.cga-live-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cga-live-badge{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:999px;
+  background:var(--live-state);color:#0B1A2B;font-weight:850;letter-spacing:.02em;
+  box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.cga-live-state{color:#D7E3F0;font-size:.92rem}
+.cga-live-weight{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:10px 0 4px}
+.cga-live-weight small{color:#FB923C;font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.72rem}
+.cga-live-weight strong{font-size:clamp(2rem,9vw,2.9rem);line-height:1;letter-spacing:-.03em;color:#fff}
+.cga-live-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.cga-live-chips span{padding:5px 11px;border-radius:999px;background:#0E1622;border:1px solid #3A4A5E;color:#D7E3F0;font-weight:700;font-size:.9rem}
+.cga-live-instruction{margin:8px 0;color:#F5F7FA;font-size:1.02rem}
+.cga-live-hint{margin:6px 0;color:#B8CADB;font-size:.92rem}
+.cga-live-why{margin-top:8px;border-top:1px solid #3A4A5E}
+.cga-live-why summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:800;color:#7CC4FF}
+.cga-live-why ul{margin:0 0 8px;padding-left:1.2em;color:#D7E3F0}
+.cga-live-why li{margin:4px 0}
+/* Interactive RPE: large colored one-handed targets on the active card */
+.cga-rpe-picker{display:none;margin:12px 0;padding:12px;border-radius:14px;color:#F5F7FA;
+  background:linear-gradient(160deg,#1E2A3A,#121B29);border:1px solid #3A4A5E;
+  box-shadow:0 10px 22px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07)}
+.set-card.up-next .cga-rpe-picker{display:block}
+.cga-rpe-question{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.cga-rpe-question strong{font-size:1.05rem}
+.cga-rpe-question span{color:#B8CADB;font-size:.9rem}
+.cga-rpe-scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.cga-rpe-choice{min-height:56px;border-radius:12px;border:2px solid transparent;font-size:1.25rem;font-weight:850;
+  color:#0B1A2B;box-shadow:0 6px 12px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.4)}
+.cga-rpe-choice[data-zone="easy"]{background:#4ADE80}
+.cga-rpe-choice[data-zone="moderate"]{background:#A3E635}
+.cga-rpe-choice[data-zone="hard"]{background:#FBBF24}
+.cga-rpe-choice[data-zone="max"]{background:#F87171}
+.cga-rpe-choice[aria-pressed="true"]{border-color:#fff;outline:3px solid #7CC4FF;outline-offset:1px;transform:translateY(-1px)}
+.cga-rpe-plain{margin:10px 0 0;color:#D7E3F0}
+/* Rest tip + preview indicator */
+.cga-rest-tip{flex:1 1 100%;margin:2px 0;color:#D7E3F0;font-size:.92rem}
+.cga-rest-tip strong{color:#FB923C}
+.cga-rest-tip-hide{min-height:36px;padding:2px 10px;border-radius:999px;border:1px solid #45607A;background:transparent;color:#B8CADB;font-weight:700}
+.cga-preview-chip{margin:6px 0;border:1px dashed #45607A;border-radius:999px;padding:2px 12px;color:#B8CADB;font-size:.88rem}
+.cga-preview-chip summary{min-height:36px;display:flex;align-items:center;cursor:pointer;font-weight:750}
+.cga-preview-chip p{margin:4px 0 8px}
+/* Progressive education by density */
+.workout-panel[data-density="compact"] .cga-live-instruction,
+.workout-panel[data-density="compact"] .cga-live-state{display:none}
+.workout-panel[data-density="compact"] .cga-live-weight strong{font-size:1.7rem}
+.workout-panel[data-density="compact"] .cga-rest-tip{display:none}
+.workout-panel[data-density="learn"] .cga-live-instruction{font-size:1.08rem}
+@media(max-width:460px){
+  .cga-live-coach{padding:12px}
+  .cga-rpe-scale{gap:6px}
+  .cga-rpe-choice{min-height:52px;font-size:1.15rem}
+}
+@media(prefers-reduced-motion:reduce){.cga-rpe-choice[aria-pressed="true"]{transform:none}}

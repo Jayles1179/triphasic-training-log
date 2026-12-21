@@ -718,8 +718,13 @@ function athLoadFloor(exercise) {
 }
 function athAdjustment(exercise, set) {
   if (!exercise?.weighted || !(Number(set?.load) > 0)) return null;
-  const reps = Number(set?.reps), rpe = Number(set?.rpe);
-  if (!Number.isFinite(reps) || !Number.isFinite(rpe) || !Number.isFinite(exercise.cap)) return null;
+  // Missing data is not evidence (Live Coaching, Dec 21 2026): null/""
+  // reps or RPE must never read as 0 — a missing RPE is not "under the
+  // cap" and missing reps are not a missed target. No conclusion.
+  const rawReps = set?.reps ?? set?.value, rawRpe = set?.rpe;
+  if (rawReps == null || rawReps === "" || rawRpe == null || rawRpe === "") return null;
+  const reps = Number(rawReps), rpe = Number(rawRpe);
+  if (!Number.isFinite(reps) || reps < 0 || !Number.isFinite(rpe) || rpe < 1 || rpe > 10 || !Number.isFinite(exercise.cap)) return null;
   const target = Number(exercise.target) || reps;
   const missed = Math.max(0, target - reps);
   if (missed >= 3 || rpe >= 10) return { pct: -10, reason: missed >= 3 ? `missed ${missed} of ${target} reps` : "RPE 10 — an all-out set" };
@@ -815,7 +820,7 @@ function rpeRecommendLift(sessions, week, day, exercise) {
     // calibration window has closed.
     const isAnchorLift = !exercise.logKey && (athAnchorLiftIds[record.anchor] ?? []).includes(exercise.id);
     const cleanHighDay = record.band === "high" && isAnchorLift &&
-      rows.every(row => Number(row.reps) >= deployed.target && Number(row.rpe) <= deployed.cap);
+      rows.every(row => (row.reps ?? row.value) != null && (row.reps ?? row.value) !== "" && row.rpe != null && row.rpe !== "" && Number(row.reps ?? row.value) >= deployed.target && Number(row.rpe) >= 1 && Number(row.rpe) <= deployed.cap);
     if (cleanHighDay && exposures >= window) {
       const step = exercise.perHand ? 2.5 : (settings.experience === "novice" ? 2.5 : 5);
       return {
