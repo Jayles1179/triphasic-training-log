@@ -2140,17 +2140,22 @@
       ],
       "slug": "deficit-deadlift-0325d13a",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-deficit-deadlift-0325d13a.webp",
-      "sha256": "a717f2dd409a061e2f0e642a65e160ea25431f80dfd2833ee5d7db86ee75c27e",
-      "bytes": 11944,
-      "width": 960,
-      "height": 640,
-      "left": "Set up over load",
+      "sha256": "0baab204579bbd0eedd89612b9c362eba092780ebfd302734491c3abd585a64f",
+      "bytes": 77702,
+      "width": 1440,
+      "height": 960,
+      "left": "Feet raised, plates down",
       "right": "Stand tall",
       "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Both feet fully supported on a single low riser throughout; the straight barbell starts on the floor below foot level and finishes against the thighs. No branding."
+      }
     },
     {
       "id": 98,

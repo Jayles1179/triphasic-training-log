@@ -119,6 +119,13 @@
       "note": "Reviewed these two exact positions against DB Romanian deadlift. This name uses the same motion and equipment as Dumbbell Romanian deadlift; the workout supplies the prescribed pace, load and reps."
     },
     {
+      "exercise": "Deficit deadlift",
+      "slug": "deficit-deadlift-0325d13a",
+      "sha256": "0baab204579bbd0eedd89612b9c362eba092780ebfd302734491c3abd585a64f",
+      "bytes": 77702,
+      "note": "Both feet fully supported on a single low riser throughout; the straight barbell starts on the floor below foot level and finishes against the thighs. No branding."
+    },
+    {
       "exercise": "Dumbbell bench press",
       "slug": "dumbbell-bench-press-bf0d26b0",
       "sha256": "7c6493b73195273573541f508249f76905e53a688edf2ce8276394eb8327f7be",
@@ -706,10 +713,6 @@
     {
       "exercise": "Decline push-up",
       "slug": "decline-push-up-4aeb8698"
-    },
-    {
-      "exercise": "Deficit deadlift",
-      "slug": "deficit-deadlift-0325d13a"
     },
     {
       "exercise": "Diagonal step and stick",
