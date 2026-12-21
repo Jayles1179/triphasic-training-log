@@ -301,6 +301,13 @@
       "note": "Hands and toes stay planted, and the athlete lowers as a unit from a straight-arm plank."
     },
     {
+      "exercise": "Rack pull",
+      "slug": "rack-pull-471a9e03",
+      "sha256": "34ebd5e42fb5859d5904c83e3ba8b99d3860f335567bed9e3bf1574688b8ead1",
+      "bytes": 97664,
+      "note": "Both sides of the straight bar start on the rack safety arms just below the knees and clear them at lockout. Both plates and flat foot placement are visible throughout; this is not the barbell block pull."
+    },
+    {
       "exercise": "Rear-foot-elevated split squat",
       "slug": "rear-foot-elevated-split-squat-0719e42b",
       "sha256": "04e34ffc1f6088c67fbafc704f10a80598a9137f0a62b28fb9d625c07bdfdcc3",
@@ -1309,10 +1316,6 @@
     {
       "exercise": "Quick low line hops",
       "slug": "quick-low-line-hops-d66134a7"
-    },
-    {
-      "exercise": "Rack pull",
-      "slug": "rack-pull-471a9e03"
     },
     {
       "exercise": "Rear-delt raise",
