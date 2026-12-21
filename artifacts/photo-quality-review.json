@@ -49,6 +49,13 @@
       "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
     },
     {
+      "exercise": "Barbell speed deadlift",
+      "slug": "barbell-speed-deadlift-4e8d4000",
+      "sha256": "c3858b118160988c35d40fdbdd1cf00d182d0dab2d76e8c21c4d8216d71a318a",
+      "bytes": 136776,
+      "note": "Reviewed the straight-bar floor setup and upright finish with light full-size technique plates, no deficit or jump. Guide cue explains speed between the two positions."
+    },
+    {
       "exercise": "Bent-over dumbbell row",
       "slug": "bent-over-dumbbell-row-67e5ab98",
       "sha256": "b8c1996b251d5c3b05cf9d81350260c374a8decbefbbfa5145ba64325d572a00",
@@ -523,10 +530,6 @@
     {
       "exercise": "Barbell row",
       "slug": "barbell-row-41e34473"
-    },
-    {
-      "exercise": "Barbell speed deadlift",
-      "slug": "barbell-speed-deadlift-4e8d4000"
     },
     {
       "exercise": "Bear crawl",

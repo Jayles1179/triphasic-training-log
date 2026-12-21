@@ -794,17 +794,22 @@
       ],
       "slug": "barbell-speed-deadlift-4e8d4000",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-speed-deadlift-4e8d4000.webp",
-      "sha256": "7ff2639f4b69b1f606086d0dc410d5c83a8767c7c1466ba5411f3394b3d67b29",
-      "bytes": 10572,
-      "width": 960,
-      "height": 640,
-      "left": "Set up over load",
-      "right": "Stand tall",
-      "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true
+      "sha256": "c3858b118160988c35d40fdbdd1cf00d182d0dab2d76e8c21c4d8216d71a318a",
+      "bytes": 136776,
+      "width": 1440,
+      "height": 960,
+      "left": "Set up from the floor",
+      "right": "Drive up to standing",
+      "cue": "Reset the bar on the floor each rep. Brace, then drive up fast with the bar close and finish standing tall.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Reviewed the straight-bar floor setup and upright finish with light full-size technique plates, no deficit or jump. Guide cue explains speed between the two positions."
+      }
     },
     {
       "id": 37,

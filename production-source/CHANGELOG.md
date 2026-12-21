@@ -1,5 +1,10 @@
 ## 2026-12-21 — Deficit deadlift photo (Refs #111)
 
+## 2026-12-21 · Barbell speed deadlift photos
+
+- Replaced the Barbell speed deadlift illustration with original floor-setup and finish photos and a reset-and-drive cue. Prescriptions are unchanged.
+
+
 ## 2026-12-21 · Single-leg Romanian deadlift photos
 
 - Replaced the bodyweight Single-leg Romanian deadlift rendering with two original photos. Weighted and supported variants are unchanged.
