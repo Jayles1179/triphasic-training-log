@@ -13,7 +13,7 @@ const photo=readFileSync(new URL("cga-photo-db-split-squat.webp",web)).toString(
 const context=vm.createContext({workoutPaused:()=>false,sessionStatus:()=>"In progress",elapsedText:()=>"2:15"});
 vm.runInContext(app.slice(app.indexOf("function workoutClockHTML("),app.indexOf("function sessionStatus("))+";this.clock=workoutClockHTML;",context);
 const dock=context.clock({workoutStartedAt:1});
-const fixture=(active)=>`<!doctype html><html data-program="megan"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.replaceAll("</style","<\\/style")}</style><body class="${active?"cga-takeover":""}"><main class="shell"><div id="view"><div class="workout-layout"><section class="panel workout-panel" data-density="guided"><div id="cga-work-bar" class="cga-work-bar"><div class="cga-work-row"><button>Workout</button><strong>Today's set</strong><button>Finish</button></div></div>${dock}<section class="exercise"><div class="set-card up-next"><div class="cga-active-exercise-title">Dumbbell split squat</div><div class="set-target"><strong>Set 1 of 2</strong></div><p class="set-prescription">8 reps per side</p><figure class="cga-photo-guide"><img class="cga-photo-image" width="960" height="640" src="data:image/webp;base64,${photo}"><figcaption>Keep both feet in place.</figcaption></figure><details class="technique"><summary>Technique &amp; coaching</summary></details><div class="cga-load-guidance"><strong>Suggested load</strong><span class="load-hint">Calibration: bodyweight (0 lb)</span></div><div class="log-row"><label>Weight<input type="number" placeholder="~0"></label><label>Reps per side<input type="number"></label><label class="cga-effort-field">How hard was that?<input type="number"></label><button class="button set-done complete-set">COMPLETE SET</button></div><button class="button cga-voice-button">Log by voice</button></div></section></section></div></div></main><a class="pulse-pt-bubble" href="#trainer">Coach</a></body></html>`;
+const fixture=(active)=>`<!doctype html><html data-program="megan"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.replaceAll("</style","<\\/style")}</style><body class="${active?"cga-takeover":""}"><main class="shell"><div id="view"><div class="workout-layout"><section class="panel workout-panel cga-rest-active" data-density="guided"><div id="cga-work-bar" class="cga-work-bar"><div class="cga-work-row"><button>Workout</button><strong>Today's set</strong><button>Finish</button></div></div>${dock}<section class="exercise"><div class="set-card up-next"><span class="cga-rest-next-label">Next set</span><div class="cga-active-exercise-title">Dumbbell split squat</div><div class="set-target"><strong>Set 1 of 2</strong></div><p class="set-prescription">8 reps per side</p><section class="cga-live-coach cga-live-maintain"><div class="cga-live-top"><span class="cga-live-badge">Maintain</span><span class="cga-live-state">Holding steady builds consistency.</span></div><p class="cga-live-weight"><small>Recommended weight</small><strong>155 lb</strong></p><p class="cga-live-chips"><span>8 reps</span></p></section><figure class="cga-photo-guide"><img class="cga-photo-image" width="960" height="640" src="data:image/webp;base64,${photo}"><figcaption>Keep both feet in place.</figcaption></figure><details class="technique"><summary>Technique &amp; coaching</summary></details><div class="cga-load-guidance"><strong>Suggested load</strong><span class="load-hint">Calibration: bodyweight (0 lb)</span></div><div class="log-row"><label>Weight<input type="number" placeholder="~0"></label><label>Reps per side<input type="number"></label><label class="cga-effort-field">How hard was that?<input type="number"></label><button class="button set-done complete-set">COMPLETE SET</button></div><button class="button cga-voice-button">Log by voice</button></div></section></section></div></div></main><a class="pulse-pt-bubble" href="#trainer">Coach</a></body></html>`;
 const browser=["google-chrome","chromium","chromium-browser"].find(cmd=>spawnSync(cmd,["--version"],{encoding:"utf8"}).status===0);
 test("real mobile browser: dock is separate from the exercise, with complete controls accessible",()=>{
   assert.ok(browser,"Chrome/Chromium must be installed for the mobile layout gate");
@@ -31,6 +31,9 @@ test("real mobile browser: dock is separate from the exercise, with complete con
         const dock=d.querySelector(".workout-clock"),coach=d.querySelector(".cga-workout-coach"),exercise=d.querySelector(".exercise"),button=d.querySelector(".complete-set");
         // Worst-case dock: quick rest actions and effort feedback are showing.
         d.querySelector(".rest-chips").hidden=false;
+        d.querySelector("#stop-rest").hidden=false;
+        d.querySelector("#cga-rest-tip").hidden=false;
+        d.querySelector("[data-cga-rest-tip-text]").textContent="Relax your grip and get ready for your next set.";
         const feedback=d.querySelector(".last-set-effort");feedback.hidden=false;feedback.textContent="Last set: RPE 9";
         const rect=el=>el.getBoundingClientRect();
         const errors=[];
@@ -41,6 +44,10 @@ test("real mobile browser: dock is separate from the exercise, with complete con
         if(spec.active){
           if(w.getComputedStyle(exercise).overflowY!=="auto")errors.push("exercise does not independently scroll");
           if(rect(exercise).bottom>rect(dock).top+1||rect(dock).bottom>spec.height+1)errors.push("clock covers exercise or falls below viewport");
+          if(rect(dock).bottom<spec.height-24)errors.push("dead space below dock");
+          const preview=rect(d.querySelector(".cga-rest-next-label")),weight=rect(d.querySelector(".cga-live-weight strong"));
+          if(preview.height===0||weight.bottom>rect(exercise).bottom+1||weight.top<rect(exercise).top-1)errors.push("next set/weight not visible during rest");
+          if(rect(dock).height>spec.height*.4)errors.push("dock consumes too much viewport");
           button.scrollIntoView({block:"center",behavior:"instant"});
           const b=rect(button);
           if(b.top<rect(exercise).top-1||b.bottom>rect(exercise).bottom+1)errors.push("Complete Set cannot be revealed");
@@ -63,6 +70,6 @@ test("real mobile browser: dock is separate from the exercise, with complete con
     const results=JSON.parse(raw);
     assert.equal(results.length,3);
     for(const r of results)assert.deepEqual(r.errors,[],JSON.stringify(r));
-    console.log("MOBILE DOCK GEOMETRY PASS: 320×568 and 390×844 active/overview; Coach in dock; Complete Set unobstructed");
+    console.log("MOBILE DOCK GEOMETRY PASS: 320×568 and 390×844 active/overview; bottom anchored with last-set feedback, next weight visible; Complete Set unobstructed");
   }finally{rmSync(dir,{recursive:true,force:true});}
 });

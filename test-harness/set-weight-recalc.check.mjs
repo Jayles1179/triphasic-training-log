@@ -124,6 +124,8 @@ try {
     field(window, 1, "load").value === "170" && field(window, 1, "load").dataset.cgaPrefill === "170" && /down/.test(hint(window, 1)),
     `value=${field(window, 1, "load").value} hint=${hint(window, 1)}`);
 
+  check("the next-set hero shows the same RPE-adjusted recommendation",
+    squatRow(window,1).querySelector(".cga-live-weight strong")?.textContent === "170 lb");
   // Edit set 1 to RPE 5 (low) and confirm again -> set 2 recalculated up to 195.
   type(window, field(window, 0, "rpe"), "5");
   await sleep(50);
@@ -131,6 +133,7 @@ try {
   await sleep(150);
   check("editing set 1 to a low RPE recalculates set 2 up to 195",
     field(window, 1, "load").value === "195" && /up/.test(hint(window, 1)), `value=${field(window, 1, "load").value} hint=${hint(window, 1)}`);
+  check("hero refreshes on a corrected earlier set", squatRow(window,1).querySelector(".cga-live-weight strong")?.textContent === "195 lb");
   check("the changed recommendation is highlighted", squatRow(window, 1).classList.contains("cga-load-updated"));
 
   // Set 2 at 195 x 3, RPE 7 (target) -> hold at 195 for set 3.
