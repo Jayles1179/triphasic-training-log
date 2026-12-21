@@ -1,5 +1,10 @@
 ## 2026-12-21 — Deficit deadlift photo (Refs #111)
 
+## 2026-12-21 · Single-leg Romanian deadlift photos
+
+- Replaced the bodyweight Single-leg Romanian deadlift rendering with two original photos. Weighted and supported variants are unchanged.
+
+
 ## 2026-12-21 · Deadlift photos
 
 - Replaced the Deadlift rendering with the original two-phase Barbell deadlift photos after verifying both names prescribe the same straight-bar floor pull.
