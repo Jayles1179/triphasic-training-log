@@ -29,7 +29,169 @@ const publicShell = (title, body) => `<!doctype html>
 <body><main><header><p class="eyebrow">CGA ATHLETICS</p><h1>${title}</h1>${PUBLIC_NAV}</header>
 ${body}
 <footer><p>CGA Athletics · Where Strength Finds Purpose · cgaathletics.fit</p></footer></main></body></html>`;
-const LEGAL_UPDATED = "December 17, 2026";
+
+/* Public growth portal: no identifiers, cookies, health records, ads, or billing changes. */
+const GROWTH_PILLARS = [
+  {
+    "slug": "exercise-education",
+    "label": "Exercise Education",
+    "title": "Strength training exercise technique for beginners",
+    "headline": "Understand the movement. Then build strength.",
+    "description": "Learn exercise technique and effort with structured strength training and movement-specific guidance.",
+    "audience": "Adults learning lifting technique or returning to strength training.",
+    "guide": "Start with the exact exercise demonstration, practice the setup with manageable resistance, then record how hard each set feels.",
+    "program": "Foundry Strength or PULSE are starting points to explore depending on your experience.",
+    "details": [
+      [
+        "Why use an effort score?",
+        "An effort rating helps distinguish a challenging set from one that was comfortable. A number by itself does not diagnose fatigue; it is a training note that helps the next decision."
+      ],
+      [
+        "What if the exercise is unfamiliar?",
+        "Start by viewing the exact demonstration and use a listed alternative if equipment or movement is unsuitable. Ask a qualified coach when you are unsure."
+      ],
+      [
+        "How do I know I am progressing?",
+        "Compare repeat sessions, consistent technique, completed repetitions and effort. Make gradual changes instead of treating every set as a test."
+      ]
+    ]
+  },
+  {
+    "slug": "relatable-training",
+    "label": "Relatable Training",
+    "title": "Time-efficient strength workouts for busy adults",
+    "headline": "Training that fits your real life.",
+    "description": "Explore practical short strength sessions for busy parents and adults with physically demanding jobs.",
+    "audience": "Adults balancing work, family and limited training time.",
+    "guide": "Choose a manageable session, use readiness feedback after demanding workdays, and build consistency instead of cramming missed workouts into one day.",
+    "program": "Foundry Strength or FURNACE may suit different experience levels and schedules.",
+    "details": [
+      [
+        "What if I only have 15 minutes?",
+        "Select a shorter planned session rather than rushing a longer one. Set up equipment beforehand and preserve the rest periods the training calls for."
+      ],
+      [
+        "What if work leaves me exhausted?",
+        "Use the readiness check before exercise. A lighter session or recovery day may be more appropriate than forcing a hard session. Consistency does not mean ignoring how you feel."
+      ],
+      [
+        "How should I restart after a busy week?",
+        "Return to the scheduled plan and choose a manageable effort level. Avoid doubling the volume to compensate for missed time."
+      ]
+    ]
+  },
+  {
+    "slug": "athletic-performance",
+    "label": "Athletic Performance",
+    "title": "Strength and power training for adult athletes",
+    "headline": "Train for the demands of your sport.",
+    "description": "Explore structured strength, power and readiness-based programming for adult athletes.",
+    "audience": "Adult college athletes and experienced recreational competitors.",
+    "guide": "Plan lifting around sport practice and recovery. Keep explosive work purposeful, prioritize movement quality, and use readiness and effort to guide adjustments.",
+    "program": "ATHLETE, Forged Strength and IGNITION offer different approaches to strength and power.",
+    "details": [
+      [
+        "What makes training sport-focused?",
+        "An adult athlete's plan should consider their practice schedule, competition demands, current training experience and recovery rather than judging success by gym fatigue alone."
+      ],
+      [
+        "Why combine strength and power?",
+        "These are separate training qualities. A strength-focused set and a fast, controlled power movement can have different loading, rest and intent."
+      ],
+      [
+        "How do I handle a competition week?",
+        "Coordinate changes with your sport coach. A scaled session should retain its purpose without competing with practice or recovery."
+      ]
+    ]
+  },
+  {
+    "slug": "strength-for-life",
+    "label": "Strength for Life",
+    "title": "Functional strength training for beginners and older adults",
+    "headline": "Build strength for everyday life.",
+    "description": "Begin functional strength training with accessible instruction and realistic progression.",
+    "audience": "Adults starting or returning to resistance training and those prioritizing everyday capability.",
+    "guide": "Complete safety screening, learn movements at a manageable effort, use suitable alternatives and progress at your own pace.",
+    "program": "Explore Foundry Strength or Functional Performance when your experience and clearance support it.",
+    "details": [
+      [
+        "What if I have never lifted before?",
+        "Start with an appropriate beginner plan and manageable effort. Learn setup, technique and alternatives before moving to more complex exercises."
+      ],
+      [
+        "Do I need advanced equipment?",
+        "Choose a program matched to what you have. CGA's education and listed exercise alternatives help you understand movements before selecting a variation."
+      ],
+      [
+        "What does progress look like?",
+        "Completing planned sessions, feeling more confident with movements, and recording your own effort can help you notice progress without comparing yourself to someone else."
+      ]
+    ]
+  }
+];
+const GROWTH_ORIGIN = "https://cgaathletics.fit";
+const GROWTH_CHANNELS = new Set(["direct","instagram","facebook","youtube","tiktok","google","partner","newsletter","referral"]);
+const GROWTH_SCHEMA = "CREATE TABLE IF NOT EXISTS growth_counts (day TEXT NOT NULL,pillar TEXT NOT NULL,channel TEXT NOT NULL,event TEXT NOT NULL,n INTEGER NOT NULL,PRIMARY KEY(day,pillar,channel,event))";
+function growthSource(url) {
+  const src=url.searchParams.get("utm_source");
+  return src==="deployment-check"?null:GROWTH_CHANNELS.has(src)?src:"direct";
+}
+function growthPillar(slug){return GROWTH_PILLARS.find(p=>p.slug===slug);}
+function growthURL(slug){return "/learn/"+slug;}
+function growthShare(slug){return GROWTH_ORIGIN+growthURL(slug)+"?utm_source=referral&utm_medium=share";}
+function growthTag(src){return "?utm_source="+(src??"deployment-check");}
+async function growthCount(env,pillar,channel,event){
+  if(!channel||!env?.DB||(!growthPillar(pillar)&&!["hub","refer"].includes(pillar))||!GROWTH_CHANNELS.has(channel)||!["page_request","membership_click"].includes(event))return;
+  try{
+    await env.DB.prepare(GROWTH_SCHEMA).run();
+    await env.DB.prepare("INSERT INTO growth_counts(day,pillar,channel,event,n) VALUES(?,?,?,?,1) ON CONFLICT(day,pillar,channel,event) DO UPDATE SET n=n+1").bind(new Date().toISOString().slice(0,10),pillar,channel,event).run();
+  }catch{/* Best-effort aggregate counters never interrupt public pages. */}
+}
+const growthStyle=pageStyle+".growth{width:min(900px,100%)}.growth h1{font-size:clamp(2rem,6vw,3.5rem);max-width:760px}.growth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}.growth-grid .card{margin:0}.growth .lead{font-size:1.14rem;max-width:70ch}.growth .cta{display:inline-flex;min-height:48px;align-items:center;padding:12px 20px;background:var(--accent);color:#0B1A2B;font-weight:750;border-radius:10px;text-decoration:none;margin:8px 12px 8px 0}.growth a:focus-visible,.growth button:focus-visible{outline:3px solid white;outline-offset:4px}.growth input{font-size:.85rem}.growth .card p{overflow-wrap:anywhere}";
+function growthShell(title,description,path,heading,body,noindex=false){
+  const canonical=GROWTH_ORIGIN+path;
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0C1828"><title>'+esc(title)+' · CGA Athletics</title><meta name="description" content="'+esc(description)+'"><link rel="canonical" href="'+canonical+'"><meta property="og:title" content="'+esc(title)+'"><meta property="og:description" content="'+esc(description)+'"><meta property="og:url" content="'+canonical+'">'+(noindex?'<meta name="robots" content="noindex,follow">':'')+'<style>'+growthStyle+'</style></head><body><main class="growth"><header><p class="eyebrow">CGA ATHLETICS · WHERE STRENGTH FINDS PURPOSE</p><nav aria-label="Main navigation"><a href="/">Home</a><a href="/learn">Training guides</a><a href="/refer">Share CGA</a><a href="/subscription">Membership</a></nav></header><h1>'+esc(heading)+'</h1>'+body+'<footer><p>CGA Athletics · Adults 18 and over · Fitness education, not medical care.</p><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="https://app.cgaathletics.fit/signin">Existing members</a></nav></footer></main></body></html>';
+}
+function growthCards(src){
+  return '<div class="growth-grid">'+GROWTH_PILLARS.map(p=>'<article class="card"><h2>'+esc(p.label)+'</h2><p>'+esc(p.audience)+'</p><a href="'+growthURL(p.slug)+growthTag(src)+'">Read the guide</a></article>').join("")+'</div>';
+}
+function growthMembership(slug,src){
+  return '<section class="card"><h2>Explore CGA Athletics membership</h2><p>Structured programs, exercise guidance and readiness-based training. Eligible new app subscribers get a 7-day trial and then $7.99 per month in the US through Apple. Availability and eligibility are confirmed in the app.</p><a class="cta" href="/go/'+slug+growthTag(src)+'">View membership details</a><a href="/support">Ask about joining</a></section>';
+}
+function growthReferralBody(){
+  return '<p class="lead">Know someone who wants to get stronger? Share a useful training guide. No referral fees, discounts or rewards are promised.</p><div class="growth-grid">'+GROWTH_PILLARS.map(p=>'<article class="card"><h2>'+esc(p.label)+'</h2><p>'+esc(p.audience)+'</p><a href="'+growthShare(p.slug)+'">Open shareable guide</a><label>Share link<input readonly value="'+growthShare(p.slug)+'" aria-label="Share link for '+esc(p.label)+'"></label><button type="button" class="share-guide" data-share="'+growthShare(p.slug)+'">Share or copy link</button><p role="status"></p></article>').join("")+'</div><p>Only aggregate referral page and membership-link requests are counted; no individual referral reward or customer identity is tracked.</p><script>document.querySelectorAll(".share-guide").forEach(b=>b.addEventListener("click",async()=>{const u=b.dataset.share,s=b.nextElementSibling;try{if(navigator.share){await navigator.share({title:"CGA Athletics training guide",url:u});s.textContent="Share completed."}else if(navigator.clipboard){await navigator.clipboard.writeText(u);s.textContent="Link copied."}else{s.textContent="Select and copy the link above."}}catch{s.textContent="Select and copy the link above."}}));</script>';
+}
+function growthPageResponse(request,env,url){
+  if(!["GET","HEAD"].includes(request.method))return null;
+  const reply=(body,type="text/html; charset=utf-8")=>new Response(request.method==="HEAD"?null:body,{headers:{...responseHeaders,"Content-Type":type}});
+  if(url.pathname==="/robots.txt")return reply("User-agent: *\nAllow: /\nDisallow: /go/\nSitemap: "+GROWTH_ORIGIN+"/sitemap.xml\n","text/plain; charset=utf-8");
+  if(url.pathname==="/sitemap.xml")return reply('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+["/","/learn",...GROWTH_PILLARS.map(p=>growthURL(p.slug)),"/subscription"].map(p=>'<url><loc>'+GROWTH_ORIGIN+p+'</loc></url>').join("")+'</urlset>',"application/xml; charset=utf-8");
+  const src=growthSource(url), p=url.pathname.startsWith("/learn/")?growthPillar(url.pathname.slice(7)):null;
+  if(p||url.pathname==="/learn"||url.pathname==="/refer")return(async()=>{
+    const slug=p?.slug??(url.pathname==="/refer"?"refer":"hub");
+    if(request.method==="GET")await growthCount(env,slug,src,"page_request");
+    if(p)return reply(growthShell(p.title,p.description,growthURL(p.slug),p.headline,'<p class="lead">'+esc(p.description)+'</p><section><h2>Who this is for</h2><p>'+esc(p.audience)+'</p><h2>Getting started</h2><p>'+esc(p.guide)+'</p><h2>Explore a CGA program</h2><p>'+esc(p.program)+'</p><h2>Common questions</h2>'+p.details.map(([q,a])=>'<h3>'+esc(q)+'</h3><p>'+esc(a)+'</p>').join('')+'</section>'+growthMembership(slug,src)+'<p><a href="/refer">Share a guide with a friend</a></p><h2>More training guides</h2>'+growthCards(src)));
+    if(slug==="refer")return reply(growthShell("Share CGA Athletics","Share a CGA training guide with a friend.","/refer","Strength is better shared.",growthReferralBody(),true));
+    return reply(growthShell("Strength training guides for adults","Find a practical CGA training path matched to your goals and schedule.","/learn","Find strength that fits you.",'<p class="lead">Start with your goals, experience and schedule. These four free guides help you discover the type of training that fits your life.</p>'+growthCards(src)+growthMembership(slug,src)));
+  })();
+  if(url.pathname.startsWith("/go/")){
+    const slug=url.pathname.slice(4);
+    if(slug!=="hub"&&!growthPillar(slug))return null;
+    return(async()=>{if(request.method==="GET")await growthCount(env,slug,src,"membership_click");return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/subscription","X-Robots-Tag":"noindex"}});})();
+  }
+  return null;
+}
+async function growthSummary(env){
+  try{await env.DB.prepare(GROWTH_SCHEMA).run();const start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);return (await env.DB.prepare("SELECT pillar,channel,event,SUM(n) AS n FROM growth_counts WHERE day >= ? GROUP BY pillar,channel,event ORDER BY pillar,channel,event").bind(start).all()).results;}catch{return null;}
+}
+function growthSummaryHTML(rows){
+  const intro='<h2>Organic acquisition · last 30 days</h2><p>Aggregate guide and membership-link requests by channel. These are not unique visitors, trial starts, or verified subscriber attribution; repeated requests and bots may inflate counts.</p>';
+  if(rows===null)return intro+'<p>Acquisition counters temporarily unavailable.</p>';
+  if(!rows.length)return intro+'<p>No aggregate requests recorded yet.</p>';
+  return intro+'<table><thead><tr><th>Guide</th><th>Channel</th><th>Event</th><th>Requests</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(growthPillar(r.pillar)?.label??r.pillar)+'</td><td>'+esc(r.channel)+'</td><td>'+esc(r.event==="membership_click"?"Membership link":"Page request")+'</td><td>'+esc(r.n)+'</td></tr>').join("")+'</tbody></table>';
+}
+
+const LEGAL_UPDATED = "December 20, 2026";
 
 const privacyBody = `
 <p>Last updated ${LEGAL_UPDATED}. This policy explains what the CGA Athletics app and website (“CGA Athletics”, “we”) collect, why, and the choices you have. We collect only what the training service needs. We do not sell your information, show advertising, or use third-party tracking or advertising SDKs.</p>
@@ -43,7 +205,7 @@ const privacyBody = `
 <li><strong>Subscription:</strong> Apple handles all payments. We receive and verify Apple’s signed subscription records (transaction identifiers, product, purchase and expiry dates, renewal and refund status). We never see your payment card or Apple ID.</li>
 </ul>
 <h2>How we use it</h2>
-<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles.</p>
+<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles. Public training guides count aggregate page and membership-link requests by date, guide and campaign channel, including referral links. The counters do not collect a unique visitor identifier, tracking cookies, personal health data or third-party tracking data.</p>
 <h2>Health and fitness information</h2>
 <p>Training and readiness information is used only to provide and improve your training. It is never used for advertising, never sold, and never shared with data brokers. CGA Athletics does not read Apple Health data. If you choose to save a finished workout to Apple Health, that happens on your device through Apple’s own tools.</p>
 <h2>Where it is stored and who processes it</h2>
@@ -117,6 +279,8 @@ const deleteHelpBody = `
 <p>Can’t open the app? Send a deletion request through <a href="/support">Support</a> from the email on your account.</p>`;
 
 function publicPageResponse(request, env, url) {
+  const growth = growthPageResponse(request, env, url);
+  if (growth) return growth;
   const html = body => new Response(body, {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
   const pages = {
     "/privacy":["Privacy Policy", privacyBody],
@@ -154,6 +318,7 @@ const membershipInactivePage = account => `<!doctype html>
 
 async function businessPageResponse(request, env, url) {
   const m = await businessMetrics(env);
+  const growthRows = await growthSummary(env);
   const pct = value => value === null ? "—" : (value * 100).toFixed(1) + "%";
   const usd = value => "$" + value.toFixed(2);
   const rows = [
@@ -185,6 +350,7 @@ async function businessPageResponse(request, env, url) {
 <nav><a href="/control">Control Room</a><a href="/members">Members</a><a href="/">App</a></nav></header>
 <p>Live App Store customers only: test and App Review accounts and Sandbox purchases are excluded (${m.sandboxSubscriptions} Sandbox subscription${m.sandboxSubscriptions === 1 ? "" : "s"} on record). Revenue here is an estimate from verified Apple records at $7.99/month; <strong>App Store Connect is the authoritative source</strong> for sales, proceeds, downloads, ratings and reviews.</p>
 <table><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join("")}</tbody></table>
+${growthSummaryHTML(growthRows)}
 <h2>Apple notifications (production)</h2>
 <table><tbody>${m.notifications.length ? m.notifications.map(n => `<tr><th scope="row">${esc(n.type)}</th><td>${n.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
 <h2>CGA Coach feedback by month</h2>
