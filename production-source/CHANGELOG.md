@@ -1,3 +1,10 @@
+## 2026-12-21 · RPE workout load recovery
+
+- Root cause: rpeLoggedRows (and the same athLoggedRows in Alloy/Athlete/Cobalt/Functional/Ignition) read logged sets as an array, but writeSetField writes an index-keyed object — the shape the journal validator requires. Any member with a finished logged session whose lift was planned again on a band-deployed day threw on every render ("Workout didn't load", hero 3/24 in the owner report Dec 21 2026; reload re-ran the same throw, so the reload tap appeared to do nothing). All six readers now read both shapes, like Conjugate/Essentials/TUT already did.
+- Second root cause, same screenshot: journalDelta compared arrays by reference, so checkin.fatigue (always stamped, [] when clear) re-patched on every sync — header permanently "Syncing your log…" in a continuous PATCH loop. Arrays now compare by content; the immediate re-sync chain is also capped at three.
+- Defense in depth: a render failure retries once from a re-landed first-unfinished slot (journal untouched), and the fallback reload is cache-busting (?fresh=) so it cannot re-serve the same shell/asset mix.
+- Regression tests: test-harness/rpe-load-recovery.check.mjs. Rollback: revert this merge.
+
 ## 2026-12-21 · Scalability & privacy build-out, batches 1–4
 
 - Sign-in: failed PIN or app-password attempts are limited to 10 per client per 15 minutes (11th gets 429). The client key is an HMAC of the connecting IP; no raw IP is stored. Every response now carries HSTS, X-Frame-Options SAMEORIGIN, Referrer-Policy and nosniff. (#150, verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50858638553)

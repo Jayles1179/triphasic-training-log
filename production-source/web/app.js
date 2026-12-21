@@ -2963,19 +2963,55 @@ function render() {
 }
 // The journal must start even if the view fails to boot. A render error
 // must not turn an otherwise successful journal sync into a sync error.
+function cgaFreshReloadURL() {
+  // Cache-busting reload: a plain "/" reload can be served the same
+  // shell and asset mix that just failed (owner report Dec 21 2026,
+  // RPE member: "I hit the reload button and it isn't working").
+  // The fresh query forces a new shell fetch, and the shell's
+  // versioned script tags then pull matching assets.
+  return window.location.pathname + "?fresh=" + Date.now() + window.location.hash;
+}
 function renderWorkoutView() {
   try {
     render();
     return true;
   } catch (error) {
     console.error("CGA could not render the workout view.", error);
+    // Recovery render: a stale or malformed landing position (week/day
+    // or record shape from an older cache) must not blank the workout.
+    // Re-land on the first unfinished slot and render once more before
+    // giving up to the fallback panel. Journal data is never touched.
+    try {
+      applyLanding();
+      render();
+      notify("Workout recovered — your log is unchanged.");
+      return true;
+    } catch (recoveryError) {
+      console.error("CGA recovery render also failed.", recoveryError);
+    }
     // Keep the last usable view, if any. The initial shell has its own
     // reload link so it is never an empty screen, even without JavaScript.
     const fallback = view.querySelector("[data-workout-loading]");
-    if (fallback) fallback.querySelector("strong").textContent = "Workout didn’t load.";
+    if (fallback) {
+      fallback.querySelector("strong").textContent = "Workout didn’t load.";
+      const link = fallback.querySelector("a");
+      if (link) {
+        link.href = cgaFreshReloadURL();
+        link.textContent = "reload the workout";
+        link.setAttribute("data-cga-fresh-reload", "");
+      }
+    }
     return false;
   }
 }
+// The fallback reload always goes through the cache-busting URL, even
+// if the href was written before this handler loaded.
+document.addEventListener("click", event => {
+  const link = event.target.closest?.("[data-cga-fresh-reload]");
+  if (!link) return;
+  event.preventDefault();
+  window.location.replace(cgaFreshReloadURL());
+});
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
