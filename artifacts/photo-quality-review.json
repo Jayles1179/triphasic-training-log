@@ -35,6 +35,13 @@
       "note": "Flat loop band anchored low to a fixed post behind the coach. Band runs through the legs; feet stay planted, hips hinge back and then extend to stand tall. No cable equipment or branding."
     },
     {
+      "exercise": "Barbell block pull",
+      "slug": "barbell-block-pull-49b6b2b8",
+      "sha256": "44ff36564280f988a3bf50229313fbda5db6fd1923deded46ff0032aa6446cda",
+      "bytes": 122636,
+      "note": "Both plates rest on matching stable blocks at the start and clear them at the finish. Feet stay on the floor between blocks. Reviewed the straight bar, grip, and upright finish; this is not a rack pull or deficit."
+    },
+    {
       "exercise": "Barbell deadlift",
       "slug": "barbell-deadlift-f4e6c3ff",
       "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
@@ -502,10 +509,6 @@
     {
       "exercise": "Barbell bench press",
       "slug": "barbell-bench-press-1e520ed3"
-    },
-    {
-      "exercise": "Barbell block pull",
-      "slug": "barbell-block-pull-49b6b2b8"
     },
     {
       "exercise": "Barbell floor press",

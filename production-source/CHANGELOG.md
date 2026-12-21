@@ -1,5 +1,10 @@
 ## 2026-12-21 — Deficit deadlift photo (Refs #111)
 
+## 2026-12-21 · Barbell block pull photos
+
+- Replaced the Barbell block pull illustration with original photos showing the elevated setup on blocks and the standing finish.
+
+
 ## 2026-12-21 · Barbell speed deadlift photos
 
 - Replaced the Barbell speed deadlift illustration with original floor-setup and finish photos and a reset-and-drive cue. Prescriptions are unchanged.

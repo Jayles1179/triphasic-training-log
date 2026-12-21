@@ -594,17 +594,22 @@
       ],
       "slug": "barbell-block-pull-49b6b2b8",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-block-pull-49b6b2b8.webp",
-      "sha256": "db3cc5227a675edb0283d7ce7193fc712af4cdd50d9e1be08a7312867686f57c",
-      "bytes": 12182,
-      "width": 960,
-      "height": 640,
-      "left": "Set up over load",
+      "sha256": "44ff36564280f988a3bf50229313fbda5db6fd1923deded46ff0032aa6446cda",
+      "bytes": 122636,
+      "width": 1440,
+      "height": 960,
+      "left": "Start with plates on blocks",
       "right": "Stand tall",
-      "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true
+      "cue": "Keep your feet on the floor. Brace, stand tall with the bar close, then lower and reset the plates on the blocks.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Both plates rest on matching stable blocks at the start and clear them at the finish. Feet stay on the floor between blocks. Reviewed the straight bar, grip, and upright finish; this is not a rack pull or deficit."
+      }
     },
     {
       "id": 28,
