@@ -1040,6 +1040,7 @@ async function feedback(request, env, userId, url) {
 // can never collide with a fixed account's PIN or another member's:
 // uniquePin checks both before a PIN is issued.
 let accountsEnsured = false;
+let memberIdMigrationTried = false;
 async function ensureAccounts(env) {
   if (accountsEnsured) return;
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS accounts (
@@ -1095,8 +1096,13 @@ async function ensureAccounts(env) {
       AND EXISTS (SELECT 1 FROM entitlements WHERE entitlements.user_id = accounts.user_id)`).run();
   }
   await syncAllAccess(env);
-  if (env.MIGRATE_MEMBER_IDS === "1") await migrateNameMemberIds(env);
   accountsEnsured = true;
+  // Never on the request path's failure path: a failed move is logged
+  // and retried on the next isolate start, and the request carries on.
+  if (env.MIGRATE_MEMBER_IDS === "1" && !memberIdMigrationTried) {
+    memberIdMigrationTried = true;
+    try { await migrateNameMemberIds(env); } catch (error) { console.error("member ID migration deferred", String(error?.message ?? error).slice(0, 200)); }
+  }
 }
 // --- Name-based member ID migration (Batch 4, 2026-12-21) ---------------
 // Members issued before Batch 3 have a slug of their name as user_id, so
@@ -1111,43 +1117,54 @@ async function ensureAccounts(env) {
 // MIGRATE_MEMBER_IDS = "1" in wrangler.toml [vars]; once nothing is left
 // to move it costs one SELECT per isolate start.
 const isPrivateMemberId = id => /^m-[0-9a-f]{12}$/.test(id) || id.startsWith("app-");
+// One query: every table whose CREATE text (ALTER-added columns
+// included) has a user_id or owner_id column. Workers Free allows 50 D1
+// queries per invocation, so no per-table PRAGMA calls.
 async function memberIdTables(env) {
   const tables = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table'").all();
+    "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL").all();
   const found = [];
-  for (const {name} of tables.results) {
+  for (const {name, sql} of tables.results) {
     if (name.startsWith("sqlite_") || name.startsWith("_cf_") || name === "member_id_aliases" ||
       name === "signin_attempts" || !/^[a-z_][a-z0-9_]*$/.test(name)) continue;
-    const columns = await env.DB.prepare(`PRAGMA table_info(${name})`).all();
-    for (const column of columns.results) {
-      if (column.name === "user_id" || column.name === "owner_id") found.push([name, column.name]);
+    for (const column of ["user_id", "owner_id"]) {
+      if (new RegExp(`[(,\\s"]${column}["\\s]`).test(sql)) found.push([name, column]);
     }
   }
-  // accounts last, so a run interrupted without a batch still finds the
-  // old ID on its next start and finishes the move.
-  return found.sort((a, b) => (a[0] === "accounts") - (b[0] === "accounts"));
+  return found;
 }
+const memberIdMatch = column => `(${column} = ?2 OR substr(${column}, 1, length(?2) + 1) = ?2 || ':')`;
 async function migrateNameMemberIds(env) {
-  const legacy = (await env.DB.prepare("SELECT user_id FROM accounts").all()).results
-    .map(row => row.user_id).filter(id => !isPrivateMemberId(id));
+  const accounts = (await env.DB.prepare("SELECT user_id FROM accounts").all()).results.map(row => row.user_id);
+  const legacy = accounts.filter(id => !isPrivateMemberId(id));
   if (!legacy.length) return;
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS member_id_aliases (
     old_id TEXT PRIMARY KEY, new_id TEXT NOT NULL UNIQUE, migrated_at TEXT NOT NULL)`).run();
-  const taken = new Set([...ACCOUNTS.map(account => account.id),
-    ...(await env.DB.prepare("SELECT user_id FROM accounts").all()).results.map(row => row.user_id)]);
+  const taken = new Set([...ACCOUNTS.map(account => account.id), ...accounts]);
   const tables = await memberIdTables(env);
   for (const oldId of legacy) {
     await env.DB.prepare("INSERT OR IGNORE INTO member_id_aliases (old_id, new_id, migrated_at) VALUES (?, ?, ?)")
       .bind(oldId, newMemberId(taken), new Date().toISOString()).run();
     const {new_id:newId} = await env.DB.prepare("SELECT new_id FROM member_id_aliases WHERE old_id = ?").bind(oldId).first();
     taken.add(newId);
-    const statements = [];
-    for (const [table, column] of tables) {
-      statements.push(env.DB.prepare(`UPDATE ${table} SET ${column} = ?1 WHERE ${column} = ?2`).bind(newId, oldId));
-      statements.push(env.DB.prepare(
-        `UPDATE ${table} SET ${column} = ?1 || substr(${column}, length(?2) + 1) WHERE substr(${column}, 1, length(?2) + 1) = ?2 || ':'`)
-        .bind(newId, oldId));
+    // One query finds which tables hold the ID; only those are updated,
+    // one UPDATE each (the exact ID and "<id>:<program>" rows together).
+    // D1 refuses a compound SELECT of more than about five terms, so the
+    // count runs five tables at a time.
+    const counted = [];
+    for (let start = 0; start < tables.length; start += 5) {
+      const chunk = await env.DB.prepare(tables.slice(start, start + 5).map(([table, column], offset) =>
+        `SELECT ${start + offset} AS i, count(*) AS n FROM ${table} WHERE ${memberIdMatch(column)}`).join(" UNION ALL "))
+        .bind(newId, oldId).all();
+      counted.push(...chunk.results);
     }
+    const statements = counted.filter(row => row.n > 0)
+      .map(row => tables[row.i])
+      .sort((a, b) => (a[0] === "accounts") - (b[0] === "accounts"))
+      .map(([table, column]) => env.DB.prepare(
+        `UPDATE ${table} SET ${column} = ?1 || substr(${column}, length(?2) + 1) WHERE ${memberIdMatch(column)}`)
+        .bind(newId, oldId));
+    if (!statements.length) continue;
     if (typeof env.DB.batch === "function") await env.DB.batch(statements);
     else for (const statement of statements) await statement.run();
   }

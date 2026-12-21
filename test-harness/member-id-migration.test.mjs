@@ -19,6 +19,7 @@ const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64u
 const database = new DatabaseSync(":memory:");
 database.exec(schema);
 let batches = 0;
+let queries = 0;
 const wrapStatement = (sql, values = []) => {
   const statement = database.prepare(sql);
   return { sql, values,
@@ -28,7 +29,7 @@ const wrapStatement = (sql, values = []) => {
 };
 const env = {
   DB: {
-    prepare(sql) { const base = wrapStatement(sql); return { ...base, bind: (...values) => wrapStatement(sql, values) }; },
+    prepare(sql) { queries++; const base = wrapStatement(sql); return { ...base, bind: (...values) => wrapStatement(sql, values) }; },
     async batch(statements) {
       batches++;
       database.exec("BEGIN");
@@ -64,8 +65,12 @@ test("the member signs in with the same PIN, and the first request migrates them
   assert.equal(response.status, 303);
   cookie = response.headers.get("set-cookie").split(";")[0];
   // The sign-in route itself does not run account setup; the next request does.
+  queries = 0;
   const journal = await (await app("/api/journal", { headers: { Cookie: cookie } })).json();
   assert.equal(journal.sessions["0-0"].note, "kept");
+  // Workers Free allows 50 D1 queries per invocation; the first request
+  // after a deploy runs account setup AND the move, and must fit.
+  assert.ok(queries < 40, `first request used ${queries} D1 queries`);
 });
 
 test("every table now carries the random ID and none carries the name", () => {
@@ -123,4 +128,22 @@ test("a member issued after Batch 3 gets no move script", async () => {
     body: new URLSearchParams({ pin }) })).headers.get("set-cookie").split(";")[0];
   const shell = await (await app("/", { headers: { Cookie: nat } })).text();
   assert.doesNotMatch(shell, /account-moved/);
+});
+
+test("a failing migration never breaks the request", async () => {
+  const source = workerSource.replace("export default", "const __w =") + "\nexport default __w;";
+  const { default: fresh } = await import("data:text/javascript;base64," + Buffer.from(source + "\n//fresh").toString("base64"));
+  const broken = { ...env, DB: { ...env.DB, prepare(sql) {
+    if (/member_id_aliases \(/.test(sql)) throw new Error("simulated D1 limit");
+    return env.DB.prepare(sql);
+  } } };
+  database.prepare("INSERT INTO accounts (user_id, pin_hash, session_hash, program, display_name, created_at) VALUES ('lee-later', ?, ?, 'rpe', 'Lee Later', '2026-12-01T00:00:00.000Z')")
+    .run(hmac("pin:135799"), hmac("lee-later"));
+  database.prepare("INSERT INTO entitlements VALUES ('lee-later', 'rpe', '2026-12-01T00:00:00.000Z')").run();
+  const response = await fresh.fetch(new Request("https://app.cgaathletics.fit/signin", { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pin: "135799" }) }), broken);
+  assert.equal(response.status, 303);
+  const lee = response.headers.get("set-cookie").split(";")[0];
+  const journal = await fresh.fetch(new Request("https://app.cgaathletics.fit/api/journal", { headers: { Cookie: lee } }), broken);
+  assert.equal(journal.status, 200);
 });
