@@ -377,6 +377,12 @@ function shellFor(account, fill = {}) {
     // slugs and program ids are registry keys, so the suffixed form
     // ("member:athlete") is attribute-safe as it stands.
     .replace("__JOURNAL_ACCOUNT__", fill.journalId ?? account.id)
+    // A member whose name-based ID was replaced (Batch 4) gets one extra
+    // meta naming the old and new account IDs, so the app moves its
+    // device cache (journal, drafts, settings) to the new keys.
+    .replace('<meta name="journal-account"', () => fill.movedFrom
+      ? `<meta name="account-moved" content="${fill.movedFrom}>${account.id}">\n<script>${deviceCacheMoveScript(fill.movedFrom, account.id)}</script>\n<meta name="journal-account"`
+      : '<meta name="journal-account"')
     .replace("__SCREENING__", () => esc(fill.screening ?? ""))
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
@@ -1089,7 +1095,78 @@ async function ensureAccounts(env) {
       AND EXISTS (SELECT 1 FROM entitlements WHERE entitlements.user_id = accounts.user_id)`).run();
   }
   await syncAllAccess(env);
+  if (env.MIGRATE_MEMBER_IDS === "1") await migrateNameMemberIds(env);
   accountsEnsured = true;
+}
+// --- Name-based member ID migration (Batch 4, 2026-12-21) ---------------
+// Members issued before Batch 3 have a slug of their name as user_id, so
+// the name sat in every training record. This moves each such account to
+// a random m- ID across every table with a user_id (or owner_id) column,
+// journal rows keyed "<id>:<program>" included. The old->new pair is
+// kept in member_id_aliases (a restricted table, only read to move the
+// member's device cache and never shown) and is written FIRST, so an
+// interrupted run resumes with the same new ID; every UPDATE is
+// idempotent. Sessions keep working: the session hash is stored on the
+// row, not derived from the ID. Turned on in production by
+// MIGRATE_MEMBER_IDS = "1" in wrangler.toml [vars]; once nothing is left
+// to move it costs one SELECT per isolate start.
+const isPrivateMemberId = id => /^m-[0-9a-f]{12}$/.test(id) || id.startsWith("app-");
+async function memberIdTables(env) {
+  const tables = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table'").all();
+  const found = [];
+  for (const {name} of tables.results) {
+    if (name.startsWith("sqlite_") || name.startsWith("_cf_") || name === "member_id_aliases" ||
+      name === "signin_attempts" || !/^[a-z_][a-z0-9_]*$/.test(name)) continue;
+    const columns = await env.DB.prepare(`PRAGMA table_info(${name})`).all();
+    for (const column of columns.results) {
+      if (column.name === "user_id" || column.name === "owner_id") found.push([name, column.name]);
+    }
+  }
+  // accounts last, so a run interrupted without a batch still finds the
+  // old ID on its next start and finishes the move.
+  return found.sort((a, b) => (a[0] === "accounts") - (b[0] === "accounts"));
+}
+async function migrateNameMemberIds(env) {
+  const legacy = (await env.DB.prepare("SELECT user_id FROM accounts").all()).results
+    .map(row => row.user_id).filter(id => !isPrivateMemberId(id));
+  if (!legacy.length) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS member_id_aliases (
+    old_id TEXT PRIMARY KEY, new_id TEXT NOT NULL UNIQUE, migrated_at TEXT NOT NULL)`).run();
+  const taken = new Set([...ACCOUNTS.map(account => account.id),
+    ...(await env.DB.prepare("SELECT user_id FROM accounts").all()).results.map(row => row.user_id)]);
+  const tables = await memberIdTables(env);
+  for (const oldId of legacy) {
+    await env.DB.prepare("INSERT OR IGNORE INTO member_id_aliases (old_id, new_id, migrated_at) VALUES (?, ?, ?)")
+      .bind(oldId, newMemberId(taken), new Date().toISOString()).run();
+    const {new_id:newId} = await env.DB.prepare("SELECT new_id FROM member_id_aliases WHERE old_id = ?").bind(oldId).first();
+    taken.add(newId);
+    const statements = [];
+    for (const [table, column] of tables) {
+      statements.push(env.DB.prepare(`UPDATE ${table} SET ${column} = ?1 WHERE ${column} = ?2`).bind(newId, oldId));
+      statements.push(env.DB.prepare(
+        `UPDATE ${table} SET ${column} = ?1 || substr(${column}, length(?2) + 1) WHERE substr(${column}, 1, length(?2) + 1) = ?2 || ':'`)
+        .bind(newId, oldId));
+    }
+    if (typeof env.DB.batch === "function") await env.DB.batch(statements);
+    else for (const statement of statements) await statement.run();
+  }
+}
+// Runs before every deferred app script: each localStorage key holding
+// the old account ID as a ":"-delimited segment (journal, drafts, workout
+// cursor, achievements, readiness, settings; program journals are
+// "<id>:<program>") is copied to the same key with the new ID, unless the
+// new key already exists, and the old key is removed. Unsynced edits
+// therefore follow the member to the new ID instead of being stranded.
+const deviceCacheMoveScript = (oldId, newId) => `(function(){try{var o=${JSON.stringify(oldId)},n=${JSON.stringify(newId)},s=localStorage,k=[],i;for(i=0;i<s.length;i++)k.push(s.key(i));k.forEach(function(key){var p=key.split(":"),j=p.indexOf(o);if(j<1)return;p[j]=n;var t=p.join(":");if(s.getItem(t)===null)s.setItem(t,s.getItem(key));s.removeItem(key);});}catch(e){}})();`;
+async function movedFromId(env, userId) {
+  if (!/^m-[0-9a-f]{12}$/.test(userId)) return null;
+  try {
+    const row = await env.DB.prepare("SELECT old_id FROM member_id_aliases WHERE new_id = ?").bind(userId).first();
+    return row && /^[a-z0-9-]+$/.test(row.old_id) ? row.old_id : null;
+  } catch {
+    return null;
+  }
 }
 // Materialize every registry program for all-access members. Idempotent
 // (INSERT OR IGNORE), so it is safe on every isolate start; a new template
@@ -2285,6 +2362,7 @@ const worker = {
       }
       content = shellFor({id:account.id, program:resolved.program}, {
         journalId:journalIdFor(account, resolved.program),
+        movedFrom:await movedFromId(env, account.id),
         screening:screeningFillFor(account),
         programsLink:resolved.entitlements.length > 1
           ? '<a class="members-link" href="/programs">My programs</a>' : ""
