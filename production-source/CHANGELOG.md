@@ -1,3 +1,7 @@
+## 2026-12-21 · Rack pull photos (Refs #111)
+
+- Replaced the Rack pull illustration with original photos showing the bar resting on rack safeties and the standing finish. The Barbell block pull stays separate.
+
 ## 2026-12-21 — Deficit deadlift photo (Refs #111)
 
 ## 2026-12-21 · Barbell block pull photos
