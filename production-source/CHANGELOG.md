@@ -1,3 +1,7 @@
+## 2026-12-21 · Broad hip snap photos (Refs #111)
+
+- Replaced the Broad hip snap illustration with original photos of the unloaded hip hinge and standing finish. Both feet stay planted; this is not a broad jump.
+
 ## 2026-12-21 · Rack pull photos (Refs #111)
 
 - Replaced the Rack pull illustration with original photos showing the bar resting on rack safeties and the standing finish. The Barbell block pull stays separate.
