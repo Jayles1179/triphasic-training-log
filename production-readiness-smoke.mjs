@@ -20,15 +20,24 @@ assert.equal(door.status,303,'Signed-in member was asked for the PIN again at /s
 assert.equal(door.headers.get('location'),'/');
 assert.equal((await request(origin+'/signin')).status,200,'Signed-out /signin must still show the PIN form');
 console.log('LIVE stay signed in: 400-day session; signed-in /signin goes straight to the app; signed-out /signin shows the PIN form');
-const shell=await request(origin+'/',{headers});
-assert.equal(shell.status,200);
-const shellHTML=await shell.text();
-if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
-assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-cobalt')&&shellHTML.includes('trainer.js?v=20261219-about'),'Live app does not load the PT program-switch build');
-assert.match(shellHTML, /<meta name="program-id" content="rpe">/);
-assert.match(shellHTML, /<p class="eyebrow">RELATABLE TRAINING<\/p><h1>Strength That Adapts<\/h1>/);
-assert.doesNotMatch(shellHTML, /<h1>Train by Feel<\/h1>/);
+// The first signed-in request can still land on the previous Worker during
+// rollout even after versioned static assets are available. Require the new
+// heading on the normal member URL before running any write checks.
+const heading='<p class="eyebrow">RELATABLE TRAINING</p><h1>Strength That Adapts</h1>';
+const oldHeading='<h1>Train by Feel</h1>';
+let shellHTML='';
+for(let attempt=1;attempt<=7;attempt++){
+  const shell=await request(origin+'/',{headers:{...headers,'Cache-Control':'no-cache'}});
+  assert.equal(shell.status,200,'Signed-in workout page did not return 200');
+  shellHTML=await shell.text();
+  if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
+  assert.ok(shellHTML.includes('name="program-id" content="rpe"'),'Signed-in smoke opened a different program');
+  if(shellHTML.includes(heading)&&!shellHTML.includes(oldHeading)) break;
+  if(!shellHTML.includes(oldHeading)||attempt===7) throw new Error('Signed-in RPE workout page did not serve the new Strength That Adapts heading');
+  await new Promise(resolve=>setTimeout(resolve,5000));
+}
 console.log('LIVE workout heading: Strength That Adapts under RELATABLE TRAINING on the signed-in RPE page');
+assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-cobalt')&&shellHTML.includes('trainer.js?v=20261219-about'),'Live app does not load the PT program-switch build');
 console.log('LIVE PT program switch: app loads the finder engine and the switch-enabled PT');
 // Program finder (2026-12-18): read-only, live on production.
 const finder=await request(origin+'/programs/find',{headers});
