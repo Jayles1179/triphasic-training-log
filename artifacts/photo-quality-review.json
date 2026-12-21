@@ -189,6 +189,13 @@
       "note": "The incline bench supports the back; two dumbbells are lowered to the upper chest and pressed."
     },
     {
+      "exercise": "Kettlebell Romanian deadlift",
+      "slug": "kettlebell-romanian-deadlift-e581f441",
+      "sha256": "9f93e66d56d26ed31ffab34acfcc45dfdaea060003e7f506d492603097cd312d",
+      "bytes": 66268,
+      "note": "Same planted bilateral stance and two-hand grip on one kettlebell. The hips visibly shift back, knees remain soft, and the bell hangs close to the shins off the floor."
+    },
+    {
       "exercise": "Lateral raise",
       "slug": "lateral-raise-1f8b39fc",
       "sha256": "3083c1e6b1115fb101a694fe95c3cb67dfa3d63e45a1be314ef8400bba1f9f38",
@@ -271,6 +278,13 @@
       "sha256": "678a30161087e68d6ea8970469c364fc3795826cadb81b93e303e019ddcd6374",
       "bytes": 64914,
       "note": "Back stays against the wall as the athlete lowers to the hold with both feet planted."
+    },
+    {
+      "exercise": "Wide-stance good morning",
+      "slug": "wide-stance-good-morning-5e63537f",
+      "sha256": "e40a936fa55582c4fce17cfe1a0233976262046301493280fccd3f5bce27bed8",
+      "bytes": 62782,
+      "note": "Both shoes are visible and planted in the same wide stance, with a light bar across the upper back in both frames. The second frame shows a hip hinge with modest knee bend."
     }
   ],
   "rejected": [
@@ -983,10 +997,6 @@
     {
       "exercise": "Kettlebell high pull",
       "slug": "kettlebell-high-pull-a8e1afdc"
-    },
-    {
-      "exercise": "Kettlebell Romanian deadlift",
-      "slug": "kettlebell-romanian-deadlift-e581f441"
     },
     {
       "exercise": "Kettlebell swing",
@@ -1703,10 +1713,6 @@
     {
       "exercise": "Wall-supported shin raise",
       "slug": "wall-supported-shin-raise-386296f9"
-    },
-    {
-      "exercise": "Wide-stance good morning",
-      "slug": "wide-stance-good-morning-5e63537f"
     },
     {
       "exercise": "Zone 2 · steady bike",
