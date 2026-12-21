@@ -5,12 +5,12 @@ import {readFile} from "node:fs/promises";
 import {DatabaseSync} from "node:sqlite";
 import vm from "node:vm";
 const pages=await readFile(new URL("../production-source/worker/app-pages.mjs",import.meta.url),"utf8");
-const context=vm.createContext({Response,URL,Date,Set,console,responseHeaders:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"},esc:v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))});
+const context=vm.createContext({Response,URL,URLSearchParams,Date,Set,console,responseHeaders:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"},esc:v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))});
 vm.runInContext(pages,context);
 const db=new DatabaseSync(":memory:");
 const env={DB:{prepare(sql){const stmt=db.prepare(sql);const bind=(...args)=>({run:async()=>stmt.run(...args),all:async()=>({results:stmt.all(...args)})});return{...bind(),bind};}}};
-const get=async(path,{method="GET",e=env}={})=>{
-  const u=new URL(path,"https://cgaathletics.fit");return await context.publicPageResponse(new Request(u,{method}),e,u);
+const get=async(path,{method="GET",e=env,headers={}}={})=>{
+  const u=new URL(path,"https://cgaathletics.fit");return await context.publicPageResponse(new Request(u,{method,headers}),e,u);
 };
 const slugs=["exercise-education","relatable-training","athletic-performance","strength-for-life"];
 test("four distinct landing pages are crawlable, canonical, accurate and linked",async()=>{
@@ -62,4 +62,45 @@ test("HEAD and deployment checks do not count, unavailable D1 doesn't change pag
 test("legacy public membership and privacy pages still render",async()=>{
   assert.match(await(await get("/subscription")).text(),/Apple/);
   assert.match(await(await get("/privacy")).text(),/aggregate page and membership-link requests/);
+});
+
+const tagQuery="?utm_source=ig&utm_medium=organic&utm_campaign=relatable-training&utm_content=20261221-15-minute-slot-a";
+const navHeaders={"sec-fetch-mode":"navigate","sec-fetch-dest":"document","sec-fetch-user":"?1","user-agent":"Mozilla/5.0"};
+test("registered campaign navigation preserves exact UTM and separates landing and membership link events",async()=>{
+  const r=await get("/learn/relatable-training"+tagQuery,{headers:navHeaders});
+  assert.equal(r.status,200);
+  assert.ok((await r.text()).includes("/go/relatable-training"+tagQuery.replaceAll("&","&amp;")));
+  const redirect=await get("/go/relatable-training"+tagQuery,{headers:navHeaders});
+  assert.equal(redirect.status,303);assert.equal(redirect.headers.get("Location"),"/subscription");
+  const rows=db.prepare("SELECT event_type,source,medium,campaign,content,slot,ref_code,conversion_id FROM acquisition_events ORDER BY id").all();
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows.map(x=>x.event_type),["link_click","membership_click"]);
+  for(const row of rows){assert.equal(row.source,"ig");assert.equal(row.medium,"organic");assert.equal(row.campaign,"relatable-training");assert.equal(row.content,"20261221-15-minute-slot-a");assert.equal(row.slot,"A");assert.equal(row.ref_code,null);assert.equal(row.conversion_id,null);}
+  const summary=await context.acquisitionSummary(env);
+  assert.equal(summary.length,2);assert.ok(summary.every(r=>r.n7===1&&r.n30===1));
+  assert.match(context.acquisitionSummaryHTML(summary),/not unique people or conversions/);
+});
+test("unknown or ambiguous tags, wrong pillar, bots, previews, HEAD and no activation cannot write tagged events",async()=>{
+  const before=db.prepare("SELECT COUNT(*) AS n FROM acquisition_events").get().n;
+  const u="/learn/relatable-training"+tagQuery;
+  await get(u,{headers:{}});
+  await get(u+"&cga_deployment_check=1",{headers:navHeaders});
+  await get(u,{method:"HEAD",headers:navHeaders});
+  await get(u,{headers:{...navHeaders,"user-agent":"ExampleBot"}});
+  await get(u,{headers:{...navHeaders,"sec-purpose":"prefetch"}});
+  await get(u+"&utm_content=20261221-15-minute-slot-a",{headers:navHeaders});
+  await get(u.replace("20261221-15-minute-slot-a","unknown%40example.com"),{headers:navHeaders});
+  await get(u.replace("/relatable-training","/exercise-education"),{headers:navHeaders});
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM acquisition_events").get().n,before);
+  await get(u+"&ref=someone%40example.com",{headers:navHeaders});
+  const row=db.prepare("SELECT ref_code,conversion_id,event_type FROM acquisition_events ORDER BY id DESC LIMIT 1").get();
+  assert.equal(row.ref_code,null);assert.equal(row.conversion_id,null);assert.equal(row.event_type,"link_click");
+});
+test("campaign writes are bounded and no public conversion endpoints exist",async()=>{
+  const u="/learn/relatable-training"+tagQuery;
+  for(let i=0;i<25;i++)await get(u,{headers:navHeaders});
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM acquisition_events WHERE event_type='link_click'").get().n,20);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM acquisition_events WHERE event_type IN ('web_signup','trial_start','paid_conversion')").get().n,0);
+  assert.equal(await get("/api/acquisition/paid_conversion",{method:"POST"}),null);
+  assert.equal((await get(u,{headers:navHeaders,e:{DB:{prepare(){throw Error("unavailable");}}}})).status,200);
 });
