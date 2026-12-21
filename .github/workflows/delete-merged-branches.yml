@@ -1,0 +1,80 @@
+name: Delete merged branches
+# One-click cleanup of remote branches whose commits are all already in main.
+# Run it from the Actions tab ("Run workflow"). It never touches:
+#   - the default branch (main) or any protected branch
+#   - the hardcoded keep-list below
+#   - any branch that is the head of an open pull request
+#   - any branch with a commit that is not in main (unmerged work)
+# Tick "dry_run" to list what would be deleted without deleting anything.
+# Every run creates a backup tag on main first and writes the full list of
+# deleted / kept branches to the run summary. A deleted branch can be restored
+# from its SHA in that summary: git push origin <sha>:refs/heads/<name>
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: list only, delete nothing'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  pull-requests: read
+concurrency:
+  group: delete-merged-branches
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Delete branches fully merged into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          KEEP="cga/cloudflare-workers-logs verify/readiness-build-2026-12-10 research/exercise-demo-search feat/organic-growth"
+          git fetch origin --prune --tags
+          default=$(gh api "repos/$REPO" --jq .default_branch)
+          open_heads=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --paginate --jq '.[] | select(.head.repo.full_name == env.REPO) | .head.ref' | sort -u)
+          protected=$(gh api "repos/$REPO/branches?protected=true&per_page=100" --paginate --jq '.[].name' | sort -u)
+          in_list() { printf '%s\n' $2 | grep -qxF -- "$1"; }
+
+          delete=(); report=""
+          while read -r ref; do
+            b=${ref#origin/}
+            sha=$(git rev-parse "$ref")
+            if [ "$b" = "$default" ] || [ "$b" = "HEAD" ]; then continue; fi
+            if in_list "$b" "$KEEP"; then report+="| KEEP (keep-list) | \`$b\` | ${sha:0:7} |"$'\n'; continue; fi
+            if in_list "$b" "$protected"; then report+="| KEEP (protected) | \`$b\` | ${sha:0:7} |"$'\n'; continue; fi
+            if in_list "$b" "$open_heads"; then report+="| KEEP (open PR) | \`$b\` | ${sha:0:7} |"$'\n'; continue; fi
+            if ! git merge-base --is-ancestor "$sha" "origin/$default"; then report+="| KEEP (unmerged) | \`$b\` | ${sha:0:7} |"$'\n'; continue; fi
+            delete+=("$b"); report+="| DELETE | \`$b\` | $sha |"$'\n'
+          done < <(git for-each-ref --format='%(refname:short)' refs/remotes/origin | grep -v '^origin$')
+
+          {
+            echo "## Delete merged branches (dry run: $DRY_RUN)"
+            echo "Default branch \`$default\` at $(git rev-parse "origin/$default"). Branches to delete: ${#delete[@]}"
+            echo; echo "| Action | Branch | SHA |"; echo "|---|---|---|"; printf '%s' "$report"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$DRY_RUN" = "true" ] || [ ${#delete[@]} -eq 0 ]; then
+            echo "Nothing deleted (dry run: $DRY_RUN, candidates: ${#delete[@]})."; exit 0
+          fi
+
+          tag="backup/pre-branch-cleanup-$(date -u +%Y-%m-%d-%H%M%S)"
+          git tag "$tag" "origin/$default" && git push origin "refs/tags/$tag"
+          echo "Backup tag: \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
+
+          failed=0
+          for ((i=0; i<${#delete[@]}; i+=10)); do
+            batch=("${delete[@]:i:10}")
+            git push origin --delete "${batch[@]}" || failed=1
+          done
+          git fetch origin --prune
+          echo "Remote branches remaining: $(git for-each-ref refs/remotes/origin --format=x | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+          exit $failed
