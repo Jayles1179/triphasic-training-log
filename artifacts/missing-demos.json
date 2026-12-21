@@ -7689,17 +7689,22 @@
       ],
       "slug": "sumo-deadlift-498b3752",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 15,
       "asset": "production-source/media/cga-photo-sumo-deadlift-498b3752.webp",
-      "sha256": "6b20a47ad749dbe9e29ebb9978b754800b73938c176a7a0214353edfb8265ddb",
-      "bytes": 11882,
-      "width": 960,
-      "height": 640,
-      "left": "Set up over load",
+      "sha256": "99b9e12f18623315fe9347f8e0dce3b4649acc900f8681845574768f85dfa469",
+      "bytes": 96756,
+      "width": 1440,
+      "height": 960,
+      "left": "Wide stance, plates down",
       "right": "Stand tall",
       "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Straight barbell, wide toe-out stance, hands inside knees in both views, plates on floor in setup and clear of floor in standing finish. No branding."
+      }
     },
     {
       "id": 354,
