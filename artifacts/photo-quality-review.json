@@ -224,6 +224,13 @@
       "note": "The incline bench supports the back; two dumbbells are lowered to the upper chest and pressed."
     },
     {
+      "exercise": "Kettlebell deadlift",
+      "slug": "kettlebell-deadlift-234970d9",
+      "sha256": "efdf97451a25f28251dc80ac58f0663495e03b5279e18d7007774a4bf107769f",
+      "bytes": 66442,
+      "note": "One kettlebell centered between feet, both hands grip the handle, flat base on floor in setup and both feet planted in standing finish. No branding. Separate from the kettlebell Romanian deadlift."
+    },
+    {
       "exercise": "Kettlebell Romanian deadlift",
       "slug": "kettlebell-romanian-deadlift-e581f441",
       "sha256": "9f93e66d56d26ed31ffab34acfcc45dfdaea060003e7f506d492603097cd312d",
@@ -1010,10 +1017,6 @@
     {
       "exercise": "Jumping lunges",
       "slug": "jumping-lunges-27d056ec"
-    },
-    {
-      "exercise": "Kettlebell deadlift",
-      "slug": "kettlebell-deadlift-234970d9"
     },
     {
       "exercise": "Kettlebell goblet box squat",
