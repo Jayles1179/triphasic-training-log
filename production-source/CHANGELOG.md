@@ -1,3 +1,7 @@
+## 2026-12-20 — Short-range dumbbell kickstand RDL photo (Refs #111)
+
+- Replace the exact shorter-range variant with a reviewed two-photo guide that stops above the knees. Preserve the full-range and barbell RDL entries. 352 procedural entries remain.
+
 ## 2026-12-20 — Strength That Adapts workout heading
 
 - Replace the exact Dumbbell kickstand Romanian deadlift illustration with a reviewed two-dumbbell start and hinge photo pair. Preserve the shorter-range guide and distinct swap key. 353 procedural catalog entries remain.
