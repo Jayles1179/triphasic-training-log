@@ -1751,7 +1751,7 @@ async function controlRoom(request, env, url) {
 // no sign-in, no API, no data behind the page. The app lives on
 // app.cgaathletics.fit, which is this same worker under a custom domain,
 // so the workers.dev address never appears anywhere a member would look.
-// The page carries exactly one link (the door to the app's sign-in) and
+// The page links to member sign-in and public guides and
 // makes no external requests: the CGA badge rides inside it as a data
 // URI (the v2 logo resized to 512 px), and the type is the system stack.
 const gatewayPage = `<!doctype html>
@@ -1759,7 +1759,7 @@ const gatewayPage = `<!doctype html>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0C1828">
-<meta name="description" content="CGA Athletics — real training programs, written out in advance. Members enter with their PIN.">
+<meta name="description" content="CGA Athletics — structured strength training for real life, busy adults, athletes and beginners. Explore free training guides."><link rel="canonical" href="https://cgaathletics.fit/">
 <title>CGA Athletics</title>
 <style>
 :root{color-scheme:dark;--cga-paper:#0C1828;--cga-surface:#14263B;--cga-raised:#1E344B;--cga-line:#45607A;--cga-ink:#f5f7fa;--cga-muted:#B8CADB;--cga-brand:#65B8F4;--cga-accent:#7CC4FF;--cga-onAccent:#0B1A2B;--cga-space-8:8px;--cga-space-16:16px;--cga-space-24:24px;--cga-space-32:32px;--cga-radius-12:12px;font:16px/1.55 system-ui,-apple-system,sans-serif}
@@ -1806,6 +1806,7 @@ footer p{margin:0}
 <a class="door" href="https://app.cgaathletics.fit/signin">Members — enter with your PIN</a>
 <p class="member-note">No PIN? Programs are set up in person — there’s no sign-up on this page.</p>
 </section>
+<section class="member-entry"><h2>Find strength that fits your life</h2><p class="member-note">New to CGA? Explore free training guides for your goals, schedule and experience.</p><a class="door" href="/learn">Explore training guides</a><p><a style="color:var(--cga-accent)" href="/refer">Share CGA with a friend</a></p></section>
 <h2>The training on offer</h2>
 <p class="intro">Ten structured plans, from your first strength workout to athletic performance. Your next session is ready when you are. CGA Coach helps you review adjustments when time, equipment or recovery get in the way.</p>
 <div class="card">
