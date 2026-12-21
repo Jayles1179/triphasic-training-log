@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 
 const SOURCE_DIR = new URL("../production-source/", import.meta.url).pathname;
-execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "ignore" });
+// node --test runs files in parallel: never rebuild here (a rewrite of the
+// bundle races other suites importing it). The workflows build first.
 const workerSource = await readFile(SOURCE_DIR + "dist/server/index.js", "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"));
 const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf8");
