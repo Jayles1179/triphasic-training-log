@@ -391,7 +391,7 @@ function shellFor(account, fill = {}) {
     .replace("__HERO_HEADING__", page.heading)
     .replace("__HERO_BLURB__", page.blurb);
 }
-const signinPage = failed => `<!doctype html>
+const signinPage = (failed, message = "That PIN didn't match. Try again.") => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -416,7 +416,7 @@ button{width:100%;min-height:47px;border-radius:6px;border:1px solid #7CC4FF;bac
 <main>
 <h1>Triphasic Training Log</h1>
 <p>Enter your PIN to open your training log.</p>
-${failed ? '<p class="error" role="alert">That PIN didn\'t match. Try again.</p>' : ""}
+${failed ? `<p class="error" role="alert">${message}</p>` : ""}
 <form method="post" action="/signin">
 <label>PIN<input name="pin" type="password" autocomplete="current-password" required autofocus></label>
 <button type="submit">Sign in</button>
@@ -431,6 +431,49 @@ ${failed ? '<p class="error" role="alert">That PIN didn\'t match. Try again.</p>
 </main>
 </body>
 </html>`;
+// --- Sign-in attempt limit (Batch 1, 2026-12-21) ------------------------
+// A PIN is 6 digits and sign-in has no username, so without a limit a
+// script could walk the PIN space. Failed attempts are counted per client
+// in a fixed 15-minute window; the 11th failure in a window answers 429
+// until it ends. The client key is an HMAC of the connecting IP under
+// SESSION_SECRET: no raw IP is ever stored. Only failures write, a
+// success never touches the table, and a request with no
+// CF-Connecting-IP (the local preview) is not limited. Rows older than a
+// day are pruned on write, so the table stays a few rows. $0, D1 only.
+const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
+const SIGNIN_MAX_FAILURES = 10;
+let signinTableEnsured = false;
+async function signinClientKey(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.SESSION_SECRET) return null;
+  return sessionCookieValue(env.SESSION_SECRET, "signin-ip:" + ip);
+}
+async function ensureSigninTable(env) {
+  if (signinTableEnsured) return;
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS signin_attempts (
+    client_key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, failures INTEGER NOT NULL)`).run();
+  signinTableEnsured = true;
+}
+async function signinLocked(env, key, now = Date.now()) {
+  if (!key) return false;
+  await ensureSigninTable(env);
+  const row = await env.DB.prepare("SELECT window_start, failures FROM signin_attempts WHERE client_key = ?")
+    .bind(key).first();
+  return Boolean(row && now - row.window_start < SIGNIN_WINDOW_MS && row.failures >= SIGNIN_MAX_FAILURES);
+}
+async function recordSigninFailure(env, key, now = Date.now()) {
+  if (!key) return;
+  await ensureSigninTable(env);
+  await env.DB.prepare(`INSERT INTO signin_attempts (client_key, window_start, failures) VALUES (?1, ?2, 1)
+    ON CONFLICT(client_key) DO UPDATE SET
+      failures = CASE WHEN ?2 - window_start >= ?3 THEN 1 ELSE failures + 1 END,
+      window_start = CASE WHEN ?2 - window_start >= ?3 THEN ?2 ELSE window_start END`)
+    .bind(key, now, SIGNIN_WINDOW_MS).run();
+  await env.DB.prepare("DELETE FROM signin_attempts WHERE window_start < ?").bind(now - 24 * 60 * 60 * 1000).run();
+}
+const signinLockedResponse = () => new Response(signinPage(true, "Too many attempts. Wait 15 minutes, then try again."),
+  {status:429, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8", "Retry-After":String(SIGNIN_WINDOW_MS / 1000)}});
+
 async function signin(request, env, url) {
   if (request.method === "GET") {
     // Already signed in (Jason, 2026-12-14): the website's "Members —
@@ -445,6 +488,14 @@ async function signin(request, env, url) {
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
   const candidates = ACCOUNTS.filter(account => env[account.pinEnv]);
   if (!env.SESSION_SECRET) return json({error:"Sign-in is not configured"}, 503);
+  const clientKey = await signinClientKey(request, env);
+  let locked = false;
+  try { locked = await signinLocked(env, clientKey); } catch { locked = false; }
+  if (locked) return signinLockedResponse();
+  const failed = async () => {
+    try { await recordSigninFailure(env, clientKey); } catch {}
+    return new Response(signinPage(true), {status:401, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+  };
   let pin = "";
   let form = null;
   try {
@@ -457,7 +508,7 @@ async function signin(request, env, url) {
   if (form?.get("email")) {
     let app = null;
     try { app = await appWebLogin(env, form.get("email"), form.get("password") ?? ""); } catch { app = null; }
-    if (!app) return new Response(signinPage(true), {status:401, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+    if (!app) return failed();
     return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/",
       "Set-Cookie":SESSION_COOKIE + "=" + app.sessionHash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE}});
   }
@@ -475,9 +526,7 @@ async function signin(request, env, url) {
       matched = null;
     }
   }
-  if (!matched) {
-    return new Response(signinPage(true), {status:401, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
-  }
+  if (!matched) return failed();
   // A member's session value is the one stored on their row: it changes
   // when the coach renews them (new PIN) or grants a new program, which
   // is what asks them for the PIN once more.
@@ -2257,8 +2306,24 @@ async function withRenewedSession(request, env, response) {
   return new Response(response.body,
     {status:response.status, statusText:response.statusText, headers});
 }
+// Security headers on every response (Batch 1, 2026-12-21): HTTPS only
+// for a year, no framing by other sites (the Control Room's own template
+// previews are same-origin iframes, so SAMEORIGIN), and no full URLs in
+// the Referer sent to other sites. Set only where a handler has not.
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security":"max-age=31536000; includeSubDomains",
+  "X-Frame-Options":"SAMEORIGIN",
+  "Referrer-Policy":"strict-origin-when-cross-origin",
+  "X-Content-Type-Options":"nosniff"
+};
+function withSecurityHeaders(response) {
+  if (response.status === 101 || response.webSocket) return response;
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) if (!headers.has(name)) headers.set(name, value);
+  return new Response(response.body, {status:response.status, statusText:response.statusText, headers});
+}
 export default {
   async fetch(request, env) {
-    return withRenewedSession(request, env, await worker.fetch(request, env));
+    return withSecurityHeaders(await withRenewedSession(request, env, await worker.fetch(request, env)));
   }
 };
