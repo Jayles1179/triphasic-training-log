@@ -56,6 +56,13 @@
       "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
     },
     {
+      "exercise": "Barbell glute bridge",
+      "slug": "barbell-glute-bridge-78795007",
+      "sha256": "37ca526ac035af99dfc2851b1805340f92909542b77904089daca20f311cfd9c",
+      "bytes": 92836,
+      "note": "Checked the exact floor bridge in both panels: padded bar at the hip crease, no bench, shoulders remain down, feet flat, and hips rise without a lower-back arch."
+    },
+    {
       "exercise": "Barbell speed deadlift",
       "slug": "barbell-speed-deadlift-4e8d4000",
       "sha256": "c3858b118160988c35d40fdbdd1cf00d182d0dab2d76e8c21c4d8216d71a318a",
@@ -527,10 +534,6 @@
     {
       "exercise": "Barbell floor press",
       "slug": "barbell-floor-press-640a647b"
-    },
-    {
-      "exercise": "Barbell glute bridge",
-      "slug": "barbell-glute-bridge-78795007"
     },
     {
       "exercise": "Barbell incline press",
