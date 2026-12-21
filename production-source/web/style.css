@@ -1587,3 +1587,53 @@ body.cga-coach-sheet .cga-workout-coach{outline:3px solid var(--accent)}
   }
   body.cga-takeover:not(.cga-circuit) .workout-panel.cga-rest-active .set-card.up-next .cga-live-weight strong{font-size:clamp(2rem,9vw,2.9rem)}
 }
+
+/* Active workout contrast: light program tokens must never leak onto a
+   midnight exercise card. Scope the dark palette to the actual dark surfaces,
+   leaving the program's light overview, navigation and buttons unchanged. */
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{
+  --ink:#F5F7FA;--muted:#D7E3F0;--accent:#A5D8FF;--green:#86EFAC;
+  --field-bg:#14263B;--panel:#1D3046;--line:#7993AC;
+  color:var(--ink);color-scheme:dark;
+}
+html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{
+  --accent:#D8BCFF;
+}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-row>label,
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-tile{
+  color:var(--ink);
+}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next input::placeholder{
+  color:var(--muted);opacity:1;
+}
+body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .notice{
+  background:#263E56;color:var(--ink);
+}
+html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair]{
+  --pair:#A5D8FF;--pair-ink:#0B1A2B;
+}
+html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair="B"]{--pair:#D8BCFF}
+html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair="C"]{--pair:#F2A7D0}
+html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair="D"]{--pair:#9FE3F0}
+html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .set-card.up-next :is(.inline-demo-poster.cga-demo-art,.cga-demo-placeholder){
+  background:linear-gradient(150deg,#29415A,#14263B);
+}
+html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .set-card.up-next .cga-demo-name{color:var(--ink)}
+.workout-panel .cga-live-coach,.workout-panel .cga-rpe-picker{
+  --ink:#F5F7FA;--muted:#D7E3F0;--accent:#A5D8FF;
+}
+.workout-panel .workout-clock:not(.rest-expired) .cga-rest-tip summary,
+.workout-panel .workout-clock:not(.rest-expired) .cga-rest-tip-hide{color:#F5F7FA}
+.workout-panel .workout-clock.rest-expired .cga-rest-tip,
+.workout-panel .workout-clock.rest-expired .cga-rest-tip summary,
+.workout-panel .workout-clock.rest-expired .cga-rest-tip-hide{color:inherit}
+@media(max-width:600px){
+  body.cga-takeover:not(.cga-circuit) .workout-panel>.exercise:not([hidden]){
+    display:flex;flex-direction:column;
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel .exercise>.set-card.up-next{
+    flex:0 0 auto;width:100%;max-width:680px;margin:auto;
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel.cga-rest-active .set-card.up-next .set-target{justify-content:center}
+  body.cga-takeover:not(.cga-circuit) .workout-panel .workout-clock{box-shadow:0 -4px 18px rgba(0,0,0,.18)}
+}
