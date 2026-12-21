@@ -1165,6 +1165,10 @@ async function migrateNameMemberIds(env) {
         `UPDATE ${table} SET ${column} = ?1 || substr(${column}, length(?2) + 1) WHERE ${memberIdMatch(column)}`)
         .bind(newId, oldId));
     if (!statements.length) continue;
+    // daily_readiness_results has a composite foreign key into
+    // daily_readiness_checkins, so moving one before the other breaks it
+    // mid-batch. D1 checks deferred keys at the end of the batch instead.
+    statements.unshift(env.DB.prepare("PRAGMA defer_foreign_keys = true"));
     if (typeof env.DB.batch === "function") await env.DB.batch(statements);
     else for (const statement of statements) await statement.run();
   }

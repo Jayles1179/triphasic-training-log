@@ -18,6 +18,9 @@ const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64u
 
 const database = new DatabaseSync(":memory:");
 database.exec(schema);
+// Production D1 enforces foreign keys, and the readiness tables carry one.
+database.exec("PRAGMA foreign_keys = ON");
+database.exec(await readFile(SOURCE_DIR + "drizzle/0001_occupational_readiness.sql", "utf8"));
 let batches = 0;
 let queries = 0;
 const wrapStatement = (sql, values = []) => {
@@ -50,6 +53,14 @@ database.prepare("INSERT INTO accounts VALUES (?, ?, ?, 'rpe', 'Pat Legacy', '20
   .run(OLD, hmac("pin:" + PIN), hmac(OLD));
 database.prepare("INSERT INTO entitlements VALUES (?, 'rpe', '2026-12-01T00:00:00.000Z')").run(OLD);
 database.prepare("INSERT INTO feedback (user_id, created_at, answers) VALUES (?, '2026-12-02T00:00:00.000Z', '{}')").run(OLD);
+const readinessColumns = table => database.prepare(`PRAGMA table_info(${table})`).all();
+const fillRow = (table, values) => {
+  const columns = readinessColumns(table);
+  const row = columns.map(c => c.name in values ? values[c.name] : /inputs|outputs|json/i.test(c.name) || c.type === "TEXT" && /json_valid/.test("") ? "{}" : c.type === "INTEGER" || c.type === "REAL" ? 1 : "{}");
+  database.prepare(`INSERT INTO ${table} (${columns.map(c => c.name).join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(...row);
+};
+fillRow("daily_readiness_checkins", { user_id: OLD, checkin_id: "c1", local_date: "2026-12-02", created_at: "2026-12-02T00:00:00.000Z" });
+fillRow("daily_readiness_results", { user_id: OLD, checkin_id: "c1", config_version: "v1", tier: 2, created_at: "2026-12-02T00:00:00.000Z" });
 const HOME = JSON.stringify({ sessions: { "0-0": { note: "kept" } }, conditioning: {} });
 database.prepare("INSERT INTO training_logs VALUES (?, ?)").run(OLD, HOME);
 database.prepare("INSERT INTO training_logs VALUES (?, ?)").run(OLD + ":athlete", JSON.stringify({ sessions: {}, conditioning: {} }));
@@ -79,6 +90,8 @@ test("every table now carries the random ID and none carries the name", () => {
   assert.equal(database.prepare("SELECT display_name FROM accounts WHERE user_id = ?").get(newId).display_name, "Pat Legacy");
   assert.ok(database.prepare("SELECT 1 FROM entitlements WHERE user_id = ? AND program = 'rpe'").get(newId));
   assert.ok(database.prepare("SELECT 1 FROM feedback WHERE user_id = ?").get(newId));
+  assert.ok(database.prepare("SELECT 1 FROM daily_readiness_results WHERE user_id = ? AND checkin_id = 'c1'").get(newId),
+    "rows joined by a foreign key move together");
   assert.equal(database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(newId).data, HOME);
   assert.ok(database.prepare("SELECT 1 FROM training_logs WHERE user_id = ?").get(newId + ":athlete"));
   assert.ok(database.prepare("SELECT 1 FROM training_logs WHERE user_id = 'pat-legacy-2'").get(), "a lookalike ID is untouched");
