@@ -42,9 +42,22 @@ try {
   const fin = "2026-12-18T15:00:00.000Z";
   await fetch(origin + "/api/journal", { method: "PATCH",
     headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie },
+    // The screenshot shape: finished sessions with logged sets in the
+    // app-written index-keyed object shape (writeSetField), today a
+    // band-deployed started session re-planning a logged lift, and a
+    // check-in carrying the fatigue array. rpeLoggedRows read only the
+    // array shape and threw on every render; journalDelta compared
+    // arrays by reference and re-patched fatigue forever.
     body: JSON.stringify({ sessions: {
-      "0-0": { sets: {}, finished: fin }, "0-1": { sets: {}, finished: fin },
-      "0-2": { sets: {}, finished: fin } }, conditioning: {} }) });
+      "0-0": { sets: { "rpe-squat": { "0": { load: "135", value: "5", rpe: "7", done: true },
+                                      "1": { load: "135", value: "5", rpe: "7", done: true } } },
+               finished: fin, band: "high", anchor: "squat",
+               checkin: { workdayRpe: 5, energy: 7, soreness: 3, fatigue: [] } },
+      "0-1": { sets: {}, finished: fin },
+      "0-2": { sets: {}, finished: fin },
+      "1-0": { sets: {}, band: "high", anchor: "squat",
+               workoutStartedAt: Date.now() - 600000,
+               checkin: { workdayRpe: 5, energy: 7, soreness: 3, fatigue: [] } } }, conditioning: {} }) });
 
   const vc = new VirtualConsole();
   vc.on("jsdomError", e => { if (!/Not implemented/.test(e.message)) console.error(e.message); });
@@ -98,6 +111,14 @@ try {
 
   const journalSource = await readFile(SOURCE_DIR + "web/journal.js", "utf8");
   check("journal sync chain is capped", journalSource.includes("syncChain > 3"));
+  const deltaEmpty = dom.window.eval(
+    `Object.keys(journalDelta({sessions:{"0-0":{checkin:{fatigue:[]}}}},
+      {sessions:{"0-0":{checkin:{fatigue:[]}}}})).length === 0`);
+  check("journalDelta compares arrays by content (no Syncing loop)", deltaEmpty === true);
+  const rows = dom.window.eval(
+    `rpeLoggedRows({sets:{"rpe-squat":{"0":{load:"135",value:"5",rpe:"7",done:true}}}},
+      {id:"rpe-squat"}).length`);
+  check("rpeLoggedRows reads the app-written object shape", rows === 1);
   dom.window.close();
 } finally { server.close(); }
 if (results.some(ok => !ok)) process.exit(1);

@@ -58,6 +58,12 @@ function journalDelta(before, after) {
     } else if (journalObject(value) && journalObject(prior)) {
       const nested = journalDelta(prior,value);
       if (Object.keys(nested).length) patch[key] = nested;
+    } else if (Array.isArray(value) && Array.isArray(prior)) {
+      // Arrays compare by content, not reference: checkin.fatigue,
+      // adaptations and readiness overrides are arrays, and a reference
+      // compare re-patched them on every sync forever — header stuck
+      // on "Syncing your log…" in a continuous PATCH loop (Dec 21 2026).
+      if (JSON.stringify(value) !== JSON.stringify(prior)) patch[key] = value;
     } else if (value !== prior) patch[key] = value;
   }
   return patch;

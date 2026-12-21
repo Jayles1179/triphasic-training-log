@@ -772,8 +772,15 @@ function athLoggedRows(record, exercise) {
   const key = typeof exercise === "string" ? exercise : (exercise?.logKey ?? exercise?.id);
   const rows = [];
   for (const [logKey, sets] of Object.entries(record?.sets ?? {})) {
-    if (logKey !== key) continue;
-    (sets ?? []).forEach((set, index) => { if (set) rows.push({ ...set, index }); });
+    if (logKey !== key || !sets) continue;
+    // Rows sit in an index-keyed object (writeSetField's shape, the one
+    // the journal validator requires) or, in older fixtures, an array.
+    // Reading only the array shape threw on every render for members
+    // with a finished logged session (owner report Dec 21 2026).
+    const entries = Array.isArray(sets)
+      ? sets.map((set, index) => [index, set])
+      : Object.entries(sets).map(([index, set]) => [Number(index), set]);
+    for (const [index, set] of entries) if (set) rows.push({ ...set, index });
   }
   return rows.sort((a, b) => a.index - b.index);
 }
