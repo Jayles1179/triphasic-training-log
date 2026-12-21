@@ -2410,17 +2410,22 @@
       ],
       "slug": "dumbbell-kickstand-rdl-shorter-range-ca78d7d0",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-kickstand-rdl-shorter-range-ca78d7d0.webp",
-      "sha256": "6ce132db8e51710b26aed12f48f938f734d0009eb9f607edb814183195b34abf",
-      "bytes": 10152,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
+      "sha256": "709715184d27c41e8a118ee791c1b64f68b92fddbac80ea624b80bf82cfa8185",
+      "bytes": 109906,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand tall with your back heel raised and a dumbbell in each hand",
+      "right": "Push your hips back just until both dumbbells are above your knees",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Both photos show two hex dumbbells, the front foot flat and rear heel raised. The second pose keeps soft knees and shows a short hip hinge, with the weights stopping above the knees rather than dropping toward the shins."
+      }
     },
     {
       "id": 111,

@@ -112,6 +112,13 @@
       "note": "Both dumbbells and the flat bench are visible; wrist and elbow alignment reads at chest height and at the press."
     },
     {
+      "exercise": "Dumbbell kickstand RDL, shorter range",
+      "slug": "dumbbell-kickstand-rdl-shorter-range-ca78d7d0",
+      "sha256": "709715184d27c41e8a118ee791c1b64f68b92fddbac80ea624b80bf82cfa8185",
+      "bytes": 109906,
+      "note": "Both photos show two hex dumbbells, the front foot flat and rear heel raised. The second pose keeps soft knees and shows a short hip hinge, with the weights stopping above the knees rather than dropping toward the shins."
+    },
+    {
       "exercise": "Dumbbell kickstand Romanian deadlift",
       "slug": "dumbbell-kickstand-romanian-deadlift-3724fa2a",
       "sha256": "84b48f5750143f4e490e67d9ae3cd126ba4836245ea82c5f8b03d2106e729b46",
@@ -692,10 +699,6 @@
     {
       "exercise": "Dumbbell hang high pull",
       "slug": "dumbbell-hang-high-pull-2e5c289b"
-    },
-    {
-      "exercise": "Dumbbell kickstand RDL, shorter range",
-      "slug": "dumbbell-kickstand-rdl-shorter-range-ca78d7d0"
     },
     {
       "exercise": "Dumbbell lateral lunge",
