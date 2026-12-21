@@ -1,3 +1,7 @@
+## 2026-12-21 — Kettlebell deadlift photo (Refs #111)
+
+- Replace the Kettlebell deadlift placeholder with a reviewed floor setup and standing finish. 346 procedural entries remain.
+
 ## 2026-12-21 — Band pull-through photo (Refs #111)
 
 - Replace the Band pull-through placeholder with a reviewed photo pair showing a low band anchor, hip hinge and standing finish. 347 procedural entries remain.
