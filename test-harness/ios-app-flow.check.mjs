@@ -137,21 +137,23 @@ check("paywall: all eight membership benefits listed", ["Personalized training p
 check("paywall: renewal disclosure + no commitment line", pay.includes("No long-term commitment. Cancel anytime.") && pay.includes("automatically renews unless cancelled"));
 check("paywall: Restore, Manage Subscription, Terms, Privacy, Support, EULA", ["Restore Purchases", "Manage Subscription", "Terms of Use", "Privacy Policy", "Support", "EULA"].every(x => pay.includes(x)));
 click(d, "#buy");
-await until(() => text(d).includes("What year were you born?"), 10000);
+await until(() => text(d).includes("About you") && d.getElementById("answer"), 10000);
 check("purchase sends the account token to StoreKit", calls.purchase[0]?.appAccountToken && /^[0-9a-f-]{36}$/.test(calls.purchase[0].appAccountToken));
 const userId = database.prepare("SELECT user_id FROM app_logins WHERE email = ?").get("jordan@example.com").user_id;
 const subRow = database.prepare("SELECT * FROM apple_subscriptions WHERE user_id = ?").get(userId);
 check("server verified the StoreKit transaction: trial stored for this account", subRow?.is_trial === 1 && subRow.environment === "Sandbox");
 check("free-week reminders: opt-in scheduled at most three, none daily", calls.notifications.length > 0 && calls.notifications.length <= 3);
-check("assessment starts after the membership (directive order)", text(d).includes("1 of 11"));
-// answer all 11 questions
-const yearInput = d.getElementById("answer"); yearInput.value = "1984"; click(d, "#next");
+check("assessment starts after the membership (directive order)", text(d).includes("1 of 13") && ["answer","height-ft","height-in","weight-lb"].every(id=>d.getElementById(id)));
+// Answer the new About you card and all 13 questions.
+const yearInput = d.getElementById("answer"); yearInput.value = "1984"; d.getElementById("height-ft").value="5"; d.getElementById("height-in").value="11"; d.getElementById("weight-lb").value="180"; click(d, "#next");
 const answer = async (label) => {
   await until(() => [...d.querySelectorAll("[data-pick]")].some(b => b.textContent.includes(label)));
   [...d.querySelectorAll("[data-pick]")].find(b => b.textContent.includes(label)).click();
   await until(() => [...d.querySelectorAll("[data-pick][aria-pressed=true]")].some(b => b.textContent.includes(label)));
   click(d, "#next");
 };
+await answer("Active for life");
+await answer("No specific sport");
 await answer("Consistent");
 await answer("Everyday & family strength");
 await answer("A full gym");
@@ -167,6 +169,8 @@ await until(() => d.querySelector("[data-pick][aria-pressed=true]"));
 click(d, "#next");
 await until(() => text(d).includes("Why it fits you"), 10000);
 check("recommendation: ONE program, named, with reasons", text(d).includes("Functional Performance") && d.querySelectorAll(".reasons li").length >= 2);
+const assessmentAnswers = JSON.parse(database.prepare("SELECT answers FROM onboarding_assessments WHERE user_id=?").get(userId).answers);
+check("assessment saves body size in metric and the chosen pathway", assessmentAnswers.heightCm===180.3 && assessmentAnswers.weightKg===81.6 && assessmentAnswers.pathway==="active" && assessmentAnswers.sport==="none");
 check("recommendation: PAR-Q+ screening and not-medical-care notice", text(d).includes("PAR-Q+") && text(d).includes("not medical care"));
 click(d, "#train");
 await until(() => w.__handoff);

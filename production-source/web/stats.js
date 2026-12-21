@@ -413,8 +413,9 @@ function statsWeeklyReport(history, sessions, now = new Date(), opts = {}) {
     if (set.rpe >= 9.5) hard++;
   }
   const deload = inWindow.length > 0 && inWindow.every(session => session.context === "deload" || session.context === "recovery");
-  const checkinsUsed = Object.values(sessions ?? {}).some(record => record?.checkin);
-  const checkins = inWindow.filter(session => sessions?.[session.key]?.checkin).length;
+  const checkinsUsed = Object.values(sessions ?? {}).some(record => record?.checkin || record?.preFlight?.skipped === false);
+  const checkins = inWindow.filter(session => sessions?.[session.key]?.checkin || sessions?.[session.key]?.preFlight?.skipped === false).length;
+  const explicitlySkipped = inWindow.some(session => sessions?.[session.key]?.preFlight?.skipped === true);
   // A loaded lift whose estimated top performance has not moved for its
   // last three ordinary sessions (deload and recovery days excluded).
   const stalled = capped ? [] : Object.values(progress).map(item => {
@@ -440,7 +441,7 @@ function statsWeeklyReport(history, sessions, now = new Date(), opts = {}) {
   else if (!capped && !deload && rated >= 4 && totals.avgRpe !== null && totals.avgRpe <= 5.5 && totals.tonnage > 0) next.push({id: "effort-low", text: `Sets averaged RPE ${totals.avgRpe}, which is easy. Use the weight suggestion on each set — it rises after an easy last set.`});
   if (volumeChange !== null && volumeChange >= 30 && priorTotals.tonnage > 0 && !deload) next.push({id: "volume-jump", text: `Volume rose ${volumeChange}% on the 7 days before. Sleep well and keep the next workout at the prescribed effort.`});
   if (stalled.length) next.push({id: "stalled", text: `${stalled[0].name} has held near ${Math.round(stalled[0].estimate)} lb for three workouts. Keep the reps clean at the suggested weight, or ask CGA Coach about a swap.`});
-  if (checkinsUsed && inWindow.length && !checkins) next.push({id: "checkin", text: "Do the readiness check-in before your next workout so the plan matches how you feel that day."});
+  if (checkinsUsed && inWindow.length && !checkins && !explicitlySkipped) next.push({id: "checkin", text: "Do the readiness check-in before your next workout so the plan matches how you feel that day."});
   if (deload) next.push({id: "deload", text: "This was a lighter week by design. Recovery now is what lets the next weeks build."});
   return {
     window: {start: new Date(start).toISOString(), end: new Date(end).toISOString()},

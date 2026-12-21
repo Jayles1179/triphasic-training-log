@@ -853,22 +853,17 @@
       ],
       "slug": "bench-supported-dumbbell-row-878fe61a",
       "status": "rendered-integrity-checked",
-      "source": "original AI-generated photorealistic two-phase exercise demonstration",
+      "source": "authored original 3D exercise pose pair",
       "batch": 2,
       "asset": "production-source/media/cga-photo-bench-supported-dumbbell-row-878fe61a.webp",
-      "sha256": "e5ef1cead71bd898d90b42b12a089dfea10edc8630d7646367bbdbb49d13845a",
-      "bytes": 34940,
-      "width": 1440,
-      "height": 960,
-      "left": "Arm hangs long",
+      "sha256": "32a4ffc9d8ae47e57738e35785ac967ddde56d973199bcc1ebf624b0a524fe17",
+      "bytes": 10526,
+      "width": 960,
+      "height": 640,
+      "left": "Reach forward or down",
       "right": "Pull elbow back",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true,
-      "photo_review": {
-        "date": "2026-12-20",
-        "method": "individual visual inspection",
-        "note": "One hand and knee on a flat bench with a flat back; the working arm hangs, then the elbow rows the hex dumbbell to the lower ribs."
-      }
+      "retry": true
     },
     {
       "id": 40,

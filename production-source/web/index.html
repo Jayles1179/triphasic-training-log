@@ -8,7 +8,7 @@
 <meta name="theme-color" content="__THEME_COLOR__">
 <meta name="description" content="__APP_DESCRIPTION__">
 <title>__APP_TITLE__</title>
-<link rel="stylesheet" href="style.css?v=20261219-voice-dock">
+<link rel="stylesheet" href="style.css?v=20261220-preflight">
 <script src="__PROGRAM_SCRIPT__" defer></script>
 <script src="engine.js?v=20261217g" defer></script>
 <script src="conditioning.js?v=20261220-equipment" defer></script>
@@ -16,23 +16,23 @@
 <script src="progression.js?v=20261218-cobalt" defer></script>
 <script src="cycles.js?v=20261218-cobalt" defer></script>
 <script src="readiness-v2.js?v=20261217g" defer></script>
-<script src="readiness.js?v=20261217g" defer></script>
-<script src="unload.js?v=20261218-cobalt" defer></script>
+<script src="readiness.js?v=20261220-preflight" defer></script>
+<script src="unload.js?v=20261220-preflight" defer></script>
 <script src="screening.js?v=20261217g" defer></script>
-<script src="stats.js?v=20261219-report" defer></script>
+<script src="stats.js?v=20261220-preflight" defer></script>
 <script src="trophies.js?v=20261217g" defer></script>
-<script src="dashboard.js?v=20261219-about" defer></script>
+<script src="dashboard.js?v=20261220-preflight" defer></script>
 <script src="exercise-videos.js?v=20261220-realistic-guides" defer></script>
-<script src="journal.js?v=20261219-reset" defer></script>
+<script src="journal.js?v=20261220-sync-recovery" defer></script>
 <script src="onboarding-match.js?v=20261218-cobalt" defer></script>
 <script src="profile-rules.js?v=20261219-about" defer></script>
 <script src="trainer-coaching.js?v=20261220-equipment" defer></script>
 <script src="trainer.js?v=20261219-about" defer></script>
 <script src="tempo-bar.js?v=20261217g" defer></script>
 <script src="set-timer.js?v=20261219-guide" defer></script>
-<script src="about-you.js?v=20261219-about" defer></script>
+<script src="about-you.js?v=20261220-preflight" defer></script>
 <script src="voice-set.js?v=20261220-equipment" defer></script>
-<script src="app.js?v=20261219-fatigue-dock" defer></script>
+<script src="app.js?v=20261220-sync-recovery" defer></script>
 </head>
 <body>
 <header class="top"><div class="shell top-inner"><a class="brand" href="#workouts" aria-label="__BRAND_LABEL__"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> __BRAND__</a>__PROGRAMS_LINK__<span class="local" id="journal-status" role="status">Loading your saved log…</span></div></header>
@@ -40,7 +40,7 @@
 <div id="screening-root"></div>
 <section class="hero"><div class="hero-copy"><p class="eyebrow">__HERO_EYEBROW__</p><h1>__HERO_HEADING__</h1><p>__HERO_BLURB__</p></div><div class="hero-stat"><strong id="hero-count">0<span> / 24</span></strong><span>Workouts finished this cycle</span><progress id="block-progress" max="24" value="0" aria-label="Workouts finished this cycle"></progress></div></section>
 <nav class="tabs" aria-label="Training log"><a href="#workouts" data-tab="workouts">Workouts</a><a href="#conditioning" data-tab="conditioning">Conditioning</a><a href="#swaps" data-tab="swaps">Exercise Swaps</a><a href="#progress" data-tab="progress">My progress</a></nav>
-<div id="view"></div>
+<div id="view"><section class="panel" data-workout-loading><p><strong>Loading your workout…</strong></p><p>If this screen doesn’t change, <a href="/">reload the workout</a>.</p></section></div>
 <p class="status" role="status" id="status"></p>
 </main>
 <a class="pulse-pt-bubble" href="#trainer" aria-label="Open CGA Coach, your in-app training guide"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.5" cy="10.5" r="1.3" fill="currentColor"/><circle cx="12" cy="10.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="10.5" r="1.3" fill="currentColor"/></svg><span>COACH</span></a>

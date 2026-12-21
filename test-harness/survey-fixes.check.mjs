@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // First-client survey fix bundle checks (shipped as RPE v7 / triphasic
 // v32 / megan v5 / athlete v3; section (g) added with the v33 fix build).
 // The cousin's survey after his first RPE session (2026-12-03) asked
@@ -133,7 +134,7 @@ async function loadApp(origin, cookie, readySelector) {
       };
     }
   });
-  const ready = await until(() => dom.window.document.querySelector(readySelector), 8000);
+  const ready = await until(() => (readySelector.includes("data-rpe-checkin") ? openDetailedPreflight(dom.window.document) : dom.window.document.querySelector(readySelector)), 8000);
   if (!ready) throw new Error("app did not render " + readySelector);
   const synced = await until(() =>
     dom.window.document.querySelector("#journal-status")?.textContent === "Log synced", 8000);
@@ -317,7 +318,7 @@ try {
 
   // ---------- RPE day 2 (press): logging the optional slot journals ----------
   clickEl(rDom, rDoc.querySelector("[data-day='1']"));
-  await until(() => rDoc.querySelector("[data-rpe-checkin='energy']"));
+  await until(() => openDetailedPreflight(rDoc));
   deploy(10, 2, 9);
   await until(() => rDoc.querySelector(".set-card"));
   const pressHeadings = [...rDoc.querySelectorAll(".exercise h3")].map(h => h.textContent.trim());

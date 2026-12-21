@@ -165,6 +165,25 @@ try {
   check("(d) a coach account can preview the finder (cards read not switched on)", coachFinder.includes("Foundry Strength") && coachFinder.includes("Not switched on"));
   check("(d) signed-out visitors are sent to sign in", (await fetch(origin + "/programs/find", { redirect: "manual" })).status === 302);
 
+  // Personalized intake: actual routing, private POST, account-scoped save, no grants.
+  const fields = {units:"imperial",birthYear:"2003",heightFt:"6",heightIn:"1",weightLb:"200",pathway:"sport",sport:"football",goals:"sport",experience:"intermediate",jobTier:"1",equipment:"full_gym",daysPerWeek:"3",minutes:"60"};
+  const postProfile = (cookie, answers, requestOrigin=origin, referer) => fetch(origin+"/programs/profile-match",{method:"POST",headers:{Cookie:cookie,Origin:requestOrigin,"Content-Type":"application/x-www-form-urlencoded",...(referer ? {Referer:referer} : {})},body:new URLSearchParams(answers),redirect:"manual"});
+  check("intake has private POST and demographic fields", finderForm.includes('action="/programs/profile-match"') && ["birthYear","heightFt","weightLb","pathway","sport","minutes","jobTier"].every(name=>finderForm.includes('name="'+name+'"')));
+  const athleteCard=await (await postProfile(sam,fields)).text();
+  check("college football profile leads to existing Athlete template", athleteCard.includes("Your best fit")&&athleteCard.includes('href="/programs?p=athlete"'));
+  const saved = JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='sam-sprint'").get().profile);
+  check("intake saves metric context on the signed-in profile, not entitlements",saved.pathway==="sport"&&saved.sport==="football"&&saved.weightKg===90.7&&saved.heightCm===185.4&&grantsOf("sam-sprint").join()===before);
+  const updatedPicker=await (await get("/programs",sam)).text();
+  check("program picker reflects the saved profile recommendation without switching the member", /href="\/programs\?p=athlete"><span class="badge">RECOMMENDED FOR YOU/.test(updatedPicker));
+  const personal = await (await get("/programs/find?personal=1",sam)).text();
+  check("saved profile can immediately regenerate its matching workout card", personal.includes("Your best fit")&&personal.includes('href="/programs?p=athlete"'));
+  const busy={...fields,birthYear:"1980",pathway:"work",sport:"none",goals:"conditioning",jobTier:"3",equipment:"dumbbells",daysPerWeek:"2",minutes:"20"};
+  const busyCard=await (await postProfile(jason,busy)).text();
+  check("short, physically demanding life leads to FURNACE circuit; coach preview not saved", busyCard.includes("Your best fit")&&busyCard.includes("FURNACE")&&database.prepare("SELECT COUNT(*) AS n FROM member_profiles WHERE user_id='jason'").get().n===0);
+  const minor = await (await postProfile(sam,{...fields,birthYear:String(new Date().getFullYear()-16)})).text();
+  check("minor intake does not recommend a workout or overwrite the saved profile",minor.includes("adults 18")&&!minor.includes("Your best fit")&&JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='sam-sprint'").get().profile).birthYear===2003);
+  check("cross-origin and control preview profile submissions are refused",(await postProfile(sam,fields,"https://untrusted.example")).status===403&&(await postProfile(sam,fields,origin,origin+"/control/preview/rpe")).status===403);
+
   // (f) plain language in what members read first.
   const jargon = ["deploys the tier", "score the day", "multiplanar", "unilateral strength", "contrast pairs", "waved speed work", "AMRAP, EMOM", "intelligent coaching and adaptive"];
   const shellText = await (await get("/programs?p=furnace", sam).then(r => get("/", sam + "; " + (r.headers.get("set-cookie") ?? "").split(";")[0]))).text();

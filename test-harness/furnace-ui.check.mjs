@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Furnace UI check: drives the REAL built worker + app in jsdom, the
 // way render-diff-forge.mjs does, through the whole member flow —
 // Jason creates a FURNACE member at the station, the member signs in,
@@ -51,7 +52,7 @@ async function loadApp(cookie, readySelector) {
   const html = await (await nodeFetch(origin + "/", { headers: { Cookie: cookie } })).text();
   const dom = new JSDOM(html, { url: origin + "/", resources: "usable", runScripts: "dangerously", pretendToBeVisual: true,
     beforeParse(window) { window.structuredClone = v => nodeClone(v); window.CSS = window.CSS || {}; window.CSS.escape = window.CSS.escape || (v => String(v).replace(/[^a-zA-Z0-9_-]/g, c => "\\" + c)); if (!window.Element.prototype.scrollIntoView) window.Element.prototype.scrollIntoView = () => {}; window.fetch = async (input, init = {}) => { const url = new URL(typeof input === "string" ? input : input.url, origin + "/"); const headers = new Headers(init.headers || {}); if (!headers.has("Origin")) headers.set("Origin", origin); headers.set("Cookie", cookie); return nodeFetch(url, { ...init, headers }); }; } });
-  if (!(await until(() => dom.window.document.querySelector(readySelector)))) throw new Error("no render " + readySelector);
+  if (!(await until(() => (readySelector.includes("data-rpe-checkin") ? openDetailedPreflight(dom.window.document) : dom.window.document.querySelector(readySelector))))) throw new Error("no render " + readySelector);
   return dom;
 }
 const journal = async cookie => (await (await fetch(origin + "/api/journal", { headers: { Cookie: cookie } })).json()).sessions ?? {};
@@ -195,7 +196,7 @@ try {
   doc2.querySelector(`button.day[data-day='2']`)?.click();
   // Week 3 is where slot 2-2 lives: jump there through the phase panel.
   doc2.querySelector(`[data-week='2']`)?.click();
-  await until(() => doc2.querySelector("[data-rpe-checkin='energy']"));
+  await until(() => openDetailedPreflight(doc2));
   check("the eleventh slot's check-in offers Ember again",
     doc2.querySelector("#view").textContent.includes("Circuit 1 — Ember"));
   doc2.querySelector(`[data-rpe-checkin='workday'][data-value='1']`).click();

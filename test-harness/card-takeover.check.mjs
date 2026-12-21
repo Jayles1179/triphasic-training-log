@@ -128,6 +128,7 @@ try {
   check("the workout logging instructions are expandable", !!panel.querySelector("details.cga-workout-help summary"));
 
   click(doc.querySelector("#start-workout"));
+  if (doc.querySelector("[data-preflight-start]")) click(doc.querySelector("[data-preflight-start]"));
   await until(body);
   check("Start workout turns the card takeover on", body());
   check("only the current set card shows", shownCards() === 1, `${shownCards()} shown`);
@@ -208,6 +209,7 @@ try {
   await until(() => !body());
   check("Finish leaves the card for the finish section", !body() && shownCards() === total);
   click(doc.querySelector("#start-workout"));
+  if (doc.querySelector("[data-preflight-start]")) click(doc.querySelector("[data-preflight-start]"));
   await until(body);
   check("Resume workout goes back to the card", body() && shownCards() === 1);
 

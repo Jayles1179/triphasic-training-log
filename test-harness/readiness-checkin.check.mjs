@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Readiness check-in redesign (queue task 51, 2026-12-13).
 // The check-in keeps the same three 1-10 answers and the same score, and adds:
 // a "neck check" illness question first (head cold -> today's level is LOW;
@@ -115,7 +116,7 @@ async function loadApp(origin, cookie, readySelector) {
       };
     }
   });
-  const ready = await until(() => dom.window.document.querySelector(readySelector), 8000);
+  const ready = await until(() => (readySelector.includes("data-rpe-checkin") ? openDetailedPreflight(dom.window.document) : dom.window.document.querySelector(readySelector)), 8000);
   if (!ready) throw new Error("app did not render " + readySelector);
   const synced = await until(() =>
     dom.window.document.querySelector("#journal-status")?.textContent === "Log synced", 8000);

@@ -54,7 +54,7 @@ check("5 ft 11 in and 180 lb convert to cm and kg", R.ftInToCm(5, 11) === 180.3 
 check("cm and kg convert back for the imperial form", R.cmToFtIn(180.3).ft === 5 && R.cmToFtIn(180.3).in === 11 && R.kgToLb(81.6) === 180);
 const pre = R.fromAssessment({ birthYear: 1990, experience: "new", goals: ["muscle", "bogus"], jobTier: 2, daysPerWeek: 3, equipment: "full_gym", minutes: 45, sleepHours: 7 });
 check("iPhone assessment answers prefill the form (known fields only)",
-  pre.birthYear === 1990 && pre.experience === "new" && pre.goals.length === 1 && pre.jobTier === 2 && pre.daysPerWeek === 3 && pre.equipment === "full_gym" && !("minutes" in pre));
+  pre.birthYear === 1990 && pre.experience === "new" && pre.goals.length === 1 && pre.jobTier === 2 && pre.daysPerWeek === 3 && pre.equipment === "full_gym" && pre.minutes === 45 && !("sleepHours" in pre));
 check("experience maps to the plan-setup levels",
   R.planExperience("new") === "novice" && R.planExperience("returning") === "novice" && R.planExperience("intermediate") === "intermediate" && R.planExperience("advanced") === "experienced");
 const bodyLine = R.profileUses.find(([k]) => k.startsWith("Age"))?.[1] ?? "";
@@ -185,8 +185,9 @@ try {
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
     input.dispatchEvent(new window.Event("change", { bubbles: true }));
   };
-  check("the workout page invites a new member to fill in About you", await until(() => doc.querySelector(".cga-about-prompt a[href='#about']")), "no prompt");
-  check("the plan setup shows the About you line", !!doc.querySelector(".rpe-setup .cga-about-line a[href='#about']") || !doc.querySelector(".rpe-setup"));
+  check("the workouts feed has no About you banner or setup line", !doc.querySelector(".cga-about-prompt,.rpe-setup .cga-about-line"));
+  window.location.hash="#progress";
+  check("My progress has a subtle profile setup link", await until(() => doc.querySelector(".cga-about-line a[href='#about']")));
   window.location.hash = "#about";
   check("#about opens the form", await until(() => doc.querySelector("#cga-about-form")));
   check("the form explains how each answer is used", doc.querySelectorAll(".cga-about-why li").length >= 5);

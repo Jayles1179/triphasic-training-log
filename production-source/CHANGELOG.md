@@ -1,3 +1,26 @@
+## 2026-12-20 — Realistic dumbbell row cards (Refs #111)
+
+- Replace five existing row illustrations with three individually reviewed studio photo pairs: supported one-arm row, two-dumbbell bent-over row, and two-dumbbell incline chest-supported row. Keep exact names, slugs, instructional cues, and workout logging unchanged.
+- Keep the current Bench-supported dumbbell row guide pending an exact one-arm incline chest-supported replacement. The rejected overhead-press candidate also remains out of production. 358 procedural names remain pending.
+
+## 2026-12-20 — Keep workouts available during sync
+
+- The workout opens from this device while journal sync runs in the background. A stalled response times out and retries without removing the workout or clearing saved edits. If the workout view itself fails to load, the shell shows a reload link rather than a blank panel.
+- The Train by Feel regression test opens a workout with the journal held, then verifies retry and persistence. The authenticated deployment check verifies the live journal and uses the live scripts with the first sync deliberately held.
+
+## 2026-12-20 — Pre-Flight Check
+
+- New shared Start workout gate: accessible mobile bottom sheet with a default 6/10 slider, five live zones, optional low-score context chips, direct Start Session, silent Skip for today, and cancel without a journal write. Resuming or viewing an already-started session does not re-ask.
+- The first active exercise shows a dismissible readiness pill; skipped check-ins show nothing. Profile setup is available from My progress rather than the Workouts feed. The detailed occupational readiness and pain/illness safety checks remain opt-in before launch; known safety holds cannot be skipped.
+- Journal persists a validated atomic preFlight payload, including literal null score and zone on skip; legacy journals stay compatible. Low non-skipped scores may lower existing effort caps and suppress optional harder-set challenges without changing authored exercises or sets. Recovery/unload, circuit clocks, screening, and set-by-set autoregulation remain intact.
+- Added real signed-in UI and journal regression coverage plus authenticated live smoke verification; deployment status requires the normal main workflow.
+
+## 2026-12-20 — Personalized program intake (Refs #118)
+
+- Added a mobile-friendly About you intake and sport/lifestyle pathways to the program finder, including birth year, optional height/weight, goals, training history, work demands, equipment and schedule. Member submissions save only the authenticated member’s profile; coach previews remain read-only and no demographics appear in URL parameters.
+- The existing recommendation engine routes qualified sport profiles to existing Athlete, IGNITION or Functional Performance, short work/busy profiles to FURNACE, and beginners to Foundry Strength. The recommendation uses actual catalog durations and does not compute loads from height or weight. The app assessment and existing About you profile use the same pathway context; screening, readiness, RPE, entitlements and program journals are unchanged.
+- Added regression and authenticated live checks, including the adults-only boundary. Native iOS source changes require the next signed app build; the web flow deploys through the normal CGA workflow.
+
 ## 2026-12-20 — Keep set entry directly beneath exercise photos
 
 - The visible two-pose guide is immediately followed by set entry on the active card. Optional technique and coaching no longer interrupt that flow. Time-based exercises retain the independent set timer; load recommendations and all existing log fields and rules remain available.
@@ -26,11 +49,6 @@ Rollback: revert the merge. The new tables are additive and unused by existing f
 
 - Publish nine newly rendered two-pose studio images and reuse reviewed positions for seven exact movement aliases or prescription variants. Variants retain their own catalog names and their workout-specific tempo, load and reps.
 - Retain the current Barbell bench press guide while the realistic replacement is pending visual review.
-
-## 2026-12-20 — Realistic dumbbell row cards (Canva batch, Refs #111)
-
-- Replace six procedural guides with three individually reviewed 1440×960 studio photo pairs made in Canva (free plan) from the approved back squat card as the athlete/style reference: one-arm bench row (Dumbbell row, One-arm dumbbell row, Bench-supported dumbbell row), Bent-over dumbbell row, and incline chest-supported row (Chest-supported and Incline chest-supported dumbbell row). Same slugs and exact-name mapping; labels describe each pose.
-- Reject the Dumbbell overhead press candidate (dumbbells fused overhead) and keep its existing guide. 357 procedural guides remain; #111 stays open. No training logic, service or cost change. Rollback: revert this merge.
 
 ## 2026-12-20 — Realistic studio exercise cards
 

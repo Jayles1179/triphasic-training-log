@@ -64,6 +64,19 @@ const cgaProgramMatch = (() => {
   const GOALS = ["strength", "health", "everyday", "fat_loss", "muscle", "conditioning", "sport", "speed"];
   const EQUIPMENT = ["full_gym", "home_gym", "dumbbells", "minimal"];
   const LIMITS = ["none", "lower_back", "knee", "shoulder", "hip", "other"];
+  // Lifestyle and sport are routes into existing templates, not new programs.
+  const PATHWAYS = [["sport","Athletic performance"],["work","Strength for work"],["busy","Fitness for a busy life"],["strength","Build strength and confidence"],["active","Active for life"],["adaptive","Adaptive fitness"]];
+  const SPORTS = [["none","No specific sport"],["football","Football"],["basketball","Basketball"],["baseball","Baseball / softball"],["volleyball","Volleyball"],["soccer","Soccer"],["hockey","Hockey / field hockey"],["lacrosse","Lacrosse"],["track","Track & field"],["endurance","Cross country / distance running / cycling"],["swimming","Swimming"],["tennis","Tennis / racket sports"],["wrestling","Wrestling / combat sports"],["other","Other / all-around athlete"]];
+  const option = (list, value) => list.some(([id]) => id === value);
+  function validContext(a) {
+    if (a.pathway != null && !option(PATHWAYS,a.pathway)) return {ok:false,error:"Choose a training pathway."};
+    if (a.sport != null && !option(SPORTS,a.sport)) return {ok:false,error:"Choose a sport."};
+    if (a.pathway === "sport" && (!a.sport || a.sport === "none")) return {ok:false,error:"Choose your sport or all-around athlete."};
+    if (a.heightCm != null && !(Number.isFinite(a.heightCm) && a.heightCm >= 120 && a.heightCm <= 230)) return {ok:false,error:"Check your height."};
+    if (a.weightKg != null && !(Number.isFinite(a.weightKg) && a.weightKg >= 30 && a.weightKg <= 300)) return {ok:false,error:"Check your bodyweight."};
+    if (a.units != null && !["imperial","metric"].includes(a.units)) return {ok:false,error:"Choose units."};
+    return {ok:true};
+  }
   const STRESS = ["low", "moderate", "high"];
   const oneOf = (value, list) => list.includes(value);
   function validate(a) {
@@ -80,7 +93,7 @@ const cgaProgramMatch = (() => {
     if (typeof a.sleepHours !== "number" || a.sleepHours < 3 || a.sleepHours > 12) return {ok:false, error:"Enter your usual sleep."};
     if (!oneOf(a.stress, STRESS)) return {ok:false, error:"Choose your stress level."};
     if (!Number.isInteger(a.readiness) || a.readiness < 1 || a.readiness > 10) return {ok:false, error:"Rate how you feel today."};
-    return {ok:true};
+    return validContext(a);
   }
   function recommend(a, currentYear) {
     const age = currentYear - a.birthYear;
@@ -95,7 +108,15 @@ const cgaProgramMatch = (() => {
     const lowRecovery = a.sleepHours < 6 || a.stress === "high" || a.jobTier === 3;
     const reasons = [];
     let program;
-    if (beginner || a.daysPerWeek <= 2 || a.minutes <= 20 || age >= 65) {
+    const context = a.pathway != null;
+    const tight = context && a.minutes <= 30;
+    const circuitFit = context && !beginner && !limited && age < 65 &&
+      a.equipment !== "minimal" && tight &&
+      (a.pathway === "work" || a.pathway === "busy" || a.jobTier === 3 || goals.has("conditioning"));
+    if (circuitFit) {
+      program = "furnace";
+      reasons.push("You have limited time, so FURNACE uses short total-body circuits and adjusts the day's effort to your readiness.");
+    } else if (beginner || a.daysPerWeek <= 2 || a.minutes <= 20 || age >= 65 || tight) {
       program = "essentials";
       if (beginner) reasons.push(a.experience === "new" ? "You’re new to lifting, so you start with four basic movements — squat, hinge, push and pull — and build from there." : "You’re returning to training, so the plan rebuilds your base before adding load.");
       else if (age >= 65) reasons.push("It keeps strength work simple, joint-friendly and consistent — the training that matters most for staying strong and independent.");
@@ -105,6 +126,16 @@ const cgaProgramMatch = (() => {
       reasons.push(program === "tut"
         ? "Controlled tempo builds strength and muscle with lighter loads — easier on a sensitive joint."
         : "It builds single-leg strength, stability and movement quality, with alternatives for exercises that bother you.");
+    } else if (context && a.pathway === "sport" && a.sport && a.sport !== "none") {
+      const powerSports = ["basketball","volleyball","track","tennis"];
+      const enduranceSports = ["endurance","swimming"];
+      program = !barbellAccess || enduranceSports.includes(a.sport) ? "functional" :
+        powerSports.includes(a.sport) || goals.has("speed") ? "ignition" : "athlete";
+      const sportName = SPORTS.find(([id]) => id === a.sport)?.[1] ?? "your sport";
+      reasons.push(`Your sport is ${sportName}. Start with ${PROGRAMS[program].name}: ${PROGRAMS[program].summary} Training experience, equipment and available time determine the fit.`);
+    } else if (context && (a.pathway === "work" || a.jobTier === 3) && barbellAccess && goals.has("strength")) {
+      program = "rpe";
+      reasons.push("Your work takes energy, so the RPE program adjusts main-lift loading and volume to your readiness rather than forcing the same workout every day.");
     } else if (goals.has("speed")) {
       // Speed and agility: IGNITION pairs each strength set with a fast
       // movement (contrast training) and needs a gym and some lifting
@@ -137,7 +168,11 @@ const cgaProgramMatch = (() => {
       program = "rpe";
       reasons.push("Full-body strength around one main lift a day, scaled to how you feel.");
     }
-    reasons.push(`It fits ${a.daysPerWeek} day${a.daysPerWeek === 1 ? "" : "s"} a week and about ${a.minutes} minutes a session.`);
+    if (context) {
+      reasons.push(`Your availability: ${a.daysPerWeek} days a week, up to ${a.minutes} minutes. Template: ${DETAILS[program].week} · ${DETAILS[program].minutes}.`);
+      if (a.pathway === "adaptive") reasons.push("Review the recommendation and any movement modifications with CGA Coach; this profile is not medical clearance.");
+      reasons.push("Height and bodyweight give coaching context only. Effort is governed by screening, readiness and logged RPE, not body size.");
+    } else reasons.push(`It fits ${a.daysPerWeek} day${a.daysPerWeek === 1 ? "" : "s"} a week and about ${a.minutes} minutes a session.`);
     if (!barbellAccess) reasons.push("Exercises that need equipment you don’t have use their listed alternatives.");
     if (lowRecovery) reasons.push("Your sleep, stress or work load is high, so the daily readiness check-in will scale sessions down on harder days.");
     if (a.readiness <= 4) reasons.push("You’re feeling run down today — your first session starts at the lighter readiness tier.");
@@ -145,6 +180,20 @@ const cgaProgramMatch = (() => {
     if (limited) reasons.push("You noted a limitation: swap any exercise that hurts for its listed alternative, and talk to a medical professional about pain.");
     return {underage:false, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons,
       alternatives:ALTERNATES[program].slice(0, 2)};
+  }
+  // Read-only match from the web member profile: no invented medical answers,
+  // no load prescription, and no entitlement or screening changes.
+  function profileMatch(p, currentYear = new Date().getFullYear()) {
+    if (!p || typeof p !== "object") return {ok:false,error:"Complete your profile."};
+    const ctx = validContext(p);
+    if (!ctx.ok) return ctx;
+    const a = {...p, minutes:p.minutes ?? (p.daysPerWeek <= 2 ? 30 : 45),
+      daysPerWeek:Math.max(2,Math.min(6,p.daysPerWeek)), limitations:["none"],
+      sleepHours:7, stress:"moderate", readiness:7};
+    const checked = validate(a);
+    if (!checked.ok) return checked;
+    const result = recommend({...a,daysPerWeek:p.daysPerWeek},currentYear);
+    return {...result,ok:!result.underage,error:result.underage ? "CGA Athletics programs are for adults 18 and over." : undefined};
   }
   // Two "also a good fit" programs for each recommendation: the next
   // closest goals, so a member who has every program can see where to
@@ -223,6 +272,6 @@ const cgaProgramMatch = (() => {
     const alternatives = [...goalPrograms, ...ALTERNATES[program]].filter((id, index, list) => id !== program && list.indexOf(id) === index).slice(0, 2);
     return {ok:true, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons, alternatives};
   }
-  return {PROGRAMS, CATEGORIES, DETAILS, FINDER, GLOSSARY, categoryOf, validate, recommend, quickMatch};
+  return {PROGRAMS, CATEGORIES, DETAILS, FINDER, GLOSSARY, PATHWAYS, SPORTS, categoryOf, validate, recommend, quickMatch, profileMatch};
 })();
 if (typeof module !== "undefined") module.exports = cgaProgramMatch;

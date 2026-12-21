@@ -23,7 +23,35 @@ const set = value => safeRecord(value, {load:metric, value:metric, rpe:metric, d
   // the set, written by the tempo bar. Additive; other programs never write it.
   tutSeconds:value => metric(value) && Number(value) >= 0 && Number(value) <= 3600});
 const exercise = value => dictionary(value, setKeys, set);
+const preFlightZones = ["Recover","Manage","Steady","Sharp","Go"];
+const preFlightTags = ["Low Sleep","Sore / Beat Up","Work Shift","Short on Time"];
+const validPreFlight = value => {
+  if (!object(value) || Object.keys(value).length!==5 ||
+      !["readiness_score","zone","tags","skipped","timestamp"].every(key=>Object.hasOwn(value,key)) ||
+      typeof value.skipped!=="boolean" || !date(value.timestamp) || !Number.isFinite(Date.parse(value.timestamp)) ||
+      !Array.isArray(value.tags) || value.tags.length>4 || new Set(value.tags).size!==value.tags.length ||
+      !value.tags.every(tag=>preFlightTags.includes(tag))) return false;
+  if (value.skipped) return value.readiness_score===null && value.zone===null && value.tags.length===0;
+  const n=value.readiness_score;
+  return Number.isInteger(n) && n>=1 && n<=10 && value.zone===preFlightZones[Math.floor((n-1)/2)] &&
+    (n<=4 || value.tags.length===0);
+};
+// Replace each validated preFlight atomically after the standard merge patch.
+// Unlike RFC 7396 json_patch, json_set preserves the two literal nulls on skip.
+// Only regex-validated session keys reach the SQL paths; all data is bound.
+// Groups keep the SQLite function argument count below 100 even on offline sync.
+function journalPatchExpression(base,patch) {
+  let expression=`json_patch(${base}, ?2)`;
+  const paths=Object.entries(patch.sessions ?? {}).filter(([,record])=>record?.preFlight)
+    .map(([key])=>`$.sessions."${key}".preFlight`);
+  for(let i=0;i<paths.length;i+=40){
+    const args=paths.slice(i,i+40).map(path=>`'${path}', json_extract(?2, '${path}')`);
+    expression=`json_set(${expression}, ${args.join(", ")})`;
+  }
+  return expression;
+}
 const session = value => safeRecord(value, {
+  preFlight:validPreFlight,
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
@@ -491,7 +519,17 @@ details.glossary dd{margin:2px 0 0;color:#B8CADB;font-size:.9rem}
 form.finder fieldset{border:1px solid #45607A;border-radius:10px;padding:12px 14px;margin:0 0 14px}
 form.finder legend{font-weight:700;padding:0 6px}
 form.finder label{display:flex;gap:10px;align-items:center;padding:7px 0;color:#f5f7fa;font-size:.95rem}
-form.finder input{accent-color:var(--brand);width:20px;height:20px}
+form.finder input[type=checkbox],form.finder input[type=radio]{accent-color:var(--brand);width:20px;height:20px;flex-shrink:0}
+.intake{background:#14263B;border:1px solid #45607A;border-radius:16px;padding:16px;margin:16px 0}
+.intake h2{font-size:1.1rem;margin:0 0 12px}
+.intake fieldset{min-width:0}
+.intake label.field{display:grid;gap:5px;padding:0;margin:8px 0}
+.intake input[type=number],.intake select{min-width:0;width:100%;min-height:46px;font:inherit;color:#f5f7fa;background:#0C1828;border:1px solid #66819E;border-radius:8px;padding:8px 10px}
+.intake .intake-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.intake .intake-choices label{border:1px solid #45607A;border-radius:8px;padding:10px;margin:5px 0;min-height:44px}
+.intake .metric{display:none}.intake:has(input[name=units][value=metric]:checked) .metric{display:block}.intake:has(input[name=units][value=metric]:checked) .imperial{display:none}
+.intake .note{font-size:.82rem;margin:6px 0 12px}
+.intake input:focus-visible,.intake select:focus-visible,.intake button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 form.finder button{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--brand);color:#0B1A2B;font:inherit;font-weight:800;cursor:pointer}
 .reasons{margin:8px 0 0;padding-left:18px;color:#B8CADB;font-size:.92rem}
 a{color:#7CC4FF}
@@ -525,7 +563,7 @@ const pickerPage = (account, entitlements, recommended = null) => `<!doctype htm
 <main>
 <h1>Your programs</h1>
 <p>${account.name ? `${esc(account.name)}, you` : "You"} have ${entitlements.length >= MEMBER_PROGRAMS.length ? "every CGA program" : "more than one training program"}. Pick the one you want to train today — you can switch any time from the “My programs” link inside. Each program keeps its own training history.</p>
-<a class="finder-link" href="/programs/find">Not sure? Find my program — 4 quick questions</a>
+<a class="finder-link" href="/programs/find">Find my program · About you</a>
 ${recommended && entitlements.includes(recommended) ? programCard(recommended, {recommended:true}) : ""}
 ${cgaProgramMatch.CATEGORIES.map(category => {
   const ids = category.programs.filter(id => entitlements.includes(id) && id !== recommended);
@@ -536,10 +574,43 @@ ${glossaryHTML()}
 </main>
 </body>
 </html>`;
-// The program finder (Jason, 2026-12-18): four plain questions point to
-// one best fit and two alternatives. GET only — it navigates and never
-// grants, assigns or changes anything (cgaProgramMatch.quickMatch).
-const finderPage = (account, entitlements, answers, result) => `<!doctype html>
+// The finder retains the old read-only four-answer URLs for the coach and
+// existing links. The new intake submits privately by POST, and saves only
+// the signed-in member's own profile after an explicit action.
+const intakeForm = (account, p = {}) => {
+  const R = cgaProfileRules, M = cgaProgramMatch, L = R.LABELS;
+  const val = v => esc(v ?? "");
+  const checked = (a,b) => a === b ? " checked" : "";
+  const select = (name,label,options,value) => `<label class="field">${esc(label)}<select name="${name}" required><option value="">Choose one</option>${options.map(([id,label])=>`<option value="${esc(id)}"${String(value) === String(id) ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></label>`;
+  const units = p.units === "metric" ? "metric" : "imperial";
+  const height = p.heightCm ? R.cmToFtIn(p.heightCm) : {};
+  const year = new Date().getFullYear();
+  return `<form class="finder intake" method="post" action="/programs/profile-match">
+    <h2>About you</h2><p class="note">Choose the details that fit your life. Height and weight are optional coaching context.</p>
+    <fieldset><legend>Your profile</legend>
+      <label class="field">Birth year (for age)<input required name="birthYear" type="number" inputmode="numeric" min="${year-100}" max="${year-13}" value="${val(p.birthYear)}" placeholder="e.g. 1990"></label>
+      <div aria-label="Units"><label><input type="radio" name="units" value="imperial"${checked(units,"imperial")}> lb · ft/in</label><label><input type="radio" name="units" value="metric"${checked(units,"metric")}> kg · cm</label></div>
+      <div class="imperial"><div class="intake-grid"><label class="field">Height (ft)<input name="heightFt" type="number" inputmode="numeric" min="3" max="7" value="${val(height.ft)}" placeholder="ft"></label><label class="field">Height (in)<input name="heightIn" type="number" inputmode="numeric" min="0" max="11" value="${val(height.in)}" placeholder="in"></label></div>
+      <label class="field">Weight (lb)<input name="weightLb" type="number" inputmode="decimal" min="66" max="662" step="any" value="${val(p.weightKg ? R.kgToLb(p.weightKg) : null)}" placeholder="Optional"></label></div>
+      <div class="metric"><label class="field">Height (cm)<input name="heightCm" type="number" inputmode="decimal" min="120" max="230" step="any" value="${val(p.heightCm)}" placeholder="Optional"></label><label class="field">Weight (kg)<input name="weightKg" type="number" inputmode="decimal" min="30" max="300" step="any" value="${val(p.weightKg)}" placeholder="Optional"></label></div>
+    </fieldset>
+    <fieldset class="intake-choices"><legend>What are you training for?</legend>${M.PATHWAYS.map(([id,label])=>`<label><input type="radio" name="pathway" value="${esc(id)}"${checked(p.pathway,id)} required> ${esc(label)}</label>`).join("")}
+      ${select("sport","Sport (if applicable)",M.SPORTS,p.sport ?? "none")}
+    </fieldset>
+    <fieldset class="intake-choices"><legend>What’s your main goal?</legend><p class="note">Choose up to three.</p>${R.GOALS.map(id=>`<label><input type="checkbox" name="goals" value="${esc(id)}"${(p.goals ?? []).includes(id)?" checked":""}> ${esc(L.goals[id])}</label>`).join("")}</fieldset>
+    <fieldset><legend>Life and training</legend>
+      ${select("experience","How much lifting have you done?",R.EXPERIENCE.map(id=>[id,L.experience[id]]),p.experience)}
+      ${select("jobTier","How physical is your work or daily life?",[1,2,3].map(id=>[id,L.jobTier[id]]),p.jobTier)}
+      ${select("equipment","Where will you train?",R.EQUIPMENT.map(id=>[id,L.equipment[id]]),p.equipment)}
+      ${select("daysPerWeek","Days available each week",Array.from({length:7},(_,i)=>[i+1,`${i+1} day${i?"s":""}`]),p.daysPerWeek)}
+      ${select("minutes","How much time do you have?",[[20,"20 minutes or less"],[30,"30 minutes"],[45,"45 minutes"],[60,"60 minutes or more"]],p.minutes)}
+    </fieldset>
+    <p class="note">${account.member ? "Your answers are saved privately to your profile. You can edit them any time." : "Preview only — no profile is saved."} CGA's existing safety screening and effort caps still apply.</p>
+    <button type="submit">${account.member ? "Save &amp; find my program" : "Preview my program"}</button>
+  </form>`;
+};
+
+const finderPage = (account, entitlements, answers, result, profile = {}) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -556,14 +627,9 @@ ${programCard(result.program, {recommended:true, held:entitlements.includes(resu
 <h2>Also a good fit</h2>
 ${result.alternatives.map(id => programCard(id, {held:entitlements.includes(id)})).join("")}
 <p><a href="/programs/find">Answer again</a> · <a href="/programs">See all programs</a></p>` : `<h1>Find my program</h1>
-<p>Four quick questions. We’ll point you to the program that fits your goal, experience, equipment and schedule.</p>
+<p>Strength that fits your sport, work, goals and schedule.</p>
 ${result && !result.ok ? `<p role="alert"><strong>${esc(result.error)}</strong></p>` : ""}
-<form class="finder" method="get" action="/programs/find">
-${[["goal", "What’s your main goal?"], ["experience", "How much lifting have you done?"], ["equipment", "Where will you train?"], ["time", "How much time do you have?"]].map(([key, legend]) =>
-  `<fieldset><legend>${esc(legend)}</legend>${cgaProgramMatch.FINDER[key].map(([value, label]) =>
-    `<label><input type="radio" name="${key}" value="${esc(value)}"${answers?.[key] === value ? " checked" : ""} required> ${esc(label)}</label>`).join("")}</fieldset>`).join("\n")}
-<button type="submit">Show my program</button>
-</form>
+${intakeForm(account,profile)}
 <p><a href="/programs">See all programs</a></p>`}
 ${glossaryHTML()}
 </main>
@@ -664,7 +730,62 @@ async function recommendedProgram(env, account) {
       if (row?.program && memberProgram(row.program)) return row.program;
     } catch { /* no assessment table yet */ }
   }
+  // For web members the saved intake is the recommendation shown in the
+  // program picker. This does not change the selected program or grants.
+  if (account.member && !account.underage) {
+    try {
+      const profile = await finderProfile(env,account);
+      if (profile.pathway && profile.minutes) {
+        const match = cgaProgramMatch.profileMatch(profile);
+        if (match.ok && memberProgram(match.program)) return match.program;
+      }
+    } catch { /* fall back to the existing home program */ }
+  }
   return memberProgram(account.home) ? account.home : null;
+}
+async function finderProfile(env, account) {
+  if (!account.member) return {};
+  await ensureMembership(env);
+  const row = await env.DB.prepare("SELECT profile FROM member_profiles WHERE user_id = ?").bind(account.id).first();
+  if (row) { try { return JSON.parse(row.profile); } catch {} }
+  const assessment = await env.DB.prepare("SELECT answers FROM onboarding_assessments WHERE user_id = ?").bind(account.id).first();
+  let profile = {};
+  if (assessment) { try { profile = cgaProfileRules.fromAssessment(JSON.parse(assessment.answers)) ?? {}; } catch {} }
+  if (account.birthYear && !profile.birthYear) profile.birthYear = account.birthYear;
+  return profile;
+}
+const finderResponse = html => new Response(html,{headers:{...responseHeaders,"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+async function finderProfileRoute(request, env, account, url) {
+  if (request.method !== "POST") return json({error:"Method not allowed"},405);
+  if (request.headers.get("Origin") !== url.origin) return json({error:"Invalid request origin"},403);
+  if (account.member && account.underage) return finderResponse(underagePage(account));
+  if (previewReferer(request)) return json({error:"Control-room previews are read-only"},403);
+  const R = cgaProfileRules;
+  let data;
+  try { data = await request.formData(); } catch { return json({error:"Invalid profile submission"},400); }
+  const num = key => {const v=data.get(key);return v == null || v === "" ? null : Number(v);};
+  const units = data.get("units");
+  const metric = units === "metric";
+  const ft = num("heightFt"), inch = num("heightIn");
+  const height = metric ? num("heightCm") : ft == null ? null : R.ftInToCm(ft,inch ?? 0);
+  const lb = num("weightLb");
+  const profile = {units,birthYear:num("birthYear"),heightCm:height,weightKg:metric ? num("weightKg") : lb == null ? null : R.lbToKg(lb),
+    pathway:data.get("pathway"),sport:data.get("sport"),experience:data.get("experience"),goals:data.getAll("goals"),
+    jobTier:num("jobTier"),equipment:data.get("equipment"),daysPerWeek:num("daysPerWeek"),minutes:num("minutes")};
+  const entitlements = account.member ? await memberEntitlements(env,account.id) : [];
+  const valid = R.validate(profile);
+  const incomplete = !profile.pathway || !profile.sport || !profile.minutes;
+  const badHeight = !metric && ((ft != null && (!Number.isInteger(ft) || ft < 3 || ft > 7)) || (inch != null && (!Number.isInteger(inch) || inch < 0 || inch > 11)) || (ft == null && inch != null));
+  const result = !valid.ok ? valid : incomplete ? {ok:false,error:"Complete the training pathway, sport and session length."} :
+    badHeight ? {ok:false,error:"Check your height."} : cgaProgramMatch.profileMatch(profile);
+  if (result.ok && account.member) {
+    await ensureMembership(env);
+    const normalized = R.normalize(profile);
+    await env.DB.prepare(`INSERT INTO member_profiles (user_id,profile,updated_at) VALUES (?,?,?)
+      ON CONFLICT(user_id) DO UPDATE SET profile=excluded.profile,updated_at=excluded.updated_at`)
+      .bind(account.id, JSON.stringify(normalized), new Date().toISOString()).run();
+  }
+  return finderResponse(finderPage(account, entitlements, null, result, profile));
 }
 async function finderRoute(request, env, account, url) {
   if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
@@ -673,9 +794,11 @@ async function finderRoute(request, env, account, url) {
   const entitlements = account.member ? await memberEntitlements(env, account.id) : [];
   const answers = Object.fromEntries(["goal", "experience", "equipment", "time"].map(key => [key, url.searchParams.get(key)]));
   const asked = Object.values(answers).some(Boolean);
-  const result = asked ? cgaProgramMatch.quickMatch(answers) : null;
-  return new Response(finderPage(account, entitlements, answers, result),
-    {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+  if (account.member && account.underage) return finderResponse(underagePage(account));
+  const profile = asked ? {} : await finderProfile(env,account);
+  const result = asked ? cgaProgramMatch.quickMatch(answers) :
+    url.searchParams.get("personal") === "1" && profile.pathway && profile.minutes ? cgaProgramMatch.profileMatch(profile) : null;
+  return finderResponse(finderPage(account, entitlements, answers, result, profile));
 }
 async function programsRoute(request, env, account, url) {
   if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
@@ -732,10 +855,10 @@ async function journal(request, env, userId, url) {
   }
   if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
   const row = await env.DB.prepare(`
-    INSERT INTO training_logs (user_id, data) VALUES (?, json_patch('{}', ?))
-    ON CONFLICT(user_id) DO UPDATE SET data = json_patch(training_logs.data, ?)
+    INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
+    ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}
     RETURNING data
-  `).bind(userId, JSON.stringify(patch), JSON.stringify(patch)).first();
+  `).bind(userId, JSON.stringify(patch)).first();
   return json(JSON.parse(row.data));
 }
 
@@ -1815,6 +1938,11 @@ const worker = {
         if (resolved.kind !== "one") return Response.redirect(new URL("/",url));
       }
       return new Response(assets["/custom-training.html"].replace("__CUSTOM_ACCOUNT__",esc(account.id)), {headers:{...responseHeaders,"Content-Type":"text/html; charset=utf-8"}});
+    }
+    if (url.pathname === "/programs/profile-match") {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      try { return await finderProfileRoute(request,env,account,url); }
+      catch { return json({error:"Programs temporarily unavailable"},503); }
     }
     if (url.pathname === "/programs/find") {
       if (!account) return Response.redirect(new URL("/signin", url));

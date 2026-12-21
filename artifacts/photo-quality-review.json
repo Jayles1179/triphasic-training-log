@@ -42,13 +42,6 @@
       "note": "Cross-arm front rack, bar supported on front shoulders, stance and upright squat visible in both panels."
     },
     {
-      "exercise": "Bench-supported dumbbell row",
-      "slug": "bench-supported-dumbbell-row-878fe61a",
-      "sha256": "e5ef1cead71bd898d90b42b12a089dfea10edc8630d7646367bbdbb49d13845a",
-      "bytes": 34940,
-      "note": "One hand and knee on a flat bench with a flat back; the working arm hangs, then the elbow rows the hex dumbbell to the lower ribs."
-    },
-    {
       "exercise": "Bent-over dumbbell row",
       "slug": "bent-over-dumbbell-row-67e5ab98",
       "sha256": "b8c1996b251d5c3b05cf9d81350260c374a8decbefbbfa5145ba64325d572a00",
@@ -282,6 +275,10 @@
     {
       "exercise": "Dumbbell overhead press",
       "reason": "Canva candidate fused both dumbbells into one bar-like shape overhead. Retain existing guide, pending realistic replacement."
+    },
+    {
+      "exercise": "Bench-supported dumbbell row",
+      "reason": "Candidate supports one hand and knee on a flat bench; PULSE and Essentials prescribe chest against an incline pad with one dumbbell. Existing guide remains pending an exact replacement."
     }
   ],
   "remaining_procedural": [
@@ -416,6 +413,10 @@
     {
       "exercise": "Below-knee hang power clean",
       "slug": "below-knee-hang-power-clean-4ce5359f"
+    },
+    {
+      "exercise": "Bench-supported dumbbell row",
+      "slug": "bench-supported-dumbbell-row-878fe61a"
     },
     {
       "exercise": "Benchmark — broad jump",

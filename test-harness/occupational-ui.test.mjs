@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
@@ -41,7 +42,7 @@ test("built Worker: every daily check-in is scored with Readiness Rubric v2, sav
      w.fetch=(input,init={})=>{const headers=new Headers(init.headers||{});headers.set("Cookie",cookie);headers.set("Origin",origin);return fetch(new URL(typeof input==="string"?input:input.url,origin),{...init,headers});};
    }});
    const w=dom.window,d=w.document;
-   await until(()=>d.querySelector("[data-cga-job]")&&d.querySelector("#journal-status")?.textContent==="Log synced");
+   await until(()=>openDetailedPreflight(d)&&d.querySelector("[data-cga-job]")&&d.querySelector("#journal-status")?.textContent==="Log synced");
    const click=selector=>{const el=d.querySelector(selector);assert.ok(el,selector);el.click();};
    assert.equal(d.querySelector("#occupational-checkin"),null,"the separate optional form is folded into the check-in");
    // Heavy physical job, a hard day, low energy, sore, 5½–7 h sleep: the

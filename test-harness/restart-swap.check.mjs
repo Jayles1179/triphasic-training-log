@@ -75,6 +75,7 @@ try {
 
   // --- Swap exercise on the set card -----------------------------------------
   click(doc.querySelector("#start-workout"));
+  if (doc.querySelector("[data-preflight-start]")) click(doc.querySelector("[data-preflight-start]"));
   await until(takeover);
   check("Start workout stamps the current plan on the day", window.eval("state").sessions["0-0"]?.cycleVersion === 1);
   for (let i = 0; i < 3; i++) {
@@ -116,6 +117,7 @@ try {
   check("focus exited and the transient set cursor cleared", !takeover() && window.eval("flowNextKey")===null && window.eval("flowRestingKey")===null);
   check("no reset is left pending once the server confirmed it", Object.keys(window.eval("pendingJournalResets")).length === 0);
   click(doc.querySelector("#start-workout"));
+  if (doc.querySelector("[data-preflight-start]")) click(doc.querySelector("[data-preflight-start]"));
   await until(takeover);
   await until(() => /Exercise 1 of .* (?:Set|Attempt) 1 of /i.test(doc.querySelector("#cga-work-bar .cga-where")?.textContent ?? ""));
   check("a fresh start opens exercise one, set one", /Exercise 1 of .* (?:Set|Attempt) 1 of /i.test(doc.querySelector("#cga-work-bar .cga-where")?.textContent ?? ""), doc.querySelector("#cga-work-bar .cga-where")?.textContent);

@@ -1,3 +1,4 @@
+import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Exercise demo videos — Jason's STANDING RULE (2026-12-14): every exercise
 // on every template, current and future, opens a demonstration video when
 // the member taps it. Replaces the "Show me how" photo book.
@@ -170,7 +171,7 @@ async function loadApp(cookie) {
       };
     }
   });
-  await until(() => dom.window.document.querySelector(".exercise, [data-rpe-checkin='energy']"), 10000);
+  await until(() => (dom.window.document.querySelector(".exercise") || openDetailedPreflight(dom.window.document)), 10000);
   return dom;
 }
 // Fill whatever a template asks for before a day deploys (Tempered's
@@ -178,6 +179,7 @@ async function loadApp(cookie) {
 async function deployIfAsked(dom) {
   const doc = dom.window.document;
   if (doc.querySelector(".exercise")) return true;
+  openDetailedPreflight(doc);
   for (const [lift, value] of [["squat", 315], ["bench", 225], ["deadlift", 405]]) {
     const input = doc.querySelector(`[data-conj-max="${lift}"]`);
     if (input) { input.value = String(value); input.dispatchEvent(new dom.window.Event("change", { bubbles: true })); }

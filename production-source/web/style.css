@@ -1409,3 +1409,64 @@ body.cga-coach-sheet .cga-workout-coach{outline:3px solid var(--accent)}
   body.cga-takeover:not(.cga-circuit) .workout-panel .technique{margin:0 0 6px}
   body:not(.cga-takeover):not(.cga-lookback) .workout-panel.panel{padding-bottom:16px}
 }
+
+/* Pre-flight: a native modal, bottom-aligned on phones, no readiness UI in the exercise feed. */
+.cga-preflight { color:#F1F5F9; background:#111C2C; border:1px solid #314359; border-radius:22px;
+  max-width: min(460px, calc(100vw - 24px)); width:100%; max-height:calc(100dvh - 32px);
+  margin:auto; padding:0; overflow:auto; box-sizing:border-box; box-shadow:0 18px 80px #0009; }
+.cga-preflight::backdrop { background:rgba(3,9,18,.78); backdrop-filter:blur(3px); }
+.cga-preflight-inner { padding:20px 20px max(20px,env(safe-area-inset-bottom)); }
+.cga-preflight-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.cga-preflight-head h2 { font-size:25px; line-height:1.15; margin:3px 0 6px; color:#F8FAFC; }
+.cga-preflight-head p { font-size:14px; margin:0; color:#B6C5D8; }
+.cga-preflight-close { min-width:44px; min-height:44px; border:0; background:#1E2D41; color:#DCE7F5; border-radius:12px; font-size:24px; cursor:pointer; }
+.cga-preflight-zone { margin:20px 0 16px; color:var(--pf-zone); background:#19273A; border:1px solid var(--pf-zone); padding:12px 14px; border-radius:14px; }
+.cga-preflight [data-color="red"], .cga-preflight-pill[data-color="red"] { --pf-zone:#F87171; }
+.cga-preflight [data-color="amber"], .cga-preflight-pill[data-color="amber"] { --pf-zone:#FBBF66; }
+.cga-preflight [data-color="yellow"], .cga-preflight-pill[data-color="yellow"] { --pf-zone:#FDE047; }
+.cga-preflight [data-color="lime"], .cga-preflight-pill[data-color="lime"] { --pf-zone:#BEF264; }
+.cga-preflight [data-color="green"], .cga-preflight-pill[data-color="green"] { --pf-zone:#4ADE80; }
+.cga-preflight-zone>div { display:flex; gap:10px; align-items:center; justify-content:space-between; }
+.cga-preflight-zone strong { font-size:28px; font-variant-numeric:tabular-nums; line-height:1.1; }
+.cga-preflight-zone [data-preflight-zone] { border-radius:99px; border:1px solid currentColor; padding:4px 10px; font-size:14px; font-weight:800; }
+.cga-preflight-zone p { margin:9px 0 0; color:#E2E8F0; line-height:1.4; font-size:14px; min-height:40px; }
+.cga-preflight-range { display:block; width:100%; }
+.cga-preflight-range .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.cga-preflight-range input[type="range"] { appearance:none; -webkit-appearance:none; display:block; margin:0; width:100%;
+  height:52px; border:0; border-radius:999px; cursor:pointer; touch-action:pan-y;
+  background:linear-gradient(90deg,#DC2626 0%,#EF6B27 24%,#FACC15 51%,#A3E635 75%,#16A34A 100%); }
+.cga-preflight-range input::-webkit-slider-runnable-track { height:52px; background:transparent; border-radius:999px; }
+.cga-preflight-range input::-moz-range-track { height:52px; background:transparent; border-radius:999px; }
+.cga-preflight-range input::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:46px; height:46px; margin-top:3px;
+  border:3px solid #0B1524; border-radius:50%; background:#F8FAFC; box-shadow:0 2px 7px #0008; }
+.cga-preflight-range input::-moz-range-thumb { width:40px; height:40px; border:3px solid #0B1524; border-radius:50%; background:#F8FAFC; box-shadow:0 2px 7px #0008; }
+.cga-preflight-endpoints { display:flex; justify-content:space-between; gap:8px; color:#C5D1DF; font-size:12px; margin-top:8px; }
+.cga-preflight-context { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .2s ease,opacity .2s ease; }
+.cga-preflight-context.is-open { grid-template-rows:1fr; opacity:1; }
+.cga-preflight-context-inner { overflow:hidden; min-height:0; }
+.cga-preflight-context-inner p { color:#E2E8F0; font-size:14px; margin:18px 0 8px; }
+.cga-preflight-context-inner small { color:#9DAFC4; font-size:12px; }
+.cga-preflight-tags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:2px; }
+.cga-preflight-tags button { min-height:44px; border:1px solid #455973; border-radius:12px; background:#1B2A3D; color:#E2E8F0; font-size:13px; font-weight:650; padding:8px 5px; cursor:pointer; }
+.cga-preflight-tags button[aria-pressed="true"] { background:#213A53; border-color:#7DD3FC; color:#C5EFFF; box-shadow:inset 0 0 0 1px #7DD3FC; }
+.cga-preflight-start,.cga-preflight-skip { display:block; width:100%; min-height:48px; border-radius:12px; cursor:pointer; font-weight:800; font-size:16px; }
+.cga-preflight-start { margin:20px 0 4px; border:1px solid #7DD3FC; background:#7DD3FC; color:#0A202E; }
+.cga-preflight-skip { border:0; background:transparent; color:#B8D7F0; font-weight:600; font-size:14px; }
+.cga-preflight button:disabled { opacity:.45; cursor:not-allowed; }
+.cga-preflight :focus-visible,.cga-preflight-pill:focus-visible { outline:3px solid #E0F2FE; outline-offset:3px; }
+.cga-preflight-details { margin-top:4px; border-top:1px solid #304357; }
+.cga-preflight-details summary { min-height:44px; display:flex; align-items:center; gap:8px; color:#B8C9DC; cursor:pointer; font-size:13px; }
+.cga-preflight-details summary::before { content:"+"; font-size:18px; }
+.cga-preflight-details[open] summary::before { content:"−"; }
+.cga-preflight-details .rpe-picker { margin:0; }
+.cga-preflight-safety,.cga-preflight-hold { font-size:12px; line-height:1.4; color:#B8C9DC; margin:8px 0 0; }
+.cga-preflight-hold { color:#FCA5A5; }
+.cga-preflight-pill { display:inline-flex; align-items:center; gap:10px; min-height:44px; max-width:100%; font-size:13px;
+  font-weight:700; color:var(--pf-zone); background:#182639; border:1px solid #42546B; border-radius:999px; padding:6px 12px; cursor:pointer; margin:3px 0; }
+.cga-preflight-pill span:last-child { font-size:19px; line-height:1; }
+.cga-about-line { display:flex; align-items:center; gap:8px; min-height:44px; color:var(--muted,#A8B6C8); }
+.cga-about-line a { display:inline-flex; align-items:center; min-height:44px; }
+@media(max-width:600px) {
+  .cga-preflight { position:fixed; inset:auto 0 0; margin:0 auto; max-width:none; width:100%; max-height:calc(100dvh - 10px); border-radius:22px 22px 0 0; }
+}
+@media(prefers-reduced-motion:reduce) { .cga-preflight-context { transition:none; } }
