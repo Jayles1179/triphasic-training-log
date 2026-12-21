@@ -63,6 +63,13 @@
       "note": "Checked the exact floor bridge in both panels: padded bar at the hip crease, no bench, shoulders remain down, feet flat, and hips rise without a lower-back arch."
     },
     {
+      "exercise": "Barbell Romanian deadlift",
+      "slug": "barbell-romanian-deadlift-66052fc1",
+      "sha256": "a239f70250a0ca869ab90189b5c0dd380a289d0fb83730d21f7dc3cdbf825d69",
+      "bytes": 86126,
+      "note": "Both panels show a loaded barbell, feet planted and arms long. The second shows a hip hinge, slight knee flexion and bar close to the shins."
+    },
+    {
       "exercise": "Barbell speed deadlift",
       "slug": "barbell-speed-deadlift-4e8d4000",
       "sha256": "c3858b118160988c35d40fdbdd1cf00d182d0dab2d76e8c21c4d8216d71a318a",
@@ -103,6 +110,13 @@
       "sha256": "398145772aaff7537bcf0f8f804193a40acbc60206aff3b7c6d2a69d2ad14ab0",
       "bytes": 75476,
       "note": "Both stills show the same unloaded movement, flat-footed stance and side-view framing. The first is a soft-knee hip hinge; the second finishes upright without jumping or leaning backward."
+    },
+    {
+      "exercise": "Cable glute kickback",
+      "slug": "cable-glute-kickback-cad8ed1f",
+      "sha256": "4289c1d3e3665d76e89bfb5bcd594b3e058a231eb19d32949d18efa84b11c985",
+      "bytes": 57688,
+      "note": "A low cable and ankle cuff are visible in both panels; standing leg remains supported while the cuffed leg moves rearward."
     },
     {
       "exercise": "Cable Pallof press",
@@ -210,6 +224,13 @@
       "note": "One foot starts flat on the platform; both feet finish on top with a dumbbell held in each hand."
     },
     {
+      "exercise": "Dumbbell swing",
+      "slug": "dumbbell-swing-07d34e02",
+      "sha256": "b1bf9073ed421f6702019bea21bea9ff915dbd0ee698fad09cc00e159afc8fcb",
+      "bytes": 89892,
+      "note": "Single dumbbell held with both hands, visible hip hinge to tall stance with long arms at shoulder height."
+    },
+    {
       "exercise": "Farmer carry",
       "slug": "farmer-carry-06325cfd",
       "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
@@ -222,6 +243,13 @@
       "sha256": "174f950156bcc52c0ebde6982ce454c9ee7e6e56f1eaf491d6d432f26402c540",
       "bytes": 74812,
       "note": "Reviewed these two exact positions against Farmer's carry. This name uses the same motion and equipment as Farmer carry; the workout supplies the prescribed pace, load and reps."
+    },
+    {
+      "exercise": "Frog pump",
+      "slug": "frog-pump-91281bd2",
+      "sha256": "5ea256bf6cd58b438f36b08996c503893dd86528cb47c9cbef4e6652f1774ce9",
+      "bytes": 78538,
+      "note": "Soles together, knees turned out, shoulders on mat; the second panel shows elevated hips distinct from a standard glute bridge."
     },
     {
       "exercise": "Glute bridge",
@@ -243,6 +271,13 @@
       "sha256": "9094a4d630260c50f5ebc31c46f2804a36f7c3129ca3c25423cb792e93f13296",
       "bytes": 65210,
       "note": "Hip-width stance, training bar stays on upper back, both feet stay flat, and hips move back without turning the hinge into a squat. Head follows the torso."
+    },
+    {
+      "exercise": "Hamstring walkout",
+      "slug": "hamstring-walkout-258cb0e8",
+      "sha256": "f4253cea413e4acd7fb8a08b3c6a3e8b235b7f6b8c6151fd895089d6c8466a4a",
+      "bytes": 78158,
+      "note": "Vertically stacked A/B panels show both heels moving farther from hips and knees extending while shoulders stay on the mat and hips remain slightly elevated; return cue specifies alternating small steps."
     },
     {
       "exercise": "Hex-bar deadlift",
@@ -544,10 +579,6 @@
       "slug": "barbell-overhead-press-22b5faf7"
     },
     {
-      "exercise": "Barbell Romanian deadlift",
-      "slug": "barbell-romanian-deadlift-66052fc1"
-    },
-    {
       "exercise": "Barbell row",
       "slug": "barbell-row-41e34473"
     },
@@ -662,10 +693,6 @@
     {
       "exercise": "Cable face pull",
       "slug": "cable-face-pull-17200d41"
-    },
-    {
-      "exercise": "Cable glute kickback",
-      "slug": "cable-glute-kickback-cad8ed1f"
     },
     {
       "exercise": "Cable hip abduction",
@@ -820,10 +847,6 @@
       "slug": "dumbbell-suitcase-carry-b488753c"
     },
     {
-      "exercise": "Dumbbell swing",
-      "slug": "dumbbell-swing-07d34e02"
-    },
-    {
       "exercise": "Dumbbell thruster",
       "slug": "dumbbell-thruster-fbbfb46e"
     },
@@ -932,10 +955,6 @@
       "slug": "flat-walk-cc492e3f"
     },
     {
-      "exercise": "Frog pump",
-      "slug": "frog-pump-91281bd2"
-    },
-    {
       "exercise": "Gentle mobility",
       "slug": "gentle-mobility-064ac15e"
     },
@@ -1002,10 +1021,6 @@
     {
       "exercise": "Half-kneeling thoracic rotation",
       "slug": "half-kneeling-thoracic-rotation-36341c9f"
-    },
-    {
-      "exercise": "Hamstring walkout",
-      "slug": "hamstring-walkout-258cb0e8"
     },
     {
       "exercise": "Hand-release push-up",
