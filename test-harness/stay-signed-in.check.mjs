@@ -40,6 +40,9 @@ const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "ut
 
 const JASON_PIN = "jason-test-pin", MEGAN_PIN = "megan-test-pin", RPE_PIN = "rpe-test-pin";
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(schema);
 const env = {
   DB: { prepare(sql) {
@@ -119,13 +122,13 @@ try {
   let straightIn = 0;
   for (let visit = 0; visit < 10; visit++) if (goesStraightIn(await openDoor(first.cookie))) straightIn++;
   check("(c) ten more visits through the door — never asked for the PIN", straightIn === 10, `${straightIn}/10`);
-  await postMembers(jason.cookie, { action: "screenclear", user_id: "chris-cousin" });
-  await postMembers(jason.cookie, { action: "grant", user_id: "chris-cousin", program: "rpe" }); // already held
+  await postMembers(jason.cookie, { action: "screenclear", user_id: idOf("Chris Cousin") });
+  await postMembers(jason.cookie, { action: "grant", user_id: idOf("Chris Cousin"), program: "rpe" }); // already held
   check("(c) coach clearance and a duplicate grant keep the member signed in",
     goesStraightIn(await openDoor(first.cookie)) && await journalStatus(first.cookie) === 200);
 
   // (d) a new program
-  const grantNotice = await postMembers(jason.cookie, { action: "grant", user_id: "chris-cousin", program: "athlete" });
+  const grantNotice = await postMembers(jason.cookie, { action: "grant", user_id: idOf("Chris Cousin"), program: "athlete" });
   check("(d) the station says the member enters their PIN once for the new program",
     grantNotice.includes("enter their PIN once"));
   check("(d) a new program ends the old session — the old cookie is refused",
@@ -136,14 +139,14 @@ try {
     second.status === 303 && second.cookie !== first.cookie && /Max-Age=34560000/.test(second.setCookie));
   const picker = await (await fetch(origin + "/", { headers: { Cookie: second.cookie } })).text();
   check("(d) the new program is there", picker.includes("Your programs") && picker.includes("Athlete") &&
-    JSON.stringify(grantsOf("chris-cousin")) === JSON.stringify(["athlete", "rpe"]));
+    JSON.stringify(grantsOf(idOf("Chris Cousin"))) === JSON.stringify(["athlete", "rpe"]));
   check("(d) from then on the door goes straight in again", goesStraightIn(await openDoor(second.cookie)));
-  await postMembers(jason.cookie, { action: "revoke", user_id: "chris-cousin", program: "athlete" });
+  await postMembers(jason.cookie, { action: "revoke", user_id: idOf("Chris Cousin"), program: "athlete" });
   check("(c) revoking a program does not sign the member out",
     goesStraightIn(await openDoor(second.cookie)) && await journalStatus(second.cookie) === 200);
 
   // (e) renewal
-  const renewal = await postMembers(jason.cookie, { action: "newpin", user_id: "chris-cousin" });
+  const renewal = await postMembers(jason.cookie, { action: "newpin", user_id: idOf("Chris Cousin") });
   const newPin = issuedPin(renewal);
   check("(e) renewal (New PIN) issues a fresh PIN and says it is entered once",
     !!newPin && newPin !== pin && renewal.includes("enter this one once"));
@@ -155,7 +158,7 @@ try {
     third.status === 303 && third.cookie !== second.cookie && await journalStatus(third.cookie) === 200);
   check("(e) and from then on the door goes straight in", goesStraightIn(await openDoor(third.cookie)));
 
-  await postMembers(jason.cookie, { action: "disable", user_id: "chris-cousin" });
+  await postMembers(jason.cookie, { action: "disable", user_id: idOf("Chris Cousin") });
   check("a disabled member is signed out and the door asks for the PIN",
     await journalStatus(third.cookie) === 401 && (await openDoor(third.cookie)).askedForPin);
 } finally {

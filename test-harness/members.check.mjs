@@ -59,6 +59,9 @@ const SECRET = "members-test-secret";
 const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64url");
 
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(schema);
 const env = {
   DB: { prepare(sql) {
@@ -136,18 +139,20 @@ try {
   const samPin = issuedPin(created);
   check("(b) creating Sam Carter shows a fresh 6-digit PIN once", !!samPin, samPin ?? "none shown");
   check("(b) the member is listed with a slug id",
-    created.includes("Sam Carter") && created.includes("sam-carter"));
-  const samRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'sam-carter'").get();
+    created.includes("Sam Carter") && created.includes(idOf("Sam Carter")));
+  check("(b) the internal member ID is random, not derived from the name",
+    /^m-[0-9a-f]{12}$/.test(idOf("Sam Carter") ?? "") && !/sam|carter/i.test(idOf("Sam Carter")));
+  const samRow = database.prepare("SELECT * FROM accounts WHERE user_id = '" + idOf("Sam Carter") + "'").get();
   check("(b) the database stores the PIN's HMAC, never the PIN",
     !!samRow && samRow.pin_hash === hmac("pin:" + samPin) && samRow.pin_hash !== samPin &&
-    samRow.session_hash === hmac("sam-carter") && samRow.program === "rpe" && samRow.disabled === 0);
+    samRow.session_hash === hmac(idOf("Sam Carter")) && samRow.program === "rpe" && samRow.disabled === 0);
 
   const sam = await signin(samPin);
   check("(c) the member signs in; the cookie is HMAC of the member id",
-    sam.status === 303 && sam.cookie === "triphasic_session=" + hmac("sam-carter"));
+    sam.status === 303 && sam.cookie === "triphasic_session=" + hmac(idOf("Sam Carter")));
   const samShell = await (await fetch(origin + "/", { headers: { Cookie: sam.cookie } })).text();
   check("(c) the member's shell is the RPE template",
-    /name="journal-account" content="sam-carter"/.test(samShell) &&
+    new RegExp('name="journal-account" content="' + idOf("Sam Carter") + '"').test(samShell) &&
     /name="program-id" content="rpe"/.test(samShell) &&
     /<script src="program-rpe\.js" defer>/.test(samShell) &&
     samShell.includes("RPE") && samShell.includes("TRAINING"));
@@ -167,7 +172,7 @@ try {
   const namesakeSession = await signin(namesakePin);
   check("(d) a member named Jason gets a suffixed id and lands on the member account",
     !!namesakePin && namesakePin !== JASON_PIN && namesakeSession.status === 303 &&
-    namesakeSession.cookie === "triphasic_session=" + hmac("jason-2") &&
+    namesakeSession.cookie === "triphasic_session=" + hmac(idOf("Jason")) &&
     namesakeSession.cookie !== jason.cookie);
 
   const morePins = [];
@@ -179,7 +184,7 @@ try {
     allPins.every(Boolean) && new Set(allPins).size === allPins.length &&
     !allPins.includes(JASON_PIN) && !allPins.includes(MEGAN_PIN) && !allPins.includes(RPE_PIN));
 
-  const reissued = await (await postMembers(jason.cookie, { action: "newpin", user_id: "sam-carter" })).text();
+  const reissued = await (await postMembers(jason.cookie, { action: "newpin", user_id: idOf("Sam Carter") })).text();
   const samPin2 = issuedPin(reissued);
   check("(f) New PIN shows a fresh PIN", !!samPin2 && samPin2 !== samPin);
   check("(f) the old PIN no longer signs in", (await signin(samPin)).status === 401);
@@ -190,11 +195,11 @@ try {
     sam2.status === 303 && sam2.cookie !== sam.cookie &&
     (await getJournal(sam2.cookie)).sessions["0-0"].note === "sam was here");
 
-  await postMembers(jason.cookie, { action: "disable", user_id: "sam-carter" });
+  await postMembers(jason.cookie, { action: "disable", user_id: idOf("Sam Carter") });
   check("(g) a disabled member cannot sign in", (await signin(samPin2)).status === 401);
   check("(g) a disabled member's existing session is dead too",
     (await fetch(origin + "/api/journal", { headers: { Cookie: sam2.cookie } })).status === 401);
-  await postMembers(jason.cookie, { action: "enable", user_id: "sam-carter" });
+  await postMembers(jason.cookie, { action: "enable", user_id: idOf("Sam Carter") });
   check("(g) re-enabling restores sign-in", (await signin(samPin2)).status === 303);
 
   const sam3 = await signin(samPin2);
@@ -205,7 +210,7 @@ try {
   });
   const stationAfter = await (await getMembers(jason.cookie)).text();
   check("(h) the member's survey answer shows on the station under the member's id",
-    stationAfter.includes("sam-carter") && stationAfter.includes("Rest felt long on squats") &&
+    stationAfter.includes(idOf("Sam Carter")) && stationAfter.includes("Rest felt long on squats") &&
     stationAfter.includes("Feel: Smooth"));
 
   check("(i) the create form offers the program picker with RPE as the default",
@@ -215,7 +220,7 @@ try {
     { action: "create", name: "Pat Athlete", program: "athlete" })).text();
   const patPin = issuedPin(athleteCreated);
   check("(i) creating an athlete member shows a fresh PIN once", !!patPin, patPin ?? "none shown");
-  const patRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'pat-athlete'").get();
+  const patRow = database.prepare("SELECT * FROM accounts WHERE user_id = '" + idOf("Pat Athlete") + "'").get();
   check("(i) the athlete member's row stores program athlete",
     !!patRow && patRow.program === "athlete" && patRow.pin_hash === hmac("pin:" + patPin));
   check("(i) the station list names the member's program",
@@ -223,10 +228,10 @@ try {
     athleteCreated.includes("RPE template"));
   const pat = await signin(patPin);
   check("(i) the athlete member signs in with the member cookie",
-    pat.status === 303 && pat.cookie === "triphasic_session=" + hmac("pat-athlete"));
+    pat.status === 303 && pat.cookie === "triphasic_session=" + hmac(idOf("Pat Athlete")));
   const patShell = await (await fetch(origin + "/", { headers: { Cookie: pat.cookie } })).text();
   check("(i) the athlete member's shell is the Athlete template",
-    /name="journal-account" content="pat-athlete"/.test(patShell) &&
+    new RegExp('name="journal-account" content="' + idOf("Pat Athlete") + '"').test(patShell) &&
     /name="program-id" content="athlete"/.test(patShell) &&
     /<script src="program-athlete\.js" defer>/.test(patShell) &&
     patShell.includes("ATHLETE") && patShell.includes("TRAINING"));
@@ -239,7 +244,7 @@ try {
     (await getJournal(sam2.cookie)).sessions["0-0"].note === "sam was here");
   const bogus = await (await postMembers(jason.cookie,
     { action: "create", name: "Default Dan", program: "nonsense" })).text();
-  const danRow = database.prepare("SELECT * FROM accounts WHERE user_id = 'default-dan'").get();
+  const danRow = database.prepare("SELECT * FROM accounts WHERE user_id = '" + idOf("Default Dan") + "'").get();
   check("(i) an unrecognized program value falls back to the RPE default",
     !!danRow && danRow.program === "rpe" && !!issuedPin(bogus));
 
@@ -247,7 +252,7 @@ try {
   // first program as an entitlement row, and each member row carries a
   // grant/revoke toggle per registry program.
   const samGrants = () => database.prepare(
-    "SELECT program FROM entitlements WHERE user_id = 'sam-carter' ORDER BY program").all()
+    "SELECT program FROM entitlements WHERE user_id = '" + idOf("Sam Carter") + "' ORDER BY program").all()
     .map(row => row.program);
   check("(j) creating a member records the first program as an entitlement",
     JSON.stringify(samGrants()) === JSON.stringify(["rpe"]));
@@ -257,17 +262,17 @@ try {
     stationToggles.includes('value="grant"') && stationToggles.includes("Grant Athlete") &&
     stationToggles.includes("programs: RPE Training"));
   const granted = await (await postMembers(jason.cookie,
-    { action: "grant", user_id: "sam-carter", program: "athlete" })).text();
+    { action: "grant", user_id: idOf("Sam Carter"), program: "athlete" })).text();
   check("(j) granting a second program records the entitlement and the row lists both",
     JSON.stringify(samGrants()) === JSON.stringify(["athlete", "rpe"]) &&
     granted.includes("programs: RPE Training · Athlete") && granted.includes("Revoke Athlete"));
   const revoked = await (await postMembers(jason.cookie,
-    { action: "revoke", user_id: "sam-carter", program: "athlete" })).text();
+    { action: "revoke", user_id: idOf("Sam Carter"), program: "athlete" })).text();
   check("(j) revoking removes the entitlement and the toggle flips back to grant",
     JSON.stringify(samGrants()) === JSON.stringify(["rpe"]) &&
     revoked.includes("Grant Athlete") && revoked.includes("programs: RPE Training"));
   const bogusGrant = await (await postMembers(jason.cookie,
-    { action: "grant", user_id: "sam-carter", program: "nonsense" })).text();
+    { action: "grant", user_id: idOf("Sam Carter"), program: "nonsense" })).text();
   check("(j) a grant for an unregistered program changes nothing",
     JSON.stringify(samGrants()) === JSON.stringify(["rpe"]) &&
     bogusGrant.includes("isn't on the list"));

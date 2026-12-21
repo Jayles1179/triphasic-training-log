@@ -1215,11 +1215,18 @@ async function uniquePin(env) {
   }
   return null;
 }
-function memberSlug(name, taken) {
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "member";
-  let id = base, suffix = 2;
-  while (taken.has(id)) id = `${base}-${suffix++}`;
-  return id;
+// Internal member IDs (Batch 3, 2026-12-21): random, never derived from
+// the member's name. The ID keys the journal rows, entitlements,
+// readiness and every other training record, and it is written into the
+// app shell, so a name-based slug put the member's full name into all of
+// them. "m-" + 12 random hex digits (48 bits); the display name stays
+// only in accounts.display_name. Existing IDs are left as they are.
+function newMemberId(taken) {
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    const id = "m-" + [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
+    if (!taken.has(id)) return id;
+  }
 }
 const SURVEY_LABELS = {feel:"Feel", match:"Energy match", goal:"Goal progress", length:"Session length", rest:"Rest times"};
 const membersPage = (members, entitlements, survey, notice, numbers) => `<!doctype html>
@@ -1340,7 +1347,7 @@ async function membersStation(request, env) {
         const existing = await env.DB.prepare("SELECT user_id FROM accounts").all();
         const taken = new Set([...ACCOUNTS.map(account => account.id),
           ...existing.results.map(row => row.user_id)]);
-        const id = memberSlug(name, taken);
+        const id = newMemberId(taken);
         const issued = await uniquePin(env);
         if (!issued) {
           notice = "Could not generate a unique PIN — try again.";
@@ -1357,7 +1364,7 @@ async function membersStation(request, env) {
           // Every program (Jason, 2026-12-18), unless the box is cleared.
           const everyProgram = form.get("all") === "1";
           if (everyProgram) await setAllAccess(env, id, true);
-          notice = `Account created for ${esc(name)}${everyProgram ? " with every program" : ""} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
+          notice = `Account created for ${esc(name)} (member ID <code>${id}</code>)${everyProgram ? " with every program" : ""} — their PIN is <strong>${issued.pin}</strong>. Give it to them now; it is not stored and will not be shown again.`;
         }
       }
     } else if (action === "grantall") {

@@ -115,6 +115,9 @@ execFileSync("node", ["scripts/build.mjs"], { cwd: source });
 const bundle = await readFile(new URL("dist/server/index.js", source));
 const { default: worker } = await import("data:text/javascript;base64," + bundle.toString("base64"));
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(await readFile(new URL("drizzle/0000_training_logs.sql", source), "utf8"));
 const env = { APP_PIN: "owner-pin", SESSION_SECRET: "pt-switch-secret",
   DB: { prepare(sql) { const st = database.prepare(sql); const b = (...v) => ({ first: async () => st.get(...v), run: async () => st.run(...v), all: async () => ({ results: st.all(...v) }) }); return { ...b(), bind: b }; } } };
@@ -130,7 +133,7 @@ const rpe = await pick("rpe");
 const midProgram = { sessions: { "0-0": { finished: "2026-12-01T18:00:00.000Z", sets: { squat: { "0": { load: 185, value: 5, rpe: 7, done: true } } } },
   "1-0": { finished: "2026-12-08T18:00:00.000Z", sets: { squat: { "0": { load: 190, value: 5, rpe: 7, done: true } } } } } };
 await send("/api/journal", { method: "PATCH", headers: { Cookie: rpe, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(midProgram) });
-const before = database.prepare("SELECT data FROM training_logs WHERE user_id = 'mid-switch'").get().data;
+const before = database.prepare("SELECT data FROM training_logs WHERE user_id = '" + idOf("Mid Switch") + "'").get().data;
 const shell = await (await send("/", { headers: { Cookie: rpe } })).text();
 check("the app shell loads the finder engine the PT uses", shell.includes('<script src="onboarding-match.js?v=20261218-cobalt" defer></script>') &&
   shell.indexOf("onboarding-match.js") < shell.indexOf("trainer.js"));
@@ -141,7 +144,7 @@ const ignitionShell = await (await send("/", { headers: { Cookie: ignition } }))
 check("mid-program, the member lands in the new program", ignitionShell.includes("program-ignition.js"));
 const ignitionJournal = await (await send("/api/journal", { headers: { Cookie: ignition } })).json();
 check("the new program starts with its own empty journal", Object.keys(ignitionJournal.sessions ?? {}).length === 0);
-check("the old program's journal is untouched by the switch", database.prepare("SELECT data FROM training_logs WHERE user_id = 'mid-switch'").get().data === before);
+check("the old program's journal is untouched by the switch", database.prepare("SELECT data FROM training_logs WHERE user_id = '" + idOf("Mid Switch") + "'").get().data === before);
 const back = await (await send("/api/journal", { headers: { Cookie: await pick("rpe") } })).json();
 check("switching back brings the old program's history back whole", back.sessions["1-0"]?.sets?.squat?.["0"]?.load === 190);
 
