@@ -1,3 +1,7 @@
+## 2026-12-20 — Realistic kettlebell hinge and wide-stance good morning (Refs #111)
+
+- Replace two placeholder cards with separately reviewed, exact-exercise photo pairs. Preserve logging and the barbell Romanian deadlift filming pilot. 354 procedural entries remain.
+
 ## 2026-12-20 — Realistic hip-hinge photos (Refs #111)
 
 - Replace placeholder art for Hip hinge drill and standard-stance Good morning with individually reviewed two-pose studio photos and movement-specific captions. Preserve the wide-stance variant and all workout logging. 356 procedural entries remain; the barbell Romanian deadlift video pilot is unchanged.

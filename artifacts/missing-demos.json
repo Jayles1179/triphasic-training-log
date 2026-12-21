@@ -4351,17 +4351,22 @@
       ],
       "slug": "kettlebell-romanian-deadlift-e581f441",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-kettlebell-romanian-deadlift-e581f441.webp",
-      "sha256": "c617898723a98dabc3c974608612d432879fa52d4611afa45b3bb26a602e8029",
-      "bytes": 9018,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
-      "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "sha256": "9f93e66d56d26ed31ffab34acfcc45dfdaea060003e7f506d492603097cd312d",
+      "bytes": 66268,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand tall, both hands on one bell",
+      "right": "Hinge, keeping the bell close",
+      "cue": "Hold one kettlebell with both hands. Push your hips back, keeping the bell close and off the floor.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Same planted bilateral stance and two-hand grip on one kettlebell. The hips visibly shift back, knees remain soft, and the bell hangs close to the shins off the floor."
+      }
     },
     {
       "id": 200,
@@ -8467,17 +8472,22 @@
       ],
       "slug": "wide-stance-good-morning-5e63537f",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 16,
       "asset": "production-source/media/cga-photo-wide-stance-good-morning-5e63537f.webp",
-      "sha256": "1d57d763b58402211ba1888eb7a2356145997bb79a2985cf10ed1c0547b43639",
-      "bytes": 9956,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
-      "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "sha256": "e40a936fa55582c4fce17cfe1a0233976262046301493280fccd3f5bce27bed8",
+      "bytes": 62782,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand tall in a wide stance",
+      "right": "Push hips back",
+      "cue": "Plant your feet wide, keep the bar on your upper back, and push your hips back with softly bent knees.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Both shoes are visible and planted in the same wide stance, with a light bar across the upper back in both frames. The second frame shows a hip hinge with modest knee bend."
+      }
     },
     {
       "id": 392,
