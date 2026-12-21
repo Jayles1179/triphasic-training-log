@@ -475,6 +475,71 @@ const cgaOriginalDemos = Object.freeze({
   "Tuck jump": "tuck-jump",
   "Wall sit": "wall-sit"
 });
+// REC-VIS-002 Tranche 1 (Jason approved Dec 17, 2026; integration go-ahead
+// Dec 21, 2026 1:29 PM ET): original CGA photoreal demo reels, individually
+// frame-inspected PASS (40 new + 6 approved sample = 46 assets, 48 exact
+// exercise names; Broad jump / Benchmark — broad jump share the Standing
+// broad jump reel). Barbell bench press and Kettlebell swing FAILED
+// inspection and are deliberately absent — their existing exact demos stay.
+// Photoreal takes precedence over the photo guide and any external pin.
+// Assets: production-source/media-src/*.b64 (see docs/DEMO-LICENSING-REGISTER.md).
+const cgaPhotorealDemos = Object.freeze({
+  "Back squat": "back-squat",
+  "Barbell deadlift": "barbell-deadlift",
+  "Barbell overhead press": "barbell-overhead-press",
+  "Barbell row": "barbell-row",
+  "Benchmark — broad jump": "standing-broad-jump",
+  "Bird dog": "bird-dog",
+  "Box jump": "box-jump",
+  "Broad jump": "standing-broad-jump",
+  "Burpee": "burpee",
+  "Cable face pull": "cable-face-pull",
+  "Cable lat pulldown": "cable-lat-pulldown",
+  "Chest-supported DB row": "chest-supported-db-row",
+  "Dead bug": "dead-bug",
+  "Dumbbell bench press": "dumbbell-bench-press",
+  "Dumbbell push press": "dumbbell-push-press",
+  "Dumbbell reverse lunge": "dumbbell-reverse-lunge",
+  "Dumbbell Romanian deadlift": "dumbbell-romanian-deadlift",
+  "Dumbbell snatch": "dumbbell-snatch",
+  "Dumbbell step-up": "dumbbell-step-up",
+  "Dumbbell thruster": "dumbbell-thruster",
+  "Farmer carry": "farmer-carry",
+  "Glute bridge": "glute-bridge",
+  "Goblet reverse lunge": "goblet-reverse-lunge",
+  "Goblet squat": "goblet-squat",
+  "Hang power clean": "hang-power-clean",
+  "Hex-bar deadlift": "hex-bar-deadlift",
+  "Hip thrust": "hip-thrust",
+  "Lat pulldown": "lat-pulldown",
+  "Lateral bound and stick": "lateral-bound-and-stick",
+  "Low box jump": "low-box-jump",
+  "Mountain climbers": "mountain-climbers",
+  "Plank": "plank",
+  "Pull-up": "pull-up",
+  "Russian twist": "russian-twist",
+  "Sandbag bear-hug carry": "sandbag-bear-hug-carry",
+  "Seated dumbbell overhead press": "seated-dumbbell-overhead-press",
+  "Side plank": "side-plank",
+  "Single-leg glute bridge": "single-leg-glute-bridge",
+  "Single-leg Romanian deadlift": "single-leg-romanian-deadlift",
+  "Stability-ball dumbbell bench press": "stability-ball-dumbbell-bench-press",
+  "Standing broad jump": "standing-broad-jump",
+  "Standing calf raise": "standing-calf-raise",
+  "Steady bike": "steady-bike",
+  "Step-up": "step-up",
+  "Tempo push-up": "tempo-push-up",
+  "Treadmill walk": "treadmill-walk",
+  "Tuck jump": "tuck-jump",
+  "Wall sit": "wall-sit"
+});
+function exercisePhotorealFor(name) {
+  return Object.hasOwn(cgaPhotorealDemos, name) ? cgaPhotorealDemos[name] : null;
+}
+function exercisePhotorealPosterURL(name) {
+  const slug = exercisePhotorealFor(name);
+  return slug ? "/cga-photoreal-" + slug + "-poster.webp" : null;
+}
 const cgaDemoPlaceholders = new Set();
 const brandedDemoBlocklist = ["96zJo3nlmHI","4wNNCQj2mV4","BDA3DERQKFk","-cdph8hv0O0"];
 
@@ -896,6 +961,8 @@ function exercisePhotoGuideHTML(name, interactive = true) {
   return `<figure class="cga-photo-guide" data-photo-exercise="${safe}">${interactive ? `<a class="cga-photo-enlarge" ${exerciseVideoAttrs(name)} aria-label="Enlarge the ${safe} demonstration">${picture}</a>` : picture}<figcaption>${exerciseVideoEscape(p.cue)}</figcaption></figure>`;
 }
 function exerciseVideoPin(name) {
+  const photoreal = exercisePhotorealFor(name);
+  if (photoreal) return {id:photoreal,start:0,kind:"photoreal"};
   const photo = exercisePhotoFor(name);
   if (photo) return {id:photo.slug,start:0,kind:"photo"};
   if (Object.hasOwn(cgaOriginalDemos, name)) return {id:cgaOriginalDemos[name],start:0,kind:"local"};
@@ -907,6 +974,7 @@ function exerciseVideoPin(name) {
 
 function exerciseVideoURL(name) {
   const pin = exerciseVideoPin(name);
+  if (pin?.kind === "photoreal") return "/cga-photoreal-" + pin.id + ".mp4";
   if (pin?.kind === "photo") return "/cga-photo-" + pin.id + ".webp";
   if (pin?.kind === "local") return "/cga-demo-" + pin.id + ".mp4";
   if (pin) return "https://www.youtube.com/watch?v=" + pin.id + (pin.start ? "&t=" + pin.start + "s" : "");
@@ -918,7 +986,7 @@ function exerciseVideoURL(name) {
 // phones, no unrelated-channel suggestions at the end.
 function exerciseVideoEmbedURL(name) {
   const pin = exerciseVideoPin(name);
-  if (!pin || pin.kind === "local" || pin.kind === "photo") return null;
+  if (!pin || pin.kind === "local" || pin.kind === "photo" || pin.kind === "photoreal") return null;
   const params = new URLSearchParams({
     autoplay: "1", mute: "1", playsinline: "1", loop: "1", playlist: pin.id,
     rel: "0", modestbranding: "1"
@@ -938,6 +1006,7 @@ function exerciseVideoEscape(value) {
 function exerciseVideoAttrs(name) {
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
+  if (pin?.kind === "photoreal") return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" data-exercise-video="${safe}" data-video-photoreal="${exerciseVideoEscape(pin.id)}"`;
   if (pin?.kind === "photo") return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" data-exercise-video="${safe}" data-demo-photo="${exerciseVideoEscape(pin.id)}"`;
   if (pin?.kind === "local") return `href="${exerciseVideoEscape(exerciseVideoURL(name))}" data-exercise-video="${safe}" data-video-local="${exerciseVideoEscape(pin.id)}"`;
   if (!pin) return `href="#demo-unavailable" data-exercise-video="${safe}" data-demo-unavailable="true"`;
@@ -957,7 +1026,7 @@ function exerciseVideoLink(name) {
 function exerciseVideoButtonHTML(name, compact = false) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const safe = exerciseVideoEscape(name);
-  return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="View how to do ${safe}"><span aria-hidden="true">${exercisePhotoFor(name) ? "▧" : "▶"}</span> ${exercisePhotoFor(name) ? "View poses" : "Watch how"}</a></div>`;
+  return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="View how to do ${safe}"><span aria-hidden="true">${exercisePhotorealFor(name) ? "▶" : exercisePhotoFor(name) ? "▧" : "▶"}</span> ${exercisePhotorealFor(name) ? "Watch demo" : exercisePhotoFor(name) ? "View poses" : "Watch how"}</a></div>`;
 }
 
 // Inline demo for the active exercise card: an expandable 16:9 player
@@ -968,6 +1037,11 @@ function exerciseInlineDemoHTML(name) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
+  if (pin?.kind === "photoreal") {
+    // Poster-first, lazy: only the poster image loads with the card; the
+    // video file is fetched when the member opens the demo.
+    return `<details class="inline-demo inline-demo--photoreal" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><img class="inline-demo-poster inline-demo-poster--photoreal" src="${exercisePhotorealPosterURL(name)}" width="360" height="640" loading="lazy" decoding="async" alt=""><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">View demonstration</span><small class="cga-demo-origin">Original CGA video</small></summary><div class="inline-demo-frame inline-demo-frame--photoreal"></div></details>`;
+  }
   if (pin?.kind === "photo") return exercisePhotoGuideHTML(name);
   if (!pin) return `<div class="inline-demo cga-demo-placeholder" data-demo-placeholder="${safe}"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span><span class="cga-demo-note">Demonstration coming soon — follow the technique below.</span></div>`;
   // CGA-branded demo area: no third-party thumbnail, logo or watermark is
@@ -982,9 +1056,10 @@ function exerciseMountDemo(frame, name) {
   const pin = exerciseVideoPin(name);
   if (!pin || frame.querySelector("iframe,video,.cga-photo-guide")) return false;
   if (pin.kind === "photo") { frame.innerHTML = exercisePhotoGuideHTML(name,false); return true; }
-  if (pin.kind === "local") {
+  if (pin.kind === "local" || pin.kind === "photoreal") {
     const video = document.createElement("video");
     video.src = exerciseVideoURL(name);
+    if (pin.kind === "photoreal") video.poster = exercisePhotorealPosterURL(name);
     video.title = name + " — original CGA demonstration";
     video.setAttribute("aria-label", video.title);
     video.muted = true;

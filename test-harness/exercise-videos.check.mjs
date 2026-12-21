@@ -45,13 +45,13 @@ async function until(fn, timeout = 8000, step = 25) {
 // ---------- Part A ----------
 const ctx = vm.createContext({ URLSearchParams });
 vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
-  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist };", ctx);
-const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist } = ctx.__v;
+  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, cgaPhotorealDemos, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist };", ctx);
+const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, cgaPhotorealDemos, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist } = ctx.__v;
 const pins = Object.entries(pinnedExerciseVideos);
 const isPinned = name => Object.prototype.hasOwnProperty.call(pinnedExerciseVideos, name);
 const hasDemo = name => Object.hasOwn(cgaPhotoDemonstrations,name);
 const legacyContext=vm.createContext({URLSearchParams});
-vm.runInContext(readFileSync(WEB+"exercise-videos.js","utf8").replace(/\/\* CGA_GENERATED_GUIDES_BEGIN \*\/[\s\S]*?\/\* CGA_GENERATED_GUIDES_END \*\//,"") + ";globalThis.__legacy={exerciseVideoURL,exerciseVideoLink,exerciseVideoEmbedURL};",legacyContext);
+vm.runInContext(readFileSync(WEB+"exercise-videos.js","utf8").replace(/\/\* CGA_GENERATED_GUIDES_BEGIN \*\/[\s\S]*?\/\* CGA_GENERATED_GUIDES_END \*\//,"").replace(/const cgaPhotorealDemos = Object\.freeze\(\{[\s\S]*?\}\);/,"const cgaPhotorealDemos = Object.freeze({});") + ";globalThis.__legacy={exerciseVideoURL,exerciseVideoLink,exerciseVideoEmbedURL};",legacyContext);
 const legacy=legacyContext.__legacy;
 check("(a) no known placeholders remain; all original names map to a real local demo",
   cgaDemoPlaceholders.size===0 && Object.keys(cgaOriginalDemos).length>=6 &&
@@ -199,7 +199,9 @@ function auditDay(doc) {
     if (!link) { problems.push(`${label}: no video link`); return; }
     const name = link.dataset.exerciseVideo;
     exercises++;
-    if (Object.hasOwn(cgaPhotoDemonstrations,name)) {
+    if (Object.hasOwn(cgaPhotorealDemos,name)) {
+      if (link.dataset.videoPhotoreal !== cgaPhotorealDemos[name] || link.dataset.videoId || link.dataset.videoLocal || link.dataset.demoPhoto) problems.push(`${name}: incorrect photoreal demo`);
+    } else if (Object.hasOwn(cgaPhotoDemonstrations,name)) {
       if (link.dataset.demoPhoto !== cgaPhotoDemonstrations[name].slug || link.dataset.videoId || link.dataset.videoLocal) problems.push(`${name}: incorrect static demo`);
     } else problems.push(name+": missing original two-image guide");
     if (link.getAttribute("href") !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
@@ -223,7 +225,13 @@ function auditDay(doc) {
     const name=card.querySelector(".cga-active-exercise-title")?.textContent.trim();
     if (!name || !card.querySelector("[data-next-set]")?.getAttribute("aria-label")?.endsWith(" of "+name)) problems.push("set card missing correct performed exercise title");
     const photo=card.querySelector(".cga-photo-guide");
-    if (name && Object.hasOwn(cgaPhotoDemonstrations,name)) {
+    if (name && Object.hasOwn(cgaPhotorealDemos,name)) {
+      const demo=card.querySelector("details.inline-demo--photoreal");
+      if (!demo || demo.dataset.inlineDemo!==name || demo.querySelector("img.inline-demo-poster--photoreal")?.getAttribute("src")!=="/cga-photoreal-"+cgaPhotorealDemos[name]+"-poster.webp" || demo.querySelector("video,iframe")) problems.push(name+": incorrect active photoreal demo");
+      const logging=demo?.nextElementSibling;
+      if (!logging?.matches(".log-row") || logging.querySelectorAll('input').length<2 || !logging.querySelector("[data-next-set]"))
+        problems.push(name+": expected photoreal demo immediately before set logging");
+    } else if (name && Object.hasOwn(cgaPhotoDemonstrations,name)) {
       if (!photo || photo.dataset.photoExercise!==name || photo.querySelector("img")?.getAttribute("src")!==exerciseVideoURL(name) || card.querySelector("details.inline-demo")) problems.push(name+": incorrect active photo guide");
       const logging=photo?.nextElementSibling;
       if (!logging?.matches(".log-row") || logging.querySelectorAll('input').length<2 ||
@@ -297,7 +305,7 @@ try {
   const jason = await signin(JASON_PIN);
   const shell = await (await fetch(origin + "/", { headers: { Cookie: jason } })).text();
   check("(b) the shell loads exercise-videos.js before app.js",
-    shell.includes('<script src="exercise-videos.js?v=20261220-realistic-guides" defer></script>') &&
+    shell.includes('<script src="exercise-videos.js?v=20261221-photoreal1" defer></script>') &&
     shell.indexOf("exercise-videos.js") < shell.indexOf("app.js"));
   check("(b) the photo book is no longer loaded",
     !shell.includes("exercise-media.js") && !shell.includes("movement-diagrams.js"));
@@ -307,6 +315,7 @@ try {
   check("(b) the reported Dumbbell split squat has its own original two-pose guide", exerciseVideoURL("Dumbbell split squat")==="/cga-photo-db-split-squat.webp" && exerciseVideoEmbedURL("Dumbbell split squat")===null);
   // Original static guides: exact local image, no external player or generic substitute.
   for (const [name, guide] of Object.entries(cgaPhotoDemonstrations)) {
+    if (Object.hasOwn(cgaPhotorealDemos,name)) continue; // photoreal reel is primary; verified below
     const path=exerciseVideoURL(name);
     const response=await fetch(origin+path);
     const local=WEB+path.slice(1);
@@ -318,6 +327,20 @@ try {
       JSDOM.fragment(exerciseInlineDemoHTML(name)).querySelector(".cga-photo-guide")?.dataset.photoExercise === name &&
       exerciseInlineDemoHTML(name).includes('src="'+path+'"') && !exerciseInlineDemoHTML(name).includes("External video") &&
       exerciseVideoEmbedURL(name)===null);
+  }
+  for (const slug of new Set(Object.values(cgaPhotorealDemos))) {
+    const path="/cga-photoreal-"+slug+".mp4";
+    const expected=readFileSync(SOURCE_DIR+"media/"+path.slice(1));
+    const response=await fetch(origin+path);
+    const actual=Buffer.from(await response.arrayBuffer());
+    const partial=await fetch(origin+path,{headers:{Range:"bytes=0-31"}});
+    const poster=await fetch(origin+"/cga-photoreal-"+slug+"-poster.webp");
+    check("(b) "+slug+" photoreal reel bytes, MIME, range and poster",response.status===200 &&
+      response.headers.get("content-type")==="video/mp4" && expected.equals(actual) &&
+      actual.subarray(4,8).toString()==="ftyp" && partial.status===206 &&
+      partial.headers.get("content-range")==="bytes 0-31/"+actual.length &&
+      Buffer.from(await partial.arrayBuffer()).equals(actual.subarray(0,32)) &&
+      poster.status===200 && poster.headers.get("content-type")==="image/webp");
   }
   check("(a) similarly named weighted/assisted moves never borrow a bodyweight image",Object.hasOwn(cgaPhotoDemonstrations,"Band-assisted vertical jump or pogos") && exerciseVideoURL("Band-assisted vertical jump or pogos")!==exerciseVideoURL("Low pogos") && exerciseVideoURL("Back squat")!==exerciseVideoURL("Goblet squat"));
   // Check exact bytes, MIME and range support for every original movement.
@@ -337,7 +360,7 @@ try {
   const localDom=await loadApp(jason);
   const localDoc=localDom.window.document;
   let allLocal=true;
-  localDom.window.eval("globalThis.__originalPhotoFor=exercisePhotoFor;exercisePhotoFor=()=>null;");
+  localDom.window.eval("globalThis.__originalPhotoFor=exercisePhotoFor;exercisePhotoFor=()=>null;globalThis.__originalPhotorealFor=exercisePhotorealFor;exercisePhotorealFor=()=>null;");
   for (const name of Object.keys(cgaOriginalDemos)) {
     localDom.window.eval("exerciseVideoOpen("+JSON.stringify(name)+",null)");
     const d=localDoc.getElementById("demo-player"), video=d?.querySelector("video");
@@ -355,13 +378,20 @@ try {
     allLocal &&=!details.querySelector("video,iframe");
     holder.remove();
   }
-  localDom.window.eval("exercisePhotoFor=globalThis.__originalPhotoFor;delete globalThis.__originalPhotoFor;");
+  localDom.window.eval("exercisePhotoFor=globalThis.__originalPhotoFor;delete globalThis.__originalPhotoFor;exercisePhotorealFor=globalThis.__originalPhotorealFor;delete globalThis.__originalPhotorealFor;");
   for (const name of Object.keys(cgaPhotoDemonstrations)) {
     localDom.window.eval("exerciseVideoOpen("+JSON.stringify(name)+",null)");
     const d=localDoc.getElementById("demo-player");
-    check("(c) "+name+" enlarged photo stays inside CGA",d?.querySelector("img")?.getAttribute("src")===exerciseVideoURL(name) && !d.querySelector("iframe,video") && d.querySelector("h2")?.textContent===name);
-    localDom.window.eval("exerciseVideoClose()");
-    check("(c) "+name+" enlarged photo closes",!d.hasAttribute("open") && !d.querySelector("img"));
+    if (Object.hasOwn(cgaPhotorealDemos,name)) {
+      const video=d?.querySelector("video");
+      check("(c) "+name+" photoreal reel plays inside CGA",!!video && new URL(video.src).pathname===exerciseVideoURL(name) && !d.querySelector("iframe") && d.querySelector("h2")?.textContent===name);
+      localDom.window.eval("exerciseVideoClose()");
+      check("(c) "+name+" photoreal reel closes",!d.hasAttribute("open") && !d.querySelector("video,iframe"));
+    } else {
+      check("(c) "+name+" enlarged photo stays inside CGA",d?.querySelector("img")?.getAttribute("src")===exerciseVideoURL(name) && !d.querySelector("iframe,video") && d.querySelector("h2")?.textContent===name);
+      localDom.window.eval("exerciseVideoClose()");
+      check("(c) "+name+" enlarged photo closes",!d.hasAttribute("open") && !d.querySelector("img"));
+    }
   }
   localDom.window.close();
   check("(c) all original videos mount and close in both shared players",allLocal);

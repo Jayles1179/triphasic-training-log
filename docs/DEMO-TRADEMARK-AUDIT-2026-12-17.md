@@ -18,3 +18,7 @@ channels (PureGym 19, Live Lean TV 24, NASM 11, etc.) — their marks can
 appear inside the player itself; replacing them wholesale awaits the
 original photoreal library. Regression: brandedDemoBlocklist ids must
 never return to the registry (exercise-videos + pulse-correction suites).
+
+## Update Dec 21, 2026 — Tranche 1 photoreal integration
+
+All 46 Tranche 1 reels were frame-inspected with no logos, text, trademarks, or watermarks. The four FitnessBlender-blocked names (Standing broad jump / Broad jump / Benchmark — broad jump, Russian twist, Tuck jump, Wall sit) now show original CGA photoreal reels; the brandedDemoBlocklist remains enforced and no blocked id is pinned (test-harness/photoreal-demos.test.mjs). No third-party thumbnail appears on the CGA surface for photoreal names — the poster is a frame from the CGA reel itself.

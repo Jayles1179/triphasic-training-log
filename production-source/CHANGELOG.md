@@ -1,3 +1,7 @@
+## 2026-12-21 · REC-VIS-002 Tranche 1 photoreal demos
+
+- Integrated 46 original CGA photoreal demo reels (40 new frame-inspected PASS + 6 approved sample) covering 48 exact exercise names, poster-first and lazy in the elegant card demo area, taking precedence over photo guides and external pins. Barbell bench press and Kettlebell swing failed inspection and keep their existing exact demos. Licensing register: docs/DEMO-LICENSING-REGISTER.md. Jason's integration go-ahead Dec 21, 2026, 1:29 PM ET.
+
 ## 2026-12-21 · Broad hip snap photos (Refs #111)
 
 - Replaced the Broad hip snap illustration with original photos of the unloaded hip hinge and standing finish. Both feet stay planted; this is not a broad jump.

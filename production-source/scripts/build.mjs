@@ -1,4 +1,5 @@
 import {mkdir, readFile, readdir, writeFile} from "node:fs/promises";
+import {createHash as sha256Hash} from "node:crypto";
 import {dirname, join} from "node:path";
 import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
@@ -14,10 +15,29 @@ const assets = Object.fromEntries(await Promise.all(sources.map(async name =>
 // Generated original guides are static Worker assets in production. The
 // disposable preview has no Assets binding, so inline the exact same files
 // there to exercise the real public route, MIME and byte integrity.
+// REC-VIS-002 photoreal reels are committed as base64 text in media-src/
+// (the GitHub connector used for this repo accepts UTF-8 only, no binary).
+// Decode them into media/ — the Workers Assets directory — verifying every
+// file against the licensing manifest hash before anything ships. The
+// decoded files are gitignored build output, regenerated on every build.
+{
+  const srcDir = join(root, "media-src");
+  const mediaDir = join(root, "media");
+  const manifest = JSON.parse(await readFile(join(srcDir, "manifest.json"), "utf8"));
+  await mkdir(mediaDir, {recursive:true});
+  for (const [name, meta] of Object.entries(manifest)) {
+    if (!/^cga-photoreal-[a-z0-9-]+\.(mp4|webp)$/.test(name)) throw new Error("Unexpected photoreal asset: "+name);
+    const bytes = Buffer.from((await readFile(join(srcDir, name + ".b64"), "utf8")).replace(/\s+/g, ""), "base64");
+    const digest = sha256Hash("sha256").update(bytes).digest("hex");
+    if (digest !== meta.sha256 || bytes.length !== meta.bytes)
+      throw new Error("Photoreal asset hash mismatch: "+name);
+    await writeFile(join(mediaDir, name), bytes);
+  }
+}
 if (!process.argv.includes("--deploy")) {
   const mediaDir = join(root, "media");
   for (const name of await readdir(mediaDir)) {
-    if (!/^cga-photo-[a-z0-9-]+\.webp$/.test(name)) throw new Error("Unexpected guide asset: "+name);
+    if (!/^cga-(photo|photoreal)-[a-z0-9-]+\.(webp|mp4)$/.test(name)) throw new Error("Unexpected guide asset: "+name);
     assets["/"+name] = await readFile(join(mediaDir,name),"base64");
   }
 }

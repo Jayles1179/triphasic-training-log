@@ -8,8 +8,8 @@ const path=p=>new URL(p,root);
 const manifest=JSON.parse(readFileSync(path('artifacts/missing-demos.json'),'utf8'));
 const ctx=vm.createContext({URLSearchParams});
 vm.runInContext(readFileSync(path('production-source/web/exercise-videos.js'),'utf8')+
-  ';globalThis.catalog={pinnedExerciseVideos,cgaOriginalDemos,cgaPhotoDemonstrations,exerciseVideoURL,exerciseInlineDemoHTML,exerciseVideoEmbedURL};',ctx);
-const {pinnedExerciseVideos:pins,cgaOriginalDemos:native,cgaPhotoDemonstrations:guides,exerciseVideoURL,exerciseInlineDemoHTML,exerciseVideoEmbedURL}=ctx.catalog;
+  ';globalThis.catalog={pinnedExerciseVideos,cgaOriginalDemos,cgaPhotoDemonstrations,cgaPhotorealDemos,exerciseVideoURL,exerciseInlineDemoHTML,exerciseVideoEmbedURL};',ctx);
+const {pinnedExerciseVideos:pins,cgaOriginalDemos:native,cgaPhotoDemonstrations:guides,cgaPhotorealDemos:photoreal,exerciseVideoURL,exerciseInlineDemoHTML,exerciseVideoEmbedURL}=ctx.catalog;
 const uniqueNames=new Set([...Object.keys(pins),...Object.keys(native),...Object.keys(guides)]);
 function dimensions(b){
   assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
@@ -33,16 +33,16 @@ test('394 exact new original guides, all 402 catalog names, 16 complete batches'
   assert.equal(new Set(manifest.entries.map(e=>e.slug)).size,394);
   assert.equal(uniqueNames.size,402);
   assert.equal(Object.keys(guides).length,402);
-  for(const n of uniqueNames){assert.ok(Object.hasOwn(guides,n),n);assert.equal(exerciseVideoEmbedURL(n),null,n);assert.match(exerciseInlineDemoHTML(n),/data-photo-exercise=/);assert.doesNotMatch(exerciseInlineDemoHTML(n),/youtube|External video/);}
+  for(const n of uniqueNames){assert.ok(Object.hasOwn(guides,n),n);assert.equal(exerciseVideoEmbedURL(n),null,n);assert.match(exerciseInlineDemoHTML(n),Object.hasOwn(photoreal,n)?/inline-demo--photoreal/:/data-photo-exercise=/,n);assert.doesNotMatch(exerciseInlineDemoHTML(n),/youtube|External video/,n);}
 });
 test('original generated guide bytes, dimensions, exact registry and no orphan assets',()=>{
-  const files=readdirSync(path('production-source/media')).sort();
+  const files=readdirSync(path('production-source/media')).filter(f=>f.startsWith('cga-photo-')).sort();
   assert.deepEqual(files,manifest.entries.map(e=>'cga-photo-'+e.slug+'.webp').sort());
   for(const e of manifest.entries){
     assert.equal(e.status,'rendered-integrity-checked',e.exercise);
     const g=guides[e.exercise];assert.ok(g,e.exercise);assert.equal(g.slug,e.slug,e.exercise);
     assert.equal(g.left,e.left);assert.equal(g.right,e.right);assert.equal(g.cue,e.cue);
-    assert.ok(g.alt.includes(e.exercise));assert.equal(exerciseVideoURL(e.exercise),'/cga-photo-'+e.slug+'.webp');
+    assert.ok(g.alt.includes(e.exercise));assert.equal(exerciseVideoURL(e.exercise),Object.hasOwn(photoreal,e.exercise)?'/cga-photoreal-'+photoreal[e.exercise]+'.mp4':'/cga-photo-'+e.slug+'.webp',e.exercise);
     const b=readFileSync(path(e.asset));assert.ok(b.length>1000&&b.length<150000,e.exercise);
     assert.equal(b.length,e.bytes);assert.equal(createHash('sha256').update(b).digest('hex'),e.sha256,e.exercise);
     const realistic=e.source==="original AI-generated photorealistic two-phase exercise demonstration";
@@ -50,7 +50,7 @@ test('original generated guide bytes, dimensions, exact registry and no orphan a
     if (realistic) assert.ok(expected[0]===1440&&expected[1]===960 || expected[0]===960&&expected[1]===640,e.exercise);
     assert.deepEqual(dimensions(b),expected,e.exercise);
     assert.deepEqual([e.width,e.height],expected,e.exercise);
-    assert.match(exerciseInlineDemoHTML(e.exercise),new RegExp(`width="${expected[0]}" height="${expected[1]}"`),e.exercise);
+    if(!Object.hasOwn(photoreal,e.exercise))assert.match(exerciseInlineDemoHTML(e.exercise),new RegExp(`width="${expected[0]}" height="${expected[1]}"`),e.exercise);
     if (realistic) assert.match(g.alt,/AI-generated photo guide/,e.exercise);
   }
 });

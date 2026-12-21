@@ -282,10 +282,12 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
         doc.querySelector("#training-phases")?.open === false;
     }));
   const videoLink = dom.window.document.querySelector(".exercise h3 a.exercise-video-link");
-  check("preview forged: exercise names link to their exact original two-image guides (no external player or photo toggle)",
-    !!videoLink && /^[a-z0-9-]+$/.test(videoLink.dataset.demoPhoto ?? "") &&
+  check("preview forged: exercise names link to their exact original guides (photoreal reel or two-image guide, no external player or photo toggle)",
+    !!videoLink && /^[a-z0-9-]+$/.test(videoLink.dataset.videoPhotoreal ?? videoLink.dataset.demoPhoto ?? "") &&
     new URL(videoLink.href).pathname === dom.window.eval("exerciseVideoURL("+JSON.stringify(videoLink.dataset.exerciseVideo)+")") &&
-    new URL(videoLink.href).pathname === "/cga-photo-"+videoLink.dataset.demoPhoto+".webp" &&
+    new URL(videoLink.href).pathname === (videoLink.dataset.videoPhotoreal
+      ? "/cga-photoreal-"+videoLink.dataset.videoPhotoreal+".mp4"
+      : "/cga-photo-"+videoLink.dataset.demoPhoto+".webp") &&
     !videoLink.dataset.videoId && !videoLink.dataset.videoLocal &&
     !dom.window.document.querySelector(".howto-toggle"));
   check("preview forged: no journal cache key was written",

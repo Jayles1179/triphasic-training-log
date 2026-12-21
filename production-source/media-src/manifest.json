@@ -1,0 +1,554 @@
+{
+ "cga-photoreal-back-squat-poster.webp": {
+  "bytes": 12148,
+  "kind": "poster",
+  "sha256": "8b83f04cb32ea191944099b5152caae04bf7aaab595c3a380768ad3ac4a82238",
+  "slug": "back-squat"
+ },
+ "cga-photoreal-back-squat.mp4": {
+  "bytes": 360266,
+  "kind": "video",
+  "sha256": "ede302a340a6c2a9d7ceb7e562750efbe936d279f404b7c8099a4d96f7a7c10e",
+  "slug": "back-squat"
+ },
+ "cga-photoreal-barbell-deadlift-poster.webp": {
+  "bytes": 13150,
+  "kind": "poster",
+  "sha256": "8b605a5dfa2d43c6458e98d80eb85fcb8bc08eff49c4c69497a185439ebea9dc",
+  "slug": "barbell-deadlift"
+ },
+ "cga-photoreal-barbell-deadlift.mp4": {
+  "bytes": 328733,
+  "kind": "video",
+  "sha256": "18627adc9b5e21d0c08dd5d20ee75d65dc4960004544c10599fd3a6482f12537",
+  "slug": "barbell-deadlift"
+ },
+ "cga-photoreal-barbell-overhead-press-poster.webp": {
+  "bytes": 12432,
+  "kind": "poster",
+  "sha256": "378b5a3bf49f3cc4606ba2f776f40ad9e419886148fd5a371d1a29b57215abf1",
+  "slug": "barbell-overhead-press"
+ },
+ "cga-photoreal-barbell-overhead-press.mp4": {
+  "bytes": 316773,
+  "kind": "video",
+  "sha256": "29fc07dd0052c3bf0cd2a9fe71011464a60727ad78802988bc942aba76a28d07",
+  "slug": "barbell-overhead-press"
+ },
+ "cga-photoreal-barbell-row-poster.webp": {
+  "bytes": 12988,
+  "kind": "poster",
+  "sha256": "2f10612603f4acaaf5d22d7fdfecadc8ed66533a23e999350470fdb8f38a6475",
+  "slug": "barbell-row"
+ },
+ "cga-photoreal-barbell-row.mp4": {
+  "bytes": 238341,
+  "kind": "video",
+  "sha256": "d4d2f9620005b872d0806641323dfe9448fb3113bb7d2ea6eef95c12c4b9fa58",
+  "slug": "barbell-row"
+ },
+ "cga-photoreal-bird-dog-poster.webp": {
+  "bytes": 13746,
+  "kind": "poster",
+  "sha256": "34ca1ecb2cd547dfbc69b4ad6bcb7640d75e4050769a286a4719f81543ec9b04",
+  "slug": "bird-dog"
+ },
+ "cga-photoreal-bird-dog.mp4": {
+  "bytes": 293938,
+  "kind": "video",
+  "sha256": "178b4487dc04963b3cc57e2e5fc345fc1edab910b6946f8cb4ba36f6fa36d2ec",
+  "slug": "bird-dog"
+ },
+ "cga-photoreal-box-jump-poster.webp": {
+  "bytes": 11502,
+  "kind": "poster",
+  "sha256": "47cc21a19b6520be62d3eacc8c485dcf19b395876a0fb605f6e7cf34872a05c1",
+  "slug": "box-jump"
+ },
+ "cga-photoreal-box-jump.mp4": {
+  "bytes": 463976,
+  "kind": "video",
+  "sha256": "761ebea3ace767b2d260bed845ed3c295c049829217d40eabc5c47f4f1b593eb",
+  "slug": "box-jump"
+ },
+ "cga-photoreal-burpee-poster.webp": {
+  "bytes": 13584,
+  "kind": "poster",
+  "sha256": "de2fbe031620dc9821f00687fb1257b32293d1a064c56698dec5c2c833720641",
+  "slug": "burpee"
+ },
+ "cga-photoreal-burpee.mp4": {
+  "bytes": 411145,
+  "kind": "video",
+  "sha256": "6fbfca6a489a09350967e595ebcfd6fcfdacb05de45347750163ca6781145543",
+  "slug": "burpee"
+ },
+ "cga-photoreal-cable-face-pull-poster.webp": {
+  "bytes": 14682,
+  "kind": "poster",
+  "sha256": "91efc4da52b5029cb42efce9b06fc5f4fb71415bc7bf5624efee2516a3a5f3a1",
+  "slug": "cable-face-pull"
+ },
+ "cga-photoreal-cable-face-pull.mp4": {
+  "bytes": 190619,
+  "kind": "video",
+  "sha256": "859596ef1a2977609eaa8c07adfca380d1ce25a6f0fb4ccf2c2a02a67df34281",
+  "slug": "cable-face-pull"
+ },
+ "cga-photoreal-cable-lat-pulldown-poster.webp": {
+  "bytes": 13928,
+  "kind": "poster",
+  "sha256": "7a00be48343beb24f0eebbb4c70b800b9a46c2707e7c07b884d227f094bc1fe6",
+  "slug": "cable-lat-pulldown"
+ },
+ "cga-photoreal-cable-lat-pulldown.mp4": {
+  "bytes": 176263,
+  "kind": "video",
+  "sha256": "03500ce7e4b92b7f153c33ad87c934389b51618c40330947847e0ac60bb5efe6",
+  "slug": "cable-lat-pulldown"
+ },
+ "cga-photoreal-chest-supported-db-row-poster.webp": {
+  "bytes": 12472,
+  "kind": "poster",
+  "sha256": "69cadd76fa6218c96cb481b4481b88974e5665f805250da02d4e969f5aa9d47d",
+  "slug": "chest-supported-db-row"
+ },
+ "cga-photoreal-chest-supported-db-row.mp4": {
+  "bytes": 188027,
+  "kind": "video",
+  "sha256": "43dc1da4de44cf14a53d7d0f2472bbc5b9a6d345e63bfbb80df77fb82d1c31ca",
+  "slug": "chest-supported-db-row"
+ },
+ "cga-photoreal-dead-bug-poster.webp": {
+  "bytes": 13394,
+  "kind": "poster",
+  "sha256": "9aca49df1256fac192fe5f54027c61dd9c61981619d8595a69672635c3437d62",
+  "slug": "dead-bug"
+ },
+ "cga-photoreal-dead-bug.mp4": {
+  "bytes": 233237,
+  "kind": "video",
+  "sha256": "9ba69d98e115882c08204aa907dde5335bbbacdfcd1ac6cbb592cdb170acd383",
+  "slug": "dead-bug"
+ },
+ "cga-photoreal-dumbbell-bench-press-poster.webp": {
+  "bytes": 15748,
+  "kind": "poster",
+  "sha256": "ec1e29cd532be030d32dde9963a67268359605b4f850e121f2a1cb32c493ea9f",
+  "slug": "dumbbell-bench-press"
+ },
+ "cga-photoreal-dumbbell-bench-press.mp4": {
+  "bytes": 195409,
+  "kind": "video",
+  "sha256": "5743a4e437b1f3e24762a666d8c6b7943cf236d24e96240311c791c60ddbbfe0",
+  "slug": "dumbbell-bench-press"
+ },
+ "cga-photoreal-dumbbell-push-press-poster.webp": {
+  "bytes": 14306,
+  "kind": "poster",
+  "sha256": "4b50ba2e685ec0d58a948bcfb7f7d6d072a38aef6313baf090852763f3eb75b0",
+  "slug": "dumbbell-push-press"
+ },
+ "cga-photoreal-dumbbell-push-press.mp4": {
+  "bytes": 247422,
+  "kind": "video",
+  "sha256": "db5ef1addc186b91bee6432d25c3d2f9bedca75b717180e346026503ecf6277d",
+  "slug": "dumbbell-push-press"
+ },
+ "cga-photoreal-dumbbell-reverse-lunge-poster.webp": {
+  "bytes": 12638,
+  "kind": "poster",
+  "sha256": "edfcb242c2d649786e156ea3c7a152b00eac15cc8e92f709e15686c47db08147",
+  "slug": "dumbbell-reverse-lunge"
+ },
+ "cga-photoreal-dumbbell-reverse-lunge.mp4": {
+  "bytes": 231293,
+  "kind": "video",
+  "sha256": "cf26d19d604d463aebf94df379358282e27bd8f34c9e2c50acc7cddf3f00ca04",
+  "slug": "dumbbell-reverse-lunge"
+ },
+ "cga-photoreal-dumbbell-romanian-deadlift-poster.webp": {
+  "bytes": 13886,
+  "kind": "poster",
+  "sha256": "1621d790e4b767ae241cd21650bb033527f9c874a46d8ef9d0c80625981b70e8",
+  "slug": "dumbbell-romanian-deadlift"
+ },
+ "cga-photoreal-dumbbell-romanian-deadlift.mp4": {
+  "bytes": 317013,
+  "kind": "video",
+  "sha256": "7075079b785b1c5c60fa2ed15771bf24269c23cd182d9cd7ebcc9e4a4bbedd1e",
+  "slug": "dumbbell-romanian-deadlift"
+ },
+ "cga-photoreal-dumbbell-snatch-poster.webp": {
+  "bytes": 13096,
+  "kind": "poster",
+  "sha256": "7af933573c48814dc6b6e93491f20a904609a9c7b48396c0701baecf4d0d6bed",
+  "slug": "dumbbell-snatch"
+ },
+ "cga-photoreal-dumbbell-snatch.mp4": {
+  "bytes": 311941,
+  "kind": "video",
+  "sha256": "221ade5496dfefbec0ad789eb22e0ddaed73afd79aecce1bfe3c8b0c7efa1fb0",
+  "slug": "dumbbell-snatch"
+ },
+ "cga-photoreal-dumbbell-step-up-poster.webp": {
+  "bytes": 11954,
+  "kind": "poster",
+  "sha256": "9f1eb462bd5c4da4e6694f0c1de860f1e8e1303a5c626d9829bceceed7e4c3bf",
+  "slug": "dumbbell-step-up"
+ },
+ "cga-photoreal-dumbbell-step-up.mp4": {
+  "bytes": 363974,
+  "kind": "video",
+  "sha256": "02fc33b727d810208fcfe563a235221e8031f3292d82fd7291a500c17f831b3b",
+  "slug": "dumbbell-step-up"
+ },
+ "cga-photoreal-dumbbell-thruster-poster.webp": {
+  "bytes": 12992,
+  "kind": "poster",
+  "sha256": "cf62212b29d3867382cbb03b56a2f68adb57e81ba1042eee8ffc1c062b770efa",
+  "slug": "dumbbell-thruster"
+ },
+ "cga-photoreal-dumbbell-thruster.mp4": {
+  "bytes": 237392,
+  "kind": "video",
+  "sha256": "57b68e60c1f0fc8ef7c1775c2dd627d2803273efa15442aaf7eeb622ecdd9cba",
+  "slug": "dumbbell-thruster"
+ },
+ "cga-photoreal-farmer-carry-poster.webp": {
+  "bytes": 12486,
+  "kind": "poster",
+  "sha256": "d0a6d58ab17b2800c81b7ebe2ad7beb1fc53a1c44714db62e60222dfd2c9fde0",
+  "slug": "farmer-carry"
+ },
+ "cga-photoreal-farmer-carry.mp4": {
+  "bytes": 242438,
+  "kind": "video",
+  "sha256": "8889dc1bb3d485b8c828737d6d75c9f63961de13e9093c655ee393b9394f8913",
+  "slug": "farmer-carry"
+ },
+ "cga-photoreal-glute-bridge-poster.webp": {
+  "bytes": 14432,
+  "kind": "poster",
+  "sha256": "559bc3e436069d60afe18b5088742f37582163d61a13c189b90dc6eaac031bd1",
+  "slug": "glute-bridge"
+ },
+ "cga-photoreal-glute-bridge.mp4": {
+  "bytes": 127850,
+  "kind": "video",
+  "sha256": "b22c8f5b19575ceff838a35a03b973f10619cb8e56c35f45d532bb88ed7b4b9b",
+  "slug": "glute-bridge"
+ },
+ "cga-photoreal-goblet-reverse-lunge-poster.webp": {
+  "bytes": 12326,
+  "kind": "poster",
+  "sha256": "06a0b3195ef2d3c630351c7b2cf147f233c1eb9e6a56377d1376b796fa08d0ff",
+  "slug": "goblet-reverse-lunge"
+ },
+ "cga-photoreal-goblet-reverse-lunge.mp4": {
+  "bytes": 281781,
+  "kind": "video",
+  "sha256": "448a0e4adc837625b457f071598f237bc9f6c852c0a380e73ff43cec1e659a97",
+  "slug": "goblet-reverse-lunge"
+ },
+ "cga-photoreal-goblet-squat-poster.webp": {
+  "bytes": 12474,
+  "kind": "poster",
+  "sha256": "def9adbf0cf329d8cefd984714c512078be30f42a72fcf0ac4cae26468228c0e",
+  "slug": "goblet-squat"
+ },
+ "cga-photoreal-goblet-squat.mp4": {
+  "bytes": 287846,
+  "kind": "video",
+  "sha256": "0f66ff9764571d7c5c15056987d86354b2f8a47c48188fc38d4f9f7677707334",
+  "slug": "goblet-squat"
+ },
+ "cga-photoreal-hang-power-clean-poster.webp": {
+  "bytes": 12666,
+  "kind": "poster",
+  "sha256": "31d87f6dcfb29d3b054cbaef1a22b6cf255ae007c419c0d17e6fc2b0fa81d002",
+  "slug": "hang-power-clean"
+ },
+ "cga-photoreal-hang-power-clean.mp4": {
+  "bytes": 317735,
+  "kind": "video",
+  "sha256": "2d01b4b12171b4ca6013d0947ac43d9c37809994a5d29ded418b979f458ca2c1",
+  "slug": "hang-power-clean"
+ },
+ "cga-photoreal-hex-bar-deadlift-poster.webp": {
+  "bytes": 14176,
+  "kind": "poster",
+  "sha256": "319df49cd5d0c7814076d4e9b61cb89c65ce6d73dd36e44c8c61aa1092140905",
+  "slug": "hex-bar-deadlift"
+ },
+ "cga-photoreal-hex-bar-deadlift.mp4": {
+  "bytes": 272924,
+  "kind": "video",
+  "sha256": "c338bff6bf3ba53bbd3ffadb61b43f2dd1158570a034bd02b77f7859287d1e5f",
+  "slug": "hex-bar-deadlift"
+ },
+ "cga-photoreal-hip-thrust-poster.webp": {
+  "bytes": 13124,
+  "kind": "poster",
+  "sha256": "a1fa2af1597d68fe97e1738b8f683b31609d1ba27ed46f41c611dc464e062af4",
+  "slug": "hip-thrust"
+ },
+ "cga-photoreal-hip-thrust.mp4": {
+  "bytes": 276752,
+  "kind": "video",
+  "sha256": "723b48e9fa0416728adac07b3d3d9e2d02d5400486d77066028d1ff54cae170c",
+  "slug": "hip-thrust"
+ },
+ "cga-photoreal-lat-pulldown-poster.webp": {
+  "bytes": 15792,
+  "kind": "poster",
+  "sha256": "bcd5732679b52129691546d9eff36d1e3af2894ff24abc7c82bf4a8393e90678",
+  "slug": "lat-pulldown"
+ },
+ "cga-photoreal-lat-pulldown.mp4": {
+  "bytes": 255833,
+  "kind": "video",
+  "sha256": "30d9e2ab14d2979f06e9a38f1753feb22b35e661a95598b419278d34d6f76001",
+  "slug": "lat-pulldown"
+ },
+ "cga-photoreal-lateral-bound-and-stick-poster.webp": {
+  "bytes": 11424,
+  "kind": "poster",
+  "sha256": "c87438481b22a32ae73a35693ab65aee4856111c071ebeb0f0834099068cda95",
+  "slug": "lateral-bound-and-stick"
+ },
+ "cga-photoreal-lateral-bound-and-stick.mp4": {
+  "bytes": 232950,
+  "kind": "video",
+  "sha256": "8ae5077f0c9ed732c930b139de39f1b94890e2a6fbdc47f1811aed36a0736977",
+  "slug": "lateral-bound-and-stick"
+ },
+ "cga-photoreal-low-box-jump-poster.webp": {
+  "bytes": 13184,
+  "kind": "poster",
+  "sha256": "188f08069a30a9203f5b76c26938ed506032aec22402fe70fb4585bbfdce87a1",
+  "slug": "low-box-jump"
+ },
+ "cga-photoreal-low-box-jump.mp4": {
+  "bytes": 261473,
+  "kind": "video",
+  "sha256": "b50aca0953baad5b2a2a61a59fddf9de5418a7466baa393b1e34fabac3396405",
+  "slug": "low-box-jump"
+ },
+ "cga-photoreal-mountain-climbers-poster.webp": {
+  "bytes": 12938,
+  "kind": "poster",
+  "sha256": "de32d409c560e1396b2b08a0707b7cddcf192f5d7c1eaf26a3991ae4f6d47544",
+  "slug": "mountain-climbers"
+ },
+ "cga-photoreal-mountain-climbers.mp4": {
+  "bytes": 164033,
+  "kind": "video",
+  "sha256": "617e77ca03fd7c0c083fc8182003135f01ac5ddfae776d3e50a077a296f1798e",
+  "slug": "mountain-climbers"
+ },
+ "cga-photoreal-plank-poster.webp": {
+  "bytes": 13328,
+  "kind": "poster",
+  "sha256": "ce25d3559b3cda0b5b9c9a0b96d2d14345451561c7ea1ffd6621449eac4bb2f6",
+  "slug": "plank"
+ },
+ "cga-photoreal-plank.mp4": {
+  "bytes": 83760,
+  "kind": "video",
+  "sha256": "c4502a74bb4ba5f1f7b5c23142d25105d9eea4ea2f9c6f563343b51aa8c16dd2",
+  "slug": "plank"
+ },
+ "cga-photoreal-pull-up-poster.webp": {
+  "bytes": 12744,
+  "kind": "poster",
+  "sha256": "ec6c7a3ac5675f37dd89a9599b018150e52d705d5f4d0ff20383fc6c8abf24f9",
+  "slug": "pull-up"
+ },
+ "cga-photoreal-pull-up.mp4": {
+  "bytes": 231868,
+  "kind": "video",
+  "sha256": "0b90f675c620fec949f7971695fae239446ab451fd932d3f1f9a45a99e374753",
+  "slug": "pull-up"
+ },
+ "cga-photoreal-russian-twist-poster.webp": {
+  "bytes": 14944,
+  "kind": "poster",
+  "sha256": "cb2c6a133667b4a6cdf23da6da06be1a35fab4f7b9efd29c5aaab900a3ff323f",
+  "slug": "russian-twist"
+ },
+ "cga-photoreal-russian-twist.mp4": {
+  "bytes": 217263,
+  "kind": "video",
+  "sha256": "d2443b2e14640d11331083dd48c2224ae4b78e1fbdd7d68356d4a352e1d76936",
+  "slug": "russian-twist"
+ },
+ "cga-photoreal-sandbag-bear-hug-carry-poster.webp": {
+  "bytes": 9950,
+  "kind": "poster",
+  "sha256": "4181c9fa704d9dd2e40e3f3579ab5f7377cd884aa34dc5259357cfc5ff8896b5",
+  "slug": "sandbag-bear-hug-carry"
+ },
+ "cga-photoreal-sandbag-bear-hug-carry.mp4": {
+  "bytes": 213387,
+  "kind": "video",
+  "sha256": "1f1b11232eec108502867c1996ff579922f585a7b9b5824901bc480878a91027",
+  "slug": "sandbag-bear-hug-carry"
+ },
+ "cga-photoreal-seated-dumbbell-overhead-press-poster.webp": {
+  "bytes": 13946,
+  "kind": "poster",
+  "sha256": "88a62bb04055c3f4272175e25b92d8aa34c6463248afcbdde50bc2976aee7766",
+  "slug": "seated-dumbbell-overhead-press"
+ },
+ "cga-photoreal-seated-dumbbell-overhead-press.mp4": {
+  "bytes": 191547,
+  "kind": "video",
+  "sha256": "09af6aa03407ffb04b720fe4eea69e8401cb25285b89fcfeddce87de408b5b1e",
+  "slug": "seated-dumbbell-overhead-press"
+ },
+ "cga-photoreal-side-plank-poster.webp": {
+  "bytes": 13312,
+  "kind": "poster",
+  "sha256": "1002b2e90fb208751bc1f14e54a59aa26cc59aa8146e11bc84052993d2df0c69",
+  "slug": "side-plank"
+ },
+ "cga-photoreal-side-plank.mp4": {
+  "bytes": 131087,
+  "kind": "video",
+  "sha256": "231628074215723b9477f02d1aa811172d6b88563f9ec373bebf072df4bcca1b",
+  "slug": "side-plank"
+ },
+ "cga-photoreal-single-leg-glute-bridge-poster.webp": {
+  "bytes": 13104,
+  "kind": "poster",
+  "sha256": "304de7f7e484dacbb44bfbf0714616e11182e3ca1562beff89687df11b32228f",
+  "slug": "single-leg-glute-bridge"
+ },
+ "cga-photoreal-single-leg-glute-bridge.mp4": {
+  "bytes": 265051,
+  "kind": "video",
+  "sha256": "964e75cae069f1571d8d1cbea4038e5fac3e4c9e031c8d465b59258d82215d8a",
+  "slug": "single-leg-glute-bridge"
+ },
+ "cga-photoreal-single-leg-romanian-deadlift-poster.webp": {
+  "bytes": 12926,
+  "kind": "poster",
+  "sha256": "fbbadb26c9e4f991b3e779d1a02caefa635e317ad57f25dc55556ebf79d09969",
+  "slug": "single-leg-romanian-deadlift"
+ },
+ "cga-photoreal-single-leg-romanian-deadlift.mp4": {
+  "bytes": 397741,
+  "kind": "video",
+  "sha256": "286816e9af3b79d4d0870a0385cbbb3b0d85da78a0d3620e67883e953e671814",
+  "slug": "single-leg-romanian-deadlift"
+ },
+ "cga-photoreal-stability-ball-dumbbell-bench-press-poster.webp": {
+  "bytes": 10286,
+  "kind": "poster",
+  "sha256": "5130309d8c464ab9956bc306ac8886f42bcf6aaaf06a6a57720c8b45e0694c0a",
+  "slug": "stability-ball-dumbbell-bench-press"
+ },
+ "cga-photoreal-stability-ball-dumbbell-bench-press.mp4": {
+  "bytes": 165897,
+  "kind": "video",
+  "sha256": "29516366d6d3c4fa1ee89a952524df726c5a6b096eabef0d2cf4e0d349b283b0",
+  "slug": "stability-ball-dumbbell-bench-press"
+ },
+ "cga-photoreal-standing-broad-jump-poster.webp": {
+  "bytes": 12330,
+  "kind": "poster",
+  "sha256": "98488929ec97c707e53b7c8578a0a59ff8cc0c577f425c95fc5a6445179cf2f0",
+  "slug": "standing-broad-jump"
+ },
+ "cga-photoreal-standing-broad-jump.mp4": {
+  "bytes": 534053,
+  "kind": "video",
+  "sha256": "3a1f694d6d85ab304c8d7b2b68c6b7b766c0b6bdce776b42a6078057a4f132a2",
+  "slug": "standing-broad-jump"
+ },
+ "cga-photoreal-standing-calf-raise-poster.webp": {
+  "bytes": 12820,
+  "kind": "poster",
+  "sha256": "9dbbf392e893c71fe5a43f2cd0b5c51fdb0640554a4664f0006be0ebea617a6c",
+  "slug": "standing-calf-raise"
+ },
+ "cga-photoreal-standing-calf-raise.mp4": {
+  "bytes": 152953,
+  "kind": "video",
+  "sha256": "4d78e520a51d83cd34f150434cdf699b8409ef86a05364417369e942eb93c1ff",
+  "slug": "standing-calf-raise"
+ },
+ "cga-photoreal-steady-bike-poster.webp": {
+  "bytes": 14172,
+  "kind": "poster",
+  "sha256": "b310ea76a518b0b5da4e2bea3c1f7c179872d642a89bd3bc8e989732e772986a",
+  "slug": "steady-bike"
+ },
+ "cga-photoreal-steady-bike.mp4": {
+  "bytes": 257203,
+  "kind": "video",
+  "sha256": "77f0f6a8a841ca9d6ade5316b71d3868f7f5d67e2a749aedb0ebe57a8b2576e3",
+  "slug": "steady-bike"
+ },
+ "cga-photoreal-step-up-poster.webp": {
+  "bytes": 12412,
+  "kind": "poster",
+  "sha256": "9a02c3538057e3167f156340f1b81ec02559a0a002cc41c56cd530bec2a08416",
+  "slug": "step-up"
+ },
+ "cga-photoreal-step-up.mp4": {
+  "bytes": 304390,
+  "kind": "video",
+  "sha256": "7d6fca493cb9bf8aeb49ea3b819f291bcee972eb144de1f9e6bbcce843cc607b",
+  "slug": "step-up"
+ },
+ "cga-photoreal-tempo-push-up-poster.webp": {
+  "bytes": 12704,
+  "kind": "poster",
+  "sha256": "ba5e525e551d2268e43e96410921d0ce1bcbb2261cf8d712a33d7a042eadcdda",
+  "slug": "tempo-push-up"
+ },
+ "cga-photoreal-tempo-push-up.mp4": {
+  "bytes": 350327,
+  "kind": "video",
+  "sha256": "c1f4afbd912801a93834db8dcf8748d5e6e6227075501aab64d402b5b6357f93",
+  "slug": "tempo-push-up"
+ },
+ "cga-photoreal-treadmill-walk-poster.webp": {
+  "bytes": 13956,
+  "kind": "poster",
+  "sha256": "8860f5ab630373935440506cf16bce4d1b4a18b29a1f466171e1d7d178e20176",
+  "slug": "treadmill-walk"
+ },
+ "cga-photoreal-treadmill-walk.mp4": {
+  "bytes": 263156,
+  "kind": "video",
+  "sha256": "b82f822575ed5c69a92f7ab40e82c5847e7096db9c13cafa53c817cdd6b80ceb",
+  "slug": "treadmill-walk"
+ },
+ "cga-photoreal-tuck-jump-poster.webp": {
+  "bytes": 11476,
+  "kind": "poster",
+  "sha256": "56446f97999e6b6878c2f426fd8f62dc240210b16c5576906dcff6e4d6626795",
+  "slug": "tuck-jump"
+ },
+ "cga-photoreal-tuck-jump.mp4": {
+  "bytes": 365418,
+  "kind": "video",
+  "sha256": "b2a12a761279c2b1a8079320479b4fb2e165f50f805e888a581c73f91bbd303c",
+  "slug": "tuck-jump"
+ },
+ "cga-photoreal-wall-sit-poster.webp": {
+  "bytes": 11514,
+  "kind": "poster",
+  "sha256": "84aff37d8e1dc140e4e508b127a33e442740f3a3f0ddd6a05872ce35422f122b",
+  "slug": "wall-sit"
+ },
+ "cga-photoreal-wall-sit.mp4": {
+  "bytes": 93416,
+  "kind": "video",
+  "sha256": "34fa63522a0c15da2b23ee2dc828bb3db9d2eb491a4572fd2a2df53cb781da79",
+  "slug": "wall-sit"
+ }
+}
