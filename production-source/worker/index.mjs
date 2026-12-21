@@ -2298,7 +2298,7 @@ const worker = {
       }
     }
     // First-party exercise photo sheets, delivered as exact binary WebP.
-    if (/^\/cga-photo-[a-z0-9-]+\.webp$/.test(url.pathname) && Object.hasOwn(assets,url.pathname)) {
+    if (/^\/cga-(photo|photoreal)-[a-z0-9-]+\.webp$/.test(url.pathname) && Object.hasOwn(assets,url.pathname)) {
       if (!["GET","HEAD"].includes(request.method)) return new Response("Method not allowed",{status:405,headers:{Allow:"GET, HEAD"}});
       const bytes=Uint8Array.from(atob(assets[url.pathname]),c=>c.charCodeAt(0));
       const headers={...responseHeaders,"Content-Type":"image/webp","Content-Length":String(bytes.length)};
@@ -2306,7 +2306,7 @@ const worker = {
     }
     // Owner-created demo clips: serve binary MP4s with byte range support
     // so mobile Safari can seek and start playback without third-party embeds.
-    if (/^\/cga-demo-[a-z0-9-]+\.mp4$/.test(url.pathname) && Object.hasOwn(assets,url.pathname)) {
+    if (/^\/cga-(demo|photoreal)-[a-z0-9-]+\.mp4$/.test(url.pathname) && Object.hasOwn(assets,url.pathname)) {
       if (!["GET","HEAD"].includes(request.method)) return new Response("Method not allowed",{status:405,headers:{Allow:"GET, HEAD"}});
       const bytes=Uint8Array.from(atob(assets[url.pathname]),c=>c.charCodeAt(0));
       const headers={...responseHeaders,"Content-Type":"video/mp4","Accept-Ranges":"bytes","Content-Length":String(bytes.length)};

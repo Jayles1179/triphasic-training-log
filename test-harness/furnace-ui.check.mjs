@@ -107,11 +107,13 @@ try {
     [...doc.querySelectorAll(".circuit-move")].every(move =>
       move.querySelector(".circuit-brief")?.textContent.trim().length > 20),
     [...doc.querySelectorAll(".circuit-move")].map(m => m.querySelector(".circuit-move-name")?.textContent).join(", "));
-  check("all five Ember movements open their own exact original two-image guides",
+  check("all five Ember movements open their own exact original guides (photoreal reel or two-image guide)",
     [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].map(a => a.dataset.exerciseVideo).join(",") === "Dumbbell thruster,Burpee,Kettlebell swing,Push-up,Dead bug" &&
     [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].every(a =>
-      /^[a-z0-9-]+$/.test(a.dataset.demoPhoto ?? "") && !a.dataset.videoId && !a.dataset.videoLocal &&
-      new URL(a.href).pathname === "/cga-photo-"+a.dataset.demoPhoto+".webp" &&
+      /^[a-z0-9-]+$/.test(a.dataset.videoPhotoreal ?? a.dataset.demoPhoto ?? "") && !a.dataset.videoId && !a.dataset.videoLocal &&
+      new URL(a.href).pathname === (a.dataset.videoPhotoreal
+        ? "/cga-photoreal-"+a.dataset.videoPhotoreal+".mp4"
+        : "/cga-photo-"+a.dataset.demoPhoto+".webp") &&
       new URL(a.href).pathname === dom.window.eval("exerciseVideoURL("+JSON.stringify(a.dataset.exerciseVideo)+")")),
     [...doc.querySelectorAll(".circuit-move h3 a.exercise-video-link")].map(a => a.dataset.exerciseVideo).join(", "));
   check("no Show me how photo toggle remains in the circuit",
