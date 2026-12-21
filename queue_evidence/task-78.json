@@ -1,0 +1,11 @@
+{
+  "task": 78,
+  "checks": [
+    {
+      "type": "workflow_run",
+      "workflow": "deploy.yml",
+      "log_marker": "LIVE CGA GROWTH: four canonical guides, gateway navigation, sitemap, referral links, fixed membership redirect and public app isolation verified",
+      "max_age_hours": 72
+    }
+  ]
+}

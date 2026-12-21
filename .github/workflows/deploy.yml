@@ -105,6 +105,10 @@ jobs:
           [ "$origin" = "capacitor://localhost" ] || { echo "::error::app CORS missing"; exit 1; }
           echo "LIVE app CORS preflight: $origin"
 
+      - name: Verify CGA organic acquisition pages
+        if: github.ref == 'refs/heads/main'
+        run: node production-growth-smoke.mjs
+
       - name: Verify authenticated production readiness and trainer
         if: github.ref == 'refs/heads/main'
         env:
