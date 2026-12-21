@@ -259,6 +259,13 @@
       "note": "Shows the forearm and outer foot supporting the lifted position, with no knee support or rotation."
     },
     {
+      "exercise": "Single-leg dumbbell Romanian deadlift",
+      "slug": "single-leg-dumbbell-romanian-deadlift-7a058a1f",
+      "sha256": "cc654d578a4f260dd6a93fa0d2786f0ac161b4bfd3bc3177884575fe5796e9c5",
+      "bytes": 96626,
+      "note": "One dumbbell in both frames matches the single-load workout card. Both phases show the standing foot flat and the free foot off the floor. The second pose shows a soft standing knee, hips hinged and the load near the shin. No support or visible branding."
+    },
+    {
       "exercise": "Standing calf raise",
       "slug": "standing-calf-raise-1e0cc350",
       "sha256": "e1cd1df46d5c03f38ac08a6511f7eac0c205068181aabb983e998177ca13782c",
@@ -1387,10 +1394,6 @@
     {
       "exercise": "Single-leg bridge, shorter range",
       "slug": "single-leg-bridge-shorter-range-510fe703"
-    },
-    {
-      "exercise": "Single-leg dumbbell Romanian deadlift",
-      "slug": "single-leg-dumbbell-romanian-deadlift-7a058a1f"
     },
     {
       "exercise": "Single-leg glute bridge",
