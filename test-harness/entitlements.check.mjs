@@ -56,6 +56,9 @@ const canonical = value => JSON.stringify(value, (key, entry) =>
     ? Object.fromEntries(Object.entries(entry).sort(([a], [b]) => a < b ? -1 : 1)) : entry);
 
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(schema);
 // The pre-entitlement world: the accounts table exactly as the station
 // created it before this build (no entitlements table anywhere), one
@@ -312,16 +315,16 @@ try {
   let pat = await signin(patPin);
   check("(f) the Athlete-first member writes under the bare account id",
     (await patchJournal(pat.cookie, "", { sessions: { "0-0": { note: "pat athlete" } } })).status === 200 &&
-    rawRow("pat-second") !== null && rawRow("pat-second:rpe") === null);
-  await postMembers(jason.cookie, { action: "grant", user_id: "pat-second", program: "rpe" });
+    rawRow(idOf("Pat Second")) !== null && rawRow(idOf("Pat Second") + ":rpe") === null);
+  await postMembers(jason.cookie, { action: "grant", user_id: idOf("Pat Second"), program: "rpe" });
   pat = await signin(patPin);
-  const patRpeShell = await (await getRoot(pat.cookie, programCookieFor("pat-second", "rpe"))).text();
+  const patRpeShell = await (await getRoot(pat.cookie, programCookieFor(idOf("Pat Second"), "rpe"))).text();
   check("(f) their granted RPE journal is the suffixed row, starting empty",
-    /name="journal-account" content="pat-second:rpe"/.test(patRpeShell) &&
-    JSON.stringify(await (await getJournal(pat.cookie, programCookieFor("pat-second", "rpe"))).json()) ===
+    new RegExp('name="journal-account" content="' + idOf("Pat Second") + ':rpe"').test(patRpeShell) &&
+    JSON.stringify(await (await getJournal(pat.cookie, programCookieFor(idOf("Pat Second"), "rpe"))).json()) ===
     JSON.stringify({ sessions: {}, conditioning: {} }));
   check("(f) their Athlete journal is untouched under the bare id",
-    (await (await getJournal(pat.cookie, programCookieFor("pat-second", "athlete"))).json())
+    (await (await getJournal(pat.cookie, programCookieFor(idOf("Pat Second"), "athlete"))).json())
       .sessions["0-0"].note === "pat athlete");
 
   // (g) Fixed accounts and single-program members are untouched.
@@ -331,7 +334,7 @@ try {
   const soloCreated = await (await postMembers(jason.cookie, { action: "create", name: "Solo One" })).text();
   const soloPin = soloCreated.match(/<strong>(\d{6})<\/strong>/)?.[1];
   const solo = await signin(soloPin);
-  const soloShell = await (await getRoot(solo.cookie, programCookieFor("solo-one", "athlete"))).text();
+  const soloShell = await (await getRoot(solo.cookie, programCookieFor(idOf("Solo One"), "athlete"))).text();
   check("(g) a single-program member ignores even a signed selection for another program",
     /name="program-id" content="rpe"/.test(soloShell) && !soloShell.includes("My programs"));
 } finally {

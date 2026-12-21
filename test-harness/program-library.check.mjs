@@ -82,6 +82,9 @@ const { default: worker } = await import("data:text/javascript;base64," + Buffer
 const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf8");
 const SECRET = "program-library-secret";
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(schema);
 const env = {
   DB: { prepare(sql) {
@@ -126,19 +129,19 @@ try {
   const created = await (await postMembers(jason, { action: "create", name: "Sam Sprint", program: "ignition", all: "1" })).text();
   const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   check("(c) a new member gets every program, with their starting program as home",
-    grantsOf("sam-sprint").join() === sorted && database.prepare("SELECT program FROM accounts WHERE user_id = 'sam-sprint'").get().program === "ignition");
+    grantsOf(idOf("Sam Sprint")).join() === sorted && database.prepare("SELECT program FROM accounts WHERE user_id = '" + idOf("Sam Sprint") + "'").get().program === "ignition");
   check("(c) the notice says every program", created.includes("with every program"));
   await postMembers(jason, { action: "create", name: "Pat One", program: "rpe" });
-  check("(c) clearing the box still creates a one-program member", grantsOf("pat-one").join() === "rpe");
+  check("(c) clearing the box still creates a one-program member", grantsOf(idOf("Pat One")).join() === "rpe");
   const pat = await signin(await (async () => {
-    const reissue = await (await postMembers(jason, { action: "newpin", user_id: "pat-one" })).text();
+    const reissue = await (await postMembers(jason, { action: "newpin", user_id: idOf("Pat One") })).text();
     return reissue.match(/<strong>(\d{6})<\/strong>/)[1];
   })());
   check("(c) the station offers 'Grant every program' to a member without them", (await (await get("/members", jason)).text()).includes('value="grantall"'));
-  const granted = await (await postMembers(jason, { action: "grantall", user_id: "pat-one" })).text();
-  check("(c) 'Grant every program' grants all of them in one tap", grantsOf("pat-one").join() === sorted && granted.includes("now has every program"));
+  const granted = await (await postMembers(jason, { action: "grantall", user_id: idOf("Pat One") })).text();
+  check("(c) 'Grant every program' grants all of them in one tap", grantsOf(idOf("Pat One")).join() === sorted && granted.includes("now has every program"));
   check("(c) like any new program, it asks for the PIN once", (await get("/", pat)).status !== 200);
-  const again = await (await postMembers(jason, { action: "grantall", user_id: "pat-one" })).text();
+  const again = await (await postMembers(jason, { action: "grantall", user_id: idOf("Pat One") })).text();
   check("(c) granting every program twice changes nothing", again.includes("already has every program"));
 
   const sam = await signin(pin);
@@ -158,9 +161,9 @@ try {
   const finderResult = await (await get("/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard", sam)).text();
   check("(d) the finder answer links straight into the programs the member holds",
     finderResult.includes("Your best fit") && finderResult.includes('href="/programs?p=ignition"') && finderResult.includes('href="/programs?p=athlete"'));
-  const before = grantsOf("sam-sprint").join();
+  const before = grantsOf(idOf("Sam Sprint")).join();
   const posted = await fetch(origin + "/programs/find", { method: "POST", headers: { Cookie: sam }, redirect: "manual" });
-  check("(d) the finder only navigates: POST is refused and nothing changes", posted.status === 405 && grantsOf("sam-sprint").join() === before);
+  check("(d) the finder only navigates: POST is refused and nothing changes", posted.status === 405 && grantsOf(idOf("Sam Sprint")).join() === before);
   const coachFinder = await (await get("/programs/find?goal=speed&experience=new&equipment=gym&time=standard", jason)).text();
   check("(d) a coach account can preview the finder (cards read not switched on)", coachFinder.includes("Foundry Strength") && coachFinder.includes("Not switched on"));
   check("(d) signed-out visitors are sent to sign in", (await fetch(origin + "/programs/find", { redirect: "manual" })).status === 302);
@@ -171,8 +174,8 @@ try {
   check("intake has private POST and demographic fields", finderForm.includes('action="/programs/profile-match"') && ["birthYear","heightFt","weightLb","pathway","sport","minutes","jobTier"].every(name=>finderForm.includes('name="'+name+'"')));
   const athleteCard=await (await postProfile(sam,fields)).text();
   check("college football profile leads to existing Athlete template", athleteCard.includes("Your best fit")&&athleteCard.includes('href="/programs?p=athlete"'));
-  const saved = JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='sam-sprint'").get().profile);
-  check("intake saves metric context on the signed-in profile, not entitlements",saved.pathway==="sport"&&saved.sport==="football"&&saved.weightKg===90.7&&saved.heightCm===185.4&&grantsOf("sam-sprint").join()===before);
+  const saved = JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='" + idOf("Sam Sprint") + "'").get().profile);
+  check("intake saves metric context on the signed-in profile, not entitlements",saved.pathway==="sport"&&saved.sport==="football"&&saved.weightKg===90.7&&saved.heightCm===185.4&&grantsOf(idOf("Sam Sprint")).join()===before);
   const updatedPicker=await (await get("/programs",sam)).text();
   check("program picker reflects the saved profile recommendation without switching the member", /href="\/programs\?p=athlete"><span class="badge">RECOMMENDED FOR YOU/.test(updatedPicker));
   const personal = await (await get("/programs/find?personal=1",sam)).text();
@@ -181,7 +184,7 @@ try {
   const busyCard=await (await postProfile(jason,busy)).text();
   check("short, physically demanding life leads to FURNACE circuit; coach preview not saved", busyCard.includes("Your best fit")&&busyCard.includes("FURNACE")&&database.prepare("SELECT COUNT(*) AS n FROM member_profiles WHERE user_id='jason'").get().n===0);
   const minor = await (await postProfile(sam,{...fields,birthYear:String(new Date().getFullYear()-16)})).text();
-  check("minor intake does not recommend a workout or overwrite the saved profile",minor.includes("adults 18")&&!minor.includes("Your best fit")&&JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='sam-sprint'").get().profile).birthYear===2003);
+  check("minor intake does not recommend a workout or overwrite the saved profile",minor.includes("adults 18")&&!minor.includes("Your best fit")&&JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='" + idOf("Sam Sprint") + "'").get().profile).birthYear===2003);
   check("cross-origin and control preview profile submissions are refused",(await postProfile(sam,fields,"https://untrusted.example")).status===403&&(await postProfile(sam,fields,origin,origin+"/control/preview/rpe")).status===403);
 
   // (f) plain language in what members read first.

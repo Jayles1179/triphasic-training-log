@@ -69,6 +69,9 @@ const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "ut
 const SECRET = "about-you-secret";
 const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64url");
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(schema);
 const env = {
   DB: { prepare(sql) {
@@ -126,10 +129,10 @@ try {
   check("the saved profile reads back, not cached", JSON.parse(reread.text).profile?.daysPerWeek === 4 && /no-store/.test(reread.headers.get("cache-control") ?? ""));
   const updated = await call("/api/profile", { method: "PUT", cookie: casey, jsonBody: { profile: { ...good, daysPerWeek: 2 } } });
   check("the member can update it (one row, replaced)", updated.status === 200 &&
-    database.prepare("SELECT COUNT(*) AS n FROM member_profiles WHERE user_id = 'casey-profile'").get().n === 1 &&
-    JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id = 'casey-profile'").get().profile).daysPerWeek === 2);
+    database.prepare("SELECT COUNT(*) AS n FROM member_profiles WHERE user_id = '" + idOf("Casey Profile") + "'").get().n === 1 &&
+    JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id = '" + idOf("Casey Profile") + "'").get().profile).daysPerWeek === 2);
   check("another member never sees it", JSON.parse((await call("/api/profile", { cookie: drew })).text).profile === null);
-  const sneaky = await call("/api/profile?user=casey-profile", { cookie: drew });
+  const sneaky = await call("/api/profile?user=" + idOf("Casey Profile"), { cookie: drew });
   check("no request parameter reaches another member's row", JSON.parse(sneaky.text).profile === null);
   check("other methods are refused", (await call("/api/profile", { method: "DELETE", cookie: casey })).status === 405);
   const young = await member("Young Profile", "rpe");

@@ -18,6 +18,9 @@ execFileSync("node", ["scripts/build.mjs"], { cwd: source });
 const bundle = await readFile(new URL("dist/server/index.js", source));
 const { default: worker } = await import("data:text/javascript;base64," + bundle.toString("base64"));
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(await readFile(new URL("drizzle/0000_training_logs.sql", source), "utf8"));
 const d1 = { prepare(sql) { const st = database.prepare(sql); const b = (...v) => ({ first: async () => st.get(...v), run: async () => st.run(...v), all: async () => ({ results: st.all(...v) }) }); return { ...b(), bind: b }; } };
 const env = { APP_PIN: "owner-pin", SESSION_SECRET: "connected-secret", DB: d1 };
@@ -59,21 +62,21 @@ check("unknown equipment is refused (400)", (await form("/connected", { action: 
 // Quick log + de-duplication.
 const ride = { action: "log", nonce: "nonce-ride-0001", source: "echelon", activity: "ride", date: today, minutes: "45", miles: "12.5", calories: "520" };
 r = await form("/connected", ride, alex);
-check("a quick log saves", r.status === 303 && r.headers.get("location") === "/connected?done=saved" && rows("alex-rider").length === 1);
-const saved = rows("alex-rider")[0];
+check("a quick log saves", r.status === 303 && r.headers.get("location") === "/connected?done=saved" && rows(idOf("Alex Rider")).length === 1);
+const saved = rows(idOf("Alex Rider"))[0];
 check("it is stored with key manual:<nonce>, seconds and meters", saved.dedupe_key === "manual:nonce-ride-0001" && saved.duration_s === 2700 &&
   saved.distance_m === 20117 && saved.calories === 520 && saved.provider === "manual" && saved.source === "echelon");
 r = await form("/connected", ride, alex);
-check("the same form submitted twice is stored once", r.headers.get("location") === "/connected?done=duplicate" && rows("alex-rider").length === 1);
+check("the same form submitted twice is stored once", r.headers.get("location") === "/connected?done=duplicate" && rows(idOf("Alex Rider")).length === 1);
 r = await form("/connected", { ...ride, nonce: "nonce-ride-0002", minutes: "50" }, alex);
-check("a second, different session the same day is stored", r.headers.get("location") === "/connected?done=saved" && rows("alex-rider").length === 2);
+check("a second, different session the same day is stored", r.headers.get("location") === "/connected?done=saved" && rows(idOf("Alex Rider")).length === 2);
 check("recent workouts show on the page", (await (await send("/connected", { headers: { Cookie: alex } })).text()).includes("Ride (bike)</strong> · Echelon"));
 
 // Cross-provider fingerprint (the import path Strava / Apple Health will use).
 const fakeImport = async (userCookie, body) => send("/api/connected/import", { method: "POST",
   headers: { Cookie: userCookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const j = await (await fakeImport(alex, { externalId: "json-run-000001", source: "peloton", activity: "run", date: today, minutes: 30 })).json();
-check("the JSON import path stores a workout", j.status === "imported" && rows("alex-rider").length === 3);
+check("the JSON import path stores a workout", j.status === "imported" && rows(idOf("Alex Rider")).length === 3);
 // Simulate the same Peloton run arriving from Apple Health / Strava through the
 // shared import function (worker/connected.mjs, loaded on its own).
 const sandbox = vm.createContext({ crypto });
@@ -83,9 +86,9 @@ const { normalizeImport, importWorkout } = sandbox.__c;
 Object.assign(sandbox, { normalizeImport, importWorkout });
 const hk = sandbox.normalizeImport({ provider: "healthkit", externalId: "4F3C2A10-AAAA-BBBB-CCCC-1234567890AB".replace(/[^A-Za-z0-9-]/g, ""), source: "peloton", activity: "run", date: today, minutes: 31 });
 check("normalize: Apple Health workout key is healthkit:<uuid>", hk.ok && hk.workout.dedupeKey.startsWith("healthkit:"));
-check("the same run from another provider (±2 min) is a duplicate, not stored", (await sandbox.importWorkout(env, "alex-rider", hk.workout)).status === "duplicate" && rows("alex-rider").length === 3);
+check("the same run from another provider (±2 min) is a duplicate, not stored", (await sandbox.importWorkout(env, idOf("Alex Rider"), hk.workout)).status === "duplicate" && rows(idOf("Alex Rider")).length === 3);
 const other = sandbox.normalizeImport({ provider: "strava", externalId: "123456789", source: "peloton", activity: "run", date: today, minutes: 55 });
-check("a genuinely different run from another provider is stored", (await sandbox.importWorkout(env, "alex-rider", other.workout)).status === "imported" && rows("alex-rider").length === 4);
+check("a genuinely different run from another provider is stored", (await sandbox.importWorkout(env, idOf("Alex Rider"), other.workout)).status === "imported" && rows(idOf("Alex Rider")).length === 4);
 check("normalize refuses future dates, bad minutes and unknown sources",
   !sandbox.normalizeImport({ provider: "manual", externalId: "abcdef", source: "echelon", activity: "ride", date: "2999-01-01", minutes: 10 }).ok &&
   !sandbox.normalizeImport({ provider: "manual", externalId: "abcdef", source: "echelon", activity: "ride", date: today, minutes: 0 }).ok &&
@@ -95,7 +98,7 @@ check("an invalid quick log is refused with a message (400)", (await form("/conn
 // Isolation and guards.
 api = await (await send("/api/connected", { headers: { Cookie: blair } })).json();
 check("members never see each other's workouts or flags", api.recent.length === 0 && api.sources.every(s => s.enabled === false));
-check("a cross-site form post is refused (403)", (await form("/connected", { ...ride, nonce: "nonce-csrf-0001" }, alex, { Origin: "https://evil.example" })).status === 403 && rows("alex-rider").length === 4);
+check("a cross-site form post is refused (403)", (await form("/connected", { ...ride, nonce: "nonce-csrf-0001" }, alex, { Origin: "https://evil.example" })).status === 403 && rows(idOf("Alex Rider")).length === 4);
 check("a control-room preview cannot write (403)", (await form("/connected", { ...ride, nonce: "nonce-prev-0001" }, owner, { Referer: origin + "/control/preview/rpe" })).status === 403);
 check("the JSON import needs JSON from the same origin", (await send("/api/connected/import", { method: "POST", headers: { Cookie: alex, Origin: origin, "Content-Type": "text/plain" }, body: "{}" })).status === 403);
 check("the JSON path cannot claim to be Strava or Apple Health", (await (await fakeImport(alex, { provider: "strava", externalId: "999999999", source: "peloton", activity: "run", date: today, minutes: 70 })).json()).status === "imported" &&

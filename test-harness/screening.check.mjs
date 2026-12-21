@@ -140,6 +140,9 @@ const JASON_PIN = "jason-test-pin";
 const SECRET = "screening-test-secret";
 const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64url");
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(schema);
 const env = {
   DB: { prepare(sql) {
@@ -216,7 +219,7 @@ try {
   const parker = await signIn(parkerPin);
   let allPending = true;
   for (let index = 0; index < 7; index++) {
-    await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "screenreset", user_id: "parker-pending" } });
+    await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "screenreset", user_id: idOf("Parker Pending") } });
     const reply = await call("/api/screening", { method: "POST", cookie: parker, jsonBody: { birthYear: 1995, underage: false, answers: yesAt(index), attested: true } });
     if (JSON.parse(reply.text).status !== "pending_clearance") allPending = false;
   }
@@ -226,7 +229,7 @@ try {
   const station = await call("/members", { cookie: jasonCookie });
   check("the station shows the pending state and the Sunday numbers",
     station.text.includes("screening PENDING clearance") && station.text.includes("Sunday numbers"));
-  await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "screenclear", user_id: "parker-pending" } });
+  await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "screenclear", user_id: idOf("Parker Pending") } });
   const parkerMeta = await screeningMeta(parker);
   check("coach clearance at the station lifts the member", parkerMeta?.status === "cleared" && parkerMeta?.coachCleared === true);
 
@@ -244,7 +247,7 @@ try {
   check("a held account gets the blocked page, not the app", blocked.text.includes("Adults only"));
   const journalHeld = await call("/api/journal", { cookie: young });
   check("a held account's journal is refused", journalHeld.status === 403);
-  await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "screenclear", user_id: "young-hold" } });
+  await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "screenclear", user_id: idOf("Young Hold") } });
   const released = await call("/", { cookie: young });
   check("coach clearance releases the hold", released.text.includes('name="screening"'));
 

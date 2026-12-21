@@ -43,6 +43,9 @@ const hmac = value => createHmac("sha256", SECRET).update(value).digest("base64u
 const MAX_AGE = "Max-Age=34560000";
 
 const database = new DatabaseSync(":memory:");
+
+// Member IDs are random (Batch 3): look a created member up by display name.
+const idOf = name => database.prepare("SELECT user_id FROM accounts WHERE display_name = ? ORDER BY created_at DESC LIMIT 1").get(name)?.user_id;
 database.exec(schema);
 const env = {
   DB: { prepare(sql) {
@@ -107,7 +110,7 @@ try {
     form: { action: "create", name: "Ren Tester" } })).text();
   const memberPin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   await call("/members", { method: "POST", cookie: jasonCookie,
-    form: { action: "grant", user_id: "ren-tester", program: "athlete" } });
+    form: { action: "grant", user_id: idOf("Ren Tester"), program: "athlete" } });
   const memberSignin = await call("/signin", { method: "POST", form: { pin: memberPin } });
   // The grant gave her a fresh session value (a new program asks for the
   // PIN once — Jason, 2026-12-14), so the cookie is what sign-in issued.
@@ -115,11 +118,11 @@ try {
   const picker = await (await call("/", { cookie: memberCookie })).text();
   check("(d) the two-program member signs in with her own session and lands on the picker",
     memberSignin.status === 303 && memberCookie.startsWith("triphasic_session=") &&
-    memberCookie !== `triphasic_session=${hmac("ren-tester")}` && flagsOk(cookiesOf(memberSignin)[0]) &&
+    memberCookie !== `triphasic_session=${hmac(idOf("Ren Tester"))}` && flagsOk(cookiesOf(memberSignin)[0]) &&
     picker.includes('href="/programs?p=athlete"'));
   const selection = await call("/programs?p=athlete", { cookie: memberCookie });
   const selectionCookies = cookiesOf(selection);
-  const programCookie = `triphasic_program=athlete.${hmac("program:ren-tester:athlete")}`;
+  const programCookie = `triphasic_program=athlete.${hmac("program:" + idOf("Ren Tester") + ":athlete")}`;
   check("(d) the selection response is untouched by renewal — exactly its own program cookie",
     selection.status === 303 && selectionCookies.length === 1 &&
     selectionCookies[0].startsWith(`${programCookie};`) && flagsOk(selectionCookies[0]),
@@ -130,7 +133,7 @@ try {
     sessionRenewal(memberHome)?.startsWith(`${memberCookie};`) && flagsOk(sessionRenewal(memberHome)) &&
     programRenewal(memberHome)?.startsWith(`${programCookie};`) && flagsOk(programRenewal(memberHome)));
   await call("/members", { method: "POST", cookie: jasonCookie,
-    form: { action: "revoke", user_id: "ren-tester", program: "athlete" } });
+    form: { action: "revoke", user_id: idOf("Ren Tester"), program: "athlete" } });
   const staleHome = await call("/", { cookie: `${memberCookie}; ${programCookie}` });
   check("(d) a revoked selection is not renewed — only the session is",
     sessionRenewal(staleHome) !== undefined && programRenewal(staleHome) === undefined);
