@@ -1,3 +1,7 @@
+## 2026-12-21 — Sumo deadlift photo (Refs #111)
+
+- Replace the Sumo deadlift placeholder with a reviewed wide-stance floor start and standing finish. 343 procedural entries remain.
+
 ## 2026-12-21 — Hex-bar and trap-bar deadlift photos (Refs #111)
 
 - Replace the two exact aliases with a reviewed closed-frame floor start and standing finish. 344 procedural entries remain.
