@@ -1439,17 +1439,22 @@
       ],
       "slug": "broad-hip-snap-5a48b5b2",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-broad-hip-snap-5a48b5b2.webp",
-      "sha256": "1ae064a55a52bce91bae9083e024640adbb0ad074ed70901e65408e2c493c61d",
-      "bytes": 8816,
-      "width": 960,
-      "height": 640,
-      "left": "Hinge",
-      "right": "Drive hips forward",
-      "cue": "Push hips back, then stand tall with a quick, controlled hip extension.",
-      "retry": true
+      "sha256": "398145772aaff7537bcf0f8f804193a40acbc60206aff3b7c6d2a69d2ad14ab0",
+      "bytes": 75476,
+      "width": 1440,
+      "height": 960,
+      "left": "Hips back",
+      "right": "Snap to tall",
+      "cue": "Push your hips back, then snap to standing tall. Keep both feet planted, use no load, and reset each rep.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Both stills show the same unloaded movement, flat-footed stance and side-view framing. The first is a soft-knee hip hinge; the second finishes upright without jumping or leaning backward."
+      }
     },
     {
       "id": 66,

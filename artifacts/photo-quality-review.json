@@ -91,6 +91,13 @@
       "note": "Shows the unloaded position in front of the box and a two-foot landing atop the box with bent knees."
     },
     {
+      "exercise": "Broad hip snap",
+      "slug": "broad-hip-snap-5a48b5b2",
+      "sha256": "398145772aaff7537bcf0f8f804193a40acbc60206aff3b7c6d2a69d2ad14ab0",
+      "bytes": 75476,
+      "note": "Both stills show the same unloaded movement, flat-footed stance and side-view framing. The first is a soft-knee hip hinge; the second finishes upright without jumping or leaning backward."
+    },
+    {
       "exercise": "Cable Pallof press",
       "slug": "cable-pallof-press-0218ce4c",
       "sha256": "7dcc46e3669339cea877e3ae1002b63545009c92e12d9f7fe9792f29d2c6cd7f",
@@ -636,10 +643,6 @@
     {
       "exercise": "Brisk walking intervals",
       "slug": "brisk-walking-intervals-dc05d5dd"
-    },
-    {
-      "exercise": "Broad hip snap",
-      "slug": "broad-hip-snap-5a48b5b2"
     },
     {
       "exercise": "Broad jump",
