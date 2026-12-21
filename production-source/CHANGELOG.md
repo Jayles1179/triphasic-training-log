@@ -1,5 +1,7 @@
 ## 2026-12-20 — Strength That Adapts workout heading
 
+- Replace the exact Dumbbell kickstand Romanian deadlift illustration with a reviewed two-dumbbell start and hinge photo pair. Preserve the shorter-range guide and distinct swap key. 353 procedural catalog entries remain.
+
 - Rename the Train by Feel workout heading to Strength That Adapts under Relatable Training. Keep the RPE program, readiness rules, account access and workout history unchanged.
 
 ## 2026-12-20 — Realistic kettlebell hinge and wide-stance good morning (Refs #111)

@@ -112,6 +112,13 @@
       "note": "Both dumbbells and the flat bench are visible; wrist and elbow alignment reads at chest height and at the press."
     },
     {
+      "exercise": "Dumbbell kickstand Romanian deadlift",
+      "slug": "dumbbell-kickstand-romanian-deadlift-3724fa2a",
+      "sha256": "84b48f5750143f4e490e67d9ae3cd126ba4836245ea82c5f8b03d2106e729b46",
+      "bytes": 62346,
+      "note": "Same adult and side-biased view in both poses; two hex dumbbells, full feet, planted lead foot, rear heel raised with toes down, slight lead-knee bend, hips move back and loads stay near the lead knee and upper shin. Keep separate from the explicitly shorter-range and differently loaded swap variants."
+    },
+    {
       "exercise": "Dumbbell Romanian deadlift",
       "slug": "dumbbell-romanian-deadlift-2be52bed",
       "sha256": "7a4905086a3a93af4d2a53f928043b9f5315a4537ee4cce78c801c30bffa484f",
@@ -689,10 +696,6 @@
     {
       "exercise": "Dumbbell kickstand RDL, shorter range",
       "slug": "dumbbell-kickstand-rdl-shorter-range-ca78d7d0"
-    },
-    {
-      "exercise": "Dumbbell kickstand Romanian deadlift",
-      "slug": "dumbbell-kickstand-romanian-deadlift-3724fa2a"
     },
     {
       "exercise": "Dumbbell lateral lunge",

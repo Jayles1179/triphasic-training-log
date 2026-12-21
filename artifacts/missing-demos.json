@@ -2431,17 +2431,22 @@
       ],
       "slug": "dumbbell-kickstand-romanian-deadlift-3724fa2a",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-kickstand-romanian-deadlift-3724fa2a.webp",
-      "sha256": "c7e58095ffe933ff6fd37d93dbaad8862c05f87db2457b7ca04ce71c25e61ca0",
-      "bytes": 10046,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
+      "sha256": "84b48f5750143f4e490e67d9ae3cd126ba4836245ea82c5f8b03d2106e729b46",
+      "bytes": 62346,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand tall in a kickstand stance",
+      "right": "Hinge with the front foot planted",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Same adult and side-biased view in both poses; two hex dumbbells, full feet, planted lead foot, rear heel raised with toes down, slight lead-knee bend, hips move back and loads stay near the lead knee and upper shin. Keep separate from the explicitly shorter-range and differently loaded swap variants."
+      }
     },
     {
       "id": 112,
