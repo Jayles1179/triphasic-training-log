@@ -1,7 +1,7 @@
 ## 2026-12-21 · Five original exercise photo guides (Refs #111)
 
 - Replaced the existing illustrations for Barbell Romanian deadlift, Cable glute kickback, Dumbbell swing, Frog pump and Hamstring walkout with individually inspected photoreal two-phase guides based on Jason's demonstration videos. Existing exact-name keys and asset slugs retained; short-range variations and all other exercises unchanged. WebP dimensions, byte counts, SHA-256 and review notes recorded in the catalog manifests.
-- Test/verification: targeted exact-name photo checks plus existing PR and production catalog checks; the release remains awaiting verification until the GitHub deployment passes the live byte-for-byte guide check.
+- Test/verification: targeted exact-name photo checks (all five preserve the required 1440 × 960 canvas, with dark padding where needed) plus existing PR and production catalog checks; the release remains awaiting verification until the GitHub deployment passes the live byte-for-byte guide check.
 
 ## 2026-12-21 · RPE workout load recovery
 

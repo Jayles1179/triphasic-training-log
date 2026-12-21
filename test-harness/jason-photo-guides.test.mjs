@@ -42,6 +42,7 @@ for (const [name,slug] of names) {
    assert.equal(entry.source,"original AI-generated photorealistic two-phase exercise demonstration");
    assert.equal(ctx.api.exerciseVideoURL(name),path);
    assert.equal(ctx.api.exerciseVideoEmbedURL(name),null);
+   assert.deepEqual([entry.width,entry.height],[1440,960]);
    assert.equal(ctx.api.exercisePhotoFor(name).width,entry.width);
    assert.equal(ctx.api.exercisePhotoFor(name).height,entry.height);
    assert.equal(ctx.api.exercisePhotoFor(name).cue,entry.cue);
