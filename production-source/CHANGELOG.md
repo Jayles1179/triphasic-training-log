@@ -1,3 +1,8 @@
+## 2026-12-21 · Five original exercise photo guides (Refs #111)
+
+- Replaced the existing illustrations for Barbell Romanian deadlift, Cable glute kickback, Dumbbell swing, Frog pump and Hamstring walkout with individually inspected photoreal two-phase guides based on Jason's demonstration videos. Existing exact-name keys and asset slugs retained; short-range variations and all other exercises unchanged. WebP dimensions, byte counts, SHA-256 and review notes recorded in the catalog manifests.
+- Test/verification: targeted exact-name photo checks (all five preserve the required 1440 × 960 canvas, with dark padding where needed) plus existing PR and production catalog checks; the release remains awaiting verification until the GitHub deployment passes the live byte-for-byte guide check.
+
 ## 2026-12-21 · RPE workout load recovery
 
 - Root cause: rpeLoggedRows (and the same athLoggedRows in Alloy/Athlete/Cobalt/Functional/Ignition) read logged sets as an array, but writeSetField writes an index-keyed object — the shape the journal validator requires. Any member with a finished logged session whose lift was planned again on a band-deployed day threw on every render ("Workout didn't load", hero 3/24 in the owner report Dec 21 2026; reload re-ran the same throw, so the reload tap appeared to do nothing). All six readers now read both shapes, like Conjugate/Essentials/TUT already did.
