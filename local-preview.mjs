@@ -36,10 +36,40 @@ const env = {
 const sessionCookie = 'triphasic_session=' +
   createHmac('sha256', env.SESSION_SECRET).update('jason').digest('base64url');
 
+// Photoreal demo reels/posters are served from the decoded media/ files on
+// disk (see scripts/build.mjs: inlining them made the preview bundle too
+// heavy for parallel test previews). Exact bytes, MIME and range support,
+// matching the Workers Assets route in production.
+const photorealDir = new URL('./production-source/media/', import.meta.url);
+async function servePhotoreal(incoming, outgoing, pathname) {
+  const name = pathname.slice(1);
+  let bytes;
+  try { bytes = await readFile(new URL(name, photorealDir)); }
+  catch { outgoing.writeHead(404); outgoing.end('not found'); return; }
+  const type = name.endsWith('.mp4') ? 'video/mp4' : 'image/webp';
+  const range = /^bytes=(\d+)-(\d*)$/.exec(incoming.headers.range ?? '');
+  if (range && incoming.method === 'GET') {
+    const start = Number(range[1]);
+    const end = Math.min(range[2] ? Number(range[2]) : bytes.length - 1, bytes.length - 1);
+    outgoing.writeHead(206, { 'content-type': type, 'content-length': end - start + 1,
+      'content-range': `bytes ${start}-${end}/${bytes.length}`, 'accept-ranges': 'bytes' });
+    outgoing.end(bytes.subarray(start, end + 1));
+    return;
+  }
+  outgoing.writeHead(200, { 'content-type': type, 'content-length': bytes.length, 'accept-ranges': 'bytes' });
+  outgoing.end(incoming.method === 'HEAD' ? undefined : bytes);
+}
+
 const port = Number(process.argv[2] ?? 8765);
 const origin = 'http://127.0.0.1:' + port;
 createServer(async (incoming, outgoing) => {
   try {
+    const pathname = new URL(incoming.url, origin).pathname;
+    if ((incoming.method === 'GET' || incoming.method === 'HEAD') &&
+        /^\/cga-photoreal-[a-z0-9-]+\.(mp4|webp)$/.test(pathname)) {
+      await servePhotoreal(incoming, outgoing, pathname);
+      return;
+    }
     const headers = new Headers(incoming.headers);
     if (!headers.has('cookie') && incoming.headers['x-preview-no-auth'] !== '1') {
       headers.set('cookie', sessionCookie);

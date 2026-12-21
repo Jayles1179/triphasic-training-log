@@ -24,8 +24,10 @@ function previousLiftRecord(sessions, week, day, current) {
       const exercise = substitutedExercise(original,current.logKey);
       if (exerciseLogKey(exercise)!==exerciseLogKey(current)) continue;
       const sets = Object.values(session.sets[exerciseLogKey(exercise)] ?? {})
-        .filter(row => validNumber(row.load) && validNumber(row.value))
-        .map(row => ({load:Number(row.load),reps:Number(row.value),rpe:validNumber(row.rpe) ? Number(row.rpe) : null}));
+        .filter(row => validNumber(row?.load) && Number(row.load) >= 0 &&
+          validNumber(row?.value) && Number(row.value) >= 0)
+        .map(row => ({load:Number(row.load),reps:Number(row.value),
+          rpe:validNumber(row.rpe) && Number(row.rpe) >= 1 && Number(row.rpe) <= 10 ? Number(row.rpe) : null}));
       if (!sets.length) continue;
 
       const legacy = !exercise.logKey && ["squat","bench","deadlift"].includes(exercise.id) && !session.volumeVersion;
@@ -157,7 +159,8 @@ function nextSetSuggestion(exercise, set) {
   if (!(load > 0)) return null;
   const reps = Number(set.reps);
   const rpe = Number(set.rpe);
-  const cap = exercise.cap ?? 8;
+  if (reps < 0 || rpe < 1 || rpe > 10 || !validNumber(exercise.cap)) return null;
+  const cap = Number(exercise.cap);
   const repsShort = validNumber(exercise.target) ? Math.max(0,Number(exercise.target) - reps) : 0;
   const delta = rpe - cap;
   let pct;
@@ -202,9 +205,10 @@ function loggedSetRow(record, exercise, beforeIndex) {
   const rows = record?.sets?.[exerciseLogKey(exercise)] ?? {};
   for (let index = beforeIndex - 1; index >= 0; index--) {
     const row = rows[index];
-    if (!row || !validNumber(row.value) || (exercise.weighted && !validNumber(row.load))) continue;
+    if (!row || !validNumber(row.value) || Number(row.value) < 0 ||
+        (exercise.weighted && (!validNumber(row.load) || Number(row.load) < 0))) continue;
     return {load:Number(row.load), reps:Number(row.value),
-      rpe:validNumber(row.rpe) ? Number(row.rpe) : null};
+      rpe:validNumber(row.rpe) && Number(row.rpe) >= 1 && Number(row.rpe) <= 10 ? Number(row.rpe) : null};
   }
   return null;
 }

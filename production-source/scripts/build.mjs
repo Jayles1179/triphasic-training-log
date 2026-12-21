@@ -38,6 +38,13 @@ if (!process.argv.includes("--deploy")) {
   const mediaDir = join(root, "media");
   for (const name of await readdir(mediaDir)) {
     if (!/^cga-(photo|photoreal)-[a-z0-9-]+\.(webp|mp4)$/.test(name)) throw new Error("Unexpected guide asset: "+name);
+    // Photoreal reels/posters are NOT inlined into the preview bundle: at
+    // ~16 MB of base64 they pushed the bundle past what parallel test
+    // previews could import reliably (done-flow preview exited early in CI
+    // Dec 21, 2026). local-preview.mjs serves the exact decoded files from
+    // media/ on disk instead, with range support; production serves them
+    // as Workers Assets either way.
+    if (name.startsWith("cga-photoreal-")) continue;
     assets["/"+name] = await readFile(join(mediaDir,name),"base64");
   }
 }
