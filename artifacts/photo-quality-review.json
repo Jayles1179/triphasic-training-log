@@ -273,6 +273,13 @@
       "note": "Both heels rise from the floor with toes grounded and knees nearly straight."
     },
     {
+      "exercise": "Supported single-leg dumbbell RDL",
+      "slug": "supported-single-leg-dumbbell-rdl-ba93374c",
+      "sha256": "cace93c3746500970108537f4ca23e471edeb385ca369cd43e8505ceaffb652e",
+      "bytes": 109788,
+      "note": "Both frames show one plain dumbbell and the free hand visibly resting on a fixed post, with the same standing foot flat. The right frame shows a hip hinge and lifted rear leg, with the dumbbell held near the standing shin."
+    },
+    {
       "exercise": "Supported split squat",
       "slug": "supported-split-squat-ea39b946",
       "sha256": "a9cfa60efe6d0f1f0f1a808820a096ddd4c39e438e6b3dc702c53846765e83e8",
@@ -1630,10 +1637,6 @@
     {
       "exercise": "Supported single-leg calf raise",
       "slug": "supported-single-leg-calf-raise-2679f7a4"
-    },
-    {
-      "exercise": "Supported single-leg dumbbell RDL",
-      "slug": "supported-single-leg-dumbbell-rdl-ba93374c"
     },
     {
       "exercise": "Supported single-leg stance",

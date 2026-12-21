@@ -7897,17 +7897,22 @@
       ],
       "slug": "supported-single-leg-dumbbell-rdl-ba93374c",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 15,
       "asset": "production-source/media/cga-photo-supported-single-leg-dumbbell-rdl-ba93374c.webp",
-      "sha256": "2606f53478785bf392c7b1fc2646e3672f2a833c3429137a5f0aa63fbc4b58e2",
-      "bytes": 8862,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
+      "sha256": "cace93c3746500970108537f4ca23e471edeb385ca369cd43e8505ceaffb652e",
+      "bytes": 109788,
+      "width": 1440,
+      "height": 960,
+      "left": "Stand on one foot with a dumbbell in one hand and your other hand on a fixed support",
+      "right": "Keep your hand on the support as you hinge and reach your free leg back",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Both frames show one plain dumbbell and the free hand visibly resting on a fixed post, with the same standing foot flat. The right frame shows a hip hinge and lifted rear leg, with the dumbbell held near the standing shin."
+      }
     },
     {
       "id": 365,

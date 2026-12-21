@@ -1,3 +1,7 @@
+## 2026-12-21 — Supported single-leg dumbbell RDL photo (Refs #111)
+
+- Replace the supported variation with a separately reviewed two-photo guide showing one dumbbell and a fixed balance support. Other hinge guides and the barbell filming pilot are unchanged. 350 procedural entries remain.
+
 ## 2026-12-21 — Single-leg dumbbell RDL photo (Refs #111)
 
 - Replace the unsupported single-leg dumbbell Romanian deadlift with a reviewed two-photo guide that uses one dumbbell. The supported variation and barbell filming pilot remain unchanged. 351 procedural entries remain.
