@@ -1,3 +1,9 @@
+## 2026-12-21 · RPE workout load recovery
+
+- A render failure no longer strands a member on "Workout didn't load": the app retries once from a re-landed first-unfinished slot (journal untouched), and the fallback reload is cache-busting (?fresh=) so it cannot re-serve the same shell/asset mix. Owner report Dec 21 2026, RPE member, reload tap did nothing.
+- Journal sync chain capped: a delta the server keeps normalizing can no longer loop "Syncing your log…" forever; after three immediate re-syncs the header settles and the 30-second interval retries.
+- Regression tests: test-harness/rpe-load-recovery.check.mjs. Rollback: revert this merge.
+
 ## 2026-12-21 · Scalability & privacy build-out, batches 1–4
 
 - Sign-in: failed PIN or app-password attempts are limited to 10 per client per 15 minutes (11th gets 429). The client key is an HMAC of the connecting IP; no raw IP is stored. Every response now carries HSTS, X-Frame-Options SAMEORIGIN, Referrer-Policy and nosniff. (#150, verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50858638553)

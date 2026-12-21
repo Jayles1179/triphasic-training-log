@@ -228,7 +228,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261221-livecoach')&&shellHTML.includes('style.css?v=20261221-livecoach')&&shellHTML.includes('exercise-videos.js?v=20261221-photoreal1'));
+assert.ok(shellHTML.includes('app.js?v=20261221-rpefix')&&shellHTML.includes('style.css?v=20261221-livecoach')&&shellHTML.includes('exercise-videos.js?v=20261221-photoreal1'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});

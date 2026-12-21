@@ -86,6 +86,12 @@ function queueJournalReset(key) {
 let syncTimer;
 let syncInFlight = false;
 let renderSyncedJournal = false;
+// Consecutive immediate re-syncs triggered by a still-dirty delta. If
+// the server keeps normalizing a field the client keeps sending, the
+// delta never empties and the header would read "Syncing your log…"
+// forever while hammering PATCH (owner report Dec 21 2026). Cap the
+// chain; the 30-second interval and the next edit retry as usual.
+let syncChain = 0;
 
 function saveJournalCache() {
   if (previewMode) return true;
@@ -171,10 +177,12 @@ async function synchronizeJournal() {
     settleLanding();
     if (typeof settleStaleWorkouts === "function") settleStaleWorkouts();
     saveJournalCache();
-    journalStatus.textContent = (more || cleared) ? "Syncing your log…" : "Log synced";
+    const chainCapped = (more || cleared) && ++syncChain > 3;
+    if (!more && !cleared) syncChain = 0;
+    journalStatus.textContent = (more || cleared) && !chainCapped ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();
     if (changed && activeTab() === "trainer") trainerLoad(true);
-    if (more || cleared) scheduleJournalSync(Object.keys(pendingJournalResets).length ? 500 : 0);
+    if ((more || cleared) && !chainCapped) scheduleJournalSync(Object.keys(pendingJournalResets).length ? 500 : 0);
     // Trophies (v39): once the journal is saved, store any awards its
     // finished sessions have earned (separate store; the journal is not
     // touched). Awards the server cannot yet see are retried next sync.
