@@ -1662,17 +1662,22 @@
       ],
       "slug": "cable-pull-through-19646e03",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-cable-pull-through-19646e03.webp",
-      "sha256": "d2516d1475984f632f321a08ff844860e4e3f544c5f02bb2ebc06044e5452a70",
-      "bytes": 10774,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
+      "sha256": "db4bc4e8896a27b246030faad9e697f621a9b241e1e28e59a2e56c1cd3500323",
+      "bytes": 99594,
+      "width": 1440,
+      "height": 960,
+      "left": "Hinge at hips",
+      "right": "Stand tall",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Low cable from behind, rope through legs in both positions; hips back with soft knees, then stand tall without leaning back. No branding or weights held in hand."
+      }
     },
     {
       "id": 77,

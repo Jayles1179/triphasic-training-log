@@ -77,6 +77,13 @@
       "note": "One lateral cable remains connected while both hands press the handle forward without rotating the pelvis."
     },
     {
+      "exercise": "Cable pull-through",
+      "slug": "cable-pull-through-19646e03",
+      "sha256": "db4bc4e8896a27b246030faad9e697f621a9b241e1e28e59a2e56c1cd3500323",
+      "bytes": 99594,
+      "note": "Low cable from behind, rope through legs in both positions; hips back with soft knees, then stand tall without leaning back. No branding or weights held in hand."
+    },
+    {
       "exercise": "Chest-supported dumbbell row",
       "slug": "chest-supported-dumbbell-row-4ec76e74",
       "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
@@ -604,10 +611,6 @@
     {
       "exercise": "Cable lift",
       "slug": "cable-lift-8845a2e1"
-    },
-    {
-      "exercise": "Cable pull-through",
-      "slug": "cable-pull-through-19646e03"
     },
     {
       "exercise": "Cable pushdown",

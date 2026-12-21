@@ -1,3 +1,7 @@
+## 2026-12-21 — Cable pull-through photo (Refs #111)
+
+- Replace the Cable pull-through placeholder with a reviewed two-position guide showing the low cable and rope setup. 348 procedural entries remain.
+
 ## 2026-12-21 — Dumbbell deadlift photos (Refs #111)
 
 - Replace the dumbbell deadlift illustration with reviewed floor setup and standing photos, showing one dumbbell per hand. Keep Romanian deadlift variants separate. 349 procedural entries remain.
