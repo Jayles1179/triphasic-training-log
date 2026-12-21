@@ -1,3 +1,7 @@
+## 2026-12-21 — Single-leg dumbbell RDL photo (Refs #111)
+
+- Replace the unsupported single-leg dumbbell Romanian deadlift with a reviewed two-photo guide that uses one dumbbell. The supported variation and barbell filming pilot remain unchanged. 351 procedural entries remain.
+
 ## 2026-12-20 — Short-range dumbbell kickstand RDL photo (Refs #111)
 
 - Replace the exact shorter-range variant with a reviewed two-photo guide that stops above the knees. Preserve the full-range and barbell RDL entries. 352 procedural entries remain.
