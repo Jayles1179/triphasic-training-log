@@ -71,6 +71,10 @@ const GROWTH_PILLARS = [
         "Select a shorter planned session rather than rushing a longer one. Set up equipment beforehand and preserve the rest periods the training calls for."
       ],
       [
+        "Can I strength train in 15 minutes after a busy workday?",
+        "Choose a short planned session matched to your readiness. Set out your equipment first, work through a manageable set of movements, rest as planned and record how hard the session felt. On a demanding day, reduce the workload or choose recovery rather than trying to make up missed training."
+      ],
+      [
         "What if work leaves me exhausted?",
         "Use the readiness check before exercise. A lighter session or recovery day may be more appropriate than forcing a hard session. Consistency does not mean ignoring how you feel."
       ],
@@ -130,11 +134,11 @@ const GROWTH_PILLARS = [
   }
 ];
 const GROWTH_ORIGIN = "https://cgaathletics.fit";
-const GROWTH_CHANNELS = new Set(["direct","instagram","facebook","youtube","tiktok","google","partner","newsletter","referral"]);
+const GROWTH_CHANNELS = new Set(["direct","instagram","facebook","youtube","tiktok","google","partner","newsletter","referral","cga-site"]);
 const GROWTH_SCHEMA = "CREATE TABLE IF NOT EXISTS growth_counts (day TEXT NOT NULL,pillar TEXT NOT NULL,channel TEXT NOT NULL,event TEXT NOT NULL,n INTEGER NOT NULL,PRIMARY KEY(day,pillar,channel,event))";
 function growthSource(url) {
   const src=url.searchParams.get("utm_source");
-  return src==="deployment-check"?null:GROWTH_CHANNELS.has(src)?src:"direct";
+  return src==="deployment-check"||url.searchParams.get("cga_deployment_check")==="1"?null:src==="ig"?"instagram":GROWTH_CHANNELS.has(src)?src:"direct";
 }
 function growthPillar(slug){return GROWTH_PILLARS.find(p=>p.slug===slug);}
 function growthURL(slug){return "/learn/"+slug;}
@@ -147,6 +151,64 @@ async function growthCount(env,pillar,channel,event){
     await env.DB.prepare("INSERT INTO growth_counts(day,pillar,channel,event,n) VALUES(?,?,?,?,1) ON CONFLICT(day,pillar,channel,event) DO UPDATE SET n=n+1").bind(new Date().toISOString().slice(0,10),pillar,channel,event).run();
   }catch{/* Best-effort aggregate counters never interrupt public pages. */}
 }
+
+/* Registered campaign-only attribution. No visitor identifier, IP, cookie,
+   referrer, user-supplied referral code or arbitrary query values are stored.
+   Update the registry before publishing each new asset. */
+const ACQUISITION_CAMPAIGNS = Object.freeze({
+  "20261221-15-minute-slot-a":["ig","organic","relatable-training","A"],
+  "20261221-after-work-slot-b":["ig","organic","relatable-training","B"],
+  "20261221-rpe-slot-a":["ig","organic","exercise-education","A"],
+  "20261221-forged-slot-b":["ig","organic","athletic-performance","B"],
+  "20261221-15-minute-strength-faq":["cga-site","owned","relatable-training","evergreen"],
+  "20261221-share-strength":["referral","share","relatable-training","referral"]
+});
+const ACQUISITION_SCHEMA = "CREATE TABLE IF NOT EXISTS acquisition_events (id INTEGER PRIMARY KEY,event_type TEXT NOT NULL CHECK(event_type IN ('link_click','membership_click','web_signup','trial_start','paid_conversion')),occurred_at TEXT NOT NULL,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,content TEXT NOT NULL,slot TEXT NOT NULL,ref_code TEXT,conversion_id TEXT UNIQUE)";
+const ACQUISITION_INDEX = "CREATE INDEX IF NOT EXISTS acquisition_events_time_idx ON acquisition_events(occurred_at,content,event_type)";
+function acquisitionTag(url,pillar) {
+  const keys=["utm_source","utm_medium","utm_campaign","utm_content"];
+  if(!keys.every(k=>url.searchParams.getAll(k).length===1))return null;
+  const [source,medium,campaign,content]=keys.map(k=>url.searchParams.get(k));
+  const match=Object.hasOwn(ACQUISITION_CAMPAIGNS,content)?ACQUISITION_CAMPAIGNS[content]:null;
+  if(!match||campaign!==pillar||source!==match[0]||medium!==match[1]||campaign!==match[2])return null;
+  const query="?"+new URLSearchParams({utm_source:source,utm_medium:medium,utm_campaign:campaign,utm_content:content}).toString();
+  return {source,medium,campaign,content,slot:match[3],query};
+}
+function acquisitionUserNavigation(request) {
+  const h=request.headers;
+  return request.method==="GET"&&h.get("sec-fetch-mode")==="navigate"&&h.get("sec-fetch-dest")==="document"&&h.get("sec-fetch-user")==="?1"&&
+    !/prefetch|prerender/i.test((h.get("purpose")??"")+" "+(h.get("sec-purpose")??""))&&
+    !/bot|crawler|spider|facebookexternalhit|preview/i.test(h.get("user-agent")??"");
+}
+async function acquisitionInit(env) {
+  await env.DB.prepare(ACQUISITION_SCHEMA).run();
+  await env.DB.prepare(ACQUISITION_INDEX).run();
+}
+async function acquisitionRecord(request,env,tag,event) {
+  if(!tag||!env?.DB||!["link_click","membership_click"].includes(event)||!acquisitionUserNavigation(request)||new URL(request.url).searchParams.get("cga_deployment_check")==="1")return;
+  try {
+    await acquisitionInit(env);
+    const now=new Date(), minute=new Date(now.getTime()-60000).toISOString(), day=now.toISOString().slice(0,10)+"T00:00:00.000Z";
+    // Per-campaign burst guard and global daily cap, atomically checked on write.
+    await env.DB.prepare("INSERT INTO acquisition_events(event_type,occurred_at,source,medium,campaign,content,slot) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM acquisition_events WHERE occurred_at>=? AND content=? AND event_type=?)<20 AND (SELECT COUNT(*) FROM acquisition_events WHERE occurred_at>=? AND event_type IN ('link_click','membership_click'))<2000")
+      .bind(event,now.toISOString(),tag.source,tag.medium,tag.campaign,tag.content,tag.slot,minute,tag.content,event,day).run();
+  }catch{/* Telemetry must never interrupt public pages. */}
+}
+async function acquisitionSummary(env) {
+  if(!env?.DB)return null;
+  try {
+    await acquisitionInit(env);
+    const now=Date.now(), seven=new Date(now-7*86400000).toISOString(), thirty=new Date(now-30*86400000).toISOString();
+    return (await env.DB.prepare("SELECT campaign,content,slot,source,medium,event_type,COUNT(*) AS n30,SUM(CASE WHEN occurred_at>=? THEN 1 ELSE 0 END) AS n7 FROM acquisition_events WHERE occurred_at>=? GROUP BY campaign,content,slot,source,medium,event_type ORDER BY campaign,content,event_type").bind(seven,thirty).all()).results;
+  }catch{return null;}
+}
+function acquisitionSummaryHTML(rows) {
+  const intro='<h2>Tagged acquisition · rolling 7 / 30 days</h2><p>Filtered landing and membership-detail navigations, not unique people or conversions. Browser metadata and rate limits may undercount; repeat visits may count. Web signup, confirmed trial, paid attribution, retention and individual referrals are not yet measurable here. No visitor identifiers.</p>';
+  if(rows===null)return intro+'<p>Tagged acquisition ledger unavailable.</p>';
+  if(!rows.length)return intro+'<p>No qualifying tagged events recorded in these windows.</p>';
+  return intro+'<table><thead><tr><th>Campaign</th><th>Content / slot</th><th>Source / medium</th><th>Event</th><th>7d</th><th>30d</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.campaign)+'</td><td>'+esc(r.content)+' / '+esc(r.slot)+'</td><td>'+esc(r.source)+' / '+esc(r.medium)+'</td><td>'+esc(r.event_type)+'</td><td>'+esc(r.n7)+'</td><td>'+esc(r.n30)+'</td></tr>').join("")+'</tbody></table>';
+}
+
 const growthStyle=pageStyle+".growth{width:min(900px,100%)}.growth h1{font-size:clamp(2rem,6vw,3.5rem);max-width:760px}.growth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}.growth-grid .card{margin:0}.growth .lead{font-size:1.14rem;max-width:70ch}.growth .cta{display:inline-flex;min-height:48px;align-items:center;padding:12px 20px;background:var(--accent);color:#0B1A2B;font-weight:750;border-radius:10px;text-decoration:none;margin:8px 12px 8px 0}.growth a:focus-visible,.growth button:focus-visible{outline:3px solid white;outline-offset:4px}.growth input{font-size:.85rem}.growth .card p{overflow-wrap:anywhere}";
 function growthShell(title,description,path,heading,body,noindex=false){
   const canonical=GROWTH_ORIGIN+path;
@@ -155,8 +217,8 @@ function growthShell(title,description,path,heading,body,noindex=false){
 function growthCards(src){
   return '<div class="growth-grid">'+GROWTH_PILLARS.map(p=>'<article class="card"><h2>'+esc(p.label)+'</h2><p>'+esc(p.audience)+'</p><a href="'+growthURL(p.slug)+growthTag(src)+'">Read the guide</a></article>').join("")+'</div>';
 }
-function growthMembership(slug,src){
-  return '<section class="card"><h2>Explore CGA Athletics membership</h2><p>Structured programs, exercise guidance and readiness-based training. Eligible new app subscribers get a 7-day trial and then $7.99 per month in the US through Apple. Availability and eligibility are confirmed in the app.</p><a class="cta" href="/go/'+slug+growthTag(src)+'">View membership details</a><a href="/support">Ask about joining</a></section>';
+function growthMembership(slug,src,tag=null){
+  return '<section class="card"><h2>Explore CGA Athletics membership</h2><p>Structured programs, exercise guidance and readiness-based training. Eligible new app subscribers get a 7-day trial and then $7.99 per month in the US through Apple. Availability and eligibility are confirmed in the app.</p><a class="cta" href="/go/'+slug+esc(tag?.query??growthTag(src))+'">View membership details</a><a href="/support">Ask about joining</a></section>';
 }
 function growthReferralBody(){
   return '<p class="lead">Know someone who wants to get stronger? Share a useful training guide. No referral fees, discounts or rewards are promised.</p><div class="growth-grid">'+GROWTH_PILLARS.map(p=>'<article class="card"><h2>'+esc(p.label)+'</h2><p>'+esc(p.audience)+'</p><a href="'+growthShare(p.slug)+'">Open shareable guide</a><label>Share link<input readonly value="'+growthShare(p.slug)+'" aria-label="Share link for '+esc(p.label)+'"></label><button type="button" class="share-guide" data-share="'+growthShare(p.slug)+'">Share or copy link</button><p role="status"></p></article>').join("")+'</div><p>Only aggregate referral page and membership-link requests are counted; no individual referral reward or customer identity is tracked.</p><script>document.querySelectorAll(".share-guide").forEach(b=>b.addEventListener("click",async()=>{const u=b.dataset.share,s=b.nextElementSibling;try{if(navigator.share){await navigator.share({title:"CGA Athletics training guide",url:u});s.textContent="Share completed."}else if(navigator.clipboard){await navigator.clipboard.writeText(u);s.textContent="Link copied."}else{s.textContent="Select and copy the link above."}}catch{s.textContent="Select and copy the link above."}}));</script>';
@@ -169,15 +231,17 @@ function growthPageResponse(request,env,url){
   const src=growthSource(url), p=url.pathname.startsWith("/learn/")?growthPillar(url.pathname.slice(7)):null;
   if(p||url.pathname==="/learn"||url.pathname==="/refer")return(async()=>{
     const slug=p?.slug??(url.pathname==="/refer"?"refer":"hub");
+    const tag=acquisitionTag(url,slug);
     if(request.method==="GET")await growthCount(env,slug,src,"page_request");
-    if(p)return reply(growthShell(p.title,p.description,growthURL(p.slug),p.headline,'<p class="lead">'+esc(p.description)+'</p><section><h2>Who this is for</h2><p>'+esc(p.audience)+'</p><h2>Getting started</h2><p>'+esc(p.guide)+'</p><h2>Explore a CGA program</h2><p>'+esc(p.program)+'</p><h2>Common questions</h2>'+p.details.map(([q,a])=>'<h3>'+esc(q)+'</h3><p>'+esc(a)+'</p>').join('')+'</section>'+growthMembership(slug,src)+'<p><a href="/refer">Share a guide with a friend</a></p><h2>More training guides</h2>'+growthCards(src)));
+    await acquisitionRecord(request,env,tag,"link_click");
+    if(p)return reply(growthShell(p.title,p.description,growthURL(p.slug),p.headline,'<p class="lead">'+esc(p.description)+'</p><section><h2>Who this is for</h2><p>'+esc(p.audience)+'</p><h2>Getting started</h2><p>'+esc(p.guide)+'</p><h2>Explore a CGA program</h2><p>'+esc(p.program)+'</p><h2>Common questions</h2>'+p.details.map(([q,a])=>'<h3>'+esc(q)+'</h3><p>'+esc(a)+'</p>').join('')+'</section>'+growthMembership(slug,src,tag)+'<p><a href="/refer">Share a guide with a friend</a></p><h2>More training guides</h2>'+growthCards(src)));
     if(slug==="refer")return reply(growthShell("Share CGA Athletics","Share a CGA training guide with a friend.","/refer","Strength is better shared.",growthReferralBody(),true));
     return reply(growthShell("Strength training guides for adults","Find a practical CGA training path matched to your goals and schedule.","/learn","Find strength that fits you.",'<p class="lead">Start with your goals, experience and schedule. These four free guides help you discover the type of training that fits your life.</p>'+growthCards(src)+growthMembership(slug,src)));
   })();
   if(url.pathname.startsWith("/go/")){
     const slug=url.pathname.slice(4);
     if(slug!=="hub"&&!growthPillar(slug))return null;
-    return(async()=>{if(request.method==="GET")await growthCount(env,slug,src,"membership_click");return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/subscription","X-Robots-Tag":"noindex"}});})();
+    return(async()=>{if(request.method==="GET")await growthCount(env,slug,src,"membership_click");await acquisitionRecord(request,env,acquisitionTag(url,slug),"membership_click");return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/subscription","X-Robots-Tag":"noindex"}});})();
   }
   return null;
 }
@@ -205,7 +269,7 @@ const privacyBody = `
 <li><strong>Subscription:</strong> Apple handles all payments. We receive and verify Apple’s signed subscription records (transaction identifiers, product, purchase and expiry dates, renewal and refund status). We never see your payment card or Apple ID.</li>
 </ul>
 <h2>How we use it</h2>
-<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles. Public training guides count aggregate page and membership-link requests by date, guide and campaign channel, including referral links. The counters do not collect a unique visitor identifier, tracking cookies, personal health data or third-party tracking data.</p>
+<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles. Public training guides count aggregate page and membership-link requests by date, guide and campaign channel, including referral links. Registered campaign links can also record the content label, posting slot and time of filtered landing and membership-link navigation events. These events do not identify an individual and do not establish a trial or paid conversion. The counters do not collect a unique visitor identifier, tracking cookies, personal health data or third-party tracking data.</p>
 <h2>Health and fitness information</h2>
 <p>Training and readiness information is used only to provide and improve your training. It is never used for advertising, never sold, and never shared with data brokers. CGA Athletics does not read Apple Health data. If you choose to save a finished workout to Apple Health, that happens on your device through Apple’s own tools.</p>
 <h2>Where it is stored and who processes it</h2>
@@ -319,6 +383,7 @@ const membershipInactivePage = account => `<!doctype html>
 async function businessPageResponse(request, env, url) {
   const m = await businessMetrics(env);
   const growthRows = await growthSummary(env);
+  const acquisitionRows = await acquisitionSummary(env);
   const pct = value => value === null ? "—" : (value * 100).toFixed(1) + "%";
   const usd = value => "$" + value.toFixed(2);
   const rows = [
@@ -351,6 +416,7 @@ async function businessPageResponse(request, env, url) {
 <p>Live App Store customers only: test and App Review accounts and Sandbox purchases are excluded (${m.sandboxSubscriptions} Sandbox subscription${m.sandboxSubscriptions === 1 ? "" : "s"} on record). Revenue here is an estimate from verified Apple records at $7.99/month; <strong>App Store Connect is the authoritative source</strong> for sales, proceeds, downloads, ratings and reviews.</p>
 <table><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join("")}</tbody></table>
 ${growthSummaryHTML(growthRows)}
+${acquisitionSummaryHTML(acquisitionRows)}
 <h2>Apple notifications (production)</h2>
 <table><tbody>${m.notifications.length ? m.notifications.map(n => `<tr><th scope="row">${esc(n.type)}</th><td>${n.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
 <h2>CGA Coach feedback by month</h2>
