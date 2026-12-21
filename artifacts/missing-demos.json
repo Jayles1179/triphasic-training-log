@@ -1085,17 +1085,22 @@
       ],
       "slug": "bent-over-dumbbell-row-67e5ab98",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-bent-over-dumbbell-row-67e5ab98.webp",
-      "sha256": "ba31480ce860baf352049db0cb9fdc1651be7e5f3b11d701dc59efd33639421e",
-      "bytes": 8554,
-      "width": 960,
-      "height": 640,
-      "left": "Reach forward or down",
-      "right": "Pull elbow back",
+      "sha256": "b8c1996b251d5c3b05cf9d81350260c374a8decbefbbfa5145ba64325d572a00",
+      "bytes": 25306,
+      "width": 1440,
+      "height": 960,
+      "left": "Hinge, arms long",
+      "right": "Row to ribs",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Standing hip hinge with soft knees and a flat back; both dumbbells hang, then both elbows row back with the torso angle unchanged."
+      }
     },
     {
       "id": 51,
@@ -1786,17 +1791,22 @@
       ],
       "slug": "chest-supported-dumbbell-row-4ec76e74",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-chest-supported-dumbbell-row-4ec76e74.webp",
-      "sha256": "44dcbec81afcd9f0ec53e8c2e38d79312c63936942810bc09cbc82befed91c99",
-      "bytes": 8732,
-      "width": 960,
-      "height": 640,
-      "left": "Reach forward or down",
-      "right": "Pull elbow back",
+      "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
+      "bytes": 32552,
+      "width": 1440,
+      "height": 960,
+      "left": "Arms hang from bench",
+      "right": "Row to ribs",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Chest stays on an incline bench with toes on the floor; both dumbbells hang, then row beside the ribs."
+      }
     },
     {
       "id": 83,
@@ -2596,17 +2606,22 @@
       ],
       "slug": "dumbbell-row-659e29f8",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-row-659e29f8.webp",
-      "sha256": "ba31480ce860baf352049db0cb9fdc1651be7e5f3b11d701dc59efd33639421e",
-      "bytes": 8554,
-      "width": 960,
-      "height": 640,
-      "left": "Reach forward or down",
+      "sha256": "e5ef1cead71bd898d90b42b12a089dfea10edc8630d7646367bbdbb49d13845a",
+      "bytes": 34940,
+      "width": 1440,
+      "height": 960,
+      "left": "Arm hangs long",
       "right": "Pull elbow back",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "One hand and knee on a flat bench with a flat back; the working arm hangs, then the elbow rows the hex dumbbell to the lower ribs."
+      }
     },
     {
       "id": 120,
@@ -4104,17 +4119,22 @@
       ],
       "slug": "incline-chest-supported-dumbbell-row-7f23c9bb",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-incline-chest-supported-dumbbell-row-7f23c9bb.webp",
-      "sha256": "44dcbec81afcd9f0ec53e8c2e38d79312c63936942810bc09cbc82befed91c99",
-      "bytes": 8732,
-      "width": 960,
-      "height": 640,
-      "left": "Reach forward or down",
-      "right": "Pull elbow back",
+      "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
+      "bytes": 32552,
+      "width": 1440,
+      "height": 960,
+      "left": "Arms hang from bench",
+      "right": "Row to ribs",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "Chest stays on an incline bench with toes on the floor; both dumbbells hang, then row beside the ribs."
+      }
     },
     {
       "id": 190,
@@ -5064,17 +5084,22 @@
       ],
       "slug": "one-arm-dumbbell-row-fec410d5",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 10,
       "asset": "production-source/media/cga-photo-one-arm-dumbbell-row-fec410d5.webp",
-      "sha256": "3d3015bb962abe0f34aa9cecdc35e9c98bef466c5bd75bb6a01d8af8f8c93177",
-      "bytes": 8554,
-      "width": 960,
-      "height": 640,
-      "left": "Reach forward or down",
+      "sha256": "e5ef1cead71bd898d90b42b12a089dfea10edc8630d7646367bbdbb49d13845a",
+      "bytes": 34940,
+      "width": 1440,
+      "height": 960,
+      "left": "Arm hangs long",
       "right": "Pull elbow back",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-20",
+        "method": "individual visual inspection",
+        "note": "One hand and knee on a flat bench with a flat back; the working arm hangs, then the elbow rows the hex dumbbell to the lower ribs."
+      }
     },
     {
       "id": 235,

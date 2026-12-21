@@ -1,3 +1,8 @@
+## 2026-12-20 — Realistic dumbbell row cards (Refs #111)
+
+- Replace five existing row illustrations with three individually reviewed studio photo pairs: supported one-arm row, two-dumbbell bent-over row, and two-dumbbell incline chest-supported row. Keep exact names, slugs, instructional cues, and workout logging unchanged.
+- Keep the current Bench-supported dumbbell row guide pending an exact one-arm incline chest-supported replacement. The rejected overhead-press candidate also remains out of production. 358 procedural names remain pending.
+
 ## 2026-12-20 — Keep workouts available during sync
 
 - The workout opens from this device while journal sync runs in the background. A stalled response times out and retries without removing the workout or clearing saved edits. If the workout view itself fails to load, the shell shows a reload link rather than a blank panel.
