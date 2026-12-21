@@ -119,6 +119,13 @@
       "note": "Reviewed these two exact positions against DB Romanian deadlift. This name uses the same motion and equipment as Dumbbell Romanian deadlift; the workout supplies the prescribed pace, load and reps."
     },
     {
+      "exercise": "Deadlift",
+      "slug": "deadlift-33cabc52",
+      "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
+      "bytes": 66598,
+      "note": "Same conventional straight-bar floor pull as Barbell deadlift (matching catalog equipment, reference, and authored floor-reset cues). Reviewed both original full-body photos: plates grounded in setup, athlete upright with the bar at lockout."
+    },
+    {
       "exercise": "Deficit deadlift",
       "slug": "deficit-deadlift-0325d13a",
       "sha256": "0baab204579bbd0eedd89612b9c362eba092780ebfd302734491c3abd585a64f",
@@ -705,10 +712,6 @@
     {
       "exercise": "Dead bug",
       "slug": "dead-bug-9dbe1775"
-    },
-    {
-      "exercise": "Deadlift",
-      "slug": "deadlift-33cabc52"
     },
     {
       "exercise": "Decline push-up",

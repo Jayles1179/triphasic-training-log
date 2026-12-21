@@ -2097,17 +2097,22 @@
       ],
       "slug": "deadlift-33cabc52",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-deadlift-33cabc52.webp",
-      "sha256": "7ff2639f4b69b1f606086d0dc410d5c83a8767c7c1466ba5411f3394b3d67b29",
-      "bytes": 10572,
+      "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
+      "bytes": 66598,
       "width": 960,
       "height": 640,
       "left": "Set up over load",
       "right": "Stand tall",
       "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection, exact catalog alias",
+        "note": "Same conventional straight-bar floor pull as Barbell deadlift (matching catalog equipment, reference, and authored floor-reset cues). Reviewed both original full-body photos: plates grounded in setup, athlete upright with the bar at lockout."
+      }
     },
     {
       "id": 96,
