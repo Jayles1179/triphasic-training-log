@@ -25,6 +25,10 @@ assert.equal(shell.status,200);
 const shellHTML=await shell.text();
 if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
 assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-cobalt')&&shellHTML.includes('trainer.js?v=20261219-about'),'Live app does not load the PT program-switch build');
+assert.match(shellHTML, /<meta name="program-id" content="rpe">/);
+assert.match(shellHTML, /<p class="eyebrow">RELATABLE TRAINING<\/p><h1>Strength That Adapts<\/h1>/);
+assert.doesNotMatch(shellHTML, /<h1>Train by Feel<\/h1>/);
+console.log('LIVE workout heading: Strength That Adapts under RELATABLE TRAINING on the signed-in RPE page');
 console.log('LIVE PT program switch: app loads the finder engine and the switch-enabled PT');
 // Program finder (2026-12-18): read-only, live on production.
 const finder=await request(origin+'/programs/find',{headers});
