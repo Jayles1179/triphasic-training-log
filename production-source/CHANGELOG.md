@@ -1,3 +1,7 @@
+## 2026-12-21 — Dumbbell deadlift photos (Refs #111)
+
+- Replace the dumbbell deadlift illustration with reviewed floor setup and standing photos, showing one dumbbell per hand. Keep Romanian deadlift variants separate. 349 procedural entries remain.
+
 ## 2026-12-21 — Supported single-leg dumbbell RDL photo (Refs #111)
 
 - Replace the supported variation with a separately reviewed two-photo guide showing one dumbbell and a fixed balance support. Other hinge guides and the barbell filming pilot are unchanged. 350 procedural entries remain.

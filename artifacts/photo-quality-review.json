@@ -112,6 +112,13 @@
       "note": "Both dumbbells and the flat bench are visible; wrist and elbow alignment reads at chest height and at the press."
     },
     {
+      "exercise": "Dumbbell deadlift",
+      "slug": "dumbbell-deadlift-c69c4776",
+      "sha256": "89ee14e427fe4f6ca51fd72b8b45be1d1dcf5f6973fb6ba35ae55bbda0960d54",
+      "bytes": 124918,
+      "note": "Both photos show two unmarked dumbbells and symmetrical stance. Left shows a deadlift floor reset with knees bent and load close; right shows tall hips and knees and the weights held by the thighs, without leaning back."
+    },
+    {
       "exercise": "Dumbbell kickstand RDL, shorter range",
       "slug": "dumbbell-kickstand-rdl-shorter-range-ca78d7d0",
       "sha256": "709715184d27c41e8a118ee791c1b64f68b92fddbac80ea624b80bf82cfa8185",
@@ -689,10 +696,6 @@
     {
       "exercise": "Dumbbell box squat",
       "slug": "dumbbell-box-squat-063d98e7"
-    },
-    {
-      "exercise": "Dumbbell deadlift",
-      "slug": "dumbbell-deadlift-c69c4776"
     },
     {
       "exercise": "Dumbbell floor extension",
