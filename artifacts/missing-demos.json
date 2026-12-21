@@ -6682,17 +6682,22 @@
       ],
       "slug": "single-leg-romanian-deadlift-1e3fe051",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 13,
       "asset": "production-source/media/cga-photo-single-leg-romanian-deadlift-1e3fe051.webp",
-      "sha256": "e50ed0dd37a2533ab277f6b07ffc39e9bcdfd0e46148fdaeef3bca04537dc4dd",
-      "bytes": 8820,
-      "width": 960,
-      "height": 640,
-      "left": "Stand tall",
-      "right": "Hinge at hips",
+      "sha256": "89070d7860ea2b4e9541ebcd58b9304b07d0740e392844d353ee0ee748e87356",
+      "bytes": 116206,
+      "width": 1440,
+      "height": 960,
+      "left": "Balance on one leg",
+      "right": "Hinge and reach back",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection",
+        "note": "Reviewed the exact unweighted, unsupported variant: one flat planted shoe and a free back foot in both phases, soft stance knee and aligned back through the hinge. No equipment or hand support."
+      }
     },
     {
       "id": 306,
