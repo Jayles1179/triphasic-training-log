@@ -203,6 +203,13 @@
       "note": "Hip-width stance, training bar stays on upper back, both feet stay flat, and hips move back without turning the hinge into a squat. Head follows the torso."
     },
     {
+      "exercise": "Hex-bar deadlift",
+      "slug": "hex-bar-deadlift-e6cf7153",
+      "sha256": "9569385b755254f6d0bf60926aacd97f534e9ef23bb70cfecbd8843a729737d4",
+      "bytes": 121822,
+      "note": "Closed hexagonal trap bar, both feet inside frame, hands on side handles. Plates rest on the floor in setup; feet stay planted through the standing finish."
+    },
+    {
       "exercise": "Hip hinge drill",
       "slug": "hip-hinge-drill-f6a0851c",
       "sha256": "5e94320fada6c24a13a9d25eeb43fef7cbad6306e2fc1883d3b303b662a4f104",
@@ -327,6 +334,13 @@
       "sha256": "abb8858651a72ce9e314cdda633c2e69146224345fea50bb5d6d010b2b805a4f",
       "bytes": 54940,
       "note": "Reviewed these two exact positions against Tempo push-up. This name uses the same motion and equipment as Push-up; the workout supplies the prescribed pace, load and reps."
+    },
+    {
+      "exercise": "Trap-bar deadlift",
+      "slug": "trap-bar-deadlift-9bfcee6f",
+      "sha256": "9569385b755254f6d0bf60926aacd97f534e9ef23bb70cfecbd8843a729737d4",
+      "bytes": 121822,
+      "note": "Mechanically identical authored Hex-bar deadlift alias: same equipment and source reference, no different stance, tempo, starting height or handle prescription."
     },
     {
       "exercise": "Wall sit",
@@ -985,10 +999,6 @@
     {
       "exercise": "Heel-dig bridge",
       "slug": "heel-dig-bridge-3f9fe043"
-    },
-    {
-      "exercise": "Hex-bar deadlift",
-      "slug": "hex-bar-deadlift-e6cf7153"
     },
     {
       "exercise": "High-bar back squat",
@@ -1693,10 +1703,6 @@
     {
       "exercise": "Tempo inverted row",
       "slug": "tempo-inverted-row-da763830"
-    },
-    {
-      "exercise": "Trap-bar deadlift",
-      "slug": "trap-bar-deadlift-9bfcee6f"
     },
     {
       "exercise": "Treadmill test · 15 min at 4% incline",

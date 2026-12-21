@@ -1,3 +1,7 @@
+## 2026-12-21 — Hex-bar and trap-bar deadlift photos (Refs #111)
+
+- Replace the two exact aliases with a reviewed closed-frame floor start and standing finish. 344 procedural entries remain.
+
 ## 2026-12-21 — Kettlebell deadlift photo (Refs #111)
 
 - Replace the Kettlebell deadlift placeholder with a reviewed floor setup and standing finish. 346 procedural entries remain.
