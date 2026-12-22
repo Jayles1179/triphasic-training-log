@@ -5,11 +5,12 @@
 // the batch lock and freeze state from the protected base branch, never from
 // the PR branch, so a pull request cannot rewrite its own lock or exemption.
 // Authorization markers count only in owner-authored GitHub issues, never in a
-// PR body. The workflow that runs this file is read-only and never checks out
-// or executes pull-request code. The main safety ruleset enforces this check,
-// tests, pull requests and branch protections with 0 human approvals and no
-// bypass; independent cross-model audit evidence is recorded in the PR and
-// handoff records.
+// PR body. The trusted workflow runs from the protected default branch with
+// read-only permissions and checks out the base SHA; it reads pull-request
+// files and body as data through the GitHub API. The main safety ruleset
+// enforces this check, tests, pull requests and branch protections with
+// 0 human approvals and no bypass; independent cross-model audit evidence is
+// recorded in the PR and handoff records.
 //
 // Usage in CI (pull_request event):
 //   GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 \
@@ -88,11 +89,15 @@ function validLock(lock) {
   if (!lock || typeof lock !== "object") return false;
   if (lock.schema !== 1) return false;
   if (!lock.freeze || typeof lock.freeze !== "object") return false;
+  if (typeof lock.freeze.active !== "boolean") return false;
   if (!lock.batch || typeof lock.batch !== "object") return false;
   if (!["open", "locked"].includes(lock.batch.state)) return false;
   if (lock.batch.state === "locked") {
     if (!Number.isInteger(lock.batch.issue) || lock.batch.issue <= 0) return false;
     if (typeof lock.batch.branch !== "string" || lock.batch.branch.length === 0) return false;
+    if (typeof lock.batch.builder !== "string" || lock.batch.builder.trim().length === 0) return false;
+    if (typeof lock.batch.auditor !== "string" || lock.batch.auditor.trim().length === 0) return false;
+    if (lock.batch.builder.trim().toLowerCase() === lock.batch.auditor.trim().toLowerCase()) return false;
     if (!Array.isArray(lock.batch.allowed_paths) || lock.batch.allowed_paths.length === 0) return false;
   }
   return true;
@@ -114,6 +119,9 @@ export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock })
   const branch = String(pr?.headRef || "");
   const refs = parseRefs(body);
 
+  if (changedFiles.length === 0) {
+    reasons.push("Pull request has no changed files; governance policy fails closed.");
+  }
   if (refs.length === 0) {
     reasons.push("PR body must reference its tracking issue with 'Refs #<number>'.");
   }

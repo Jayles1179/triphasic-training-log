@@ -1,12 +1,21 @@
 name: Governance guard
 # Issue #174 (Development Operations 2.0): deterministic, read-only policy gate
-# for pull requests into main. It reads the batch lock from the protected base
-# branch (through the GitHub API) and never checks out or executes PR code.
-# Authorization markers count only in owner-authored issues, never in the PR
-# body. The "main safety" ruleset requires this check and tests before merge,
-# with 0 required human approvals and no bypass permissions. Independent
-# cross-model audit evidence is recorded on the PR, QUEUE.md and handoff.
+# for pull requests into main.
+#
+# Trusted mode (pull_request_target): GitHub takes this workflow and the guard
+# script from the protected default branch. The checkout is pinned to the
+# pull-request base SHA, and the PR's files and body are read as data through
+# the GitHub API only. Permissions are read-only and no secrets are used.
+#
+# Bootstrap mode: the PR that first adds this workflow cannot run
+# pull_request_target because the file is not yet on the default branch. The
+# pull_request trigger exists only for that bootstrap PR. A follow-up
+# governance change removes the pull_request trigger immediately after merge,
+# so only trusted base-branch code can produce the required check.
 on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited, ready_for_review]
@@ -28,8 +37,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v6
+      - name: Check out trusted base code
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - name: Check out bootstrap PR code (bootstrap PR only)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:

@@ -40,6 +40,8 @@ const lockedLock = {
     state: "locked",
     issue: 175,
     branch: "ui/consolidated-polish",
+    builder: "Freebuff",
+    auditor: "Independent reviewer",
     allowed_paths: ["production-source/web/", "test-harness/"],
   },
 };
@@ -206,4 +208,71 @@ test("invalid base lock fails closed", () => {
   const result = policy({ baseLock: { schema: 1, freeze: {}, batch: { state: "weird" } } });
   assert.equal(result.ok, false);
   assert.match(result.reasons.join(" "), /invalid/);
+});
+
+test("malformed freeze or locked batch metadata fails closed", () => {
+  const malformedFreeze = policy({
+    baseLock: { schema: 1, freeze: {}, batch: { state: "open", issue: null, branch: null, allowed_paths: [] } },
+    files: ["production-source/web/style.css"],
+    referencedIssues: [issue(177, "contrast polish")],
+  });
+  assert.equal(malformedFreeze.ok, false);
+  assert.match(malformedFreeze.reasons.join(" "), /invalid/);
+
+  for (const batch of [
+    { ...lockedLock.batch, builder: "" },
+    { ...lockedLock.batch, auditor: "   " },
+    { ...lockedLock.batch, auditor: "Freebuff" },
+  ]) {
+    const result = policy({
+      baseLock: { ...lockedLock, batch },
+      pr: { headRef: "ui/consolidated-polish", body: "Refs #175" },
+      files: ["production-source/web/style.css"],
+      referencedIssues: [issue(175, "UI polish batch")],
+    });
+    assert.equal(result.ok, false, "malformed batch metadata must fail closed");
+    assert.match(result.reasons.join(" "), /invalid/);
+  }
+});
+
+test("empty changed-file list fails closed", () => {
+  const result = policy({
+    baseLock: openLock,
+    pr: { headRef: "ui/polish", body: "Refs #177" },
+    files: [],
+    referencedIssues: [issue(177, "contrast polish")],
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.reasons.join(" "), /no changed files/);
+});
+
+const baseLockReadme = {
+  schema: 1,
+  freeze: { active: false, feature_branch_prefixes: ["feat/", "feature/"] },
+  batch: {
+    state: "locked",
+    issue: 174,
+    branch: "ops/authorized-batch",
+    builder: "Freebuff",
+    auditor: "Independent reviewer",
+    allowed_paths: ["ops/governance-", "test-harness/governance-", "docs/governance/"],
+  },
+};
+
+test("locked batch with freeze lifted and distinct builder/auditor permits only allowed paths", () => {
+  const allowed = policy({
+    baseLock: baseLockReadme,
+    pr: { headRef: "ops/authorized-batch", body: "Refs #174" },
+    files: ["ops/governance-agent-budget.mjs", "docs/governance/AGENT_BUDGET.md"],
+    referencedIssues: [issue(174, GOVERNANCE_MARKER)],
+  });
+  assert.equal(allowed.ok, true, allowed.reasons.join("; "));
+
+  const outside = policy({
+    baseLock: baseLockReadme,
+    pr: { headRef: "ops/authorized-batch", body: "Refs #174" },
+    files: ["production-source/web/app.js"],
+    referencedIssues: [issue(174, GOVERNANCE_MARKER)],
+  });
+  assert.equal(outside.ok, false);
 });
