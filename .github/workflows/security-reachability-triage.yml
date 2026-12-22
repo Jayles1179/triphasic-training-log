@@ -1,36 +1,44 @@
 name: Security reachability triage
 # Lightweight, $0-cost Security & Reachability Triage Agent (advisory mode).
-# Runs on pull requests into main: deterministic Semgrep + changed-line sink
-# scan, then an Entry -> Service -> Policy -> Sink reachability pass. It posts
-# or updates ONE read-only PR comment with exact file/line citations. It never
-# edits code, never merges, never auto-dismisses findings, and always exits 0
-# so it cannot block a merge yet.
+# Runs trusted base-branch workflow code on pull requests into main. PR-head
+# files are fetched as data only and are never executed. Analysis has no
+# pull-requests write token; a separate comment job has the write token and
+# runs only trusted base-branch code on the report artifact.
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened]
 permissions:
   contents: read
-  pull-requests: write
-  security-events: read
 concurrency:
   group: security-triage-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
-  security-reachability-triage:
+  analyze:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: read
     steps:
-      - name: Checkout PR head
+      - name: Checkout trusted base branch
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Fetch base branch for diff
-        continue-on-error: true
-        run: git fetch --no-tags origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Checkout PR head as data only (never executed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr-head"
+          git worktree add --detach "$RUNNER_TEMP/pr-head" refs/remotes/origin/pr-head
+          echo "PR_HEAD_DIR=$RUNNER_TEMP/pr-head" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         continue-on-error: true
@@ -41,48 +49,86 @@ jobs:
         continue-on-error: true
         run: python -m pip install --disable-pip-version-check semgrep
 
-      - name: Run Semgrep on changed files
+      - name: Run Semgrep on changed PR files (parse only)
         continue-on-error: true
         shell: bash
         run: |
           set -u
-          base="origin/${{ github.base_ref }}"
-          git diff --name-only "$base...HEAD" --diff-filter=ACMR > changed_files.txt 2>/dev/null || : > changed_files.txt
-          : > semgrep_targets.txt
-          while IFS= read -r file; do
+          base="${{ github.event.pull_request.base.sha }}"
+          git -C "$PR_HEAD_DIR" diff --name-only "$base...HEAD" --diff-filter=ACMR -z > "$RUNNER_TEMP/changed_files.z"
+          targets=()
+          while IFS= read -r -d '' file; do
             case "$file" in
               *.js|*.mjs|*.cjs|*.jsx|*.ts|*.tsx|*.html|*.json|*.yml|*.yaml)
-                [ -f "$file" ] && printf '%s\n' "$file" >> semgrep_targets.txt ;;
+                if [ -f "$PR_HEAD_DIR/$file" ] && [ ! -L "$PR_HEAD_DIR/$file" ]; then
+                  targets+=("./$file")
+                fi ;;
             esac
-          done < changed_files.txt
-          rm -f semgrep.json
-          if [ -s semgrep_targets.txt ]; then
-            mapfile -t targets < semgrep_targets.txt
-            SEMGREP_SEND_METRICS=off semgrep scan --config p/javascript --config p/typescript --json --output semgrep.json "${targets[@]}" || echo "Semgrep exited non-zero; advisory mode continues."
+          done < "$RUNNER_TEMP/changed_files.z"
+          rm -f "$RUNNER_TEMP/semgrep.json"
+          if [ ${#targets[@]} -gt 0 ]; then
+            (cd "$PR_HEAD_DIR" && SEMGREP_SEND_METRICS=off semgrep scan --config p/javascript --config p/typescript --json --output "$RUNNER_TEMP/semgrep.json" "${targets[@]}") || echo "Semgrep exited non-zero; advisory mode continues."
           fi
-          if [ ! -s semgrep.json ] || ! node -e "JSON.parse(require('fs').readFileSync('semgrep.json','utf8'))" >/dev/null 2>&1; then
-            printf '%s\n' '{"results":[],"errors":[{"message":"Semgrep produced no readable JSON output."}]}' > semgrep.json
+          if [ ! -s "$RUNNER_TEMP/semgrep.json" ] || ! node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" "$RUNNER_TEMP/semgrep.json" >/dev/null 2>&1; then
+            printf '%s\n' '{"results":[],"errors":[{"message":"Semgrep produced no readable JSON output."}]}' > "$RUNNER_TEMP/semgrep.json"
           fi
           exit 0
 
-      - name: Analyze changed lines and reachability
+      - name: Analyze with trusted base-branch script
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.ANTHROPIC_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.OPENAI_API_KEY || '' }}
+        shell: bash
         run: |
-          node scripts/reachability-triage.mjs \
-            --base "origin/${{ github.base_ref }}" \
-            --semgrep semgrep.json \
-            --output security-triage-report.md || true
+          set -u
+          node "$GITHUB_WORKSPACE/scripts/reachability-triage.mjs" \
+            --root "$PR_HEAD_DIR" \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --semgrep "$RUNNER_TEMP/semgrep.json" \
+            --output "$RUNNER_TEMP/security-triage-report.md" || true
+          if [ ! -s "$RUNNER_TEMP/security-triage-report.md" ]; then
+            printf '%s\n' '<!-- security-triage-agent -->' '# Security & Reachability Triage (advisory)' '' 'The triage script produced no report. Inspect the workflow logs.' > "$RUNNER_TEMP/security-triage-report.md"
+          fi
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: security-triage-report
+          path: ${{ runner.temp }}/security-triage-report.md
+          if-no-files-found: warn
+          retention-days: 3
+
+  comment:
+    needs: analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout trusted base branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Download report artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v5
+        with:
+          name: security-triage-report
+          path: ${{ runner.temp }}
 
       - name: Post or update the single triage comment
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
         run: |
-          node scripts/reachability-triage.mjs --post-report security-triage-report.md || true
-
-      - name: Advisory mode summary
-        if: always()
-        run: echo "Security reachability triage is advisory only (exit 0); review the single PR comment with marker <!-- security-triage-agent -->."
+          node scripts/reachability-triage.mjs --post-report "$RUNNER_TEMP/security-triage-report.md" || true

@@ -5,6 +5,26 @@ It is read-only: it never edits production code, never merges, never
 auto-dismisses a finding, and currently always exits 0 so it cannot block a
 merge.
 
+## Trusted-code and token split
+
+The workflow uses `pull_request_target` so the workflow and scripts always come
+from the trusted base branch, not the PR head. It has two jobs:
+
+- **`analyze`** has only `contents: read` and `security-events: read`. It
+  checks out the base commit, fetches the PR head into a separate worktree as
+  data, and runs the base-branch script with `--root <PR worktree>`. No PR-head
+  code is executed; Semgrep only parses changed files. Optional
+  `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` secrets are passed only to this job and
+  only for same-repository PRs; fork PRs stay deterministic-only. The report is
+  uploaded as an artifact.
+- **`comment`** has only `contents: read` and `pull-requests: write`. It checks
+  out the base commit, downloads the report artifact, and runs the base-branch
+  script with `--post-report`. It never receives the optional API keys and
+  never runs PR-head code.
+
+This workflow starts on PRs after this file exists on the base branch, because
+`pull_request_target` reads the workflow from the base branch.
+
 ## What it checks
 
 The workflow `.github/workflows/security-reachability-triage.yml` runs on pull
@@ -77,9 +97,10 @@ The workflow is intentionally non-blocking while the heuristics settle:
   3. Add `security-reachability-triage` to the required status checks in the
      `main safety` ruleset (or classic branch protection), with no bypass
      actors and the existing required review rules unchanged.
-  4. Keep the workflow read-only (`contents: read`, `security-events: read`;
-     only `pull-requests: write` for the comment) and never add merge or code
-     edit permissions.
+  4. Keep the token split: the analysis job stays `contents: read` +
+     `security-events: read`, and only the separate comment job has
+     `pull-requests: write`. Never add merge or code edit permissions, and never
+     check out PR-head code to run in either job.
 
 ## Why `needs_human_review` is preferred over false "safe" claims
 

@@ -7,7 +7,7 @@
 // It never edits code, never merges, and never auto-dismisses a finding.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,8 +41,6 @@ const FUNCTION_PATTERNS = [
   /^\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/,
 ];
 
-const HELP_PATTERNS = [/--help/, /^-h$/];
-
 function log(...args) {
   console.error(...args);
 }
@@ -62,7 +60,7 @@ function parseArgs(argv) {
     else if (arg === "--diff-file") args.diffFile = path.resolve(next());
     else if (arg === "--output") args.output = path.resolve(next());
     else if (arg === "--post-report") args.postReport = path.resolve(next());
-    else if (HELP_PATTERNS.some((re) => re.test(arg))) args.help = true;
+    else if (arg === "--help" || arg === "-h") args.help = true;
     else throw new Error(`Unknown argument: ${arg}`);
   }
   return args;
@@ -137,6 +135,13 @@ function safeResolve(root, file) {
   const full = path.resolve(root, file);
   const rootFull = path.resolve(root);
   if (full !== rootFull && !full.startsWith(rootFull + path.sep)) return null;
+  try {
+    const realRoot = realpathSync(rootFull);
+    const realFull = realpathSync(full);
+    if (realFull !== realRoot && !realFull.startsWith(realRoot + path.sep)) return null;
+  } catch {
+    return null;
+  }
   return full;
 }
 
@@ -190,10 +195,11 @@ function isComment(line) {
 }
 
 function buildFunctionIndex(root) {
+  // Browser UI files are large/minified and are always browser entries, so the
+  // function/caller index only needs Worker and shared source files.
   const workerFiles = [
     ...listFiles(root, "production-source/worker", new Set([".mjs", ".js", ".ts"])),
     ...listFiles(root, "production-source/src", new Set([".mjs", ".js", ".ts", ".tsx"])),
-    ...listFiles(root, "production-source/web", new Set([".mjs", ".js"])),
   ];
   const allFiles = [...new Set(workerFiles)];
   const defs = [];
@@ -231,6 +237,7 @@ function enclosingDef(defs, file, line) {
 
 function buildCallerMap(root, defs, files) {
   const callers = new Map(); // "file:name:start" -> [{callerDef, callLine}]
+  const allowedFiles = new Set(files);
   const fileLines = new Map(files.map((file) => [file, getLines(root, file)]));
   const defsByName = new Map();
   for (const def of defs) {
@@ -253,7 +260,7 @@ function buildCallerMap(root, defs, files) {
     }
     for (const [name, callLine] of calledLines.entries()) {
       for (const target of defsByName.get(name) || []) {
-        if (target.file !== def.file && !files.includes(target.file)) continue;
+        if (!allowedFiles.has(target.file)) continue;
         const key = `${target.file}:${target.name}:${target.start}`;
         if (!callers.has(key)) callers.set(key, []);
         callers.get(key).push({ caller: def, callLine });
@@ -273,7 +280,7 @@ function routeInRange(lines, fromLine, toLine) {
   return null;
 }
 
-function findEntryFor({ root, defs, callers, file, line, linesByFile }) {
+function findEntryFor({ defs, callers, file, line, linesByFile }) {
   const isWorker = file.startsWith("production-source/worker/") || file.startsWith("production-source/src/");
   const isWeb = file.startsWith("production-source/web/") || file.startsWith("ios-app/www/");
   const lines = linesByFile(file);
@@ -394,8 +401,8 @@ function contextFor({ root, file, line, entry }) {
     addRange(file, entry.line, line);
   }
   if (entry && entry.callChain && entry.callChain.length) {
-    const firstCall = entry.file === file ? entry.callChain[0] : entry.callChain[0];
-    if (firstCall && entry.file === firstCall.file) {
+    const firstCall = entry.callChain[0];
+    if (entry.file === firstCall.file) {
       addRange(entry.file, Math.max(1, entry.line - 5), Math.max(entry.line, firstCall.line + 2));
     }
     for (const step of entry.callChain) {
@@ -431,7 +438,7 @@ function firstMatch(lines, pattern) {
   return null;
 }
 
-function analyzeGuards({ root, candidate, entry, context }) {
+function analyzeGuards({ root, candidate, context }) {
   const guards = [];
   const notes = [];
   const isBrowser = candidate.file.startsWith("production-source/web/") || candidate.file.startsWith("ios-app/www/");
@@ -450,10 +457,12 @@ function analyzeGuards({ root, candidate, entry, context }) {
     /\bpreviewReferer\s*\(/,
   ];
   if (!isBrowser) {
-    add("auth", "Authentication/sign-in gate found in the path", firstMatch(context, authPatterns[0]) ||
-      firstMatch(context, authPatterns[1]) || firstMatch(context, authPatterns[2]) ||
-      firstMatch(context, authPatterns[3]) || firstMatch(context, authPatterns[4]) ||
-      firstMatch(context, /Sign-in required|,\s*401\s*\)|\bstatus":?\s*401\b/) || firstMatch(context, /previewReferer/));
+    for (const pattern of authPatterns) {
+      const match = firstMatch(context, pattern);
+      if (!match) continue;
+      add("auth", "Authentication/sign-in gate found in the path", match);
+      break;
+    }
 
     add("signature", "Signature/token verification found in the path", firstMatch(context,
       /verifyAppleJws|verifyApple|signedPayload|signature|crypto\.subtle\.verify|hub\.verify_token|constantTimeEqual/i));
@@ -497,7 +506,7 @@ function analyzeGuards({ root, candidate, entry, context }) {
   };
 
   if (candidate.category === "sql" || candidate.category === "state_mutation") {
-    const sqlSegment = statementSegment(sinkLines, sinkStart, 12);
+    const sqlSegment = segment;
     const dynamicInterpolation = /\$\{/.test(sqlSegment);
     const bindMatch = firstMatch(sinkLines.slice(sinkStart, Math.min(sinkLines.length, sinkStart + 12)).map((text, i) => ({ file: candidate.file, line: sinkStart + i + 1, text })), /\.bind\s*\(/);
     const staticMatch = firstMatch(sinkLines.slice(sinkStart, Math.min(sinkLines.length, sinkStart + 3)).map((text, i) => ({ file: candidate.file, line: sinkStart + i + 1, text })), /\.prepare\s*\(\s*(?:[A-Z][A-Z0-9_]*\s*\)|["'`][^'"`$]*["'`]\s*\))/);
@@ -516,7 +525,7 @@ function analyzeGuards({ root, candidate, entry, context }) {
   }
 
   if (candidate.category === "dom_xss") {
-    const domSegment = statementSegment(sinkLines, sinkStart, 12);
+    const domSegment = segment;
     const interpolationCount = (domSegment.match(/\$\{/g) || []).length;
     const escapedCount = (domSegment.match(/\$\{\s*(?:esc|escapeHTML|escapeHtml|escHtml|sanitize)\s*\(/g) || []).length;
     const staticString = /\.innerHTML\s*=\s*(?:""|''|``|"[^$`]*"|'[^$`]*')\s*;/.test(domSegment) ||
@@ -634,7 +643,7 @@ function semgrepCategory(result) {
   const message = String(result.extra?.message || "").toLowerCase();
   const metadata = JSON.stringify(result.extra?.metadata || {}).toLowerCase();
   const text = `${id} ${message} ${metadata}`;
-  if (/sql|sqli|query|injection/.test(text) && /sql|query|d1|database/.test(text)) return "sql";
+  if (/sql|sqli|d1|database/.test(text) || /query.*injection/.test(text)) return "sql";
   if (/xss|innerhtml|outerhtml|html-injection|dom/.test(text)) return "dom_xss";
   if (/eval|code-injection|function-constructor|dynamic-code/.test(text)) return "code_exec";
   if (/ssrf|fetch|url|request-forgery/.test(text)) return "network";
@@ -643,13 +652,12 @@ function semgrepCategory(result) {
   return "generic";
 }
 
-function gatherCandidates({ root, diff, semgrep, fileLines }) {
+function gatherCandidates({ diff, semgrep, fileLines }) {
   const candidates = new Map();
   const push = (candidate) => {
     const key = `${candidate.file}:${candidate.line}`;
-    if (candidates.has(key)) {
-      const existing = candidates.get(key);
-      existing.sources = [...new Set([...existing.sources, ...candidate.sources])];
+    const existing = candidates.get(key);
+    if (existing) {
       if (candidate.semgrep) existing.semgrep = candidate.semgrep;
       if (existing.category === "generic" && candidate.category !== "generic") existing.category = candidate.category;
       return;
@@ -665,8 +673,8 @@ function gatherCandidates({ root, diff, semgrep, fileLines }) {
     const lines = fileLines(file);
     if (!lines.length) continue;
     const ext = path.extname(file).toLowerCase();
-    if (ext && !CODE_EXTENSIONS.has(ext) && !file.startsWith("production-source/worker/")) continue;
-    for (const lineNo of [...addedLines].sort((a, b) => a - b)) {
+    if (ext && !CODE_EXTENSIONS.has(ext)) continue;
+    for (const lineNo of addedLines) {
       const code = lines[lineNo - 1];
       if (code === undefined || isComment(code)) continue;
       // Pattern-definition lines are scanner configuration, not application sinks.
@@ -676,15 +684,11 @@ function gatherCandidates({ root, diff, semgrep, fileLines }) {
       // Keep one primary sink per line: the most specific security category.
       const primary = matches[0];
       push({
-        source: "grep",
-        sources: ["grep"],
-        ruleId: null,
         category: primary.category,
         label: primary.label,
         file,
         line: lineNo,
         code: code.trim().slice(0, 400),
-        severity: "info",
         message: `Changed line matches ${primary.label.toLowerCase()} pattern.`,
       });
     }
@@ -703,15 +707,11 @@ function gatherCandidates({ root, diff, semgrep, fileLines }) {
     const code = lines[line - 1]?.trim().slice(0, 400) || String(result.extra?.lines || "").trim().slice(0, 400);
     const category = semgrepCategory(result);
     push({
-      source: "semgrep",
-      sources: ["semgrep"],
-      ruleId: result.check_id || "semgrep",
       category,
       label: category === "generic" ? "Semgrep finding" : SINK_PATTERNS.find((p) => p.category === category)?.label || "Semgrep finding",
       file,
       line,
       code,
-      severity: result.extra?.severity || "info",
       message: result.extra?.message || "Semgrep rule matched this changed line.",
       semgrep: {
         check_id: result.check_id || "",
@@ -1036,17 +1036,16 @@ async function runAnalysis(args) {
     }
   }
 
-  const fileLines = (file) => getLines(root, file);
+  const linesFor = (file) => getLines(root, file);
   const { defs, files: runtimeFiles } = buildFunctionIndex(root);
   const callers = buildCallerMap(root, defs, runtimeFiles);
-  const candidates = gatherCandidates({ root, diff, semgrep, fileLines });
+  const candidates = gatherCandidates({ diff, semgrep, fileLines: linesFor });
 
   const findings = [];
   for (const candidate of candidates) {
-    const linesByFile = (file) => getLines(root, file);
-    const entry = findEntryFor({ root, defs, callers, file: candidate.file, line: candidate.line, linesByFile });
+    const entry = findEntryFor({ defs, callers, file: candidate.file, line: candidate.line, linesByFile: linesFor });
     const context = contextFor({ root, file: candidate.file, line: candidate.line, entry });
-    const analysis = analyzeGuards({ root, candidate, entry, context });
+    const analysis = analyzeGuards({ root, candidate, context });
     const verdict = decideVerdict(candidate, entry, analysis);
     findings.push({ ...candidate, entry, analysis, verdict });
   }
