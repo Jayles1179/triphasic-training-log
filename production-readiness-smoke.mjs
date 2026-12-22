@@ -392,9 +392,12 @@ for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${
 const liveStyle=await (await request(origin+'/style.css?v=20261221-endflow',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(liveStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'),'Live style.css mismatch');
 assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
-for(const marker of ['cga-end-screen','data-cga-end-back','data-cga-end-close','data-cga-end-open','Session notes','Workout complete'])
+for(const marker of ['cga-end-screen','data-cga-end-back','data-cga-end-close','data-cga-end-open','Session notes','Workout complete','data-rpe-start-now',"Start today's workout"])
   assert.ok(liveApp.includes(marker),'Live app.js is missing end-of-workout marker '+marker);
 assert.ok(liveStyle.includes('.cga-end-screen{position:fixed'),'Live CSS is missing the end-of-workout screen');
+assert.ok(liveStyle.includes('.cga-end-close{position:fixed'),'Live CSS summary X is not fixed');
+assert.ok(liveStyle.includes('.cga-end-summary .cga-end-head{padding-right:64px}'),'Live CSS summary heading does not clear the close X');
+console.log('LIVE WORKOUT POLISH: new-member Start today\'s workout and the fixed summary close X verified');
 console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish -> summary, X closes');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 // Master mandate §8, §10, §12: A/B pair colours, the independent set timer

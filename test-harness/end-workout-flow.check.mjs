@@ -104,6 +104,10 @@ check("summary X and notes Back are labelled 48px+ targets",
   app.includes('aria-label="Close summary and return to programs"') &&
   app.includes('aria-label="Back to workout to review or change a set"') &&
   css.includes(".cga-end-close{") && css.includes("width:52px;height:52px"));
+check("summary X stays visible while scrolling and clears the title",
+  /\.cga-end-close\{position:fixed;/.test(css) &&
+  /\.cga-end-summary \.cga-end-head\{[^}]*padding-right:64px/.test(css) &&
+  /\.cga-end-summary \.cga-end-head h2\{[^}]*font-size:clamp\(/.test(css));
 
 const PORT = 8920 + Math.floor(Math.random() * 60);
 const server = await startServer(PORT);
