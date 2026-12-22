@@ -2,23 +2,31 @@
 // CGA Athletics governance guard (Issue #174, Development Operations 2.0).
 //
 // Deterministic, read-only policy check for pull requests into main. It reads
-// the batch lock and freeze state from the protected base branch, never from
-// the PR branch, so a pull request cannot rewrite its own lock or exemption.
-// Authorization markers count only in owner-authored GitHub issues, never in a
-// PR body. The trusted workflow runs from the protected default branch with
-// read-only permissions and checks out the base SHA; it reads pull-request
-// files and body as data through the GitHub API. The main safety ruleset
-// enforces this check, tests, pull requests and branch protections with
-// 0 human approvals and no bypass; independent cross-model audit evidence is
-// recorded in the PR and handoff records.
+// the batch lock and freeze state from the current tip of main, never from the
+// PR branch, so a pull request cannot rewrite its own lock or exemption.
+// Authorization markers count only in owner-authored, open GitHub issues whose
+// number appears in the branch name (`issue-<N>-`). The trusted workflow runs
+// from the protected default branch with read-only permissions plus
+// `statuses: write` and reads pull-request files, bodies and comments as data
+// through the GitHub API.
 //
-// Usage in CI (pull_request event):
+// A merge is permitted only when every open PR into main that carries the head
+// commit passes policy AND the newest owner-account audit verdict comment for
+// the exact head commit is a valid PASS. The deploy workflow runs the same
+// audit-verdict check against the merged PR for the commit on main.
+//
+// Usage in CI:
+//   GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo WORKFLOW_RUN_HEAD_SHA=<sha> \
+//     node ops/governance-guard.mjs --post-check
+//   GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 \
+//     node ops/governance-guard.mjs --post-check
+//   GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo MAIN_SHA=<sha> \
+//     node ops/governance-guard.mjs --verify-main
 //   GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 \
 //     node ops/governance-guard.mjs
 //
-// The policy function is exported so test-harness/governance-guard.test.mjs can
-// exercise permitted, prohibited, bootstrap, freeze and override cases without
-// the network.
+// The policy and verdict functions are exported so tests can exercise them
+// without network access.
 
 import { pathToFileURL } from "node:url";
 
@@ -34,6 +42,9 @@ const GOVERNANCE_PREFIXES = [
   "ops/governance-",
   "test-harness/governance-",
 ];
+
+const VERDICT_PATTERN = /^AUDIT-VERDICT:\s+(PASS|FAIL)\s+([0-9a-fA-F]{40})\s+auditor=(\S+)\s+builder=(\S+)\s*$/;
+const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 
 export function isGovernancePath(file) {
   return EXACT_GOVERNANCE_PATHS.has(file) ||
@@ -53,7 +64,7 @@ export function parseRefs(body) {
 }
 
 export function hasForbiddenCloser(body) {
-  return /\b(?:clos(?:e|es|ed)|fix(?:es|ed)?|resolv(?:e|es|ed))\s*:?\s*#\d+\b/i.test(String(body || ""));
+  return /\b(?:clos(?:e|es|ed)|fix(?:es|ed)?|resolv(?:e|es|ed))\s*:?\s*(?:[\w.-]+\/[\w.-]+#|https?:\/\/(?:www\.)?github\.com\/[\w.-]+\/[\w.-]+\/issues\/|#)\d+\b/i.test(String(body || ""));
 }
 
 export function hasMarkerLine(body, marker) {
@@ -64,8 +75,12 @@ function isOwnerIssue(issue, owner) {
   return Boolean(issue) && issue.author === owner && issue.pullRequest !== true && issue.isPullRequest !== true;
 }
 
-function hasOwnerMarker(issues, owner, marker) {
-  return issues.some((issue) => isOwnerIssue(issue, owner) && hasMarkerLine(issue.body, marker));
+// A marker counts only while its issue is open, and only for a branch that
+// names that issue (issue-<N>-...), so citing an old issue authorizes nothing.
+function hasOwnerMarker(issues, owner, marker, branch) {
+  return issues.some((issue) => isOwnerIssue(issue, owner) && issue.state === "open" &&
+    new RegExp(`(?:^|[/-])issue-${Number(issue.number)}-`).test(String(branch || "")) &&
+    hasMarkerLine(issue.body, marker));
 }
 
 function labelNames(pr) {
@@ -107,10 +122,9 @@ function validLock(lock) {
 // without network access.
 //   owner             repository owner login (e.g. "Jayles1179")
 //   pr                { headRef, body, labels }
-//   files             changed file paths
-//   referencedIssues  [{ number, author, body }] for Refs issues in the PR body
-//   baseLock          parsed docs/governance/batch-lock.json from the protected
-//                     base branch, or null when the base branch has none yet
+//   files             changed file paths (both sides of a rename)
+//   referencedIssues  [{ number, author, body, state }] for Refs issues
+//   baseLock          parsed docs/governance/batch-lock.json from main, or null
 export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock }) {
   const reasons = [];
   const changedFiles = Array.isArray(files) ? files : [];
@@ -125,6 +139,9 @@ export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock })
   if (refs.length === 0) {
     reasons.push("PR body must reference its tracking issue with 'Refs #<number>'.");
   }
+  if (refs.length > 0 && !refs.every((number) => issues.some((issue) => issue.number === number))) {
+    reasons.push("Every issue in 'Refs #<number>' must exist and be readable.");
+  }
   if (hasForbiddenCloser(body)) {
     reasons.push("PR body must use 'Refs #N', not Closes/Fixes/Resolves; close an issue only after verified production.");
   }
@@ -132,11 +149,11 @@ export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock })
   const governanceChange = changedFiles.some(isGovernancePath);
   const allGovernance = changedFiles.length > 0 && changedFiles.every(isGovernancePath);
   const addsLock = changedFiles.includes(LOCK_PATH);
-  const governanceAuthorized = hasOwnerMarker(issues, owner, GOVERNANCE_MARKER);
-  const p0Authorized = hasOwnerMarker(issues, owner, P0_MARKER);
+  const governanceAuthorized = hasOwnerMarker(issues, owner, GOVERNANCE_MARKER, branch);
+  const p0Authorized = hasOwnerMarker(issues, owner, P0_MARKER, branch);
 
   if (governanceChange && !governanceAuthorized) {
-    reasons.push(`Governance path changes require '${GOVERNANCE_MARKER}' on its own line in a referenced owner-authored issue.`);
+    reasons.push(`Governance path changes require '${GOVERNANCE_MARKER}' on its own line in a referenced open owner-authored issue named by the branch (issue-<N>-).`);
   }
 
   if (!baseLock) {
@@ -150,7 +167,7 @@ export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock })
       reasons.push("Initial bootstrap PR may change governance paths only.");
     }
     if (!governanceAuthorized) {
-      reasons.push(`Initial bootstrap requires '${GOVERNANCE_MARKER}' in a referenced owner-authored issue.`);
+      reasons.push(`Initial bootstrap requires '${GOVERNANCE_MARKER}' in a referenced open owner-authored issue named by the branch.`);
     }
     return { ok: reasons.length === 0, reasons, details: { bootstrap: true, governanceChange, allGovernance, governanceAuthorized, p0Authorized } };
   }
@@ -169,7 +186,7 @@ export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock })
     const featureWork = prefixes.some((prefix) => branch.startsWith(prefix)) ||
       labels.includes("feature") || labels.includes("enhancement");
     if (featureWork && !p0Authorized) {
-      reasons.push(`Feature freeze is active: net-new feature work needs '${P0_MARKER}' in a referenced owner-authored issue or must wait for the next batch.`);
+      reasons.push(`Feature freeze is active: net-new feature work needs '${P0_MARKER}' in a referenced open owner-authored issue named by the branch or must wait for the next batch.`);
     }
   }
 
@@ -204,6 +221,57 @@ export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock })
   };
 }
 
+// Evaluate owner-account PR comments for the audit verdict on the exact head.
+// The newest verdict for the head must be PASS. A PASS edited after posting
+// does not count. Comments must come from the repository owner account, and
+// auditor and builder must differ (case-insensitive).
+export function evaluateAuditVerdict({ comments, owner, headSha }) {
+  const target = String(headSha || "").toLowerCase();
+  if (!SHA_PATTERN.test(target) || !owner) {
+    return { ok: false, reason: "Audit verdict cannot be evaluated without a valid head commit and repository owner.", verdict: null };
+  }
+  const list = Array.isArray(comments) ? comments : [];
+  const verdicts = [];
+  let sequence = 0;
+  for (const comment of list) {
+    if ((comment?.user?.login || "") !== owner) continue;
+    const body = String(comment?.body || "");
+    const createdMs = Date.parse(comment?.created_at || "");
+    const edited = Boolean(comment?.updated_at && comment?.created_at && comment.updated_at !== comment.created_at);
+    for (const line of body.split(/\r?\n/)) {
+      const match = line.trim().match(VERDICT_PATTERN);
+      if (!match) continue;
+      const [, verdict, sha, auditor, builder] = match;
+      if (sha.toLowerCase() !== target) continue;
+      if (!auditor || !builder || auditor.toLowerCase() === builder.toLowerCase()) continue;
+      if (verdict === "PASS" && edited) continue;
+      verdicts.push({
+        verdict,
+        sha: sha.toLowerCase(),
+        auditor,
+        builder,
+        time: Number.isFinite(createdMs) ? createdMs : 0,
+        sequence: sequence++,
+      });
+    }
+  }
+  if (verdicts.length === 0) {
+    return {
+      ok: false,
+      reason: `No audit verdict for head ${target.slice(0, 7)}; an owner-account PR conversation comment line 'AUDIT-VERDICT: PASS <40-character-sha> auditor=<name> builder=<name>' is required.`,
+      verdict: null,
+    };
+  }
+  verdicts.sort((a, b) => a.time - b.time || a.sequence - b.sequence);
+  const latest = verdicts[verdicts.length - 1];
+  if (latest.verdict === "PASS") return { ok: true, reason: "", verdict: latest };
+  return {
+    ok: false,
+    reason: `Newest audit verdict for head ${target.slice(0, 7)} is FAIL (auditor=${latest.auditor} builder=${latest.builder}).`,
+    verdict: latest,
+  };
+}
+
 async function github(path, token) {
   const response = await fetch(`https://api.github.com${path}`, {
     headers: {
@@ -221,16 +289,38 @@ async function github(path, token) {
   return { status: response.status, data: await response.json() };
 }
 
+async function fetchPull(repo, prNumber, token) {
+  const { status, data } = await github(`/repos/${repo}/pulls/${prNumber}`, token);
+  if (status === 404 || !data) throw new Error(`Pull request #${prNumber} not found in ${repo}.`);
+  return data;
+}
+
 async function fetchAllFiles(repo, prNumber, token) {
-  const files = [];
+  const entries = [];
   for (let page = 1; page <= 50; page += 1) {
     const path = `/repos/${repo}/pulls/${prNumber}/files?per_page=100&page=${page}`;
-    const { data } = await github(path, token);
-    if (!Array.isArray(data)) break;
-    files.push(...data.map((entry) => entry.filename));
-    if (data.length < 100) break;
+    const { status, data } = await github(path, token);
+    if (status === 404 || !Array.isArray(data)) {
+      throw new Error(`Changed files for PR #${prNumber} could not be read.`);
+    }
+    entries.push(...data);
+    if (data.length < 100) return entries;
   }
-  return files;
+  throw new Error(`Too many changed files on PR #${prNumber} to read safely.`);
+}
+
+async function fetchComments(repo, prNumber, token) {
+  const comments = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const path = `/repos/${repo}/issues/${prNumber}/comments?per_page=100&page=${page}`;
+    const { status, data } = await github(path, token);
+    if (status === 404 || !Array.isArray(data)) {
+      throw new Error(`Comments for PR #${prNumber} could not be read.`);
+    }
+    comments.push(...data);
+    if (data.length < 100) return comments;
+  }
+  throw new Error(`Too many comments on PR #${prNumber} to read safely.`);
 }
 
 export function issueFromApi(data) {
@@ -268,19 +358,20 @@ async function fetchBaseLock(repo, ref, token) {
 
 async function evaluatePullRequest({ token, repo, prNumber }) {
   const [owner] = repo.split("/");
-  const prResult = await github(`/repos/${repo}/pulls/${prNumber}`, token);
-  if (prResult.status === 404 || !prResult.data) {
-    throw new Error(`Pull request #${prNumber} not found in ${repo}.`);
+  const pr = await fetchPull(repo, prNumber, token);
+  const entries = await fetchAllFiles(repo, prNumber, token);
+  const expected = Number(pr.changed_files);
+  if (!Number.isInteger(expected) || entries.length !== expected) {
+    throw new Error(`Read ${entries.length} of ${pr.changed_files} changed files; refusing a partial list.`);
   }
-  const pr = prResult.data;
-  const files = await fetchAllFiles(repo, prNumber, token);
+  const files = [...new Set(entries.flatMap((entry) => [entry?.filename, entry?.previous_filename].filter(Boolean)))];
   const refs = parseRefs(pr.body || "");
   const referencedIssues = [];
   for (const number of refs) {
     const issue = await fetchIssue(repo, number, token);
     if (issue) referencedIssues.push(issue);
   }
-  const baseLock = await fetchBaseLock(repo, pr.base.sha, token);
+  const baseLock = await fetchBaseLock(repo, "main", token);
   const result = evaluatePolicy({
     owner,
     pr: {
@@ -292,7 +383,18 @@ async function evaluatePullRequest({ token, repo, prNumber }) {
     referencedIssues,
     baseLock,
   });
-  return { owner, pr, refs, files, result };
+  const headSha = pr.head?.sha || "";
+  const comments = await fetchComments(repo, prNumber, token);
+  const audit = evaluateAuditVerdict({ comments, owner, headSha });
+  const reasons = [...result.reasons];
+  if (!audit.ok) reasons.push(audit.reason);
+  const combined = {
+    ...result,
+    ok: result.ok && audit.ok,
+    reasons,
+    details: { ...result.details, audit, headSha },
+  };
+  return { owner, pr, refs, files, result: combined, audit, comments };
 }
 
 export async function runCli({ token, repo, prNumber }) {
@@ -301,26 +403,32 @@ export async function runCli({ token, repo, prNumber }) {
   console.log(`Owner: ${owner} · refs: ${refs.length ? refs.map((n) => `#${n}`).join(", ") : "none"} · files: ${files.length}`);
   console.log(`Governance change: ${result.details.governanceChange ? "yes" : "no"} · bootstrap: ${result.details.bootstrap ? "yes" : "no"} · freeze: ${result.details.freezeActive === true ? "active" : "not active"} · batch: ${result.details.batchState || "bootstrap"}`);
   if (result.ok) {
-    console.log("PASS governance-guard: PR satisfies Issue #174 policy.");
+    console.log("PASS governance-guard: PR satisfies Issue #174 policy and has a PASS audit verdict.");
     return 0;
   }
   for (const reason of result.reasons) console.log(`FAIL governance-guard: ${reason}`);
   return 1;
 }
 
-async function resolvePrNumber({ token, repo, headSha }) {
-  for (let page = 1; page <= 10; page += 1) {
-    const { data } = await github(`/repos/${repo}/pulls?state=open&per_page=100&page=${page}`, token);
-    if (!Array.isArray(data)) break;
-    const match = data.find((p) => p?.head?.sha === headSha);
-    if (match) return match.number;
-    if (data.length < 100) break;
+// Every open PR into main that carries this head commit. The status lands on
+// the commit, so a harmless PR sharing it must not earn a pass for another.
+async function openPullNumbers({ token, repo, headSha }) {
+  const numbers = [];
+  for (let page = 1; page <= 50; page += 1) {
+    const { status, data } = await github(`/repos/${repo}/pulls?state=open&base=main&per_page=100&page=${page}`, token);
+    if (status === 404 || !Array.isArray(data)) {
+      throw new Error("Could not list open pull requests into main.");
+    }
+    numbers.push(...data
+      .filter((p) => p?.head?.sha === headSha && p?.base?.ref === "main" && p?.state !== "closed")
+      .map((p) => p.number));
+    if (data.length < 100) return [...new Set(numbers)];
   }
-  return null;
+  throw new Error("Too many open pull requests to check safely.");
 }
 
-async function postCheckRun({ token, repo, headSha, conclusion, summary }) {
-  const response = await fetch(`https://api.github.com/repos/${repo}/check-runs`, {
+async function postStatus({ token, repo, headSha, state, description }) {
+  const response = await fetch(`https://api.github.com/repos/${repo}/statuses/${headSha}`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -330,77 +438,151 @@ async function postCheckRun({ token, repo, headSha, conclusion, summary }) {
       "User-Agent": "cga-governance-guard",
     },
     body: JSON.stringify({
-      name: "governance-guard",
-      head_sha: headSha,
-      status: "completed",
-      conclusion,
-      output: {
-        title: conclusion === "success" ? "Governance guard passed" : "Governance guard failed",
-        summary: String(summary || "").slice(0, 60000),
-      },
+      state,
+      context: "governance-guard",
+      description: String(description || "").slice(0, 140),
     }),
   });
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(`GitHub API /repos/${repo}/check-runs returned HTTP ${response.status}: ${text.slice(0, 300)}`);
+    throw new Error(`GitHub API /repos/${repo}/statuses/${headSha} returned HTTP ${response.status}: ${text.slice(0, 300)}`);
   }
   return response.json();
 }
 
-export async function runPostCheck({ token, repo, headSha, prNumber }) {
-  if (!/^[a-f0-9]{40}$/i.test(headSha ?? "")) throw new Error("Invalid workflow_run head SHA.");
-  let number = Number(prNumber);
-  if (!Number.isInteger(number) || number <= 0) {
-    number = await resolvePrNumber({ token, repo, headSha });
-  }
-  if (!number) {
-    console.log("No open pull request matches the workflow_run head; no check posted.");
+export async function runPostCheck({ token, repo, headSha }) {
+  if (!SHA_PATTERN.test(headSha ?? "")) throw new Error("Invalid head SHA.");
+  const numbers = await openPullNumbers({ token, repo, headSha });
+  if (numbers.length === 0) {
+    console.log("No open pull request into main has this head commit; no status posted.");
     return 0;
   }
-  const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number });
-  if (pr.head?.sha !== headSha) {
-    console.log(`PR #${number} head moved to ${String(pr.head?.sha || "").slice(0, 7)}; skipping stale workflow_run ${headSha.slice(0, 7)}.`);
-    return 0;
+  const reasons = [];
+  for (const number of numbers) {
+    const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number });
+    if ((pr.head?.sha || "") !== headSha) {
+      console.log(`PR #${number} head moved; no status posted for stale ${headSha.slice(0, 7)}.`);
+      return 0;
+    }
+    if (pr.base?.ref !== "main") {
+      reasons.push(`PR #${number}: base branch is not main.`);
+      continue;
+    }
+    if (!result.ok) reasons.push(...result.reasons.map((reason) => `PR #${number}: ${reason}`));
   }
-  const conclusion = result.ok ? "success" : "failure";
-  const summary = result.ok
-    ? "PASS governance-guard: PR satisfies Issue #174 policy."
-    : result.reasons.join("\n");
-  await postCheckRun({ token, repo, headSha, conclusion, summary });
-  console.log(`Posted governance-guard ${conclusion} on PR #${number} head ${headSha.slice(0, 7)}.`);
-  if (result.ok) return 0;
-  for (const reason of result.reasons) console.log(`FAIL governance-guard: ${reason}`);
-  return 1;
+  const state = reasons.length === 0 ? "success" : "failure";
+  const description = state === "success"
+    ? "PASS governance-guard: policy and independent audit verdict satisfy Issue #174."
+    : `FAIL governance-guard: ${reasons[0] || "policy or audit verdict failed."}`;
+  await postStatus({ token, repo, headSha, state, description });
+  console.log(`Posted governance-guard ${state} commit status on ${headSha.slice(0, 7)} for PR ${numbers.map((n) => `#${n}`).join(", ")}.`);
+  for (const reason of reasons) console.log(`FAIL governance-guard: ${reason}`);
+  return reasons.length === 0 ? 0 : 1;
+}
+
+// Deploy gate: find merged PR(s) into main for this commit on main and require
+// each final head to have a PASS under the same audit-verdict rules.
+export async function verifyMainAudit({ token, repo, sha }) {
+  if (!SHA_PATTERN.test(sha ?? "")) throw new Error("Invalid main commit SHA.");
+  const merged = [];
+  for (let page = 1; page <= 20; page += 1) {
+    const { status, data } = await github(`/repos/${repo}/commits/${sha}/pulls?per_page=100&page=${page}`, token);
+    if (status === 404 || !Array.isArray(data)) {
+      throw new Error(`Could not list pull requests associated with commit ${sha}.`);
+    }
+    merged.push(...data.filter((pr) => pr && pr.base?.ref === "main" && pr.merged_at));
+    if (data.length < 100) break;
+    if (page === 20) throw new Error("Too many pull requests associated with commit to check safely.");
+  }
+  if (merged.length === 0) {
+    return {
+      ok: false,
+      reasons: [`No merged pull request into main was found for commit ${sha}; refusing to deploy without an independent audit PASS.`],
+      pulls: [],
+    };
+  }
+  const [owner] = repo.split("/");
+  const reasons = [];
+  for (const pr of merged) {
+    const headSha = pr.head?.sha || "";
+    const comments = await fetchComments(repo, pr.number, token);
+    const audit = evaluateAuditVerdict({ comments, owner, headSha });
+    if (!audit.ok) reasons.push(`PR #${pr.number} head ${String(headSha).slice(0, 7)}: ${audit.reason}`);
+  }
+  return {
+    ok: reasons.length === 0,
+    reasons,
+    pulls: merged.map((pr) => ({ number: pr.number, head: pr.head?.sha || "" })),
+  };
+}
+
+async function resolvePullHeadSha({ token, repo, prNumber }) {
+  const pr = await fetchPull(repo, prNumber, token);
+  const sha = pr?.head?.sha || "";
+  if (!SHA_PATTERN.test(sha)) throw new Error(`Pull request #${prNumber} has no valid head SHA.`);
+  return sha;
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
-  if (process.argv.includes("--post-check")) {
-    const headSha = process.env.WORKFLOW_RUN_HEAD_SHA || "";
-    const prNumber = process.env.WORKFLOW_RUN_PR_NUMBER;
-    if (!token || !repo || !headSha) {
-      console.error("governance-guard: GITHUB_TOKEN, GITHUB_REPOSITORY and WORKFLOW_RUN_HEAD_SHA are required.");
+  if (process.argv.includes("--verify-main")) {
+    const sha = process.env.MAIN_SHA || process.env.GITHUB_SHA || "";
+    if (!token || !repo || !sha) {
+      console.error("governance-guard: GITHUB_TOKEN, GITHUB_REPOSITORY and MAIN_SHA are required.");
       process.exit(2);
     }
-    runPostCheck({ token, repo, headSha, prNumber })
-      .then((code) => process.exit(code))
-      .catch(async (error) => {
-        console.error(`governance-guard: ${error.message}`);
-        try {
-          if (/^[a-f0-9]{40}$/i.test(headSha)) {
-            await postCheckRun({
-              token,
-              repo,
-              headSha,
-              conclusion: "failure",
-              summary: `Governance guard errored before evaluation: ${error.message}`,
-            });
-          }
-        } catch (postError) {
-          console.error(`governance-guard: could not post failure check: ${postError.message}`);
+    verifyMainAudit({ token, repo, sha })
+      .then((result) => {
+        if (result.ok) {
+          console.log(`PASS deploy audit gate: merged PR for ${sha.slice(0, 7)} has an independent audit PASS.`);
+          process.exit(0);
         }
+        for (const reason of result.reasons) console.log(`FAIL deploy audit gate: ${reason}`);
+        process.exit(1);
+      })
+      .catch((error) => {
+        console.error(`governance-guard: ${error.message}`);
+        process.exit(2);
+      });
+  } else if (process.argv.includes("--post-check")) {
+    if (!token || !repo) {
+      console.error("governance-guard: GITHUB_TOKEN and GITHUB_REPOSITORY are required.");
+      process.exit(2);
+    }
+    const eventName = process.env.EVENT_NAME || process.env.GITHUB_EVENT_NAME || "workflow_run";
+    const prNumber = Number(process.env.PR_NUMBER || 0);
+    let headSha = process.env.WORKFLOW_RUN_HEAD_SHA || "";
+    const run = async () => {
+      if (!SHA_PATTERN.test(headSha)) {
+        if (eventName === "issue_comment" || (Number.isInteger(prNumber) && prNumber > 0)) {
+          headSha = await resolvePullHeadSha({ token, repo, prNumber });
+        } else {
+          throw new Error("WORKFLOW_RUN_HEAD_SHA or PR_NUMBER is required.");
+        }
+      }
+      try {
+        return await runPostCheck({ token, repo, headSha });
+      } catch (error) {
+        try {
+          await postStatus({
+            token,
+            repo,
+            headSha,
+            state: "failure",
+            description: `Governance guard errored before evaluation: ${error.message}`,
+          });
+        } catch (postError) {
+          console.error(`governance-guard: could not post failure status: ${postError.message}`);
+        }
+        throw error;
+      }
+    };
+    run()
+      .then((code) => process.exit(code))
+      .catch((error) => {
+        console.error(`governance-guard: ${error.message}`);
         process.exit(2);
       });
   } else {

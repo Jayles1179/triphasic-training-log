@@ -7,6 +7,8 @@ import {
   hasForbiddenCloser,
   hasMarkerLine,
   issueFromApi,
+  evaluateAuditVerdict,
+  verifyMainAudit,
   GOVERNANCE_MARKER,
   P0_MARKER,
   LOCK_PATH,
@@ -14,8 +16,8 @@ import {
 
 const OWNER = "Jayles1179";
 
-function issue(number, body, author = OWNER) {
-  return { number, author, body };
+function issue(number, body, author = OWNER, state = "open") {
+  return { number, author, body, state };
 }
 
 function policy(overrides = {}) {
@@ -154,7 +156,7 @@ test("freeze permits non-feature polish work on an existing path", () => {
 test("P0 exception works only from an owner-authored issue line", () => {
   const allowed = policy({
     baseLock: lockedLock,
-    pr: { headRef: "feat/p0-hotfix", body: "Refs #178" },
+    pr: { headRef: "feat/issue-178-p0-hotfix", body: "Refs #178" },
     files: ["production-source/worker/index.mjs"],
     referencedIssues: [issue(178, `${P0_MARKER}`)],
   });
@@ -162,7 +164,7 @@ test("P0 exception works only from an owner-authored issue line", () => {
 
   const prBodyOnly = policy({
     baseLock: lockedLock,
-    pr: { headRef: "feat/p0-hotfix", body: `Refs #178\n${P0_MARKER}` },
+    pr: { headRef: "feat/issue-178-p0-hotfix", body: `Refs #178\n${P0_MARKER}` },
     files: ["production-source/worker/index.mjs"],
     referencedIssues: [issue(178, "no owner marker")],
   });
@@ -170,7 +172,7 @@ test("P0 exception works only from an owner-authored issue line", () => {
 
   const nonOwnerIssue = policy({
     baseLock: lockedLock,
-    pr: { headRef: "feat/p0-hotfix", body: "Refs #178" },
+    pr: { headRef: "feat/issue-178-p0-hotfix", body: "Refs #178" },
     files: ["production-source/worker/index.mjs"],
     referencedIssues: [issue(178, P0_MARKER, "contributor")],
   });
@@ -180,7 +182,7 @@ test("P0 exception works only from an owner-authored issue line", () => {
 test("governance-only changes need an owner marker and may proceed during a batch lock", () => {
   const allowed = policy({
     baseLock: lockedLock,
-    pr: { headRef: "ops/governance-update", body: "Refs #174" },
+    pr: { headRef: "ops/issue-174-governance-update", body: "Refs #174" },
     files: ["CLAUDE.md", "QUEUE.md"],
     referencedIssues: [issue(174, GOVERNANCE_MARKER)],
   });
@@ -188,7 +190,7 @@ test("governance-only changes need an owner marker and may proceed during a batc
 
   const unauthorized = policy({
     baseLock: lockedLock,
-    pr: { headRef: "ops/governance-update", body: "Refs #174" },
+    pr: { headRef: "ops/issue-174-governance-update", body: "Refs #174" },
     files: ["CLAUDE.md"],
     referencedIssues: [issue(174, "no governance marker")],
   });
@@ -251,7 +253,7 @@ test("a pull request cannot authorize itself as an issue marker", () => {
 
   const result = policy({
     baseLock: lockedLock,
-    pr: { headRef: "ops/governance-update", body: "Refs #177" },
+    pr: { headRef: "ops/issue-174-governance-update", body: "Refs #177" },
     files: ["CLAUDE.md"],
     referencedIssues: [{ number: 177, author: OWNER, body: GOVERNANCE_MARKER, pullRequest: true }],
   });
@@ -276,7 +278,7 @@ const baseLockReadme = {
   batch: {
     state: "locked",
     issue: 174,
-    branch: "ops/authorized-batch",
+    branch: "ops/issue-174-authorized-batch",
     builder: "Freebuff",
     auditor: "Independent reviewer",
     allowed_paths: ["ops/governance-", "test-harness/governance-", "docs/governance/"],
@@ -286,7 +288,7 @@ const baseLockReadme = {
 test("locked batch with freeze lifted and distinct builder/auditor permits only allowed paths", () => {
   const allowed = policy({
     baseLock: baseLockReadme,
-    pr: { headRef: "ops/authorized-batch", body: "Refs #174" },
+    pr: { headRef: "ops/issue-174-authorized-batch", body: "Refs #174" },
     files: ["ops/governance-agent-budget.mjs", "docs/governance/AGENT_BUDGET.md"],
     referencedIssues: [issue(174, GOVERNANCE_MARKER)],
   });
@@ -294,9 +296,137 @@ test("locked batch with freeze lifted and distinct builder/auditor permits only 
 
   const outside = policy({
     baseLock: baseLockReadme,
-    pr: { headRef: "ops/authorized-batch", body: "Refs #174" },
+    pr: { headRef: "ops/issue-174-authorized-batch", body: "Refs #174" },
     files: ["production-source/web/app.js"],
     referencedIssues: [issue(174, GOVERNANCE_MARKER)],
   });
   assert.equal(outside.ok, false);
+});
+
+
+test("authorization markers need an open issue named by the branch", () => {
+  const edit = (headRef, state) => policy({
+    baseLock: openLock,
+    pr: { headRef, body: "Refs #174" },
+    files: ["ops/governance-guard.mjs"],
+    referencedIssues: [issue(174, GOVERNANCE_MARKER, OWNER, state)],
+  }).ok;
+  assert.equal(edit("ops/issue-174-fix", "open"), true);
+  assert.equal(edit("ops/issue-174-fix", "closed"), false);
+  assert.equal(edit("ops/other-work", "open"), false);
+  assert.equal(edit("ops/issue-1740-fix", "open"), false);
+});
+
+test("renamed-from governance paths, missing Refs and repository-qualified closers are blocked", () => {
+  const renamed = policy({
+    baseLock: openLock,
+    pr: { headRef: "ui/issue-174-rename", body: "Refs #174" },
+    files: ["ops/old.mjs", "ops/governance-guard.mjs"],
+    referencedIssues: [issue(174, "plain")],
+  });
+  assert.equal(renamed.ok, false);
+  assert.match(renamed.reasons.join(" "), /GOVERNANCE-AUTHORIZED/);
+
+  const missingRef = policy({
+    baseLock: openLock,
+    files: ["production-source/web/style.css"],
+    pr: { headRef: "ui/issue-174-x", body: "Refs #99999" },
+    referencedIssues: [],
+  });
+  assert.equal(missingRef.ok, false);
+  assert.match(missingRef.reasons.join(" "), /must exist/);
+
+  assert.equal(hasForbiddenCloser("Closes Jayles1179/triphasic-training-log#5"), true);
+  assert.equal(hasForbiddenCloser("Fixes https://github.com/Jayles1179/triphasic-training-log/issues/5"), true);
+});
+
+const HEAD = "a".repeat(40);
+const OTHER_HEAD = "b".repeat(40);
+const verdict = (v, sha = HEAD, auditor = "Claude", builder = "Freebuff") =>
+  `AUDIT-VERDICT: ${v} ${sha} auditor=${auditor} builder=${builder}`;
+const comment = (body, login = OWNER, created = "2026-12-22T10:00:00Z", updated = created) => ({
+  user: { login },
+  body,
+  created_at: created,
+  updated_at: updated,
+});
+
+test("audit verdict requires the newest owner PASS for the exact head", () => {
+  const ok = evaluateAuditVerdict({ comments: [comment(verdict("PASS"))], owner: OWNER, headSha: HEAD });
+  assert.equal(ok.ok, true, ok.reason);
+
+  const noVerdict = evaluateAuditVerdict({ comments: [], owner: OWNER, headSha: HEAD });
+  assert.equal(noVerdict.ok, false);
+  assert.match(noVerdict.reason, /No audit verdict/);
+
+  const fail = evaluateAuditVerdict({ comments: [comment(verdict("FAIL"))], owner: OWNER, headSha: HEAD });
+  assert.equal(fail.ok, false);
+
+  const failAfterPass = evaluateAuditVerdict({
+    comments: [
+      comment(verdict("PASS"), OWNER, "2026-12-22T10:00:00Z"),
+      comment(verdict("FAIL"), OWNER, "2026-12-22T10:01:00Z"),
+    ],
+    owner: OWNER,
+    headSha: HEAD,
+  });
+  assert.equal(failAfterPass.ok, false);
+
+  const passAfterFail = evaluateAuditVerdict({
+    comments: [
+      comment(verdict("FAIL"), OWNER, "2026-12-22T10:00:00Z"),
+      comment(verdict("PASS"), OWNER, "2026-12-22T10:01:00Z"),
+    ],
+    owner: OWNER,
+    headSha: HEAD,
+  });
+  assert.equal(passAfterFail.ok, true, passAfterFail.reason);
+
+  for (const bad of [
+    [comment(verdict("PASS", OTHER_HEAD))],
+    [comment(verdict("PASS"), "stranger")],
+    [comment(verdict("PASS", HEAD, "Freebuff", "freebuff"))],
+    [comment(verdict("PASS"), OWNER, "2026-12-22T10:00:00Z", "2026-12-22T11:00:00Z")],
+    [comment(`I would write ${verdict("PASS")} later`)],
+  ]) {
+    assert.equal(evaluateAuditVerdict({ comments: bad, owner: OWNER, headSha: HEAD }).ok, false);
+  }
+});
+
+test("deploy gate accepts a merged PR only when its final head has PASS, FAIL and no verdict block", async (t) => {
+  const run = async (comments) => {
+    t.mock.method(globalThis, "fetch", async (url) => {
+      const path = url.replace("https://api.github.com/repos/o/r", "");
+      if (path.startsWith("/commits/")) {
+        return Response.json([{ number: 7, state: "closed", merged_at: "2026-12-22T12:00:00Z", base: { ref: "main" }, head: { sha: HEAD } }]);
+      }
+      if (path.startsWith("/issues/7/comments")) return Response.json(comments);
+      return Response.json({}, 404);
+    });
+    try {
+      return await verifyMainAudit({ token: "t", repo: "o/r", sha: HEAD });
+    } finally {
+      t.mock.restoreAll();
+    }
+  };
+  assert.equal((await run([comment("AUDIT-VERDICT: PASS " + HEAD + " auditor=Claude builder=Freebuff", "o")])).ok, true);
+  assert.equal((await run([comment("AUDIT-VERDICT: FAIL " + HEAD + " auditor=Claude builder=Freebuff", "o")])).ok, false);
+  assert.equal((await run([])).ok, false);
+});
+
+test("workflow guard uses workflow_run and issue_comment, posts commit statuses, and deploy fails closed", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const guard = await readFile(new URL("../.github/workflows/governance-guard.yml", import.meta.url), "utf8");
+  assert.match(guard, /workflow_run:/);
+  assert.match(guard, /issue_comment:/);
+  assert.match(guard, /types: \[created, edited, deleted\]/);
+  assert.match(guard, /statuses: write/);
+  assert.match(guard, /node ops\/governance-guard\.mjs --post-check/);
+  assert.doesNotMatch(guard, /pull_requests\[0\]/);
+  assert.doesNotMatch(guard, /checks: write/);
+  assert.match(guard, /group: governance-guard-\$\{\{ github\.event_name \}\}-/);
+  const deploy = await readFile(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8");
+  assert.match(deploy, /node ops\/governance-guard\.mjs --verify-main/);
+  const autoMerge = await readFile(new URL("../.github/workflows/auto-merge-bot-prs.yml", import.meta.url), "utf8");
+  assert.match(autoMerge, /\.previous_filename/);
 });
