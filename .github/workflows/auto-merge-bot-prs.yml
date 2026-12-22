@@ -225,11 +225,12 @@ jobs:
           [ "$MARKER" = "1" ] || fail_loud "no-marker" "no REN-AUTHORIZED marker in an owner-authored commissioning issue (branch names issue #${ISSUE_NO:-none}; markers in the PR body do not count)."
 
           # Rule 5: no workflow or governance files in the diff — full paginated
-          # list (Fix C). Keep this path set in sync with isGovernancePath in
-          # ops/governance-guard.mjs. The REST files endpoint names the field "filename",
-          # not "path" (Fix H); a failed read declines loudly instead of dying mute.
+          # list (Fix C), including both old and new paths of renamed files. Keep this
+          # path set in sync with isGovernancePath in ops/governance-guard.mjs. The
+          # REST files endpoint names the field "filename", not "path" (Fix H);
+          # a failed read declines loudly instead of dying mute.
           GH_COUNT=$(gh api "repos/$GH_REPO/pulls/$PR/files" --paginate \
-                      --jq '[.[].filename | select(startswith(".github/") or . == "CLAUDE.md" or . == "QUEUE.md" or startswith("docs/handoffs/") or startswith("docs/governance/") or startswith("ops/governance-") or startswith("test-harness/governance-"))] | length') \
+                      --jq '[.[] | .filename, (.previous_filename // empty) | select(startswith(".github/") or . == "CLAUDE.md" or . == "QUEUE.md" or startswith("docs/handoffs/") or startswith("docs/governance/") or startswith("ops/governance-") or startswith("test-harness/governance-"))] | length') \
             || fail_loud "files-unreadable" "the PR file list could not be read, so the governance-path check cannot be proven."
           echo "Changed files touching protected governance paths: $GH_COUNT"
           [ "$GH_COUNT" = "0" ] \
