@@ -51,11 +51,32 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - **D. Records:** QUEUE.md, this handoff and the PR body record the FAIL
   history and link the verdicts; #177/#189/#190 are not described as passing.
 
+### Follow-up audit round 2 (head `c77aaf5e32bbd955d229b73d1694aa869dc0f49b`)
+
+The independent auditor recorded `AUDIT-VERDICT: FAIL c77aaf5e32bbd955d229b73d1694aa869dc0f49b`
+for two blocking gaps and two small items; all four are fixed on the new head:
+
+1. **Slow PASS overwrote newer FAIL:** `runPostCheck` now re-reads every PR and
+   comment after posting and reposts until the status matches the newest state.
+2. **Earlier FAIL commit could ship with a later PASS PR:** `--verify-main` now
+   walks every first-parent commit on `main` since the last successful
+   **Deploy Triphasic Training Log** run and requires each to have a merged PR
+   with PASS on its final head. It refuses unreadable deploy/commit history.
+   Recovery: a PASS naming the exact 40-character main commit being deployed,
+   posted on that commit's merged PR, is accepted.
+3. **FAIL with auditor=builder:** FAIL now counts even when the names match;
+   only PASS requires distinct auditor and builder names.
+4. **QUEUE #173:** limited to its verified web scope and points to Issue #187
+   for live GPX import, Apple Health, Health Connect and Strava.
+
 ### Changed files
 
-- `ops/governance-guard.mjs` — sections A–C policy, verdict, status, deploy gate.
-- `test-harness/governance-guard.test.mjs` — 23 tests including deploy gate
-  PASS/FAIL/no-verdict matrix.
+- `ops/governance-guard.mjs` — sections A–C policy, verdict, status, convergent
+  re-check, full deploy history and recovery gate.
+- `test-harness/governance-guard.test.mjs` — 27 tests including deploy gate
+  PASS/FAIL/no-verdict, first-parent history, recovery, race and same-name FAIL.
+- `.github/workflows/deploy.yml` — also requests `actions: read` for deploy
+  history.
 - `.github/workflows/governance-guard.yml` — `workflow_run` + `issue_comment`,
   commit status, per-event concurrency.
 - `.github/workflows/deploy.yml` — `--verify-main` audit gate before deploy.
@@ -68,11 +89,14 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - `node --check ops/governance-guard.mjs` — passed.
 - Acceptance harness from the PR #190 audit (`node /tmp/accept/run.mjs
   ops/governance-guard.mjs`) — **25/25 met, `0 of 25 not met`**.
-- `node --test test-harness/governance-guard.test.mjs` — **23/23 passed**.
+- `node --test test-harness/governance-guard.test.mjs` — **27/27 passed**.
+- Auditor reproduction script from PR #192 — `race: newest verdict FAIL, final
+  status = failure [ 'failure', 'success', 'failure' ]`; `deploy after PR1
+  (FAIL): false | deploy after PR2 (PASS), which contains PR1: false`.
 - `node production-source/scripts/build.mjs` — exit 0.
 - Required PR checks (`tests`, trusted `governance-guard`) and the independent
-  auditor verdict on the exact head are pending; do not merge without the
-  owner-account PASS comment.
+  auditor verdict on the new exact head are pending; do not merge without the
+  owner-account PASS comment. Earlier head `c77aaf5` received a recorded FAIL.
 
 ### Open risks
 

@@ -243,8 +243,11 @@ export function evaluateAuditVerdict({ comments, owner, headSha }) {
       if (!match) continue;
       const [, verdict, sha, auditor, builder] = match;
       if (sha.toLowerCase() !== target) continue;
-      if (!auditor || !builder || auditor.toLowerCase() === builder.toLowerCase()) continue;
-      if (verdict === "PASS" && edited) continue;
+      if (!auditor || !builder) continue;
+      const sameNames = auditor.toLowerCase() === builder.toLowerCase();
+      if (verdict === "PASS" && (sameNames || edited)) continue;
+      // A FAIL counts even when auditor and builder names are the same;
+      // only a PASS needs two distinct names.
       verdicts.push({
         verdict,
         sha: sha.toLowerCase(),
@@ -450,19 +453,14 @@ async function postStatus({ token, repo, headSha, state, description }) {
   return response.json();
 }
 
-export async function runPostCheck({ token, repo, headSha }) {
-  if (!SHA_PATTERN.test(headSha ?? "")) throw new Error("Invalid head SHA.");
+async function evaluateHead({ token, repo, headSha }) {
   const numbers = await openPullNumbers({ token, repo, headSha });
-  if (numbers.length === 0) {
-    console.log("No open pull request into main has this head commit; no status posted.");
-    return 0;
-  }
+  if (numbers.length === 0) return { numbers, state: null, reasons: [], stale: false };
   const reasons = [];
   for (const number of numbers) {
     const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number });
     if ((pr.head?.sha || "") !== headSha) {
-      console.log(`PR #${number} head moved; no status posted for stale ${headSha.slice(0, 7)}.`);
-      return 0;
+      return { numbers, state: null, reasons: [], stale: true };
     }
     if (pr.base?.ref !== "main") {
       reasons.push(`PR #${number}: base branch is not main.`);
@@ -470,20 +468,47 @@ export async function runPostCheck({ token, repo, headSha }) {
     }
     if (!result.ok) reasons.push(...result.reasons.map((reason) => `PR #${number}: ${reason}`));
   }
-  const state = reasons.length === 0 ? "success" : "failure";
-  const description = state === "success"
-    ? "PASS governance-guard: policy and independent audit verdict satisfy Issue #174."
-    : `FAIL governance-guard: ${reasons[0] || "policy or audit verdict failed."}`;
-  await postStatus({ token, repo, headSha, state, description });
-  console.log(`Posted governance-guard ${state} commit status on ${headSha.slice(0, 7)} for PR ${numbers.map((n) => `#${n}`).join(", ")}.`);
-  for (const reason of reasons) console.log(`FAIL governance-guard: ${reason}`);
-  return reasons.length === 0 ? 0 : 1;
+  return {
+    numbers,
+    state: reasons.length === 0 ? "success" : "failure",
+    reasons,
+    stale: false,
+  };
 }
 
-// Deploy gate: find merged PR(s) into main for this commit on main and require
-// each final head to have a PASS under the same audit-verdict rules.
-export async function verifyMainAudit({ token, repo, sha }) {
-  if (!SHA_PATTERN.test(sha ?? "")) throw new Error("Invalid main commit SHA.");
+export async function runPostCheck({ token, repo, headSha }) {
+  if (!SHA_PATTERN.test(headSha ?? "")) throw new Error("Invalid head SHA.");
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const evaluated = await evaluateHead({ token, repo, headSha });
+    if (evaluated.stale) {
+      console.log(`Head moved; no status posted for stale ${headSha.slice(0, 7)}.`);
+      return 0;
+    }
+    if (evaluated.numbers.length === 0) {
+      console.log("No open pull request into main has this head commit; no status posted.");
+      return 0;
+    }
+    const description = evaluated.state === "success"
+      ? "PASS governance-guard: policy and independent audit verdict satisfy Issue #174."
+      : `FAIL governance-guard: ${evaluated.reasons[0] || "policy or audit verdict failed."}`;
+    await postStatus({ token, repo, headSha, state: evaluated.state, description });
+    console.log(`Posted governance-guard ${evaluated.state} commit status on ${headSha.slice(0, 7)} for PR ${evaluated.numbers.map((n) => `#${n}`).join(", ")}.`);
+    for (const reason of evaluated.reasons) console.log(`FAIL governance-guard: ${reason}`);
+    // Parallel comment events can finish out of order. After posting a result,
+    // read everything again and repost until the status matches the newest state.
+    const verified = await evaluateHead({ token, repo, headSha });
+    if (verified.stale || verified.numbers.length === 0) return 0;
+    if (verified.state === evaluated.state) return evaluated.state === "success" ? 0 : 1;
+    console.log(`Governance state changed after posting ${evaluated.state}; now ${verified.state}. Reposting.`);
+  }
+  throw new Error("Governance status did not converge after repeated re-checks.");
+}
+
+// Deploy gate: every first-parent commit on main since the last successful
+// Deploy run needs a merged PR with an audit PASS on its final head. Recovery:
+// a PASS naming the exact main commit being deployed, posted on that commit's
+// merged PR, means the auditor audited main as a whole at that point.
+async function findMergedPulls({ token, repo, sha }) {
   const merged = [];
   for (let page = 1; page <= 20; page += 1) {
     const { status, data } = await github(`/repos/${repo}/commits/${sha}/pulls?per_page=100&page=${page}`, token);
@@ -491,29 +516,100 @@ export async function verifyMainAudit({ token, repo, sha }) {
       throw new Error(`Could not list pull requests associated with commit ${sha}.`);
     }
     merged.push(...data.filter((pr) => pr && pr.base?.ref === "main" && pr.merged_at));
-    if (data.length < 100) break;
-    if (page === 20) throw new Error("Too many pull requests associated with commit to check safely.");
+    if (data.length < 100) return merged;
   }
-  if (merged.length === 0) {
+  throw new Error(`Too many pull requests associated with commit ${sha} to read in full.`);
+}
+
+async function fetchLastSuccessfulDeploy({ token, repo }) {
+  const { status, data } = await github(`/repos/${repo}/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=1`, token);
+  if (status === 404 || !data || !Array.isArray(data.workflow_runs) || data.workflow_runs.length === 0) {
+    return null;
+  }
+  const headSha = data.workflow_runs[0]?.head_sha || "";
+  return SHA_PATTERN.test(headSha) ? headSha : null;
+}
+
+async function firstParentCommitsSince({ token, repo, sha, lastGoodSha }) {
+  if (sha === lastGoodSha) return [];
+  const commits = [];
+  const seen = new Set();
+  let current = sha;
+  while (current !== lastGoodSha) {
+    if (seen.has(current) || commits.length >= 100) {
+      throw new Error("First-parent history on main could not be read in full.");
+    }
+    seen.add(current);
+    const { status, data } = await github(`/repos/${repo}/commits/${current}`, token);
+    if (status === 404 || !data || !Array.isArray(data.parents) || data.parents.length === 0) {
+      throw new Error(`Could not read first-parent history for commit ${current}.`);
+    }
+    const parent = data.parents[0]?.sha || "";
+    if (!SHA_PATTERN.test(parent)) {
+      throw new Error(`First-parent history for commit ${current} has no valid parent.`);
+    }
+    commits.push(current);
+    current = parent;
+  }
+  return commits;
+}
+
+export async function verifyMainAudit({ token, repo, sha }) {
+  if (!SHA_PATTERN.test(sha ?? "")) throw new Error("Invalid main commit SHA.");
+  const [owner] = repo.split("/");
+  try {
+    const currentMerged = await findMergedPulls({ token, repo, sha });
+    if (currentMerged.length === 0) {
+      return {
+        ok: false,
+        reasons: [`No merged pull request into main was found for commit ${sha}; refusing to deploy without an independent audit PASS.`],
+        pulls: [],
+      };
+    }
+    const pulls = currentMerged.map((entry) => ({ number: entry.number, head: entry.head?.sha || "" }));
+    for (const pr of currentMerged) {
+      const comments = await fetchComments(repo, pr.number, token);
+      const recovery = evaluateAuditVerdict({ comments, owner, headSha: sha });
+      if (recovery.ok) {
+        return { ok: true, reasons: [], pulls, recovery: { number: pr.number, verdict: recovery.verdict } };
+      }
+    }
+    const lastGoodSha = await fetchLastSuccessfulDeploy({ token, repo });
+    if (!lastGoodSha) {
+      return {
+        ok: false,
+        reasons: ["Could not read the last successful Deploy Triphasic Training Log run on main; refusing to deploy."],
+        pulls,
+      };
+    }
+    if (lastGoodSha === sha) {
+      return { ok: true, reasons: [], pulls };
+    }
+    const commits = await firstParentCommitsSince({ token, repo, sha, lastGoodSha });
+    const reasons = [];
+    for (const commitSha of commits) {
+      const merged = commitSha === sha ? currentMerged : await findMergedPulls({ token, repo, sha: commitSha });
+      if (merged.length === 0) {
+        reasons.push(`Commit ${commitSha.slice(0, 7)} on main has no merged pull request with an independent audit PASS.`);
+        continue;
+      }
+      for (const pr of merged) {
+        const headSha = pr.head?.sha || "";
+        const comments = await fetchComments(repo, pr.number, token);
+        const audit = evaluateAuditVerdict({ comments, owner, headSha });
+        if (!audit.ok) {
+          reasons.push(`Commit ${commitSha.slice(0, 7)} PR #${pr.number} head ${String(headSha).slice(0, 7)}: ${audit.reason}`);
+        }
+      }
+    }
+    return { ok: reasons.length === 0, reasons, pulls };
+  } catch (error) {
     return {
       ok: false,
-      reasons: [`No merged pull request into main was found for commit ${sha}; refusing to deploy without an independent audit PASS.`],
+      reasons: [`Deploy audit gate could not read the full history safely: ${error.message}`],
       pulls: [],
     };
   }
-  const [owner] = repo.split("/");
-  const reasons = [];
-  for (const pr of merged) {
-    const headSha = pr.head?.sha || "";
-    const comments = await fetchComments(repo, pr.number, token);
-    const audit = evaluateAuditVerdict({ comments, owner, headSha });
-    if (!audit.ok) reasons.push(`PR #${pr.number} head ${String(headSha).slice(0, 7)}: ${audit.reason}`);
-  }
-  return {
-    ok: reasons.length === 0,
-    reasons,
-    pulls: merged.map((pr) => ({ number: pr.number, head: pr.head?.sha || "" })),
-  };
 }
 
 async function resolvePullHeadSha({ token, repo, prNumber }) {

@@ -9,6 +9,7 @@ import {
   issueFromApi,
   evaluateAuditVerdict,
   verifyMainAudit,
+  runPostCheck,
   GOVERNANCE_MARKER,
   P0_MARKER,
   LOCK_PATH,
@@ -393,25 +394,172 @@ test("audit verdict requires the newest owner PASS for the exact head", () => {
   }
 });
 
-test("deploy gate accepts a merged PR only when its final head has PASS, FAIL and no verdict block", async (t) => {
-  const run = async (comments) => {
-    t.mock.method(globalThis, "fetch", async (url) => {
-      const path = url.replace("https://api.github.com/repos/o/r", "");
-      if (path.startsWith("/commits/")) {
-        return Response.json([{ number: 7, state: "closed", merged_at: "2026-12-22T12:00:00Z", base: { ref: "main" }, head: { sha: HEAD } }]);
+test("FAIL counts even when auditor and builder names are the same", () => {
+  const comments = [
+    comment(verdict("PASS"), OWNER, "2026-12-22T10:00:00Z"),
+    comment(verdict("FAIL", HEAD, "Freebuff", "freebuff"), OWNER, "2026-12-22T10:01:00Z"),
+  ];
+  assert.equal(evaluateAuditVerdict({ comments, owner: OWNER, headSha: HEAD }).ok, false);
+});
+
+function deployMock(t, { lastGood, commits, pulls, comments }) {
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const path = url.replace("https://api.github.com/repos/o/r", "").split("?")[0];
+    if (path === "/actions/workflows/deploy.yml/runs") {
+      return Response.json(lastGood === null ? [] : { workflow_runs: [{ head_sha: lastGood, conclusion: "success" }] });
+    }
+    let match = path.match(/^\/commits\/([0-9a-f]{40})\/pulls$/);
+    if (match) return Response.json(pulls[match[1]] || []);
+    match = path.match(/^\/commits\/([0-9a-f]{40})$/);
+    if (match) {
+      const parent = commits[match[1]];
+      return Response.json(parent === undefined ? [] : { sha: match[1], parents: parent ? [{ sha: parent }] : [] });
+    }
+    match = path.match(/^\/issues\/(\d+)\/comments$/);
+    if (match) return Response.json(comments[match[1]] || []);
+    return Response.json({}, 404);
+  });
+}
+
+test("deploy gate requires every first-parent commit since the last good deploy to have PASS", async (t) => {
+  const GOOD = "0".repeat(40);
+  const BAD_MAIN = "1".repeat(40);
+  const AFTER_MAIN = "2".repeat(40);
+  const CLEAN_MAIN = "3".repeat(40);
+  const PASS_HEAD = "b".repeat(40);
+  const FAIL_HEAD = "c".repeat(40);
+  const basePulls = {
+    [BAD_MAIN]: [{ number: 1, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: FAIL_HEAD } }],
+    [AFTER_MAIN]: [{ number: 2, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PASS_HEAD } }],
+    [CLEAN_MAIN]: [{ number: 3, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PASS_HEAD } }],
+  };
+  const baseComments = {
+    1: [comment(`AUDIT-VERDICT: FAIL ${FAIL_HEAD} auditor=Claude builder=Freebuff`, "o")],
+    2: [comment(`AUDIT-VERDICT: PASS ${PASS_HEAD} auditor=Claude builder=Freebuff`, "o")],
+    3: [comment(`AUDIT-VERDICT: PASS ${PASS_HEAD} auditor=Claude builder=Freebuff`, "o")],
+  };
+  deployMock(t, {
+    lastGood: GOOD,
+    commits: { [BAD_MAIN]: GOOD, [AFTER_MAIN]: BAD_MAIN, [CLEAN_MAIN]: GOOD },
+    pulls: basePulls,
+    comments: baseComments,
+  });
+  try {
+    assert.equal((await verifyMainAudit({ token: "t", repo: "o/r", sha: BAD_MAIN })).ok, false);
+    assert.equal((await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN })).ok, false, "a PASS on the newest PR cannot ship an earlier FAIL commit");
+    assert.equal((await verifyMainAudit({ token: "t", repo: "o/r", sha: CLEAN_MAIN })).ok, true);
+  } finally {
+    t.mock.restoreAll();
+  }
+});
+
+test("deploy gate accepts recovery PASS naming the exact main commit and refuses unreadable history", async (t) => {
+  const GOOD = "0".repeat(40);
+  const BAD_MAIN = "1".repeat(40);
+  const AFTER_MAIN = "2".repeat(40);
+  const PASS_HEAD = "b".repeat(40);
+  const FAIL_HEAD = "c".repeat(40);
+  const pulls = {
+    [BAD_MAIN]: [{ number: 1, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: FAIL_HEAD } }],
+    [AFTER_MAIN]: [{ number: 2, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PASS_HEAD } }],
+  };
+  deployMock(t, {
+    lastGood: GOOD,
+    commits: { [BAD_MAIN]: GOOD, [AFTER_MAIN]: BAD_MAIN },
+    pulls,
+    comments: {
+      1: [comment(`AUDIT-VERDICT: FAIL ${FAIL_HEAD} auditor=Claude builder=Freebuff`, "o")],
+      2: [comment(`AUDIT-VERDICT: PASS ${AFTER_MAIN} auditor=Claude builder=Freebuff`, "o")],
+    },
+  });
+  try {
+    const recovery = await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN });
+    assert.equal(recovery.ok, true, recovery.reasons.join("; "));
+    assert.ok(recovery.recovery, "the exact main-commit PASS is recorded as recovery");
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, { lastGood: null, commits: {}, pulls, comments: {} });
+  try {
+    assert.equal((await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN })).ok, false);
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, { lastGood: GOOD, commits: {}, pulls, comments: {} });
+  try {
+    assert.equal((await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN })).ok, false);
+  } finally {
+    t.mock.restoreAll();
+  }
+});
+
+test("a slow PASS run cannot overwrite a newer FAIL status", async (t) => {
+  const A = "a".repeat(40);
+  const pr = { number: 1, state: "open", body: "Refs #5", labels: [], changed_files: 1, head: { ref: "x", sha: A }, base: { ref: "main" } };
+  const comments = [comment(`AUDIT-VERDICT: PASS ${A} auditor=Claude builder=Freebuff`, "o")];
+  const statuses = [];
+  let hold = null;
+  let release = () => {};
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const path = new URL(url).pathname.replace("/repos/o/r", "");
+    if (path.startsWith("/statuses/")) {
+      const state = JSON.parse(options.body).state;
+      if (hold && state === "success") {
+        const pending = hold;
+        hold = null;
+        await pending;
       }
-      if (path.startsWith("/issues/7/comments")) return Response.json(comments);
-      return Response.json({}, 404);
+      statuses.push(state);
+      return Response.json({});
+    }
+    if (path === "/pulls") return Response.json([pr]);
+    if (path === "/pulls/1") return Response.json(pr);
+    if (path.endsWith("/files")) return Response.json([{ filename: "a.js" }]);
+    if (path.startsWith("/issues/1/comments")) return Response.json([...comments]);
+    if (path === "/issues/5") return Response.json({ number: 5, user: { login: "o" }, body: "x", state: "open" });
+    return Response.json({
+      type: "file",
+      content: Buffer.from(JSON.stringify({ schema: 1, freeze: { active: true }, batch: { state: "open" } })).toString("base64"),
     });
+  });
+  try {
+    hold = new Promise((resolve) => { release = resolve; });
+    const slow = runPostCheck({ token: "t", repo: "o/r", headSha: A });
+    for (let i = 0; i < 100 && hold; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(hold, null, "the PASS status post should be paused");
+    comments.push(comment(`AUDIT-VERDICT: FAIL ${A} auditor=Claude builder=Freebuff`, "o", "2026-12-22T10:05:00Z"));
+    await runPostCheck({ token: "t", repo: "o/r", headSha: A });
+    release();
+    await slow;
+    assert.equal(statuses[statuses.length - 1], "failure");
+    assert.ok(statuses.includes("success"), "the slow run did post its stale success first");
+  } finally {
+    release();
+    t.mock.restoreAll();
+  }
+});
+
+test("deploy gate deals with PASS, FAIL and no verdict for a single merged PR", async (t) => {
+  const GOOD = "0".repeat(40);
+  const MAIN = "4".repeat(40);
+  const PR_HEAD = "b".repeat(40);
+  const pulls = { [MAIN]: [{ number: 7, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PR_HEAD } }] };
+  for (const [label, commentBody, expected] of [
+    ["PASS", `AUDIT-VERDICT: PASS ${PR_HEAD} auditor=Claude builder=Freebuff`, true],
+    ["FAIL", `AUDIT-VERDICT: FAIL ${PR_HEAD} auditor=Claude builder=Freebuff`, false],
+    ["no verdict", "", false],
+  ]) {
+    const comments = commentBody ? { 7: [comment(commentBody, "o")] } : {};
+    deployMock(t, { lastGood: GOOD, commits: { [MAIN]: GOOD }, pulls, comments });
     try {
-      return await verifyMainAudit({ token: "t", repo: "o/r", sha: HEAD });
+      const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+      assert.equal(result.ok, expected, `${label}: ${result.reasons.join("; ")}`);
     } finally {
       t.mock.restoreAll();
     }
-  };
-  assert.equal((await run([comment("AUDIT-VERDICT: PASS " + HEAD + " auditor=Claude builder=Freebuff", "o")])).ok, true);
-  assert.equal((await run([comment("AUDIT-VERDICT: FAIL " + HEAD + " auditor=Claude builder=Freebuff", "o")])).ok, false);
-  assert.equal((await run([])).ok, false);
+  }
 });
 
 test("workflow guard uses workflow_run and issue_comment, posts commit statuses, and deploy fails closed", async () => {
