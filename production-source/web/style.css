@@ -1705,3 +1705,42 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
   box-shadow:0 16px 38px rgba(0,0,0,.5);padding:12px 18px}
 @media(max-width:520px){.cga-end-notes .finish-row{grid-template-columns:1fr 1fr}
   .cga-end-notes .finish-row>*:last-child{grid-column:1/-1;min-height:76px}}
+
+/* My Progress hub (Issue #178). Always the CGA dark palette, on every template. */
+.hub{--hub-bg:#0A0C0F;--hub-card:#181E27;--hub-line:#2B3542;--hub-ink:#FFFFFF;--hub-muted:#C9D3DF;--hub-orange:#FF5A1F;--hub-green:#22C55E;--hub-amber:#F59E0B;--hub-blue:#38BDF8;
+  color-scheme:dark;display:grid;gap:14px;margin:0 0 16px;padding:16px;border-radius:24px;background:var(--hub-bg);color:var(--hub-ink)}
+.hub h2,.hub h3,.hub h4{color:var(--hub-ink);margin:0}
+.hub h2{font-size:1.7rem;letter-spacing:-.01em}.hub h3{font-size:1.08rem}
+.hub-loading p{margin:0;color:#C9D3DF}
+.hub-head,.hub-panel-head,.hub-goal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hub-eyebrow{margin:0 0 2px;color:var(--hub-orange);font-size:.78rem;font-weight:850;letter-spacing:.14em}
+.hub-muted{margin:6px 0 0;color:var(--hub-muted);font-size:.9rem}
+.hub-step{display:flex;align-items:center;gap:6px}.hub-step span{min-width:8.5em;text-align:center;font-weight:700}
+.hub-chip{min-height:44px;min-width:44px;padding:.4rem .85rem;border-radius:999px;border:1px solid var(--hub-line);background:var(--hub-card);color:var(--hub-ink);font:inherit;font-weight:700;cursor:pointer}
+.hub-chip[aria-pressed="true"]{background:var(--hub-orange);border-color:var(--hub-orange);color:#0A0C0F}
+.hub-chip:disabled{opacity:.45;cursor:default}
+.hub-button{min-height:48px;padding:.6rem 1.2rem;border:0;border-radius:14px;background:var(--hub-orange);color:#0A0C0F;font:inherit;font-weight:850;cursor:pointer}
+.hub :focus-visible{outline:3px solid var(--hub-blue);outline-offset:2px}
+.hub-goal,.hub-panel,.hub-card{background:var(--hub-card);border:1px solid var(--hub-line);border-radius:20px;padding:16px}
+.hub-goal-count{color:var(--hub-muted)}.hub-goal-count strong{color:var(--hub-ink);font-size:1.6rem}
+.hub-bar{height:16px;margin-top:12px;border-radius:999px;background:#0F141B;overflow:hidden;border:1px solid var(--hub-line)}
+.hub-bar i{display:block;height:100%;border-radius:999px;transition:width .4s ease}
+.hub-fill-green{background:var(--hub-green)}.hub-fill-orange{background:linear-gradient(90deg,var(--hub-orange),var(--hub-amber))}.hub-fill-blue{background:var(--hub-blue)}
+.hub-goal-note{margin:10px 0 0;color:var(--hub-muted)}
+.hub-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hub-card{display:grid;gap:4px;align-content:start;border-top:4px solid var(--hub-line);min-width:0}
+.hub-card.hub-orange{border-top-color:var(--hub-orange)}.hub-card.hub-blue{border-top-color:var(--hub-blue)}.hub-card.hub-amber{border-top-color:var(--hub-amber)}.hub-card.hub-green{border-top-color:var(--hub-green)}
+.hub-card-label{color:var(--hub-muted);font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.hub-card-value{font-size:clamp(1.45rem,7vw,2.2rem);font-weight:900;line-height:1.1;overflow-wrap:anywhere}
+.hub-card small{color:var(--hub-muted);font-size:.82rem}
+.hub-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.hub-select select{min-height:44px;max-width:12.5em;border-radius:12px;border:1px solid var(--hub-line);background:#0F141B;color:var(--hub-ink);font:inherit;padding:0 .6rem}
+.hub-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hub-chart{width:100%;height:auto;display:block}
+.hub-axis{stroke:var(--hub-line);stroke-width:1}.hub-tick{fill:var(--hub-muted);font-size:10px}
+.hub-line{fill:none;stroke:var(--hub-orange);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.hub-area{fill:rgba(255,90,31,.16)}
+.hub-point{fill:#0A0C0F;stroke:var(--hub-orange);stroke-width:3;cursor:pointer}
+.hub-point:hover,.hub-point:focus{fill:var(--hub-orange)}
+.hub-readout{margin:8px 0 0;font-weight:700;color:var(--hub-ink)}
+@media (prefers-reduced-motion:reduce){.hub-bar i{transition:none}}

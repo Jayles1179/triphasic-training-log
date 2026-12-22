@@ -2322,6 +2322,21 @@ function exerciseLogHTML() {
       <ul class="history">${entry.workouts.join("")}</ul></details>`).join("") :
     '<p class="muted">Log a set to see its weight, reps or distance, and effort under the exercise you performed.</p>'}`;
 }
+// My Progress hub (Issue #178) loads on first visit to this tab only, so
+// the workout screen never downloads it.
+let cgaHubLoading = false;
+function cgaProgressHubSlot() {
+  if (typeof progressHubHTML === "function") return progressHubHTML();
+  if (!cgaHubLoading) {
+    cgaHubLoading = true;
+    const script = document.createElement("script");
+    script.src = "progress-hub.js?v=20261222-hub";
+    script.onload = () => { if (activeTab() === "progress") render(); };
+    script.onerror = () => { cgaHubLoading = false; };
+    document.head.append(script);
+  }
+  return '<section class="hub hub-loading" aria-busy="true"><p>Loading your progress dashboard…</p></section>';
+}
 function renderProgress() {
   const initial = bestJump(0,0);
   // 8-week cycles: each cycle's week 8 is Forged's unload + retest; the
@@ -2344,7 +2359,7 @@ function renderProgress() {
     <div class="metric"><span>${retestLabel || "Retest"}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `${typeof cgaAboutSummaryHTML === "function" ? cgaAboutSummaryHTML() : ""}${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `${cgaProgressHubSlot()}${typeof cgaAboutSummaryHTML === "function" ? cgaAboutSummaryHTML() : ""}${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?
