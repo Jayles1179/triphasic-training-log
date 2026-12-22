@@ -4,64 +4,65 @@ Canonical handoff record for Issues, batches and agent coordination (Issue #174)
 Every handoff records: changed files, script/test output, open risk, next
 command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
-## Current handoff — Issue #174 governance cutover verified (records PR)
+## Current handoff — Issue #197 security triage batch lock and records correction
 
-- **Batch / issue:** Issue #174 CGA Development Operations 2.0 — governance
-  cutover. Issue #174 remains **OPEN** only until this records PR gets an
-  independent PASS, merges, deploys and is verified live; close it after that.
-- **Branch:** `ops/issue-174-final-records`
-- **Base:** `main` at `3763cbd7ad37a7ea6923927a43f5e7cade125959` (PR #188).
+- **Batch / issue:** Issue #197 Advisory Security & Reachability Triage Agent
+  (deterministic-only) redesign. Owner-authored Issue #197 carries
+  `GOVERNANCE-AUTHORIZED`; its number appears in every branch name for this work.
+- **Branch:** `ops/issue-197-batch-lock`
+- **Base:** `main` at `eb3b49521c9290e24e33ac3c6fb91179b0ff3e7f` (PR #171).
 - **Active builder:** Freebuff. **Independent auditor:** Claude (owner account,
   separate model). Routine human approval is not required; the owner-account
-  independent audit verdict on the exact head is required.
+  audit PASS on the exact head is required.
 
-### Verified release evidence
+### Verified history retained
 
-| PR | Builder / auditor | Head and merge | Deploy | Proof |
-|---|---|---|---|---|
-| #192 | Freebuff / Claude | PASS on `b1a357321661d909bd5eb5b379a8512b1f1b1bc8`; merged `e9eb12052b6f715059343d31f392e9ce6dfa549a` | [51105629569](https://github.com/Jayles1179/triphasic-training-log/actions/runs/51105629569) | `PASS deploy audit gate`; live production checks passed |
-| #185 | Claude / Freebuff | PASS on `25172dbe234429b62b995e425f1cc85866b6523f`; merged `5ef1bd85cbbdf3cf75683acba8a5c595542a65dc` | [51110627484](https://github.com/Jayles1179/triphasic-training-log/actions/runs/51110627484) | `PASS deploy audit gate`, `LIVE GPX IMPORT`; no synthetic import left in the database |
-| #188 | Claude / Freebuff | PASS on `a58468dc08603d34b8b7f8a9023f3912ed45960d`; merged `3763cbd7ad37a7ea6923927a43f5e7cade125959` | [51114668786](https://github.com/Jayles1179/triphasic-training-log/actions/runs/51114668786) | live `set-timer.js` SHA256 `30c7e3fb500d11b24542663453e8e1f08ca2823ba821631942f178003d94ebcb` identical to the merged file |
+- **Issue #174:** closed as completed 2026-12-22T17:19:05Z. Records PR #193
+  (`adf8ffa`, PASS `auditor=Claude builder=Freebuff`) merged at `9e7e2ac`;
+  deploy run 51119218463 printed `PASS deploy audit gate` and live checks
+  passed. Cutover releases: #192 (deploy 51105629569), #185 (deploy
+  51110627484, `LIVE GPX IMPORT`), #188 (deploy 51114668786). Live gate proof on
+  #185: no verdict `failure` 16:24:58 UTC blocked; FAIL `failure` 16:25:40 UTC
+  blocked; PASS `success` 16:31:54 UTC allowed.
+- **FAIL history kept:** PR #177 (`1f4f1aa`), #189 (`53abf8b`) and #190
+  (`e484880`) were merged on FAIL, not audited passing. Links:
+  - https://github.com/Jayles1179/triphasic-training-log/pull/177#pullrequestreview-6461882386
+  - https://github.com/Jayles1179/triphasic-training-log/pull/189#pullrequestreview-6462405428
+  - https://github.com/Jayles1179/triphasic-training-log/pull/190#issuecomment-7956050156
+- **Tracking issue #194 / PR #171 (half-kneeling thoracic rotation):** closed
+  as completed 2026-12-22T17:41:00Z. PR #171 PASS on `c9f627b`
+  (`auditor=Claude builder=Codex/Freebuff`), merged at `eb3b495`; deploy run
+  51123755546 printed `PASS deploy audit gate`; live image SHA256
+  `a952f7ed1e0abf7d5cd84854a2e4573a91bdd77ab3b00408316e0742529222a7` matches
+  the audited manifest and live `exercise-videos.js` matches `main`.
+- **Tracking references corrected:** tracking issues are real issues, not pull
+  request numbers. PR #171 is tracked by Issue #194; the security triage
+  redesign is tracked by Issue #197. Old PR #179 is the superseded early-FAIL
+  implementation; its PR number is not a tracking issue.
 
-### Live gate proof on PR #185 at `25172db` (tests green throughout)
+### Active locked batch (Issue #197)
 
-| Verdict on the head | `governance-guard` status | Merge |
-|---|---|---|
-| None | `failure`, 16:24:58 UTC | blocked |
-| FAIL | `failure`, 16:25:40 UTC | blocked |
-| PASS from an independent auditor | `success`, 16:31:54 UTC | allowed |
-
-### History correction (retained)
-
-PR #177 (head `1f4f1aa`), PR #189 (head `53abf8b`) and PR #190 (head
-`e484880`) were **merged on FAIL**; earlier claims that they passed independent
-audit were incorrect. Recorded FAIL links:
-
-- PR #177: https://github.com/Jayles1179/triphasic-training-log/pull/177#pullrequestreview-6461882386
-- PR #189: https://github.com/Jayles1179/triphasic-training-log/pull/189#pullrequestreview-6462405428
-- PR #190: https://github.com/Jayles1179/triphasic-training-log/pull/190#issuecomment-7956050156
-
-### Queue state after the cutover
-
-- **#187:** GPX import and duplicate prevention are verified in production
-  (deploy run 51110627484, PR #185, main `5ef1bd8`; `LIVE GPX IMPORT` printed
-  and synthetic imports removed). Still open: Apple Health reading (TestFlight
-  build and a real iPhone), Health Connect (CGA Android app) and Strava (off;
-  needs paid Strava and secrets). Do not start until a later locked batch
-  authorizes it.
-- **#186:** spoken cues are live (PR #188, deploy run 51114668786) and remain
-  off by default. How they sound on a real iPhone is untested; the issue stays
-  open until Jason has listened on his iPhone.
-- **#171:** next queue item after #174 closure; sync the open PR with `main`,
-  add `Refs #171` on its own open issue, run required tests, and leave it for
-  the independent auditor's PASS on the exact head before merge.
-- **#179:** after #171. It is a feature that also changes governance paths, so
-  propose the freeze and lock change as its own governance PR first. If #179
-  needs an authorization marker, ask the independent auditor to take it to
-  Jason; **do not add a marker to any issue yourself**. PR #191 was closed
-  without merge. Keep deterministic-only and $0.
-- **Base lock:** remains `open` with freeze `active` until a separate
-  governance change locks the next batch. No other PR was merged.
+- **Authorization:** owner-authored Issue #197 `GOVERNANCE-AUTHORIZED` for the
+  security triage redesign, its `.github/` workflow changes, the batch lock and
+  the QUEUE/HANDOFF tracking-reference correction. No marker was added to any
+  other issue.
+- **Lock change in this PR:** `docs/governance/batch-lock.json` sets freeze
+  `active: false` for this single batch and `batch.state: locked` with issue
+  `197`, branch `ops/issue-197-security-reachability-triage`, builder Freebuff,
+  auditor Claude, and allowed paths limited to the triage workflow, rules,
+  script, docs and test.
+- **Old PR #179 audit FAIL (redesign required):** no `pull_request_target`; use
+  `workflow_run` after `PR tests`; check out the default branch and compare from
+  the merge base; pin Semgrep and keep rules in the repository; report plainly
+  when the scan did not run; put the report in the job summary with no write
+  token or comment job; simplify the 990-line script; use the Issue #197
+  authorization and branch naming. Keep deterministic-only, read-only analysis
+  of PR files as data, $0 cost, no secrets, schedules or app/customer-data
+  changes.
+- **Queue state:** #187 GPX verified, Apple Health (TestFlight + real iPhone),
+  Health Connect (Android app) and Strava (off) remain open; #186 spoken cues
+  live and waiting for Jason to listen on iPhone; UI polish stays held until
+  this locked batch is verified.
 
 ### Accepted limits from the #192 audit
 
@@ -72,41 +73,35 @@ audit were incorrect. Recorded FAIL links:
 - Re-running an old deploy as a rollback is refused by design. Roll back with a
   revert PR, or a PASS naming that exact `main` commit.
 
-### Changed files
+### Changed files in this PR
 
-- `QUEUE.md` — verified evidence for #174/#185/#188, GPX-verified #187 scope,
-  #186 live status, next queue order #171 then #179, and accepted limits.
-- `docs/handoffs/HANDOFF.md` — this verified handoff with release evidence,
-  history correction, live gate proof, queue state, accepted limits and next
-  commands.
+- `docs/governance/batch-lock.json` — lock Issue #197 batch and lift freeze for
+  that batch only.
+- `QUEUE.md` — correct tracking references (#194 for PR #171, #197 for the
+  triage redesign), update verified #171 status and active batch state.
+- `docs/handoffs/HANDOFF.md` — this handoff.
 
 ### Script and test output (exact commit is canonical on the PR)
 
-- Docs-only change; `git diff --check` clean.
-- Required PR checks (`tests` and trusted `governance-guard`) and the
-  independent auditor PASS verdict on this exact head are pending; do not merge
-  without the owner-account PASS comment.
-- Earlier PR #192 acceptance/guard evidence remains: acceptance harness 0 of 25
-  not met; guard tests 27/27; build exit 0.
+- Governance-only change; `git diff --check` clean; `batch-lock.json` parsed as
+  valid JSON.
+- Required checks (`tests`, trusted `governance-guard`) and Claude's exact-head
+  `AUDIT-VERDICT: PASS` are pending; do not merge without them.
 
 ### Open risks
 
-- Independent audit and required checks are still required on this exact head.
-- The base lock is `open` with freeze `active`; #179 cannot start until a
-  separate governance PR proposes the freeze and lock change and gets audited.
-- #179 changes governance paths and may need an owner-issued marker; do not add
-  authorization markers to issues yourself.
-- Rollback uses a revert PR or an independent PASS naming the exact `main`
-  commit; re-running an old deploy is refused by design.
+- Independent audit and required checks are required on this exact head.
+- The lock is read from the protected base branch; until this PR merges, the
+  redesign PR cannot pass `governance-guard`.
+- The redesign must keep PR-head files as data only and prove no untrusted PR
+  code executes in privileged workflow paths.
 
 ### Next command
 
-- Wait for `tests` and trusted `governance-guard` to pass and for Claude's
-  `AUDIT-VERDICT: PASS <40-char-head> auditor=Claude builder=Freebuff` on this
-  PR. If FAIL, fix and repeat. If PASS, squash-merge this exact head, wait for
-  **Deploy Triphasic Training Log** (must print `PASS deploy audit gate`),
-  verify production, then close Issue #174. After closure, resume the queue
-  one PR at a time: #171 first, then propose #179's freeze/lock governance PR.
+- Wait for `tests`, trusted `governance-guard` and Claude's PASS on this exact
+  head; merge only this exact head, let **Deploy Triphasic Training Log** pass
+  the audit gate, verify production, then push the redesigned triage PR on
+  `ops/issue-197-security-reachability-triage` and request Claude's full audit.
 
 ### Operating rules (reconciled 2026-12-22)
 
@@ -123,8 +118,9 @@ audit were incorrect. Recorded FAIL links:
   permission changes or unrecoverable technical blockers. Maintain $0 additional
   costs and preserve all training engine, customer-data and rollback safeguards.
 - `pull_request_target` is blocked by GitHub default in public repositories;
-  trusted guard code runs from the default branch on `workflow_run` and
-  `issue_comment` and posts commit statuses.
+  trusted code runs from the default branch on `workflow_run` and
+  `issue_comment` and posts commit statuses. Untrusted PR code is never
+  executed.
 
 ## Handoff template
 
