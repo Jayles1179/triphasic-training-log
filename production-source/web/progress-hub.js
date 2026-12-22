@@ -155,6 +155,8 @@ let hubRange = "12w";        // strength chart window
 let hubMuscle = null;        // tapped muscle group
 let hubMonth = null;         // calendar month YYYY-MM
 let hubDay = null;           // tapped calendar date YYYY-MM-DD
+let hubShareOpen = false;
+const hubShareOptions = {workouts: true, streak: true, record: false};
 const HUB_RANGES = [["4w", "4 weeks", 28], ["12w", "12 weeks", 84], ["all", "All time", null]];
 let hubCache = {key: null, value: null};
 
@@ -390,6 +392,101 @@ function hubSessionDetailHTML(session) {
     <button type="button" class="hub-chip" data-history="${hubEscape(session.key)}">Open workout</button></article>`;
 }
 
+// Coach insights: deterministic sentences from the member's own records.
+function hubInsights(agg, week) {
+  const out = [];
+  const goal = agg.goal;
+  if (goal.adjusted) out.push({tone: "blue", text: `This week's goal is ${goal.target} ${goal.target === 1 ? "workout" : "workouts"} (${goal.reasons.join(", ")}). Train as planned; nothing needs making up.`});
+  else if (goal.met) out.push({tone: "green", text: `Weekly goal met: ${goal.done} of ${goal.target} workouts in ${hubWeekLabel(week)}.`});
+  if (!hubCapped()) {
+    let best = null;
+    const latestAt = agg.history.length ? agg.history[agg.history.length - 1].finished : null;
+    const since = latestAt ? new Date(new Date(latestAt).getTime() - 28 * HUB_DAY_MS).toISOString() : null;
+    for (const item of Object.values(agg.progress)) {
+      const series = hubStrengthSeries(item, since);
+      if (series.length < 2) continue;
+      const gain = series[series.length - 1].estimate - series[0].estimate;
+      if (gain > 0 && (!best || gain / series[0].estimate > best.pct)) best = {name: item.name, gain, pct: gain / series[0].estimate};
+    }
+    if (best) out.push({tone: "orange", text: `${best.name}: estimated strength up ${hubLb(best.gain)} (${Math.round(best.pct * 100)}%) over your last 4 weeks of sessions.`});
+  }
+  const groups = Object.entries(agg.coverage.groups).filter(([, g]) => g.planned >= 2 && g.ratio < 0.5);
+  if (groups.length && agg.weekSessions.length) {
+    const [id, g] = groups.sort((a, b) => a[1].ratio - b[1].ratio)[0];
+    out.push({tone: "amber", text: `${HUB_MUSCLE_NAME[id]} has ${g.done} of ${g.planned} planned sets so far this week. Your remaining planned sessions cover it; no extra sets are needed.`});
+  }
+  if (agg.effort.count >= 3 && agg.capAvg) {
+    const within = agg.effort.avg <= agg.capAvg;
+    out.push({tone: within ? "green" : "amber", text: within
+      ? `Average effort RPE ${agg.effort.avg} across ${agg.effort.count} rated sets, inside your plan's caps (≤ ${agg.capAvg}).`
+      : `Average effort RPE ${agg.effort.avg} across ${agg.effort.count} rated sets, above your plan's caps (≤ ${agg.capAvg}). Lighter loads within the cap keep progress steady.`});
+  }
+  if (!out.length) out.push({tone: "blue", text: agg.history.length ? "Keep logging sets with weight, reps and RPE; insights build from your own records." : "Finish your first workout and your coach insights start here."});
+  return out.slice(0, 3);
+}
+function hubInsightsHTML(agg, week) {
+  return `<div class="hub-panel"><h3>Coach insights</h3><ul class="hub-insights">${hubInsights(agg, week).map(item =>
+    `<li class="hub-insight hub-${item.tone}">${hubEscape(item.text)}</li>`).join("")}</ul>
+    <p class="hub-muted">Calculated from your logged sets. No AI service reads your training data.</p></div>`;
+}
+
+// Opt-in share card: CGA branding plus only the figures the member ticks.
+// No name, member ID, readiness or health details are ever drawn.
+function hubShareLines(agg) {
+  const lines = [];
+  if (hubShareOptions.workouts) lines.push([String(agg.history.length), agg.history.length === 1 ? "workout finished" : "workouts finished"]);
+  if (hubShareOptions.streak) lines.push([String(agg.streak), agg.streak === 1 ? "week in a row on goal" : "weeks in a row on goal"]);
+  const record = agg.records[agg.records.length - 1];
+  if (hubShareOptions.record && record && !hubCapped()) lines.push(["PR", `${record.name} · est. ${hubLb(record.estimate)}`]);
+  return lines;
+}
+function hubShareHTML(agg) {
+  if (!hubShareOpen) return `<div class="hub-panel hub-share"><h3>Share an achievement</h3><p class="hub-muted">Make a CGA-branded card. Nothing is shared until you choose to.</p><button type="button" class="hub-button" data-hub-share="open">Create share card</button></div>`;
+  const option = (id, text, disabled) => `<label class="hub-check"><input type="checkbox" data-hub-share-opt="${id}"${hubShareOptions[id] ? " checked" : ""}${disabled ? " disabled" : ""}> ${text}</label>`;
+  const lines = hubShareLines(agg);
+  return `<div class="hub-panel hub-share"><h3>Share an achievement</h3>
+    <div class="hub-share-preview" role="img" aria-label="Share card preview: ${hubEscape(lines.map(l => l.join(" ")).join(", ") || "CGA Athletics")}">
+      <p class="hub-share-brand">CGA ATHLETICS</p>${lines.map(([big, small]) => `<p class="hub-share-line"><strong>${hubEscape(big)}</strong> ${hubEscape(small)}</p>`).join("")}<p class="hub-share-foot">cgaathletics.fit</p></div>
+    <fieldset class="hub-share-opts"><legend>Show on the card</legend>${option("workouts", "Workouts finished")}${option("streak", "Weeks in a row")}${option("record", "Latest personal record", hubCapped() || !agg.records.length)}</fieldset>
+    <p class="hub-muted">Your name, member ID, readiness and health details are never on the card.</p>
+    <div class="hub-share-actions"><button type="button" class="hub-button" data-hub-share="go">Share image</button><button type="button" class="hub-chip" data-hub-share="close">Cancel</button></div>
+    <p class="hub-muted" data-hub-share-status aria-live="polite"></p></div>`;
+}
+function hubShareCanvas(lines) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080; canvas.height = 1080;
+  const g = canvas.getContext && canvas.getContext("2d");
+  if (!g) return null;
+  g.fillStyle = "#0A0C0F"; g.fillRect(0, 0, 1080, 1080);
+  g.fillStyle = "#181E27"; g.beginPath(); g.roundRect ? g.roundRect(60, 60, 960, 960, 48) : g.rect(60, 60, 960, 960); g.fill();
+  g.fillStyle = "#FF5A1F"; g.fillRect(60, 60, 960, 16);
+  g.font = "800 56px system-ui, -apple-system, sans-serif"; g.fillStyle = "#FF5A1F"; g.fillText("CGA ATHLETICS", 120, 200);
+  let y = 330;
+  for (const [big, small] of lines) {
+    g.font = "900 150px system-ui, -apple-system, sans-serif"; g.fillStyle = "#FFFFFF"; g.fillText(big, 120, y);
+    g.font = "600 52px system-ui, -apple-system, sans-serif"; g.fillStyle = "#C9D3DF"; g.fillText(small.slice(0, 34), 120, y + 70);
+    y += 220;
+  }
+  g.font = "600 40px system-ui, -apple-system, sans-serif"; g.fillStyle = "#22C55E"; g.fillText("cgaathletics.fit", 120, 960);
+  return canvas;
+}
+async function hubShareGo(statusEl) {
+  const agg = hubAggregate(state.sessions, hubWeek ?? state.week);
+  const canvas = hubShareCanvas(hubShareLines(agg));
+  if (!canvas) { if (statusEl) statusEl.textContent = "Sharing images isn't supported in this browser."; return; }
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!blob) return;
+  const file = new File([blob], "cga-achievement.png", {type: "image/png"});
+  try {
+    if (navigator.canShare?.({files: [file]})) { await navigator.share({files: [file], title: "CGA Athletics"}); if (statusEl) statusEl.textContent = "Shared."; return; }
+  } catch (error) { if (error?.name === "AbortError") return; }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob); link.download = "cga-achievement.png";
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  if (statusEl) statusEl.textContent = "Image saved.";
+}
+
 function progressHubHTML() {
   if (typeof statsHistory !== "function" || typeof state === "undefined") return "";
   const week = Math.max(0, Math.min(hubWeekCount() - 1, hubWeek ?? state.week));
@@ -399,16 +496,18 @@ function progressHubHTML() {
       <div class="hub-step" role="group" aria-label="Plan week"><button type="button" class="hub-chip" data-hub-week="${week - 1}" aria-label="Previous week"${week <= 0 ? " disabled" : ""}>‹</button><button type="button" class="hub-chip" data-hub-week="current"${week === state.week ? " disabled" : ""}>This week</button><button type="button" class="hub-chip" data-hub-week="${week + 1}" aria-label="Next week"${week >= hubWeekCount() - 1 ? " disabled" : ""}>›</button></div></div>
     ${hubGoalHTML(agg, week)}
     ${hubMetricsHTML(agg)}
+    ${hubInsightsHTML(agg, week)}
     ${hubStrengthHTML(agg)}
     ${hubMuscleHTML(agg, week)}
     ${hubCalendarHTML(agg)}
+    ${hubShareHTML(agg)}
   </section>`;
 }
 
 if (typeof document !== "undefined") {
   const rerender = () => { if (typeof render === "function") render(); };
   document.addEventListener("click", event => {
-    const el = event.target.closest?.("[data-hub-week],[data-hub-range],[data-hub-muscle],[data-hub-month],[data-hub-day],[data-hub-point]");
+    const el = event.target.closest?.("[data-hub-week],[data-hub-range],[data-hub-muscle],[data-hub-month],[data-hub-day],[data-hub-share],[data-hub-point]");
     if (!el) return;
     if (el.dataset.hubPoint) { const out = el.closest(".hub-panel")?.querySelector("[data-hub-readout]"); if (out) out.textContent = el.dataset.hubPoint; return; }
     if (el.dataset.hubWeek) {
@@ -419,6 +518,9 @@ if (typeof document !== "undefined") {
     else if (el.dataset.hubMuscle) hubMuscle = hubMuscle === el.dataset.hubMuscle ? null : el.dataset.hubMuscle;
     else if (el.dataset.hubMonth) { hubMonth = el.dataset.hubMonth; hubDay = null; }
     else if (el.dataset.hubDay) hubDay = hubDay === el.dataset.hubDay ? null : el.dataset.hubDay;
+    else if (el.dataset.hubShare === "open") hubShareOpen = true;
+    else if (el.dataset.hubShare === "close") hubShareOpen = false;
+    else if (el.dataset.hubShare === "go") { hubShareGo(el.closest(".hub-share")?.querySelector("[data-hub-share-status]")); return; }
     const focusKey = Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${v}"]`)[0];
     rerender();
     const again = focusKey && document.querySelector(focusKey);
@@ -429,6 +531,7 @@ if (typeof document !== "undefined") {
   });
   document.addEventListener("change", event => {
     if (event.target.matches?.("[data-hub-lift]")) { hubLift = event.target.value; rerender(); document.querySelector("[data-hub-lift]")?.focus({preventScroll: true}); }
+    else if (event.target.matches?.("[data-hub-share-opt]")) { hubShareOptions[event.target.dataset.hubShareOpt] = event.target.checked; rerender(); document.querySelector(`[data-hub-share-opt="${event.target.dataset.hubShareOpt}"]`)?.focus({preventScroll: true}); }
   });
 }
 

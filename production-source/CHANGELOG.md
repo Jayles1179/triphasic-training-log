@@ -1,3 +1,14 @@
+## 2026-12-22 · My Progress hub, part 3: coach insights and shareable achievement cards (Issue #178)
+
+- Up to three coach insights, written deterministically from the member's own records:
+  - weekly goal status, including when and why the goal was eased, with "nothing needs making up";
+  - the lift with the largest estimated strength gain over the last 4 weeks;
+  - the least-covered muscle group against the plan, with "no extra sets are needed";
+  - average effort against the plan's RPE caps.
+  No AI service reads training data. Screening-capped members get no load-based insight.
+- An opt-in share card: CGA branding and only the figures the member ticks (workouts finished and weeks in a row on by default; latest personal record off by default). The card never includes a name, member ID, readiness or health details. It is drawn on the device and shared through the phone's share sheet, or saved as an image. Nothing is uploaded.
+- Tests: `progress-hub.check.mjs` adds insight and share-card checks: opt-in only, no member identifier, PR line off by default.
+
 ## 2026-12-22 · My Progress hub, part 2: muscle coverage map and training calendar (Issue #178)
 
 - An original front-and-back figure shows each muscle group's training exposure for the plan week: completed sets against the program's planned sets, with primary muscles counting a set as 1 and secondary muscles as ½. Each region is a focusable button; a text breakdown lists all 11 groups. It is labelled as exposure, never activation or recovery. Conditioning and mobility work isn't counted, and any exercise without a mapping is listed by name.
