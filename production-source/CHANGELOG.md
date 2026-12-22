@@ -1,3 +1,7 @@
+## 2026-12-22 · Live check for the My Progress hub (Issue #178)
+
+- The deploy's authenticated readiness smoke now checks the hub on production. The served `progress-hub.js` must equal the tested source and revalidate on every launch, so installed home-screen apps update. The live `app.js` must load it only on My progress. Goal capping and easing, consistency across a recovery week, muscle coverage and member-local dates are checked on the published file with synthetic inputs (no member data).
+
 ## 2026-12-22 · My Progress hub, part 3: coach insights and shareable achievement cards (Issue #178)
 
 - Up to three coach insights, written deterministically from the member's own records:

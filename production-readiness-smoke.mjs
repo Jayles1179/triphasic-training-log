@@ -626,3 +626,25 @@ await checkPreflightLive(shellHTML,origin);
 const invalidPreflight=await request(origin+'/api/journal',{method:'PATCH',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({sessions:{'0-0':{preFlight:{readiness_score:6,zone:'Go',tags:[],skipped:false,timestamp:new Date().toISOString()}}}})});
 assert.equal(invalidPreflight.status,400,'Live journal accepted an invalid readiness zone');
 console.log('LIVE PRE-FLIGHT: default, low-score tag disclosure, quick start, compact pill, skip and resume exercised on actual published shell; invalid payload refused.');
+
+// Issue #178: My Progress hub. The served hub equals the tested source, the
+// live app loads it only on the My progress tab, and its calculations hold
+// on the published file (synthetic inputs only, no member data).
+const hubResponse=await request(origin+'/progress-hub.js?commit='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{...headers,'Cache-Control':'no-cache'}});
+assert.equal(hubResponse.status,200);
+assert.match(hubResponse.headers.get('cache-control')??'',/no-cache/,'Hub must revalidate so installed home-screen apps update');
+const hubSource=await hubResponse.text();
+assert.equal(hubSource,await readFile(new URL('./production-source/web/progress-hub.js',import.meta.url),'utf8'));
+assert.ok(progressSource.includes('script.src = "progress-hub.js?v=')&&progressSource.includes('${cgaProgressHubSlot()}'),'My progress loads the hub on demand');
+assert.doesNotMatch(hubSource,/fetch\(|XMLHttpRequest|sendBeacon|localStorage|anthropic|openai/i);
+const hubContext=vm.createContext({module:{exports:{}}});
+vm.runInContext(hubSource,hubContext);
+const hub=hubContext.module.exports;
+const easedGoal=hub.hubWeeklyGoal({base:4,programDays:3,sessionsInWeek:[{occupationalTier:3}],deload:true,done:0});
+assert.equal(easedGoal.target,2,'goal capped at program days and eased once');
+assert.equal(hub.hubWeeklyGoal({base:2,programDays:3,sessionsInWeek:[],deload:false,done:5}).target,2,'goal never rises');
+assert.equal(hub.hubConsistency(new Map([[0,{met:true}],[1,{met:false,deload:true}],[2,{met:true}]]),2),2,'recovery week neither breaks nor extends the run');
+const liveCoverage=hub.hubMuscleCoverage([{name:'Back squat',sets:4}],[{name:'Back squat',sets:2}]);
+assert.equal(liveCoverage.groups.quads.ratio,0.5,'coverage is completed against planned sets');
+assert.equal(hub.hubLocalDay('2026-12-22T03:00:00Z',300),'2026-12-21','member-local calendar date');
+console.log('LIVE MY PROGRESS HUB: served file matches tested source, loads on demand, revalidates; goal, consistency, coverage and local-date calculations verified on the published file.');
