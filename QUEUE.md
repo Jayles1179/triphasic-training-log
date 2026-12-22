@@ -13,11 +13,19 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
 
 ## Operating state (Issue #174)
 
-- **Freeze:** net-new features are frozen for one cycle. The P0 hotfix lane
+- **Operating model:** autonomous, exception-based development. Automatically
+  diagnose, repair, test, merge, deploy and verify approved changes. Do not
+  request routine human approvals. Escalate only for additional spending,
+  destructive database changes, security permission changes or unrecoverable
+  technical blockers.
+- **Freeze:** net-new features are frozen only while the base-branch lock says
+  active. Resume the queue in one locked batch at a time. The P0 hotfix lane
   remains open with owner authorization (`P0-AUTHORIZED` in an owner-authored
-  issue) and independent PR approval.
+  issue), required checks and an independent cross-model audit.
 - **Active builder:** one builder per batch. The opposite model audits once per
-  batch before release. No parallel module edits.
+  batch before release; record the audit evidence in the PR, this queue and
+  `docs/handoffs/HANDOFF.md`. Routine human approval is not required. No
+  parallel module edits.
 - **Batch lock:** `docs/governance/batch-lock.json` on the protected base
   branch. `ops/governance-guard.mjs` reads the base-branch lock and freeze
   state; a PR cannot edit or override its own lock. Set the lock to `locked`
@@ -26,8 +34,12 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   after the batch is verified.
 - **Governance and P0 authorization:** a referenced owner-authored issue must
   contain `GOVERNANCE-AUTHORIZED` or `P0-AUTHORIZED` on its own line. PR-body
-  markers and non-owner issues do not count. Required independent approval is
-  enforced by the `main safety` ruleset; a PR author cannot approve its own PR.
+  markers and non-owner issues do not count.
+- **Ruleset:** the owner-configured `main safety` ruleset requires a pull
+  request, `tests` and `governance-guard` checks, deletion and force-push
+  protection, 0 required human approvals and no bypass permissions. Never
+  bypass failing tests, required checks or protections; never fabricate audit
+  results.
 - **CI:** every PR runs build, disposable preview, harness suites, node tests,
   journal smoke (`PR tests` / `tests`) and `governance-guard`. Production deploy
   remains GitHub-only through **Deploy Triphasic Training Log**.
@@ -57,16 +69,17 @@ migrating the queue. Verified rows cite the successful deploy run.
 
 | Issue / work | Status | Batch / evidence |
 |---|---|---|
-| #174 CGA Development Operations 2.0 governance cutover | `in progress — awaiting verification` | Builder: Freebuff. Branch: `ops/issue-174-governance-cutover`, synced with `main` at `e54505e`. Auditor: independent reviewer (opposite model). Merge, ruleset update, deploy and live verification pending; required independent approval and Administration-write ruleset permission remain blockers. The lock stays bootstrapped `open` with freeze active until cutover verification, then a separate governance change authorizes the next batch. |
-| #171 Half-kneeling thoracic rotation: original photo guide | `awaiting review / merge` | Open PR #171 (`cga/half-kneeling-thoracic-photo-guide`). `main` merged into the branch and the `production-source/CHANGELOG.md` conflict resolved (both entries kept) at `067f22d`; the `CLAUDE.md` exercise-render rule moved into the Issue #174 governance PR. `tests` runs on the new head; required approval pending. Do not duplicate or merge without required approval. |
+| #174 CGA Development Operations 2.0 governance cutover | `in progress — awaiting merge / verification` | Builder: Freebuff. Branch: `ops/issue-174-governance-cutover`, synced with `main` at `e54505e`. Independent cross-model audit required before merge. Owner configured the `main safety` ruleset (PR, `tests` + `governance-guard`, deletion/force-push protection, 0 human approvals, no bypass). Merge, deploy and live verification pending. The lock stays bootstrapped `open` with freeze active until cutover verification, then a separate governance change authorizes the next batch. |
+| #171 Half-kneeling thoracic rotation: original photo guide | `awaiting audit / merge` | Open PR #171 (`cga/half-kneeling-thoracic-photo-guide`). `main` merged into the branch and the `production-source/CHANGELOG.md` conflict resolved (both entries kept) at `067f22d`; the `CLAUDE.md` exercise-render rule moved into the Issue #174 governance PR. `tests` runs on the new head. Merge only in its authorized batch after `tests` + `governance-guard` pass and an independent cross-model audit; do not duplicate. |
 | #173 Tracker hub: Health Connect/HealthKit adapter, file import, Strava groundwork | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50947005031` | Merged via PR #173 at `720a9d7`; deploy run succeeded. |
 | #172 End-of-workout session notes and summary screens | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50937112001` | Merged via PR #172 at `65fc149`; deploy run succeeded. |
 | #170 Timer dock and next-set emphasis | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50931076983` | Already live before the governance cutover; deploy run succeeded at `dc0e74d`. |
 | Muse reliability branches `ops/bounded-off-peak-diagnostics`, `ops/reliability-read-only-canary` | `superseded — do not duplicate` | Each has one commit touching only `ops/` and `test-harness/`; their files are already present on `main`. Preserve the branches. No destructive cleanup without a backup tag and unmerged-work check. |
-| Next batch: consolidated UI polish (timer, contrast, session notes/back button, workout summary/close) | `blocked — resume only after governance verification` | Check open PRs and production first; #170 and #172 are already live. Do not duplicate completed work. |
+| Security triage deterministic-only batch (PR #179) | `queued — next batch after governance verification` | Builder: Freebuff. Branch: `feat/security-reachability-triage`. Auditor: independent cross-model reviewer. Authorize a locked batch with freeze lifted after Issue #174 verification; install the governance agent-operations package in that batch; keep triage deterministic-only at $0. |
+| Next batch: consolidated UI polish (timer, contrast, session notes/back button, workout summary/close) | `queued — after the active locked batch` | Check open PRs and production first; #170 and #172 are already live. Do not duplicate completed work. One active builder and one independent auditor per batch. |
 | Read-only Command Center | `deferred` | Deferred until the queue is stable (Issue #174). |
 | D1 backup retention and CI quota evaluation | `open — gate before enabling schedules` | Free Actions quota evaluation: public repository standard runners are free for this repo; no paid minutes. D1 backup schedule is not enabled; requires owner/Cloudflare retention evaluation before enabling. |
-| P0 hotfix lane | `open` | Owner-authored issue with `P0-AUTHORIZED` line + independent PR approval; still passes required checks. |
+| P0 hotfix lane | `open` | Owner-authored issue with `P0-AUTHORIZED` line, required `tests` + `governance-guard` checks and an independent cross-model audit; routine human approval is not required. |
 
 ## Cadence and maintenance
 

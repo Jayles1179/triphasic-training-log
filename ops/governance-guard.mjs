@@ -6,7 +6,10 @@
 // the PR branch, so a pull request cannot rewrite its own lock or exemption.
 // Authorization markers count only in owner-authored GitHub issues, never in a
 // PR body. The workflow that runs this file is read-only and never checks out
-// or executes pull-request code.
+// or executes pull-request code. The main safety ruleset enforces this check,
+// tests, pull requests and branch protections with 0 human approvals and no
+// bypass; independent cross-model audit evidence is recorded in the PR and
+// handoff records.
 //
 // Usage in CI (pull_request event):
 //   GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo PR_NUMBER=123 \

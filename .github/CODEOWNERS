@@ -1,7 +1,9 @@
 # CGA Athletics code owners.
 # The repository owner is the only valid GitHub owner on this repository.
-# CODEOWNERS requests owner review; the "main safety" ruleset requires an
-# independent approving review that the PR author cannot provide for itself.
+# CODEOWNERS routes owner visibility. The "main safety" ruleset requires a
+# pull request and the tests/governance-guard checks, with 0 required human
+# approvals and no bypass. Independent cross-model audit evidence is recorded
+# in the PR, QUEUE.md and docs/handoffs/HANDOFF.md.
 * @Jayles1179
 
 # Governance, safety rules, queue/handoff documents and automation.

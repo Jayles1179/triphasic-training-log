@@ -31,10 +31,10 @@ Refs #
 - [ ] No production feature expansion or unrelated refactoring unless explicitly in this batch.
 - [ ] Deployment remains GitHub-only through the Deploy Triphasic Training Log workflow.
 
-## Audit and approval
+## Independent audit
 
-- Independent audit evidence:
-- Required owner/independent approvals:
+- Independent cross-model audit evidence:
+- Confirmation: routine human approval is not required; the `main safety` ruleset requires this PR, `tests` and `governance-guard` with no bypass.
 - Risks and rollback:
 
 ## Production verification (after merge and deploy)
