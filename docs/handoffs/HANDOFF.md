@@ -42,12 +42,17 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   sink scan in `scripts/reachability-triage.mjs` on every added line; Entry ->
   Policy -> Sink report with `likely_reachable`, `needs_human_review` or
   `guarded` verdicts. Properties are judged only on the finding's own
-  statement; no entry point or unproven guard gives `needs_human_review`. A
-  Semgrep result outside the parsed diff is still listed as
-  `needs_human_review`. When Semgrep cannot install, exits non-zero, produces
-  unreadable output or reports errors, the report says plainly `Semgrep scan
-  did not run` and that this is not a clean bill of health. Report names and
-  evidence replace backticks and the code fence grows past any backtick run.
+  statement. `guarded` is allowed only when the statement proves it: HTML
+  whole fixed literal or every `${...}` exactly one `esc()`-type call ending
+  the slot; SQL first `prepare()`/`exec()` argument fixed literal; fetch/eval
+  first argument fixed literal. Everything else is never `guarded`; nearby
+  guards are hints only. `unreachable` is removed from the counts. No entry
+  point or unproven guard gives `needs_human_review`. A Semgrep result outside
+  the parsed diff is still listed as `needs_human_review`. When Semgrep cannot
+  install, exits non-zero, produces unreadable output or reports errors, the
+  report says plainly `Semgrep scan did not run` and that this is not a clean
+  bill of health. Report names and evidence replace backticks and the code
+  fence grows past any backtick run.
 - **No AI service:** deterministic-only. No external AI API call, no provider
   key read, even with dummy `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` in the
   environment.
@@ -57,12 +62,18 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   unsafe labels from neighbouring lines, `unreachable` for helper files,
   `// nosemgrep`, skipped sink-scan lines and backtick breakouts. All ten are
   fixed with a regression test each in the follow-up commit on this PR.
+  Claude's second verdict on `b4967e1` was `AUDIT-VERDICT: FAIL` for one last
+  item: `guarded` still appeared on unsafe code. The verdict logic now uses
+  one strict rule (statement proves HTML/SQL/fetch/eval safety; everything
+  else is never `guarded`), `unreachable` is removed from the counts, and the
+  eight reported cases are regression tests in the next commit.
 - **Docs and tests:** `docs/SECURITY-TRIAGE-AGENT.md` documents the design,
   local run commands, tests and limits.
   `test-harness/security-triage-deterministic.test.mjs` covers parsing, sink
-  detection, all ten audit regressions, deterministic-only execution without
-  network, the explicit failure report, workflow trust and least-privilege
-  assertions, and the absence of AI endpoints or comment-posting code.
+  detection, the ten diff/verdict/nosem regressions, the eight strict `guarded`
+  cases, deterministic-only execution without network, the explicit failure
+  report, workflow trust and least-privilege assertions, and the absence of AI
+  endpoints or comment-posting code.
 
 ### Verified history retained
 
@@ -153,7 +164,7 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   scope. Semgrep rules are repository-owned and pinned; the deterministic sink
   scan also runs on its own. A static trace cannot prove every path is guarded,
   so a reviewer must verify every `likely_reachable` and `needs_human_review`
-  item; `unreachable` is not claimed, and no entry point gives
+  item; `unreachable` is removed from the counts, and no entry point gives
   `needs_human_review`. `workflow_run` only runs from `main`, so the workflow
   cannot run until this PR is merged and deployed.
 
@@ -167,8 +178,8 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - `scripts/reachability-triage.mjs` — deterministic triage and report script
   with robust diff parsing, statement-local verdicts and safe report escaping.
 - `test-harness/security-triage-deterministic.test.mjs` — deterministic,
-  no-network, failure-report, workflow-assertion and ten audit-regression
-  tests.
+  no-network, failure-report, workflow-assertion and audit-regression tests
+  (ten parser/verdict/nosem cases plus the eight strict `guarded` cases).
 - `docs/SECURITY-TRIAGE-AGENT.md` — triage design, usage, tests and limits.
 - `QUEUE.md` — marks #195 done with deploy evidence; marks #196 active with the
   branch and checks; adds the #196 fail-safe limit note.
@@ -176,7 +187,7 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 ### Script and test output (exact commit is canonical on the PR)
 
-- `node --test test-harness/security-triage-deterministic.test.mjs`: 10
+- `node --test test-harness/security-triage-deterministic.test.mjs`: 11
   passed, 0 failed.
 - `node --test test-harness/governance-guard.test.mjs`: 41 passed, 0 failed.
 - Local run with pinned Semgrep 1.190.0 on real PR #199 files (base

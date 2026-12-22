@@ -389,6 +389,29 @@ function isStaticLiteralExpression(text) {
   return false;
 }
 
+function isEscapedSlot(expr) {
+  const text = String(expr ?? "").trim();
+  const match = text.match(/^(?:esc|escapeHTML|escapeHtml|escHtml|sanitize)\s*\(/);
+  if (!match) return false;
+  let depth = 0;
+  let quote = null;
+  for (let i = match[0].length - 1; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") { i += 1; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) return i === text.length - 1;
+    }
+  }
+  return false;
+}
+
 function classifyDomValue(raw) {
   const text = String(raw ?? "").trim().replace(/[;,\s]+$/, "");
   if (!text) return "unknown";
@@ -419,7 +442,7 @@ function classifyDomValue(raw) {
       idx = j + 1;
     }
     if (!interpolations.length) return "static";
-    const escaped = interpolations.every((expr) => /^\s*(?:esc|escapeHTML|escapeHtml|escHtml|sanitize)\s*\([\s\S]*\)\s*$/.test(expr));
+    const escaped = interpolations.every((expr) => isEscapedSlot(expr));
     return escaped ? "escaped" : "dynamic";
   }
   if (isQuotedLiteralAtEnd(text, '"') || isQuotedLiteralAtEnd(text, "'")) return "static";
@@ -450,6 +473,33 @@ function extractSqlLiterals(statement) {
   return out;
 }
 
+function firstCallArgument(statement, openIndex) {
+  let depth = 1;
+  let quote = null;
+  let text = "";
+  for (let i = openIndex; i < statement.length; i += 1) {
+    const ch = statement[i];
+    if (quote) {
+      text += ch;
+      if (ch === "\\") { text += statement[i + 1] ?? ""; i += 1; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; text += ch; continue; }
+    if (ch === "(") { depth += 1; text += ch; continue; }
+    if (ch === ")") { depth -= 1; if (depth === 0) break; text += ch; continue; }
+    if (ch === "," && depth === 1) break;
+    text += ch;
+  }
+  return text.trim();
+}
+
+function prepareFirstArgument(statement) {
+  const match = statement.match(/\.(?:prepare|exec)\s*\(/);
+  if (!match || match.index === undefined) return null;
+  return firstCallArgument(statement, match.index + match[0].length);
+}
+
 function analyzeCandidate({ candidate, lines }) {
   const guards = [];
   const notes = [];
@@ -477,18 +527,16 @@ function analyzeCandidate({ candidate, lines }) {
   };
 
   if (candidate.category === "sql" || candidate.category === "state_mutation") {
-    const sqlTexts = extractSqlLiterals(statement);
+    const argument = prepareFirstArgument(statement);
     const hasBind = /\.bind\s*\(/.test(statement);
-    const hasInterpolation = sqlTexts.some((entry) => entry.quote === "`" && entry.body.includes("${"));
-    const hasConcat = /["'`]\s*\+|\+\s*["'`]/.test(statement) || /\.concat\s*\(/.test(statement) || sqlTexts.some((entry) => entry.body.includes("${"));
-    properties.sqlDynamic = hasInterpolation || hasConcat;
-    properties.sqlStatic = !properties.sqlDynamic && sqlTexts.length > 0;
+    properties.sqlStatic = argument !== null && isStaticLiteralExpression(argument);
+    properties.sqlDynamic = argument !== null && !properties.sqlStatic && (argument.includes("${") || argument.includes("+"));
     properties.sqlBound = hasBind;
-    if (properties.sqlDynamic && hasBind) notes.push("SQL statement combines dynamic text with .bind(); interpolated identifiers need a human check.");
-    else if (properties.sqlDynamic) notes.push("SQL query is built dynamically without visible .bind() parameterization.");
-    else if (properties.sqlStatic && hasBind) guards.push({ kind: "parameterized_sql", description: "Static SQL statement with .bind() parameters", file: candidate.file, line: candidate.line, evidence: candidate.code });
-    else if (properties.sqlStatic) guards.push({ kind: "static_sql", description: "Static/constant SQL statement", file: candidate.file, line: candidate.line, evidence: candidate.code });
-    else notes.push("No SQL text could be read from this statement; treat the query as unverified.");
+    if (properties.sqlStatic) guards.push({ kind: "static_sql", description: "Static/constant SQL argument", file: candidate.file, line: candidate.line, evidence: candidate.code });
+    else if (argument === null) notes.push("No prepare()/exec() call with a readable first argument; treat the query as unverified.");
+    else if (properties.sqlDynamic && hasBind) notes.push("SQL statement combines a dynamic query argument with .bind(); needs a human check.");
+    else if (properties.sqlDynamic) notes.push("SQL query argument is dynamic; needs a human check.");
+    else notes.push("SQL query argument is not a fixed literal; needs a human check.");
   }
 
   if (candidate.category === "dom_xss") {
@@ -553,30 +601,23 @@ function analyzeCandidate({ candidate, lines }) {
 }
 
 export function decideVerdict(candidate, entry, analysis) {
-  const kinds = new Set(analysis.guards.map((guard) => guard.kind));
-  const hasAuth = kinds.has("auth") || kinds.has("signature") || kinds.has("origin");
-  const hasValidation = kinds.has("validation");
   const p = analysis.properties;
   if (candidate.outsideDiff) return "needs_human_review";
   if (!entry) return "needs_human_review";
 
+  // guarded is allowed only when the finding's own statement proves it:
+  // HTML fixed literal or every slot exactly one esc()-type call; SQL first
+  // prepare()/exec() argument fixed literal; fetch/eval first argument fixed
+  // literal. Everything else is never guarded; nearby guards are hints only.
   switch (candidate.category) {
+    case "dom_xss":
+      if (p.dom === "static" || p.dom === "escaped") return "guarded";
+      if (p.dom === "dynamic") return "likely_reachable";
+      return "needs_human_review";
     case "sql":
       if (p.sqlStatic) return "guarded";
       if (p.sqlDynamic && p.sqlBound) return "needs_human_review";
       if (p.sqlDynamic) return "likely_reachable";
-      return "needs_human_review";
-    case "state_mutation":
-      if (p.sqlDynamic && p.sqlBound) return "needs_human_review";
-      if (p.sqlDynamic) return "likely_reachable";
-      if (p.sqlStatic) {
-        if (!hasAuth) return "likely_reachable";
-        return hasValidation ? "guarded" : "needs_human_review";
-      }
-      return "needs_human_review";
-    case "dom_xss":
-      if (p.dom === "static" || p.dom === "escaped") return "guarded";
-      if (p.dom === "dynamic") return "likely_reachable";
       return "needs_human_review";
     case "network":
       if (p.network === "fixed") return "guarded";
@@ -586,19 +627,20 @@ export function decideVerdict(candidate, entry, analysis) {
       if (p.codeExec === "static") return "guarded";
       if (p.codeExec === "dynamic") return "likely_reachable";
       return "needs_human_review";
-    case "webhook":
-      return kinds.has("signature") || kinds.has("auth") || kinds.has("validation") ? "guarded" : "needs_human_review";
+    case "state_mutation":
+      if (p.sqlDynamic && !p.sqlBound) return "likely_reachable";
+      return "needs_human_review";
     case "auth_token":
       if (p.tokenLeak) return "likely_reachable";
-      if (p.secret && (hasAuth || kinds.has("secret_handling"))) return "guarded";
       return "needs_human_review";
+    case "webhook":
     default:
-      return hasAuth && hasValidation ? "guarded" : "needs_human_review";
+      return "needs_human_review";
   }
 }
 
 function renderReport({ findings, diff, semgrep, base, commit }) {
-  const counts = { likely_reachable: 0, needs_human_review: 0, guarded: 0, unreachable: 0 };
+  const counts = { likely_reachable: 0, needs_human_review: 0, guarded: 0 };
   for (const finding of findings) counts[finding.verdict] += 1;
   const lines = [
     MARKER,
@@ -610,7 +652,7 @@ function renderReport({ findings, diff, semgrep, base, commit }) {
     `- Merge base: ${safeInline(base || "not provided")}`,
     `- PR head commit: ${safeInline(commit)}`,
     semgrep.ran ? `- Semgrep scan ran: ${semgrep.results.length} result(s).` : `- Semgrep scan did not run: ${safeInline(semgrep.reason)}.`,
-    `- Findings: ${findings.length} (likely_reachable ${counts.likely_reachable}, needs_human_review ${counts.needs_human_review}, guarded ${counts.guarded}, unreachable ${counts.unreachable})`,
+    `- Findings: ${findings.length} (likely_reachable ${counts.likely_reachable}, needs_human_review ${counts.needs_human_review}, guarded ${counts.guarded})`,
     "",
     "## Findings",
     "",

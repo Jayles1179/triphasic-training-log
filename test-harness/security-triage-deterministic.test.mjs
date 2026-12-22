@@ -293,3 +293,87 @@ test("triage report replaces backticks in names and grows code fences", () => {
   assert.match(report, /we'ird\.js/);
   assert.match(report, /````text/);
 });
+
+test("triage guarded label needs proof on the finding statement itself", () => {
+  for (const line of [
+    "el.innerHTML = `<b>${esc(a) + raw(b)}</b>`;",
+    "el.innerHTML = `<b>${esc(a) || (b)}</b>`;",
+  ]) {
+    const report = triageReport({ changedFiles: { "production-source/web/ui.js": `${line}\n` } });
+    assert.match(report, /DOM HTML sink/);
+    assert.doesNotMatch(report, /DOM HTML sink — `guarded`/);
+  }
+  const safeHtml = triageReport({ changedFiles: { "production-source/web/ui.js": "el.innerHTML = `<b>${esc(a)}</b>`;\n" } });
+  assert.match(safeHtml, /DOM HTML sink — `guarded`/);
+
+  const sqlHandler = (added) => {
+    const base = [
+      "export default {",
+      "  async fetch(request) {",
+      "    const account = await accountForRequest(request);",
+      '    if (!account) return new Response("Sign-in required", { status: 401 });',
+      '    if (!Number.isInteger(Number(id))) return new Response("bad", { status: 400 });',
+      "  }",
+      "};",
+      "",
+    ];
+    const changed = [...base];
+    changed.splice(5, 0, `    ${added}`);
+    return triageReport({
+      baseFiles: { "production-source/src/handler.js": base.join("\n") },
+      changedFiles: { "production-source/src/handler.js": changed.join("\n") },
+    });
+  };
+  for (const line of [
+    'env.DB.prepare(q + id).first("count");',
+    'env.DB.prepare(makeSql(id)).bind("x").run();',
+    'env.DB.prepare(sql).bind("x").run();',
+  ]) {
+    const report = sqlHandler(line);
+    assert.match(report, /D1\/SQL query/);
+    assert.doesNotMatch(report, /D1\/SQL query — `guarded`/);
+  }
+  const safeSql = sqlHandler('env.DB.prepare("SELECT 1").first();');
+  assert.match(safeSql, /D1\/SQL query — `guarded`/);
+
+  for (const guardLine of [
+    '    if (!allowedOrigins.includes(origin)) return new Response("Forbidden", { status: 403 });',
+    '    if (typeof payload === "string") return new Response("bad", { status: 400 });',
+  ]) {
+    const report = triageReport({
+      changedFiles: {
+        "production-source/src/webhook.js": [
+          "export default {",
+          "  async fetch(request) {",
+          guardLine,
+          "    handleWebhook(payload);",
+          '    return new Response("ok");',
+          "  }",
+          "};",
+          "",
+        ].join("\n"),
+      },
+    });
+    assert.match(report, /Webhook \/ signed notification handler/);
+    assert.doesNotMatch(report, /Webhook \/ signed notification handler — `guarded`/);
+    assert.match(report, /Webhook \/ signed notification handler — `needs_human_review`/);
+  }
+
+  const token = triageReport({
+    changedFiles: {
+      "production-source/src/token.js": [
+        "export default {",
+        "  async fetch(request) {",
+        "    const account = await accountForRequest(request);",
+        '    if (!account) return new Response("Sign-in required", { status: 401 });',
+        "    return new Response(refresh_token + hash);",
+        "  }",
+        "};",
+        "",
+      ].join("\n"),
+    },
+  });
+  assert.match(token, /Auth \/ OAuth token handling/);
+  assert.doesNotMatch(token, /Auth \/ OAuth token handling — `guarded`/);
+  assert.match(token, /Auth \/ OAuth token handling — `needs_human_review`/);
+});

@@ -53,18 +53,26 @@ public repositories.
    sinks, D1/SQL queries, state mutations, outbound fetch, webhook/signature
    handling and auth/OAuth token handling. No line is skipped for a comment
    prefix (`//`, `/**/`) or for text such as `regex:` or `RegExp(`.
-5. **Statement-local analysis.** Static, escaped, bound and dynamic properties
-   are judged only on the finding's own statement, never on neighbouring
-   lines. Any `+` or `${` that is not escaped or bound is not static; a value
-   that cannot be proven static or escaped is not labelled `guarded`.
-6. **Simple Entry -> Policy -> Sink trace.** For each finding it reports the
-   enclosing route/handler or browser UI entry, concrete guards found in the
-   changed context, and the exact `file:line` sink citation.
-7. **Verdicts.** `likely_reachable`, `needs_human_review` or `guarded`. When
-   no entry point is found, the trace is incomplete or a guard cannot be
-   proven for the statement, the report says `needs_human_review` rather than
-   `unreachable` or claiming the code is safe.
-8. **Job summary.** The report starts with `<!-- security-triage-agent -->`
+5. **Statement-local analysis.** Properties are judged only on the finding's
+   own statement, never on neighbouring lines. Guards found nearby are listed
+   as hints only.
+6. **Strict `guarded` rule.** `guarded` is allowed only when the statement
+   itself proves it:
+   - **HTML:** the whole value is a fixed literal, or every `${...}` is
+     exactly one `esc(...)`-type call whose closing bracket ends the slot.
+   - **SQL:** the first argument of `prepare(` or `exec(` is itself a fixed
+     literal. Other strings in the statement do not count.
+   - **Fetch and eval:** the first argument is a fixed literal.
+   - Everything else (webhook, token, state changes with no literal SQL,
+     general findings) is never `guarded`.
+7. **Simple Entry -> Policy -> Sink trace.** For each finding it reports the
+   enclosing route/handler or browser UI entry, guards found in the changed
+   context as hints, and the exact `file:line` sink citation.
+8. **Verdicts.** `likely_reachable`, `needs_human_review` or `guarded`.
+   `unreachable` is not used or counted. When no entry point is found, the
+   trace is incomplete or a guard cannot be proven for the statement, the
+   report says `needs_human_review`.
+9. **Job summary.** The report starts with `<!-- security-triage-agent -->`
    and is published only as the job summary. Names and evidence have
    backticks replaced so they cannot break inline code, and the code fence
    grows to be longer than any backtick run in the code it shows. Later pushes
@@ -100,6 +108,11 @@ with `Semgrep scan did not run: <reason>` in it.
   `needs_human_review`;
 - `innerHTML` concatenation, neighbouring guard statements and helper files
   without an entry point are never labelled `guarded` or `unreachable`;
+- the eight strict-rule cases are never `guarded`: mixed `esc()` template
+  slots with `+` or `||`, dynamic or non-literal `prepare()` arguments
+  (`q + id`, `makeSql(id)`, `sql`), unsigned webhooks near `.includes(...)` or
+  `typeof`, and `new Response(refresh_token + hash)`; a fixed-literal HTML or
+  SQL statement still reports `guarded`;
 - comment-prefixed and `regex:`/`RegExp(` lines are still scanned;
 - backticks in names and code cannot break the report's inline code or fence;
 - dummy `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` values do not trigger network or AI
