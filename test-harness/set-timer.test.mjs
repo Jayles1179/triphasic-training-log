@@ -146,3 +146,20 @@ test("sound and speech are opt-in; vibration and spoken cues are member preferen
   on.T.cgaRestCue("end", 0, "Side plank");
   assert.equal(on.spoken.at(-1), "Rest is over. Next, Side plank.");
 });
+
+test("spoken cues: deep, quick delivery with the best male US voice on the phone, and the default voice when there is none", () => {
+  const say = voices => {
+    const t = setup({ "cga-voice-cues": "1" });
+    const said = [];
+    t.window.speechSynthesis = { cancel() {}, speak(u) { said.push(u); }, getVoices: voices };
+    assert.equal(t.T.cgaSpeak("Rest is over"), true);
+    assert.ok(said[0].rate > 1 && said[0].pitch < 1);
+    return said[0].voice?.name;
+  };
+  const v = (name, lang = "en-US") => ({ name, lang });
+  assert.equal(say(() => [v("Samantha"), v("Aaron"), v("Evan"), v("Evan (Enhanced)")]), "Evan (Enhanced)");
+  assert.equal(say(() => [v("Daniel", "en-GB"), v("en-us-x-iom-local", "en_US")]), "en-us-x-iom-local");
+  assert.equal(say(() => [v("Samantha")]), undefined);
+  assert.equal(say(() => []), undefined, "voices not loaded yet");
+  assert.equal(say(() => { throw new Error("blocked"); }), undefined, "a voice list error never silences the cue");
+});

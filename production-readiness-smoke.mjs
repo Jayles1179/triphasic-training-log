@@ -155,7 +155,13 @@ assert.ok(shellHTML.includes('style.css?v=20261221-endflow'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
-assert.doesNotMatch(effortStyle,/#(?:ff5a1f|fd4d01|ff956c|ffaf8f)\b/i);
+// Issue #178: the My Progress hub's own palette (#FF5A1F included) is scoped
+// to the hub section at the end of the stylesheet; the legacy-orange ban
+// still holds for the rest of the app, and the hub rules are checked live.
+const hubCssAt=effortStyle.indexOf('/* My Progress hub (Issue #178)');
+assert.doesNotMatch(hubCssAt<0?effortStyle:effortStyle.slice(0,hubCssAt),/#(?:ff5a1f|fd4d01|ff956c|ffaf8f)\b/i);
+if(hubCssAt>=0)assert.ok(effortStyle.slice(hubCssAt).split('\n').every(line=>!/#ff5a1f/i.test(line)||/^\.hub[\s{,.-]/.test(line)||/^\/\*/.test(line)),'#FF5A1F only inside .hub rules');
+assert.ok(hubCssAt>=0&&effortStyle.includes('.hub-cards{display:grid;grid-template-columns:1fr 1fr'),'My Progress hub styles are live');
 for(const [zone,hex] of [['green','#22c55e'],['yellow','#facc15'],['red','#f87171']])assert.ok(effortStyle.includes('data-rpe-zone="'+zone+'"]{--rpe-lamp:'+hex+'}'));
 assert.ok(landingText.includes('--cga-paper:#0C1828')&&landingText.includes('--cga-brand:#65B8F4'));
 assert.ok(finderText.includes('--brand:#65B8F4')&&finderText.includes('background:#0C1828'));
@@ -393,9 +399,9 @@ console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish 
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 // Master mandate §8, §10, §12: A/B pair colours, the independent set timer
 // (served byte-identical, executed live against a stub card) and opt-in cues.
-const liveTimer=await (await request(origin+'/set-timer.js?v=20261219-guide',{headers:{'Cache-Control':'no-cache'}})).text();
+const liveTimer=await (await request(origin+'/set-timer.js?v=20261222-voice',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(liveTimer,await readFile(new URL('./production-source/web/set-timer.js',import.meta.url),'utf8'),'Live set-timer.js mismatch');
-assert.ok(shellHTML.includes('set-timer.js?v=20261219-guide'),'Live shell does not load the set timer');
+assert.ok(shellHTML.includes('set-timer.js?v=20261222-voice'),'Live shell does not load the set timer');
 const timerCtx=vm.createContext({localStorage:{getItem:()=>null,setItem(){},removeItem(){}},document:{addEventListener(){},querySelectorAll:()=>[]},window:{},navigator:{},setInterval:()=>0,Date,Math,JSON,String,Number,Map,Set,escapeHTML:v=>String(v)});
 vm.runInContext(liveTimer+';this.T={cgaSetTimerSeconds,cgaSetTimerHTML,cgaSpeak};',timerCtx);
 assert.equal(timerCtx.T.cgaSetTimerSeconds({unit:'sec/side',target:30}),30);
@@ -605,6 +611,12 @@ const stravaStatus=(await request(origin+'/api/strava/webhook?hub.mode=subscribe
 assert.ok([403,503].includes(stravaStatus),'Strava webhook answered an unverified challenge: '+stravaStatus);
 console.log(`LIVE CONNECTED EQUIPMENT: page and API load signed in, refuse signed out; same-key import stored once (second call: duplicate); cross-site import refused; Strava webhook ${stravaStatus === 503 ? 'off until configured' : 'refuses a bad token'}`);
 
+// GPX import and duplicate prevention with synthetic data on the same test
+// account; the check removes what it imported (tracker-live-fixture.mjs).
+const {checkGpxImportLive}=await import('./test-harness/tracker-live-fixture.mjs');
+await checkGpxImportLive({origin,headers,request});
+console.log('LIVE GPX IMPORT: published importer read a synthetic GPX; preview saved nothing; the same file twice counted once; one ride from quick log and GPX counted once; synthetic imports removed');
+
 // Pre-Flight: verify the actual signed-in shell's served code and quick launch
 // against an isolated browser journal, then the live validator using only an
 // invalid request (non-mutating). The real journal round-trip is covered by
@@ -620,3 +632,25 @@ await checkPreflightLive(shellHTML,origin);
 const invalidPreflight=await request(origin+'/api/journal',{method:'PATCH',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({sessions:{'0-0':{preFlight:{readiness_score:6,zone:'Go',tags:[],skipped:false,timestamp:new Date().toISOString()}}}})});
 assert.equal(invalidPreflight.status,400,'Live journal accepted an invalid readiness zone');
 console.log('LIVE PRE-FLIGHT: default, low-score tag disclosure, quick start, compact pill, skip and resume exercised on actual published shell; invalid payload refused.');
+
+// Issue #178: My Progress hub. The served hub equals the tested source, the
+// live app loads it only on the My progress tab, and its calculations hold
+// on the published file (synthetic inputs only, no member data).
+const hubResponse=await request(origin+'/progress-hub.js?commit='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{...headers,'Cache-Control':'no-cache'}});
+assert.equal(hubResponse.status,200);
+assert.match(hubResponse.headers.get('cache-control')??'',/no-cache/,'Hub must revalidate so installed home-screen apps update');
+const hubSource=await hubResponse.text();
+assert.equal(hubSource,await readFile(new URL('./production-source/web/progress-hub.js',import.meta.url),'utf8'));
+assert.ok(progressSource.includes('script.src = "progress-hub.js?v=')&&progressSource.includes('${cgaProgressHubSlot()}'),'My progress loads the hub on demand');
+assert.doesNotMatch(hubSource,/fetch\(|XMLHttpRequest|sendBeacon|localStorage|anthropic|openai/i);
+const hubContext=vm.createContext({module:{exports:{}}});
+vm.runInContext(hubSource,hubContext);
+const hub=hubContext.module.exports;
+const easedGoal=hub.hubWeeklyGoal({base:4,programDays:3,sessionsInWeek:[{occupationalTier:3}],deload:true,done:0});
+assert.equal(easedGoal.target,2,'goal capped at program days and eased once');
+assert.equal(hub.hubWeeklyGoal({base:2,programDays:3,sessionsInWeek:[],deload:false,done:5}).target,2,'goal never rises');
+assert.equal(hub.hubConsistency(new Map([[0,{met:true}],[1,{met:false,deload:true}],[2,{met:true}]]),2),2,'recovery week neither breaks nor extends the run');
+const liveCoverage=hub.hubMuscleCoverage([{name:'Back squat',sets:4}],[{name:'Back squat',sets:2}]);
+assert.equal(liveCoverage.groups.quads.ratio,0.5,'coverage is completed against planned sets');
+assert.equal(hub.hubLocalDay('2026-12-22T03:00:00Z',300),'2026-12-21','member-local calendar date');
+console.log('LIVE MY PROGRESS HUB: served file matches tested source, loads on demand, revalidates; goal, consistency, coverage and local-date calculations verified on the published file.');

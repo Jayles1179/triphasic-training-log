@@ -20,7 +20,13 @@ function lum(hex) {
 function contrast(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);}
 test("CGA uses distinct navy, blue, and lavender tokens without legacy orange actions",()=>{
   for(const [name,value] of Object.entries(palette))assert.equal(token(name),value,name);
-  for(const src of [css,worker,pages,custom]) assert.doesNotMatch(src,/#(?:ff5a1f|fd4d01|ff956c|ffaf8f)\b/i);
+  // Issue #178 (owner-approved) gives the My Progress hub its own palette,
+  // #FF5A1F orange included, scoped to the hub section at the end of the
+  // stylesheet. The legacy-orange ban still holds everywhere else.
+  const hubAt=css.indexOf("/* My Progress hub (Issue #178)");
+  const appCss=hubAt<0?css:css.slice(0,hubAt);
+  if(hubAt>=0) assert.ok(css.slice(hubAt).split("\n").every(line=>!/#ff5a1f/i.test(line)||/^\.hub[\s{,.-]/.test(line)||/^\/\*/.test(line)),"#FF5A1F only inside .hub rules");
+  for(const src of [appCss,worker,pages,custom]) assert.doesNotMatch(src,/#(?:ff5a1f|fd4d01|ff956c|ffaf8f)\b/i);
   assert.match(css,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
   assert.match(css,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
   assert.match(css,/--pulse-coach:var\(--cga-coach\)/);

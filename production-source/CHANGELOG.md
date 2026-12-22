@@ -1,7 +1,57 @@
+## 2026-12-22 · Spoken cues: deeper, quicker voice
+
+- The opt-in spoken cues used the phone's default voice at normal speed, which sounded thin and slow. They now speak lower and 15% faster, with a male US voice already on the phone where there is one. Phones without one keep their default voice, lower and faster. Off by default, as before; no audio files, downloads or paid voice service.
+- How it sounds depends on the voices each phone has, so it still needs a listen on a real iPhone.
+
+## 2026-12-22 · Live check for GPX import and duplicate prevention
+
+- The deploy's authenticated smoke now imports a synthetic GPX on the production test account through the published importer script and the real import API: a preview saves nothing, the same file twice counts once, and one ride from a quick log and a GPX counts once. It then removes what it imported. No member data, no product code change.
+- The same check runs against the built Worker first, in `connected-equipment.check.mjs`. Verified in production: deploy run https://github.com/Jayles1179/triphasic-training-log/actions/runs/51110627484 (PR #185, main 5ef1bd8) printed `LIVE GPX IMPORT`, and no synthetic import was left in the database. Tapping the file picker on a phone was not part of this check.
+
+## 2026-12-22 · Live check for the My Progress hub (Issue #178)
+
+- The deploy's authenticated readiness smoke now checks the hub on production. The served `progress-hub.js` must equal the tested source and revalidate on every launch, so installed home-screen apps update. The live `app.js` must load it only on My progress. Goal capping and easing, consistency across a recovery week, muscle coverage and member-local dates are checked on the published file with synthetic inputs (no member data).
+
+## 2026-12-22 · My Progress hub, part 3: coach insights and shareable achievement cards (Issue #178)
+
+- Up to three coach insights, written deterministically from the member's own records:
+  - weekly goal status, including when and why the goal was eased, with "nothing needs making up";
+  - the lift with the largest estimated strength gain over the last 4 weeks;
+  - the least-covered muscle group against the plan, with "no extra sets are needed";
+  - average effort against the plan's RPE caps.
+  No AI service reads training data. Screening-capped members get no load-based insight.
+- An opt-in share card: CGA branding and only the figures the member ticks (workouts finished and weeks in a row on by default; latest personal record off by default). The card never includes a name, member ID, readiness or health details. It is drawn on the device and shared through the phone's share sheet, or saved as an image. Nothing is uploaded.
+- Tests: `progress-hub.check.mjs` adds insight and share-card checks: opt-in only, no member identifier, PR line off by default.
+
+## 2026-12-22 · My Progress hub, part 2: muscle coverage map and training calendar (Issue #178)
+
+- An original front-and-back figure shows each muscle group's training exposure for the plan week: completed sets against the program's planned sets, with primary muscles counting a set as 1 and secondary muscles as ½. Each region is a focusable button; a text breakdown lists all 11 groups. It is labelled as exposure, never activation or recovery. Conditioning and mobility work isn't counted, and any exercise without a mapping is listed by name.
+- The mapping is a documented rule list in `web/progress-hub.js`; `progress-hub.test.mjs` fails if any pinned exercise name lacks one.
+- A training calendar shows finished workouts by the member's local date, month by month. Tapping a day shows each session's time, duration, sets, volume, average RPE and exercises (each opens its demonstration), with Open workout.
+- Tests: `progress-hub.check.mjs` adds map and calendar checks, including on all 12 templates.
+
+## 2026-12-22 · My Progress hub, part 1: weekly goal, metric cards, strength trend (Issue #178)
+
+- My progress opens with a dark CGA dashboard (`web/progress-hub.js`, loaded only when the tab is opened): a weekly goal bar, four large cards (Weight lifted, Personal records, Average effort, Consistency) and an interactive strength trend per lift with 4-week, 12-week and all-time windows. The existing progress sections stay below it.
+- Every figure comes from the member's own journal through `stats.js`, so the counting rules there apply: completed sets only, per-hand dumbbell loads ×2, unilateral sets as logged, bodyweight/timed/explosive work outside tonnage, each session counted once. Records and the trend use the estimated one-rep max (sets of 12 reps or fewer), labelled as an estimate. Average effort shows its sample size and the plan's RPE caps.
+- The weekly goal starts from the member's days per week, never exceeds the program's days, and eases by one for a planned recovery week, low readiness or high work fatigue. It never rises to make up a missed session. Consistency counts consecutive plan weeks on goal; a recovery week neither breaks nor extends it.
+- Aggregates are cached per journal snapshot, so edits, deletes and completions recompute them. No new database queries, network calls or AI services. Members under screening caps see no load figures.
+- `brand-palette.test.mjs` now allows #FF5A1F only inside the hub's own CSS section, as Issue #178 specifies; the ban stays for the rest of the app.
+- Tests: `progress-hub.test.mjs` (formulas, timezone, recovery weeks, mapping coverage of every exercise name, no identifiers or network access) and `progress-hub.check.mjs` (real app: lazy loading, totals, duplicates, edits, deletes, screening caps, accessible names, all 12 templates).
+
+## 2026-12-22 · Workout screen: Previous set button and contrast fixes
+
+- The active set screen has a "‹ Previous set" button once a set is logged. Each tap reopens the logged set before it, with its values filled in for correction, through the same Fix path as Whole workout → Fix. Saving a correction keeps every other set and returns to the open set. Covered by `test-harness/set-back-button.check.mjs`.
+- The session notes and summary screens are always dark, and now use dark-theme text colours on every template. On the light-theme template the summary's muted text was 2.4:1 and is now above 4.5:1.
+- The "Preview" chip uses the template's own muted and line colours instead of fixed dark-theme colours (1.7:1 on the light theme before).
+- A WCAG AA contrast scan of the active set screen in all 12 templates found no remaining text below 4.5:1 (3:1 for large text).
+
+
 ## 2026-12-21 · Half-kneeling thoracic rotation photo guide (Refs #111)
 
 - Replaced the exact Half-kneeling thoracic rotation illustration with Jason's individually reviewed original two-phase guide, globally through the shared exercise media catalog. Same exercise key and asset slug; 1440 × 960 WebP and review integrity metadata recorded. All templates inherit the change without modifying programming or logging.
 - Future original render intake: match only verified exact exercise names, inspect both positions, update the central catalog and quality manifest, test and deploy through the existing GitHub gate. Record deployment evidence before declaring completion.
+
 ## 2026-12-21 · Tracker hub: Apple Health, Health Connect, file import and Strava groundwork
 
 - One canonical store, `external_workouts` (`drizzle/0002_tracker_hub.sql`), replaces Phase 1's `imported_workouts`. Existing quick logs are copied across once; the old table is left untouched. Every source's record is kept and the member's priority order picks one per session on read, so nothing is counted twice and changing the order also changes past workouts.
@@ -9,7 +59,11 @@
 - `src/integrations/healthHub.ts` reads workouts through @capgo/capacitor-health (iOS now; Android when an Android app exists). Workouts CGA itself saved to Apple Health are left out. Saving workouts to Apple Health is unchanged.
 - Strava OAuth, webhook, revoke, 6-day expiry and an hourly cleanup are built and OFF: they need four secrets and a paid Strava subscription. Strava rows cannot be stored without the AI restriction and an expiry (database CHECK), and `modelWorkouts()` drops them.
 - Privacy policy, iOS usage text and App Store notes updated: the app can now read Health workouts when a member connects it.
-- Tests: test-harness/tracker-hub.test.mjs, connected-equipment.check.mjs. Setup and limits: docs/TRACKER_HUB.md. Awaiting verification until the deploy run passes its live tracker check. Rollback: revert this merge (quick logs made after it stay in `external_workouts`).
+- Tests: test-harness/tracker-hub.test.mjs, connected-equipment.check.mjs. Setup and limits: docs/TRACKER_HUB.md. Status on 2026-12-22 (Issue #187):
+  - Verified in production: the page, import scripts and refusal of signed-out and forged requests (run 50947005031); GPX import and duplicate prevention (run 51110627484); the hourly cleanup job runs without errors, first at 2026-12-22T02:17:50Z.
+  - Not proven yet: the cleanup has had no expired row to delete.
+  - Outstanding: Apple Health reading needs a TestFlight build on a real iPhone; Health Connect needs a CGA Android app; Strava stays off.
+- Rollback: revert this merge (quick logs made after it stay in `external_workouts`).
 
 ## 2026-12-21 · End-of-workout notes and summary screens
 

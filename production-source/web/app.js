@@ -2322,6 +2322,21 @@ function exerciseLogHTML() {
       <ul class="history">${entry.workouts.join("")}</ul></details>`).join("") :
     '<p class="muted">Log a set to see its weight, reps or distance, and effort under the exercise you performed.</p>'}`;
 }
+// My Progress hub (Issue #178) loads on first visit to this tab only, so
+// the workout screen never downloads it.
+let cgaHubLoading = false;
+function cgaProgressHubSlot() {
+  if (typeof progressHubHTML === "function") return progressHubHTML();
+  if (!cgaHubLoading) {
+    cgaHubLoading = true;
+    const script = document.createElement("script");
+    script.src = "progress-hub.js?v=20261222-hub";
+    script.onload = () => { if (activeTab() === "progress") render(); };
+    script.onerror = () => { cgaHubLoading = false; };
+    document.head.append(script);
+  }
+  return '<section class="hub hub-loading" aria-busy="true"><p>Loading your progress dashboard…</p></section>';
+}
 function renderProgress() {
   const initial = bestJump(0,0);
   // 8-week cycles: each cycle's week 8 is Forged's unload + retest; the
@@ -2344,7 +2359,7 @@ function renderProgress() {
     <div class="metric"><span>${retestLabel || "Retest"}</span><strong>${retest==null ? "—" : jumpInchesToFeet(retest)+" ft"}</strong></div>
     <div class="metric"><span>Change</span><strong>${delta==null ? "—" : (delta>0?"+":"")+jumpInchesToFeet(delta)+" ft"}</strong></div>
     </div>` : "";
-  return `${typeof cgaAboutSummaryHTML === "function" ? cgaAboutSummaryHTML() : ""}${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
+  return `${cgaProgressHubSlot()}${typeof cgaAboutSummaryHTML === "function" ? cgaAboutSummaryHTML() : ""}${typeof momentumHTML === "function" ? `<section class="panel progress-overview"><h2 id="progress-heading" tabindex="-1">Your progress</h2><p class="muted">See how often you train, what you've completed and how far you've come.</p>${momentumHTML()}</section>` : ""}${typeof weeklyReportHTML === "function" ? weeklyReportHTML() : ""}${typeof progressDashboardHTML === "function" ? progressDashboardHTML() : ""}<section class="panel summary">${overallRpeHTML(finished)}${weeklyLogHTML(finished)}${monthlyLogHTML(finished)}${nextLoadsHTML()}${jumpSummary}
     ${exerciseLogHTML()}
     <div class="actions"><button type="button" class="button" id="export">Export journal CSV</button>
     ${journalReady && !legacyImported && readLegacyJournal() ?
@@ -2503,6 +2518,10 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
   const index=groups.findIndex(group=>group.cards.includes(next));
   const group=groups[index];
   const setIndex=group.cards.indexOf(next);
+  // Back button (Jason, 2026-12-22): one tap reopens the nearest logged set
+  // before this one through the same Fix path as Whole workout -> Fix, so
+  // a correction never clears or re-logs any other set.
+  const prevCard=cards.slice(0,cards.indexOf(next)).reverse().find(card=>card.classList.contains("recorded"));
   const segments=groups.map(g=>{
     const done=g.cards.filter(card=>card.classList.contains("recorded") && !card.classList.contains("cga-skipped")).length;
     return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%;height:${Math.round(done/g.cards.length*100)}%"></i></span>`;
@@ -2512,6 +2531,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
     ${focus && index===0 ? cgaPreflightPillHTML(currentRecord()) : ""}
     <div class="cga-progress" role="img" aria-label="${completed.filter(card=>!card.classList.contains("cga-skipped")).length} of ${cards.length} sets done${completed.some(card=>card.classList.contains("cga-skipped")) ? ", " + completed.filter(card=>card.classList.contains("cga-skipped")).length + " skipped" : ""}">${segments}</div>
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>
+    ${focus && prevCard ? `<button type="button" class="button cga-prev-set" data-cga-fix="${escapeHTML(flowCardKey(prevCard))}" aria-label="Back to the previous set to review or correct it"><span aria-hidden="true">‹</span> Previous set</button>` : ""}
     ${previewActive() ? `<details class="cga-preview-chip"><summary>Preview · synthetic data</summary><p>Control Room preview — synthetic isolation: nothing here is saved to a member journal. Guidance: ${cgaWorkoutDensity} (change in Workout settings). Week ${state.week+1} · Day ${state.day+1}.</p></details>` :
       !active ? `<details class="cga-preview-chip"><summary>Preview</summary><p>Review the workout before you start. Guidance: ${cgaWorkoutDensity} (change in Workout settings once started). Week ${state.week+1} · Day ${state.day+1}.</p></details>` : ""}`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))
