@@ -127,11 +127,31 @@ for(const zone of ["green","yellow","red"])assert.ok(effortStyle.includes(`data-
 assert.ok(progressSource.includes('id="last-set-effort"')&&progressSource.includes('paintLastSetEffort();')&&effortStyle.includes('.rpe-strip.confirmed i.on'));
 console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exact rating and rest-dock feedback verified');
 
+// Tracker hub (2026-12-21): read-only. The page, its scripts, and proof that
+// a stranger can neither import a workout nor post a Strava event.
+let trackerHTML='';
+for(let attempt=1;attempt<=6&&!trackerHTML.includes('Connected trackers &amp; priority');attempt++){
+  if(attempt>1) await new Promise(resolve=>setTimeout(resolve,5000));
+  const page=await request(origin+'/connected',{headers:{...headers,'Cache-Control':'no-cache'}});
+  assert.equal(page.status,200,'Connected equipment page did not open');
+  trackerHTML=await page.text();
+}
+for(const text of ['Connected trackers &amp; priority','Apple Health','Health Connect','Strava','File import','Quick log']) assert.ok(trackerHTML.includes(text),'Trackers page is missing: '+text);
+for(const [name,mark] of [['healthHub','createHealthHub'],['fileImport','parseWorkoutFile'],['trackersPage','tracker-file']]){
+  const script=await request(origin+'/integrations/'+name+'.js');
+  assert.equal(script.status,200); assert.ok((await script.text()).includes(mark),'Tracker script mismatch: '+name);
+}
+const strangerImport=await request(origin+'/api/integrations/import',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:'{}'});
+assert.equal(strangerImport.status,401);
+const forgedStrava=await request(origin+'/api/integrations/strava/webhook',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"subscription_id":0}'});
+assert.ok([403,503].includes(forgedStrava.status),'Forged Strava event was not refused');
+console.log('LIVE TRACKER HUB: trackers and priority page, import scripts, signed-out import refused, forged Strava event refused ('+forgedStrava.status+')');
+
 // Distinct CGA identity on the exact authenticated app, member and public pages.
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261221-livecoach'));
+assert.ok(shellHTML.includes('style.css?v=20261221-endflow'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -228,7 +248,7 @@ const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
   assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
   return live;
 }));
-assert.ok(shellHTML.includes('app.js?v=20261221-rpefix')&&shellHTML.includes('style.css?v=20261221-livecoach')&&shellHTML.includes('exercise-videos.js?v=20261221-photoreal1'));
+assert.ok(shellHTML.includes('app.js?v=20261221-endflow')&&shellHTML.includes('style.css?v=20261221-endflow')&&shellHTML.includes('exercise-videos.js?v=20261221-photoreal1'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -363,9 +383,13 @@ for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>F
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
   assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
-const liveStyle=await (await request(origin+'/style.css?v=20261221-livecoach',{headers:{'Cache-Control':'no-cache'}})).text();
+const liveStyle=await (await request(origin+'/style.css?v=20261221-endflow',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(liveStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'),'Live style.css mismatch');
 assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
+for(const marker of ['cga-end-screen','data-cga-end-back','data-cga-end-close','data-cga-end-open','Session notes','Workout complete'])
+  assert.ok(liveApp.includes(marker),'Live app.js is missing end-of-workout marker '+marker);
+assert.ok(liveStyle.includes('.cga-end-screen{position:fixed'),'Live CSS is missing the end-of-workout screen');
+console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish -> summary, X closes');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 // Master mandate §8, §10, §12: A/B pair colours, the independent set timer
 // (served byte-identical, executed live against a stub card) and opt-in cues.
@@ -533,7 +557,7 @@ console.log('LIVE TEMPLATE AUDIT: exact app.js; weighted sets with no history op
 const practiceApp=await (await request(origin+'/app.js?practice='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(practiceApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
 assert.ok(practiceApp.includes('function cgaPracticeRoundHTML(')&&practiceApp.includes('data-practice-log')&&practiceApp.includes('(0 for bodyweight)')&&practiceApp.includes('return !row?.done && !row?.skipped;'));
-const practiceStyle=await (await request(origin+'/style.css?v=20261221-livecoach',{headers:{'Cache-Control':'no-cache'}})).text();
+const practiceStyle=await (await request(origin+'/style.css?v=20261221-endflow',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.ok(practiceStyle.includes('body.cga-takeover.cga-practice .set-card:not([hidden])'));
 console.log('LIVE GUIDED PRACTICE: practice rounds share one screen and log with one control; weights asked, skipped drills kept skipped');
 

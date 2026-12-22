@@ -175,6 +175,10 @@ try {
   doc.querySelector("#finish").click();
   await waitFor(async () => (await journal(memberCookie))["0-0"]?.finished);
   const finished = (await journal(memberCookie))["0-0"];
+  check("circuit Finish lands on the full-screen summary with the score; X closes it",
+    !!doc.querySelector("#cga-end-screen.cga-end-summary") &&
+    /7 rounds/.test(doc.querySelector("#cga-end-screen").textContent) &&
+    (doc.querySelector("[data-cga-end-close]").click(), !doc.querySelector("#cga-end-screen")));
   const endProgress = doc.querySelector(".workout-panel details.workout-momentum");
   check("circuit completion shows Your progress below Finish, with a link to the full report",
     !!endProgress?.open && endProgress === doc.querySelector(".workout-panel")?.lastElementChild &&

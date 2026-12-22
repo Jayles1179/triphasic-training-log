@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copy to android/app/src/main/res/values/. The plugin's rationale screen
+     opens this page; it must be the same policy given in Play Console. -->
+<resources>
+    <string name="health_connect_privacy_policy_url">https://cgaathletics.fit/privacy</string>
+</resources>

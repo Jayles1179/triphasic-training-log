@@ -3,6 +3,7 @@ import {createHash as sha256Hash} from "node:crypto";
 import {dirname, join} from "node:path";
 import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
+import {stripTypeScriptTypes} from "node:module";
 
 // Anchor every path to this script's directory so the build works from any
 // working directory (Cloudflare Builds runs it from the repo root; the local
@@ -48,13 +49,23 @@ if (!process.argv.includes("--deploy")) {
     assets["/"+name] = await readFile(join(mediaDir,name),"base64");
   }
 }
+// Tracker integrations are TypeScript (src/integrations). Node strips the
+// types, so there is no compiler to install. The browser gets them as ES
+// modules under /integrations/; the Worker gets trackerCore inlined.
+const integrationsDir = join(root, "src", "integrations");
+const integrations = Object.fromEntries(await Promise.all((await readdir(integrationsDir)).filter(name => name.endsWith(".ts")).map(async name =>
+  [name.slice(0, -3), stripTypeScriptTypes(await readFile(join(integrationsDir, name), "utf8")).replace(/(from\s+"\.\/[\w-]+)\.ts"/g, '$1.js"')])));
+for (const name of ["healthHub", "fileImport", "trackersPage"]) assets[`/integrations/${name}.js`] = integrations[name];
+const trackerBundle = "const trackerCore = (()=>{\n" + integrations.trackerCore.replace(/^export /gm, "") +
+  "\nreturn {STRAVA_CACHE_MS, normalizePriority, normalizeWorkout, resolveWorkouts, sameSession, workoutsForModel};\n})();\nconst trackerHubSchema = " +
+  JSON.stringify(await readFile(join(root, "drizzle", "0002_tracker_hub.sql"), "utf8")) + ";\n";
 const worker = await readFile(join(root, "worker", "index.mjs"), "utf8");
 // App Store membership (iOS subscriptions, app accounts, public App Store
 // pages) — plain scripts in the bundle's scope, ahead of the worker.
 const membership = await readFile(join(root, "worker", "membership.mjs"), "utf8");
 const appPages = await readFile(join(root, "worker", "app-pages.mjs"), "utf8");
-// Connected equipment (Phase 1): plain script in the bundle's scope, ahead of the worker.
-const connected = await readFile(join(root, "worker", "connected.mjs"), "utf8");
+// Connected equipment and trackers: plain scripts in the bundle's scope, ahead of the worker.
+const connected = trackerBundle + (await Promise.all(["connected.mjs", "tracker-hub.mjs", "strava.mjs"].map(name => readFile(join(root, "worker", name), "utf8")))).join("\n");
 // The Sunday-baselines module is pure functions over journal documents;
 // it is inlined ahead of the worker so the members station renders its
 // numbers with the very code the harness suites and the baselines

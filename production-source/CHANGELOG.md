@@ -2,6 +2,22 @@
 
 - Replaced the exact Half-kneeling thoracic rotation illustration with Jason's individually reviewed original two-phase guide, globally through the shared exercise media catalog. Same exercise key and asset slug; 1440 × 960 WebP and review integrity metadata recorded. All templates inherit the change without modifying programming or logging.
 - Future original render intake: match only verified exact exercise names, inspect both positions, update the central catalog and quality manifest, test and deploy through the existing GitHub gate. Record deployment evidence before declaring completion.
+## 2026-12-21 · Tracker hub: Apple Health, Health Connect, file import and Strava groundwork
+
+- One canonical store, `external_workouts` (`drizzle/0002_tracker_hub.sql`), replaces Phase 1's `imported_workouts`. Existing quick logs are copied across once; the old table is left untouched. Every source's record is kept and the member's priority order picks one per session on read, so nothing is counted twice and changing the order also changes past workouts.
+- Connected equipment gains "Connected trackers & priority" and GPX/TCX/CSV import with a preview. Files are read in the browser; FIT gets a clear "export as TCX or GPX" message.
+- `src/integrations/healthHub.ts` reads workouts through @capgo/capacitor-health (iOS now; Android when an Android app exists). Workouts CGA itself saved to Apple Health are left out. Saving workouts to Apple Health is unchanged.
+- Strava OAuth, webhook, revoke, 6-day expiry and an hourly cleanup are built and OFF: they need four secrets and a paid Strava subscription. Strava rows cannot be stored without the AI restriction and an expiry (database CHECK), and `modelWorkouts()` drops them.
+- Privacy policy, iOS usage text and App Store notes updated: the app can now read Health workouts when a member connects it.
+- Tests: test-harness/tracker-hub.test.mjs, connected-equipment.check.mjs. Setup and limits: docs/TRACKER_HUB.md. Awaiting verification until the deploy run passes its live tracker check. Rollback: revert this merge (quick logs made after it stay in `external_workouts`).
+
+## 2026-12-21 · End-of-workout notes and summary screens
+
+- Completing the last set (straight, superset A/B, circuit/timed alike) now fills the screen with Session notes: the existing notes field, Actual duration, Avg RPE, Volume, "Send to Apple Health on finish" checkbox and Finish workout button are relocated into a full-screen graphite overlay with the same ids, handlers and values, so saving, journal sync and the Apple Health hand-off are unchanged. The Finish menu opens the same screen for an early finish, with the unfinished-sets line; skipping the final open set opens it too.
+- Back to workout returns to the sets with notes/duration/Apple Health choice intact; an "All sets logged — Finish / session notes" affordance reopens it, and editing a set then re-completing returns to notes automatically.
+- Finish fills the screen with the workout summary in large type: duration, Avg RPE, volume, sets completed, exercises (plus skipped/circuit score where they apply), tallies, session notes and the existing session recap/trophies. The ✕ in the corner closes to My programs (or the workouts home) with the session saved and syncing; the overlay covers Finish so a second tap cannot double-save or double-send to Apple Health.
+- Coach bubble and workout-clock dock are hidden on both screens; safe-area padding, 48px+ labelled targets, dialog semantics, Escape = Back/Close, notes screen scrolls with Finish sticky at the bottom so the keyboard never traps it.
+- Jason's directive Dec 21, 2026, 7:15 PM ET. Regression tests: test-harness/end-workout-flow.check.mjs (21 checks). Rollback: revert this merge.
 
 ## 2026-12-21 · Five original exercise photo guides (Refs #111)
 

@@ -85,7 +85,7 @@ Tracking: **No** (no data used to track; no third-party advertising or analytics
 | Contact Info → Name | Yes | Yes | App Functionality |
 | Contact Info → Email Address | Yes | Yes | App Functionality |
 | Health & Fitness → Fitness | Yes | Yes | App Functionality, Product Personalization |
-| Health & Fitness → Health (limitations, readiness inputs; HRV/RHR only if entered) | Yes | Yes | App Functionality, Product Personalization |
+| Health & Fitness → Health (limitations, readiness inputs; HRV/RHR only if entered; workout heart rate and calories only if Apple Health is connected) | Yes | Yes | App Functionality, Product Personalization |
 | Purchases → Purchase History | Yes | Yes | App Functionality, Analytics |
 | Identifiers → User ID | Yes | Yes | App Functionality |
 | User Content → Customer Support | Yes | Yes | App Functionality |

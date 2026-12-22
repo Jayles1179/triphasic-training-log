@@ -2072,7 +2072,7 @@ function staticAssetResponse(request, url) {
 }
 
 const worker = {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // The gateway hosts answer before anything else: www folds into the
     // apex, the apex root serves the gateway page, and every other apex
@@ -2100,9 +2100,9 @@ const worker = {
     const membershipResponse = await membershipRoutes(request, env, url);
     if (membershipResponse) return membershipResponse;
     const account = await accountForRequest(request, env);
-    // Connected equipment: the page, its API and the (off-until-configured)
-    // Strava webhook — worker/connected.mjs.
-    const connectedResponse = await connectedRoutes(request, env, account, url);
+    // Connected equipment and trackers: the page, imports and the
+    // (off-until-configured) Strava routes — worker/connected.mjs.
+    const connectedResponse = await connectedRoutes(request, env, account, url, ctx);
     if (connectedResponse) return connectedResponse;
     // Custom training is a separate account-scoped local module; existing
     // program journals, entitlement routing and screening are untouched.
@@ -2459,7 +2459,11 @@ function withSecurityHeaders(response) {
   return new Response(response.body, {status:response.status, statusText:response.statusText, headers});
 }
 export default {
-  async fetch(request, env) {
-    return withSecurityHeaders(await withRenewedSession(request, env, await worker.fetch(request, env)));
+  async fetch(request, env, ctx) {
+    return withSecurityHeaders(await withRenewedSession(request, env, await worker.fetch(request, env, ctx)));
+  },
+  // Hourly: tracker data expiry and unfinished Strava work (tracker-hub.mjs).
+  async scheduled(controller, env) {
+    await trackerMaintenance(env);
   }
 };
