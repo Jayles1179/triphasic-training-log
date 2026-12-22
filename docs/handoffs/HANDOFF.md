@@ -9,14 +9,19 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - **Batch / issue:** #174 CGA Development Operations 2.0 — governance freeze
   and batched delivery.
 - **Branch:** `ops/issue-174-governance-cutover`
-- **Base:** `main` at `720a9d74e6f108566696cfc19d2df2c0088d07be`
+- **Base:** `main` at `e54505e` (latest synchronized main; branch also merged
+  current main at `e54505e` to stay mergeable).
 - **Backup:** `backup/pre-governance-20261222` at `720a9d74e6f108566696cfc19d2df2c0088d07be`
-  (existing branch; `main` has not advanced since the backup).
+  (existing branch; main advanced after the backup through PRs #176 and
+  #180–#184).
 - **Active builder:** Freebuff. **Independent auditor:** opposite-model reviewer
   / repository owner (required approval pending).
-- **Batch lock:** `docs/governance/batch-lock.json` is bootstrapped here with
-  freeze active and batch state `open`; the governance PR is authorized by
-  `GOVERNANCE-AUTHORIZED` in owner-authored Issue #174.
+- **Batch lock:** `docs/governance/batch-lock.json` is added by this governance
+  PR and, once this PR is approved and merged, pre-authorizes the Issue #174
+  agent-operations and security-triage batch on
+  `feat/security-reachability-triage` (builder Freebuff, independent auditor,
+  restricted allowed_paths, freeze lifted for this batch). The governance PR
+  itself is authorized by `GOVERNANCE-AUTHORIZED` in owner-authored Issue #174.
 
 ### Changed files
 
@@ -67,10 +72,13 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 ### Next command
 
-- After required approval: run the governance PR merge (squash), wait for
-  **Deploy Triphasic Training Log** on `main`, verify live production, then
-  update `QUEUE.md` and this handoff with the verified deploy run and close
-  Issue #174. Only after that resume the consolidated UI polish batch.
+- After required independent approval: run the governance PR merge (squash),
+  wait for **Deploy Triphasic Training Log** on `main`, verify live production,
+  then install the agent-operations package into the authorized
+  `feat/security-reachability-triage` batch, run its tests and independent
+  audit, deploy through the same workflow, verify production, update `QUEUE.md`
+  and this handoff with the verified deploy run, and close Issue #174. Only
+  after that resume the consolidated UI polish batch.
 
 ## Handoff template
 
