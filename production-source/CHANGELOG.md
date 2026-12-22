@@ -46,6 +46,12 @@
 - The "Preview" chip uses the template's own muted and line colours instead of fixed dark-theme colours (1.7:1 on the light theme before).
 - A WCAG AA contrast scan of the active set screen in all 12 templates found no remaining text below 4.5:1 (3:1 for large text).
 
+
+## 2026-12-21 · Half-kneeling thoracic rotation photo guide (Refs #111)
+
+- Replaced the exact Half-kneeling thoracic rotation illustration with Jason's individually reviewed original two-phase guide, globally through the shared exercise media catalog. Same exercise key and asset slug; 1440 × 960 WebP and review integrity metadata recorded. All templates inherit the change without modifying programming or logging.
+- Future original render intake: match only verified exact exercise names, inspect both positions, update the central catalog and quality manifest, test and deploy through the existing GitHub gate. Record deployment evidence before declaring completion.
+
 ## 2026-12-21 · Tracker hub: Apple Health, Health Connect, file import and Strava groundwork
 
 - One canonical store, `external_workouts` (`drizzle/0002_tracker_hub.sql`), replaces Phase 1's `imported_workouts`. Existing quick logs are copied across once; the old table is left untouched. Every source's record is kept and the member's priority order picks one per session on read, so nothing is counted twice and changing the order also changes past workouts.
