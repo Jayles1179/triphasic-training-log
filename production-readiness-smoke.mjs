@@ -399,9 +399,9 @@ console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish 
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 // Master mandate §8, §10, §12: A/B pair colours, the independent set timer
 // (served byte-identical, executed live against a stub card) and opt-in cues.
-const liveTimer=await (await request(origin+'/set-timer.js?v=20261219-guide',{headers:{'Cache-Control':'no-cache'}})).text();
+const liveTimer=await (await request(origin+'/set-timer.js?v=20261222-voice',{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(liveTimer,await readFile(new URL('./production-source/web/set-timer.js',import.meta.url),'utf8'),'Live set-timer.js mismatch');
-assert.ok(shellHTML.includes('set-timer.js?v=20261219-guide'),'Live shell does not load the set timer');
+assert.ok(shellHTML.includes('set-timer.js?v=20261222-voice'),'Live shell does not load the set timer');
 const timerCtx=vm.createContext({localStorage:{getItem:()=>null,setItem(){},removeItem(){}},document:{addEventListener(){},querySelectorAll:()=>[]},window:{},navigator:{},setInterval:()=>0,Date,Math,JSON,String,Number,Map,Set,escapeHTML:v=>String(v)});
 vm.runInContext(liveTimer+';this.T={cgaSetTimerSeconds,cgaSetTimerHTML,cgaSpeak};',timerCtx);
 assert.equal(timerCtx.T.cgaSetTimerSeconds({unit:'sec/side',target:30}),30);

@@ -1,3 +1,8 @@
+## 2026-12-22 · Spoken cues: deeper, quicker voice
+
+- The opt-in spoken cues used the phone's default voice at normal speed, which sounded thin and slow. They now speak lower and 15% faster, with a male US voice already on the phone where there is one. Phones without one keep their default voice, lower and faster. Off by default, as before; no audio files, downloads or paid voice service.
+- How it sounds depends on the voices each phone has, so it still needs a listen on a real iPhone.
+
 ## 2026-12-22 · Live check for the My Progress hub (Issue #178)
 
 - The deploy's authenticated readiness smoke now checks the hub on production. The served `progress-hub.js` must equal the tested source and revalidate on every launch, so installed home-screen apps update. The live `app.js` must load it only on My progress. Goal capping and easing, consistency across a recovery week, muscle coverage and member-local dates are checked on the published file with synthetic inputs (no member data).

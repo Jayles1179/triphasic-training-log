@@ -94,6 +94,21 @@ function cgaVibrate(pattern = 200) {
   try { navigator.vibrate?.(pattern); } catch {}
 }
 function cgaVoiceOn() { return cgaStoredPref(CGA_VOICE_KEY, false); }
+// Delivery (Jason, 2026-12-22): deep, quick and energetic, not slow or thin.
+// Uses a male US voice already on the phone, best first; a phone without one
+// keeps its default voice, still lower and faster. Nothing is downloaded.
+const CGA_SPEECH_RATE = 1.15, CGA_SPEECH_PITCH = 0.8;
+const CGA_SPEECH_VOICES = [/^(Evan|Nathan|Tom)\b/i, /^(Alex|Aaron)\b/i, /^Microsoft (Andrew|Guy|Christopher|Mark|David)\b/i, /^en-us-x-(iom|iol|tpd)\b/i, /^(Reed|Rocko|Eddy)\b/i];
+function cgaSpeechVoice(synth) {
+  try {
+    const voices = [...(synth.getVoices?.() ?? [])].filter(v => /^en[-_]US/i.test(v.lang));
+    for (const name of CGA_SPEECH_VOICES) {
+      const found = voices.filter(v => name.test(v.name));
+      if (found.length) return found.find(v => /premium|enhanced|natural/i.test(v.name)) ?? found[0];
+    }
+  } catch {}
+  return null;
+}
 function cgaSpeak(text) {
   if (!cgaVoiceOn() || !text) return false;
   try {
@@ -101,7 +116,9 @@ function cgaSpeak(text) {
     if (!synth || typeof SpeechSynthesisUtterance !== "function") return false;
     synth.cancel();
     const say = new SpeechSynthesisUtterance(text);
-    say.rate = 1; say.lang = "en-US";
+    say.lang = "en-US"; say.rate = CGA_SPEECH_RATE; say.pitch = CGA_SPEECH_PITCH;
+    const voice = cgaSpeechVoice(synth);
+    if (voice) say.voice = voice;
     synth.speak(say);
     return true;
   } catch { return false; }
