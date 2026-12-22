@@ -862,7 +862,7 @@ function workoutClockHTML(record) {
       <button type="button" class="rest-chip ready" data-rest-ready>Ready →</button>
     </div>
     <a class="cga-workout-coach" href="#trainer" aria-label="Open CGA Coach, your in-app training guide">Coach</a>
-    <p id="cga-rest-tip" class="cga-rest-tip" hidden></p>
+    <details id="cga-rest-tip" class="cga-rest-tip" hidden><summary>Rest tip</summary><p data-cga-rest-tip-text></p></details>
     <div id="last-set-effort" class="last-set-effort" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     ${notice}
   </div>`;
@@ -1307,7 +1307,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   return `<div class="set-card ${confirmed || skipped ?"recorded":""}${skipped ? " cga-skipped" : ""}${(confirmed || skipped) && !flowClass ? " collapsed" : ""}${flowClass}"${pairSide ? ` data-pair="${pairSide}"` : ""} data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
-    ${pairSide ? `<div class="cga-pair-label"><span class="cga-pair-letter" aria-hidden="true">${pairSide}</span>Exercise ${pairSide}<small>${pairSide==="A" ? "then B" : "after A"}</small></div>` : ""}<div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
+    <span class="cga-rest-next-label">Next set</span>${pairSide ? `<div class="cga-pair-label"><span class="cga-pair-letter" aria-hidden="true">${pairSide}</span>Exercise ${pairSide}<small>${pairSide==="A" ? "then B" : "after A"}</small></div>` : ""}<div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
     <div class="set-target"><strong>${setNumber} ${index+1}${exercise.sets ? " of " + exercise.sets : ""}</strong><span class="set-kind">${exercise.weighted ? "Weighted exercise" : "Bodyweight exercise"}</span></div>
     <p class="set-prescription">${alreadyLogged ? "Logged as " + escapeHTML(exercise.name) :
       "Target · " + dose(exercise)}${rest ? " · Rest " + rest.text : ""}</p>
@@ -2824,6 +2824,11 @@ function cgaApplyWorkoutFocus(scroll=false) {
     if (!input || !hint || !ex || !ex.weighted || ex.unit!=="reps") continue;
     const held=record.sets?.[card.dataset.rowLogKey]?.[card.dataset.rowSet];
     const touched=touchedLoadFields.has(loadTouchKey(ex,index)) || validNumber(held?.load);
+    const heroWeight=card.querySelector(".cga-live-weight strong");
+    if (heroWeight?.dataset.cgaBaseWeight!==undefined) {
+      heroWeight.textContent=heroWeight.dataset.cgaBaseWeight;
+      delete heroWeight.dataset.cgaBaseWeight;
+    }
     // Restore the original hint/default before recomputing; no compound reductions.
     if (card.dataset.cgaBaseHint!==undefined) {
       hint.textContent=card.dataset.cgaBaseHint;
@@ -2841,6 +2846,10 @@ function cgaApplyWorkoutFocus(scroll=false) {
     card.dataset.cgaBaseHint=hint.textContent;
     card.dataset.cgaBaseValue=input.value;
     hint.textContent=reduced==null?"Fatigue: choose a "+Math.round(fatigue.reduction*100)+"% lighter load":"Fatigue-adjusted: "+reduced+" lb"+(perHand?" per hand":"");
+    if (heroWeight) {
+      heroWeight.dataset.cgaBaseWeight=heroWeight.textContent;
+      heroWeight.textContent=reduced==null?"Choose lighter load":reduced+" lb"+(perHand?" per hand":"");
+    }
     if (!touched && reduced!=null) input.value=String(reduced);
   }
   for (const context of panel.querySelectorAll("[data-cga-exercise-context]")) {
@@ -2880,6 +2889,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
       // Mobile uses a separate scrolling exercise region above the timer.
       // Scroll that region rather than the fixed header when advancing.
       (window.innerWidth<=600 ? next : fits ? top : next).scrollIntoView({block:"start",behavior:"instant"});
+
     }
   }
 }
@@ -3083,6 +3093,7 @@ function updateTimer() {
   const banner = view.querySelector(".workout-clock");
   if (!banner) return;
   paintLastSetEffort();
+  banner.closest(".workout-panel")?.classList.toggle("cga-rest-active", Boolean(visible));
   const restLabel = banner.querySelector("#rest-label");
   const output = banner.querySelector("#timer");
   const stop = banner.querySelector("#stop-rest");
@@ -3099,7 +3110,8 @@ function updateTimer() {
     const showTip = Boolean(visible && !visible.finished && !cgaRestTipHidden);
     if (showTip && tip.dataset.tipKey !== visible.key) {
       tip.dataset.tipKey = visible.key;
-      tip.innerHTML = "<strong>Rest tip</strong> " + escapeHTML(cgaRestTipFor(visible.key)) +
+      tip.open = false;
+      tip.querySelector("[data-cga-rest-tip-text]").innerHTML = escapeHTML(cgaRestTipFor(visible.key)) +
         ' <button type="button" class="cga-rest-tip-hide" data-cga-rest-tip-hide aria-label="Hide rest tips">Hide</button>';
     }
     tip.hidden = !showTip;
@@ -3425,6 +3437,14 @@ function updateNextSet(card) {
     hint.textContent = text || "";
   }
   if (!within) return;
+  // Refresh the prominent recommendation and its explanation, not just the
+  // small hint/input. This is the same within-session advice already used
+  // by the logger; manual entries still take precedence in the input.
+  const coaching = next.querySelector("[data-cga-weight-guidance]");
+  if (coaching && !next.classList.contains("recorded")) {
+    coaching.outerHTML = cgaLiveCoachingHTML(exercise,index,within,null,
+      `try ~${within.weight}${within.units} (${within.reason})`,within.weight,null);
+  }
   const input = next.querySelector('input[data-field="load"]');
   const held = currentRecord().sets?.[exerciseLogKey(exercise)]?.[index];
   if (cgaPrefillable(input, loadTouchKey(exercise,index)) && !validNumber(held?.load)) {

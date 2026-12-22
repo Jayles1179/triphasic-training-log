@@ -504,6 +504,11 @@ const fallbackRecord={sets:{other:{"0":{done:true,load:10,value:8,rpe:8},"1":{do
 const priorAdvice=fallbackContext.f.cgaCompletedPrior(fallbackRecord,fallbackExercise,2);
 assert.equal(priorAdvice.load,10);assert.ok(fallbackContext.f.cgaFallbackNextWeight(fallbackExercise,priorAdvice).weight<10);
 assert.equal(fallbackContext.f.cgaFallbackNextWeight(fallbackExercise,{load:0,reps:8,rpe:8}).weight,0);
+assert.ok(weightsApp.includes('class="cga-rest-next-label">Next set') && weightsApp.includes('coaching.outerHTML = cgaLiveCoachingHTML'));
+assert.ok(liveStyle.includes('body.cga-takeover:not(.cga-circuit) .workout-panel.panel{') && liveStyle.includes('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center'));
+assert.ok(liveStyle.includes('--ink:#F5F7FA;--muted:#D7E3F0;--accent:#A5D8FF;--green:#86EFAC') && liveStyle.includes('flex:0 0 auto;width:100%;max-width:680px;margin:auto'));
+console.log('LIVE DARK CARD CONTRAST: scoped dark-surface colors and centered active exercise served in production');
+console.log('LIVE BOTTOM DOCK: matching mobile CSS and next-set recommendation refresh served in production');
 console.log('LIVE MOBILE DOCK REPAIR: in-flow Coach and timer, independently scrolling active exercise region, explicit load guidance and exact split-squat calibration');
 console.log('LIVE SET WEIGHTS: authored or history-based weight guidance, safe calibration when a safe starting load is unknown; edits recalculate app-filled weights only, never typed ones');
 // Skipped sets (master mandate §4/§11): the live app.js offers a skip that
