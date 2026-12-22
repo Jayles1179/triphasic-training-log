@@ -65,8 +65,10 @@ name: Auto-merge authorized bot PRs
 #   4. The branch names its commissioning issue (claude/issue-<N>-...), that
 #      issue's author is the repository owner, and REN-AUTHORIZED appears on
 #      its own line in that issue's body. (Fix A — see above.)
-#   5. No changed file touches .github/** — a bot PR can never alter the
-#      workflows that govern it, including this one. Full paginated list.
+#   5. No changed file touches .github/** or governance paths (CLAUDE.md,
+#      QUEUE.md, docs/handoffs/**, docs/governance/**, ops/governance-*,
+#      test-harness/governance-*) — a bot PR can never alter the workflows or
+#      governance records that govern it, including this one. Full paginated list.
 #   6. The PR tests workflow (pr-tests.yml: Python Test_*.py suite AND the
 #      Node cloudflare suite, one job) has a completed, SUCCESSFUL run for
 #      the PR's exact current head SHA, from a pull_request event. A stale
@@ -92,9 +94,10 @@ name: Auto-merge authorized bot PRs
 # Install: Ren installs this file unattended via the scoped token's
 # put-workflow command (contents API) once the token carries Contents +
 # Workflows write. No manual paste. Requires pr-tests.yml to be installed
-# too (rule 6 has nothing to read without it). If branch protection on main
-# ever requires a human review, the merge call fails and the failure path
-# comments that reason on the PR — Jason's tap remains the fallback.
+# too (rule 6 has nothing to read without it). Under the autonomous,
+# exception-based "main safety" ruleset (0 required human approvals), the
+# merge call still fails closed if a required check such as governance-guard
+# is missing or failing; the failure path comments that reason on the PR.
 # Rollback: delete this one file (or disable the workflow in the Actions
 # tab) and auto-merge stops instantly; nothing else depends on it.
 on:
@@ -221,15 +224,16 @@ jobs:
           # Rule 4: the marker, from the commissioning issue only (Fix A).
           [ "$MARKER" = "1" ] || fail_loud "no-marker" "no REN-AUTHORIZED marker in an owner-authored commissioning issue (branch names issue #${ISSUE_NO:-none}; markers in the PR body do not count)."
 
-          # Rule 5: no workflow files in the diff — full paginated list (Fix C).
-          # The REST files endpoint names the field "filename", not "path"
-          # (Fix H); a failed read declines loudly instead of dying mute.
+          # Rule 5: no workflow or governance files in the diff — full paginated
+          # list (Fix C). Keep this path set in sync with isGovernancePath in
+          # ops/governance-guard.mjs. The REST files endpoint names the field "filename",
+          # not "path" (Fix H); a failed read declines loudly instead of dying mute.
           GH_COUNT=$(gh api "repos/$GH_REPO/pulls/$PR/files" --paginate \
-                      --jq '[.[].filename | select(startswith(".github/"))] | length') \
-            || fail_loud "files-unreadable" "the PR file list could not be read, so the .github/** check cannot be proven."
-          echo "Changed files touching .github/: $GH_COUNT"
+                      --jq '[.[].filename | select(startswith(".github/") or . == "CLAUDE.md" or . == "QUEUE.md" or startswith("docs/handoffs/") or startswith("docs/governance/") or startswith("ops/governance-") or startswith("test-harness/governance-"))] | length') \
+            || fail_loud "files-unreadable" "the PR file list could not be read, so the governance-path check cannot be proven."
+          echo "Changed files touching protected governance paths: $GH_COUNT"
           [ "$GH_COUNT" = "0" ] \
-            || fail_loud "workflow-files" "the diff touches .github/**, which bot PRs may never change."
+            || fail_loud "governance-files" "the diff touches .github/** or governance paths (CLAUDE.md, QUEUE.md, docs/handoffs/**, docs/governance/**, ops/governance-*), which bot PRs may never change."
 
           # Rule 6: PR tests green for THIS head SHA (both suites, one job).
           RUN=$(gh api "repos/$GH_REPO/actions/workflows/pr-tests.yml/runs?head_sha=$SHA&event=pull_request&per_page=5" \
@@ -270,7 +274,7 @@ jobs:
                -f commit_title="Auto-merge PR #$PR (REN-AUTHORIZED, tests green for ${SHA:0:7})" >/dev/null; then
             gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH" >/dev/null 2>&1 \
               || echo "Note: branch $BRANCH was not deleted (already gone or protected)."
-            gh pr comment "$PR" --body "<!-- auto-merge-bot-prs: merged @${SHA:0:7} -->Auto-merged: claude/ branch, REN-AUTHORIZED marker in the owner-authored commissioning issue, PR tests green for head ${SHA:0:7}, no .github/** changes. Squash-merged via the SHA-pinned merge call; branch deleted." >/dev/null || true
+            gh pr comment "$PR" --body "<!-- auto-merge-bot-prs: merged @${SHA:0:7} -->Auto-merged: claude/ branch, REN-AUTHORIZED marker in the owner-authored commissioning issue, PR tests green for head ${SHA:0:7}, no .github/** or governance changes. Squash-merged via the SHA-pinned merge call; branch deleted." >/dev/null || true
             echo "MERGED PR #$PR at ${SHA:0:7}"
           else
             # A concurrent evaluation may have merged first (Fix F): that is
