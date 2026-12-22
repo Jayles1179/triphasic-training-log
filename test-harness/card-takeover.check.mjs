@@ -263,6 +263,9 @@ try {
   click(doc.querySelector("#finish"));
   await until(() => doc.querySelector("#finish")?.textContent === "Reopen workout");
   check("finished workout hides the transient last-set effort", doc.querySelector("#last-set-effort")?.hidden===true);
+  check("Finish lands on the full-screen summary; X closes it",
+    !!doc.querySelector("#cga-end-screen.cga-end-summary") &&
+    (click(doc.querySelector("[data-cga-end-close]")), !doc.querySelector("#cga-end-screen")));
   const endProgress = doc.querySelector(".workout-panel details.workout-momentum");
   check("completed workout displays progress at the end, expanded for the recap",
     !!endProgress?.open && endProgress === doc.querySelector(".workout-panel")?.lastElementChild &&

@@ -238,7 +238,7 @@ function cgaPreflightPillHTML(record) {
   return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
 }
 function cgaStartWorkout() {
-    cgaLookBack=false; cgaFinishing=false; cgaFixKey=null;
+    cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaEndStage=null;
     if (furnaceProgram) {
       persist(); render();
       view.querySelector(".circuit-moves")?.scrollIntoView({block:"start",behavior:"instant"});
@@ -2458,6 +2458,15 @@ let cgaFullWorkout = false;
 // finish section; Pause freezes the clock and shows the normal page.
 let cgaLookBack = false;
 let cgaFinishing = false;
+// End-of-workout flow (Jason, 2026-12-21): completing the last set fills
+// the screen with Session notes; Finish fills it with the workout
+// summary; the summary's X closes back to programs/home. View state
+// only — notes, duration and the Apple Health choice already persist
+// through the existing field handlers, so Back and re-entry lose
+// nothing and the finish itself is the existing handler, unchanged.
+let cgaEndStage = null; // "notes" | "summary" | null
+let cgaEndSession = null;
+let cgaEndFocusPending = false;
 let cgaFixKey = null;
 let cgaFocusSession = null;
 let cgaResumePending = true;
@@ -2571,6 +2580,151 @@ function cgaBarMenusHTML(record) {
 function cgaBarRowHTML() {
   return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button><button type="button" class="button" data-cga-finish aria-expanded="${cgaFinishMenu}">Finish</button></div>`;
 }
+
+// ---- End-of-workout screens (Jason, 2026-12-21) --------------------------
+// The notes screen relocates the EXISTING finish nodes (notes field,
+// duration/Avg RPE/volume row, Apple Health checkbox, Finish button —
+// plus the FURNACE score section) into a full-screen overlay, so every
+// id, handler, value and the Apple Health hand-off behave exactly as
+// before. A re-render rebuilds those nodes from the record and the
+// paint moves them again; Back is just a stage clear + render.
+function cgaEndAllRecorded(panel) {
+  const cards=[...panel.querySelectorAll(".set-card")];
+  return cards.length>0 && cards.every(card=>card.classList.contains("recorded"));
+}
+function cgaOpenEndNotes() {
+  cgaEndStage="notes";
+  cgaEndSession=keyFor(state.week,state.day);
+  cgaEndFocusPending=true;
+  cgaFinishing=true; cgaFixKey=null; cgaLookBack=false; cgaFinishMenu=false;
+}
+function cgaEndSummaryMetrics(record) {
+  const summary=typeof dashSessionSummary==="function" ? dashSessionSummary(record) : null;
+  const skipped=Object.values(record.sets ?? {}).flatMap(rows=>Object.values(rows ?? {}))
+    .filter(row=>row?.skipped).length;
+  const avg=sessionAvgRpe(record);
+  const duration=validNumber(record.duration) ? `${record.duration} min`
+    : record.workoutElapsedMs != null ? elapsedText(record)
+    : record.circuitElapsedMs != null ? clockText(Math.floor(record.circuitElapsedMs/1000)) : "—";
+  const metrics=[
+    ["Duration",duration,"blue"],
+    ["Avg RPE",avg===null ? "—" : avg.toFixed(1),"green"],
+    ["Volume",summary?.tonnage>0 ? dashLb(summary.tonnage) : "—","orange"],
+    ["Sets completed",summary ? String(summary.completedSets) : "—","blue"],
+    ["Exercises",summary ? String(Object.keys(summary.exercises ?? {}).length) : "—","green"]
+  ];
+  if (skipped) metrics.push(["Sets skipped",String(skipped),"orange"]);
+  if (validNumber(record.scoreRounds) || validNumber(record.scoreReps))
+    metrics.push(["Circuit score",`${record.scoreRounds ?? 0} rounds · ${record.scoreReps ?? 0} reps`,"blue"]);
+  if (validNumber(record.scoreSeconds) && record.scoreSeconds>0)
+    metrics.push(["Finish time",clockText(record.scoreSeconds),"green"]);
+  return {summary,metrics};
+}
+function cgaPaintEndFlow(panel) {
+  const record=currentRecord();
+  const sessionKey=keyFor(state.week,state.day);
+  if (cgaEndSession!==sessionKey) { cgaEndStage=null; cgaEndSession=sessionKey; }
+  if (cgaEndStage==="notes" && record.finished) cgaEndStage="summary";
+  if (cgaEndStage==="summary" && !record.finished) cgaEndStage=null;
+  document.body.classList.toggle("cga-end-notes",cgaEndStage==="notes");
+  document.body.classList.toggle("cga-end-summary",cgaEndStage==="summary");
+  let banner=panel.querySelector("#cga-end-return");
+  const showReturn=!cgaEndStage && !record.finished && cgaEndAllRecorded(panel);
+  if (showReturn) {
+    if (!banner) {
+      banner=document.createElement("button");
+      banner.type="button"; banner.id="cga-end-return"; banner.className="cga-end-return";
+      banner.setAttribute("data-cga-end-open","");
+      banner.innerHTML="<span aria-hidden=\"true\">✓</span> All sets logged — Finish / session notes";
+      panel.append(banner);
+    }
+  } else banner?.remove();
+  let screen=panel.querySelector("#cga-end-screen");
+  if (!cgaEndStage) { screen?.remove(); return; }
+  if (screen && screen.dataset.stage!==cgaEndStage) { screen.remove(); screen=null; }
+  const session=getSession(state.week,state.day,record);
+  if (!screen) {
+    screen=document.createElement("section");
+    screen.id="cga-end-screen";
+    screen.className="cga-end-screen cga-end-"+cgaEndStage;
+    screen.dataset.stage=cgaEndStage;
+    screen.setAttribute("role","dialog");
+    screen.setAttribute("aria-modal","true");
+    screen.setAttribute("aria-labelledby","cga-end-title");
+    if (cgaEndStage==="notes") {
+      const allDone=cgaEndAllRecorded(panel) || (furnaceProgram && !panel.querySelector(".set-card"));
+      screen.innerHTML=`<div class="cga-end-inner">
+        <div class="cga-end-head">
+          <button type="button" class="button cga-end-back" data-cga-end-back aria-label="Back to workout to review or change a set"><span aria-hidden="true">←</span> Back to workout</button>
+          <p class="cga-end-eyebrow">${allDone ? "✓ Workout complete" : "Finish workout"}</p>
+          <h2 id="cga-end-title" tabindex="-1">Session notes</h2>
+          <p class="cga-end-sub">${escapeHTML(session.name)} — how did it go? Notes save as you type.</p>
+        </div>
+        <div class="cga-end-body"></div>
+      </div>`;
+    } else {
+      const {summary,metrics}=cgaEndSummaryMetrics(record);
+      screen.innerHTML=`<div class="cga-end-inner">
+        <button type="button" class="cga-end-close" data-cga-end-close aria-label="Close summary and return to programs"><span aria-hidden="true">✕</span></button>
+        <div class="cga-end-head">
+          <p class="cga-end-eyebrow">✓ Saved to your log</p>
+          <h2 id="cga-end-title" tabindex="-1">Workout complete</h2>
+          <p class="cga-end-sub">${escapeHTML(session.name)}</p>
+        </div>
+        <div class="cga-end-metrics">${metrics.map(([label,value,tone])=>
+          `<div class="cga-end-metric" data-tone="${tone}"><span>${label}</span><strong>${escapeHTML(value)}</strong></div>`).join("")}
+        </div>
+        ${summary && typeof dashTalliesLine==="function" ? dashTalliesLine(summary) : ""}
+        ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
+        <div class="cga-end-body"></div>
+        <p class="cga-end-saved">Session saved and syncing to your journal. Tap ✕ to close.</p>
+      </div>`;
+    }
+    panel.append(screen);
+  }
+  const body=screen.querySelector(".cga-end-body");
+  if (cgaEndStage==="notes") {
+    // Move the existing finish nodes in, in reading order. Each lookup
+    // skips nodes already inside the overlay, so repainting is a no-op.
+    const take=selector=>{ const node=panel.querySelector(selector);
+      if (node && !screen.contains(node)) body.append(node); };
+    take(".circuit-score");
+    const notesField=panel.querySelector("#notes")?.closest("label.field");
+    if (notesField && !screen.contains(notesField)) body.append(notesField);
+    take("#cga-unfinished");
+    take(".finish-row");
+    take(".avg-rpe-breakdown");
+    for (const node of [...panel.querySelectorAll(".health-export")])
+      if (!screen.contains(node)) body.append(node);
+    take(".rpe-health-send");
+    const finishButton=panel.querySelector("#finish");
+    const actions=finishButton?.closest(".actions");
+    if (actions && !screen.contains(actions)) body.append(actions);
+    else if (finishButton && !screen.contains(finishButton)) body.append(finishButton);
+  } else {
+    const recap=panel.querySelector(".session-recap");
+    if (recap && !screen.contains(recap)) body.append(recap);
+  }
+  if (cgaEndFocusPending) {
+    cgaEndFocusPending=false;
+    screen.querySelector(cgaEndStage==="summary" ? "[data-cga-end-close]" : "#cga-end-title")
+      ?.focus({preventScroll:true});
+  }
+}
+function cgaEndBack() {
+  cgaEndStage=null; cgaFinishing=false;
+  render();
+  window.scrollTo?.(0,0);
+}
+function cgaEndClose() {
+  cgaEndStage=null; cgaFinishing=false;
+  if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
+  const programs=document.querySelector('a[href="/programs"]');
+  if (programs) { window.location.href="/programs"; return; }
+  if (location.hash!=="#workouts") location.hash="workouts";
+  render();
+  window.scrollTo?.(0,0);
+}
 function cgaRestartable(record) {
   return !!record && !record.finished && (!!record.workoutStartedAt || record.workoutElapsedMs != null ||
     !!record.circuitStartedAt || record.circuitElapsedMs != null ||
@@ -2601,7 +2755,7 @@ function cgaRestartDay() {
   // A deletion intent survives reloads, so a stale server snapshot can't revive the workout.
   if (typeof queueJournalReset==="function") queueJournalReset(key);
   delete state.sessions[key];
-  cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false;
+  cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false; cgaEndStage=null;
   persist();
   if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
   render();
@@ -2673,7 +2827,7 @@ function cgaApplyCircuitFocus(panel) {
   const moves=panel.querySelector(".circuit-moves");
   if (!timer || !moves) return;
   const started=!record.finished && !!(record.circuitStartedAt || record.circuitElapsedMs != null);
-  const focus=started && !cgaLookBack && !cgaFinishing;
+  const focus=started && !cgaLookBack && !cgaFinishing && !cgaEndStage;
   const lookBack=started && cgaLookBack;
   document.body.classList.toggle("cga-takeover",focus);
   document.body.classList.toggle("cga-circuit",focus || lookBack);
@@ -2719,14 +2873,16 @@ function cgaApplyCircuitFocus(panel) {
         `<tr class="done"><td>${i+1}</td><td>${escapeHTML(move.name)}</td><td>${escapeHTML(move.dose)}</td></tr>`).join("")}</tbody></table></section>
       ${moveList.map(move=>`<section class="cga-lb-ex"><h3>${escapeHTML(move.name)}</h3><p class="muted">${escapeHTML(move.detail)}</p>${move.brief?`<p class="muted">${escapeHTML(move.brief)}</p>`:""}</section>`).join("")}`;
   }
+  cgaPaintEndFlow(panel);
 }
 function cgaApplyWorkoutFocus(scroll=false) {
   const panel=view.querySelector(".workout-panel");
-  document.body.classList.remove("cga-takeover","cga-lookback","cga-circuit","cga-coach-sheet");
+  document.body.classList.remove("cga-takeover","cga-lookback","cga-circuit","cga-coach-sheet","cga-end-notes","cga-end-summary");
   if (!panel || activeTab()!=="workouts") return;
   const cards=[...panel.querySelectorAll(".set-card")];
   if (!cards.length) { // FURNACE circuits: the clock and the round's moves take over instead.
     if (furnaceProgram) cgaApplyCircuitFocus(panel);
+    else cgaPaintEndFlow(panel);
     cgaPaintDensity(panel);
     return;
   }
@@ -2764,7 +2920,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
   const paused=!record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null;
   panel.classList.toggle("cga-preview",!active && !paused && !record.finished);
   cgaPaintPreview(panel);
-  const focus=active && !paused && !cgaFullWorkout && !cgaLookBack && !cgaFinishing && !!next;
+  const focus=active && !paused && !cgaFullWorkout && !cgaLookBack && !cgaFinishing && !cgaEndStage && !!next;
   const lookBack=active && cgaLookBack;
   const previousFocusCard=document.activeElement?.closest('.set-card');
   panel.classList.add("cga-flow");
@@ -2892,6 +3048,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
 
     }
   }
+  cgaPaintEndFlow(panel);
 }
 
 // Tempo Bar tool (REC-TUT-001): exercises carrying a prescribed tempo get a
@@ -3342,7 +3499,19 @@ function advanceSet(button) {
     paintLastSetEffort();
     startSetRest(card);
   }
-  if (saved) { advanceFlow(card); cgaApplyWorkoutFocus(true); }
+  if (saved) {
+    advanceFlow(card);
+    // Last set logged (superset/circuit/timed alike — document order):
+    // the session-notes screen takes over. The rest timer has no next
+    // set to guard, so it stops; the workout clock keeps running
+    // until Finish, exactly as before.
+    const panel=view.querySelector(".workout-panel");
+    if (panel && cgaEndAllRecorded(panel) && !currentRecord().finished) {
+      if (activeRest?.session===keyFor(state.week,state.day)) stopRest();
+      cgaOpenEndNotes();
+    }
+    cgaApplyWorkoutFocus(true);
+  }
   if (saved && !furnaceProgram) refreshRpeChallenges();
   // Conjugate: the ME panel — top set so far, the two-miss shutdown
   // line, the Week 8 save-my-best button — is live state, refreshed
@@ -3624,12 +3793,17 @@ view.addEventListener("click",event=>{
     return;
   }
   if (button.hasAttribute("data-cga-menu-finish")) {
-    cgaFinishMenu=false;
-    cgaFinishing=true; cgaFixKey=null;
+    cgaOpenEndNotes();
     cgaApplyWorkoutFocus(false);
-    (view.querySelector(".circuit-score") ?? view.querySelector(".finish-row"))?.scrollIntoView({block:"start",behavior:"instant"});
     return;
   }
+  if (button.hasAttribute("data-cga-end-open")) {
+    cgaOpenEndNotes();
+    cgaApplyWorkoutFocus(false);
+    return;
+  }
+  if (button.hasAttribute("data-cga-end-back")) { cgaEndBack(); return; }
+  if (button.hasAttribute("data-cga-end-close")) { cgaEndClose(); return; }
   if (button.hasAttribute("data-cga-full")) {
     cgaFullWorkout=!cgaFullWorkout;
     cgaApplyWorkoutFocus(!cgaFullWorkout);
@@ -4041,6 +4215,16 @@ view.addEventListener("click",event=>{
     persist();
     scheduleJournalSync(0);
     render();
+    // Skipping the final open set completes the workout the same way
+    // logging it does: session notes fill the screen.
+    if (button.hasAttribute("data-skip-set")) {
+      const panel=view.querySelector(".workout-panel");
+      if (panel && cgaEndAllRecorded(panel) && !currentRecord().finished) {
+        if (activeRest?.session===keyFor(state.week,state.day)) stopRest();
+        cgaOpenEndNotes();
+        cgaApplyWorkoutFocus(false);
+      }
+    }
     if (button.hasAttribute("data-unskip-set")) view.querySelector(`[data-row-log-key="${CSS.escape(card.dataset.rowLogKey)}"][data-row-set="${card.dataset.rowSet}"] input[data-field]`)?.focus({preventScroll:true});
   } else if (button.hasAttribute("data-next-set")) {
     const fixing=cgaFixKey && flowCardKey(button.closest(".set-card"))===cgaFixKey;
@@ -4139,11 +4323,19 @@ view.addEventListener("click",event=>{
       healthExportOptOuts.delete(keyFor(state.week,state.day));
     }
     const saved = persist();
+    // Finish lands on the full-screen summary; Reopen clears it. The
+    // save/sync/Apple Health sequence below is unchanged, and the
+    // overlay covers the Finish button so a second tap cannot
+    // double-save or double-send.
+    if (record.finished && saved) {
+      cgaEndStage="summary"; cgaEndSession=keyFor(state.week,state.day);
+      cgaEndFocusPending=true; cgaFinishing=false;
+    } else if (!record.finished) cgaEndStage=null;
     render();
     scheduleJournalSync(0);
     if (record.finished && typeof syncAchievements === "function") syncAchievements();
     if (saved) notify(record.finished ? "Workout saved to your weekly and monthly logs." : "Workout reopened.");
-    document.querySelector("#finish").focus({preventScroll:true});
+    if (cgaEndStage!=="summary") document.querySelector("#finish")?.focus({preventScroll:true});
     if (record.finished && saved && !previewActive()) cgaNativeWorkoutFinished();
     if (record.finished && saved && !previewActive()) cgaNativeHealthSave(record, keyFor(state.week,state.day), getSession(state.week,state.day,record));
     if (sendToHealth && saved && !previewActive()) {
@@ -4269,6 +4461,10 @@ view.addEventListener("submit",event=>{
     "Conditioning log saved." : "Could not save in this browser.";
   scheduleJournalSync(0);
   view.querySelector("#conditioning-form button").focus({preventScroll:true});
+});
+document.addEventListener("keydown",event=>{
+  if (event.key!=="Escape" || !cgaEndStage || activeTab()!=="workouts") return;
+  if (cgaEndStage==="notes") cgaEndBack(); else cgaEndClose();
 });
 trainerBind(view);
 document.addEventListener("visibilitychange",()=>{
