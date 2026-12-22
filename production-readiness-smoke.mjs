@@ -611,6 +611,12 @@ const stravaStatus=(await request(origin+'/api/strava/webhook?hub.mode=subscribe
 assert.ok([403,503].includes(stravaStatus),'Strava webhook answered an unverified challenge: '+stravaStatus);
 console.log(`LIVE CONNECTED EQUIPMENT: page and API load signed in, refuse signed out; same-key import stored once (second call: duplicate); cross-site import refused; Strava webhook ${stravaStatus === 503 ? 'off until configured' : 'refuses a bad token'}`);
 
+// GPX import and duplicate prevention with synthetic data on the same test
+// account; the check removes what it imported (tracker-live-fixture.mjs).
+const {checkGpxImportLive}=await import('./test-harness/tracker-live-fixture.mjs');
+await checkGpxImportLive({origin,headers,request});
+console.log('LIVE GPX IMPORT: published importer read a synthetic GPX; preview saved nothing; the same file twice counted once; one ride from quick log and GPX counted once; synthetic imports removed');
+
 // Pre-Flight: verify the actual signed-in shell's served code and quick launch
 // against an isolated browser journal, then the live validator using only an
 // invalid request (non-mutating). The real journal round-trip is covered by
