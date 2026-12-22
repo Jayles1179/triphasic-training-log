@@ -1,3 +1,12 @@
+## 2026-12-22 · My Progress hub, part 1: weekly goal, metric cards, strength trend (Issue #178)
+
+- My progress opens with a dark CGA dashboard (`web/progress-hub.js`, loaded only when the tab is opened): a weekly goal bar, four large cards (Weight lifted, Personal records, Average effort, Consistency) and an interactive strength trend per lift with 4-week, 12-week and all-time windows. The existing progress sections stay below it.
+- Every figure comes from the member's own journal through `stats.js`, so the counting rules there apply: completed sets only, per-hand dumbbell loads ×2, unilateral sets as logged, bodyweight/timed/explosive work outside tonnage, each session counted once. Records and the trend use the estimated one-rep max (sets of 12 reps or fewer), labelled as an estimate. Average effort shows its sample size and the plan's RPE caps.
+- The weekly goal starts from the member's days per week, never exceeds the program's days, and eases by one for a planned recovery week, low readiness or high work fatigue. It never rises to make up a missed session. Consistency counts consecutive plan weeks on goal; a recovery week neither breaks nor extends it.
+- Aggregates are cached per journal snapshot, so edits, deletes and completions recompute them. No new database queries, network calls or AI services. Members under screening caps see no load figures.
+- `brand-palette.test.mjs` now allows #FF5A1F only inside the hub's own CSS section, as Issue #178 specifies; the ban stays for the rest of the app.
+- Tests: `progress-hub.test.mjs` (formulas, timezone, recovery weeks, mapping coverage of every exercise name, no identifiers or network access) and `progress-hub.check.mjs` (real app: lazy loading, totals, duplicates, edits, deletes, screening caps, accessible names, all 12 templates).
+
 ## 2026-12-22 · Workout screen: Previous set button and contrast fixes
 
 - The active set screen has a "‹ Previous set" button once a set is logged. Each tap reopens the logged set before it, with its values filled in for correction, through the same Fix path as Whole workout → Fix. Saving a correction keeps every other set and returns to the open set. Covered by `test-harness/set-back-button.check.mjs`.
