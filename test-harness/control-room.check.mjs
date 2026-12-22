@@ -392,10 +392,20 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
   const setup = () => doc.querySelector("details.rpe-setup");
   check("plan setup: plain-language heading, open on the first visit",
     /Your plan setup/.test(setup()?.querySelector("summary")?.textContent ?? "") && setup()?.open === true && !/Template setup/.test(viewText(dom)));
+  check("new member: Start today's workout shows at the top of the open plan setup",
+    setup()?.querySelector("[data-rpe-start-now]")?.textContent.trim() === "Start today's workout");
+  let startClicked = false;
+  const stopStart = event => { startClicked = true; event.stopImmediatePropagation(); };
+  doc.querySelector("#start-workout")?.addEventListener("click", stopStart, true);
+  setup()?.querySelector("[data-rpe-start-now]")?.click();
+  check("new member: Start today's workout activates the existing start control", startClicked);
+  doc.querySelector("#start-workout")?.removeEventListener("click", stopStart, true);
   dom.window.eval("state").sessions["0-1"] = { workoutStartedAt: Date.now(), sets: {} };
   dom.window.render();
   check("plan setup: folds to a one-line summary once a workout has been started",
     setup()?.open === false && /· Edit/.test(setup()?.querySelector(".rpe-setup-summary")?.textContent ?? ""));
+  check("plan setup: the new-member Start button disappears once training starts",
+    !setup()?.querySelector("[data-rpe-start-now]"));
   setup().querySelector("summary").click();
   doc.querySelector('button[data-rpe-exp="experienced"]')?.click();
   check("plan setup: a member who opened it keeps it open while changing a setting",

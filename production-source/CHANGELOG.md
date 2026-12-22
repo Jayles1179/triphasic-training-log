@@ -1,3 +1,10 @@
+## 2026-12-22 · Workout polish: first-visit start and summary close (Issue #169)
+
+- **New member start:** on a template program's first visit, the open "Your plan setup" panel now shows a primary **Start today's workout** button at the top. It uses the same existing start flow (Pre-Flight Check on templates, the circuit clock on FURNACE) and disappears once training starts. The plan setup still opens on the first visit and folds to one line after training starts.
+- **Workout summary close:** the **✕** button on the finished-workout summary now stays fixed at the top right while the summary scrolls, so "Tap ✕ to close" is always true. The summary heading reserves space for it and wraps cleanly on a 390 px phone instead of overlapping the button.
+- **Verified already live (no rebuild):** bottom-safe-area timer dock with the next set and suggested weight centered (#170), readable contrast on every workout surface in dark and light themes (#176, rechecked with a WCAG AA scan), full-screen session notes with Back to workout and Finish to summary (#172).
+- Tests: `end-workout-flow.check.mjs` adds the summary X/heading contract; `control-room.check.mjs` adds the first-visit start button and confirms it activates the existing start control.
+
 ## 2026-12-22 · Spoken cues: deeper, quicker voice
 
 - The opt-in spoken cues used the phone's default voice at normal speed, which sounded thin and slow. They now speak lower and 15% faster, with a male US voice already on the phone where there is one. Phones without one keep their default voice, lower and faster. Off by default, as before; no audio files, downloads or paid voice service.

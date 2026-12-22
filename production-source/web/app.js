@@ -1585,6 +1585,7 @@ function rpeSetupPanelHTML() {
   const summary = `${expLabels[settings.experience] ?? "Experience"} · ${gearCount ? gearCount + " equipment " + (gearCount === 1 ? "choice" : "choices") : "bodyweight and dumbbells"}`;
   return `<details class="panel rpe-setup" aria-label="Your plan setup"${(cgaSetupOpen ?? !trained) ? " open" : ""}>
     <summary><h2>Your plan setup</h2><span class="rpe-setup-summary">${escapeHTML(summary)} · Edit</span></summary>
+    ${!trained ? `<button type="button" class="button primary rpe-start-now" data-rpe-start-now>Start today's workout</button>` : ""}
     <p class="muted">${essentialsProgram
       ? "Weighted sessions use dumbbells and a stable bench. Every lifting exercise has a bodyweight alternative. Turn on cable access only if you have a cable machine."
       : "Experience and equipment resolve the preset swap chains and scale accessory volume. Pre-ticked for a full basement gym — untick anything you don't have. Barbell, bench and dumbbells are always assumed; bodyweight is the floor."}</p>
@@ -4167,6 +4168,10 @@ view.addEventListener("click",event=>{
   } else if (button.id==="start-workout") {
     if (cgaPreflightNeeded(currentRecord())) cgaOpenPreflight();
     else cgaStartWorkout();
+  } else if (button.hasAttribute("data-rpe-start-now")) {
+    // New-member shortcut (Issue #169): the visible start action at the top
+    // of the first-visit plan setup uses the same existing start flow.
+    (view.querySelector("#start-workout") ?? view.querySelector('[data-circuit-timer="start"]'))?.click();
   } else if (button.dataset.circuitTimer!==undefined) {
     // Furnace circuit timer: start / pause / reset, persisted on the
     // record like the workout clock. Visual only — no sound, ever.
