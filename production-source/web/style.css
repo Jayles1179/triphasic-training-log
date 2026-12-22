@@ -445,6 +445,8 @@ body.cga-takeover .cga-work-bar:not([hidden]){display:block;margin:0 0 6px}
 .cga-progress span.here{outline:1px solid var(--orange);outline-offset:1px}
 .cga-progress i{display:block;height:100%;background:var(--orange)}
 .cga-where{margin:0;color:var(--muted);font-size:.74rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.cga-prev-set{justify-self:start;align-self:start;min-height:44px;padding:.45rem .9rem;font-size:.95rem;font-weight:700;color:var(--ink);border:1px solid var(--line);border-radius:999px}
+.cga-prev-set span{margin-right:.25rem;font-size:1.15em;line-height:1}
 body.cga-takeover .cga-next-line{display:flex;gap:10px;align-items:baseline;margin:10px 0 0;padding:10px 2px 0;border-top:1px solid var(--line);font-weight:700}
 .cga-next-line span{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 body.cga-takeover .set-card.up-next input{font-size:1.6rem;min-height:62px;font-weight:780;text-align:center}
@@ -1533,7 +1535,7 @@ body.cga-coach-sheet .cga-workout-coach{outline:3px solid var(--accent)}
 .cga-rest-tip{flex:1 1 100%;margin:2px 0;color:#D7E3F0;font-size:.92rem}
 .cga-rest-tip strong{color:#FB923C}
 .cga-rest-tip-hide{min-height:36px;padding:2px 10px;border-radius:999px;border:1px solid #45607A;background:transparent;color:#B8CADB;font-weight:700}
-.cga-preview-chip{margin:6px 0;border:1px dashed #45607A;border-radius:999px;padding:2px 12px;color:#B8CADB;font-size:.88rem}
+.cga-preview-chip{margin:6px 0;border:1px dashed var(--line);border-radius:999px;padding:2px 12px;color:var(--muted);font-size:.88rem}
 .cga-preview-chip summary{min-height:36px;display:flex;align-items:center;cursor:pointer;font-weight:750}
 .cga-preview-chip p{margin:4px 0 8px}
 /* Progressive education by density */
@@ -1648,6 +1650,8 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .cga-end-screen{position:fixed;inset:0;z-index:90;overflow-y:auto;-webkit-overflow-scrolling:touch;
   background:radial-gradient(120% 70% at 50% -10%,#1E344B 0%,#0C1828 55%,#081220 100%);
   color:#f5f7fa;color-scheme:dark;
+  /* Always dark, whatever the template theme (Jason, 2026-12-22: readable text on dark backgrounds). */
+  --ink:#f5f7fa;--muted:#B8CADB;--line:#45607A;--panel:#14263B;--paper:#0C1828;--field-bg:#102236;--accent:#A5D8FF;--green:#a3dfb8;
   padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
 .cga-end-inner{width:min(680px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px;min-height:100%}
 .cga-end-head{display:grid;gap:6px}
