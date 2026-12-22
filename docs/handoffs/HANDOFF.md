@@ -4,24 +4,69 @@ Canonical handoff record for Issues, batches and agent coordination (Issue #174)
 Every handoff records: changed files, script/test output, open risk, next
 command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
-## Current handoff — Issue #195 app-verified audit identities
+## Current handoff — Issue #196 security triage redesign
 
-- **Batch / issue:** Issue #195 App-verified independent audit identities and
-  permanent FAIL statuses. Owner-authored Issue #195 carries
-  `GOVERNANCE-AUTHORIZED`; its number appears in the branch name. This PR also
-  carries the authorized #194/#171 and #196 tracking-reference corrections in
-  `QUEUE.md` and this handoff.
-- **Branch:** `ops/issue-195-app-verified-audit`
-- **Base:** `main` at `eb3b49521c9290e24e33ac3c6fb91179b0ff3e7f` (PR #171).
+- **Batch / issue:** Issue #196 Security & Reachability Triage Agent redesign
+  (replaces PR #179). Owner-authored Issue #196 carries `GOVERNANCE-AUTHORIZED`;
+  its number appears in the branch name. This PR also records #195 as done and
+  verified in `QUEUE.md` and this handoff.
+- **Branch:** `ops/issue-196-security-reachability-triage`
+- **Base:** `main` at `42a64e81c3072cbb732f4711a8a38da5f489901b` (PR #199).
 - **Active builder:** Freebuff. **Independent auditor:** Claude (owner account,
   separate model). Routine human approval is not required; the owner-account
   audit PASS on the exact head is required.
 - **Base lock and freeze:** unchanged. The base lock stays `open` and freeze
   stays `active`; there is no batch-lock or freeze change in this PR. Issue #196
-  also requires no freeze or lock file change.
+  requires no freeze or lock file change.
+
+### Issue #196 changes (security triage redesign)
+
+- **Authorization:** owner-authored Issue #196 `GOVERNANCE-AUTHORIZED` covers
+  one triage PR on a branch containing `issue-196-`, replacing PR #179. It
+  stays advisory, deterministic, read-only, job-summary only and $0, with no
+  app, training, customer-data, guard, deploy, freeze or lock changes.
+- **Trusted execution:** `.github/workflows/security-reachability-triage.yml`
+  runs on `workflow_run` after **PR tests** completes. It checks out the
+  protected default branch, finds the open PR for the head commit through the
+  read-only API, fetches `refs/pull/<n>/head` into a separate detached worktree
+  as data only, and checks the fetched head matches the workflow event SHA.
+  PR-head files are never imported, built, installed or executed.
+- **Least privilege:** the workflow and job have only `contents: read` and
+  `pull-requests: read`. There is no write token, no comment job, no artifact
+  upload, no secrets and no schedule. The report goes only to
+  `$GITHUB_STEP_SUMMARY`.
+- **Analysis:** merge-base diff against the verified PR head; pinned
+  `semgrep==1.190.0` with repository-owned
+  `.github/security-triage/rules.yml` (no remote rule packs); deterministic
+  sink scan in `scripts/reachability-triage.mjs`; Entry -> Policy -> Sink
+  report with `likely_reachable`, `needs_human_review`, `guarded` or
+  `unreachable` verdicts. When Semgrep cannot install, exits non-zero,
+  produces unreadable output or reports errors, the report says plainly
+  `Semgrep scan did not run` and that this is not a clean bill of health.
+- **No AI service:** deterministic-only. No external AI API call, no provider
+  key read, even with dummy `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` in the
+  environment.
+- **Docs and tests:** `docs/SECURITY-TRIAGE-AGENT.md` documents the design,
+  local run commands, tests and limits.
+  `test-harness/security-triage-deterministic.test.mjs` covers parsing and sink
+  detection, deterministic-only execution without network, the explicit
+  failure report, workflow trust and least-privilege assertions, and the
+  absence of AI endpoints or comment-posting code.
 
 ### Verified history retained
 
+- **Issue #195 (app-verified audit identities):** closed as completed
+  2026-12-22T19:24:12Z after Claude confirmed the live gate. PR #199 head
+  `58aede24474e59e6a89c9bf8e1a0460977d4dfdf` had Claude's PASS
+  (`auditor=Claude builder=Freebuff`, 19:13:15Z, app `1236702`), merged at
+  `42a64e81c3072cbb732f4711a8a38da5f489901b`; deploy run 51146142339 printed
+  `PASS deploy audit gate`, verified live assets for `42a64e8` and passed live
+  checks. Claude proved the live deleted-FAIL case on PR #179 (`4993f7a`): the
+  deleted FAIL comment returns 404, while `governance-audit-fail` =
+  `FAIL 2026-12-22T19:22:41Z` stays on the commit. The guard on `main` matches
+  the audited file. Claude's first FAIL on `786724b` (an edited comment could
+  act as `BUILD-CONFIRM`) was fixed by ignoring edited or undated
+  `BUILD-CONFIRM` comments, with merge-check and deploy-gate tests.
 - **Issue #174:** closed as completed 2026-12-22T17:19:05Z. Records PR #193
   (`adf8ffa`, PASS `auditor=Claude builder=Freebuff`) merged at `9e7e2ac`;
   deploy run 51119218463 printed `PASS deploy audit gate` and live checks
@@ -48,12 +93,8 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   closed `not_planned`; PR #198 was closed without merge on Claude's FAIL.
   No marker was added to any other issue.
 
-### Issue #195 changes (app-verified audit identities)
+### Issue #195 guard rules (live on `main`)
 
-- **Authorization:** owner-authored Issue #195 `GOVERNANCE-AUTHORIZED` covers
-  app-verified audit identities, permanent FAIL statuses, the guard, workflow
-  and deploy-gate changes, tests, and the QUEUE/HANDOFF tracking corrections.
-  No lock or freeze change. `deploy.yml` gets only `statuses: read` added.
 - **App stamps:** the guard reads `performed_via_github_app` from the API for
   the PR (`/issues/<n>`) and each comment, matching numeric app ids only
   (Claude `1236702`; Freebuff `null`; Codex `1144995`). Missing, unreadable or
@@ -83,28 +124,8 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   protections stay: exact head, newest verdict, no edited PASS, all comment
   pages, re-check after posting, all open PRs sharing the head, no partial file
   lists, base-branch batch lock, and exact-head deploy gate.
-- **Audit history:** Claude's first verdict on `786724b` was
-  `AUDIT-VERDICT: FAIL`, because a Claude comment edited into a `BUILD-CONFIRM`
-  still counted. This commit ignores an edited or undated `BUILD-CONFIRM` and
-  adds the merge-check and deploy-gate regression tests.
-- **Tests:** guard unit tests cover every rule (41 tests). The existing 25
-  acceptance cases were updated with app stamps and all pass; 11 additional
-  acceptance cases cover impersonation, BUILD-CONFIRM, typed-name mismatch,
-  permanent FAIL statuses, malformed statuses, and deleted/edited comment
-  events via `GITHUB_EVENT_PATH`.
-- **Tracking corrections and next work:** Issue #196 is the sole authorization
-  for the security triage redesign, starting only after #195 is live. One PR on
-  a branch containing `issue-196-` replaces PR #179; close PR #179 with a link
-  to the replacement. The triage stays advisory, deterministic, read-only,
-  job-summary only and $0, with no app, training, customer-data, guard, deploy,
-  freeze or lock changes. Issue #196 closes after the triage PR is live and one
-  real run is verified.
-- **Queue state:** #187 GPX verified; Apple Health (TestFlight + real iPhone),
-  Health Connect (Android app) and Strava (off) remain open. #186 spoken cues
-  are live and waiting for Jason to listen on iPhone. UI polish stays held until
-  #195 is live and #196 is verified.
 
-### Accepted limits after #195
+### Accepted limits after #195 and #196
 
 - Remaining #192 limits: changing a PR description after the check passes does
   not re-run the check; re-running an old deploy as a rollback is refused by
@@ -116,55 +137,61 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   shares one app stamp; a FAIL naming a commit that does not exist may make
   GitHub reject the status, so the check stays red until that comment is
   removed, which fails safe.
+- Issue #196 limits: the triage is advisory and never a required check. It
+  scans changed files against the merge base only; unchanged code is out of
+  scope. Semgrep rules are repository-owned and pinned; the deterministic sink
+  scan also runs on its own. A static trace cannot prove every path is guarded,
+  so a reviewer must verify every `likely_reachable` and `needs_human_review`
+  item. `workflow_run` only runs from `main`, so the workflow cannot run until
+  this PR is merged and deployed.
 
 ### Changed files in this PR
 
-- `ops/governance-guard.mjs` — numeric app-stamp verification, PR-open app
-  rules, Claude-opened PR `BUILD-CONFIRM`, typed auditor matching, permanent
-  `governance-audit-fail` statuses from events and comment reads, all-pages
-  status history, recovery and deploy-gate checks, and fail-closed app/status
-  handling.
-- `test-harness/governance-guard.test.mjs` — updated fixtures with app stamps
-  and added tests for every #195 rule, events, status pages and deploy gate.
-- `.github/workflows/governance-guard.yml` — passes `GITHUB_EVENT_PATH` to the
-  trusted default-branch guard; keeps `statuses: write` only for that job.
-- `.github/workflows/deploy.yml` — adds only `statuses: read` for the deploy
-  audit gate.
-- `CLAUDE.md` — documents the app-verified audit and permanent FAIL rules.
-- `QUEUE.md` — corrects #194/#171, #195 and #196 tracking status and queue
-  state; keeps #174/#171 evidence and accepted limits.
+- `.github/workflows/security-reachability-triage.yml` — new read-only
+  `workflow_run` triage workflow (default-branch code, PR head as data,
+  merge-base, pinned Semgrep, explicit scan-not-run report, job summary).
+- `.github/security-triage/rules.yml` — repository-owned Semgrep rules.
+- `scripts/reachability-triage.mjs` — deterministic triage and report script.
+- `test-harness/security-triage-deterministic.test.mjs` — deterministic,
+  no-network, failure-report and workflow-assertion tests.
+- `docs/SECURITY-TRIAGE-AGENT.md` — triage design, usage, tests and limits.
+- `QUEUE.md` — marks #195 done with deploy evidence; marks #196 active with the
+  branch and checks; adds the #196 fail-safe limit note.
 - `docs/handoffs/HANDOFF.md` — this handoff.
 
 ### Script and test output (exact commit is canonical on the PR)
 
+- `node --test test-harness/security-triage-deterministic.test.mjs`: 5 passed,
+  0 failed.
 - `node --test test-harness/governance-guard.test.mjs`: 41 passed, 0 failed.
-- Existing 25 acceptance cases (updated with app stamps): 0 of 25 not met.
-- Additional #195 acceptance cases: 0 of 11 not met.
-- `git diff --check` clean; guard syntax check passed.
+- Local run with pinned Semgrep 1.190.0 on real PR #199 files (base
+  `eb3b495`, head `42a64e8`): 7 changed files, `Semgrep scan ran: 0 result(s)`,
+  0 findings. A synthetic check confirmed all four repository rules fire with
+  their severities (`cga-js-innerhtml-assignment`, `cga-js-document-write`
+  WARNING; `cga-js-eval-call`, `cga-js-function-constructor` ERROR). The PR
+  description includes the real output.
+- `git diff --check` clean; `node --check scripts/reachability-triage.mjs`
+  passed.
 - Required PR checks (`tests`, trusted `governance-guard`) and Claude's
   exact-head `AUDIT-VERDICT: PASS` are pending; do not merge without them.
 
 ### Open risks
 
-- Independent audit and required checks are required on this exact head; this
-  PR is judged by the current guard, and the new guard/deploy gate take effect
-  after merge.
-- Missing or unreadable app data blocks deployment by design. Historical
-  Claude-opened PRs did not have `BUILD-CONFIRM`; the new rule applies to PRs
-  merged after this change.
-- The triage redesign must wait until #195 is live and must keep PR-head files
-  as data only, with no untrusted PR code in privileged workflows.
+- Independent audit and required checks are required on this exact head; the
+  workflow file is new and cannot run on `main` until this PR is merged and
+  deployed. After deploy, verify one real triage run before closing #196.
+- The workflow relies on the free GitHub Actions tier and the `PR tests`
+  workflow continuing to run for pull requests.
+- The triage report is advisory; it must not become a required check or a
+  merge blocker without a new owner authorization.
 
 ### Next command
 
 - Wait for `tests`, trusted `governance-guard` and Claude's exact-head
   `AUDIT-VERDICT: PASS` on this PR. If FAIL, fix and repeat. If PASS,
   squash-merge this exact head, wait for **Deploy Triphasic Training Log** to
-  print `PASS deploy audit gate`, verify production, then close Issue #195.
-  Only after #195 is live, restore the triage redesign onto a branch containing
-  `issue-196-` based on the new `main`, open its PR with `Refs #196`, close PR
-  #179 with a link to it, request Claude's exact-head PASS, merge/deploy, verify
-  one real triage run, and close Issue #196.
+  print `PASS deploy audit gate`, verify production and one real triage run on
+  a live PR, then close Issue #196 and close old PR #179 with a link to this PR.
 
 ### Operating rules (reconciled 2026-12-22)
 
@@ -181,10 +208,10 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - Escalate only for additional spending, destructive database changes, security
   permission changes or unrecoverable technical blockers. Maintain $0 additional
   costs and preserve all training engine, customer-data and rollback safeguards.
-- `pull_request_target` is blocked by GitHub default in public repositories;
-  trusted guard code runs from the default branch on `workflow_run` and
-  `issue_comment` and posts commit statuses. Untrusted PR code is never
-  executed.
+- The target-context pull request trigger is blocked by GitHub default in public
+  repositories; trusted guard code runs from the default branch on
+  `workflow_run` and `issue_comment` and posts commit statuses. Untrusted PR
+  code is never executed.
 
 ## Handoff template
 

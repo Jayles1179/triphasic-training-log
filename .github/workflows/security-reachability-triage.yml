@@ -1,0 +1,179 @@
+name: Security reachability triage
+# Advisory, $0-cost Security & Reachability Triage Agent (Issue #196).
+# Trusted workflow code comes from the protected default branch and runs on
+# workflow_run after "PR tests" (GitHub blocks target-context pull request
+# triggers by default in public repositories). The pull-request head is
+# fetched as data into a separate worktree and is never executed. The report
+# goes to the job summary; this workflow has no write permissions and no
+# comment job.
+on:
+  workflow_run:
+    workflows: ["PR tests"]
+    types: [completed]
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: security-triage-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+jobs:
+  analyze:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out trusted default-branch code
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Find pull request for the head commit
+        id: pr
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          case "$HEAD_SHA" in
+            (*[!0-9a-f]*) echo "Invalid head SHA." >&2; exit 1 ;;
+          esac
+          cat > "$RUNNER_TEMP/find-pr.mjs" <<'NODE'
+          const token = process.env.GITHUB_TOKEN;
+          const repo = process.env.GITHUB_REPOSITORY;
+          const sha = process.env.HEAD_SHA;
+          const res = await fetch(`https://api.github.com/repos/${repo}/commits/${sha}/pulls?per_page=100`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "cga-security-triage" },
+          });
+          if (!res.ok) {
+            console.error(`GitHub API returned HTTP ${res.status} while finding the pull request.`);
+            process.exit(1);
+          }
+          const pulls = await res.json();
+          const pr = pulls.find((p) => p.base?.ref === "main" && p.head?.sha === sha && p.state === "open");
+          if (pr) process.stdout.write(String(pr.number));
+          NODE
+          pr="$(node "$RUNNER_TEMP/find-pr.mjs")"
+          if [ -n "$pr" ]; then
+            case "$pr" in
+              (*[!0-9]*) echo "Invalid pull request number." >&2; exit 1 ;;
+            esac
+            echo "number=$pr" >> "$GITHUB_OUTPUT"
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "No open pull request into main found for $HEAD_SHA; triage skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "number=" >> "$GITHUB_OUTPUT"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch pull request head as data only
+        id: head
+        if: steps.pr.outputs.number != '' && steps.pr.outputs.stale != 'true'
+        shell: bash
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-head"
+          actual="$(git rev-parse refs/remotes/origin/pr-head)"
+          if [ "$actual" != "$HEAD_SHA" ]; then
+            echo "Pull request head moved past $HEAD_SHA; stale triage run skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/pr-head" refs/remotes/origin/pr-head
+          base="$(git merge-base HEAD "$HEAD_SHA")"
+          echo "PR_HEAD_DIR=$RUNNER_TEMP/pr-head" >> "$GITHUB_ENV"
+          echo "MERGE_BASE=$base" >> "$GITHUB_ENV"
+          echo "stale=false" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
+        if: steps.pr.outputs.number != '' && steps.pr.outputs.stale != 'true' && steps.head.outputs.stale != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pinned Semgrep
+        id: semgrep_install
+        if: steps.pr.outputs.number != '' && steps.pr.outputs.stale != 'true' && steps.head.outputs.stale != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if python -m pip install --disable-pip-version-check --no-cache-dir "semgrep==1.190.0" >"$RUNNER_TEMP/semgrep-install.log" 2>"$RUNNER_TEMP/semgrep-install.stderr"; then
+            echo "installed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+            echo "Pinned Semgrep install failed; the report will say the scan did not run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Run pinned Semgrep on changed PR files
+        if: steps.pr.outputs.number != '' && steps.pr.outputs.stale != 'true' && steps.head.outputs.stale != 'true'
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/semgrep-error.txt"
+          rm -f "$RUNNER_TEMP/semgrep.json"
+          if [ "${{ steps.semgrep_install.outputs.installed }}" != "true" ]; then
+            echo "Semgrep scan did not run: pinned Semgrep install failed." > "$RUNNER_TEMP/semgrep-error.txt"
+            exit 0
+          fi
+          base="${MERGE_BASE:?}"
+          git -C "$PR_HEAD_DIR" diff --name-only "$base" "$PR_HEAD_SHA" --diff-filter=ACMR -z > "$RUNNER_TEMP/changed_files.z"
+          targets=()
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              *.js|*.mjs|*.cjs|*.jsx|*.ts|*.tsx|*.html|*.json|*.yml|*.yaml)
+                if [ -f "$PR_HEAD_DIR/$file" ] && [ ! -L "$PR_HEAD_DIR/$file" ]; then
+                  targets+=("./$file")
+                fi ;;
+            esac
+          done < "$RUNNER_TEMP/changed_files.z"
+          if [ ${#targets[@]} -eq 0 ]; then
+            printf '%s\n' '{"results":[],"errors":[]}' > "$RUNNER_TEMP/semgrep.json"
+            echo "Semgrep scan did not run: no changed scannable files." > "$RUNNER_TEMP/semgrep-error.txt"
+            exit 0
+          fi
+          set +e
+          (cd "$PR_HEAD_DIR" && SEMGREP_SEND_METRICS=off semgrep scan --metrics=off --disable-version-check --config "$GITHUB_WORKSPACE/.github/security-triage/rules.yml" --json --output "$RUNNER_TEMP/semgrep.json" "${targets[@]}" >"$RUNNER_TEMP/semgrep.stdout" 2>"$RUNNER_TEMP/semgrep.stderr")
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            first="$(head -n 1 "$RUNNER_TEMP/semgrep.stderr" | tr '\n' ' ' | cut -c1-160)"
+            echo "Semgrep scan did not run: semgrep exited with status $code${first:+: $first}" > "$RUNNER_TEMP/semgrep-error.txt"
+          fi
+
+      - name: Analyze changed files with trusted script
+        if: steps.pr.outputs.number != '' && steps.pr.outputs.stale != 'true' && steps.head.outputs.stale != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node "$GITHUB_WORKSPACE/scripts/reachability-triage.mjs" \
+            --root "$PR_HEAD_DIR" \
+            --base "${MERGE_BASE:?}" \
+            --semgrep "$RUNNER_TEMP/semgrep.json" \
+            --semgrep-error "$RUNNER_TEMP/semgrep-error.txt" \
+            --output "$RUNNER_TEMP/security-triage-report.md"
+
+      - name: Publish triage report to the job summary
+        if: always() && steps.pr.outputs.number != '' && steps.pr.outputs.stale != 'true' && steps.head.outputs.stale != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -s "$RUNNER_TEMP/security-triage-report.md" ]; then
+            cat "$RUNNER_TEMP/security-triage-report.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '%s\n' '**Triage scan did not run:** no report file was produced. Inspect the workflow logs.' >> "$GITHUB_STEP_SUMMARY"
+          fi

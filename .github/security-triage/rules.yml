@@ -1,0 +1,21 @@
+rules:
+  - id: cga-js-innerhtml-assignment
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Assigning HTML from a dynamic value can introduce DOM XSS. Escape values with esc()/escapeHTML() or use textContent.
+    pattern: $EL.innerHTML = $VALUE
+  - id: cga-js-eval-call
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Avoid dynamic code execution with eval().
+    pattern: eval(...)
+  - id: cga-js-function-constructor
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Avoid dynamic code execution with the Function constructor.
+    pattern: new Function(...)
+  - id: cga-js-document-write
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: document.write can inject HTML into the page; use DOM APIs with escaped values.
+    pattern: document.write(...)
