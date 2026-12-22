@@ -4,118 +4,109 @@ Canonical handoff record for Issues, batches and agent coordination (Issue #174)
 Every handoff records: changed files, script/test output, open risk, next
 command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
-## Current handoff — Issue #174 guard remediation (sections A–D)
+## Current handoff — Issue #174 governance cutover verified (records PR)
 
 - **Batch / issue:** Issue #174 CGA Development Operations 2.0 — governance
-  cutover remediation. Issue #174 remains **OPEN** (reopened by the independent
-  auditor); do not close it until the remediation PR gets PASS, deploys and is
-  proven live.
-- **Branch:** `ops/issue-174-guard-audit-gate`
-- **Base:** `main` at `5046b1ff1029222cc75994c2828d85c45abc9a04` (PR #190).
+  cutover. Issue #174 remains **OPEN** only until this records PR gets an
+  independent PASS, merges, deploys and is verified live; close it after that.
+- **Branch:** `ops/issue-174-final-records`
+- **Base:** `main` at `3763cbd7ad37a7ea6923927a43f5e7cade125959` (PR #188).
 - **Active builder:** Freebuff. **Independent auditor:** Claude (owner account,
   separate model). Routine human approval is not required; the owner-account
   independent audit verdict on the exact head is required.
-- **Record correction (section D):** PR #177 (head `1f4f1aa`), PR #189 (head
-  `53abf8b`) and PR #190 (head `e484880`) were **merged on FAIL**; earlier
-  claims in QUEUE.md, this handoff and PR bodies that they passed independent
-  audit were incorrect. Recorded FAIL links:
-  - PR #177: https://github.com/Jayles1179/triphasic-training-log/pull/177#pullrequestreview-6461882386
-  - PR #189: https://github.com/Jayles1179/triphasic-training-log/pull/189#pullrequestreview-6462405428
-  - PR #190: https://github.com/Jayles1179/triphasic-training-log/pull/190#issuecomment-7956050156
-- **Holds:** PR #191 (lock authorization for security triage) was closed without
-  merge. PR #179 (`feat/security-reachability-triage`) is held and not started.
-  PR #171 and all other merges are on hold until Issue #174 remediation gets
-  PASS, deploys and is proven live. The base lock stays `open` with freeze
-  active; Issue #174 stays open with its `GOVERNANCE-AUTHORIZED` marker.
 
-### Remediation implemented (sections A–D from the PR #190 audit)
+### Verified release evidence
 
-- **A. Guard rules:** renamed files count both old and new paths (guard and
-  auto-merge rule 5); authorization markers require an open owner-authored issue
-  named by the branch (`issue-<N>-`); evaluate every open PR into `main` with
-  the head commit (ignore `pull_requests[0]`); read the lock from the current
-  tip of `main`; fail closed on partial file lists, missing `Refs` issues,
-  `Closes owner/repo#N`, and issue URLs.
-- **B. Audit verdict gate:** newest owner-account PR conversation comment line
-  `AUDIT-VERDICT: PASS|FAIL <40-character SHA> auditor=<name> builder=<name>`
-  for the exact head must be PASS; no verdict/FAIL/other commit blocks;
-  auditor and builder must differ ignoring case; edited PASS is ignored; read
-  every page of comments; run trusted guard on `workflow_run` and
-  `issue_comment` (created, edited, deleted); post a commit status named
-  `governance-guard` (not a check run); concurrency group unique per event and
-  head/run.
-- **C. Production fail-closed:** `--verify-main` in the guard finds merged PR(s)
-  for the commit on `main` and requires each final head to have PASS under the
-  same verdict rules. `deploy.yml` runs it before build/deploy; if someone
-  merges on FAIL, production stays on the last good version.
-- **D. Records:** QUEUE.md, this handoff and the PR body record the FAIL
-  history and link the verdicts; #177/#189/#190 are not described as passing.
+| PR | Builder / auditor | Head and merge | Deploy | Proof |
+|---|---|---|---|---|
+| #192 | Freebuff / Claude | PASS on `b1a357321661d909bd5eb5b379a8512b1f1b1bc8`; merged `e9eb12052b6f715059343d31f392e9ce6dfa549a` | [51105629569](https://github.com/Jayles1179/triphasic-training-log/actions/runs/51105629569) | `PASS deploy audit gate`; live production checks passed |
+| #185 | Claude / Freebuff | PASS on `25172dbe234429b62b995e425f1cc85866b6523f`; merged `5ef1bd85cbbdf3cf75683acba8a5c595542a65dc` | [51110627484](https://github.com/Jayles1179/triphasic-training-log/actions/runs/51110627484) | `PASS deploy audit gate`, `LIVE GPX IMPORT`; no synthetic import left in the database |
+| #188 | Claude / Freebuff | PASS on `a58468dc08603d34b8b7f8a9023f3912ed45960d`; merged `3763cbd7ad37a7ea6923927a43f5e7cade125959` | [51114668786](https://github.com/Jayles1179/triphasic-training-log/actions/runs/51114668786) | live `set-timer.js` SHA256 `30c7e3fb500d11b24542663453e8e1f08ca2823ba821631942f178003d94ebcb` identical to the merged file |
 
-### Follow-up audit round 2 (head `c77aaf5e32bbd955d229b73d1694aa869dc0f49b`)
+### Live gate proof on PR #185 at `25172db` (tests green throughout)
 
-The independent auditor recorded `AUDIT-VERDICT: FAIL c77aaf5e32bbd955d229b73d1694aa869dc0f49b`
-for two blocking gaps and two small items; all four are fixed on the new head:
+| Verdict on the head | `governance-guard` status | Merge |
+|---|---|---|
+| None | `failure`, 16:24:58 UTC | blocked |
+| FAIL | `failure`, 16:25:40 UTC | blocked |
+| PASS from an independent auditor | `success`, 16:31:54 UTC | allowed |
 
-1. **Slow PASS overwrote newer FAIL:** `runPostCheck` now re-reads every PR and
-   comment after posting and reposts until the status matches the newest state.
-2. **Earlier FAIL commit could ship with a later PASS PR:** `--verify-main` now
-   walks every first-parent commit on `main` since the last successful
-   **Deploy Triphasic Training Log** run and requires each to have a merged PR
-   with PASS on its final head. It refuses unreadable deploy/commit history.
-   Recovery: a PASS naming the exact 40-character main commit being deployed,
-   posted on that commit's merged PR, is accepted.
-3. **FAIL with auditor=builder:** FAIL now counts even when the names match;
-   only PASS requires distinct auditor and builder names.
-4. **QUEUE #173:** limited to its verified web scope and points to Issue #187
-   for live GPX import, Apple Health, Health Connect and Strava.
+### History correction (retained)
+
+PR #177 (head `1f4f1aa`), PR #189 (head `53abf8b`) and PR #190 (head
+`e484880`) were **merged on FAIL**; earlier claims that they passed independent
+audit were incorrect. Recorded FAIL links:
+
+- PR #177: https://github.com/Jayles1179/triphasic-training-log/pull/177#pullrequestreview-6461882386
+- PR #189: https://github.com/Jayles1179/triphasic-training-log/pull/189#pullrequestreview-6462405428
+- PR #190: https://github.com/Jayles1179/triphasic-training-log/pull/190#issuecomment-7956050156
+
+### Queue state after the cutover
+
+- **#187:** GPX import and duplicate prevention are verified in production
+  (deploy run 51110627484, PR #185, main `5ef1bd8`; `LIVE GPX IMPORT` printed
+  and synthetic imports removed). Still open: Apple Health reading (TestFlight
+  build and a real iPhone), Health Connect (CGA Android app) and Strava (off;
+  needs paid Strava and secrets). Do not start until a later locked batch
+  authorizes it.
+- **#186:** spoken cues are live (PR #188, deploy run 51114668786) and remain
+  off by default. How they sound on a real iPhone is untested; the issue stays
+  open until Jason has listened on his iPhone.
+- **#171:** next queue item after #174 closure; sync the open PR with `main`,
+  add `Refs #171` on its own open issue, run required tests, and leave it for
+  the independent auditor's PASS on the exact head before merge.
+- **#179:** after #171. It is a feature that also changes governance paths, so
+  propose the freeze and lock change as its own governance PR first. If #179
+  needs an authorization marker, ask the independent auditor to take it to
+  Jason; **do not add a marker to any issue yourself**. PR #191 was closed
+  without merge. Keep deterministic-only and $0.
+- **Base lock:** remains `open` with freeze `active` until a separate
+  governance change locks the next batch. No other PR was merged.
+
+### Accepted limits from the #192 audit
+
+- All agents share one login, so a fake PASS or a deleted FAIL cannot be
+  detected.
+- Changing a PR's description after the check passes does not re-run the
+  check.
+- Re-running an old deploy as a rollback is refused by design. Roll back with a
+  revert PR, or a PASS naming that exact `main` commit.
 
 ### Changed files
 
-- `ops/governance-guard.mjs` — sections A–C policy, verdict, status, convergent
-  re-check, full deploy history and recovery gate.
-- `test-harness/governance-guard.test.mjs` — 27 tests including deploy gate
-  PASS/FAIL/no-verdict, first-parent history, recovery, race and same-name FAIL.
-- `.github/workflows/deploy.yml` — also requests `actions: read` for deploy
-  history.
-- `.github/workflows/governance-guard.yml` — `workflow_run` + `issue_comment`,
-  commit status, per-event concurrency.
-- `.github/workflows/deploy.yml` — `--verify-main` audit gate before deploy.
-- `.github/workflows/auto-merge-bot-prs.yml` — renamed-from governance path.
-- `CLAUDE.md`, `QUEUE.md`, `docs/handoffs/HANDOFF.md` — reconciled rules and
-  accurate audit records.
+- `QUEUE.md` — verified evidence for #174/#185/#188, GPX-verified #187 scope,
+  #186 live status, next queue order #171 then #179, and accepted limits.
+- `docs/handoffs/HANDOFF.md` — this verified handoff with release evidence,
+  history correction, live gate proof, queue state, accepted limits and next
+  commands.
 
-### Script and test output (pre-push working tree; exact PR head is canonical on the PR)
+### Script and test output (exact commit is canonical on the PR)
 
-- `node --check ops/governance-guard.mjs` — passed.
-- Acceptance harness from the PR #190 audit (`node /tmp/accept/run.mjs
-  ops/governance-guard.mjs`) — **25/25 met, `0 of 25 not met`**.
-- `node --test test-harness/governance-guard.test.mjs` — **27/27 passed**.
-- Auditor reproduction script from PR #192 — `race: newest verdict FAIL, final
-  status = failure [ 'failure', 'success', 'failure' ]`; `deploy after PR1
-  (FAIL): false | deploy after PR2 (PASS), which contains PR1: false`.
-- `node production-source/scripts/build.mjs` — exit 0.
-- Required PR checks (`tests`, trusted `governance-guard`) and the independent
-  auditor verdict on the new exact head are pending; do not merge without the
-  owner-account PASS comment. Earlier head `c77aaf5` received a recorded FAIL.
+- Docs-only change; `git diff --check` clean.
+- Required PR checks (`tests` and trusted `governance-guard`) and the
+  independent auditor PASS verdict on this exact head are pending; do not merge
+  without the owner-account PASS comment.
+- Earlier PR #192 acceptance/guard evidence remains: acceptance harness 0 of 25
+  not met; guard tests 27/27; build exit 0.
 
 ### Open risks
 
-- The guard on `main` is still the old version until this PR merges, so this
-  PR's own rollout depends on the auditor's PASS comment on its exact head.
-  After merge, prove live: no verdict blocks, FAIL blocks, PASS clears.
-- The deploy gate will fail closed if the merged PR's final head lacks PASS, so
-  merge only after the exact head receives PASS; then verify production.
-- Issue #174 and all other batches stay on hold until verified completion.
+- Independent audit and required checks are still required on this exact head.
+- The base lock is `open` with freeze `active`; #179 cannot start until a
+  separate governance PR proposes the freeze and lock change and gets audited.
+- #179 changes governance paths and may need an owner-issued marker; do not add
+  authorization markers to issues yourself.
+- Rollback uses a revert PR or an independent PASS naming the exact `main`
+  commit; re-running an old deploy is refused by design.
 
 ### Next command
 
-- Push the remediation branch and open a PR with `Refs #174` and the accurate
-  audit history. Wait for `PR tests` and trusted `governance-guard`, then leave
-  the PR open for the independent auditor's verdict on its exact head. If FAIL,
-  fix and repeat. If PASS, squash-merge, wait for **Deploy Triphasic Training
-  Log** (which now runs `--verify-main`), verify cgaathletics.fit, update
-  QUEUE.md/handoff with the deploy run, and only then close Issue #174. Do not
-  start PR #179 or merge anything else before that.
+- Wait for `tests` and trusted `governance-guard` to pass and for Claude's
+  `AUDIT-VERDICT: PASS <40-char-head> auditor=Claude builder=Freebuff` on this
+  PR. If FAIL, fix and repeat. If PASS, squash-merge this exact head, wait for
+  **Deploy Triphasic Training Log** (must print `PASS deploy audit gate`),
+  verify production, then close Issue #174. After closure, resume the queue
+  one PR at a time: #171 first, then propose #179's freeze/lock governance PR.
 
 ### Operating rules (reconciled 2026-12-22)
 
