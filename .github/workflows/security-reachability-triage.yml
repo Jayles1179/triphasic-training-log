@@ -75,9 +75,6 @@ jobs:
           exit 0
 
       - name: Analyze with trusted base-branch script
-        env:
-          ANTHROPIC_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.ANTHROPIC_API_KEY || '' }}
-          OPENAI_API_KEY: ${{ github.event.pull_request.head.repo.full_name == github.repository && secrets.OPENAI_API_KEY || '' }}
         shell: bash
         run: |
           set -u

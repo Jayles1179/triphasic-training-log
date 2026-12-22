@@ -2,8 +2,8 @@
 // CGA Athletics Security & Reachability Triage Agent (Issue #174 / advisory).
 // $0, read-only, non-blocking. It combines Semgrep JSON findings with a
 // deterministic Entry -> Service -> Policy -> Sink scan of changed files.
-// If ANTHROPIC_API_KEY or OPENAI_API_KEY is present in the environment, it
-// optionally enriches traces; without a key it runs deterministic-only.
+// It is deterministic-only: it never calls a billable AI API or reads AI
+// provider API keys, even if such keys exist in the environment.
 // It never edits code, never merges, and never auto-dismisses a finding.
 
 import { execFileSync } from "node:child_process";
@@ -718,115 +718,6 @@ function gatherCandidates({ diff, semgrep, fileLines }) {
   return [...candidates.values()];
 }
 
-// ---------- Optional LLM enrichment ----------
-
-function extractJson(text) {
-  const cleaned = String(text || "").replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start === -1 || end === -1 || end < start) throw new Error("LLM response did not contain a JSON object");
-  return JSON.parse(cleaned.slice(start, end + 1));
-}
-
-function sanitizeCitations(citations, root) {
-  const out = [];
-  for (const citation of Array.isArray(citations) ? citations : []) {
-    const file = String(citation?.file || "");
-    const line = Number(citation?.line || 0);
-    if (!file || !Number.isInteger(line) || line < 1) continue;
-    const lines = getLines(root, file);
-    if (!lines.length || line > lines.length) continue;
-    out.push({ file, line });
-  }
-  return out.slice(0, 8);
-}
-
-async function enrichWithLLM(findings, env, root) {
-  const anthropic = env.ANTHROPIC_API_KEY;
-  const openai = env.OPENAI_API_KEY;
-  if (env.TRIAGE_DISABLE_LLM === "1") return { mode: "deterministic-only", note: "LLM enrichment disabled by TRIAGE_DISABLE_LLM=1." };
-  if (!anthropic && !openai) return { mode: "deterministic-only", note: "No ANTHROPIC_API_KEY or OPENAI_API_KEY in env; deterministic-only mode." };
-  if (!findings.length) return { mode: "deterministic-only", note: "No findings to enrich." };
-
-  const schema = `Return ONLY JSON matching: {"enrichments":[{"file":"path","line":123,"verdict":"likely_reachable|guarded|unreachable|needs_human_review","entry":"...","policy":"...","sink":"...","rationale":"...","citations":[{"file":"path","line":123}]}]}`;
-  const system = `You are a read-only security reachability reviewer. Trace Entry -> Service -> Policy -> Sink for each finding. Never claim a path is safe without a concrete guard/citation. Prefer needs_human_review over false safe. Only cite files and line numbers present in the supplied evidence. ${schema}`;
-  const payload = JSON.stringify({
-    findings: findings.slice(0, 25).map((finding) => ({
-      file: finding.file,
-      line: finding.line,
-      category: finding.category,
-      deterministic_verdict: finding.verdict,
-      code: finding.code,
-      message: finding.message,
-      entry: finding.entry ? { type: finding.entry.type, description: finding.entry.description, file: finding.entry.file, line: finding.entry.line } : null,
-      guards: finding.analysis.guards.map((guard) => ({ kind: guard.kind, file: guard.file, line: guard.line })),
-    })),
-  });
-
-  try {
-    let text;
-    if (anthropic) {
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": anthropic, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
-          model: env.TRIAGE_ANTHROPIC_MODEL || "claude-3-5-haiku-latest",
-          max_tokens: 1800,
-          system,
-          messages: [{ role: "user", content: payload }],
-        }),
-      });
-      if (!response.ok) throw new Error(`Anthropic API returned HTTP ${response.status}`);
-      const data = await response.json();
-      text = (data.content || []).map((part) => part.text || "").join("\n");
-    } else {
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${openai}` },
-        body: JSON.stringify({
-          model: env.TRIAGE_OPENAI_MODEL || "gpt-4o-mini",
-          response_format: { type: "json_object" },
-          messages: [{ role: "system", content: system }, { role: "user", content: payload }],
-        }),
-      });
-      if (!response.ok) throw new Error(`OpenAI API returned HTTP ${response.status}`);
-      const data = await response.json();
-      text = data.choices?.[0]?.message?.content || "";
-    }
-    const parsed = extractJson(text);
-    const enrichments = new Map();
-    for (const item of Array.isArray(parsed.enrichments) ? parsed.enrichments : []) {
-      const file = String(item?.file || "");
-      const line = Number(item?.line || 0);
-      const verdict = ALLOWED_VERDICTS.includes(item?.verdict) ? item.verdict : null;
-      if (!file || !Number.isInteger(line) || !verdict) continue;
-      enrichments.set(`${file}:${line}`, {
-        verdict,
-        entry: String(item.entry || "").slice(0, 300),
-        policy: String(item.policy || "").slice(0, 300),
-        sink: String(item.sink || "").slice(0, 300),
-        rationale: String(item.rationale || "").slice(0, 700),
-        citations: sanitizeCitations(item.citations, root),
-        provider: anthropic ? "anthropic" : "openai",
-      });
-    }
-    // Never let an optional LLM downgrade deterministic risk to a safer claim.
-    for (const finding of findings) {
-      const enrichment = enrichments.get(`${finding.file}:${finding.line}`);
-      if (!enrichment) continue;
-      finding.llm = enrichment;
-      if (VERDICT_RANK[enrichment.verdict] > VERDICT_RANK[finding.verdict]) {
-        finding.deterministicVerdict = finding.verdict;
-        finding.verdict = enrichment.verdict;
-        finding.verdictSource = "LLM-assisted escalation";
-      }
-    }
-    return { mode: "llm-enriched", note: `LLM enrichment used (${anthropic ? "anthropic" : "openai"}); deterministic verdicts are never downgraded.` };
-  } catch (error) {
-    return { mode: "deterministic-only", note: `LLM enrichment skipped: ${error.message}` };
-  }
-}
-
 // ---------- Markdown report ----------
 
 function codeFence(code) {
@@ -900,13 +791,6 @@ function renderReport({ findings, diff, semgrep, envNote, base, commit }) {
       }
       if (finding.entry && finding.analysis.notes.length) {
         lines.push(`- **Manual note:** ${finding.analysis.notes.join(" ")}`);
-      }
-      if (finding.llm) {
-        lines.push(`- **LLM-assisted trace (${finding.llm.provider}, non-authoritative):** verdict \`${finding.llm.verdict}\`${finding.llm.entry ? `; entry: ${short(finding.llm.entry, 160)}` : ""}${finding.llm.policy ? `; policy: ${short(finding.llm.policy, 160)}` : ""}${finding.llm.sink ? `; sink: ${short(finding.llm.sink, 160)}` : ""}. ${short(finding.llm.rationale, 280)}`);
-        if (finding.llm.citations.length) {
-          lines.push(`- **LLM citations:** ${finding.llm.citations.map((c) => `\`${c.file}:${c.line}\``).join(", ")}`);
-        }
-        if (finding.verdictSource) lines.push(`- **Verdict note:** ${finding.verdictSource} (deterministic was \`${finding.deterministicVerdict}\`; LLM cannot downgrade).`);
       }
       lines.push("");
       lines.push("<details><summary>Evidence at the changed line</summary>");
@@ -1045,7 +929,7 @@ async function runAnalysis(args) {
     findings.push({ ...candidate, entry, analysis, verdict });
   }
 
-  const envNote = await enrichWithLLM(findings, process.env, root);
+  const envNote = { mode: "deterministic-only", note: "Deterministic static analysis only; no external AI API calls and no AI provider keys are read." };
   const commit = (() => {
     try {
       return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();

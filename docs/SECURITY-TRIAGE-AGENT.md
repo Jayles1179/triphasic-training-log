@@ -13,14 +13,13 @@ from the trusted base branch, not the PR head. It has two jobs:
 - **`analyze`** has only `contents: read` and `security-events: read`. It
   checks out the base commit, fetches the PR head into a separate worktree as
   data, and runs the base-branch script with `--root <PR worktree>`. No PR-head
-  code is executed; Semgrep only parses changed files. Optional
-  `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` secrets are passed only to this job and
-  only for same-repository PRs; fork PRs stay deterministic-only. The report is
-  uploaded as an artifact.
+  code is executed; Semgrep only parses changed files. No AI provider secrets
+  are passed to this job and no billable AI API is called; every run is
+  deterministic-only. The report is uploaded as an artifact.
 - **`comment`** has only `contents: read` and `pull-requests: write`. It checks
   out the base commit, downloads the report artifact, and runs the base-branch
-  script with `--post-report`. It never receives the optional API keys and
-  never runs PR-head code.
+  script with `--post-report`. It never receives AI provider keys and never
+  runs PR-head code.
 
 This workflow starts on PRs after this file exists on the base branch, because
 `pull_request_target` reads the workflow from the base branch.
@@ -47,11 +46,9 @@ requests (`opened`, `synchronize`, `reopened`) targeting `main`:
    - **Sink:** the changed line and exact `file:line` citation.
 3. **Verdict:** one of `likely_reachable`, `guarded`, `unreachable`, or
    `needs_human_review`.
-4. **Optional LLM enrichment.** If `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` is
-   present in the workflow environment, the script can add a trace/rationale
-   with a strict JSON schema and validated citations. No key means
-   deterministic-only mode, which is the default and costs $0. The LLM can
-   never downgrade a deterministic verdict to a safer claim.
+4. **Deterministic-only analysis.** The script never calls a billable AI API
+   and never reads AI provider API keys, even if such keys exist in the
+   environment. Verdicts come only from the deterministic scan and cost $0.
 5. **Single PR comment.** The script posts or updates one comment containing
    `<!-- security-triage-agent -->`. Later pushes update the same comment
    instead of adding new ones. The comment is advisory and never auto-dismisses
@@ -66,7 +63,7 @@ node scripts/reachability-triage.mjs --help
 node scripts/reachability-triage.mjs --base origin/main --output /tmp/security-triage-report.md
 ```
 
-Use a mock diff and Semgrep JSON without network/API keys:
+Use a mock diff and Semgrep JSON without network access:
 
 ```bash
 node scripts/reachability-triage.mjs \
@@ -117,5 +114,6 @@ A reviewer should verify every `likely_reachable` and `needs_human_review` item.
 - This is not a SAST replacement or proof of exploitability.
 - It scans changed lines in changed files only; unchanged code is out of scope.
 - Semgrep rules are the public `p/javascript` and `p/typescript` rule packs.
-- No paid service, no extra subscription, no scheduled cloud cost. It uses the
-  free GitHub Actions tier for this public repository.
+- Deterministic-only: no paid AI service, no API-key secret injection, no
+  extra subscription, no scheduled cloud cost. It uses the free GitHub Actions
+  tier for this public repository.
