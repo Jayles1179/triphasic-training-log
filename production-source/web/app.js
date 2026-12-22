@@ -2503,6 +2503,10 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
   const index=groups.findIndex(group=>group.cards.includes(next));
   const group=groups[index];
   const setIndex=group.cards.indexOf(next);
+  // Back button (Jason, 2026-12-22): one tap reopens the nearest logged set
+  // before this one through the same Fix path as Whole workout -> Fix, so
+  // a correction never clears or re-logs any other set.
+  const prevCard=cards.slice(0,cards.indexOf(next)).reverse().find(card=>card.classList.contains("recorded"));
   const segments=groups.map(g=>{
     const done=g.cards.filter(card=>card.classList.contains("recorded") && !card.classList.contains("cga-skipped")).length;
     return `<span${g===group?' class="here"':""}><i style="width:${Math.round(done/g.cards.length*100)}%;height:${Math.round(done/g.cards.length*100)}%"></i></span>`;
@@ -2512,6 +2516,7 @@ function cgaPaintWorkBar(panel,cards,completed,next,focus,active=false) {
     ${focus && index===0 ? cgaPreflightPillHTML(currentRecord()) : ""}
     <div class="cga-progress" role="img" aria-label="${completed.filter(card=>!card.classList.contains("cga-skipped")).length} of ${cards.length} sets done${completed.some(card=>card.classList.contains("cga-skipped")) ? ", " + completed.filter(card=>card.classList.contains("cga-skipped")).length + " skipped" : ""}">${segments}</div>
     <p class="cga-where">Exercise ${index+1} of ${groups.length} · ${cgaSetLabel(next)} ${setIndex+1} of ${group.cards.length}${cgaFixKey ? " · fixing a logged set" : ""}</p>
+    ${focus && prevCard ? `<button type="button" class="button cga-prev-set" data-cga-fix="${escapeHTML(flowCardKey(prevCard))}" aria-label="Back to the previous set to review or correct it"><span aria-hidden="true">‹</span> Previous set</button>` : ""}
     ${previewActive() ? `<details class="cga-preview-chip"><summary>Preview · synthetic data</summary><p>Control Room preview — synthetic isolation: nothing here is saved to a member journal. Guidance: ${cgaWorkoutDensity} (change in Workout settings). Week ${state.week+1} · Day ${state.day+1}.</p></details>` :
       !active ? `<details class="cga-preview-chip"><summary>Preview</summary><p>Review the workout before you start. Guidance: ${cgaWorkoutDensity} (change in Workout settings once started). Week ${state.week+1} · Day ${state.day+1}.</p></details>` : ""}`;
   const after=cards.slice(cards.indexOf(next)+1).find(card=>!card.classList.contains("recorded"))

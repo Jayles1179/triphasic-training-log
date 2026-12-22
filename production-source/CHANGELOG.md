@@ -1,3 +1,10 @@
+## 2026-12-22 · Workout screen: Previous set button and contrast fixes
+
+- The active set screen has a "‹ Previous set" button once a set is logged. Each tap reopens the logged set before it, with its values filled in for correction, through the same Fix path as Whole workout → Fix. Saving a correction keeps every other set and returns to the open set. Covered by `test-harness/set-back-button.check.mjs`.
+- The session notes and summary screens are always dark, and now use dark-theme text colours on every template. On the light-theme template the summary's muted text was 2.4:1 and is now above 4.5:1.
+- The "Preview" chip uses the template's own muted and line colours instead of fixed dark-theme colours (1.7:1 on the light theme before).
+- A WCAG AA contrast scan of the active set screen in all 12 templates found no remaining text below 4.5:1 (3:1 for large text).
+
 ## 2026-12-21 · Tracker hub: Apple Health, Health Connect, file import and Strava groundwork
 
 - One canonical store, `external_workouts` (`drizzle/0002_tracker_hub.sql`), replaces Phase 1's `imported_workouts`. Existing quick logs are copied across once; the old table is left untouched. Every source's record is kept and the member's priority order picks one per session on read, so nothing is counted twice and changing the order also changes past workouts.
