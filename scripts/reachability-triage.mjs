@@ -589,17 +589,14 @@ export function decideVerdict(candidate, entry, analysis) {
 
   switch (candidate.category) {
     case "sql":
-      if (p.sqlStatic) return "guarded";
-      if (p.sqlBound && !p.sqlDynamic) return "guarded";
+      if (p.sqlStatic || (p.sqlBound && !p.sqlDynamic)) return "guarded";
       if (p.sqlDynamic && !p.sqlBound) return "likely_reachable";
-      if (p.sqlDynamic && p.sqlBound) return "needs_human_review";
-      if (!p.sqlBound) return hasValidation ? "needs_human_review" : "likely_reachable";
+      if (!p.sqlBound && !hasValidation) return "likely_reachable";
       return "needs_human_review";
     case "state_mutation":
       if (p.sqlStatic || (p.sqlBound && !p.sqlDynamic)) {
-        if (hasAuth && hasValidation) return "guarded";
         if (!hasAuth) return "likely_reachable";
-        return "needs_human_review";
+        return hasValidation ? "guarded" : "needs_human_review";
       }
       if (p.sqlDynamic && !p.sqlBound) return "likely_reachable";
       return hasAuth && hasValidation ? "needs_human_review" : "likely_reachable";
@@ -622,9 +619,7 @@ export function decideVerdict(candidate, entry, analysis) {
       if (p.secret && (hasAuth || kinds.has("secret_handling"))) return "guarded";
       return "needs_human_review";
     default:
-      if (hasAuth && hasValidation) return "guarded";
-      if (entry.route && /api\//.test(entry.route) && !hasAuth) return "needs_human_review";
-      return "needs_human_review";
+      return hasAuth && hasValidation ? "guarded" : "needs_human_review";
   }
 }
 
