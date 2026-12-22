@@ -1,0 +1,41 @@
+name: Governance guard
+# Issue #174 (Development Operations 2.0): deterministic, read-only policy gate
+# for pull requests into main. It reads the batch lock from the protected base
+# branch (through the GitHub API) and never checks out or executes PR code.
+# Authorization markers count only in owner-authored issues, never in the PR
+# body. The "main safety" ruleset requires this check and an independent
+# approving review before merge.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number to check"
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+concurrency:
+  group: governance-guard-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+jobs:
+  governance-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Enforce Issue #174 governance policy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        run: node ops/governance-guard.mjs

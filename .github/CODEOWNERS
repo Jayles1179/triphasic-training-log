@@ -1,0 +1,19 @@
+# CGA Athletics code owners.
+# The repository owner is the only valid GitHub owner on this repository.
+# CODEOWNERS requests owner review; the "main safety" ruleset requires an
+# independent approving review that the PR author cannot provide for itself.
+* @Jayles1179
+
+# Governance, safety rules, queue/handoff documents and automation.
+/CLAUDE.md @Jayles1179
+/QUEUE.md @Jayles1179
+/.github/ @Jayles1179
+/docs/handoffs/ @Jayles1179
+/docs/governance/ @Jayles1179
+/ops/governance-* @Jayles1179
+/test-harness/governance-* @Jayles1179
+
+# Production worker, web app, data migrations and harness.
+/production-source/ @Jayles1179
+/test-harness/ @Jayles1179
+/wrangler.toml @Jayles1179

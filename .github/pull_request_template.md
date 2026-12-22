@@ -1,0 +1,43 @@
+## Summary
+
+<!-- What changed and why. Keep it small and independently testable. -->
+
+Refs #
+
+## Batch and ownership
+
+- Change type: <!-- feature | P0 hotfix | governance | UI polish | diagnostics | docs -->
+- Batch / issue:
+- Active builder:
+- Independent auditor (opposite model):
+- Active batch lock (branch and allowed paths from docs/governance/batch-lock.json):
+
+## Scope and lanes
+
+- Changed paths / real lanes (see QUEUE.md lane map):
+- No parallel module edits outside this batch: [ ]
+
+## Tests on the exact commit
+
+- Commands run:
+- Result / output summary:
+
+## Safety and $0 budget
+
+- [ ] CLAUDE.md definition of done preserved (implement -> test exact commit -> merge -> deploy -> verify production -> close -> update queue/changelog).
+- [ ] No secrets, tokens, customer data or PII in code, logs or screenshots.
+- [ ] No paid service, subscription or new SaaS introduced.
+- [ ] Existing workout templates, RPE-based autoregulation, Occupational Fatigue and Readiness Matrix, and customer training history preserved.
+- [ ] No production feature expansion or unrelated refactoring unless explicitly in this batch.
+- [ ] Deployment remains GitHub-only through the Deploy Triphasic Training Log workflow.
+
+## Audit and approval
+
+- Independent audit evidence:
+- Required owner/independent approvals:
+- Risks and rollback:
+
+## Production verification (after merge and deploy)
+
+- Deploy workflow run:
+- Live verification:
