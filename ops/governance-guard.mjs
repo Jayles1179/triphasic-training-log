@@ -61,7 +61,7 @@ export function hasMarkerLine(body, marker) {
 }
 
 function isOwnerIssue(issue, owner) {
-  return Boolean(issue) && issue.author === owner;
+  return Boolean(issue) && issue.author === owner && issue.pullRequest !== true && issue.isPullRequest !== true;
 }
 
 function hasOwnerMarker(issues, owner, marker) {
@@ -233,16 +233,22 @@ async function fetchAllFiles(repo, prNumber, token) {
   return files;
 }
 
-async function fetchIssue(repo, number, token) {
-  const { status, data } = await github(`/repos/${repo}/issues/${number}`, token);
-  if (status === 404 || !data) return null;
+export function issueFromApi(data) {
+  if (!data || data.pull_request) return null;
   return {
-    number,
+    number: data.number,
     author: data.user?.login || "",
     body: data.body || "",
     title: data.title || "",
     state: data.state || "",
+    pullRequest: false,
   };
+}
+
+async function fetchIssue(repo, number, token) {
+  const { status, data } = await github(`/repos/${repo}/issues/${number}`, token);
+  if (status === 404 || !data) return null;
+  return issueFromApi(data);
 }
 
 async function fetchBaseLock(repo, ref, token) {

@@ -6,6 +6,7 @@ import {
   parseRefs,
   hasForbiddenCloser,
   hasMarkerLine,
+  issueFromApi,
   GOVERNANCE_MARKER,
   P0_MARKER,
   LOCK_PATH,
@@ -233,6 +234,29 @@ test("malformed freeze or locked batch metadata fails closed", () => {
     assert.equal(result.ok, false, "malformed batch metadata must fail closed");
     assert.match(result.reasons.join(" "), /invalid/);
   }
+});
+
+test("a pull request cannot authorize itself as an issue marker", () => {
+  const apiPull = issueFromApi({
+    number: 177,
+    user: { login: OWNER },
+    body: GOVERNANCE_MARKER,
+    pull_request: { url: "https://api.github.com/repos/Jayles1179/triphasic-training-log/pulls/177" },
+  });
+  assert.equal(apiPull, null, "issueFromApi must reject pull request objects");
+
+  const apiIssue = issueFromApi({ number: 174, user: { login: OWNER }, body: GOVERNANCE_MARKER });
+  assert.equal(apiIssue.author, OWNER);
+  assert.equal(apiIssue.pullRequest, false);
+
+  const result = policy({
+    baseLock: lockedLock,
+    pr: { headRef: "ops/governance-update", body: "Refs #177" },
+    files: ["CLAUDE.md"],
+    referencedIssues: [{ number: 177, author: OWNER, body: GOVERNANCE_MARKER, pullRequest: true }],
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.reasons.join(" "), /GOVERNANCE-AUTHORIZED/);
 });
 
 test("empty changed-file list fails closed", () => {

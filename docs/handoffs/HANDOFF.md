@@ -10,8 +10,8 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   and batched delivery.
 - **Branch:** `ops/issue-174-governance-cutover`
 - **Base:** `main` at `e54505e` (latest synchronized main; branch also merged
-  current main at `e54505e` to stay mergeable). Latest branch commit before
-  merge: `a7fec3a` (plus the handoff record update commit).
+  current main at `e54505e` to stay mergeable). The exact PR head SHA and
+  required-check run URLs are canonical on PR #177.
 - **Backup:** `backup/pre-governance-20261222` at `720a9d74e6f108566696cfc19d2df2c0088d07be`
   (existing branch; main advanced after the backup through PRs #176 and
   #180–#184).
@@ -45,24 +45,21 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 ### Script and test output
 
-Latest verified branch commit before merge: `a7fec3a` (`f244924` was the
-previous green commit).
-
 - `node --check ops/governance-guard.mjs` — passed.
-- `node --test test-harness/governance-guard.test.mjs` — 17 tests passed, 0
+- `node --test test-harness/governance-guard.test.mjs` — 18 tests passed, 0
   failed (bootstrap, permitted change, prohibited change, freeze, P0 override,
-  unauthorized PR-body marker, base-lock protection, malformed lock and empty
-  file-list fail-closed cases, locked batch scope).
+  unauthorized PR-body marker, pull request rejected as an authorization issue,
+  base-lock protection, malformed lock and empty file-list fail-closed cases,
+  locked batch scope).
 - `node production-source/scripts/build.mjs` — exit 0.
 - `bash cga-agent-ops-build.sh --self-test` — 15 tests passed, 0 failed; no
   repository files changed.
-- GitHub `PR tests` on `a7fec3a`: **success** —
-  https://github.com/Jayles1179/triphasic-training-log/actions/runs/51076190290
-- GitHub `governance-guard` on `a7fec3a`: **success** —
-  https://github.com/Jayles1179/triphasic-training-log/actions/runs/51076190272
-- Earlier branch commit `f244924` was also green (`tests` run 51073459666,
-  `governance-guard` run 51073459652); the independent audit of `f244924`
-  required the trust-boundary and fail-closed fixes now in `a7fec3a`.
+- GitHub required checks on the latest PR #177 head: see the PR checks. The
+  exact commit SHA and `tests` / `governance-guard` run URLs are recorded in
+  the PR body so this handoff does not drift on each pushed commit.
+- Independent audit iterations: `f244924` failed (trust boundary, malformed
+  locks, empty file list); `4d81c05` failed (pull request accepted as an
+  authorization issue); fixes are on the final PR head.
 - PR #171 review: merged `main` into
   `cga/half-kneeling-thoracic-photo-guide`, resolved the
   `production-source/CHANGELOG.md` conflict by keeping both entries, and moved
