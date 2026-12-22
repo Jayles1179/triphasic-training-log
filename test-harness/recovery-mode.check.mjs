@@ -1,11 +1,31 @@
 import assert from "node:assert/strict";
-import {JSDOM} from "jsdom";
+import jsdom from "jsdom";
+const {JSDOM, requestInterceptor} = jsdom;
+
+// The live smoke loads the deployed shell from the public edge. A single
+// transient asset fetch failure used to abort boot with "Could not load
+// script"; retry once before letting a genuine outage fail the check.
+const retryTransientResources = requestInterceptor(async request => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(request);
+      if (attempt < 2 && !response.ok) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      if (attempt >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
+});
 
 export async function checkRecoveryMode(html, origin, {screened = false} = {}) {
   let remote = {sessions:{}, conditioning:{}};
   const dom = new JSDOM(html, {
     url: origin + "/",
-    resources: "usable",
+    resources: {interceptors: [retryTransientResources]},
     runScripts: "dangerously",
     pretendToBeVisual: true,
     beforeParse(window) {
