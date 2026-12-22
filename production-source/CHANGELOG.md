@@ -1,3 +1,8 @@
+## 2026-12-21 · Half-kneeling thoracic rotation photo guide (Refs #111)
+
+- Replaced the exact Half-kneeling thoracic rotation illustration with Jason's individually reviewed original two-phase guide, globally through the shared exercise media catalog. Same exercise key and asset slug; 1440 × 960 WebP and review integrity metadata recorded. All templates inherit the change without modifying programming or logging.
+- Future original render intake: match only verified exact exercise names, inspect both positions, update the central catalog and quality manifest, test and deploy through the existing GitHub gate. Record deployment evidence before declaring completion.
+
 ## 2026-12-21 · Five original exercise photo guides (Refs #111)
 
 - Replaced the existing illustrations for Barbell Romanian deadlift, Cable glute kickback, Dumbbell swing, Frog pump and Hamstring walkout with individually inspected photoreal two-phase guides based on Jason's demonstration videos. Existing exact-name keys and asset slugs retained; short-range variations and all other exercises unchanged. WebP dimensions, byte counts, SHA-256 and review notes recorded in the catalog manifests.

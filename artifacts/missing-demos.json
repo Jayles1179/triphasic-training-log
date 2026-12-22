@@ -3883,17 +3883,22 @@
       ],
       "slug": "half-kneeling-thoracic-rotation-36341c9f",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 7,
       "asset": "production-source/media/cga-photo-half-kneeling-thoracic-rotation-36341c9f.webp",
-      "sha256": "d3d7b49af10ae0ca3658e628eb1c8a9108af9240ed9952d540e651e7b8611ded",
-      "bytes": 10272,
-      "width": 960,
-      "height": 640,
-      "left": "Set posture",
-      "right": "Reach and rotate",
-      "cue": "Move slowly through a comfortable range without forcing the motion.",
-      "retry": false
+      "sha256": "a952f7ed1e0abf7d5cd84854a2e4573a91bdd77ab3b00408316e0742529222a7",
+      "bytes": 72880,
+      "width": 1440,
+      "height": 960,
+      "left": "Arms reach forward",
+      "right": "Open chest and rotate",
+      "cue": "Keep your front foot planted and hips steady. Open one arm at shoulder height, rotate through your upper back, then return with control.",
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-21",
+        "method": "individual visual inspection of original render based on submitted movement video",
+        "note": "Both poses show the same half-kneeling stance, planted front foot and padded rear knee; forward arms open into a T with the head following the rotating hand. Reviewed against Jason's source video."
+      }
     },
     {
       "id": 175,

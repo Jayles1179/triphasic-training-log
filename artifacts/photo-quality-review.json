@@ -273,6 +273,13 @@
       "note": "Hip-width stance, training bar stays on upper back, both feet stay flat, and hips move back without turning the hinge into a squat. Head follows the torso."
     },
     {
+      "exercise": "Half-kneeling thoracic rotation",
+      "slug": "half-kneeling-thoracic-rotation-36341c9f",
+      "sha256": "a952f7ed1e0abf7d5cd84854a2e4573a91bdd77ab3b00408316e0742529222a7",
+      "bytes": 72880,
+      "note": "Both poses show the same half-kneeling stance, planted front foot and padded rear knee; forward arms open into a T with the head following the rotating hand. Reviewed against Jason's source video."
+    },
+    {
       "exercise": "Hamstring walkout",
       "slug": "hamstring-walkout-258cb0e8",
       "sha256": "17a27141f00fcd482dc323495df6348e1ac772241f9206cb1b13a7c04b20216b",
@@ -1017,10 +1024,6 @@
     {
       "exercise": "Half-kneeling single-arm dumbbell press",
       "slug": "half-kneeling-single-arm-dumbbell-press-f3ae1c9e"
-    },
-    {
-      "exercise": "Half-kneeling thoracic rotation",
-      "slug": "half-kneeling-thoracic-rotation-36341c9f"
     },
     {
       "exercise": "Hand-release push-up",

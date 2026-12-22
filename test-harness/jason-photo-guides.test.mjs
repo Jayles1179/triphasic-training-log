@@ -1,4 +1,4 @@
-// The five original photo references provided by Jason on Dec 21.
+// Original photo references provided by Jason on Dec 21.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -27,6 +27,10 @@ const names = [
   [
     "Frog pump",
     "frog-pump-91281bd2"
+  ],
+  [
+    "Half-kneeling thoracic rotation",
+    "half-kneeling-thoracic-rotation-36341c9f"
   ],
   [
     "Hamstring walkout",
