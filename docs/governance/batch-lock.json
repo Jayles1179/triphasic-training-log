@@ -1,20 +1,31 @@
 {
   "schema": 1,
   "freeze": {
-    "active": true,
-    "scope": "Net-new features are frozen for one cycle. P0 hotfix lane remains open.",
-    "feature_branch_prefixes": ["feat/", "feature/"],
+    "active": false,
+    "scope": "Freeze lifted for the locked security-triage batch. Net-new features outside that batch remain gated by the batch lock; the P0 hotfix lane remains open.",
+    "feature_branch_prefixes": [
+      "feat/",
+      "feature/"
+    ],
     "p0_exception_marker": "P0-AUTHORIZED",
     "governance_marker": "GOVERNANCE-AUTHORIZED"
   },
   "batch": {
-    "state": "open",
-    "issue": null,
-    "branch": null,
-    "builder": null,
-    "auditor": null,
-    "allowed_paths": []
+    "state": "locked",
+    "issue": 174,
+    "branch": "feat/security-reachability-triage",
+    "builder": "Freebuff",
+    "auditor": "Independent reviewer",
+    "allowed_paths": [
+      ".github/workflows/security-reachability-triage.yml",
+      "docs/SECURITY-TRIAGE-AGENT.md",
+      "scripts/reachability-triage.mjs",
+      "test-harness/security-triage-deterministic.test.mjs",
+      "ops/governance-",
+      "test-harness/governance-",
+      "docs/governance/"
+    ]
   },
   "updated_at": "2026-12-22",
-  "notes": "Issue #174 cutover state. A batch coordinator sets state to 'locked' with the active issue, branch, builder, auditor and allowed_paths before build work starts. This file is read from the protected base branch by ops/governance-guard.mjs; a pull request cannot change its own lock."
+  "notes": "Locked batch authorized by owner-authored Issue #174 GOVERNANCE-AUTHORIZED after the governance cutover was verified in production. One active builder (Freebuff) and one independent auditor (Independent reviewer). This file is read from the protected base branch by ops/governance-guard.mjs; a pull request cannot change its own lock."
 }
