@@ -1766,4 +1766,16 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .hub-session h4 small{color:var(--hub-muted);font-weight:600}
 .hub-session-list{margin:8px 0;padding-left:1.1rem;color:var(--hub-ink)}.hub-session-list small{color:var(--hub-muted)}
 .hub-session-list a,.hub-session-list button{color:var(--hub-blue)}
+.hub-insights{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.hub-insight{padding:10px 12px;border-radius:14px;background:#11161D;border-left:4px solid var(--hub-blue);color:var(--hub-ink)}
+.hub-insight.hub-green{border-left-color:var(--hub-green)}.hub-insight.hub-orange{border-left-color:var(--hub-orange)}.hub-insight.hub-amber{border-left-color:var(--hub-amber)}
+.hub-share-preview{margin:10px 0;aspect-ratio:1;max-width:320px;border-radius:20px;padding:22px;background:#0A0C0F;border-top:6px solid var(--hub-orange);display:flex;flex-direction:column;gap:10px}
+.hub-share-brand{margin:0 0 auto;color:var(--hub-orange);font-weight:900;letter-spacing:.12em}
+.hub-share-line{margin:0;color:var(--hub-muted);font-weight:600}.hub-share-line strong{display:block;color:#FFFFFF;font-size:2.2rem;line-height:1}
+.hub-share-foot{margin:auto 0 0;color:var(--hub-green);font-weight:700}
+.hub-share-opts{border:1px solid var(--hub-line);border-radius:14px;padding:8px 12px;margin:0}
+.hub-share-opts legend{color:var(--hub-muted);font-weight:700;padding:0 4px}
+.hub-check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--hub-ink)}
+.hub-check input{width:22px;height:22px;accent-color:var(--hub-orange)}
+.hub-share-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 @media (prefers-reduced-motion:reduce){.hub-bar i{transition:none}}

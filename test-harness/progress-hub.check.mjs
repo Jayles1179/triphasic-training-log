@@ -77,6 +77,7 @@ const css = readFileSync(new URL("../production-source/web/style.css", import.me
 check("hub palette and 44px targets are in the stylesheet",
   ["#0A0C0F", "#181E27", "#FF5A1F", "#22C55E", "#F59E0B", "#38BDF8"].every(color => css.includes(color)) &&
   /\.hub-chip\{min-height:44px;min-width:44px/.test(css));
+check("share options are 44px targets", /\.hub-check\{[^}]*min-height:44px/.test(css));
 
 const PORT = 9000 + Math.floor(Math.random() * 40);
 const server = await startServer(PORT);
@@ -135,6 +136,15 @@ try {
   click(window, day);
   check("tapping a calendar day shows that session's details", !!doc.querySelector(".hub-cal-detail .hub-session") && doc.querySelector(".hub-cal-detail").textContent.includes(fixture.lift));
   check("session details offer Open workout", !!doc.querySelector('.hub-cal-detail [data-history="0-0"]'));
+    check("coach insights are present", doc.querySelectorAll(".hub-insight").length >= 1);
+
+  // Share card: opt-in, no identifiers.
+  check("no share card until the member asks", !doc.querySelector(".hub-share-preview"));
+  click(window, doc.querySelector('[data-hub-share="open"]'));
+  const account = doc.querySelector('meta[name="journal-account"]').content;
+  const preview = doc.querySelector(".hub-share-preview");
+  check("share preview carries no member identifier", !!preview && !preview.textContent.includes(account) && !preview.getAttribute("aria-label").includes(account), account);
+  check("PR line is off by default", !doc.querySelector('[data-hub-share-opt="record"]').checked);
 
   // Screening caps hide load figures.
   // Members under screening caps (hubCapped() wraps the app's dashCapped() switch).
