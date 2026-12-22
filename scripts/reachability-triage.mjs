@@ -657,8 +657,10 @@ function gatherCandidates({ root, diff, semgrep, fileLines }) {
     candidates.set(key, candidate);
   };
 
-  // Deterministic grep on added lines in changed files.
+  // Deterministic grep on added lines in changed files. The agent's own rule
+  // definitions and message strings are scanner configuration, not app sinks.
   for (const [file, addedLines] of diff.added.entries()) {
+    if (file === "scripts/reachability-triage.mjs") continue;
     if (!addedLines || addedLines.size === 0) continue;
     const lines = fileLines(file);
     if (!lines.length) continue;
@@ -667,6 +669,8 @@ function gatherCandidates({ root, diff, semgrep, fileLines }) {
     for (const lineNo of [...addedLines].sort((a, b) => a - b)) {
       const code = lines[lineNo - 1];
       if (code === undefined || isComment(code)) continue;
+      // Pattern-definition lines are scanner configuration, not application sinks.
+      if (/\bregex\s*:|new\s+RegExp\s*\(|\bRegExp\s*\(/.test(code)) continue;
       const matches = detectSink(code);
       if (!matches.length) continue;
       // Keep one primary sink per line: the most specific security category.
@@ -891,13 +895,15 @@ function renderReport({ findings, diff, semgrep, envNote, base, commit }) {
       } else {
         lines.push("- **Entry:** none found by the static entry scan (file is outside the Worker/browser runtime or no route/handler reaches it).");
       }
-      if (finding.analysis.guards.length) {
+      if (!finding.entry) {
+        lines.push("- **Policy / guards found:** not evaluated (no runtime entry or call path found).");
+      } else if (finding.analysis.guards.length) {
         const guardText = finding.analysis.guards.map((guard) => `${guard.description} at \`${guard.file}:${guard.line}\``).join("; ");
         lines.push(`- **Policy / guards found:** ${guardText}`);
       } else {
         lines.push("- **Policy / guards found:** none in the scanned call-path context.");
       }
-      if (finding.analysis.notes.length) {
+      if (finding.entry && finding.analysis.notes.length) {
         lines.push(`- **Manual note:** ${finding.analysis.notes.join(" ")}`);
       }
       if (finding.llm) {
