@@ -48,12 +48,18 @@ function short(text, max = 240) {
 }
 
 function safeInline(text) {
-  return short(text, 400).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return short(text, 400)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/`/g, "'");
 }
 
 function codeFence(code) {
   const clean = String(code ?? "").replace(/\r/g, "");
-  return clean.includes("```") ? `\`\`\`\`text\n${clean}\n\`\`\`\`` : `\`\`\`text\n${clean}\n\`\`\``;
+  const longest = (clean.match(/`+/g) ?? []).reduce((max, run) => Math.max(max, run.length), 0);
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}text\n${clean}\n${fence}`;
 }
 
 function parseArgs(argv) {
@@ -77,34 +83,108 @@ function parseArgs(argv) {
   return args;
 }
 
+function decodeGitPath(raw) {
+  let text = String(raw ?? "").trim();
+  if (!text || text === "/dev/null") return null;
+  if (text.startsWith('"') && text.endsWith('"')) {
+    const bytes = [];
+    const body = text.slice(1, -1);
+    for (let i = 0; i < body.length; i += 1) {
+      const ch = body[i];
+      if (ch !== "\\") {
+        for (const byte of Buffer.from(ch, "utf8")) bytes.push(byte);
+        continue;
+      }
+      const next = body[i + 1];
+      if (next === undefined) break;
+      if (/[0-7]/.test(next)) {
+        const oct = body.slice(i + 1, i + 4);
+        if (oct.length === 3 && /^[0-7]{3}$/.test(oct)) {
+          bytes.push(parseInt(oct, 8));
+          i += 3;
+          continue;
+        }
+      }
+      const map = { n: 10, t: 9, r: 13, b: 8, f: 12, v: 11, a: 7, "\\": 92, '"': 34 };
+      if (Object.prototype.hasOwnProperty.call(map, next)) {
+        bytes.push(map[next]);
+        i += 1;
+        continue;
+      }
+      for (const byte of Buffer.from(next, "utf8")) bytes.push(byte);
+      i += 1;
+    }
+    text = Buffer.from(bytes).toString("utf8");
+  }
+  return text;
+}
+
+// Parse a unified diff. Hunk line counts are tracked so an added line whose
+// content looks like a file header (for example `++ b/README`, shown as
+// `+++ b/README`) is counted as content, never as a new file. Quoted git
+// paths are decoded, and --text plus core.quotePath=false are used in gitDiff.
 export function parseDiff(text) {
   const added = new Map();
+  const hunkHeader = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
   let current = null;
   let lineNo = 0;
+  let oldRemaining = 0;
+  let newRemaining = 0;
+  let inHunk = false;
   for (const line of String(text ?? "").split(/\r?\n/)) {
-    if (line.startsWith("+++ b/")) {
-      current = line.slice(6);
-      if (!added.has(current)) added.set(current, new Set());
-      continue;
+    if (inHunk && (newRemaining > 0 || oldRemaining > 0)) {
+      let consumed = true;
+      if (line.startsWith("+")) {
+        if (current) added.get(current).add(lineNo);
+        lineNo += 1;
+        newRemaining -= 1;
+      } else if (line.startsWith("-")) {
+        oldRemaining -= 1;
+      } else if (line.startsWith(" ")) {
+        lineNo += 1;
+        oldRemaining -= 1;
+        newRemaining -= 1;
+      } else if (line.startsWith("\\")) {
+        // "\ No newline at end of file" does not consume hunk counts.
+      } else {
+        consumed = false;
+      }
+      if (consumed) {
+        if (newRemaining <= 0 && oldRemaining <= 0) inHunk = false;
+        continue;
+      }
+      inHunk = false;
+    } else if (inHunk) {
+      inHunk = false;
     }
-    if (line.startsWith("+++ ")) {
+    if (line.startsWith("diff --git ")) {
       current = null;
       continue;
     }
-    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-    if (hunk) {
-      lineNo = Number(hunk[1]);
+    if (line.startsWith("+++ ")) {
+      const decoded = decodeGitPath(line.slice(4));
+      if (decoded) {
+        const clean = decoded.startsWith("b/") ? decoded.slice(2) : decoded;
+        current = clean;
+        if (!added.has(current)) added.set(current, new Set());
+      } else {
+        current = null;
+      }
       continue;
     }
-    if (!current) continue;
-    if (line.startsWith("+") && !line.startsWith("+++")) {
-      added.get(current).add(lineNo);
-      lineNo += 1;
-    } else if (line.startsWith(" ")) {
-      lineNo += 1;
+    if (line.startsWith("--- ")) continue;
+    const hunk = line.match(hunkHeader);
+    if (hunk) {
+      const oldCount = hunk[2] === undefined ? 1 : Number(hunk[2]);
+      const newCount = hunk[4] === undefined ? 1 : Number(hunk[4]);
+      lineNo = Number(hunk[3]);
+      oldRemaining = oldCount;
+      newRemaining = newCount;
+      inHunk = oldRemaining > 0 || newRemaining > 0;
     }
   }
-  return { added, files: [...added.keys()] };
+  const files = [...added.entries()].filter(([, set]) => set.size > 0).map(([file]) => file);
+  return { added, files };
 }
 
 function safeResolve(root, file) {
@@ -200,8 +280,7 @@ function collectCandidates({ diff, semgrep, linesFor }) {
     if (!lines.length) continue;
     for (const lineNo of addedLines) {
       const code = lines[lineNo - 1];
-      if (code === undefined || isComment(code)) continue;
-      if (/\bregex\s*:|new\s+RegExp\s*\(|\bRegExp\s*\(/.test(code)) continue;
+      if (code === undefined) continue;
       const matches = detectSink(code);
       if (!matches.length) continue;
       const primary = matches[0];
@@ -216,16 +295,19 @@ function collectCandidates({ diff, semgrep, linesFor }) {
     }
   }
 
+  // Never drop a Semgrep result silently. A result that is not matched to the
+  // parsed merge-base diff is still listed, and is always needs_human_review.
   for (const result of semgrep.results || []) {
-    const file = String(result?.path ?? "").replace(/^\.\//, "");
-    const line = Number(result?.start?.line ?? 0);
-    if (!file || !line) continue;
-    const added = diff.added.get(file);
-    if (!added || (added.size > 0 && !added.has(line))) continue;
-    const lines = linesFor(file);
+    const rawPath = String(result?.path ?? "").replace(/^\.\//, "");
+    const rawLine = Number(result?.start?.line ?? 0);
+    const file = rawPath || "(unknown file)";
+    const line = rawLine > 0 ? rawLine : 1;
+    const added = diff.added.get(rawPath);
+    const inDiff = Boolean(rawPath && rawLine > 0 && added && added.has(rawLine));
+    const lines = rawPath ? linesFor(rawPath) : [];
     const code = lines[line - 1]?.trim().slice(0, 400) ?? String(result?.extra?.lines ?? "").trim().slice(0, 400);
     const category = semgrepCategory(result);
-    push({
+    const candidate = {
       category,
       label: category === "generic" ? "Semgrep finding" : SINK_PATTERNS.find((p) => p.category === category)?.label ?? "Semgrep finding",
       file,
@@ -233,7 +315,12 @@ function collectCandidates({ diff, semgrep, linesFor }) {
       code,
       message: result?.extra?.message ?? "Semgrep rule matched this changed line.",
       semgrep: { check_id: result?.check_id ?? "", severity: result?.extra?.severity ?? "info", message: result?.extra?.message ?? "" },
-    });
+    };
+    if (!inDiff) {
+      candidate.outsideDiff = true;
+      candidate.message = `${candidate.message} (not matched to the parsed merge-base diff; needs human review)`;
+    }
+    push(candidate);
   }
   return [...candidates.values()];
 }
@@ -270,9 +357,103 @@ function firstMatch(context, patterns) {
   return null;
 }
 
+function extractStatement(lines, index) {
+  if (index < 0 || index >= lines.length) return "";
+  let text = lines[index];
+  for (let next = index + 1; next < lines.length && next <= index + 8; next += 1) {
+    const trimmed = text.trimEnd();
+    if (trimmed.endsWith(";") || trimmed.endsWith("{") || trimmed.endsWith("}")) break;
+    text += ` ${lines[next]}`;
+  }
+  return text;
+}
+
+function isQuotedLiteralAtEnd(text, quote) {
+  if (!text.startsWith(quote)) return false;
+  let i = 1;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "\\") { i += 2; continue; }
+    if (ch === quote) return i === text.length - 1;
+    i += 1;
+  }
+  return false;
+}
+
+function isStaticLiteralExpression(text) {
+  const trimmed = String(text ?? "").trim();
+  for (const quote of ['"', "'"]) {
+    if (isQuotedLiteralAtEnd(trimmed, quote)) return true;
+  }
+  if (trimmed.startsWith("`") && isQuotedLiteralAtEnd(trimmed, "`") && !trimmed.slice(1, -1).includes("${")) return true;
+  return false;
+}
+
+function classifyDomValue(raw) {
+  const text = String(raw ?? "").trim().replace(/[;,\s]+$/, "");
+  if (!text) return "unknown";
+  if (isStaticLiteralExpression(text)) return "static";
+  if (text.startsWith("`")) {
+    let end = -1;
+    for (let i = 1; i < text.length; i += 1) {
+      if (text[i] === "\\") { i += 1; continue; }
+      if (text[i] === "`") { end = i; break; }
+    }
+    if (end === -1) return "unknown";
+    const inner = text.slice(1, end);
+    const rest = text.slice(end + 1).trim();
+    if (rest) return /^(\+|\.concat\b)/.test(rest) ? "dynamic" : "unknown";
+    const interpolations = [];
+    let idx = 0;
+    while (true) {
+      const start = inner.indexOf("${", idx);
+      if (start === -1) break;
+      let depth = 1;
+      let j = start + 2;
+      for (; j < inner.length; j += 1) {
+        if (inner[j] === "{") depth += 1;
+        else if (inner[j] === "}") { depth -= 1; if (depth === 0) break; }
+      }
+      if (depth !== 0) return "unknown";
+      interpolations.push(inner.slice(start + 2, j));
+      idx = j + 1;
+    }
+    if (!interpolations.length) return "static";
+    const escaped = interpolations.every((expr) => /^\s*(?:esc|escapeHTML|escapeHtml|escHtml|sanitize)\s*\([\s\S]*\)\s*$/.test(expr));
+    return escaped ? "escaped" : "dynamic";
+  }
+  if (isQuotedLiteralAtEnd(text, '"') || isQuotedLiteralAtEnd(text, "'")) return "static";
+  if (text.includes("+") || /\.concat\s*\(/.test(text)) return "dynamic";
+  if (text.startsWith('"') || text.startsWith("'") || text.startsWith("`")) return "dynamic";
+  return "unknown";
+}
+
+function extractSqlLiterals(statement) {
+  const out = [];
+  for (let i = 0; i < statement.length; i += 1) {
+    const quote = statement[i];
+    if (quote !== '"' && quote !== "'" && quote !== "`") continue;
+    let j = i + 1;
+    let body = "";
+    while (j < statement.length) {
+      const ch = statement[j];
+      if (ch === "\\") { body += statement.slice(j, j + 2); j += 2; continue; }
+      if (ch === quote) break;
+      body += ch;
+      j += 1;
+    }
+    if (j < statement.length && statement[j] === quote) {
+      out.push({ quote, body });
+      i = j;
+    }
+  }
+  return out;
+}
+
 function analyzeCandidate({ candidate, lines }) {
   const guards = [];
   const notes = [];
+  const statement = extractStatement(lines, candidate.line - 1);
   const contextStart = Math.max(0, candidate.line - 70);
   const contextEnd = Math.min(lines.length, candidate.line + 10);
   const context = lines.slice(contextStart, contextEnd).map((text, i) => ({ file: candidate.file, line: contextStart + i + 1, text }));
@@ -288,52 +469,78 @@ function analyzeCandidate({ candidate, lines }) {
     add("validation", "Input validation/allow-list check found", firstMatch(context, GUARD_PATTERNS.validation));
   }
 
-  const around = lines.slice(Math.max(0, candidate.line - 2), Math.min(lines.length, candidate.line + 9)).join("\n");
-  const call = lines.slice(Math.max(0, candidate.line - 1), Math.min(lines.length, candidate.line + 3)).join(" ");
+  // Properties are judged only on the finding's own statement, never on
+  // neighbouring lines. A guard must be proven for this statement.
   const properties = {
     sqlDynamic: false, sqlBound: false, sqlStatic: false,
     dom: null, network: null, codeExec: null, secret: false, tokenLeak: false,
   };
 
   if (candidate.category === "sql" || candidate.category === "state_mutation") {
-    properties.sqlDynamic = /\$\{/.test(around) || /\.prepare\s*\(\s*[^"'`]/.test(around);
-    properties.sqlBound = /\.bind\s*\(/.test(around);
-    properties.sqlStatic = /\.prepare\s*\(\s*(?:["'`][^'"`$]*["'`]|[A-Z][A-Z0-9_]*\s*)/.test(around);
-    if (properties.sqlStatic) guards.push({ kind: "static_sql", description: "Static/constant SQL statement", file: candidate.file, line: candidate.line, evidence: candidate.code });
-    else if (properties.sqlBound && !properties.sqlDynamic) guards.push({ kind: "parameterized_sql", description: "Parameterized SQL with .bind()", file: candidate.file, line: candidate.line, evidence: candidate.code });
-    else if (!properties.sqlBound) notes.push("SQL query has no visible .bind() parameterization in the changed context.");
-    else notes.push("SQL template interpolation plus .bind() needs a human check that interpolated identifiers are fixed allow-list values.");
+    const sqlTexts = extractSqlLiterals(statement);
+    const hasBind = /\.bind\s*\(/.test(statement);
+    const hasInterpolation = sqlTexts.some((entry) => entry.quote === "`" && entry.body.includes("${"));
+    const hasConcat = /["'`]\s*\+|\+\s*["'`]/.test(statement) || /\.concat\s*\(/.test(statement) || sqlTexts.some((entry) => entry.body.includes("${"));
+    properties.sqlDynamic = hasInterpolation || hasConcat;
+    properties.sqlStatic = !properties.sqlDynamic && sqlTexts.length > 0;
+    properties.sqlBound = hasBind;
+    if (properties.sqlDynamic && hasBind) notes.push("SQL statement combines dynamic text with .bind(); interpolated identifiers need a human check.");
+    else if (properties.sqlDynamic) notes.push("SQL query is built dynamically without visible .bind() parameterization.");
+    else if (properties.sqlStatic && hasBind) guards.push({ kind: "parameterized_sql", description: "Static SQL statement with .bind() parameters", file: candidate.file, line: candidate.line, evidence: candidate.code });
+    else if (properties.sqlStatic) guards.push({ kind: "static_sql", description: "Static/constant SQL statement", file: candidate.file, line: candidate.line, evidence: candidate.code });
+    else notes.push("No SQL text could be read from this statement; treat the query as unverified.");
   }
 
   if (candidate.category === "dom_xss") {
-    const interpolationCount = (around.match(/\$\{/g) ?? []).length;
-    const escapedCount = (around.match(/\$\{\s*(?:esc|escapeHTML|escapeHtml|escHtml|sanitize)\s*\(/g) ?? []).length;
-    const staticString = /\.innerHTML\s*=\s*(?:""|''|``|["'][^$`]*["']|`[^`$]*`)\s*;/.test(around);
-    if (staticString) properties.dom = "static";
-    else if (interpolationCount > 0 && escapedCount === interpolationCount) properties.dom = "escaped";
-    else if (/\$\{[^}]+\}/.test(around) && escapedCount < interpolationCount) properties.dom = "unescaped_interpolation";
-    else if (/\.innerHTML\s*=\s*[A-Za-z_$][\w$]*\s*;/.test(around)) properties.dom = "variable";
-    else properties.dom = "unknown";
+    let raw = null;
+    const assign = statement.match(/\.(?:innerHTML|outerHTML)\s*=\s*([\s\S]*)$/);
+    const write = statement.match(/document\.write\s*\(([\s\S]*)$/);
+    const insert = statement.match(/insertAdjacentHTML\s*\(\s*[^,]+,\s*([\s\S]*)$/);
+    if (assign) raw = assign[1];
+    else if (write) raw = write[1].replace(/\)\s*$/, "");
+    else if (insert) raw = insert[1].replace(/\)\s*$/, "");
+    properties.dom = classifyDomValue(raw ?? "");
     if (properties.dom === "static") guards.push({ kind: "static_html", description: "Static HTML literal", file: candidate.file, line: candidate.line, evidence: candidate.code });
     if (properties.dom === "escaped") guards.push({ kind: "escaped_html", description: "Template values escaped through esc()/escapeHTML()", file: candidate.file, line: candidate.line, evidence: candidate.code });
-    if (properties.dom === "variable" || properties.dom === "unknown") notes.push("innerHTML receives a non-literal value; check its construction and escaping.");
+    if (properties.dom === "dynamic") notes.push("innerHTML receives a non-literal or unescaped value; check its construction and escaping.");
+    if (properties.dom === "unknown") notes.push("innerHTML value could not be proven static or escaped on this statement.");
   }
 
   if (candidate.category === "network") {
-    if (/\b(?:fetch|axios)\s*\(\s*["'`]https?:\/\//.test(call) && !/\$\{/.test(call)) properties.network = "fixed";
-    else if (/\$\{|\+\s*[A-Za-z_$]|fetch\s*\(\s*[A-Za-z_$]/.test(call)) properties.network = "dynamic";
-    else properties.network = "unknown";
+    const call = statement.match(/\b(?:fetch|axios)(?:\.\w+)?\s*\(([\s\S]*)$/);
+    if (!call) {
+      properties.network = "unknown";
+    } else {
+      const arg = call[1].trim();
+      const literal = arg.match(/^(["'`])((?:\\[\s\S]|(?!\1)[\s\S])*)\1/);
+      if (!literal) {
+        properties.network = arg.includes("+") || arg.includes("${") || /\.concat\s*\(/.test(arg) ? "dynamic" : "unknown";
+      } else {
+        const quote = literal[1];
+        const body = literal[2];
+        const rest = arg.slice(literal[0].length).trim();
+        if (quote === "`" && body.includes("${")) properties.network = "dynamic";
+        else if (rest.startsWith("+") || /^\.concat\b/.test(rest)) properties.network = "dynamic";
+        else if (rest === "" || rest.startsWith(",") || rest.startsWith(")")) properties.network = "fixed";
+        else properties.network = "unknown";
+      }
+    }
   }
 
   if (candidate.category === "code_exec") {
-    if (/\beval\s*\(\s*["'`][^"'`$]*["'`]\s*\)|new\s+Function\s*\(\s*["'`]/.test(call)) properties.codeExec = "static";
-    else if (/\beval\s*\(|new\s+Function\s*\(/.test(call)) properties.codeExec = "dynamic";
-    else properties.codeExec = "unknown";
+    const call = statement.match(/(?:\beval\s*\(|new\s+Function\s*\()([\s\S]*)$/);
+    if (!call) {
+      properties.codeExec = "unknown";
+    } else {
+      const arg = call[1].trim().replace(/\)\s*;?\s*$/, "").replace(/,\s*$/, "").trim();
+      properties.codeExec = isStaticLiteralExpression(arg) ? "static" : "dynamic";
+    }
   }
 
   if (candidate.category === "auth_token") {
-    properties.secret = Boolean(firstMatch(context, GUARD_PATTERNS.secret));
-    properties.tokenLeak = /console\.(?:log|error|warn)\s*\([^)]*(?:token|secret|Authorization|pin)/i.test(around) || /json\s*\([^)]*(?:access_token|refresh_token|session_hash|pin_hash)/i.test(around);
+    const statementContext = [{ file: candidate.file, line: candidate.line, text: statement }];
+    properties.secret = Boolean(firstMatch(statementContext, GUARD_PATTERNS.secret));
+    properties.tokenLeak = /console\.(?:log|error|warn)\s*\([^)]*(?:token|secret|Authorization|pin)/i.test(statement) || /json\s*\([^)]*(?:access_token|refresh_token|session_hash|pin_hash)/i.test(statement);
     if (properties.secret) guards.push({ kind: "secret_handling", description: "Secret/token sealing or constant-time comparison found", file: candidate.file, line: candidate.line, evidence: candidate.code });
   }
 
@@ -350,23 +557,26 @@ export function decideVerdict(candidate, entry, analysis) {
   const hasAuth = kinds.has("auth") || kinds.has("signature") || kinds.has("origin");
   const hasValidation = kinds.has("validation");
   const p = analysis.properties;
-  if (!entry) return "unreachable";
+  if (candidate.outsideDiff) return "needs_human_review";
+  if (!entry) return "needs_human_review";
 
   switch (candidate.category) {
     case "sql":
-      if (p.sqlStatic || (p.sqlBound && !p.sqlDynamic)) return "guarded";
-      if (p.sqlDynamic && !p.sqlBound) return "likely_reachable";
+      if (p.sqlStatic) return "guarded";
+      if (p.sqlDynamic && p.sqlBound) return "needs_human_review";
+      if (p.sqlDynamic) return "likely_reachable";
       return "needs_human_review";
     case "state_mutation":
-      if (p.sqlStatic || (p.sqlBound && !p.sqlDynamic)) {
+      if (p.sqlDynamic && p.sqlBound) return "needs_human_review";
+      if (p.sqlDynamic) return "likely_reachable";
+      if (p.sqlStatic) {
         if (!hasAuth) return "likely_reachable";
         return hasValidation ? "guarded" : "needs_human_review";
       }
-      if (p.sqlDynamic && !p.sqlBound) return "likely_reachable";
-      return hasAuth && hasValidation ? "needs_human_review" : "likely_reachable";
+      return "needs_human_review";
     case "dom_xss":
       if (p.dom === "static" || p.dom === "escaped") return "guarded";
-      if (p.dom === "unescaped_interpolation") return "likely_reachable";
+      if (p.dom === "dynamic") return "likely_reachable";
       return "needs_human_review";
     case "network":
       if (p.network === "fixed") return "guarded";
@@ -445,7 +655,7 @@ function renderReport({ findings, diff, semgrep, base, commit }) {
 
 function gitDiff(root, base) {
   if (!base) throw new Error("--base or --diff-file is required");
-  return execFileSync("git", ["-C", root, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMR", `${base}...HEAD`], {
+  return execFileSync("git", ["-C", root, "-c", "core.quotePath=false", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--diff-filter=ACMR", `${base}...HEAD`], {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],

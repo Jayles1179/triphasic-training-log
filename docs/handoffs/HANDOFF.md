@@ -35,23 +35,34 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   `pull-requests: read`. There is no write token, no comment job, no artifact
   upload, no secrets and no schedule. The report goes only to
   `$GITHUB_STEP_SUMMARY`.
-- **Analysis:** merge-base diff against the verified PR head; pinned
-  `semgrep==1.190.0` with repository-owned
+- **Analysis:** merge-base diff against the verified PR head (git `--text`
+  and `-c core.quotePath=false`, quoted path decoding, hunk line counting);
+  pinned `semgrep==1.190.0` with `--disable-nosem` and repository-owned
   `.github/security-triage/rules.yml` (no remote rule packs); deterministic
-  sink scan in `scripts/reachability-triage.mjs`; Entry -> Policy -> Sink
-  report with `likely_reachable`, `needs_human_review`, `guarded` or
-  `unreachable` verdicts. When Semgrep cannot install, exits non-zero,
-  produces unreadable output or reports errors, the report says plainly
-  `Semgrep scan did not run` and that this is not a clean bill of health.
+  sink scan in `scripts/reachability-triage.mjs` on every added line; Entry ->
+  Policy -> Sink report with `likely_reachable`, `needs_human_review` or
+  `guarded` verdicts. Properties are judged only on the finding's own
+  statement; no entry point or unproven guard gives `needs_human_review`. A
+  Semgrep result outside the parsed diff is still listed as
+  `needs_human_review`. When Semgrep cannot install, exits non-zero, produces
+  unreadable output or reports errors, the report says plainly `Semgrep scan
+  did not run` and that this is not a clean bill of health. Report names and
+  evidence replace backticks and the code fence grows past any backtick run.
 - **No AI service:** deterministic-only. No external AI API call, no provider
   key read, even with dummy `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` in the
   environment.
+- **Audit history:** Claude's first verdict on `c2b6193` was
+  `AUDIT-VERDICT: FAIL` with ten required fixes: diff parser bypasses
+  (`.gitattributes -diff`, quoted non-ASCII paths, header-like added lines),
+  unsafe labels from neighbouring lines, `unreachable` for helper files,
+  `// nosemgrep`, skipped sink-scan lines and backtick breakouts. All ten are
+  fixed with a regression test each in the follow-up commit on this PR.
 - **Docs and tests:** `docs/SECURITY-TRIAGE-AGENT.md` documents the design,
   local run commands, tests and limits.
-  `test-harness/security-triage-deterministic.test.mjs` covers parsing and sink
-  detection, deterministic-only execution without network, the explicit
-  failure report, workflow trust and least-privilege assertions, and the
-  absence of AI endpoints or comment-posting code.
+  `test-harness/security-triage-deterministic.test.mjs` covers parsing, sink
+  detection, all ten audit regressions, deterministic-only execution without
+  network, the explicit failure report, workflow trust and least-privilege
+  assertions, and the absence of AI endpoints or comment-posting code.
 
 ### Verified history retained
 
@@ -142,18 +153,22 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   scope. Semgrep rules are repository-owned and pinned; the deterministic sink
   scan also runs on its own. A static trace cannot prove every path is guarded,
   so a reviewer must verify every `likely_reachable` and `needs_human_review`
-  item. `workflow_run` only runs from `main`, so the workflow cannot run until
-  this PR is merged and deployed.
+  item; `unreachable` is not claimed, and no entry point gives
+  `needs_human_review`. `workflow_run` only runs from `main`, so the workflow
+  cannot run until this PR is merged and deployed.
 
 ### Changed files in this PR
 
 - `.github/workflows/security-reachability-triage.yml` — new read-only
   `workflow_run` triage workflow (default-branch code, PR head as data,
-  merge-base, pinned Semgrep, explicit scan-not-run report, job summary).
+  merge-base, pinned Semgrep with `--disable-nosem`, explicit scan-not-run
+  report, job summary).
 - `.github/security-triage/rules.yml` — repository-owned Semgrep rules.
-- `scripts/reachability-triage.mjs` — deterministic triage and report script.
+- `scripts/reachability-triage.mjs` — deterministic triage and report script
+  with robust diff parsing, statement-local verdicts and safe report escaping.
 - `test-harness/security-triage-deterministic.test.mjs` — deterministic,
-  no-network, failure-report and workflow-assertion tests.
+  no-network, failure-report, workflow-assertion and ten audit-regression
+  tests.
 - `docs/SECURITY-TRIAGE-AGENT.md` — triage design, usage, tests and limits.
 - `QUEUE.md` — marks #195 done with deploy evidence; marks #196 active with the
   branch and checks; adds the #196 fail-safe limit note.
@@ -161,15 +176,15 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 ### Script and test output (exact commit is canonical on the PR)
 
-- `node --test test-harness/security-triage-deterministic.test.mjs`: 5 passed,
-  0 failed.
+- `node --test test-harness/security-triage-deterministic.test.mjs`: 10
+  passed, 0 failed.
 - `node --test test-harness/governance-guard.test.mjs`: 41 passed, 0 failed.
 - Local run with pinned Semgrep 1.190.0 on real PR #199 files (base
   `eb3b495`, head `42a64e8`): 7 changed files, `Semgrep scan ran: 0 result(s)`,
   0 findings. A synthetic check confirmed all four repository rules fire with
-  their severities (`cga-js-innerhtml-assignment`, `cga-js-document-write`
-  WARNING; `cga-js-eval-call`, `cga-js-function-constructor` ERROR). The PR
-  description includes the real output.
+  their severities; with `--disable-nosem` two `// nosemgrep` lines still
+  produced 2 results; a `.gitattributes` `*.js -diff` fixture with real
+  Semgrep produced 2 findings, both `needs_human_review`.
 - `git diff --check` clean; `node --check scripts/reachability-triage.mjs`
   passed.
 - Required PR checks (`tests`, trusted `governance-guard`) and Claude's

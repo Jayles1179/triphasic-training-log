@@ -31,29 +31,44 @@ public repositories.
 1. **Merge-base diff.** The workflow computes the merge base between the
    default branch and the verified PR head and scans only added/changed lines
    in changed files from the merge base, not a potentially stale
-   `pull_request.base.sha`.
+   `pull_request.base.sha`. Git runs with `--text` and
+   `-c core.quotePath=false`, so a PR's `.gitattributes` cannot hide a diff and
+   non-ASCII paths stay readable. The parser decodes any path git still
+   quotes, and tracks hunk line counts so added content that looks like a file
+   header (`++ b/README`, shown as `+++ b/README`) is counted as content.
 2. **Pinned Semgrep with repository rules.** It installs the exact pinned
    `semgrep==1.190.0` and runs it with the repository-owned
-   `.github/security-triage/rules.yml`. It never downloads remote rule packs
-   at run time.
+   `.github/security-triage/rules.yml` and `--disable-nosem`, so a
+   `// nosemgrep` comment in a PR cannot switch Semgrep off. It never downloads
+   remote rule packs at run time.
 3. **Explicit scan status.** If Semgrep fails to install, exits non-zero,
    produces unreadable JSON or reports errors, the report says plainly
    **`Semgrep scan did not run`** (or reports the scanner errors) and states
    that this is not a clean bill of health. Failures are never hidden by
-   `continue-on-error` or `|| true`.
+   `continue-on-error` or `|| true`. No Semgrep result is dropped silently: a
+   finding whose file or line is not in the parsed diff is still listed and is
+   always `needs_human_review`.
 4. **Deterministic sink scan.** `scripts/reachability-triage.mjs` also scans
-   changed lines for sensitive sinks: dynamic code execution, DOM HTML sinks,
-   D1/SQL queries, state mutations, outbound fetch, webhook/signature handling
-   and auth/OAuth token handling.
-5. **Simple Entry -> Policy -> Sink trace.** For each finding it reports the
+   every added line for sensitive sinks: dynamic code execution, DOM HTML
+   sinks, D1/SQL queries, state mutations, outbound fetch, webhook/signature
+   handling and auth/OAuth token handling. No line is skipped for a comment
+   prefix (`//`, `/**/`) or for text such as `regex:` or `RegExp(`.
+5. **Statement-local analysis.** Static, escaped, bound and dynamic properties
+   are judged only on the finding's own statement, never on neighbouring
+   lines. Any `+` or `${` that is not escaped or bound is not static; a value
+   that cannot be proven static or escaped is not labelled `guarded`.
+6. **Simple Entry -> Policy -> Sink trace.** For each finding it reports the
    enclosing route/handler or browser UI entry, concrete guards found in the
    changed context, and the exact `file:line` sink citation.
-6. **Verdicts.** One of `likely_reachable`, `needs_human_review`, `guarded` or
-   `unreachable`. When the trace is incomplete or a guard cannot be proven,
-   it reports `needs_human_review` rather than claiming the code is safe.
-7. **Job summary.** The report starts with `<!-- security-triage-agent -->`
-   and is published only as the job summary. Later pushes do not create PR
-   comments and need no write permission.
+7. **Verdicts.** `likely_reachable`, `needs_human_review` or `guarded`. When
+   no entry point is found, the trace is incomplete or a guard cannot be
+   proven for the statement, the report says `needs_human_review` rather than
+   `unreachable` or claiming the code is safe.
+8. **Job summary.** The report starts with `<!-- security-triage-agent -->`
+   and is published only as the job summary. Names and evidence have
+   backticks replaced so they cannot break inline code, and the code fence
+   grows to be longer than any backtick run in the code it shows. Later pushes
+   do not create PR comments and need no write permission.
 
 ## Run locally
 
@@ -78,13 +93,22 @@ with `Semgrep scan did not run: <reason>` in it.
 
 `test-harness/security-triage-deterministic.test.mjs` checks:
 
-- deterministic diff/sink parsing;
+- deterministic diff/sink parsing, quoted-path decoding and hunk line counting;
+- real git diffs with `.gitattributes` `-diff`, non-ASCII file names and added
+  lines that look like file headers still produce findings;
+- a Semgrep result outside the parsed diff is never dropped and is
+  `needs_human_review`;
+- `innerHTML` concatenation, neighbouring guard statements and helper files
+  without an entry point are never labelled `guarded` or `unreachable`;
+- comment-prefixed and `regex:`/`RegExp(` lines are still scanned;
+- backticks in names and code cannot break the report's inline code or fence;
 - dummy `ANTHROPIC_API_KEY`/`OPENAI_API_KEY` values do not trigger network or AI
   calls;
 - a missing/failed scanner is reported plainly as `Semgrep scan did not run`;
-- the workflow uses `workflow_run`, pinned Semgrep, repository-owned rules,
-  least-privilege read-only permissions, merge-base comparison, PR head as
-  data only, job-summary output and explicit failure reporting;
+- the workflow uses `workflow_run`, pinned Semgrep with `--disable-nosem`,
+  repository-owned rules, least-privilege read-only permissions, merge-base
+  comparison, PR head as data only, job-summary output and explicit failure
+  reporting;
 - the script has no paid AI endpoint, provider key read or comment-posting path.
 
 ## Limits

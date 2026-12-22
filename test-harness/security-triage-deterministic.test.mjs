@@ -110,6 +110,8 @@ test("security triage workflow is trusted, least-privilege and never runs PR cod
   assert.match(workflow, /git worktree add --detach "\$RUNNER_TEMP\/pr-head"/);
   assert.match(workflow, /git merge-base HEAD "\$HEAD_SHA"/);
   assert.match(workflow, /semgrep==1\.190\.0/);
+  assert.match(workflow, /--disable-nosem/);
+  assert.match(workflow, /--config/);
   assert.match(workflow, /--config "\$GITHUB_WORKSPACE\/\.github\/security-triage\/rules\.yml"/);
   assert.doesNotMatch(workflow, /--config p\/|p\/javascript|p\/typescript/);
   assert.doesNotMatch(workflow, /pip install[^\n]*permissive|continue-on-error/);
@@ -132,4 +134,162 @@ test("security triage rules are repository-owned and script has no paid AI calls
   assert.doesNotMatch(script, /api\.anthropic\.com|api\.openai\.com/);
   assert.doesNotMatch(script, /ANTHROPIC_API_KEY|OPENAI_API_KEY/);
   assert.doesNotMatch(script, /--post-report|upsertComment|githubApi/);
+});
+
+function git(args, cwd) {
+  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(result.status, 0, `git ${args.join(" ")} failed: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+function gitChange(baseFiles, changedFiles) {
+  const temp = mkdtempSync(path.join(os.tmpdir(), "cga-triage-git-"));
+  git(["init", "-q"], temp);
+  git(["config", "user.email", "triage@example.com"], temp);
+  git(["config", "user.name", "Triage Test"], temp);
+  for (const [name, content] of Object.entries(baseFiles)) {
+    const target = path.join(temp, name);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+  if (!Object.keys(baseFiles).length) writeFileSync(path.join(temp, "README.md"), "base\n");
+  git(["add", "-A"], temp);
+  git(["commit", "-q", "-m", "base"], temp);
+  const base = git(["rev-parse", "HEAD"], temp);
+  for (const [name, content] of Object.entries(changedFiles)) {
+    const target = path.join(temp, name);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+  git(["add", "-A"], temp);
+  git(["commit", "-q", "-m", "change"], temp);
+  return { temp, base };
+}
+
+function triageReport({ baseFiles = {}, changedFiles, semgrep = null }) {
+  const { temp, base } = gitChange(baseFiles, changedFiles);
+  const semgrepPath = path.join(temp, "semgrep.json");
+  writeFileSync(semgrepPath, JSON.stringify(semgrep ?? { results: [], errors: [] }));
+  const outputPath = path.join(temp, "report.md");
+  const result = spawnSync(process.execPath, [SCRIPT, "--root", temp, "--base", base, "--semgrep", semgrepPath, "--output", outputPath], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  return readFileSync(outputPath, "utf8");
+}
+
+test("triage scans ignored-diff, non-ASCII and header-like content in real git diffs", () => {
+  const ignored = triageReport({
+    changedFiles: {
+      ".gitattributes": "*.js -diff\n",
+      "web/evil.js": "el.innerHTML = x;\neval(y);\n",
+    },
+  });
+  assert.match(ignored, /web\/evil\.js:1/);
+  assert.match(ignored, /web\/evil\.js:2/);
+  assert.match(ignored, /Findings: 2/);
+
+  const nonAscii = triageReport({ changedFiles: { "web/é.js": "el.innerHTML = x;\n" } });
+  assert.match(nonAscii, /web\/é\.js:1/);
+  assert.doesNotMatch(nonAscii, /Findings: 0/);
+
+  const quoted = parseDiff('diff --git "a/web/\\303\\251.js" "b/web/\\303\\251.js"\n--- "a/web/\\303\\251.js"\n+++ "b/web/\\303\\251.js"\n@@ -0,0 +1,1 @@\n+el.innerHTML = x;\n');
+  assert.deepEqual([...quoted.added.get("web/é.js")], [1]);
+
+  const headerLike = triageReport({ changedFiles: { "web/tricky.js": "++ b/README\neval(x);\n" } });
+  assert.match(headerLike, /web\/tricky\.js:2/);
+  assert.doesNotMatch(headerLike, /README:2/);
+
+  const parsedTricky = parseDiff([
+    "diff --git a/web/ui.js b/web/ui.js",
+    "--- a/web/ui.js",
+    "+++ b/web/ui.js",
+    "@@ -0,0 +1,2 @@",
+    "+el.innerHTML = x;",
+    "+++ b/README",
+    "",
+  ].join("\n"));
+  assert.deepEqual([...parsedTricky.added.get("web/ui.js")], [1, 2]);
+  assert.equal(parsedTricky.added.has("README"), false);
+});
+
+test("triage never drops a Semgrep result outside the parsed diff", () => {
+  const report = triageReport({
+    changedFiles: { "web/ui.js": "const safe = 1;\n" },
+    semgrep: {
+      results: [{
+        check_id: "cga-js-eval-call",
+        path: "web/other.js",
+        start: { line: 42 },
+        extra: { message: "Avoid dynamic code execution with eval().", severity: "ERROR", lines: "eval(x);" },
+      }],
+      errors: [],
+    },
+  });
+  assert.match(report, /web\/other\.js:42/);
+  assert.match(report, /needs_human_review/);
+  assert.match(report, /not matched to the parsed merge-base diff/);
+});
+
+test("triage judges only the finding statement and never labels unproven code guarded", () => {
+  const concat = triageReport({ changedFiles: { "production-source/web/ui.js": 'el.innerHTML = "<b>" + user + "</b>";\n' } });
+  assert.match(concat, /### 1\. DOM HTML sink/);
+  assert.doesNotMatch(concat, /DOM HTML sink — `guarded`/);
+  assert.match(concat, /DOM HTML sink — `likely_reachable`/);
+
+  const neighbour = triageReport({
+    baseFiles: { "web/ui.js": 'other.innerHTML = "";\n' },
+    changedFiles: { "web/ui.js": 'other.innerHTML = "";\nel.innerHTML = location.search;\n' },
+  });
+  assert.match(neighbour, /DOM HTML sink/);
+  assert.doesNotMatch(neighbour, /DOM HTML sink — `guarded`/);
+
+  const handler = [
+    "export default {",
+    "  async fetch(request) {",
+    "    const account = await accountForRequest(request);",
+    '    if (!account) return new Response("Sign-in required", { status: 401 });',
+    '    if (!Number.isInteger(Number(id))) return new Response("bad", { status: 400 });',
+    '    db.prepare("SELECT 1").run();',
+    "  }",
+    "};",
+    "",
+  ];
+  const changedHandler = [...handler];
+  changedHandler.splice(6, 0, "    db.prepare(`DELETE FROM t WHERE id = ${id}`).run();");
+  const sqlNeighbour = triageReport({
+    baseFiles: { "production-source/src/handler.js": handler.join("\n") },
+    changedFiles: { "production-source/src/handler.js": changedHandler.join("\n") },
+  });
+  assert.match(sqlNeighbour, /D1\/SQL query — `likely_reachable`/);
+  assert.doesNotMatch(sqlNeighbour, /D1\/SQL query — `guarded`/);
+
+  const helper = triageReport({
+    changedFiles: {
+      "production-source/src/helper.js": "export function remove(id) {\n  db.prepare(`DELETE FROM t WHERE id = ${id}`).run();\n}\n",
+    },
+  });
+  assert.match(helper, /needs_human_review/);
+  assert.doesNotMatch(helper, /— `unreachable`/);
+});
+
+test("triage sink scan does not skip comment-prefixed or regex-like lines", () => {
+  const report = triageReport({
+    changedFiles: {
+      "web/ui.js": "/**/ el.innerHTML = location.search;\neval(userInput); // regex: test\n",
+    },
+  });
+  assert.match(report, /web\/ui\.js:1/);
+  assert.match(report, /web\/ui\.js:2/);
+  assert.match(report, /Findings: 2/);
+});
+
+test("triage report replaces backticks in names and grows code fences", () => {
+  const report = triageReport({
+    changedFiles: {
+      "web/we`ird.js": "el.innerHTML = x;\n",
+      "web/tick.js": 'eval("```");\n',
+    },
+  });
+  assert.doesNotMatch(report, /we`ird\.js/);
+  assert.match(report, /we'ird\.js/);
+  assert.match(report, /````text/);
 });

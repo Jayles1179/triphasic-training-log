@@ -147,7 +147,7 @@ jobs:
             exit 0
           fi
           set +e
-          (cd "$PR_HEAD_DIR" && SEMGREP_SEND_METRICS=off semgrep scan --metrics=off --disable-version-check --config "$GITHUB_WORKSPACE/.github/security-triage/rules.yml" --json --output "$RUNNER_TEMP/semgrep.json" "${targets[@]}" >"$RUNNER_TEMP/semgrep.stdout" 2>"$RUNNER_TEMP/semgrep.stderr")
+          (cd "$PR_HEAD_DIR" && SEMGREP_SEND_METRICS=off semgrep scan --metrics=off --disable-version-check --disable-nosem --config "$GITHUB_WORKSPACE/.github/security-triage/rules.yml" --json --output "$RUNNER_TEMP/semgrep.json" "${targets[@]}" >"$RUNNER_TEMP/semgrep.stdout" 2>"$RUNNER_TEMP/semgrep.stderr")
           code=$?
           set -e
           if [ "$code" -ne 0 ]; then
