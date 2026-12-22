@@ -266,7 +266,7 @@ async function fetchBaseLock(repo, ref, token) {
   }
 }
 
-export async function runCli({ token, repo, prNumber }) {
+async function evaluatePullRequest({ token, repo, prNumber }) {
   const [owner] = repo.split("/");
   const prResult = await github(`/repos/${repo}/pulls/${prNumber}`, token);
   if (prResult.status === 404 || !prResult.data) {
@@ -292,6 +292,11 @@ export async function runCli({ token, repo, prNumber }) {
     referencedIssues,
     baseLock,
   });
+  return { owner, pr, refs, files, result };
+}
+
+export async function runCli({ token, repo, prNumber }) {
+  const { owner, pr, refs, files, result } = await evaluatePullRequest({ token, repo, prNumber });
   console.log(`PR #${prNumber}: ${pr.head?.ref || "?"} -> ${pr.base?.ref || "?"} (base ${String(pr.base?.sha || "").slice(0, 7)})`);
   console.log(`Owner: ${owner} · refs: ${refs.length ? refs.map((n) => `#${n}`).join(", ") : "none"} · files: ${files.length}`);
   console.log(`Governance change: ${result.details.governanceChange ? "yes" : "no"} · bootstrap: ${result.details.bootstrap ? "yes" : "no"} · freeze: ${result.details.freezeActive === true ? "active" : "not active"} · batch: ${result.details.batchState || "bootstrap"}`);
@@ -303,19 +308,112 @@ export async function runCli({ token, repo, prNumber }) {
   return 1;
 }
 
+async function resolvePrNumber({ token, repo, headSha }) {
+  for (let page = 1; page <= 10; page += 1) {
+    const { data } = await github(`/repos/${repo}/pulls?state=open&per_page=100&page=${page}`, token);
+    if (!Array.isArray(data)) break;
+    const match = data.find((p) => p?.head?.sha === headSha);
+    if (match) return match.number;
+    if (data.length < 100) break;
+  }
+  return null;
+}
+
+async function postCheckRun({ token, repo, headSha, conclusion, summary }) {
+  const response = await fetch(`https://api.github.com/repos/${repo}/check-runs`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "cga-governance-guard",
+    },
+    body: JSON.stringify({
+      name: "governance-guard",
+      head_sha: headSha,
+      status: "completed",
+      conclusion,
+      output: {
+        title: conclusion === "success" ? "Governance guard passed" : "Governance guard failed",
+        summary: String(summary || "").slice(0, 60000),
+      },
+    }),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`GitHub API /repos/${repo}/check-runs returned HTTP ${response.status}: ${text.slice(0, 300)}`);
+  }
+  return response.json();
+}
+
+export async function runPostCheck({ token, repo, headSha, prNumber }) {
+  if (!/^[a-f0-9]{40}$/i.test(headSha ?? "")) throw new Error("Invalid workflow_run head SHA.");
+  let number = Number(prNumber);
+  if (!Number.isInteger(number) || number <= 0) {
+    number = await resolvePrNumber({ token, repo, headSha });
+  }
+  if (!number) {
+    console.log("No open pull request matches the workflow_run head; no check posted.");
+    return 0;
+  }
+  const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number });
+  if (pr.head?.sha !== headSha) {
+    console.log(`PR #${number} head moved to ${String(pr.head?.sha || "").slice(0, 7)}; skipping stale workflow_run ${headSha.slice(0, 7)}.`);
+    return 0;
+  }
+  const conclusion = result.ok ? "success" : "failure";
+  const summary = result.ok
+    ? "PASS governance-guard: PR satisfies Issue #174 policy."
+    : result.reasons.join("\n");
+  await postCheckRun({ token, repo, headSha, conclusion, summary });
+  console.log(`Posted governance-guard ${conclusion} on PR #${number} head ${headSha.slice(0, 7)}.`);
+  if (result.ok) return 0;
+  for (const reason of result.reasons) console.log(`FAIL governance-guard: ${reason}`);
+  return 1;
+}
+
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
-  const prNumber = process.env.PR_NUMBER || process.env.GITHUB_EVENT_PULL_REQUEST_NUMBER;
-  if (!token || !repo || !prNumber) {
-    console.error("governance-guard: GITHUB_TOKEN, GITHUB_REPOSITORY and PR_NUMBER are required.");
-    process.exit(2);
-  }
-  runCli({ token, repo, prNumber: Number(prNumber) })
-    .then((code) => process.exit(code))
-    .catch((error) => {
-      console.error(`governance-guard: ${error.message}`);
+  if (process.argv.includes("--post-check")) {
+    const headSha = process.env.WORKFLOW_RUN_HEAD_SHA || "";
+    const prNumber = process.env.WORKFLOW_RUN_PR_NUMBER;
+    if (!token || !repo || !headSha) {
+      console.error("governance-guard: GITHUB_TOKEN, GITHUB_REPOSITORY and WORKFLOW_RUN_HEAD_SHA are required.");
       process.exit(2);
-    });
+    }
+    runPostCheck({ token, repo, headSha, prNumber })
+      .then((code) => process.exit(code))
+      .catch(async (error) => {
+        console.error(`governance-guard: ${error.message}`);
+        try {
+          if (/^[a-f0-9]{40}$/i.test(headSha)) {
+            await postCheckRun({
+              token,
+              repo,
+              headSha,
+              conclusion: "failure",
+              summary: `Governance guard errored before evaluation: ${error.message}`,
+            });
+          }
+        } catch (postError) {
+          console.error(`governance-guard: could not post failure check: ${postError.message}`);
+        }
+        process.exit(2);
+      });
+  } else {
+    const prNumber = process.env.PR_NUMBER || process.env.GITHUB_EVENT_PULL_REQUEST_NUMBER;
+    if (!token || !repo || !prNumber) {
+      console.error("governance-guard: GITHUB_TOKEN, GITHUB_REPOSITORY and PR_NUMBER are required.");
+      process.exit(2);
+    }
+    runCli({ token, repo, prNumber: Number(prNumber) })
+      .then((code) => process.exit(code))
+      .catch((error) => {
+        console.error(`governance-guard: ${error.message}`);
+        process.exit(2);
+      });
+  }
 }
