@@ -12,7 +12,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MARKER = "<!-- security-triage-agent -->";
-export const ALLOWED_VERDICTS = ["likely_reachable", "guarded", "unreachable", "needs_human_review"];
 const VERDICT_RANK = { unreachable: 0, guarded: 1, needs_human_review: 2, likely_reachable: 3 };
 
 const CODE_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".html", ".json", ".yml", ".yaml"]);
