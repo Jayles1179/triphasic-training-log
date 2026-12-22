@@ -105,5 +105,12 @@ check("configured: an activity event is recorded once", (await post(event)).stat
 check("Phase 1: page shows Strava as ready only when configured", (await (await send("/connected", { headers: { Cookie: alex } }, strava)).text()).includes("Connect your Strava account") === false &&
   (await (await send("/api/connected", { headers: { Cookie: alex } }, strava)).json()).sources[0].methods[1].status === "ready");
 
+// The deploy's live GPX check, run here against the built Worker first.
+const {checkGpxImportLive} = await import("./tracker-live-fixture.mjs");
+const casey = await newMember("Casey Import");
+const liveGpx = await checkGpxImportLive({ origin, headers: { Cookie: casey }, request: (url, options = {}) => send(url.slice(origin.length), options) }).then(() => "", error => error.message);
+check("live GPX check: imports once, matches across trackers and cleans up", liveGpx === "", liveGpx);
+check("live GPX check: leaves no file import behind", rows(idOf("Casey Import")).every(row => row.source === "manual"));
+
 if (failed) { console.log(`${failed} check(s) failed`); process.exit(1); }
 console.log("PASS connected equipment: all checks");
