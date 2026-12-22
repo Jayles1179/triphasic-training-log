@@ -1,3 +1,10 @@
+## 2026-12-22 · My Progress hub, part 2: muscle coverage map and training calendar (Issue #178)
+
+- An original front-and-back figure shows each muscle group's training exposure for the plan week: completed sets against the program's planned sets, with primary muscles counting a set as 1 and secondary muscles as ½. Each region is a focusable button; a text breakdown lists all 11 groups. It is labelled as exposure, never activation or recovery. Conditioning and mobility work isn't counted, and any exercise without a mapping is listed by name.
+- The mapping is a documented rule list in `web/progress-hub.js`; `progress-hub.test.mjs` fails if any pinned exercise name lacks one.
+- A training calendar shows finished workouts by the member's local date, month by month. Tapping a day shows each session's time, duration, sets, volume, average RPE and exercises (each opens its demonstration), with Open workout.
+- Tests: `progress-hub.check.mjs` adds map and calendar checks, including on all 12 templates.
+
 ## 2026-12-22 · My Progress hub, part 1: weekly goal, metric cards, strength trend (Issue #178)
 
 - My progress opens with a dark CGA dashboard (`web/progress-hub.js`, loaded only when the tab is opened): a weekly goal bar, four large cards (Weight lifted, Personal records, Average effort, Consistency) and an interactive strength trend per lift with 4-week, 12-week and all-time windows. The existing progress sections stay below it.

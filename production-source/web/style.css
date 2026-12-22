@@ -1743,4 +1743,27 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .hub-point{fill:#0A0C0F;stroke:var(--hub-orange);stroke-width:3;cursor:pointer}
 .hub-point:hover,.hub-point:focus{fill:var(--hub-orange)}
 .hub-readout{margin:8px 0 0;font-weight:700;color:var(--hub-ink)}
+.hub-figures{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px;margin:12px auto 0}
+.hub-figure{width:100%;height:auto}
+.hub-body{fill:#2A3340;pointer-events:none}
+.hub-figure-label{fill:var(--hub-muted);font-size:11px;text-anchor:middle;font-weight:700}
+.hub-muscle{stroke:#0A0C0F;stroke-width:1.2;cursor:pointer}
+.hub-muscle:focus,.hub-muscle-on{stroke:#FFFFFF;stroke-width:2.4;outline:none}
+.hub-tone-full{fill:var(--hub-green);background:var(--hub-green)}.hub-tone-most{fill:var(--hub-orange);background:var(--hub-orange)}
+.hub-tone-some{fill:var(--hub-amber);background:var(--hub-amber)}.hub-tone-zero{fill:#5B6573;background:#5B6573}.hub-tone-none{fill:#2E3743;background:#2E3743}
+.hub-legend{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;padding:0;margin:10px 0 0;color:var(--hub-muted);font-size:.82rem}
+.hub-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+.hub-breakdown{margin-top:10px}.hub-breakdown summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.hub-breakdown ul{margin:0;padding-left:1.1rem;color:var(--hub-muted)}
+.hub-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.hub-cal-head{text-align:center;color:var(--hub-muted);font-size:.75rem;font-weight:800}
+.hub-cal-day{display:flex;align-items:center;justify-content:center;aspect-ratio:1;min-height:40px;border-radius:12px;color:var(--hub-muted);font:inherit;font-weight:700;background:transparent;border:1px solid transparent}
+.hub-cal-done{background:rgba(255,90,31,.18);border-color:var(--hub-orange);color:var(--hub-ink);cursor:pointer}
+.hub-cal-on{background:var(--hub-orange);color:#0A0C0F}
+.hub-cal-today{box-shadow:inset 0 0 0 2px var(--hub-blue)}
+.hub-cal-detail{display:grid;gap:10px;margin-top:12px}
+.hub-session{border:1px solid var(--hub-line);border-radius:16px;padding:12px;background:#11161D}
+.hub-session h4 small{color:var(--hub-muted);font-weight:600}
+.hub-session-list{margin:8px 0;padding-left:1.1rem;color:var(--hub-ink)}.hub-session-list small{color:var(--hub-muted)}
+.hub-session-list a,.hub-session-list button{color:var(--hub-blue)}
 @media (prefers-reduced-motion:reduce){.hub-bar i{transition:none}}

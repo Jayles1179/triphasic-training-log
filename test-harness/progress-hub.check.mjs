@@ -127,6 +127,14 @@ try {
   window.eval(`delete state.sessions["1-0"]; render();`);
   check("deleting a session removes it from every figure", cardValue(doc, "Personal records") === "0" && doc.querySelectorAll(".hub-point").length === 1);
 
+    // Muscle map and calendar.
+  const muscles = [...doc.querySelectorAll("[data-hub-muscle]")];
+  check("muscle regions are focusable buttons with set counts", muscles.length >= 13 && muscles.every(m => m.getAttribute("tabindex") === "0" && m.getAttribute("role") === "button" && /planned|not in this week/.test(m.getAttribute("aria-label"))));
+  check("text breakdown lists all 11 muscle groups", doc.querySelectorAll(".hub-breakdown li").length === 11);
+  const day = doc.querySelector("[data-hub-day]");
+  click(window, day);
+  check("tapping a calendar day shows that session's details", !!doc.querySelector(".hub-cal-detail .hub-session") && doc.querySelector(".hub-cal-detail").textContent.includes(fixture.lift));
+  check("session details offer Open workout", !!doc.querySelector('.hub-cal-detail [data-history="0-0"]'));
 
   // Screening caps hide load figures.
   // Members under screening caps (hubCapped() wraps the app's dashCapped() switch).
@@ -153,6 +161,7 @@ try {
     const ok = await hubReady(w);
     check(`${id}: hub renders with goal, cards and strength trend`, ok && w.document.querySelectorAll(".hub-card").length === 4 &&
       !!w.document.querySelector(".hub-goal") && !w.__errors.length, w.__errors.join(" | "));
+    check(`${id}: muscle map and calendar render`, !!w.document.querySelector(".hub-figures, .hub-panel h3") && !!w.document.querySelector(".hub-cal"));
     w.close();
   }
 } finally {
