@@ -94,9 +94,10 @@ name: Auto-merge authorized bot PRs
 # Install: Ren installs this file unattended via the scoped token's
 # put-workflow command (contents API) once the token carries Contents +
 # Workflows write. No manual paste. Requires pr-tests.yml to be installed
-# too (rule 6 has nothing to read without it). If branch protection on main
-# ever requires a human review, the merge call fails and the failure path
-# comments that reason on the PR — Jason's tap remains the fallback.
+# too (rule 6 has nothing to read without it). Under the autonomous,
+# exception-based "main safety" ruleset (0 required human approvals), the
+# merge call still fails closed if a required check such as governance-guard
+# is missing or failing; the failure path comments that reason on the PR.
 # Rollback: delete this one file (or disable the workflow in the Actions
 # tab) and auto-merge stops instantly; nothing else depends on it.
 on:
@@ -224,7 +225,8 @@ jobs:
           [ "$MARKER" = "1" ] || fail_loud "no-marker" "no REN-AUTHORIZED marker in an owner-authored commissioning issue (branch names issue #${ISSUE_NO:-none}; markers in the PR body do not count)."
 
           # Rule 5: no workflow or governance files in the diff — full paginated
-          # list (Fix C). The REST files endpoint names the field "filename",
+          # list (Fix C). Keep this path set in sync with isGovernancePath in
+          # ops/governance-guard.mjs. The REST files endpoint names the field "filename",
           # not "path" (Fix H); a failed read declines loudly instead of dying mute.
           GH_COUNT=$(gh api "repos/$GH_REPO/pulls/$PR/files" --paginate \
                       --jq '[.[].filename | select(startswith(".github/") or . == "CLAUDE.md" or . == "QUEUE.md" or startswith("docs/handoffs/") or startswith("docs/governance/") or startswith("ops/governance-") or startswith("test-harness/governance-"))] | length') \

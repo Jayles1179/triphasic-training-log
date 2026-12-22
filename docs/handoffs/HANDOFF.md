@@ -10,7 +10,8 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   and batched delivery.
 - **Branch:** `ops/issue-174-governance-cutover`
 - **Base:** `main` at `e54505e` (latest synchronized main; branch also merged
-  current main at `e54505e` to stay mergeable).
+  current main at `e54505e` to stay mergeable). Latest branch commit before
+  merge: `a7fec3a` (plus the handoff record update commit).
 - **Backup:** `backup/pre-governance-20261222` at `720a9d74e6f108566696cfc19d2df2c0088d07be`
   (existing branch; main advanced after the backup through PRs #176 and
   #180–#184).
@@ -37,22 +38,31 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - `.github/workflows/governance-guard.yml` — deterministic read-only guard.
 - `.github/workflows/auto-merge-bot-prs.yml` — bot auto-merge also refuses
   governance path changes.
-- `ops/governance-guard.mjs` — base-branch lock/freeze/authorization policy.
+- `ops/governance-guard.mjs` — base-branch lock/freeze/authorization policy;
+  malformed locks and empty file lists fail closed.
 - `test-harness/governance-guard.test.mjs` — permitted, prohibited, bootstrap,
-  freeze and unauthorized-override tests.
+  freeze, fail-closed and unauthorized-override tests.
 
 ### Script and test output
 
+Latest verified branch commit before merge: `a7fec3a` (`f244924` was the
+previous green commit).
+
 - `node --check ops/governance-guard.mjs` — passed.
-- `node --test test-harness/governance-guard.test.mjs` — 14 tests passed, 0
+- `node --test test-harness/governance-guard.test.mjs` — 17 tests passed, 0
   failed (bootstrap, permitted change, prohibited change, freeze, P0 override,
-  unauthorized PR-body marker, base-lock protection).
+  unauthorized PR-body marker, base-lock protection, malformed lock and empty
+  file-list fail-closed cases, locked batch scope).
 - `node production-source/scripts/build.mjs` — exit 0.
-- `node test-harness/run-all.mjs` — 98/99 suites passed; `journal-smoke.mjs`
-  passed. The only failure was `mobile-workout-dock.test.mjs`, which requires a
-  local Chrome/Chromium binary that is not installed in this workspace VM
-  (`Chrome/Chromium must be installed for the mobile layout gate`). The GitHub
-  `PR tests` workflow is the authoritative clean-runner result for that suite.
+- `bash cga-agent-ops-build.sh --self-test` — 15 tests passed, 0 failed; no
+  repository files changed.
+- GitHub `PR tests` on `a7fec3a`: **success** —
+  https://github.com/Jayles1179/triphasic-training-log/actions/runs/51076190290
+- GitHub `governance-guard` on `a7fec3a`: **success** —
+  https://github.com/Jayles1179/triphasic-training-log/actions/runs/51076190272
+- Earlier branch commit `f244924` was also green (`tests` run 51073459666,
+  `governance-guard` run 51073459652); the independent audit of `f244924`
+  required the trust-boundary and fail-closed fixes now in `a7fec3a`.
 - PR #171 review: merged `main` into
   `cga/half-kneeling-thoracic-photo-guide`, resolved the
   `production-source/CHANGELOG.md` conflict by keeping both entries, and moved
@@ -78,6 +88,13 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 - Independent cross-model audit for the latest PR commit is required before
   merge; it must not be fabricated or skipped.
+- Bootstrap trust boundary: the PR that first adds `governance-guard.yml`
+  cannot run `pull_request_target` because the workflow is not yet on `main`.
+  The workflow therefore carries a temporary `pull_request` bootstrap trigger
+  for this PR only. Immediately after PR #177 merges, a follow-up governance
+  change on the same branch removes that trigger and the bootstrap checkout,
+  leaving only trusted base-branch execution with read-only permissions. No
+  other PR is merged during that window.
 - `main safety` ruleset changes must not weaken deletion/force-push protection
   or add bypass actors.
 - D1 backup retention and free Actions quota remain owner-gated before any new
