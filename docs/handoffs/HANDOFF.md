@@ -9,15 +9,18 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - **Batch / issue:** #174 CGA Development Operations 2.0 — governance freeze
   and batched delivery.
 - **Branch:** `ops/issue-174-governance-cutover`
-- **Base:** `main` at `e54505e` (latest synchronized main; branch also merged
-  current main at `e54505e` to stay mergeable). The exact PR head SHA and
-  required-check run URLs are canonical on PR #177.
+- **Base:** PR #177 squash-merged into `main` at
+  `14538a65e189dbc738c11c0fd3557227dd5151d7`. This follow-up on the same branch
+  removes the temporary workflow bootstrap trigger and updates the handoff.
+  Exact PR head SHAs and required-check run URLs are canonical on each PR.
 - **Backup:** `backup/pre-governance-20261222` at `720a9d74e6f108566696cfc19d2df2c0088d07be`
   (existing branch; main advanced after the backup through PRs #176 and
   #180–#184).
 - **Active builder:** Freebuff. **Independent auditor:** opposite-model reviewer
   (independent cross-model audit required once per batch; routine human
   approval is not required under the autonomous, exception-based ruleset).
+  Independent audit of PR #177 head `1f4f1aa`: **PASS for merge readiness**
+  with the mandatory post-merge cleanup of the bootstrap trigger on this branch.
 - **Batch lock:** `docs/governance/batch-lock.json` is bootstrapped here with
   freeze active and batch state `open`; the governance PR is authorized by
   `GOVERNANCE-AUTHORIZED` in owner-authored Issue #174. The follow-on batch is
@@ -54,12 +57,13 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - `node production-source/scripts/build.mjs` — exit 0.
 - `bash cga-agent-ops-build.sh --self-test` — 15 tests passed, 0 failed; no
   repository files changed.
-- GitHub required checks on the latest PR #177 head: see the PR checks. The
-  exact commit SHA and `tests` / `governance-guard` run URLs are recorded in
-  the PR body so this handoff does not drift on each pushed commit.
+- PR #177 required checks on merged head `1f4f1aa`: `tests` **success**
+  (run 51080513507), `governance-guard` **success** (runs 51080513519 and
+  51082203660). PR #177 squash-merged at `14538a6`; deploy run 51082702816
+  was queued when this cleanup started.
 - Independent audit iterations: `f244924` failed (trust boundary, malformed
   locks, empty file list); `4d81c05` failed (pull request accepted as an
-  authorization issue); fixes are on the final PR head.
+  authorization issue); `1f4f1aa` passed with the cleanup condition.
 - PR #171 review: merged `main` into
   `cga/half-kneeling-thoracic-photo-guide`, resolved the
   `production-source/CHANGELOG.md` conflict by keeping both entries, and moved
@@ -85,15 +89,11 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 - Independent cross-model audit for the latest PR commit is required before
   merge; it must not be fabricated or skipped.
-- Bootstrap trust boundary: the PR that first adds `governance-guard.yml`
-  cannot run `pull_request_target` because the workflow is not yet on `main`.
-  The workflow therefore carries a temporary `pull_request` bootstrap trigger
-  for this PR only. Immediately after PR #177 merges, a follow-up governance
-  change on the same branch removes that trigger and the bootstrap checkout,
-  leaving only trusted base-branch execution with read-only permissions. No
-  other PR is merged during that window.
-- `main safety` ruleset changes must not weaken deletion/force-push protection
-  or add bypass actors.
+- Trusted guard cleanup: this follow-up PR removes the temporary `pull_request`
+  bootstrap trigger and bootstrap checkout from `governance-guard.yml`, leaving
+  only trusted `pull_request_target` base-branch execution with read-only
+  permissions. Verify its required checks before any other PR merges.
+- Production deploy and live verification for the merged cutover are pending.
 - D1 backup retention and free Actions quota remain owner-gated before any new
   schedule is enabled.
 
