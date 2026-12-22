@@ -2,17 +2,23 @@ name: Governance guard
 # Issue #174 (Development Operations 2.0): deterministic, read-only policy gate
 # for pull requests into main.
 #
-# Runs only on pull_request_target: GitHub takes this workflow and the guard
-# script from the protected default branch. The checkout is pinned to the
-# pull-request base SHA, and the PR's files and body are read as data through
-# the GitHub API only. Permissions are read-only and no secrets are used. A PR
-# cannot change this workflow or the guard script to produce the required
-# check, and the main safety ruleset requires this check with 0 human approvals
-# and no bypass.
+# GitHub blocks pull_request_target by default in public repositories (enforced
+# December 2, 2026). Trusted execution therefore uses workflow_run: the job runs
+# from the protected default branch, checks out that trusted base code, and
+# never runs pull-request code. It reads PR files and body as data through the
+# GitHub API and reports the required governance-guard check on the PR head.
+#
+# Bootstrap mode: the PR that introduces this workflow cannot run workflow_run
+# until the file is on the default branch. A temporary pull_request job exists
+# for that bootstrap PR only; it checks out the base SHA and runs base code. A
+# follow-up governance change removes that trigger immediately after merge.
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_run:
+    workflows: ["PR tests"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       pr:
@@ -24,10 +30,11 @@ permissions:
   pull-requests: read
   issues: read
 concurrency:
-  group: governance-guard-${{ github.event.pull_request.number || inputs.pr }}
-  cancel-in-progress: true
+  group: governance-guard-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || inputs.pr || github.run_id }}
+  cancel-in-progress: false
 jobs:
   governance-guard:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -45,3 +52,28 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
         run: node ops/governance-guard.mjs
+  trusted-guard:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Check out trusted default-branch code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Evaluate pull request and report required check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW_RUN_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: node ops/governance-guard.mjs --post-check

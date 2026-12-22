@@ -59,8 +59,14 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   repository files changed.
 - PR #177 required checks on merged head `1f4f1aa`: `tests` **success**
   (run 51080513507), `governance-guard` **success** (runs 51080513519 and
-  51082203660). PR #177 squash-merged at `14538a6`; deploy run 51082702816
-  was queued when this cleanup started.
+  51082203660). PR #177 squash-merged at `14538a6`.
+- Production deploy run 51082702816 **success** on `main` at `14538a6`: all
+  build, harness, node-test, journal smoke, Cloudflare deploy, live asset,
+  App Store/public page, growth, authenticated readiness/trainer and live
+  account setup steps succeeded. Live verification: cgaathletics.fit public
+  pages HTTP 200 with CGA ATHLETICS, subscription $7.99, app root 302,
+  `/api/app/me` and forged Apple notification 401, CORS `capacitor://localhost`,
+  live `app.js` / `style.css` / `exercise-videos.js` hashes match tested source.
 - Independent audit iterations: `f244924` failed (trust boundary, malformed
   locks, empty file list); `4d81c05` failed (pull request accepted as an
   authorization issue); `1f4f1aa` passed with the cleanup condition.
@@ -89,25 +95,27 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 - Independent cross-model audit for the latest PR commit is required before
   merge; it must not be fabricated or skipped.
-- Trusted guard cleanup: this follow-up PR removes the temporary `pull_request`
-  bootstrap trigger and bootstrap checkout from `governance-guard.yml`, leaving
-  only trusted `pull_request_target` base-branch execution with read-only
-  permissions. Verify its required checks before any other PR merges.
-- Production deploy and live verification for the merged cutover are pending.
+- Trusted guard cleanup: GitHub now blocks `pull_request_target` by default in
+  public repositories, and this token cannot change Actions policies (HTTP 403).
+  The cleanup therefore uses trusted `workflow_run` default-branch code to post
+  the required check, with a temporary `pull_request` bootstrap job for this
+  follow-up PR only; a second cleanup PR removes that trigger immediately after
+  merge. Verify both PRs before any other batch merges.
 - D1 backup retention and free Actions quota remain owner-gated before any new
   schedule is enabled.
 
 ### Next command
 
-- Verify the latest PR checks and independent cross-model audit, squash-merge
-  PR #177, wait for **Deploy Triphasic Training Log** on `main`, verify live
-  production at cgaathletics.fit, and close Issue #174 only after verified
-  deployment. Then authorize a separate governance change that lifts the freeze
-  and locks the next batch (PR #179, one active builder, independent auditor),
-  install the governance agent-operations package into that authorized batch,
-  complete tests and independent audit, merge/deploy/verify PR #179 through the
-  same workflow, and update `QUEUE.md` and this handoff. Resume the consolidated
-  UI polish batch only in its own locked batch.
+- Merge cleanup PR #189 (trusted workflow_run check with temporary bootstrap),
+  then immediately merge the workflow_run-only cleanup PR removing the
+  bootstrap trigger. Verify trusted `governance-guard` on `main`, close Issue
+  #174 only after that verified state, then authorize a separate governance
+  change that lifts the freeze and locks the next batch (PR #179, one active
+  builder, independent auditor), install the governance agent-operations
+  package into that authorized batch, complete tests and independent audit,
+  merge/deploy/verify PR #179 through the same workflow, and update `QUEUE.md`
+  and this handoff. Resume the consolidated UI polish batch only in its own
+  locked batch.
 
 ## Handoff template
 
