@@ -152,6 +152,9 @@ function hubMuscleCoverage(planned, completed) {
 let hubWeek = null;          // plan week shown; null = the current plan week
 let hubLift = null;          // performed-exercise key for the strength chart
 let hubRange = "12w";        // strength chart window
+let hubMuscle = null;        // tapped muscle group
+let hubMonth = null;         // calendar month YYYY-MM
+let hubDay = null;           // tapped calendar date YYYY-MM-DD
 const HUB_RANGES = [["4w", "4 weeks", 28], ["12w", "12 weeks", 84], ["all", "All time", null]];
 let hubCache = {key: null, value: null};
 
@@ -286,6 +289,107 @@ function hubStrengthHTML(agg) {
   </div>`;
 }
 
+// Original front/back figure. Each muscle region is a tappable control.
+const HUB_FIGURE = {
+  front: [
+    ["shoulders", "M30 58 q-10 4 -11 18 l11 2 q2 -12 8 -16z M90 58 q10 4 11 18 l-11 2 q-2 -12 -8 -16z"],
+    ["chest", "M40 60 h19 v22 q-12 4 -21 -2 q-2 -12 2 -20z M61 60 h19 q4 8 2 20 q-9 6 -21 2z"],
+    ["biceps", "M19 80 l11 2 q0 16 -3 26 l-10 -2 q-1 -14 2 -26z M101 80 l-11 2 q0 16 3 26 l10 -2 q1 -14 -2 -26z"],
+    ["core", "M42 86 q18 6 36 0 l-2 46 q-16 8 -32 0z"],
+    ["quads", "M42 140 q8 -4 16 2 l-2 52 q-8 4 -14 0 q-4 -28 0 -54z M78 140 q-8 -4 -16 2 l2 52 q8 4 14 0 q4 -28 0 -54z"],
+    ["calves", "M44 202 q6 -3 11 0 l-1 40 q-5 3 -9 0 q-3 -20 -1 -40z M76 202 q-6 -3 -11 0 l1 40 q5 3 9 0 q3 -20 1 -40z"]
+  ],
+  back: [
+    ["upperBack", "M44 56 q16 -6 32 0 l4 26 q-20 8 -40 0z"],
+    ["shoulders", "M30 58 q-10 4 -11 18 l11 2 q2 -12 8 -16z M90 58 q10 4 11 18 l-11 2 q-2 -12 -8 -16z"],
+    ["lats", "M40 84 q20 8 40 0 l-6 34 q-14 6 -28 0z"],
+    ["triceps", "M19 80 l11 2 q0 16 -3 26 l-10 -2 q-1 -14 2 -26z M101 80 l-11 2 q0 16 3 26 l10 -2 q1 -14 -2 -26z"],
+    ["glutes", "M42 124 q9 -4 17 1 v16 q-9 6 -17 0 q-2 -10 0 -17z M78 124 q-9 -4 -17 1 v16 q9 6 17 0 q2 -10 0 -17z"],
+    ["hamstrings", "M42 146 q8 4 16 0 l-2 48 q-8 4 -14 0 q-3 -24 0 -48z M78 146 q-8 4 -16 0 l2 48 q8 4 14 0 q3 -24 0 -48z"],
+    ["calves", "M44 202 q6 -3 11 0 l-1 40 q-5 3 -9 0 q-3 -20 -1 -40z M76 202 q-6 -3 -11 0 l1 40 q5 3 9 0 q3 -20 1 -40z"]
+  ]
+};
+// Base silhouette (original simple shapes), drawn under the muscle regions.
+const HUB_BODY = `<g class="hub-body" aria-hidden="true"><circle cx="60" cy="24" r="13"/><rect x="54" y="35" width="12" height="14" rx="4"/>
+  <path d="M33 52 Q60 42 87 52 L91 84 L83 142 L37 142 L29 84 Z"/>
+  <rect x="15" y="56" width="16" height="56" rx="8"/><rect x="89" y="56" width="16" height="56" rx="8"/>
+  <rect x="13" y="108" width="14" height="38" rx="7"/><rect x="93" y="108" width="14" height="38" rx="7"/>
+  <rect x="40" y="134" width="19" height="66" rx="9"/><rect x="61" y="134" width="19" height="66" rx="9"/>
+  <rect x="42" y="196" width="14" height="52" rx="7"/><rect x="64" y="196" width="14" height="52" rx="7"/></g>`;
+function hubTone(group) {
+  if (!group || group.ratio == null) return "none";
+  if (group.ratio >= 1) return "full";
+  if (group.ratio >= 0.5) return "most";
+  if (group.ratio > 0) return "some";
+  return "zero";
+}
+function hubGroupText(id, group) {
+  const name = HUB_MUSCLE_NAME[id];
+  if (!group || group.ratio == null) return `${name}: not in this week's plan${group?.done ? ` (${group.done} sets done)` : ""}`;
+  return `${name}: ${group.done} of ${group.planned} planned sets (${Math.round(group.ratio * 100)}%)`;
+}
+function hubMuscleHTML(agg, week) {
+  const {groups, unmapped} = agg.coverage;
+  const figure = side => `<svg class="hub-figure" viewBox="0 0 120 266" role="group" aria-label="${side === "front" ? "Front" : "Back"} muscle groups">
+    ${HUB_BODY}
+    ${HUB_FIGURE[side].map(([id, d]) => `<path d="${d}" class="hub-muscle hub-tone-${hubTone(groups[id])}${hubMuscle === id ? " hub-muscle-on" : ""}" data-hub-muscle="${id}" tabindex="0" role="button" aria-pressed="${hubMuscle === id}" aria-label="${hubEscape(hubGroupText(id, groups[id]))}"/>`).join("")}
+    <text x="60" y="262" class="hub-figure-label">${side === "front" ? "Front" : "Back"}</text></svg>`;
+  const anyPlan = Object.values(groups).some(g => g.planned > 0);
+  return `<div class="hub-panel"><h3>Muscle coverage · ${hubEscape(hubWeekLabel(week))}</h3>
+    <p class="hub-muted">Completed sets against this week's planned sets. Primary muscles count a set as 1, secondary as ½. This shows training exposure, not measured activation or recovery.</p>
+    ${anyPlan ? `<div class="hub-figures">${figure("front")}${figure("back")}</div>
+    <p class="hub-readout" aria-live="polite">${hubMuscle ? hubEscape(hubGroupText(hubMuscle, groups[hubMuscle])) : "Tap a muscle group for its sets."}</p>
+    <ul class="hub-legend" aria-hidden="true"><li><i class="hub-tone-full"></i>Planned sets done</li><li><i class="hub-tone-most"></i>Half or more</li><li><i class="hub-tone-some"></i>Under half</li><li><i class="hub-tone-zero"></i>Not yet</li><li><i class="hub-tone-none"></i>Not planned</li></ul>
+    <details class="hub-breakdown"><summary>All muscle groups</summary><ul>${HUB_MUSCLES.map(([id]) => `<li>${hubEscape(hubGroupText(id, groups[id]))}</li>`).join("")}</ul></details>`
+    : `<p class="hub-muted">This week's plan has no mapped strength work (conditioning and mobility aren't counted toward muscle groups).</p>`}
+    ${unmapped.length ? `<p class="hub-muted">Not mapped to a muscle group: ${hubEscape(unmapped.join(", "))}.</p>` : ""}
+  </div>`;
+}
+
+// Calendar of finished workouts by member-local date.
+function hubCalendarHTML(agg) {
+  const byDay = new Map();
+  for (const session of agg.history) {
+    const day = hubLocalDay(session.finished);
+    if (day) (byDay.get(day) ?? byDay.set(day, []).get(day)).push(session);
+  }
+  const today = hubLocalDay(new Date().toISOString());
+  const latest = agg.history.length ? hubLocalDay(agg.history[agg.history.length - 1].finished) : today;
+  const month = hubMonth ?? latest.slice(0, 7);
+  const [year, mon] = month.split("-").map(Number);
+  const first = new Date(year, mon - 1, 1), count = new Date(year, mon, 0).getDate();
+  const lead = first.getDay();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(`<span class="hub-cal-pad"></span>`);
+  for (let d = 1; d <= count; d++) {
+    const iso = `${month}-${String(d).padStart(2, "0")}`;
+    const items = byDay.get(iso);
+    cells.push(items ? `<button type="button" class="hub-cal-day hub-cal-done${hubDay === iso ? " hub-cal-on" : ""}${iso === today ? " hub-cal-today" : ""}" data-hub-day="${iso}" aria-pressed="${hubDay === iso}" aria-label="${new Date(year, mon - 1, d).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"})}: ${items.length} ${items.length === 1 ? "workout" : "workouts"}">${d}</button>`
+      : `<span class="hub-cal-day${iso === today ? " hub-cal-today" : ""}">${d}</span>`);
+  }
+  const monthCount = [...byDay.keys()].filter(day => day.startsWith(month)).reduce((t, day) => t + byDay.get(day).length, 0);
+  const shift = delta => { const date = new Date(year, mon - 1 + delta, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`; };
+  const selected = hubDay && byDay.get(hubDay);
+  return `<div class="hub-panel"><div class="hub-panel-head"><h3>Training calendar</h3>
+      <div class="hub-step"><button type="button" class="hub-chip" data-hub-month="${shift(-1)}" aria-label="Previous month">‹</button><span>${first.toLocaleDateString(undefined, {month: "long", year: "numeric"})}</span><button type="button" class="hub-chip" data-hub-month="${shift(1)}" aria-label="Next month">›</button></div></div>
+    <p class="hub-muted">${monthCount} ${monthCount === 1 ? "workout" : "workouts"} this month. Tap a highlighted day for details.</p>
+    <div class="hub-cal" role="group" aria-label="Workout days">${["S", "M", "T", "W", "T", "F", "S"].map(d => `<span class="hub-cal-head" aria-hidden="true">${d}</span>`).join("")}${cells.join("")}</div>
+    ${selected ? `<div class="hub-cal-detail" aria-live="polite">${selected.map(hubSessionDetailHTML).join("")}</div>` : ""}
+  </div>`;
+}
+function hubSessionDetailHTML(session) {
+  const record = state.sessions?.[session.key] ?? {};
+  const dayName = typeof days !== "undefined" && days[session.day] ? days[session.day].name : "Workout";
+  const minutes = Number(record.duration) > 0 ? Math.round(Number(record.duration)) : Number(record.workoutElapsedMs) > 0 ? Math.round(record.workoutElapsedMs / 60000) : null;
+  const capped = hubCapped();
+  const exercises = Object.values(session.exercises).map(entry =>
+    `<li>${typeof exerciseVideoLink === "function" ? exerciseVideoLink(entry.name) : hubEscape(entry.name)} <small>${entry.sets.length} ${entry.sets.length === 1 ? "set" : "sets"}${!capped && entry.bestSet ? ` · best ${entry.bestSet.load} lb × ${entry.bestSet.value}` : ""}</small></li>`).join("");
+  return `<article class="hub-session"><h4>${hubEscape(dayName)} <small>${hubEscape(hubWeekLabel(session.week))}</small></h4>
+    <p class="hub-muted">${new Date(session.finished).toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}${minutes ? ` · ${minutes} min` : ""} · ${session.completedSets} sets${!capped && session.tonnage > 0 ? ` · ${hubLb(session.tonnage)}` : ""}${session.avgRpe != null ? ` · avg RPE ${session.avgRpe}` : ""}</p>
+    ${exercises ? `<ul class="hub-session-list">${exercises}</ul>` : ""}
+    <button type="button" class="hub-chip" data-history="${hubEscape(session.key)}">Open workout</button></article>`;
+}
+
 function progressHubHTML() {
   if (typeof statsHistory !== "function" || typeof state === "undefined") return "";
   const week = Math.max(0, Math.min(hubWeekCount() - 1, hubWeek ?? state.week));
@@ -296,26 +400,32 @@ function progressHubHTML() {
     ${hubGoalHTML(agg, week)}
     ${hubMetricsHTML(agg)}
     ${hubStrengthHTML(agg)}
+    ${hubMuscleHTML(agg, week)}
+    ${hubCalendarHTML(agg)}
   </section>`;
 }
 
 if (typeof document !== "undefined") {
   const rerender = () => { if (typeof render === "function") render(); };
   document.addEventListener("click", event => {
-    const el = event.target.closest?.("[data-hub-week],[data-hub-range],[data-hub-point]");
+    const el = event.target.closest?.("[data-hub-week],[data-hub-range],[data-hub-muscle],[data-hub-month],[data-hub-day],[data-hub-point]");
     if (!el) return;
     if (el.dataset.hubPoint) { const out = el.closest(".hub-panel")?.querySelector("[data-hub-readout]"); if (out) out.textContent = el.dataset.hubPoint; return; }
     if (el.dataset.hubWeek) {
       hubWeek = el.dataset.hubWeek === "current" ? null : Number(el.dataset.hubWeek);
+      hubMuscle = null;
     }
     else if (el.dataset.hubRange) hubRange = el.dataset.hubRange;
+    else if (el.dataset.hubMuscle) hubMuscle = hubMuscle === el.dataset.hubMuscle ? null : el.dataset.hubMuscle;
+    else if (el.dataset.hubMonth) { hubMonth = el.dataset.hubMonth; hubDay = null; }
+    else if (el.dataset.hubDay) hubDay = hubDay === el.dataset.hubDay ? null : el.dataset.hubDay;
     const focusKey = Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${v}"]`)[0];
     rerender();
     const again = focusKey && document.querySelector(focusKey);
     if (again && !again.disabled) again.focus({preventScroll: true});
   });
   document.addEventListener("keydown", event => {
-    if ((event.key === "Enter" || event.key === " ") && event.target.matches?.("[data-hub-point]")) { event.preventDefault(); event.target.dispatchEvent(new MouseEvent("click", {bubbles: true})); }
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches?.("[data-hub-muscle],[data-hub-point]")) { event.preventDefault(); event.target.dispatchEvent(new MouseEvent("click", {bubbles: true})); }
   });
   document.addEventListener("change", event => {
     if (event.target.matches?.("[data-hub-lift]")) { hubLift = event.target.value; rerender(); document.querySelector("[data-hub-lift]")?.focus({preventScroll: true}); }
