@@ -50,13 +50,32 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   deploy run 51105629569 printed `PASS deploy audit gate`; the live gate was
   proven on PR #185 (no verdict blocked, FAIL blocked, Freebuff PASS cleared),
   and #185/#188 were deployed and verified live (runs 51110627484 and
-  51114668786). The base lock stays `open` with freeze `active` until a
-  separate governance change locks the next batch.
-- **Accepted guard limits (#192 audit):** all agents share one login, so a fake
-  PASS or deleted FAIL cannot be detected; changing a PR description after the
-  check passes does not re-run the check; re-running an old deploy as rollback
-  is refused by design, so rollback needs a revert PR or a PASS naming the
-  exact `main` commit.
+  51114668786). The base lock stays `open` and freeze stays `active`; there is
+  no lock or freeze change for Issue #195 or #196.
+- **Issue #195 (app-verified audit identities):** owner-authored Issue #195
+  carries `GOVERNANCE-AUTHORIZED` for the #195 guard, workflow and deploy-gate
+  hardening PR (branch containing `issue-195-`), its tests and the #194/#171
+  and #196 tracking-reference corrections in `QUEUE.md` and `HANDOFF.md`.
+  Builder: Freebuff. Independent auditor: Claude. Issue #197 was a duplicate
+  tracking issue: its marker was removed and it was closed `not_planned`;
+  PR #198 was closed without merge on Claude's FAIL. No marker was added to
+  any other issue.
+- **Issue #196 (security triage redesign, replaces PR #179):** owner-authored
+  Issue #196 carries `GOVERNANCE-AUTHORIZED` for one triage PR on a branch
+  containing `issue-196-`, starting only after #195 is live. It stays advisory,
+  deterministic, read-only, job-summary only and $0, with no app, training,
+  customer-data, guard, deploy, freeze or lock changes. Close old PR #179 with
+  a link to the replacement PR. Issue #196 closes after the triage PR is live
+  and one real run is verified; the authorization ends with it.
+- **Accepted guard limits (#192 audit, updated by #195):** app-verified audit
+  identities and permanent `governance-audit-fail` statuses address fake PASS
+  comments and deleted or edited FAIL verdicts. Changing a PR description after
+  the check passes still does not re-run the check; re-running an old deploy as
+  rollback is refused by design, so rollback needs a revert PR or a PASS naming
+  the exact `main` commit. Residual #195 limits: no record is written if GitHub
+  Actions is down when a FAIL is posted and deleted; the owner's website
+  comments are unstamped and look like Freebuff's; every Claude session on the
+  owner account shares one app stamp.
 
 ## Lane map (real repository paths)
 
@@ -81,15 +100,16 @@ migrating the queue. Verified rows cite the successful deploy run.
 | Issue / work | Status | Batch / evidence |
 |---|---|---|
 | #174 CGA Development Operations 2.0 governance cutover | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/51105629569` | Builder: Freebuff. Independent auditor: Claude. PR #192 head `b1a357321661d909bd5eb5b379a8512b1f1b1bc8` PASS (`auditor=Claude builder=Freebuff`), squash-merged at `e9eb12052b6f715059343d31f392e9ce6dfa549a`; deploy run 51105629569 printed `PASS deploy audit gate` and passed live checks. Live gate proof on PR #185 at `25172db`: no verdict `failure` 16:24:58 UTC blocked, FAIL `failure` 16:25:40 UTC blocked, Freebuff PASS `success` 16:31:54 UTC allowed. #185 (Claude/Freebuff) head `25172dbe234429b62b995e425f1cc85866b6523f` PASS, merged `5ef1bd85cbbdf3cf75683acba8a5c595542a65dc`; deploy 51110627484 printed `PASS deploy audit gate` and `LIVE GPX IMPORT`, with no synthetic import left. #188 (Claude/Freebuff) head `a58468dc08603d34b8b7f8a9023f3912ed45960d` PASS, merged `3763cbd7ad37a7ea6923927a43f5e7cade125959`; deploy 51114668786 succeeded and live `set-timer.js` matches the merged file. History retained: PR #177 (`1f4f1aa`), #189 (`53abf8b`) and #190 (`e484880`) were **merged on FAIL**, not audited passing: https://github.com/Jayles1179/triphasic-training-log/pull/177#pullrequestreview-6461882386 , https://github.com/Jayles1179/triphasic-training-log/pull/189#pullrequestreview-6462405428 , https://github.com/Jayles1179/triphasic-training-log/pull/190#issuecomment-7956050156 . Issue #174 closes after this records PR merges, deploys and is verified. |
-| #171 Half-kneeling thoracic rotation: original photo guide | `queued — next batch after #174 closure; not started` | Open PR #171 (`cga/half-kneeling-thoracic-photo-guide`) at `067f22d`; sync with `main`, add `Refs #171` on its own open issue, run required tests and leave for the independent auditor's PASS on the exact head before merge. Original photo guide; no workout programming, load, RPE or journal changes. |
+| #194 Half-kneeling thoracic rotation: original photo guide (PR #171) | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/51123755546` | Tracking issue #194 closed as completed 2026-12-22T17:41:00Z. PR #171 head `c9f627b4483692ba65c99ac970f82f28a6f04f29` PASS (`auditor=Claude builder=Codex/Freebuff`), squash-merged at `eb3b49521c9290e24e33ac3c6fb91179b0ff3e7f`; deploy run 51123755546 printed `PASS deploy audit gate`. Live image SHA256 `a952f7ed1e0abf7d5cd84854a2e4573a91bdd77ab3b00408316e0742529222a7` matches the audited manifest and live `exercise-videos.js` matches `main`. |
 | #173 Tracker hub: web-side Health Connect/HealthKit adapter, file import and Strava groundwork | `done — verified (web scope only): https://github.com/Jayles1179/triphasic-training-log/actions/runs/50947005031` | Merged via PR #173 at `720a9d7`; deploy run succeeded. This verification covers the web scope only. Live GPX import, Apple Health, Health Connect and Strava remain tracked in Issue #187. |
 | #187 Live tracker integrations: GPX import, Apple Health, Health Connect and Strava | `open — GPX import and duplicate prevention verified; Apple Health, Health Connect and Strava outstanding` | GPX live evidence: deploy https://github.com/Jayles1179/triphasic-training-log/actions/runs/51110627484 (PR #185, main `5ef1bd8`) printed `LIVE GPX IMPORT`, and synthetic imports were removed. Still open: Apple Health reading needs a TestFlight build and a real iPhone; Health Connect needs a CGA Android app; Strava stays off (needs paid Strava and four secrets; rows blocked by AI restriction/expiry CHECK). Do not start until a later locked batch authorizes it. |
 | #186 Spoken cues: deeper, faster voice | `live — waiting for Jason to listen on iPhone` | PR #188 head `a58468dc08603d34b8b7f8a9023f3912ed45960d` PASS (`auditor=Freebuff builder=Claude`), squash-merged at `3763cbd7ad37a7ea6923927a43f5e7cade125959`; deploy run 51114668786 succeeded and live `set-timer.js` SHA256 matches the merged file. Cues remain off by default; how they sound on a real iPhone is untested. Issue stays open until Jason has listened. |
 | #172 End-of-workout session notes and summary screens | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50937112001` | Merged via PR #172 at `65fc149`; deploy run succeeded. |
 | #170 Timer dock and next-set emphasis | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50931076983` | Already live before the governance cutover; deploy run succeeded at `dc0e74d`. |
 | Muse reliability branches `ops/bounded-off-peak-diagnostics`, `ops/reliability-read-only-canary` | `superseded — do not duplicate` | Each has one commit touching only `ops/` and `test-harness/`; their files are already present on `main`. Preserve the branches. No destructive cleanup without a backup tag and unmerged-work check. |
-| Security triage deterministic-only batch (PR #179) | `queued — after #171; propose freeze and lock change as its own governance PR first` | Builder: Freebuff. Branch: `feat/security-reachability-triage`. Auditor: independent cross-model reviewer. PR #179 stays open; sync with `main` and add `Refs #179` on its own open issue. It is a feature that also changes governance paths, so propose the freeze and lock change as a separate governance PR before starting. If #179 needs an authorization marker, say so to the independent auditor so Jason can add it — **do not add a marker to any issue yourself**. Keep at $0 and deterministic-only. |
-| Next batch: consolidated UI polish (timer, contrast, session notes/back button, workout summary/close) | `held — after Issue #174 closure and a new locked batch` | Check open PRs and production first; #170 and #172 are already live. Do not duplicate completed work. One active builder and one independent auditor per batch; do not start until Issue #174 is verified and a later governance change authorizes it. |
+| #195 App-verified audit identities and permanent FAIL statuses | `active — PR pending audit and deploy verification` | Owner-authored Issue #195 (`GOVERNANCE-AUTHORIZED`). Builder: Freebuff. Independent auditor: Claude. Branch: `ops/issue-195-app-verified-audit`. Implements numeric app-stamp verification, Claude-opened PR `BUILD-CONFIRM` on the exact head, permanent `governance-audit-fail` statuses recorded from comment events and reads, and all-pages status reads in the merge and deploy gates; `deploy.yml` adds only `statuses: read`. Includes the #194/#171 and #196 tracking-reference corrections in `QUEUE.md`/`HANDOFF.md`. Base lock stays `open`, freeze stays `active`; no lock or freeze change. Close #195 only after the PR merges, deploys and is verified. |
+| #196 Security triage redesign (replaces PR #179) | `queued — starts only after #195 is live` | Owner-authored Issue #196 (`GOVERNANCE-AUTHORIZED`): one PR on a branch containing `issue-196-`, replacing old PR #179 (close #179 with a link to the replacement). Builder: Freebuff. Independent auditor: Claude. Redesign per Claude's audit: `workflow_run` after `PR tests`, default-branch checkout with merge-base comparison, pinned Semgrep and repository-owned rules, explicit `scan did not run` reporting, job-summary output only with read-only permissions and no write token or comment job, and a simplified script. PR-head files are data only and never executed. No freeze or lock file change; no app, training, customer-data, guard or deploy changes. Keep $0, deterministic-only. Merge only on Claude's PASS for the exact head; close #196 after the PR is live and one real run is verified. |
+| Next batch: consolidated UI polish (timer, contrast, session notes/back button, workout summary/close) | `held — after #195 is live and #196 triage is verified` | Check open PRs and production first; #170 and #172 are already live. Do not duplicate completed work. One active builder and one independent auditor per batch; do not start until the active issues are verified and a later governance change authorizes it. |
 | Read-only Command Center | `deferred` | Deferred until the queue is stable (Issue #174). |
 | D1 backup retention and CI quota evaluation | `open — gate before enabling schedules` | Free Actions quota evaluation: public repository standard runners are free for this repo; no paid minutes. D1 backup schedule is not enabled; requires owner/Cloudflare retention evaluation before enabling. |
 | P0 hotfix lane | `open` | Owner-authored issue with `P0-AUTHORIZED` line, required `tests` + `governance-guard` checks and an independent cross-model audit; routine human approval is not required. |
