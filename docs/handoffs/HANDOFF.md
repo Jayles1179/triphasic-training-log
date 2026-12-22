@@ -63,7 +63,10 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   the Claude app needs a PASS from a non-Claude app whose typed `auditor=`
   matches its stamp, plus an owner-account comment made through the Claude app
   with `BUILD-CONFIRM: <40-character SHA>` for the exact head. Claude cannot
-  pass its own PR; a commit pushed after `BUILD-CONFIRM` is refused.
+  pass its own PR; a commit pushed after `BUILD-CONFIRM` is refused. An edited
+  `BUILD-CONFIRM`, or one missing `created_at`/`updated_at`, does not count, by
+  the same rule as an edited PASS: the app stamp shows who created a comment,
+  not who edited it.
 - **FAIL rules:** a FAIL for the head counts from any owner-account app stamp,
   including unstamped comments. A FAIL verdict writes a permanent commit status
   with context `governance-audit-fail` and description
@@ -80,7 +83,11 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
   protections stay: exact head, newest verdict, no edited PASS, all comment
   pages, re-check after posting, all open PRs sharing the head, no partial file
   lists, base-branch batch lock, and exact-head deploy gate.
-- **Tests:** guard unit tests cover every rule (39 tests). The existing 25
+- **Audit history:** Claude's first verdict on `786724b` was
+  `AUDIT-VERDICT: FAIL`, because a Claude comment edited into a `BUILD-CONFIRM`
+  still counted. This commit ignores an edited or undated `BUILD-CONFIRM` and
+  adds the merge-check and deploy-gate regression tests.
+- **Tests:** guard unit tests cover every rule (41 tests). The existing 25
   acceptance cases were updated with app stamps and all pass; 11 additional
   acceptance cases cover impersonation, BUILD-CONFIRM, typed-name mismatch,
   permanent FAIL statuses, malformed statuses, and deleted/edited comment
@@ -106,7 +113,9 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - Residual #195 limits: no record is written if GitHub Actions is down when a
   FAIL is posted and deleted; the owner's own comments from the website are
   unstamped and look like Freebuff's; every Claude session on the owner account
-  shares one app stamp.
+  shares one app stamp; a FAIL naming a commit that does not exist may make
+  GitHub reject the status, so the check stays red until that comment is
+  removed, which fails safe.
 
 ### Changed files in this PR
 
@@ -128,7 +137,7 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 ### Script and test output (exact commit is canonical on the PR)
 
-- `node --test test-harness/governance-guard.test.mjs`: 39 passed, 0 failed.
+- `node --test test-harness/governance-guard.test.mjs`: 41 passed, 0 failed.
 - Existing 25 acceptance cases (updated with app stamps): 0 of 25 not met.
 - Additional #195 acceptance cases: 0 of 11 not met.
 - `git diff --check` clean; guard syntax check passed.

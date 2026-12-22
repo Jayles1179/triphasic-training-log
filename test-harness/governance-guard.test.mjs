@@ -494,6 +494,14 @@ test("Claude-opened PR PASS needs a non-Claude stamp and a Claude-app BUILD-CONF
   const pushedAfterConfirm = audit([confirm(HEAD), comment(verdict("PASS", OTHER_HEAD, "Freebuff", "Claude"), OWNER, T1, T1, null)], OTHER_HEAD);
   assert.equal(pushedAfterConfirm.ok, false, "a commit pushed after BUILD-CONFIRM needs its own BUILD-CONFIRM and PASS");
   assert.match(pushedAfterConfirm.reason, /BUILD-CONFIRM/);
+
+  const editedIntoConfirm = audit([comment(`BUILD-CONFIRM: ${HEAD}`, OWNER, T0, T1, CLAUDE_APP_ID), freebuffPass]);
+  assert.equal(editedIntoConfirm.ok, false, "a Claude comment edited into a BUILD-CONFIRM does not count");
+  assert.match(editedIntoConfirm.reason, /BUILD-CONFIRM/);
+  const undatedConfirm = { user: { login: OWNER }, body: `BUILD-CONFIRM: ${HEAD}`, created_at: T0, performed_via_github_app: appObject(CLAUDE_APP_ID) };
+  assert.equal(audit([undatedConfirm, freebuffPass]).ok, false, "a BUILD-CONFIRM without updated_at does not count");
+  const noDatesConfirm = { user: { login: OWNER }, body: `BUILD-CONFIRM: ${HEAD}`, performed_via_github_app: appObject(CLAUDE_APP_ID) };
+  assert.equal(audit([noDatesConfirm, freebuffPass]).ok, false, "a BUILD-CONFIRM without dates does not count");
 });
 
 test("typed auditor name must agree with the app stamp", () => {
@@ -620,6 +628,57 @@ test("runPostCheck records a FAIL read from comments even when a newer PASS succ
   assert.equal(auditPosts.length, 1, "the FAIL comment is recorded once as a permanent status");
   assert.equal(auditPosts[0].description, `FAIL ${T0}`);
   assert.equal(posts.filter((post) => post.context === "governance-guard").at(-1).state, "success");
+});
+
+test("runPostCheck refuses a Claude-opened PR whose BUILD-CONFIRM was edited into place", async (t) => {
+  const pr = openPr(1);
+  const comments = [
+    comment(`BUILD-CONFIRM: ${HEAD}`, OWNER, T0, T1, CLAUDE_APP_ID),
+    comment(verdict("PASS", HEAD, "Freebuff", "Claude"), OWNER, T1, T1, null),
+  ];
+  const posts = guardMock(t, { pr, comments, issues: { 5: plainIssue() }, prIssueApp: CLAUDE_APP_ID });
+  const code = await runPostCheck({ token: "t", repo: `${OWNER}/r`, headSha: HEAD });
+  assert.equal(code, 1);
+  const guardPosts = posts.filter((post) => post.context === "governance-guard");
+  assert.equal(guardPosts.at(-1).state, "failure");
+  assert.match(guardPosts.at(-1).description, /BUILD-CONFIRM/);
+});
+
+test("deploy gate refuses an edited BUILD-CONFIRM on a Claude-opened merged PR", async (t) => {
+  const GOOD = "0".repeat(40);
+  const MAIN = "4".repeat(40);
+  const PR_HEAD = "b".repeat(40);
+  const pulls = { [MAIN]: [{ number: 7, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PR_HEAD } }] };
+  const freebuffPass = comment(`AUDIT-VERDICT: PASS ${PR_HEAD} auditor=Freebuff builder=Claude`, "o", T1, T1, null);
+
+  deployMock(t, {
+    lastGood: GOOD,
+    commits: { [MAIN]: GOOD },
+    pulls,
+    comments: { 7: [comment(`BUILD-CONFIRM: ${PR_HEAD}`, "o", T0, T1, CLAUDE_APP_ID), freebuffPass] },
+    prApps: { 7: CLAUDE_APP_ID },
+  });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, false, "an edited BUILD-CONFIRM must not satisfy the deploy gate");
+    assert.match(result.reasons.join(" "), /BUILD-CONFIRM/);
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, {
+    lastGood: GOOD,
+    commits: { [MAIN]: GOOD },
+    pulls,
+    comments: { 7: [comment(`BUILD-CONFIRM: ${PR_HEAD}`, "o", T0, T0, CLAUDE_APP_ID), freebuffPass] },
+    prApps: { 7: CLAUDE_APP_ID },
+  });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, true, result.reasons.join("; "));
+  } finally {
+    t.mock.restoreAll();
+  }
 });
 
 test("runPostCheck reads every status page and blocks a recorded FAIL newer than PASS", async (t) => {
@@ -793,7 +852,7 @@ function deployMock(t, { lastGood, commits, pulls, comments, statuses = {}, prAp
   });
 }
 
-function guardMock(t, { pr, comments, issues = {}, extraStatuses = [], statusReadFailure = null }) {
+function guardMock(t, { pr, comments, issues = {}, extraStatuses = [], statusReadFailure = null, prIssueApp = null }) {
   const posts = [];
   const statusStore = [];
   t.mock.method(globalThis, "fetch", async (url, options = {}) => {
@@ -812,7 +871,7 @@ function guardMock(t, { pr, comments, issues = {}, extraStatuses = [], statusRea
     if (path === `/pulls/${pr.number}/files`) return Response.json([{ filename: "a.js" }]);
     if (path.startsWith(`/issues/${pr.number}/comments`)) return Response.json(comments);
     if (path === `/issues/${pr.number}`) {
-      return Response.json({ number: pr.number, user: { login: "o" }, body: "x", state: "open", performed_via_github_app: null });
+      return Response.json({ number: pr.number, user: { login: "o" }, body: "x", state: "open", performed_via_github_app: appObject(prIssueApp) });
     }
     const issueMatch = path.match(/^\/issues\/(\d+)$/);
     if (issueMatch) {

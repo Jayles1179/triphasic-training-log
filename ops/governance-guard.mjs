@@ -330,10 +330,13 @@ export function evaluateAuditVerdict({ comments, owner, headSha, prApp = { known
     const body = String(comment?.body || "");
     const stamp = appStamp(comment);
     const createdMs = Date.parse(comment?.created_at || "");
-    const edited = Boolean(comment?.updated_at && comment?.created_at && comment.updated_at !== comment.created_at);
+    // The app stamp shows who created a comment, not who edited it. A comment
+    // without both dates, or edited after posting, is ignored for PASS and
+    // BUILD-CONFIRM so an agent cannot edit an old Claude comment into one.
+    const edited = !comment?.created_at || !comment?.updated_at || comment.updated_at !== comment.created_at;
     for (const line of body.split(/\r?\n/)) {
       const confirm = line.trim().match(/^BUILD-CONFIRM:\s*([0-9a-fA-F]{40})\s*$/);
-      if (confirm && stamp.known && stamp.id === CLAUDE_APP_ID && confirm[1].toLowerCase() === target) {
+      if (confirm && !edited && stamp.known && stamp.id === CLAUDE_APP_ID && confirm[1].toLowerCase() === target) {
         buildConfirms.add(target);
       }
       const match = line.trim().match(VERDICT_PATTERN);
