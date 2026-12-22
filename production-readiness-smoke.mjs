@@ -127,6 +127,26 @@ for(const zone of ["green","yellow","red"])assert.ok(effortStyle.includes(`data-
 assert.ok(progressSource.includes('id="last-set-effort"')&&progressSource.includes('paintLastSetEffort();')&&effortStyle.includes('.rpe-strip.confirmed i.on'));
 console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exact rating and rest-dock feedback verified');
 
+// Tracker hub (2026-12-21): read-only. The page, its scripts, and proof that
+// a stranger can neither import a workout nor post a Strava event.
+let trackerHTML='';
+for(let attempt=1;attempt<=6&&!trackerHTML.includes('Connected trackers &amp; priority');attempt++){
+  if(attempt>1) await new Promise(resolve=>setTimeout(resolve,5000));
+  const page=await request(origin+'/connected',{headers:{...headers,'Cache-Control':'no-cache'}});
+  assert.equal(page.status,200,'Connected equipment page did not open');
+  trackerHTML=await page.text();
+}
+for(const text of ['Connected trackers &amp; priority','Apple Health','Health Connect','Strava','File import','Quick log']) assert.ok(trackerHTML.includes(text),'Trackers page is missing: '+text);
+for(const [name,mark] of [['healthHub','createHealthHub'],['fileImport','parseWorkoutFile'],['trackersPage','tracker-file']]){
+  const script=await request(origin+'/integrations/'+name+'.js');
+  assert.equal(script.status,200); assert.ok((await script.text()).includes(mark),'Tracker script mismatch: '+name);
+}
+const strangerImport=await request(origin+'/api/integrations/import',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:'{}'});
+assert.equal(strangerImport.status,401);
+const forgedStrava=await request(origin+'/api/integrations/strava/webhook',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"subscription_id":0}'});
+assert.ok([403,503].includes(forgedStrava.status),'Forged Strava event was not refused');
+console.log('LIVE TRACKER HUB: trackers and priority page, import scripts, signed-out import refused, forged Strava event refused ('+forgedStrava.status+')');
+
 // Distinct CGA identity on the exact authenticated app, member and public pages.
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.

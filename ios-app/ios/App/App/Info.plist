@@ -42,7 +42,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>CGA Athletics saves the workouts you finish (type, start time and duration) to Apple Health when you turn this on.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>CGA Athletics does not read your Health data. It only saves the workouts you finish, when you turn this on.</string>
+	<string>When you tap Connect, CGA Athletics reads your workouts (type, time, distance, calories and average heart rate) so sessions from your watch and other apps appear in your training log.</string>
 	<key>CGAAppStoreID</key>
 	<string></string>
 	<key>UIUserInterfaceStyle</key>

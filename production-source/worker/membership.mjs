@@ -583,6 +583,7 @@ async function appDeleteAccount(env, row, body) {
     return json({error:"Enter your password to confirm."}, 401);
   }
   const id = row.user_id;
+  await forgetStrava(env, id);
   const range = [id, id + ":", id + ";"];
   const statements = [
     ["DELETE FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
@@ -596,6 +597,10 @@ async function appDeleteAccount(env, row, body) {
     ["DELETE FROM onboarding_assessments WHERE user_id = ?", [id]],
     ["DELETE FROM member_profiles WHERE user_id = ?", [id]],
     ["DELETE FROM app_handoffs WHERE user_id = ?", [id]],
+    ["DELETE FROM external_workouts WHERE user_id = ?", [id]],
+    ["DELETE FROM tracker_connections WHERE user_id = ?", [id]],
+    ["DELETE FROM connected_sources WHERE user_id = ?", [id]],
+    ["DELETE FROM imported_workouts WHERE user_id = ?", [id]],
     ["DELETE FROM support_requests WHERE user_id = ?", [id]],
     ["DELETE FROM entitlements WHERE user_id = ?", [id]],
     ["UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],
