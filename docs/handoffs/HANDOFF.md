@@ -9,10 +9,12 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - **Batch / issue:** #174 CGA Development Operations 2.0 — governance freeze
   and batched delivery.
 - **Branch:** `ops/issue-174-governance-cutover`
-- **Base:** PR #177 squash-merged into `main` at
-  `14538a65e189dbc738c11c0fd3557227dd5151d7`. This follow-up on the same branch
-  removes the temporary workflow bootstrap trigger and updates the handoff.
-  Exact PR head SHAs and required-check run URLs are canonical on each PR.
+- **Base:** `main` at `d89b3ea3c84fc0095a8e149dac54d13ccefdb84f` after PR
+  #189 merged the trusted `workflow_run` guard (PR #177 merged earlier at
+  `14538a65e189dbc738c11c0fd3557227dd5151d7`). This follow-up on the same branch
+  removes the temporary `pull_request` bootstrap trigger and verifies the
+  trusted check on the PR head. Exact PR head SHAs and required-check run URLs
+  are canonical on each PR.
 - **Backup:** `backup/pre-governance-20261222` at `720a9d74e6f108566696cfc19d2df2c0088d07be`
   (existing branch; main advanced after the backup through PRs #176 and
   #180–#184).
@@ -70,6 +72,9 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 - Independent audit iterations: `f244924` failed (trust boundary, malformed
   locks, empty file list); `4d81c05` failed (pull request accepted as an
   authorization issue); `1f4f1aa` passed with the cleanup condition.
+- Independent audit of PR #189 `53abf8b`: **PASS for merge readiness — bootstrap
+  only**; PR #189 squash-merged at `d89b3ea` (trusted `workflow_run` code with
+  temporary `pull_request` bootstrap job).
 - PR #171 review: merged `main` into
   `cga/half-kneeling-thoracic-photo-guide`, resolved the
   `production-source/CHANGELOG.md` conflict by keeping both entries, and moved
@@ -95,27 +100,23 @@ command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
 - Independent cross-model audit for the latest PR commit is required before
   merge; it must not be fabricated or skipped.
-- Trusted guard cleanup: GitHub now blocks `pull_request_target` by default in
-  public repositories, and this token cannot change Actions policies (HTTP 403).
-  The cleanup therefore uses trusted `workflow_run` default-branch code to post
-  the required check, with a temporary `pull_request` bootstrap job for this
-  follow-up PR only; a second cleanup PR removes that trigger immediately after
-  merge. Verify both PRs before any other batch merges.
+- Trusted guard cleanup: PR #189 merged trusted `workflow_run` code with a
+  temporary `pull_request` bootstrap job. This PR removes that trigger. Verify
+  the API-created `governance-guard` check satisfies the required ruleset on
+  this PR and on `main` before closing Issue #174 or merging another batch.
 - D1 backup retention and free Actions quota remain owner-gated before any new
   schedule is enabled.
 
 ### Next command
 
-- Merge cleanup PR #189 (trusted workflow_run check with temporary bootstrap),
-  then immediately merge the workflow_run-only cleanup PR removing the
-  bootstrap trigger. Verify trusted `governance-guard` on `main`, close Issue
-  #174 only after that verified state, then authorize a separate governance
-  change that lifts the freeze and locks the next batch (PR #179, one active
-  builder, independent auditor), install the governance agent-operations
-  package into that authorized batch, complete tests and independent audit,
-  merge/deploy/verify PR #179 through the same workflow, and update `QUEUE.md`
-  and this handoff. Resume the consolidated UI polish batch only in its own
-  locked batch.
+- Verify this PR's trusted `governance-guard` check, merge it, wait for the
+  deploy on `main`, verify production, and close Issue #174 only after that
+  verified state. Then authorize a separate governance change that lifts the
+  freeze and locks the next batch (PR #179, one active builder, independent
+  auditor), install the governance agent-operations package into that
+  authorized batch, complete tests and independent audit, merge/deploy/verify
+  PR #179 through the same workflow, and update `QUEUE.md` and this handoff.
+  Resume the consolidated UI polish batch only in its own locked batch.
 
 ## Handoff template
 

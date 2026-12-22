@@ -7,53 +7,22 @@ name: Governance guard
 # from the protected default branch, checks out that trusted base code, and
 # never runs pull-request code. It reads PR files and body as data through the
 # GitHub API and reports the required governance-guard check on the PR head.
-#
-# Bootstrap mode: the PR that introduces this workflow cannot run workflow_run
-# until the file is on the default branch. A temporary pull_request job exists
-# for that bootstrap PR only; it checks out the base SHA and runs base code. A
-# follow-up governance change removes that trigger immediately after merge.
+# The only write permission is checks: write for that posted check; the main
+# safety ruleset requires this check with 0 human approvals and no bypass.
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
   workflow_run:
     workflows: ["PR tests"]
     types: [completed]
-  workflow_dispatch:
-    inputs:
-      pr:
-        description: "Pull request number to check"
-        required: true
-        type: string
 permissions:
   contents: read
   pull-requests: read
   issues: read
 concurrency:
-  group: governance-guard-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || inputs.pr || github.run_id }}
+  group: governance-guard-${{ github.event.workflow_run.pull_requests[0].number || github.run_id }}
   cancel-in-progress: false
 jobs:
-  governance-guard:
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out trusted base code
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-      - name: Enforce Issue #174 governance policy
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-        run: node ops/governance-guard.mjs
   trusted-guard:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
