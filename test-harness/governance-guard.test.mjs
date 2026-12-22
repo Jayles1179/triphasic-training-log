@@ -8,11 +8,18 @@ import {
   hasMarkerLine,
   issueFromApi,
   evaluateAuditVerdict,
+  appStamp,
+  parseAuditFailStatuses,
+  auditFailRecordsFromComments,
+  auditFailRecordsFromEvent,
   verifyMainAudit,
   runPostCheck,
   GOVERNANCE_MARKER,
   P0_MARKER,
   LOCK_PATH,
+  CLAUDE_APP_ID,
+  CODEX_APP_ID,
+  AUDIT_FAIL_CONTEXT,
 } from "../ops/governance-guard.mjs";
 
 const OWNER = "Jayles1179";
@@ -345,12 +352,19 @@ const HEAD = "a".repeat(40);
 const OTHER_HEAD = "b".repeat(40);
 const verdict = (v, sha = HEAD, auditor = "Claude", builder = "Freebuff") =>
   `AUDIT-VERDICT: ${v} ${sha} auditor=${auditor} builder=${builder}`;
-const comment = (body, login = OWNER, created = "2026-12-22T10:00:00Z", updated = created) => ({
+const appObject = (id) => (id === null ? null : { id, slug: id === CLAUDE_APP_ID ? "claude" : id === CODEX_APP_ID ? "chatgpt-codex-connector" : `app-${id}` });
+const comment = (body, login = OWNER, created = "2026-12-22T10:00:00Z", updated = created, appId = CLAUDE_APP_ID) => ({
   user: { login },
   body,
   created_at: created,
   updated_at: updated,
+  performed_via_github_app: appObject(appId),
 });
+const T0 = "2026-12-22T10:00:00Z";
+const T1 = "2026-12-22T10:05:00Z";
+const T2 = "2026-12-22T10:10:00Z";
+const PR_NOT_CLAUDE = { known: true, id: null };
+const PR_CLAUDE = { known: true, id: CLAUDE_APP_ID };
 
 test("audit verdict requires the newest owner PASS for the exact head", () => {
   const ok = evaluateAuditVerdict({ comments: [comment(verdict("PASS"))], owner: OWNER, headSha: HEAD });
@@ -402,24 +416,496 @@ test("FAIL counts even when auditor and builder names are the same", () => {
   assert.equal(evaluateAuditVerdict({ comments, owner: OWNER, headSha: HEAD }).ok, false);
 });
 
-function deployMock(t, { lastGood, commits, pulls, comments }) {
+test("app stamps are required for PASS and Freebuff cannot impersonate Claude", () => {
+  assert.equal(appStamp({}).known, false, "missing app data must not read as no app");
+  assert.deepEqual(appStamp({ performed_via_github_app: null }), { known: true, id: null });
+  assert.deepEqual(appStamp({ performed_via_github_app: { id: CLAUDE_APP_ID } }), { known: true, id: CLAUDE_APP_ID });
+  assert.equal(appStamp({ performed_via_github_app: { id: "1236702" } }).known, false);
+
+  const valid = evaluateAuditVerdict({
+    comments: [comment(verdict("PASS"))],
+    owner: OWNER,
+    headSha: HEAD,
+    prApp: PR_NOT_CLAUDE,
+  });
+  assert.equal(valid.ok, true, valid.reason);
+
+  const impersonation = evaluateAuditVerdict({
+    comments: [comment(verdict("PASS", HEAD, "Claude", "Freebuff"), OWNER, T0, T0, null)],
+    owner: OWNER,
+    headSha: HEAD,
+    prApp: PR_NOT_CLAUDE,
+  });
+  assert.equal(impersonation.ok, false, "a comment posted through Freebuff cannot claim auditor=Claude");
+
+  const rawNoStamp = { user: { login: OWNER }, body: verdict("PASS"), created_at: T0, updated_at: T0 };
+  const missing = evaluateAuditVerdict({ comments: [rawNoStamp], owner: OWNER, headSha: HEAD, prApp: PR_NOT_CLAUDE });
+  assert.equal(missing.ok, false);
+  assert.match(missing.reason, /App identity/);
+
+  const malformed = evaluateAuditVerdict({
+    comments: [{ ...rawNoStamp, performed_via_github_app: { id: "1236702" } }],
+    owner: OWNER,
+    headSha: HEAD,
+    prApp: PR_NOT_CLAUDE,
+  });
+  assert.equal(malformed.ok, false);
+
+  const unknownApp = evaluateAuditVerdict({
+    comments: [{ ...rawNoStamp, performed_via_github_app: { id: 999999 } }],
+    owner: OWNER,
+    headSha: HEAD,
+    prApp: PR_NOT_CLAUDE,
+  });
+  assert.equal(unknownApp.ok, false);
+
+  const missingPrApp = evaluateAuditVerdict({
+    comments: [comment(verdict("PASS"))],
+    owner: OWNER,
+    headSha: HEAD,
+    prApp: appStamp({}),
+  });
+  assert.equal(missingPrApp.ok, false);
+  assert.match(missingPrApp.reason, /PR app identity/);
+});
+
+test("Claude-opened PR PASS needs a non-Claude stamp and a Claude-app BUILD-CONFIRM on the exact head", () => {
+  const confirm = (sha = HEAD, appId = CLAUDE_APP_ID, login = OWNER) => comment(`BUILD-CONFIRM: ${sha}`, login, T0, T0, appId);
+  const freebuffPass = comment(verdict("PASS", HEAD, "Freebuff", "Claude"), OWNER, T1, T1, null);
+  const audit = (comments, headSha = HEAD) => evaluateAuditVerdict({ comments, owner: OWNER, headSha, prApp: PR_CLAUDE });
+
+  const noConfirm = audit([freebuffPass]);
+  assert.equal(noConfirm.ok, false);
+  assert.match(noConfirm.reason, /BUILD-CONFIRM/);
+
+  assert.equal(audit([confirm(HEAD, null), freebuffPass]).ok, false, "Freebuff cannot post the owner's Claude-app BUILD-CONFIRM");
+  assert.equal(audit([confirm(HEAD, CLAUDE_APP_ID, "stranger"), freebuffPass]).ok, false, "BUILD-CONFIRM must come from the owner account");
+  assert.equal(audit([confirm(OTHER_HEAD), freebuffPass]).ok, false, "BUILD-CONFIRM must name the exact head");
+  assert.equal(audit([comment(`BUILD-CONFIRM: ${HEAD} please`, OWNER, T0, T0, CLAUDE_APP_ID), freebuffPass]).ok, false, "BUILD-CONFIRM must be its own exact line");
+
+  const valid = audit([confirm(), freebuffPass]);
+  assert.equal(valid.ok, true, valid.reason);
+
+  const claudeOwnPass = comment(verdict("PASS", HEAD, "Claude", "Freebuff"), OWNER, T1, T1, CLAUDE_APP_ID);
+  const own = audit([confirm(), claudeOwnPass]);
+  assert.equal(own.ok, false, "Claude cannot pass a PR it opened through the Claude app");
+  assert.match(own.reason, /No audit verdict/);
+
+  const pushedAfterConfirm = audit([confirm(HEAD), comment(verdict("PASS", OTHER_HEAD, "Freebuff", "Claude"), OWNER, T1, T1, null)], OTHER_HEAD);
+  assert.equal(pushedAfterConfirm.ok, false, "a commit pushed after BUILD-CONFIRM needs its own BUILD-CONFIRM and PASS");
+  assert.match(pushedAfterConfirm.reason, /BUILD-CONFIRM/);
+
+  const editedIntoConfirm = audit([comment(`BUILD-CONFIRM: ${HEAD}`, OWNER, T0, T1, CLAUDE_APP_ID), freebuffPass]);
+  assert.equal(editedIntoConfirm.ok, false, "a Claude comment edited into a BUILD-CONFIRM does not count");
+  assert.match(editedIntoConfirm.reason, /BUILD-CONFIRM/);
+  const undatedConfirm = { user: { login: OWNER }, body: `BUILD-CONFIRM: ${HEAD}`, created_at: T0, performed_via_github_app: appObject(CLAUDE_APP_ID) };
+  assert.equal(audit([undatedConfirm, freebuffPass]).ok, false, "a BUILD-CONFIRM without updated_at does not count");
+  const noDatesConfirm = { user: { login: OWNER }, body: `BUILD-CONFIRM: ${HEAD}`, performed_via_github_app: appObject(CLAUDE_APP_ID) };
+  assert.equal(audit([noDatesConfirm, freebuffPass]).ok, false, "a BUILD-CONFIRM without dates does not count");
+});
+
+test("typed auditor name must agree with the app stamp", () => {
+  const confirm = comment(`BUILD-CONFIRM: ${HEAD}`, OWNER, T0, T0, CLAUDE_APP_ID);
+  const audit = (prApp, comments) => evaluateAuditVerdict({ comments, owner: OWNER, headSha: HEAD, prApp });
+
+  assert.equal(audit(PR_NOT_CLAUDE, [comment(verdict("PASS", HEAD, "Freebuff", "Claude"), OWNER, T1, T1, CLAUDE_APP_ID)]).ok, false, "Claude app with typed auditor=Freebuff must not count");
+  assert.equal(audit(PR_NOT_CLAUDE, [comment(verdict("PASS", HEAD, "claude", "Freebuff"), OWNER, T1, T1, CLAUDE_APP_ID)]).ok, true, "names compare case-insensitively");
+  assert.equal(audit(PR_NOT_CLAUDE, [comment(verdict("PASS", HEAD, "Freebuff", "Claude"), OWNER, T1, T1, null)]).ok, false, "a non-Claude PR PASS must come through Claude");
+  assert.equal(audit(PR_NOT_CLAUDE, [comment(verdict("PASS", HEAD, "Codex", "Freebuff"), OWNER, T1, T1, CODEX_APP_ID)]).ok, false, "a non-Claude PR PASS must come through Claude");
+
+  assert.equal(audit(PR_CLAUDE, [confirm, comment(verdict("PASS", HEAD, "Claude", "Freebuff"), OWNER, T1, T1, null)]).ok, false, "Freebuff app with typed auditor=Claude must not count");
+  const freebuffTyped = audit(PR_CLAUDE, [confirm, comment(verdict("PASS", HEAD, "Freebuff", "Claude"), OWNER, T1, T1, null)]);
+  assert.equal(freebuffTyped.ok, true, freebuffTyped.reason);
+  assert.equal(audit(PR_CLAUDE, [confirm, comment(verdict("PASS", HEAD, "Codex", "Freebuff"), OWNER, T1, T1, CODEX_APP_ID)]).ok, true, "a Codex-app PASS typed auditor=Codex can audit a Claude-opened PR");
+  assert.equal(audit(PR_CLAUDE, [confirm, comment(verdict("PASS", HEAD, "Claude", "Freebuff"), OWNER, T1, T1, CODEX_APP_ID)]).ok, false, "Codex app with typed auditor=Claude must not count");
+  assert.equal(audit(PR_CLAUDE, [confirm, comment(verdict("PASS", HEAD, "Claude", "Freebuff"), OWNER, T1, T1, CLAUDE_APP_ID)]).ok, false, "Claude app cannot audit its own PR");
+});
+
+test("FAIL counts from any owner-account stamp, including comments without app data", () => {
+  const pass = comment(verdict("PASS"), OWNER, T0, T0, CLAUDE_APP_ID);
+  const freebuffFail = comment(verdict("FAIL", HEAD, "Freebuff", "Freebuff"), OWNER, T1, T1, null);
+  const failFirst = comment(verdict("FAIL", HEAD, "Freebuff", "Freebuff"), OWNER, T0, T0, null);
+  const passLater = comment(verdict("PASS"), OWNER, T1, T1, CLAUDE_APP_ID);
+  const rawNoStampFail = { user: { login: OWNER }, body: verdict("FAIL"), created_at: T1, updated_at: T1 };
+  const audit = (comments) => evaluateAuditVerdict({ comments, owner: OWNER, headSha: HEAD, prApp: PR_NOT_CLAUDE });
+
+  assert.equal(audit([pass, freebuffFail]).ok, false, "a later FAIL from Freebuff counts");
+  assert.equal(audit([failFirst, passLater]).ok, true, "a properly stamped newer PASS recovers");
+  assert.equal(audit([pass, rawNoStampFail]).ok, false, "an owner FAIL without app data still blocks");
+  assert.equal(audit([pass, comment(verdict("FAIL"), "stranger", T1, T1, null)]).ok, true, "non-owner FAILs are ignored");
+});
+
+test("permanent audit-fail statuses block older PASS and malformed records block", () => {
+  const failStatus = (description, overrides = {}) => ({ context: AUDIT_FAIL_CONTEXT, description, state: "failure", ...overrides });
+  const parsed = parseAuditFailStatuses([failStatus(`FAIL ${T1}`), { context: "governance-guard", description: `FAIL ${T1}` }]);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].time, Date.parse(T1));
+  assert.equal(parsed[0].malformed, false);
+  const malformedParsed = parseAuditFailStatuses([failStatus("FAIL garbage")]);
+  assert.equal(malformedParsed[0].malformed, true);
+  assert.equal(malformedParsed[0].time, Infinity);
+
+  const auditStatuses = (comments, statuses, prApp = PR_NOT_CLAUDE) => evaluateAuditVerdict({
+    comments,
+    owner: OWNER,
+    headSha: HEAD,
+    prApp,
+    auditFailStatuses: parseAuditFailStatuses(statuses),
+  });
+  const passAt = (at) => comment(verdict("PASS"), OWNER, at, at, CLAUDE_APP_ID);
+
+  const older = auditStatuses([passAt(T0)], [failStatus(`FAIL ${T1}`)]);
+  assert.equal(older.ok, false);
+  assert.match(older.reason, /not newer/);
+  assert.equal(auditStatuses([passAt(T1)], [failStatus(`FAIL ${T1}`)]).ok, false, "the PASS must be strictly newer than the FAIL record");
+  assert.equal(auditStatuses([passAt(T2)], [failStatus(`FAIL ${T1}`)]).ok, true, "a new properly stamped PASS after the FAIL record recovers");
+  assert.equal(auditStatuses([passAt(T2)], [failStatus("FAIL garbage")]).ok, false, "a malformed permanent FAIL record blocks");
+  assert.equal(auditStatuses([passAt(T2)], [failStatus(`FAIL ${T2}`, { state: "success" })]).ok, false, "any state with the audit-fail context counts");
+  assert.equal(auditStatuses([passAt(T2)], [{ context: "governance-guard", description: `FAIL ${T2}`, state: "failure" }]).ok, true, "other status contexts do not count");
+});
+
+test("FAIL is extracted from created, edited and deleted comment events and comment pages", () => {
+  const event = (action, body, from, login = OWNER, created = T1) => ({
+    action,
+    comment: { user: { login }, body, created_at: created },
+    changes: from === undefined ? {} : { body: { from } },
+  });
+  for (const [label, item] of [
+    ["created", event("created", verdict("FAIL"))],
+    ["deleted", event("deleted", verdict("FAIL"))],
+    ["edited to remove FAIL", event("edited", "verdict removed", verdict("FAIL"))],
+  ]) {
+    assert.deepEqual(auditFailRecordsFromEvent(item, OWNER), [{ sha: HEAD, createdAt: T1 }], label);
+  }
+  assert.deepEqual(
+    auditFailRecordsFromEvent(event("edited", verdict("FAIL"), verdict("FAIL", OTHER_HEAD)), OWNER),
+    [{ sha: HEAD, createdAt: T1 }, { sha: OTHER_HEAD, createdAt: T1 }],
+    "both the old and new FAIL verdicts in an edit are recorded",
+  );
+  assert.deepEqual(auditFailRecordsFromEvent(event("created", verdict("FAIL"), undefined, "stranger"), OWNER), []);
+  assert.deepEqual(auditFailRecordsFromEvent(event("created", verdict("PASS")), OWNER), []);
+
+  const comments = [
+    comment(verdict("FAIL"), OWNER, T1),
+    comment(verdict("FAIL"), OWNER, T1),
+    comment(verdict("FAIL"), "stranger", T1),
+    comment(verdict("PASS"), OWNER, T1),
+    { user: { login: OWNER }, body: verdict("FAIL"), created_at: T1 },
+  ];
+  assert.deepEqual(auditFailRecordsFromComments(comments, OWNER), [{ sha: HEAD, createdAt: T1 }], "owner FAILs are deduplicated even without app data");
+});
+
+test("runPostCheck records a deleted FAIL comment as a permanent status and blocks", async (t) => {
+  const pr = openPr(1);
+  const pass = comment(verdict("PASS"), OWNER, T0, T0, CLAUDE_APP_ID);
+  const posts = guardMock(t, { pr, comments: [pass], issues: { 5: plainIssue() } });
+  const code = await runPostCheck({
+    token: "t",
+    repo: `${OWNER}/r`,
+    headSha: HEAD,
+    event: { action: "deleted", comment: { user: { login: OWNER }, body: verdict("FAIL"), created_at: T1 } },
+  });
+  assert.equal(code, 1);
+  const auditPosts = posts.filter((post) => post.context === AUDIT_FAIL_CONTEXT);
+  assert.equal(auditPosts.length, 1);
+  assert.equal(auditPosts[0].path, `/statuses/${HEAD}`);
+  assert.equal(auditPosts[0].state, "failure");
+  assert.equal(auditPosts[0].description, `FAIL ${T1}`);
+  const guardPosts = posts.filter((post) => post.context === "governance-guard");
+  assert.equal(guardPosts.at(-1).state, "failure");
+});
+
+test("runPostCheck records a FAIL read from comments even when a newer PASS succeeds", async (t) => {
+  const pr = openPr(1);
+  const comments = [
+    comment(verdict("FAIL", HEAD, "Freebuff", "Freebuff"), OWNER, T0, T0, null),
+    comment(verdict("PASS"), OWNER, T2, T2, CLAUDE_APP_ID),
+  ];
+  const posts = guardMock(t, { pr, comments, issues: { 5: plainIssue() } });
+  const code = await runPostCheck({ token: "t", repo: `${OWNER}/r`, headSha: HEAD });
+  assert.equal(code, 0);
+  const auditPosts = posts.filter((post) => post.context === AUDIT_FAIL_CONTEXT);
+  assert.equal(auditPosts.length, 1, "the FAIL comment is recorded once as a permanent status");
+  assert.equal(auditPosts[0].description, `FAIL ${T0}`);
+  assert.equal(posts.filter((post) => post.context === "governance-guard").at(-1).state, "success");
+});
+
+test("runPostCheck refuses a Claude-opened PR whose BUILD-CONFIRM was edited into place", async (t) => {
+  const pr = openPr(1);
+  const comments = [
+    comment(`BUILD-CONFIRM: ${HEAD}`, OWNER, T0, T1, CLAUDE_APP_ID),
+    comment(verdict("PASS", HEAD, "Freebuff", "Claude"), OWNER, T1, T1, null),
+  ];
+  const posts = guardMock(t, { pr, comments, issues: { 5: plainIssue() }, prIssueApp: CLAUDE_APP_ID });
+  const code = await runPostCheck({ token: "t", repo: `${OWNER}/r`, headSha: HEAD });
+  assert.equal(code, 1);
+  const guardPosts = posts.filter((post) => post.context === "governance-guard");
+  assert.equal(guardPosts.at(-1).state, "failure");
+  assert.match(guardPosts.at(-1).description, /BUILD-CONFIRM/);
+});
+
+test("deploy gate refuses an edited BUILD-CONFIRM on a Claude-opened merged PR", async (t) => {
+  const GOOD = "0".repeat(40);
+  const MAIN = "4".repeat(40);
+  const PR_HEAD = "b".repeat(40);
+  const pulls = { [MAIN]: [{ number: 7, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PR_HEAD } }] };
+  const freebuffPass = comment(`AUDIT-VERDICT: PASS ${PR_HEAD} auditor=Freebuff builder=Claude`, "o", T1, T1, null);
+
+  deployMock(t, {
+    lastGood: GOOD,
+    commits: { [MAIN]: GOOD },
+    pulls,
+    comments: { 7: [comment(`BUILD-CONFIRM: ${PR_HEAD}`, "o", T0, T1, CLAUDE_APP_ID), freebuffPass] },
+    prApps: { 7: CLAUDE_APP_ID },
+  });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, false, "an edited BUILD-CONFIRM must not satisfy the deploy gate");
+    assert.match(result.reasons.join(" "), /BUILD-CONFIRM/);
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, {
+    lastGood: GOOD,
+    commits: { [MAIN]: GOOD },
+    pulls,
+    comments: { 7: [comment(`BUILD-CONFIRM: ${PR_HEAD}`, "o", T0, T0, CLAUDE_APP_ID), freebuffPass] },
+    prApps: { 7: CLAUDE_APP_ID },
+  });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, true, result.reasons.join("; "));
+  } finally {
+    t.mock.restoreAll();
+  }
+});
+
+test("runPostCheck reads every status page and blocks a recorded FAIL newer than PASS", async (t) => {
+  const pr = openPr(1);
+  const pass = comment(verdict("PASS"), OWNER, T0, T0, CLAUDE_APP_ID);
+  const fillers = Array.from({ length: 100 }, (_, i) => ({ context: `filler-${i}`, description: "x", state: "success" }));
+  const fail = { context: AUDIT_FAIL_CONTEXT, description: `FAIL ${T1}`, state: "failure" };
+  const posts = guardMock(t, { pr, comments: [pass], issues: { 5: plainIssue() }, extraStatuses: [...fillers, fail] });
+  const code = await runPostCheck({ token: "t", repo: `${OWNER}/r`, headSha: HEAD });
+  assert.equal(code, 1);
+  assert.equal(posts.filter((post) => post.context === "governance-guard").at(-1).state, "failure");
+});
+
+test("runPostCheck fails closed when status history is unreadable or malformed", async (t) => {
+  const pr = openPr(1);
+  const pass = comment(verdict("PASS"), OWNER, T0, T0, CLAUDE_APP_ID);
+  for (const failure of [500, "nonarray"]) {
+    guardMock(t, { pr, comments: [pass], issues: { 5: plainIssue() }, statusReadFailure: failure });
+    try {
+      await assert.rejects(runPostCheck({ token: "t", repo: `${OWNER}/r`, headSha: HEAD }), /Status history/);
+    } finally {
+      t.mock.restoreAll();
+    }
+  }
+});
+
+test("deploy gate reads every status page, blocks permanent FAIL statuses and fails closed on unreadable history", async (t) => {
+  const GOOD = "0".repeat(40);
+  const MAIN = "4".repeat(40);
+  const PR_HEAD = "b".repeat(40);
+  const pulls = { [MAIN]: [{ number: 7, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PR_HEAD } }] };
+  const passAt = (at) => comment(`AUDIT-VERDICT: PASS ${PR_HEAD} auditor=Claude builder=Freebuff`, "o", at, at, CLAUDE_APP_ID);
+  const fillers = Array.from({ length: 100 }, (_, i) => ({ context: `filler-${i}`, description: "x", state: "success" }));
+  const failStatus = { context: AUDIT_FAIL_CONTEXT, description: `FAIL ${T1}`, state: "failure" };
+
+  deployMock(t, { lastGood: GOOD, commits: { [MAIN]: GOOD }, pulls, comments: { 7: [passAt(T0)] }, statuses: { [PR_HEAD]: [...fillers, failStatus] } });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, false);
+    assert.match(result.reasons.join(" "), /not newer/);
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, { lastGood: GOOD, commits: { [MAIN]: GOOD }, pulls, comments: { 7: [passAt(T2)] }, statuses: { [PR_HEAD]: [...fillers, failStatus] } });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, true, result.reasons.join("; "));
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, { lastGood: GOOD, commits: { [MAIN]: GOOD }, pulls, comments: { 7: [passAt(T2)] }, statusFailures: { [PR_HEAD]: 500 } });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, false);
+    assert.match(result.reasons.join(" "), /full history safely/);
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, { lastGood: GOOD, commits: { [MAIN]: GOOD }, pulls, comments: { 7: [passAt(T2)] }, prApps: { 7: "missing" } });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
+    assert.equal(result.ok, false, "missing PR app data blocks the deploy gate");
+    assert.match(result.reasons.join(" "), /PR app identity/);
+  } finally {
+    t.mock.restoreAll();
+  }
+});
+
+test("recovery PASS must come through Claude app and be newer than a permanent FAIL status", async (t) => {
+  const GOOD = "0".repeat(40);
+  const BAD_MAIN = "1".repeat(40);
+  const AFTER_MAIN = "2".repeat(40);
+  const PASS_HEAD = "b".repeat(40);
+  const FAIL_HEAD = "c".repeat(40);
+  const pulls = {
+    [BAD_MAIN]: [{ number: 1, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: FAIL_HEAD } }],
+    [AFTER_MAIN]: [{ number: 2, state: "closed", merged_at: "x", base: { ref: "main" }, head: { sha: PASS_HEAD } }],
+  };
+  const recoveryText = `AUDIT-VERDICT: PASS ${AFTER_MAIN} auditor=Claude builder=Freebuff`;
+  const failComment = comment(`AUDIT-VERDICT: FAIL ${FAIL_HEAD} auditor=Claude builder=Freebuff`, "o");
+  const base = { lastGood: GOOD, commits: { [BAD_MAIN]: GOOD, [AFTER_MAIN]: BAD_MAIN }, pulls };
+
+  deployMock(t, { ...base, comments: { 1: [failComment], 2: [comment(recoveryText, "o", T0, T0, null)] } });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN });
+    assert.equal(result.ok, false, "a Freebuff-app recovery PASS is refused");
+    assert.equal(result.recovery, undefined);
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  const failStatus = { context: AUDIT_FAIL_CONTEXT, description: `FAIL ${T1}`, state: "failure" };
+  deployMock(t, {
+    ...base,
+    comments: { 1: [failComment], 2: [comment(recoveryText, "o", T0, T0, CLAUDE_APP_ID)] },
+    statuses: { [AFTER_MAIN]: [failStatus] },
+  });
+  try {
+    assert.equal((await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN })).ok, false, "recovery PASS older than a permanent FAIL is blocked");
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, {
+    ...base,
+    comments: { 1: [failComment], 2: [comment(recoveryText, "o", T2, T2, CLAUDE_APP_ID)] },
+    statuses: { [AFTER_MAIN]: [failStatus] },
+  });
+  try {
+    const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN });
+    assert.equal(result.ok, true, result.reasons.join("; "));
+    assert.ok(result.recovery);
+  } finally {
+    t.mock.restoreAll();
+  }
+
+  deployMock(t, {
+    ...base,
+    comments: { 1: [failComment], 2: [comment(recoveryText, "o", T2, T2, CLAUDE_APP_ID)] },
+    statuses: { [AFTER_MAIN]: [failStatus] },
+    prApps: { 2: "missing" },
+  });
+  try {
+    assert.equal((await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN })).ok, false, "missing app data blocks the recovery path too");
+  } finally {
+    t.mock.restoreAll();
+  }
+});
+
+function deployMock(t, { lastGood, commits, pulls, comments, statuses = {}, prApps = {}, statusFailures = {} }) {
   t.mock.method(globalThis, "fetch", async (url) => {
-    const path = url.replace("https://api.github.com/repos/o/r", "").split("?")[0];
+    const full = String(url);
+    const path = full.replace("https://api.github.com/repos/o/r", "").split("?")[0];
     if (path === "/actions/workflows/deploy.yml/runs") {
       return Response.json(lastGood === null ? [] : { workflow_runs: [{ head_sha: lastGood, conclusion: "success" }] });
     }
     let match = path.match(/^\/commits\/([0-9a-f]{40})\/pulls$/);
     if (match) return Response.json(pulls[match[1]] || []);
+    match = path.match(/^\/commits\/([0-9a-f]{40})\/statuses$/);
+    if (match) {
+      const failure = statusFailures[match[1]];
+      if (failure === "nonarray") return Response.json({ message: "not an array" });
+      if (failure) return new Response(JSON.stringify({ message: "error" }), { status: failure, headers: { "content-type": "application/json" } });
+      const page = Number(new URL(full).searchParams.get("page") || 1);
+      const list = statuses[match[1]] || [];
+      return Response.json(list.slice((page - 1) * 100, page * 100));
+    }
     match = path.match(/^\/commits\/([0-9a-f]{40})$/);
     if (match) {
       const parent = commits[match[1]];
       return Response.json(parent === undefined ? [] : { sha: match[1], parents: parent ? [{ sha: parent }] : [] });
     }
+    match = path.match(/^\/issues\/(\d+)$/);
+    if (match) {
+      const appId = prApps[match[1]] === undefined ? null : prApps[match[1]];
+      const issue = {
+        number: Number(match[1]),
+        user: { login: "o" },
+        body: "x",
+        state: "open",
+      };
+      if (appId !== "missing") issue.performed_via_github_app = appObject(appId);
+      return Response.json(issue);
+    }
     match = path.match(/^\/issues\/(\d+)\/comments$/);
     if (match) return Response.json(comments[match[1]] || []);
-    return Response.json({}, 404);
+    return new Response(JSON.stringify({}), { status: 404, headers: { "content-type": "application/json" } });
   });
 }
+
+function guardMock(t, { pr, comments, issues = {}, extraStatuses = [], statusReadFailure = null, prIssueApp = null }) {
+  const posts = [];
+  const statusStore = [];
+  t.mock.method(globalThis, "fetch", async (url, options = {}) => {
+    const full = String(url);
+    const path = new URL(full).pathname.replace(`/repos/${OWNER}/r`, "");
+    if ((options.method ?? "GET") !== "GET") {
+      const body = JSON.parse(options.body);
+      posts.push({ path, ...body });
+      if (path.startsWith("/statuses/")) {
+        statusStore.push({ context: body.context, description: body.description, state: body.state });
+      }
+      return new Response(JSON.stringify({ id: 1 }), { status: 201, headers: { "content-type": "application/json" } });
+    }
+    if (path === "/pulls") return Response.json([pr]);
+    if (path === `/pulls/${pr.number}`) return Response.json(pr);
+    if (path === `/pulls/${pr.number}/files`) return Response.json([{ filename: "a.js" }]);
+    if (path.startsWith(`/issues/${pr.number}/comments`)) return Response.json(comments);
+    if (path === `/issues/${pr.number}`) {
+      return Response.json({ number: pr.number, user: { login: "o" }, body: "x", state: "open", performed_via_github_app: appObject(prIssueApp) });
+    }
+    const issueMatch = path.match(/^\/issues\/(\d+)$/);
+    if (issueMatch) {
+      const issue = issues[issueMatch[1]];
+      return issue ? Response.json(issue) : new Response(JSON.stringify({}), { status: 404, headers: { "content-type": "application/json" } });
+    }
+    if (path === `/commits/${pr.head.sha}/statuses`) {
+      if (statusReadFailure === "nonarray") return Response.json({ message: "not an array" });
+      if (statusReadFailure) return new Response(JSON.stringify({ message: "error" }), { status: statusReadFailure, headers: { "content-type": "application/json" } });
+      const page = Number(new URL(full).searchParams.get("page") || 1);
+      const all = [...statusStore, ...extraStatuses];
+      return Response.json(all.slice((page - 1) * 100, page * 100));
+    }
+    if (path.startsWith("/contents/docs/governance/batch-lock.json")) {
+      return Response.json({
+        type: "file",
+        content: Buffer.from(JSON.stringify({ schema: 1, freeze: { active: true }, batch: { state: "open" } })).toString("base64"),
+      });
+    }
+    return new Response(JSON.stringify({}), { status: 404, headers: { "content-type": "application/json" } });
+  });
+  return posts;
+}
+
+const openPr = (number, sha = HEAD) => ({
+  number,
+  state: "open",
+  body: "Refs #5",
+  labels: [],
+  changed_files: 1,
+  head: { ref: "ops/issue-195-test", sha },
+  base: { ref: "main" },
+});
+const plainIssue = (number = 5) => ({ number, user: { login: "o" }, body: "x", state: "open" });
 
 test("deploy gate requires every first-parent commit since the last good deploy to have PASS", async (t) => {
   const GOOD = "0".repeat(40);
@@ -518,7 +1004,9 @@ test("a slow PASS run cannot overwrite a newer FAIL status", async (t) => {
     if (path === "/pulls/1") return Response.json(pr);
     if (path.endsWith("/files")) return Response.json([{ filename: "a.js" }]);
     if (path.startsWith("/issues/1/comments")) return Response.json([...comments]);
+    if (path === "/issues/1") return Response.json({ number: 1, user: { login: "o" }, body: "x", state: "open", performed_via_github_app: null });
     if (path === "/issues/5") return Response.json({ number: 5, user: { login: "o" }, body: "x", state: "open" });
+    if (path === `/commits/${A}/statuses`) return Response.json([]);
     return Response.json({
       type: "file",
       content: Buffer.from(JSON.stringify({ schema: 1, freeze: { active: true }, batch: { state: "open" } })).toString("base64"),
@@ -573,8 +1061,10 @@ test("workflow guard uses workflow_run and issue_comment, posts commit statuses,
   assert.doesNotMatch(guard, /pull_requests\[0\]/);
   assert.doesNotMatch(guard, /checks: write/);
   assert.match(guard, /group: governance-guard-\$\{\{ github\.event_name \}\}-/);
+  assert.match(guard, /GITHUB_EVENT_PATH: \$\{\{ github\.event_path \}\}/);
   const deploy = await readFile(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8");
   assert.match(deploy, /node ops\/governance-guard\.mjs --verify-main/);
+  assert.match(deploy, /statuses: read/);
   const autoMerge = await readFile(new URL("../.github/workflows/auto-merge-bot-prs.yml", import.meta.url), "utf8");
   assert.match(autoMerge, /\.previous_filename/);
 });

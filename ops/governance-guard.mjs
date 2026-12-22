@@ -28,11 +28,15 @@
 // The policy and verdict functions are exported so tests can exercise them
 // without network access.
 
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const LOCK_PATH = "docs/governance/batch-lock.json";
 export const GOVERNANCE_MARKER = "GOVERNANCE-AUTHORIZED";
 export const P0_MARKER = "P0-AUTHORIZED";
+export const CLAUDE_APP_ID = 1236702;
+export const CODEX_APP_ID = 1144995;
+export const AUDIT_FAIL_CONTEXT = "governance-audit-fail";
 
 const EXACT_GOVERNANCE_PATHS = new Set(["CLAUDE.md", "QUEUE.md"]);
 const GOVERNANCE_PREFIXES = [
@@ -221,42 +225,166 @@ export function evaluatePolicy({ owner, pr, files, referencedIssues, baseLock })
   };
 }
 
+// GitHub records the app that made an issue/PR/comment in the API object's
+// performed_via_github_app field. No caller can set it. Missing or unreadable
+// app data is not treated as "no app"; it blocks pass verification.
+export function appStamp(obj) {
+  if (!obj || typeof obj !== "object" || !Object.hasOwn(obj, "performed_via_github_app")) {
+    return { known: false, id: null };
+  }
+  const app = obj.performed_via_github_app;
+  if (app === null) return { known: true, id: null };
+  if (Number.isInteger(app?.id) && app.id > 0) return { known: true, id: app.id };
+  return { known: false, id: null };
+}
+
+function expectedAuditorName(stamp) {
+  if (!stamp?.known) return null;
+  if (stamp.id === CLAUDE_APP_ID) return "claude";
+  if (stamp.id === CODEX_APP_ID) return "codex";
+  if (stamp.id === null) return "freebuff";
+  return null;
+}
+
+// Parse the permanent failure records written as commit statuses. Any record
+// with the audit-fail context counts, from any creator, because it can only
+// block a merge. A malformed record blocks permanently (time = Infinity).
+export function parseAuditFailStatuses(statuses) {
+  const out = [];
+  for (const status of Array.isArray(statuses) ? statuses : []) {
+    if (!status || String(status.context || "") !== AUDIT_FAIL_CONTEXT) continue;
+    const description = String(status.description || "");
+    const match = description.match(/^FAIL\s+(\S+)\s*$/);
+    const time = match ? Date.parse(match[1]) : NaN;
+    out.push({ description, time: Number.isFinite(time) ? time : Infinity, malformed: !Number.isFinite(time) });
+  }
+  return out;
+}
+
+export function auditFailRecordsFromComments(comments, owner) {
+  const records = [];
+  const seen = new Set();
+  for (const comment of Array.isArray(comments) ? comments : []) {
+    if ((comment?.user?.login || "") !== owner) continue;
+    const createdAt = String(comment?.created_at || "");
+    if (!createdAt) continue;
+    for (const line of String(comment?.body || "").split(/\r?\n/)) {
+      const match = line.trim().match(VERDICT_PATTERN);
+      if (!match || match[1] !== "FAIL" || !SHA_PATTERN.test(match[2])) continue;
+      const sha = match[2].toLowerCase();
+      const key = `${sha}|${createdAt}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      records.push({ sha, createdAt });
+    }
+  }
+  return records;
+}
+
+export function auditFailRecordsFromEvent(event, owner) {
+  const comment = event?.comment;
+  if (!comment || (comment.user?.login || "") !== owner) return [];
+  if (!["created", "edited", "deleted"].includes(String(event?.action || ""))) return [];
+  const createdAt = String(comment.created_at || "");
+  if (!createdAt) return [];
+  const bodies = [String(comment.body || "")];
+  const from = event?.changes?.body?.from;
+  if (typeof from === "string") bodies.push(from);
+  else if (from && typeof from.body === "string") bodies.push(from.body);
+  const records = [];
+  const seen = new Set();
+  for (const body of bodies) {
+    for (const line of body.split(/\r?\n/)) {
+      const match = line.trim().match(VERDICT_PATTERN);
+      if (!match || match[1] !== "FAIL" || !SHA_PATTERN.test(match[2])) continue;
+      const sha = match[2].toLowerCase();
+      const key = `${sha}|${createdAt}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      records.push({ sha, createdAt });
+    }
+  }
+  return records;
+}
+
 // Evaluate owner-account PR comments for the audit verdict on the exact head.
-// The newest verdict for the head must be PASS. A PASS edited after posting
-// does not count. Comments must come from the repository owner account, and
-// auditor and builder must differ (case-insensitive).
-export function evaluateAuditVerdict({ comments, owner, headSha }) {
+// PASS must match the app stamp rules; FAIL counts from any owner-account stamp.
+// The newest valid verdict must be PASS and newer than every recorded
+// governance-audit-fail status for the head.
+export function evaluateAuditVerdict({ comments, owner, headSha, prApp = { known: true, id: null }, auditFailStatuses = [], recovery = false }) {
   const target = String(headSha || "").toLowerCase();
   if (!SHA_PATTERN.test(target) || !owner) {
     return { ok: false, reason: "Audit verdict cannot be evaluated without a valid head commit and repository owner.", verdict: null };
   }
+  if (!recovery && (!prApp || prApp.known !== true)) {
+    return { ok: false, reason: `PR app identity for head ${target.slice(0, 7)} is missing or unreadable; refusing the audit verdict.`, verdict: null };
+  }
+  const prIsClaude = !recovery && prApp.id === CLAUDE_APP_ID;
   const list = Array.isArray(comments) ? comments : [];
   const verdicts = [];
+  const buildConfirms = new Set();
+  let missingAppPass = false;
   let sequence = 0;
   for (const comment of list) {
     if ((comment?.user?.login || "") !== owner) continue;
     const body = String(comment?.body || "");
+    const stamp = appStamp(comment);
     const createdMs = Date.parse(comment?.created_at || "");
-    const edited = Boolean(comment?.updated_at && comment?.created_at && comment.updated_at !== comment.created_at);
+    // The app stamp shows who created a comment, not who edited it. A comment
+    // without both dates, or edited after posting, is ignored for PASS and
+    // BUILD-CONFIRM so an agent cannot edit an old Claude comment into one.
+    const edited = !comment?.created_at || !comment?.updated_at || comment.updated_at !== comment.created_at;
     for (const line of body.split(/\r?\n/)) {
+      const confirm = line.trim().match(/^BUILD-CONFIRM:\s*([0-9a-fA-F]{40})\s*$/);
+      if (confirm && !edited && stamp.known && stamp.id === CLAUDE_APP_ID && confirm[1].toLowerCase() === target) {
+        buildConfirms.add(target);
+      }
       const match = line.trim().match(VERDICT_PATTERN);
       if (!match) continue;
-      const [, verdict, sha, auditor, builder] = match;
-      if (sha.toLowerCase() !== target) continue;
+      const [, verdict, shaRaw, auditor, builder] = match;
+      const sha = shaRaw.toLowerCase();
+      if (sha !== target) continue;
       if (!auditor || !builder) continue;
+      const time = Number.isFinite(createdMs) ? createdMs : 0;
+      if (verdict === "FAIL") {
+        // A FAIL counts from any owner-account stamp, even with equal names.
+        verdicts.push({ verdict: "FAIL", sha, auditor, builder, time, sequence: sequence++, app: stamp });
+        continue;
+      }
       const sameNames = auditor.toLowerCase() === builder.toLowerCase();
-      if (verdict === "PASS" && (sameNames || edited)) continue;
-      // A FAIL counts even when auditor and builder names are the same;
-      // only a PASS needs two distinct names.
-      verdicts.push({
-        verdict,
-        sha: sha.toLowerCase(),
-        auditor,
-        builder,
-        time: Number.isFinite(createdMs) ? createdMs : 0,
-        sequence: sequence++,
-      });
+      if (sameNames || edited) continue;
+      if (!stamp.known) {
+        missingAppPass = true;
+        continue;
+      }
+      const auditorMatches = (expected) => Boolean(expected) && auditor.toLowerCase() === expected;
+      let eligible = false;
+      if (recovery) {
+        // A recovery PASS naming the exact main commit must come through Claude.
+        eligible = stamp.id === CLAUDE_APP_ID && auditorMatches("claude");
+      } else if (prIsClaude) {
+        // Claude opened the PR: PASS must come from a non-Claude stamp and not name Claude.
+        if (stamp.id === CLAUDE_APP_ID) continue;
+        const expected = expectedAuditorName(stamp);
+        if (!expected) {
+          missingAppPass = true;
+          continue;
+        }
+        eligible = auditorMatches(expected);
+      } else {
+        // PR was not opened through Claude: PASS must come through the Claude app.
+        eligible = stamp.id === CLAUDE_APP_ID && auditorMatches("claude");
+      }
+      if (!eligible) continue;
+      verdicts.push({ verdict: "PASS", sha, auditor, builder, time, sequence: sequence++, app: stamp });
     }
+  }
+  if (missingAppPass) {
+    return {
+      ok: false,
+      reason: `App identity for a PASS on head ${target.slice(0, 7)} is missing, unreadable or an unrecognized stamp; refusing PASS.`,
+      verdict: null,
+    };
   }
   if (verdicts.length === 0) {
     return {
@@ -267,12 +395,40 @@ export function evaluateAuditVerdict({ comments, owner, headSha }) {
   }
   verdicts.sort((a, b) => a.time - b.time || a.sequence - b.sequence);
   const latest = verdicts[verdicts.length - 1];
-  if (latest.verdict === "PASS") return { ok: true, reason: "", verdict: latest };
-  return {
-    ok: false,
-    reason: `Newest audit verdict for head ${target.slice(0, 7)} is FAIL (auditor=${latest.auditor} builder=${latest.builder}).`,
-    verdict: latest,
-  };
+  if (latest.verdict !== "PASS") {
+    return {
+      ok: false,
+      reason: `Newest audit verdict for head ${target.slice(0, 7)} is FAIL (auditor=${latest.auditor} builder=${latest.builder}).`,
+      verdict: latest,
+    };
+  }
+  if (!recovery && prIsClaude && !buildConfirms.has(target)) {
+    return {
+      ok: false,
+      reason: `Claude-opened PR head ${target.slice(0, 7)} requires an owner-account Claude-app line 'BUILD-CONFIRM: ${target}' before a PASS counts.`,
+      verdict: latest,
+    };
+  }
+  let latestFailTime = -Infinity;
+  for (const failure of Array.isArray(auditFailStatuses) ? auditFailStatuses : []) {
+    const time = Number(failure?.time);
+    if (!Number.isFinite(time)) {
+      return {
+        ok: false,
+        reason: `A recorded ${AUDIT_FAIL_CONTEXT} status for head ${target.slice(0, 7)} is unreadable; refusing PASS.`,
+        verdict: latest,
+      };
+    }
+    if (time > latestFailTime) latestFailTime = time;
+  }
+  if (!(latest.time > latestFailTime)) {
+    return {
+      ok: false,
+      reason: `PASS for head ${target.slice(0, 7)} is not newer than a recorded ${AUDIT_FAIL_CONTEXT} status; a new authenticated PASS is required.`,
+      verdict: latest,
+    };
+  }
+  return { ok: true, reason: "", verdict: latest };
 }
 
 async function github(path, token) {
@@ -326,6 +482,66 @@ async function fetchComments(repo, prNumber, token) {
   throw new Error(`Too many comments on PR #${prNumber} to read safely.`);
 }
 
+async function fetchCommitStatuses(repo, sha, token) {
+  if (!SHA_PATTERN.test(sha || "")) throw new Error("Invalid commit SHA for status history.");
+  const statuses = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const path = `/repos/${repo}/commits/${sha}/statuses?per_page=100&page=${page}`;
+    let response;
+    try {
+      response = await github(path, token);
+    } catch (error) {
+      throw new Error(`Status history for commit ${sha} could not be read: ${error.message}`);
+    }
+    const { status, data } = response;
+    if (status === 404 || !Array.isArray(data)) {
+      throw new Error(`Status history for commit ${sha} could not be read.`);
+    }
+    statuses.push(...data);
+    if (data.length < 100) return statuses;
+  }
+  throw new Error(`Too many statuses on commit ${sha} to read safely.`);
+}
+
+async function fetchPrApp(repo, prNumber, token) {
+  const { status, data } = await github(`/repos/${repo}/issues/${prNumber}`, token);
+  if (status === 404 || !data) return { known: false, id: null };
+  return appStamp(data);
+}
+
+async function recordAuditFailStatuses({ token, repo, records }) {
+  const seen = new Set();
+  const existingBySha = new Map();
+  for (const record of Array.isArray(records) ? records : []) {
+    if (!record || !SHA_PATTERN.test(record.sha || "") || !record.createdAt) continue;
+    const key = `${record.sha}|${record.createdAt}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const description = `FAIL ${record.createdAt}`;
+    let existing = existingBySha.get(record.sha);
+    if (!existing) {
+      try {
+        const statuses = await fetchCommitStatuses(repo, record.sha, token);
+        existing = new Set(parseAuditFailStatuses(statuses).map((entry) => entry.description));
+      } catch {
+        // If history cannot be read, do not skip recording: the evaluation will fail closed.
+        existing = new Set();
+      }
+      existingBySha.set(record.sha, existing);
+    }
+    if (existing.has(description)) continue;
+    await postStatus({
+      token,
+      repo,
+      headSha: record.sha,
+      state: "failure",
+      description,
+      context: AUDIT_FAIL_CONTEXT,
+    });
+    existing.add(description);
+  }
+}
+
 export function issueFromApi(data) {
   if (!data || data.pull_request) return null;
   return {
@@ -359,9 +575,10 @@ async function fetchBaseLock(repo, ref, token) {
   }
 }
 
-async function evaluatePullRequest({ token, repo, prNumber }) {
+async function evaluatePullRequest({ token, repo, prNumber, recordFailStatuses = false }) {
   const [owner] = repo.split("/");
   const pr = await fetchPull(repo, prNumber, token);
+  const prApp = await fetchPrApp(repo, prNumber, token);
   const entries = await fetchAllFiles(repo, prNumber, token);
   const expected = Number(pr.changed_files);
   if (!Number.isInteger(expected) || entries.length !== expected) {
@@ -388,7 +605,11 @@ async function evaluatePullRequest({ token, repo, prNumber }) {
   });
   const headSha = pr.head?.sha || "";
   const comments = await fetchComments(repo, prNumber, token);
-  const audit = evaluateAuditVerdict({ comments, owner, headSha });
+  if (recordFailStatuses) {
+    await recordAuditFailStatuses({ token, repo, records: auditFailRecordsFromComments(comments, owner) });
+  }
+  const statuses = await fetchCommitStatuses(repo, headSha, token);
+  const audit = evaluateAuditVerdict({ comments, owner, headSha, prApp, auditFailStatuses: parseAuditFailStatuses(statuses) });
   const reasons = [...result.reasons];
   if (!audit.ok) reasons.push(audit.reason);
   const combined = {
@@ -397,7 +618,7 @@ async function evaluatePullRequest({ token, repo, prNumber }) {
     reasons,
     details: { ...result.details, audit, headSha },
   };
-  return { owner, pr, refs, files, result: combined, audit, comments };
+  return { owner, pr, refs, files, result: combined, audit, comments, prApp };
 }
 
 export async function runCli({ token, repo, prNumber }) {
@@ -430,7 +651,7 @@ async function openPullNumbers({ token, repo, headSha }) {
   throw new Error("Too many open pull requests to check safely.");
 }
 
-async function postStatus({ token, repo, headSha, state, description }) {
+async function postStatus({ token, repo, headSha, state, description, context = "governance-guard" }) {
   const response = await fetch(`https://api.github.com/repos/${repo}/statuses/${headSha}`, {
     method: "POST",
     headers: {
@@ -442,7 +663,7 @@ async function postStatus({ token, repo, headSha, state, description }) {
     },
     body: JSON.stringify({
       state,
-      context: "governance-guard",
+      context,
       description: String(description || "").slice(0, 140),
     }),
   });
@@ -458,7 +679,7 @@ async function evaluateHead({ token, repo, headSha }) {
   if (numbers.length === 0) return { numbers, state: null, reasons: [], stale: false };
   const reasons = [];
   for (const number of numbers) {
-    const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number });
+    const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number, recordFailStatuses: true });
     if ((pr.head?.sha || "") !== headSha) {
       return { numbers, state: null, reasons: [], stale: true };
     }
@@ -476,8 +697,12 @@ async function evaluateHead({ token, repo, headSha }) {
   };
 }
 
-export async function runPostCheck({ token, repo, headSha }) {
+export async function runPostCheck({ token, repo, headSha, event = null }) {
   if (!SHA_PATTERN.test(headSha ?? "")) throw new Error("Invalid head SHA.");
+  const [owner] = repo.split("/");
+  if (event) {
+    await recordAuditFailStatuses({ token, repo, records: auditFailRecordsFromEvent(event, owner) });
+  }
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const evaluated = await evaluateHead({ token, repo, headSha });
     if (evaluated.stale) {
@@ -568,8 +793,11 @@ export async function verifyMainAudit({ token, repo, sha }) {
     }
     const pulls = currentMerged.map((entry) => ({ number: entry.number, head: entry.head?.sha || "" }));
     for (const pr of currentMerged) {
+      const prApp = await fetchPrApp(repo, pr.number, token);
+      if (!prApp.known) continue;
       const comments = await fetchComments(repo, pr.number, token);
-      const recovery = evaluateAuditVerdict({ comments, owner, headSha: sha });
+      const statuses = await fetchCommitStatuses(repo, sha, token);
+      const recovery = evaluateAuditVerdict({ comments, owner, headSha: sha, recovery: true, auditFailStatuses: parseAuditFailStatuses(statuses) });
       if (recovery.ok) {
         return { ok: true, reasons: [], pulls, recovery: { number: pr.number, verdict: recovery.verdict } };
       }
@@ -596,7 +824,9 @@ export async function verifyMainAudit({ token, repo, sha }) {
       for (const pr of merged) {
         const headSha = pr.head?.sha || "";
         const comments = await fetchComments(repo, pr.number, token);
-        const audit = evaluateAuditVerdict({ comments, owner, headSha });
+        const prApp = await fetchPrApp(repo, pr.number, token);
+        const statuses = await fetchCommitStatuses(repo, headSha, token);
+        const audit = evaluateAuditVerdict({ comments, owner, headSha, prApp, auditFailStatuses: parseAuditFailStatuses(statuses) });
         if (!audit.ok) {
           reasons.push(`Commit ${commitSha.slice(0, 7)} PR #${pr.number} head ${String(headSha).slice(0, 7)}: ${audit.reason}`);
         }
@@ -651,15 +881,24 @@ if (isMain) {
     const prNumber = Number(process.env.PR_NUMBER || 0);
     let headSha = process.env.WORKFLOW_RUN_HEAD_SHA || "";
     const run = async () => {
-      if (!SHA_PATTERN.test(headSha)) {
-        if (eventName === "issue_comment" || (Number.isInteger(prNumber) && prNumber > 0)) {
-          headSha = await resolvePullHeadSha({ token, repo, prNumber });
-        } else {
-          throw new Error("WORKFLOW_RUN_HEAD_SHA or PR_NUMBER is required.");
-        }
-      }
+      let event = null;
       try {
-        return await runPostCheck({ token, repo, headSha });
+        const eventPath = process.env.GITHUB_EVENT_PATH || "";
+        if (eventPath) {
+          try {
+            event = JSON.parse(readFileSync(eventPath, "utf8"));
+          } catch (error) {
+            throw new Error(`Could not read GitHub event payload safely: ${error.message}`);
+          }
+        }
+        if (!SHA_PATTERN.test(headSha)) {
+          if (eventName === "issue_comment" || (Number.isInteger(prNumber) && prNumber > 0)) {
+            headSha = await resolvePullHeadSha({ token, repo, prNumber });
+          } else {
+            throw new Error("WORKFLOW_RUN_HEAD_SHA or PR_NUMBER is required.");
+          }
+        }
+        return await runPostCheck({ token, repo, headSha, event });
       } catch (error) {
         try {
           await postStatus({
