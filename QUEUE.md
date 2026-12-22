@@ -63,13 +63,15 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   Issue #197 was a duplicate tracking issue: its marker was removed and it was
   closed `not_planned`; PR #198 was closed without merge on Claude's FAIL.
 - **Issue #196 (security triage redesign, replaces PR #179):** owner-authored
-  Issue #196 carries `GOVERNANCE-AUTHORIZED` for one triage PR on a branch
-  containing `issue-196-`. Issue #195 is verified live, so #196 is active. It
-  stays advisory, deterministic, read-only, job-summary only and $0, with no
-  app, training, customer-data, guard, deploy, freeze or lock changes. Close
-  old PR #179 with a link to the replacement PR. Issue #196 closes after the
-  triage PR is live and one real run is verified; the authorization ends with
-  it.
+  Issue #196 carries `GOVERNANCE-AUTHORIZED` for the triage PR and a closing
+  records PR, each on a branch containing `issue-196-`. The triage PR #200
+  merged at `83a0f0aa3cb8188866d641b84e732b94c82b8a3c` after Claude's exact-head
+  PASS on `4cff63a`, and deploy run 51155731310 verified live assets for
+  `83a0f0a` and printed `PASS deploy audit gate`. Old PR #179 was closed with
+  a link to PR #200. It stays advisory, deterministic, read-only, job-summary
+  only and $0, with no app, training, customer-data, guard, deploy, freeze or
+  lock changes. Issue #196 closes after one real triage run is confirmed; the
+  authorization ends with it.
 - **Accepted guard limits (#192 audit, updated by #195):** app-verified audit
   identities and permanent `governance-audit-fail` statuses address fake PASS
   comments and deleted or edited FAIL verdicts. Changing a PR description after
@@ -81,6 +83,12 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   owner account shares one app stamp; a FAIL naming a commit that does not
   exist may make GitHub reject the status, so the check stays red until that
   comment is removed, which fails safe.
+- **Accepted triage limits (#196 audit):** if one line holds two operations of
+  the same kind, only the first is judged, so
+  `prepare("SELECT 1")...; prepare(id)` on one line can still read `guarded`;
+  only 2 of 232 lines with such operations in our code have more than one.
+  Semgrep also lists older code in a changed file, marked "not matched to the
+  parsed merge-base diff"; that is extra noise, not a new problem in the PR.
 
 ## Lane map (real repository paths)
 
@@ -113,8 +121,8 @@ migrating the queue. Verified rows cite the successful deploy run.
 | #170 Timer dock and next-set emphasis | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50931076983` | Already live before the governance cutover; deploy run succeeded at `dc0e74d`. |
 | Muse reliability branches `ops/bounded-off-peak-diagnostics`, `ops/reliability-read-only-canary` | `superseded — do not duplicate` | Each has one commit touching only `ops/` and `test-harness/`; their files are already present on `main`. Preserve the branches. No destructive cleanup without a backup tag and unmerged-work check. |
 | #195 App-verified audit identities and permanent FAIL statuses | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/51146142339` | Issue #195 closed as completed 2026-12-22T19:24:12Z after Claude confirmed the live gate. PR #199 head `58aede24474e59e6a89c9bf8e1a0460977d4dfdf` PASS (`auditor=Claude builder=Freebuff`), merged at `42a64e81c3072cbb732f4711a8a38da5f489901b`; deploy run 51146142339 printed `PASS deploy audit gate`, verified live assets for `42a64e8` and passed live checks. Live deleted-FAIL proof on PR #179 (`4993f7a`): deleted comment 404, `governance-audit-fail` = `FAIL 2026-12-22T19:22:41Z` stays. Numeric app-stamp verification, Claude-opened PR `BUILD-CONFIRM` (edited or undated does not count), permanent `governance-audit-fail` statuses, all-pages status reads; `deploy.yml` adds only `statuses: read`; lock and freeze unchanged. Tests: 41 guard unit tests, 25 updated acceptance cases, 11 #195 acceptance cases. |
-| #196 Security triage redesign (replaces PR #179) | `active — triage PR open, pending audit and deploy verification` | Owner-authored Issue #196 (`GOVERNANCE-AUTHORIZED`): one PR on a branch containing `issue-196-`, replacing old PR #179 (close #179 with a link to the replacement). Builder: Freebuff. Independent auditor: Claude. Branch: `ops/issue-196-security-reachability-triage` based on `42a64e8`. Redesign per Claude's audit: `workflow_run` after `PR tests`, default-branch checkout with merge-base comparison, pinned Semgrep and repository-owned rules, explicit `scan did not run` reporting, job-summary output only with read-only permissions and no write token or comment job, and a simplified script. PR-head files are data only and never executed. No freeze or lock file change; no app, training, customer-data, guard or deploy changes. Keep $0, deterministic-only. Merge only on Claude's PASS for the exact head; close #196 after the PR is live and one real run is verified. |
-| Next batch: consolidated UI polish (timer, contrast, session notes/back button, workout summary/close) | `held — after #196 triage is verified` | Check open PRs and production first; #170 and #172 are already live. Do not duplicate completed work. One active builder and one independent auditor per batch; do not start until the active issues are verified and a later governance change authorizes it. |
+| #196 Security triage redesign (replaces PR #179) | `live — verified deploy: https://github.com/Jayles1179/triphasic-training-log/actions/runs/51155731310` | Owner-authored Issue #196 (`GOVERNANCE-AUTHORIZED`). Builder: Freebuff. Independent auditor: Claude. PR #200 head `4cff63a64a0281d603d95918d1dbfbe5d0ca9c36` PASS (`auditor=Claude builder=Freebuff`), squash-merged at `83a0f0aa3cb8188866d641b84e732b94c82b8a3c`; deploy run 51155731310 printed `PASS deploy audit gate`, verified live assets for `83a0f0a` and passed live checks. Old PR #179 closed 2026-12-22T19:27:13Z with a link to PR #200. Claude FAILs on `c2b6193` (ten diff/verdict/nosem fixes) and `b4967e1` (strict `guarded` rule; `unreachable` removed from counts) were fixed with regression tests. Closing records PR on branch `ops/issue-196-closing-records` records the evidence and accepted limits; Issue #196 closes after Claude confirms one real triage run. No freeze or lock change; no app, training, customer-data, guard or deploy changes. |
+| Next batch: consolidated UI polish (timer, contrast, session notes/back button, workout summary/close) | `held — after #196 is verified and closed` | Check open PRs and production first; #170 and #172 are already live. Do not duplicate completed work. One active builder and one independent auditor per batch; do not start until the active issues are verified and a later governance change authorizes it. |
 | Read-only Command Center | `deferred` | Deferred until the queue is stable (Issue #174). |
 | D1 backup retention and CI quota evaluation | `open — gate before enabling schedules` | Free Actions quota evaluation: public repository standard runners are free for this repo; no paid minutes. D1 backup schedule is not enabled; requires owner/Cloudflare retention evaluation before enabling. |
 | P0 hotfix lane | `open` | Owner-authored issue with `P0-AUTHORIZED` line, required `tests` + `governance-guard` checks and an independent cross-model audit; routine human approval is not required. |
