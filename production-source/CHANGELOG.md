@@ -1,7 +1,12 @@
+## 2026-12-22 · Spoken cues: deeper, quicker voice
+
+- The opt-in spoken cues used the phone's default voice at normal speed, which sounded thin and slow. They now speak lower and 15% faster, with a male US voice already on the phone where there is one. Phones without one keep their default voice, lower and faster. Off by default, as before; no audio files, downloads or paid voice service.
+- How it sounds depends on the voices each phone has, so it still needs a listen on a real iPhone.
+
 ## 2026-12-22 · Live check for GPX import and duplicate prevention
 
 - The deploy's authenticated smoke now imports a synthetic GPX on the production test account through the published importer script and the real import API: a preview saves nothing, the same file twice counts once, and one ride from a quick log and a GPX counts once. It then removes what it imported. No member data, no product code change.
-- The same check runs against the built Worker first, in `connected-equipment.check.mjs`. Awaiting verification until a production deploy prints `LIVE GPX IMPORT`.
+- The same check runs against the built Worker first, in `connected-equipment.check.mjs`. Verified in production: deploy run https://github.com/Jayles1179/triphasic-training-log/actions/runs/51110627484 (PR #185, main 5ef1bd8) printed `LIVE GPX IMPORT`, and no synthetic import was left in the database. Tapping the file picker on a phone was not part of this check.
 
 ## 2026-12-22 · Live check for the My Progress hub (Issue #178)
 
@@ -48,7 +53,11 @@
 - `src/integrations/healthHub.ts` reads workouts through @capgo/capacitor-health (iOS now; Android when an Android app exists). Workouts CGA itself saved to Apple Health are left out. Saving workouts to Apple Health is unchanged.
 - Strava OAuth, webhook, revoke, 6-day expiry and an hourly cleanup are built and OFF: they need four secrets and a paid Strava subscription. Strava rows cannot be stored without the AI restriction and an expiry (database CHECK), and `modelWorkouts()` drops them.
 - Privacy policy, iOS usage text and App Store notes updated: the app can now read Health workouts when a member connects it.
-- Tests: test-harness/tracker-hub.test.mjs, connected-equipment.check.mjs. Setup and limits: docs/TRACKER_HUB.md. Awaiting verification until the deploy run passes its live tracker check. Rollback: revert this merge (quick logs made after it stay in `external_workouts`).
+- Tests: test-harness/tracker-hub.test.mjs, connected-equipment.check.mjs. Setup and limits: docs/TRACKER_HUB.md. Status on 2026-12-22 (Issue #187):
+  - Verified in production: the page, import scripts and refusal of signed-out and forged requests (run 50947005031); GPX import and duplicate prevention (run 51110627484); the hourly cleanup job runs without errors, first at 2026-12-22T02:17:50Z.
+  - Not proven yet: the cleanup has had no expired row to delete.
+  - Outstanding: Apple Health reading needs a TestFlight build on a real iPhone; Health Connect needs a CGA Android app; Strava stays off.
+- Rollback: revert this merge (quick logs made after it stay in `external_workouts`).
 
 ## 2026-12-21 · End-of-workout notes and summary screens
 
