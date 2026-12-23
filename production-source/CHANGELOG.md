@@ -1,3 +1,11 @@
+## 2026-12-23 · Render batch: Deadlift, Kettlebell swing corrective and Low dumbbell step-up photo guides (Refs #111, priority 1)
+
+- **Deadlift** (`deadlift-33cabc52`): replaced the earlier realistic photo with Jason's reviewed 1200 × 600 two-pose guide from IMG_3500.mp4 — floor setup with plates grounded, standing lockout with the bar at the hips. Exact name only; `Barbell deadlift` and every other deadlift variant keep their own demo.
+- **Kettlebell swing** (`kettlebell-swing-0a58c708`): corrective photoreal guide from IMG_3501.mp4 replaces the illustration that took the rejected reel's place — hinge with the bell behind the knees, float at shoulder height with long arms. This exact name had no photoreal reel entry; the other swing variants are unchanged.
+- **Low dumbbell step-up** (`low-dumbbell-step-up-3000e9dd`): photoreal guide from IMG_3502.mp4 replaces the illustration — lead foot flat on a low step with a dumbbell in each hand, then standing tall on the step. Other step-up variants keep their own demos.
+- Both-pose images are generic, anonymous, outward-facing and unbranded. Manifest, quality-review records, guide dimensions (1200 × 600) and alt text updated; the three exact names now render as AI-generated photo guides in every template that names them. No programming, load, RPE, safety or journal change.
+- Tests: `jason-photo-guides.test.mjs` covers the three new guides, byte integrity, dimensions, review approval and no variant remapping; `original-guides.test.mjs` accepts the new 1200 × 600 size for realistic guides.
+
 ## 2026-12-23 · New-member equipment hint under the start button (Issue #169, priority 2)
 
 - On a template program's first visit, the **Start today's workout** button now has one short line underneath: "Training with less equipment? Check your list below first." The plan setup assumes a full home gym, so a member with less gear is pointed at the equipment list before they start. The line disappears with the button once training starts.
