@@ -2271,6 +2271,15 @@ const worker = {
         return json({error:"Training record temporarily unavailable"}, 503);
       }
     }
+    if (url.pathname === "/api/product-feedback") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      try {
+        return await feedbackRoute(request, env, account.id, url);
+      } catch {
+        return json({error:"Feedback temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/api/feedback") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);

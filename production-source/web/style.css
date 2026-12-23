@@ -1702,6 +1702,21 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .cga-end-note p{margin:8px 0 0;font-size:1.05rem;line-height:1.5;white-space:pre-wrap}
 .cga-end-summary .session-recap{background:#14263B;border:1px solid #45607A;border-radius:16px;padding:16px}
 .cga-end-saved{margin:0;color:#a3dfb8;font-weight:700;text-align:center}
+.cga-fb{background:#14263B;border:1px solid #45607A;border-radius:16px;padding:14px 16px;display:grid;gap:10px;text-align:center}
+.cga-fb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.cga-fb-q{margin:0;color:#f5f7fa;font-weight:800;font-size:1.02rem}
+.cga-fb-dismiss{min-width:40px;min-height:40px;border:0;border-radius:999px;background:transparent;color:#B8CADB;font-size:1.1rem}
+.cga-fb-dismiss:focus-visible{outline:3px solid #7CC4FF;outline-offset:2px}
+.cga-fb-row{display:flex;gap:14px;justify-content:center}
+.cga-fb-btn{min-width:64px;min-height:52px;border-radius:999px;border:1px solid #45607A;background:#1E344B;color:#f5f7fa;font-size:1.5rem}
+.cga-fb-btn:focus-visible{outline:3px solid #7CC4FF;outline-offset:2px}
+.cga-fb-btn:disabled{opacity:.6}
+.cga-fb-note{margin:0;color:#B8CADB;font-size:.82rem}
+.cga-fb-comment{display:flex;gap:8px}
+.cga-fb-comment input{flex:1;min-width:0;font:inherit;color:#f5f7fa;background:#102236;border:1px solid #7993AC;border-radius:8px;padding:10px}
+.cga-fb-comment input:focus-visible{outline:3px solid #7CC4FF;outline-offset:2px}
+.cga-fb-send{min-height:44px;padding:0 14px}
+.cga-fb-status{margin:0;color:#a3dfb8;font-weight:700;min-height:1em}
 .cga-end-return{position:fixed;left:50%;transform:translateX(-50%);
   bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;width:min(680px,calc(100% - 24px));
   min-height:60px;border-radius:16px;border:1px solid #65B8F4;
