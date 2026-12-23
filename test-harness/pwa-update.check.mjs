@@ -277,5 +277,11 @@ check("abandoned workout (>12h) does not block updates",
 check("live smoke asserts /sw.js build ID matches /version.json no-cache/no-store",
   readFileSync(new URL("../production-readiness-smoke.mjs", import.meta.url), "utf8").includes("LIVE PWA: /sw.js build ID matches /version.json"));
 
+// --- Deferral banner must not cover workout controls (#169) -------------
+check("update banner sits above timer dock (84px + safe-area)",
+  web("pwa-update.js").includes("bottom:calc(84px + env(safe-area-inset-bottom))"));
+check("deferral banner is tap-through when no Update button",
+  web("pwa-update.js").includes('banner.style.pointerEvents = canApply ? "auto" : "none"'));
+
 console.log(`\n${passed}/${passed + failed} pwa-update checks passed`);
 process.exit(failed ? 1 : 0);
