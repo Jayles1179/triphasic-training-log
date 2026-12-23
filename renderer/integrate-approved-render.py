@@ -10,8 +10,9 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import re
-import sys
+import uuid
 from pathlib import Path
 
 ROOT_DEFAULT = Path(__file__).resolve().parents[1]
@@ -30,25 +31,38 @@ def webp_dimensions(data):
     if int.from_bytes(data[4:8], "little") + 8 != len(data):
         fail("Candidate WebP RIFF size does not match its byte length")
     position = 12
+    canvas = image = None
     while position + 8 <= len(data):
         tag = data[position:position + 4]
         size = int.from_bytes(data[position + 4:position + 8], "little")
         start = position + 8
         if start + size > len(data):
             fail("Candidate WebP has a truncated chunk")
-        if tag == b"VP8X" and size >= 10:
-            width = 1 + int.from_bytes(data[start + 4:start + 7], "little")
-            height = 1 + int.from_bytes(data[start + 7:start + 10], "little")
-            return width, height
-        if tag == b"VP8 " and size >= 10 and data[start + 3:start + 6] == b"\x9d\x01\x2a":
-            width = int.from_bytes(data[start + 6:start + 8], "little") & 0x3fff
-            height = int.from_bytes(data[start + 8:start + 10], "little") & 0x3fff
-            return width, height
-        if tag == b"VP8L" and size >= 5 and data[start] == 0x2f:
+        if size % 2 and start + size + 1 > len(data):
+            fail("Candidate WebP is missing chunk padding")
+        if tag == b"VP8X":
+            if size != 10:
+                fail("Candidate WebP has an invalid VP8X chunk")
+            canvas = (1 + int.from_bytes(data[start + 4:start + 7], "little"),
+                      1 + int.from_bytes(data[start + 7:start + 10], "little"))
+        elif tag in (b"ANIM", b"ANMF"):
+            fail("Animated WebP candidates are not allowed")
+        elif tag == b"VP8 ":
+            if size < 10 or data[start + 3:start + 6] != b"\x9d\x01\x2a":
+                fail("Candidate WebP has an invalid VP8 image chunk")
+            image = (int.from_bytes(data[start + 6:start + 8], "little") & 0x3fff,
+                     int.from_bytes(data[start + 8:start + 10], "little") & 0x3fff)
+        elif tag == b"VP8L":
+            if size < 5 or data[start] != 0x2f:
+                fail("Candidate WebP has an invalid VP8L image chunk")
             bits = int.from_bytes(data[start + 1:start + 5], "little")
-            return (bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1
+            image = ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1)
         position = start + size + (size % 2)
-    fail("Candidate WebP has no readable image dimensions")
+    if image is None:
+        fail("Candidate WebP has no VP8/VP8L raster image chunk")
+    if canvas is not None and canvas != image:
+        fail("Candidate WebP VP8X canvas does not match its image chunk")
+    return image
 
 
 def read_candidate(root, relative_path):
@@ -164,16 +178,23 @@ def prepare(root, input_path):
             fail(f"{exercise}: WebP dimensions {width}x{height} are not an allowed guide size")
         digest = hashlib.sha256(data).hexdigest()
         expected_sha = str(item.get("expected_sha256", "")).strip().lower()
-        if expected_sha and expected_sha != digest:
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+            fail(f"{exercise}: expected_sha256 (64 hex characters) is required")
+        if expected_sha != digest:
             fail(f"{exercise}: candidate SHA-256 does not match expected_sha256")
         expected_bytes = item.get("expected_bytes")
-        if expected_bytes is not None and int(expected_bytes) != len(data):
+        if not isinstance(expected_bytes, int) or isinstance(expected_bytes, bool):
+            fail(f"{exercise}: expected_bytes is required")
+        if expected_bytes != len(data):
             fail(f"{exercise}: candidate byte count does not match expected_bytes")
+        review_ref = str(item.get("review_ref", "")).strip()
+        if not review_ref:
+            fail(f"{exercise}: review_ref (independent intake approval reference) is required")
         prepared.append({
             "entry": entry, "data": data, "exercise": exercise, "slug": slug,
             "width": width, "height": height, "bytes": len(data), "sha256": digest,
             "left": left, "right": right, "cue": cue, "reviewer": reviewer,
-            "review_date": review_date, "review_note": note,
+            "review_date": review_date, "review_note": note, "review_ref": review_ref,
             "asset": f"production-source/media/cga-photo-{slug}.webp"
         })
 
@@ -187,12 +208,13 @@ def prepare(root, input_path):
                 "date": item["review_date"],
                 "method": f"individual visual inspection and independent review by {item['reviewer']}",
                 "note": item["review_note"],
+                "review_ref": item["review_ref"],
             },
         )
         approved[:] = [row for row in approved if row.get("exercise") != item["exercise"]]
         approved.append({
             "exercise": item["exercise"], "slug": item["slug"], "sha256": item["sha256"],
-            "bytes": item["bytes"], "note": item["review_note"],
+            "bytes": item["bytes"], "note": item["review_note"], "review_ref": item["review_ref"],
         })
         remaining[:] = [row for row in remaining if row.get("exercise") != item["exercise"]]
         alt = (f"Original CGA AI-generated photo guide: {item['exercise']}. "
@@ -210,6 +232,36 @@ def prepare(root, input_path):
     return prepared, manifest_path, manifest_text, quality_path, quality_text, videos_path, videos_text
 
 
+def atomic_write(changes):
+    """Stage every change first, then replace; restore originals on failure."""
+    originals, temps = {}, {}
+    try:
+        for destination, data in changes:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            originals[destination] = destination.read_bytes() if destination.is_file() else None
+            temporary = destination.with_name(f".{destination.name}.cga-tmp-{uuid.uuid4().hex}")
+            temporary.write_bytes(data)
+            temps[destination] = temporary
+        replaced = []
+        try:
+            for destination, temporary in temps.items():
+                os.replace(temporary, destination)
+                temps[destination] = None
+                replaced.append(destination)
+        except Exception as error:
+            for destination in reversed(replaced):
+                original = originals[destination]
+                if original is None:
+                    destination.unlink(missing_ok=True)
+                else:
+                    destination.write_bytes(original)
+            fail(f"Write failed and was rolled back: {error}")
+    finally:
+        for temporary in temps.values():
+            if temporary is not None and temporary.exists():
+                temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True, help="Reviewed assets JSON")
@@ -224,13 +276,9 @@ def main():
               + (" [removed photoreal override]" if item["removed_photoreal"] else ""))
     if args.check:
         return
-    for item in prepared:
-        destination = root / item["asset"]
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(item["data"])
-    manifest_path.write_text(manifest_text)
-    quality_path.write_text(quality_text)
-    videos_path.write_text(videos_text)
+    changes = [(root / item["asset"], item["data"]) for item in prepared]
+    changes += [(manifest_path, manifest_text.encode()), (quality_path, quality_text.encode()), (videos_path, videos_text.encode())]
+    atomic_write(changes)
     print(f"Integrated {len(prepared)} approved render(s). Run the media gates and add/update the exact-name regression test.")
 
 

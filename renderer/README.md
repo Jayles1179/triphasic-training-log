@@ -47,11 +47,14 @@ It is fail-closed and writes nothing unless every asset is validated first:
 - `candidate` is a WebP or base64 `.webp.b64` path inside the repository
   (for example `artifacts/render-intake/barbell-bench-press-1e520ed3.webp.b64`).
 - `status` must be `PASS`; `reviewer`, `review_date` and `review_note` are required.
-- The WebP must be 1200×600, 1440×960 or 960×640, between 1,000 and 150,000 bytes,
-  and match `expected_sha256`/`expected_bytes` when supplied.
-- `left`, `right` and an optional `cue` (existing cue kept when omitted) are required.
+- The WebP must be a static image with a real VP8 or VP8L image chunk (VP8X header-only
+  and animated files are rejected), 1200×600, 1440×960 or 960×640, between 1,000
+  and 150,000 bytes, and match required `expected_sha256` and `expected_bytes`.
+- `review_ref` must cite the independent intake approval for those exact bytes;
+  `left`, `right` and an optional `cue` (existing cue kept when omitted) are required.
 
-The script atomically updates the catalog manifest, the quality-review lists,
+The script stages all writes before replacing and restores originals if a later
+write fails. It updates the catalog manifest, the quality-review lists,
 `production-source/web/exercise-videos.js` for that exact key and removes only an
 exact-name `cgaPhotorealDemos` override when present. It prints a reminder to run
 `original-guides.test.mjs`, `jason-photo-guides.test.mjs`, `photoreal-demos.test.mjs`
@@ -59,5 +62,5 @@ and the full app/template checks. Add the exact-name regression test in the
 integration PR. Use `--check` to validate without writing. Example record:
 
 ```json
-{"assets":[{"exercise":"Barbell bench press","slug":"barbell-bench-press-1e520ed3","candidate":"artifacts/render-intake/barbell-bench-press-1e520ed3.webp.b64","status":"PASS","reviewer":"Claude","review_date":"2026-12-23","review_note":"Exact-key independent review note.","left":"Bar at lower chest","right":"Press up","expected_sha256":"<64-char hex>","expected_bytes":12345}]}
+{"assets":[{"exercise":"Barbell bench press","slug":"barbell-bench-press-1e520ed3","candidate":"artifacts/render-intake/barbell-bench-press-1e520ed3.webp.b64","status":"PASS","reviewer":"Claude","review_date":"2026-12-23","review_note":"Exact-key independent review note.","review_ref":"https://github.com/.../issues/111#issuecomment-...","left":"Bar at lower chest","right":"Press up","expected_sha256":"<64-char hex>","expected_bytes":12345}]}
 ```
