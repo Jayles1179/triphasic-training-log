@@ -1,3 +1,10 @@
+## 2026-12-23 · Installed PWA update lifecycle (Issue #122)
+
+- The app now ships a service worker (`/sw.js`) and web app manifest. Each build stamps a content-hash build ID into the worker, the update controller and public `/version.json`; the installed app checks it on launch, foreground-resume and reconnect, and the Control Room preview shows the build ID.
+- A waiting update activates and reloads exactly once only when nothing can be disturbed — no active/paused workout, end-of-workout flow, readiness draft, pending/dirty journal sync, focused input or preview mode. Otherwise it defers with a plain-language notice and applies after the workout. A per-build guard prevents reload loops.
+- Cache boundaries: only public static JS/CSS/media are cached in a versioned cache with bounded cleanup of old CGA caches. Navigations are network-first with a generic offline fallback; the authenticated shell, API and journal responses are never cached, so no account data can leak across sign-out or account switch.
+- Tests: `test-harness/pwa-update.check.mjs` (36 checks) covers deferral blockers, the reload guard, worker cache boundaries, bounded cleanup and build-ID wiring. Real iPhone standalone verification remains a separate device-evidence step; the permanent release gate is tracked in #221.
+
 ## 2026-12-23 · Session notes bottom clearance on phone (Issue #169, follow-up)
 
 - On the full-screen Session notes step, the scrollable body now carries bottom padding equal to the sticky **Finish workout** bar (96 px plus the safe area). At the bottom of the scroll the **Volume** field rests above the sticky bar instead of being covered by it; the Finish bar stays sticky.
