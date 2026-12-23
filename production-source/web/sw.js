@@ -75,8 +75,43 @@ self.addEventListener("activate", event => {
     .then(() => self.clients.claim()));
 });
 
+// Deterministic activation protocol: the waiting worker enumerates actual
+// open clients (closed/crashed clients are not enumerated, so no stale
+// false-block) and requires a fresh safety acknowledgment from EVERY one
+// (gathered at query time, so newly-unsafe state is seen). Any blocker,
+// missing reply or timeout defers activation — fail closed.
+function cgaActivationDecision(replies, expectedCount) {
+  if (!Array.isArray(replies) || replies.length !== expectedCount) return {activate: false, blockers: ["unresponsive-client"]};
+  const blockers = [];
+  replies.forEach(r => {
+    if (!r || !Array.isArray(r.blockers)) blockers.push("unknown-state");
+    else r.blockers.forEach(b => blockers.push(b));
+  });
+  return {activate: blockers.length === 0, blockers};
+}
+self.cgaActivationDecision = cgaActivationDecision;
+function cgaQueryClient(client) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(null), 3000);
+    channel.port1.onmessage = e => { clearTimeout(timer); resolve(e.data); };
+    try { client.postMessage({type: "CGA_SAFETY_QUERY"}, [channel.port2]); }
+    catch (e) { clearTimeout(timer); resolve(null); }
+  });
+}
 self.addEventListener("message", event => {
-  if (event.data && event.data.type === "CGA_SKIP_WAITING") self.skipWaiting();
+  if (!event.data) return;
+  if (event.data.type === "CGA_SKIP_WAITING") { self.skipWaiting(); return; }
+  if (event.data.type !== "CGA_REQUEST_ACTIVATION") return;
+  const replyPort = event.ports && event.ports[0];
+  event.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true})
+    .then(clients => Promise.all(clients.map(cgaQueryClient))
+      .then(replies => {
+        const decision = cgaActivationDecision(replies, clients.length);
+        if (decision.activate) self.skipWaiting();
+        else if (replyPort) replyPort.postMessage({type: "CGA_ACTIVATION_DEFERRED", blockers: decision.blockers});
+      }))
+    .catch(() => { if (replyPort) replyPort.postMessage({type: "CGA_ACTIVATION_DEFERRED", blockers: ["unknown-state"]}); }));
 });
 
 self.addEventListener("fetch", event => {
