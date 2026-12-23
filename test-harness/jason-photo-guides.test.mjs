@@ -1,7 +1,7 @@
 // Original photo references provided by Jason on Dec 21.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync, readdirSync} from "node:fs";
 import {createHash} from "node:crypto";
 import vm from "node:vm";
 
@@ -12,6 +12,11 @@ const ctx = vm.createContext({console, URLSearchParams});
 vm.runInContext(readFileSync(file("production-source/web/exercise-videos.js"),"utf8") +
  ";globalThis.api={exerciseVideoURL,exerciseVideoEmbedURL,exerciseInlineDemoHTML,exercisePhotoFor,exercisePhotorealFor};",ctx);
 const names = [
+  [
+    "Dead bug",
+    "dead-bug-9dbe1775",
+    [1200, 600]
+  ],
   [
     "Deadlift",
     "deadlift-33cabc52",
@@ -93,4 +98,23 @@ test("new renders do not remap nearby deadlift, swing or step-up variants",()=>{
  assert.equal(ctx.api.exercisePhotorealFor("Deadlift"),null);
  assert.equal(ctx.api.exercisePhotorealFor("Kettlebell swing"),null);
  assert.equal(ctx.api.exercisePhotorealFor("Low dumbbell step-up"),null);
+});
+test("every template that names Dead bug resolves to the new photo card",()=>{
+ const url=ctx.api.exerciseVideoURL("Dead bug");
+ assert.equal(url,"/cga-photo-dead-bug-9dbe1775.webp");
+ assert.equal(ctx.api.exercisePhotorealFor("Dead bug"),null);
+ const html=ctx.api.exerciseInlineDemoHTML("Dead bug");
+ assert.match(html,/\/cga-photo-dead-bug-9dbe1775\.webp/);
+ assert.match(html,/Original CGA AI-generated photo guide/);
+ assert.doesNotMatch(html,/cga-photoreal-dead-bug|youtube|<iframe/);
+ for (const other of ["Dead bug with band","Heel tap dead bug","Paused dead bug","Stability-ball dead bug","Bird dog","Hollow hold"])
+   assert.notEqual(ctx.api.exerciseVideoURL(other),url,other);
+ const dir=new URL("../production-source/web/",import.meta.url);
+ const templates=readdirSync(dir).filter(f=>/^program.*\.js$/.test(f)).filter(f=>readFileSync(new URL(f,dir),"utf8").includes('"Dead bug"'));
+ assert.ok(templates.length>=8,"expected templates naming Dead bug, found "+templates.join(","));
+ for (const f of templates){
+   const src=readFileSync(new URL(f,dir),"utf8");
+   assert.ok(src.includes('"Dead bug"'),f);
+   assert.ok(!src.includes('data-video-photoreal="dead-bug"'),f);
+ }
 });

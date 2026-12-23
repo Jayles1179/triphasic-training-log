@@ -2106,17 +2106,22 @@
       ],
       "slug": "dead-bug-9dbe1775",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-dead-bug-9dbe1775.webp",
-      "sha256": "67777e46fe6e974a13850add14dc5b3d6c6866ac6e3e2c3f108310b223942206",
-      "bytes": 8728,
-      "width": 960,
-      "height": 640,
-      "left": "Arms and knees up",
-      "right": "Extend opposite limbs",
+      "sha256": "6fd0d5ac469dfdd6e152d5eb3408e0d456481dd337acb67fa46a0f0c5543b62f",
+      "bytes": 86328,
+      "width": 1200,
+      "height": 600,
+      "left": "Low back flat, arms up",
+      "right": "Reach opposite arm and leg",
       "cue": "Keep your lower back gently supported; move only as far as you can control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection of staged render from Jason's source video by Freebuff (builder), independent intake review by Claude",
+        "note": "Both poses show the same generic anonymous faceless avatar on its back: low back flat on the mat, hips and knees about 90 degrees, both arms pointing at the ceiling; then the near arm reaches overhead and the far leg extends and hovers just above the mat while the opposite arm and leg stay in the start position. Contralateral movement confirmed by the near bent thigh overlapping the extended far leg. Reviewed against Jason's IMG_3451.mp4; only the exact Dead bug key uses this card."
+      }
     },
     {
       "id": 95,

@@ -1,3 +1,10 @@
+## 2026-12-23 · Dead bug original two-pose photo guide (Issue #202, priority 1)
+
+- **Dead bug** (`dead-bug-9dbe1775`): replaces the original 3D pose-pair illustration with Jason's reviewed 1200 × 600 two-pose photo guide from IMG_3451.mp4 — low back flat with arms toward the ceiling, then opposite arm and leg extending. Generic anonymous faceless avatar, unbranded. Exact `Dead bug` key only; `Heel tap dead bug`, `Paused dead bug`, `Stability-ball dead bug`, `Dead bug with band`, `Bird dog` and `Hollow hold` keep their own demos.
+- The full-screen photoreal Dead bug reel is removed from `cgaPhotorealDemos`, so the photo card is now the primary demo (inline **View poses** and enlarged guide) in every template that names `Dead bug`. The reel files stay in `media-src`; no other photoreal demo changes.
+- Manifest entry, reviewed bytes/SHA-256, quality-review approval record and guide dimensions/alt updated. No programming, load, RPE, safety or journal change.
+- Tests: `jason-photo-guides.test.mjs` checks the new card, byte integrity, dimensions, review approval, variant isolation and the program templates that name Dead bug; `photoreal-demos.test.mjs` now expects 47 photoreal names over 45 assets and confirms Dead bug resolves to the photo card.
+
 ## 2026-12-23 · Session notes bottom clearance on phone (Issue #169, follow-up)
 
 - On the full-screen Session notes step, the scrollable body now carries bottom padding equal to the sticky **Finish workout** bar (96 px plus the safe area). At the bottom of the scroll the **Volume** field rests above the sticky bar instead of being covered by it; the Finish bar stays sticky.
