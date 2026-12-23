@@ -110,6 +110,15 @@ function saveJournalCache() {
     return false;
   }
 }
+// PWA update safety (Issue #122): unsaved journal state defers any
+// service-worker activation/reload until sync settles.
+globalThis.cgaJournalSyncState = () => ({
+  syncing: syncInFlight || !!syncTimer,
+  pendingResets: Object.keys(pendingJournalResets).length > 0,
+  dirty: typeof state !== "undefined" &&
+    Object.keys(journalDelta(journalBase, journalData(state))).length > 0,
+  storageUnavailable: typeof storageAvailable !== "undefined" && !storageAvailable
+});
 function scheduleJournalSync(delay = 500) {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(synchronizeJournal, delay);
