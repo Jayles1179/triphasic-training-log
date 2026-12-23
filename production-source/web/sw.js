@@ -2,7 +2,7 @@
 //
 // Controlled lifecycle: a new worker installs into its own versioned cache
 // and WAITS. It never calls skipWaiting on its own; the page (pwa-update.js)
-// sends SKIP_WAITING only when no workout, draft or unsaved journal state
+// requests activation only when no workout, draft or unsaved journal state
 // can be disturbed, then reloads exactly once.
 //
 // Cache boundaries (privacy): only public, identical-for-everyone static
@@ -34,7 +34,7 @@ const CGA_OFFLINE_HTML = "<!doctype html><html lang=\"en\"><head><meta charset=\
   "<p><a href=\"/\" style=\"color:#FF5A1F\">Try again</a></p></body></html>";
 
 function cgaIsCacheableStatic(url) {
-  return /\.(?:js|css|webp|mp4|webmanifest)$/.test(url.pathname) &&
+  return /\.(?:js|css|webp|webmanifest)$/.test(url.pathname) &&
     url.pathname !== "/sw.js" && url.pathname !== "/version.json";
 }
 function cgaIsNetworkOnly(url) {
@@ -99,18 +99,31 @@ function cgaQueryClient(client) {
     catch (e) { clearTimeout(timer); resolve(null); }
   });
 }
+async function cgaRequestActivation(replyPort) {
+  // Confirm roster AND safety at activation time: if the client roster
+  // changes while acks are gathered, re-query the new roster (bounded);
+  // a roster that keeps changing defers fail-closed.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const clients = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+    const replies = await Promise.all(clients.map(cgaQueryClient));
+    const roster = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+    const sameRoster = roster.length === clients.length &&
+      roster.every(c => clients.some(o => o.id === c.id));
+    if (!sameRoster) continue;
+    const decision = cgaActivationDecision(replies, clients.length);
+    if (decision.activate) { self.skipWaiting(); return; }
+    if (replyPort) replyPort.postMessage({type: "CGA_ACTIVATION_DEFERRED", blockers: decision.blockers});
+    return;
+  }
+  if (replyPort) replyPort.postMessage({type: "CGA_ACTIVATION_DEFERRED", blockers: ["roster-changed"]});
+}
 self.addEventListener("message", event => {
   if (!event.data) return;
-  if (event.data.type === "CGA_SKIP_WAITING") { self.skipWaiting(); return; }
-  if (event.data.type !== "CGA_REQUEST_ACTIVATION") return;
+  // Legacy CGA_SKIP_WAITING goes through the SAME fail-closed ack
+  // protocol — no ungated activation path exists.
+  if (event.data.type !== "CGA_REQUEST_ACTIVATION" && event.data.type !== "CGA_SKIP_WAITING") return;
   const replyPort = event.ports && event.ports[0];
-  event.waitUntil(self.clients.matchAll({type: "window", includeUncontrolled: true})
-    .then(clients => Promise.all(clients.map(cgaQueryClient))
-      .then(replies => {
-        const decision = cgaActivationDecision(replies, clients.length);
-        if (decision.activate) self.skipWaiting();
-        else if (replyPort) replyPort.postMessage({type: "CGA_ACTIVATION_DEFERRED", blockers: decision.blockers});
-      }))
+  event.waitUntil(cgaRequestActivation(replyPort)
     .catch(() => { if (replyPort) replyPort.postMessage({type: "CGA_ACTIVATION_DEFERRED", blockers: ["unknown-state"]}); }));
 });
 
@@ -128,16 +141,19 @@ self.addEventListener("fetch", event => {
     })));
     return;
   }
+  // Exercise demo video is never SW-handled: Range/206 playback stays
+  // exactly as the browser does today.
+  if (url.pathname.endsWith(".mp4")) return;
   if (!cgaIsCacheableStatic(url)) return;
-  event.respondWith(caches.open(CGA_CACHE).then(async cache => {
-    const cached = await cache.match(request) // exact query: variants isolated;
-    const network = fetch(request).then(response => {
-      if (cgaResponseCacheable(response)) cache.put(request, response.clone()).catch(() => null);
-      return response;
-    }).catch(() => null);
-    // Cache-first within a build (assets are versioned by cache name);
-    // the network copy refreshes the entry for next time.
-    return cached || network.then(response => response ||
-      new Response("", {status: 504, statusText: "Offline"}));
-  }));
+  // Network-first: fetch revalidates via ETag/304 so a deploy's new bytes
+  // at the same URL are served immediately — builds can never mix. The
+  // cache is ONLY the offline fallback (ignoreSearch there so precached
+  // unversioned paths answer ?v= requests offline).
+  event.respondWith(fetch(request).then(response => {
+    if (cgaResponseCacheable(response))
+      caches.open(CGA_CACHE).then(cache => cache.put(request, response.clone())).catch(() => null);
+    return response;
+  }).catch(() => caches.open(CGA_CACHE)
+    .then(cache => cache.match(request, {ignoreSearch: true}))
+    .then(cached => cached || new Response("", {status: 504, statusText: "Offline"}))));
 });
