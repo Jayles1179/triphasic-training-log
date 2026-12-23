@@ -163,9 +163,9 @@
     {
       "exercise": "Deadlift",
       "slug": "deadlift-33cabc52",
-      "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
-      "bytes": 66598,
-      "note": "Same conventional straight-bar floor pull as Barbell deadlift (matching catalog equipment, reference, and authored floor-reset cues). Reviewed both original full-body photos: plates grounded in setup, athlete upright with the bar at lockout."
+      "sha256": "a2e862a4d7b9e948889af297542e8b7c5d0fd449ca019feaa23592f1a81b0855",
+      "bytes": 63022,
+      "note": "Both poses show the same conventional straight-bar floor pull with a generic anonymous avatar facing outward: plates grounded with bar over midfoot in the setup; upright standing lockout with the bar at the hips and shoulders back. Reviewed against the staged render from Jason's IMG_3500.mp4; no other deadlift variant remapped."
     },
     {
       "exercise": "Deficit deadlift",
@@ -460,6 +460,20 @@
       "sha256": "e40a936fa55582c4fce17cfe1a0233976262046301493280fccd3f5bce27bed8",
       "bytes": 62782,
       "note": "Both shoes are visible and planted in the same wide stance, with a light bar across the upper back in both frames. The second frame shows a hip hinge with modest knee bend."
+    },
+    {
+      "exercise": "Kettlebell swing",
+      "slug": "kettlebell-swing-0a58c708",
+      "sha256": "dcd99c7dc81bd930ff252a632516ea573bff0f655f7ef5c26ff6cb20dc320b6c",
+      "bytes": 54884,
+      "note": "Corrective render. Both poses show a generic anonymous outward-facing avatar: hinge with the bell behind the knees and long arms; float at about shoulder height with straight arms and a tall stance. Reviewed against Jason's IMG_3501.mp4; the bell is not pulled to the chest."
+    },
+    {
+      "exercise": "Low dumbbell step-up",
+      "slug": "low-dumbbell-step-up-3000e9dd",
+      "sha256": "390891c578f5551836d4ab2fb4b639d677c34f8c572695f4122f7e370464c071",
+      "bytes": 55978,
+      "note": "Both poses show a generic anonymous outward-facing avatar holding one dumbbell in each hand: lead foot flat on a low step with the trailing foot on the floor, then standing tall on the step. Reviewed against Jason's IMG_3502.mp4; no other step-up variant remapped."
     }
   ],
   "rejected": [
@@ -1098,10 +1112,6 @@
       "slug": "kettlebell-high-pull-a8e1afdc"
     },
     {
-      "exercise": "Kettlebell swing",
-      "slug": "kettlebell-swing-0a58c708"
-    },
-    {
       "exercise": "Kettlebell thruster",
       "slug": "kettlebell-thruster-dd331c03"
     },
@@ -1148,10 +1158,6 @@
     {
       "exercise": "Low box jump",
       "slug": "low-box-jump-9ac2961b"
-    },
-    {
-      "exercise": "Low dumbbell step-up",
-      "slug": "low-dumbbell-step-up-3000e9dd"
     },
     {
       "exercise": "Low step-up",

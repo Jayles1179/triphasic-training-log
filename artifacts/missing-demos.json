@@ -2130,18 +2130,18 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-deadlift-33cabc52.webp",
-      "sha256": "bda34f8d38795b831751f91c54e620ad47de624735c920810957e691d7a0755c",
-      "bytes": 66598,
-      "width": 960,
-      "height": 640,
+      "sha256": "a2e862a4d7b9e948889af297542e8b7c5d0fd449ca019feaa23592f1a81b0855",
+      "bytes": 63022,
+      "width": 1200,
+      "height": 600,
       "left": "Set up over load",
       "right": "Stand tall",
       "cue": "Brace before lifting; drive through the floor with the load close.",
-      "retry": true,
+      "retry": false,
       "photo_review": {
-        "date": "2026-12-21",
-        "method": "individual visual inspection, exact catalog alias",
-        "note": "Same conventional straight-bar floor pull as Barbell deadlift (matching catalog equipment, reference, and authored floor-reset cues). Reviewed both original full-body photos: plates grounded in setup, athlete upright with the bar at lockout."
+        "date": "2026-12-23",
+        "method": "individual visual inspection of staged render from Jason's source video by Freebuff (builder), independent audit by Claude",
+        "note": "Both poses show the same conventional straight-bar floor pull with a generic anonymous avatar facing outward: plates grounded with bar over midfoot in the setup; upright standing lockout with the bar at the hips and shoulders back. Reviewed against the staged render from Jason's IMG_3500.mp4; no other deadlift variant remapped."
       }
     },
     {
@@ -4472,17 +4472,22 @@
       ],
       "slug": "kettlebell-swing-0a58c708",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-kettlebell-swing-0a58c708.webp",
-      "sha256": "aa8b75b0c1f9f1819afe3d755557c0bf9edcc95c7e10d87d0ac572d884d94d2e",
-      "bytes": 9986,
-      "width": 960,
-      "height": 640,
-      "left": "Hinge",
-      "right": "Hip drive",
+      "sha256": "dcd99c7dc81bd930ff252a632516ea573bff0f655f7ef5c26ff6cb20dc320b6c",
+      "bytes": 54884,
+      "width": 1200,
+      "height": 600,
+      "left": "Hinge, bell behind knees",
+      "right": "Float to shoulder height",
       "cue": "Snap your hips forward; let the load float, then hinge again.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection of staged render from Jason's source video by Freebuff (builder), independent audit by Claude",
+        "note": "Corrective render. Both poses show a generic anonymous outward-facing avatar: hinge with the bell behind the knees and long arms; float at about shoulder height with straight arms and a tall stance. Reviewed against Jason's IMG_3501.mp4; the bell is not pulled to the chest."
+      }
     },
     {
       "id": 201,
@@ -4772,17 +4777,22 @@
       ],
       "slug": "low-dumbbell-step-up-3000e9dd",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-low-dumbbell-step-up-3000e9dd.webp",
-      "sha256": "685d27aaadb04f5e7b8f21d4f8d159b76ea6318aedbe62a8666612c8fc371f5c",
-      "bytes": 10998,
-      "width": 960,
-      "height": 640,
+      "sha256": "390891c578f5551836d4ab2fb4b639d677c34f8c572695f4122f7e370464c071",
+      "bytes": 55978,
+      "width": 1200,
+      "height": 600,
       "left": "Place foot on step",
       "right": "Stand on step",
       "cue": "Place the whole foot on the step and drive through it under control.",
-      "retry": true
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection of staged render from Jason's source video by Freebuff (builder), independent audit by Claude",
+        "note": "Both poses show a generic anonymous outward-facing avatar holding one dumbbell in each hand: lead foot flat on a low step with the trailing foot on the floor, then standing tall on the step. Reviewed against Jason's IMG_3502.mp4; no other step-up variant remapped."
+      }
     },
     {
       "id": 215,
