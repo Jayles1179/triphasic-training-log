@@ -324,6 +324,89 @@ async function attributionConversion(env,original,tx,userId){
       .bind(kind,occurred,link.source,link.medium,link.campaign,link.content,link.slot,null,conversionId).run();
   }catch{/* Attribution never interrupts a purchase or notification. */}
 }
+// ---- One-tap product feedback (Issue #207) ----
+// One optional thumbs up/down on the finished-workout summary. Two tables,
+// kept apart on purpose:
+//  - quick_feedback_invites: per-member invitation and dedup state (cadence: at most
+//    2 invitations per rolling 7 days, 48 h apart; one answer per finished
+//    session across devices). Pruned after 30 days, deleted with the account.
+//  - quick_feedback_counts: anonymous weekly totals (invited / up / down) per question
+//    version. No member id, session or comment is ever stored there.
+// Training effort is never asked here; the question is about app ease.
+const QF_QUESTION = {id:"ease", version:1, text:"Did CGA make training easy today?"};
+const QF_INVITES = "CREATE TABLE IF NOT EXISTS quick_feedback_invites (user_id TEXT NOT NULL,session_hash TEXT NOT NULL,invited_at TEXT NOT NULL,answered INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,session_hash))";
+const QF_INVITES_INDEX = "CREATE INDEX IF NOT EXISTS quick_feedback_invites_time_idx ON quick_feedback_invites(invited_at)";
+const QF_COUNTS = "CREATE TABLE IF NOT EXISTS quick_feedback_counts (week TEXT NOT NULL,question TEXT NOT NULL,version INTEGER NOT NULL,outcome TEXT NOT NULL CHECK(outcome IN ('invited','up','down')),n INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(week,question,version,outcome))";
+const QF_WEEKLY_MAX = 2, QF_GAP_MS = 48*3600*1000, QF_KEEP_MS = 30*86400*1000, QF_MIN_COHORT = 5;
+let qfSchemaReady = false;
+async function qfEnsure(env){
+  if(qfSchemaReady)return;
+  await env.DB.prepare(QF_INVITES).run();
+  await env.DB.prepare(QF_INVITES_INDEX).run();
+  await env.DB.prepare(QF_COUNTS).run();
+  qfSchemaReady = true;
+}
+function qfWeek(ms){
+  const d=new Date(ms); const day=(d.getUTCDay()+6)%7;
+  return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day)).toISOString().slice(0,10);
+}
+async function qfCount(env,week,outcome){
+  await env.DB.prepare("INSERT INTO quick_feedback_counts(week,question,version,outcome,n) VALUES (?,?,?,?,1) ON CONFLICT(week,question,version,outcome) DO UPDATE SET n = n + 1")
+    .bind(week,QF_QUESTION.id,QF_QUESTION.version,outcome).run();
+}
+// POST /api/quick-feedback {action:"invite"|"answer", session, answer?}. The session
+// string is the client's finished-session identity; only its SHA-256 is kept.
+async function qfRoute(request, env, userId, url){
+  if(request.method!=="POST")return json({error:"Method not allowed"},405);
+  if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json")
+    return json({error:"Invalid request"},403);
+  const source=await request.text();
+  if(source.length>1024)return json({error:"Too large"},413);
+  let body; try{body=JSON.parse(source);}catch{return json({error:"Invalid JSON"},400);}
+  const action=body?.action, session=body?.session;
+  if(typeof session!=="string"||!session.length||session.length>200)return json({error:"Invalid session"},400);
+  if(action!=="invite"&&action!=="answer")return json({error:"Invalid action"},400);
+  if(action==="answer"&&body.answer!=="up"&&body.answer!=="down")return json({error:"Invalid answer"},400);
+  await qfEnsure(env);
+  const hash=await attributionDigest(userId+"\n"+session);
+  const now=Date.now(), iso=new Date(now).toISOString();
+  if(action==="answer"){
+    const updated=await env.DB.prepare("UPDATE quick_feedback_invites SET answered = 1 WHERE user_id = ? AND session_hash = ? AND answered = 0").bind(userId,hash).run();
+    const changed=Number(updated?.meta?.changes ?? updated?.changes ?? 0);
+    if(changed===1)await qfCount(env,qfWeek(now),body.answer);
+    return json({ok:true, recorded:changed===1});
+  }
+  const existing=await env.DB.prepare("SELECT answered FROM quick_feedback_invites WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
+  if(existing)return json({show:Number(existing.answered)===0, question:QF_QUESTION});
+  await env.DB.prepare("DELETE FROM quick_feedback_invites WHERE rowid IN (SELECT rowid FROM quick_feedback_invites WHERE invited_at < ? LIMIT 100)").bind(new Date(now-QF_KEEP_MS).toISOString()).run();
+  const recent=await env.DB.prepare("SELECT COUNT(*) AS n, MAX(invited_at) AS last FROM quick_feedback_invites WHERE user_id = ? AND invited_at >= ?").bind(userId,new Date(now-7*86400000).toISOString()).first();
+  const last=recent?.last?Date.parse(recent.last):NaN;
+  if(Number(recent?.n??0)>=QF_WEEKLY_MAX||(Number.isFinite(last)&&now-last<QF_GAP_MS))return json({show:false});
+  const inserted=await env.DB.prepare("INSERT INTO quick_feedback_invites(user_id,session_hash,invited_at,answered) VALUES (?,?,?,0) ON CONFLICT(user_id,session_hash) DO NOTHING").bind(userId,hash,iso).run();
+  if(Number(inserted?.meta?.changes ?? inserted?.changes ?? 0)===1)await qfCount(env,qfWeek(now),"invited");
+  return json({show:true, question:QF_QUESTION});
+}
+// Owner-only anonymous weekly totals for the Business dashboard. Up/down
+// splits under QF_MIN_COHORT answers are suppressed; missing weeks read "—".
+async function qfSummary(env){
+  try{
+    await qfEnsure(env);
+    const {results}=await env.DB.prepare("SELECT week,outcome,SUM(n) AS n FROM quick_feedback_counts WHERE question = ? GROUP BY week,outcome ORDER BY week DESC LIMIT 48").bind(QF_QUESTION.id).all();
+    const weeks=new Map();
+    for(const r of results??[]){if(!weeks.has(r.week))weeks.set(r.week,{invited:0,up:0,down:0});weeks.get(r.week)[r.outcome]=Number(r.n)||0;}
+    return [...weeks.entries()].slice(0,8).map(([week,v])=>({week,...v}));
+  }catch{return null;}
+}
+function qfSummaryHTML(rows){
+  const head="<h2>One-tap feedback (anonymous)</h2><p>“"+esc(QF_QUESTION.text)+"” Weekly totals only: no member, comment or session is stored with these counts. Splits under "+QF_MIN_COHORT+" answers are hidden.</p>";
+  if(rows===null)return head+"<p>Unavailable.</p>";
+  if(!rows.length)return head+"<p>None yet.</p>";
+  return head+"<table><thead><tr><th scope=\"col\">Week of</th><th scope=\"col\">Invited</th><th scope=\"col\">Answered</th><th scope=\"col\">Easy (👍)</th><th scope=\"col\">Not easy (👎)</th></tr></thead><tbody>"+rows.map(r=>{
+    const answered=r.up+r.down, show=answered>=QF_MIN_COHORT;
+    const pct=n=>show?n+" ("+Math.round(100*n/answered)+"%)":"hidden (<"+QF_MIN_COHORT+")";
+    return "<tr><th scope=\"row\">"+esc(r.week)+"</th><td>"+r.invited+"</td><td>"+answered+"</td><td>"+pct(r.up)+"</td><td>"+pct(r.down)+"</td></tr>";
+  }).join("")+"</tbody></table>";
+}
 // Owner-only aggregates for the Business dashboard. No member identifiers.
 async function attributionSummary(env){
   if(!env?.DB)return null;
@@ -536,6 +619,7 @@ async function businessPageResponse(request, env, url) {
   const growthRows = await growthSummary(env);
   const acquisitionRows = await acquisitionSummary(env);
   const attributionRows = await attributionSummary(env);
+  const qfRows = await qfSummary(env);
   const pct = value => value === null ? "—" : (value * 100).toFixed(1) + "%";
   const usd = value => "$" + value.toFixed(2);
   const rows = [
@@ -570,6 +654,7 @@ async function businessPageResponse(request, env, url) {
 ${growthSummaryHTML(growthRows)}
 ${acquisitionSummaryHTML(acquisitionRows)}
 ${attributionSummaryHTML(attributionRows)}
+${qfSummaryHTML(qfRows)}
 <h2>Apple notifications (production)</h2>
 <table><tbody>${m.notifications.length ? m.notifications.map(n => `<tr><th scope="row">${esc(n.type)}</th><td>${n.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
 <h2>CGA Coach feedback by month</h2>

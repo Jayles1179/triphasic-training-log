@@ -2698,10 +2698,12 @@ function cgaPaintEndFlow(panel) {
         ${summary && typeof dashTalliesLine==="function" ? dashTalliesLine(summary) : ""}
         ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
         <div class="cga-end-body"></div>
+        <div class="cga-qf" data-cga-qf hidden></div>
         <p class="cga-end-saved">Session saved and syncing to your journal. Tap ✕ to close.</p>
       </div>`;
     }
     panel.append(screen);
+    if (cgaEndStage==="summary" && record.finished) cgaQuickFeedbackOffer(screen,sessionKey,record);
   }
   const body=screen.querySelector(".cga-end-body");
   if (cgaEndStage==="notes") {
@@ -2731,6 +2733,36 @@ function cgaPaintEndFlow(panel) {
     screen.querySelector(cgaEndStage==="summary" ? "[data-cga-end-close]" : "#cga-end-title")
       ?.focus({preventScroll:true});
   }
+}
+// One-tap product feedback (Issue #207): one optional thumbs up/down on the
+// finished summary. The server decides whether to invite (at most twice a
+// week, 48 h apart) and saves one answer per finished session across devices.
+// No modal, no submit button, never in previews or while offline; doing
+// nothing is a valid answer, and the ✕ close is never covered.
+function cgaQuickFeedbackOffer(screen,sessionKey,record) {
+  const slot=screen.querySelector("[data-cga-qf]");
+  if (!slot || previewActive() || (typeof navigator!=="undefined" && navigator.onLine===false) || typeof fetch!=="function") return;
+  const session=location.pathname+"|"+sessionKey+"|"+record.finished;
+  const post=payload=>fetch("/api/quick-feedback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({...payload,session}),cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  post({action:"invite"}).then(data=>{
+    if (!data?.show || !slot.isConnected) return;
+    slot.innerHTML=`<p class="cga-qf-q" id="cga-qf-q">${escapeHTML(data.question?.text ?? "Did CGA make training easy today?")}</p>
+      <div class="cga-qf-row" role="group" aria-labelledby="cga-qf-q">
+        <button type="button" class="cga-qf-btn" data-cga-qf-answer="up" aria-label="Yes, CGA made training easy today"><span aria-hidden="true">👍</span></button>
+        <button type="button" class="cga-qf-btn" data-cga-qf-answer="down" aria-label="No, CGA did not make training easy today"><span aria-hidden="true">👎</span></button>
+      </div><p class="cga-qf-note">Optional · one tap · anonymous weekly totals only</p>`;
+    slot.hidden=false;
+    slot.addEventListener("click",event=>{
+      const button=event.target.closest?.("[data-cga-qf-answer]");
+      if (!button || slot.dataset.sent) return;
+      slot.dataset.sent="1";
+      for (const b of slot.querySelectorAll("button")) b.disabled=true;
+      post({action:"answer",answer:button.dataset.cgaQfAnswer}).then(result=>{
+        slot.innerHTML=`<p class="cga-qf-thanks" role="status">${result?.ok ? "Thanks — noted." : "Couldn't save that one. No problem."}</p>`;
+      });
+    });
+  });
 }
 function cgaEndBack() {
   cgaEndStage=null; cgaFinishing=false;
