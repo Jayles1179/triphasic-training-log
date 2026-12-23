@@ -108,37 +108,6 @@
     };
   }
 
-  var clientId = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  var heartbeatOk = true;
-  function heartbeat() {
-    try {
-      localStorage.setItem(CLIENT_PREFIX + clientId, JSON.stringify(
-        {id: clientId, t: Date.now(), blockers: cgaUpdateBlockers(gatherSafetyState())}));
-      heartbeatOk = true;
-    } catch (e) { heartbeatOk = false; } // failed write = unsafe
-  }
-  function otherBlockers() {
-    var entries = [];
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (!k || k.indexOf(CLIENT_PREFIX) !== 0) continue;
-        try { entries.push(JSON.parse(localStorage.getItem(k))); }
-        catch (e) { entries.push({id: k, t: Date.now(), blockers: null}); }
-      }
-    } catch (e) { return ["storage-unavailable"]; }
-    if (!heartbeatOk) return ["storage-unavailable"];
-    return cgaOtherClientBlockers(entries, Date.now(), clientId);
-  }
-  heartbeat();
-  setInterval(heartbeat, 2000);
-  window.addEventListener("beforeunload", function () {
-    try { localStorage.removeItem(CLIENT_PREFIX + clientId); } catch (e) {}
-  });
-  window.addEventListener("storage", function (e) {
-    if (e.key && e.key.indexOf(CLIENT_PREFIX) === 0) maybeApplyUpdate(false);
-  });
-
   var registration = null;
   var pendingBuildId = null;
   var banner = null;
@@ -175,8 +144,7 @@
   function maybeApplyUpdate(userTapped) {
     var worker = waitingWorker();
     if (!worker || !pendingBuildId) return;
-    heartbeat();
-    if (!cgaSafeToUpdate(gatherSafetyState()) || otherBlockers().length) {
+    if (!cgaSafeToUpdate(gatherSafetyState())) {
       showBanner("A CGA update is ready. It will apply after your workout — nothing will interrupt this session.", false);
       scheduleRecheck();
       return;
@@ -186,7 +154,16 @@
     // before the genuine safe reload in controllerchange/recheck, so the
     // initiator actually reloads and an unsafe race can still defer.
     hideBanner();
-    worker.postMessage({type: "CGA_SKIP_WAITING"});
+    // Worker enumerates every open client and requires fresh safety acks
+    // from all of them before activating; deferral comes back on the port.
+    var channel = new MessageChannel();
+    channel.port1.onmessage = function (e) {
+      if (e.data && e.data.type === "CGA_ACTIVATION_DEFERRED") {
+        showBanner("A CGA update is ready. It will apply after your workout — nothing will interrupt this session.", false);
+        scheduleRecheck();
+      }
+    };
+    worker.postMessage({type: "CGA_REQUEST_ACTIVATION"}, [channel.port2]);
     // controllerchange (below) performs the single reload.
   }
 
@@ -196,7 +173,7 @@
       recheckTimer = null;
       if (waitingWorker()) { maybeApplyUpdate(false); return; }
       // Worker already activated by another client: reload once when safe.
-      if (pendingBuildId && cgaReloadDecision(gatherSafetyState(), otherBlockers(),
+      if (pendingBuildId && cgaReloadDecision(gatherSafetyState(), [],
           !cgaShouldReload(sessionStorage, pendingBuildId)) === "reload" &&
           cgaMarkReloaded(sessionStorage, pendingBuildId)) location.reload();
       else if (pendingBuildId) scheduleRecheck();
@@ -254,8 +231,7 @@
       if (reloading || !pendingBuildId) return;
       // Recheck safety in THIS client at activation time, whoever
       // initiated: an idle tab must never reload a workout tab.
-      heartbeat();
-      var decision = cgaReloadDecision(gatherSafetyState(), otherBlockers(),
+      var decision = cgaReloadDecision(gatherSafetyState(), [],
         !cgaShouldReload(sessionStorage, pendingBuildId));
       if (decision === "defer") {
         showBanner("A CGA update is ready. It will apply after your workout — nothing will interrupt this session.", false);
@@ -266,6 +242,12 @@
       if (!cgaMarkReloaded(sessionStorage, pendingBuildId)) { scheduleRecheck(); return; }
       reloading = true;
       location.reload();
+    });
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", function (e) {
+      if (e.data && e.data.type === "CGA_SAFETY_QUERY" && e.ports && e.ports[0])
+        e.ports[0].postMessage({blockers: cgaUpdateBlockers(gatherSafetyState())});
     });
   }
   document.addEventListener("visibilitychange", function () {
