@@ -108,6 +108,12 @@ check("summary X stays visible while scrolling and clears the title",
   /\.cga-end-close\{position:fixed;/.test(css) &&
   /\.cga-end-summary \.cga-end-head\{[^}]*padding-right:64px/.test(css) &&
   /\.cga-end-summary \.cga-end-head h2\{[^}]*font-size:clamp\(/.test(css));
+check("notes body reserves the sticky Finish bar height so Volume rests above it",
+  /\.cga-end-notes \.cga-end-body\{padding-bottom:calc\(96px \+ env\(safe-area-inset-bottom\)\)\}/.test(css) &&
+  /\.cga-end-notes \.actions\{position:sticky;bottom:0/.test(css));
+check("phone notes finish row stays inside 390px with shrinkable tracks and inputs",
+  /\.cga-end-notes \.finish-row input\{width:100%;min-width:0/.test(css) &&
+  /@media\(max-width:520px\)\{\.cga-end-notes \.finish-row\{grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)\}/.test(css));
 
 const PORT = 8920 + Math.floor(Math.random() * 60);
 const server = await startServer(PORT);
