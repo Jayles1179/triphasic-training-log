@@ -1675,8 +1675,9 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .cga-end-notes .finish-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .cga-end-notes .finish-row>*{background:linear-gradient(160deg,#223A56,#14263B);border:1px solid #45607A;
   border-radius:16px;padding:14px;box-shadow:0 12px 28px rgba(0,0,0,.35);min-height:96px}
-.cga-end-notes .finish-row .field{margin:0;max-width:none;display:grid;gap:6px;color:#B8CADB;font-weight:700}
-.cga-end-notes .finish-row input{font-size:1.5rem;font-weight:800;min-height:52px;text-align:center;
+.cga-end-notes .finish-row .field{margin:0;max-width:none;min-width:0;display:grid;gap:6px;color:#B8CADB;font-weight:700}
+.cga-end-notes .finish-row .avg-rpe-box,.cga-end-notes .finish-row .volume-box{min-width:0}
+.cga-end-notes .finish-row input{width:100%;min-width:0;font-size:1.5rem;font-weight:800;min-height:52px;text-align:center;
   background:#0C1828;border:1px solid #45607A;border-radius:10px;color:#f5f7fa}
 .cga-end-notes .avg-rpe-box,.cga-end-notes .volume-box{display:grid;gap:4px;align-content:center;text-align:center;color:#B8CADB;font-weight:700}
 .cga-end-notes .avg-rpe-value,.cga-end-notes .volume-value{font-size:1.9rem;font-weight:850;color:#f5f7fa;letter-spacing:-.03em}
@@ -1719,7 +1720,7 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
   min-height:60px;border-radius:16px;border:1px solid #65B8F4;
   background:linear-gradient(160deg,#7CC4FF,#65B8F4);color:#0B1A2B;font-size:1.08rem;font-weight:850;
   box-shadow:0 16px 38px rgba(0,0,0,.5);padding:12px 18px}
-@media(max-width:520px){.cga-end-notes .finish-row{grid-template-columns:1fr 1fr}
+@media(max-width:520px){.cga-end-notes .finish-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .cga-end-notes .finish-row>*:last-child{grid-column:1/-1;min-height:76px}}
 
 /* My Progress hub (Issue #178). Always the CGA dark palette, on every template. */

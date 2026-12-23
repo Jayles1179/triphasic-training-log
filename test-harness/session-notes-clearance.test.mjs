@@ -41,8 +41,11 @@ test("real mobile browser 390×844: Volume field rests above the sticky Finish b
       if(parseFloat(w.getComputedStyle(body).paddingBottom)<ar.height)errors.push("body padding shorter than sticky bar");
       if(vr.bottom>ar.top+1)errors.push("Volume field covered by Finish bar");
       if(vr.top<0||vr.bottom>844+1)errors.push("Volume field outside viewport at bottom of scroll");
+      if(vr.left<-1||vr.right>390+1)errors.push("Volume field overflows the 390px viewport");
+      if(ar.left<-1||ar.right>390+1)errors.push("Finish bar overflows the 390px viewport");
       if(fr.bottom>844+1||fr.top<0)errors.push("Finish button outside viewport");
-      if(!actions.contains(d.elementFromPoint(vr.left+vr.width/2,vr.top+vr.height/2)))errors.push("Volume obstructed at its centre");
+      const hit=d.elementFromPoint(vr.left+vr.width/2,vr.top+vr.height/2);
+      if(!hit||actions.contains(hit)||!volume.contains(hit))errors.push("Volume obstructed at its centre");
       document.querySelector("#result").textContent=JSON.stringify({errors,volume:vr.toJSON(),actions:ar.toJSON(),paddingBottom:w.getComputedStyle(body).paddingBottom,scrollHeight:screen.scrollHeight,clientHeight:screen.clientHeight});
     },100);
     frame.srcdoc=html;document.body.append(frame);
