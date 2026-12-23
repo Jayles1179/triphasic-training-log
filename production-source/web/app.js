@@ -2698,11 +2698,13 @@ function cgaPaintEndFlow(panel) {
         ${summary && typeof dashTalliesLine==="function" ? dashTalliesLine(summary) : ""}
         ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
         <div class="cga-end-body"></div>
+        <div class="cga-fb" data-cga-fb hidden></div>
         <p class="cga-end-saved">Session saved and syncing to your journal. Tap ✕ to close.</p>
       </div>`;
     }
     panel.append(screen);
   }
+  if (cgaEndStage==="summary" && record.finished) cgaFeedbackOffer(screen,sessionKey,record);
   const body=screen.querySelector(".cga-end-body");
   if (cgaEndStage==="notes") {
     // Move the existing finish nodes in, in reading order. Each lookup
@@ -2731,6 +2733,63 @@ function cgaPaintEndFlow(panel) {
     screen.querySelector(cgaEndStage==="summary" ? "[data-cga-end-close]" : "#cga-end-title")
       ?.focus({preventScroll:true});
   }
+}
+// One-tap product feedback (Issue #207): one optional, dismissible fixed-choice
+// question in the finished-workout summary only. The server verifies the
+// finished journal session, applies the weekly cap and cooldown, and rotates
+// the question. No free text is collected. Doing nothing or dismissing is
+// fine, and failures stay silent.
+let cgaFeedbackDismissed=null;
+function cgaFeedbackOffer(screen,sessionKey,record) {
+  const slot=screen.querySelector("[data-cga-fb]");
+  if (!slot || previewActive() || (typeof navigator!=="undefined" && navigator.onLine===false) || typeof fetch!=="function") return;
+  const sessionId=sessionKey+"|"+record.finished;
+  if (slot.dataset.state || cgaFeedbackDismissed===sessionId) return;
+  slot.dataset.state="loading";
+  const post=payload=>fetch("/api/product-feedback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({...payload,sessionKey,finishedAt:record.finished}),cache:"no-store"})
+    .then(async response=>({ok:response.ok,status:response.status,data:response.ok?await response.json().catch(()=>null):null}))
+    .catch(()=>({ok:false,status:0,data:null}));
+  const offer=attempt=>{
+    post({action:"invite"}).then(result=>{
+      if (!slot.isConnected) return;
+      // The journal sync may still be in flight right after Finish. Retry
+      // silently a few times only for the eligibility refusal.
+      if (!result.ok && result.status===403 && attempt<3) { setTimeout(()=>offer(attempt+1),attempt===0?1200:2400); return; }
+      const data=result.data;
+      if (!result.ok || !data?.show || !data.question) { slot.dataset.state="done"; return; }
+      slot.dataset.state="shown";
+      slot.innerHTML=`<div class="cga-fb-head"><p class="cga-fb-q" id="cga-fb-q">${escapeHTML(data.question.text)}</p>
+          <button type="button" class="cga-fb-dismiss" data-cga-fb-dismiss>Not now</button></div>
+        <div class="cga-fb-row" role="group" aria-labelledby="cga-fb-q">
+          <button type="button" class="cga-fb-btn" data-cga-fb-answer="up" aria-label="Yes: ${escapeHTML(data.question.up ?? "Yes")}"><span aria-hidden="true">👍</span></button>
+          <button type="button" class="cga-fb-btn" data-cga-fb-answer="down" aria-label="No: ${escapeHTML(data.question.down ?? "No")}"><span aria-hidden="true">👎</span></button>
+        </div>
+        <p class="cga-fb-note">Optional · anonymous weekly totals only · no free text</p>
+        <p class="cga-fb-status" role="status"></p>`;
+      slot.hidden=false;
+      slot.addEventListener("click",event=>{
+        const dismiss=event.target.closest?.("[data-cga-fb-dismiss]");
+        if (dismiss) {
+          cgaFeedbackDismissed=sessionId; slot.hidden=true; slot.dataset.state="dismissed";
+          post({action:"dismiss"});
+          return;
+        }
+        const status=slot.querySelector(".cga-fb-status");
+        const answerButton=event.target.closest?.("[data-cga-fb-answer]");
+        if (answerButton) {
+          if (slot.dataset.sent) return;
+          slot.dataset.sent="1";
+          for (const b of slot.querySelectorAll("[data-cga-fb-answer]")) b.disabled=true;
+          post({action:"answer",answer:answerButton.dataset.cgaFbAnswer}).then(answer=>{
+            if (answer.ok && status) status.textContent="Thanks — noted.";
+          });
+          return;
+        }
+      });
+    });
+  };
+  offer(0);
 }
 function cgaEndBack() {
   cgaEndStage=null; cgaFinishing=false;

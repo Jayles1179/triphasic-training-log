@@ -595,6 +595,7 @@ async function appDeleteAccount(env, row, body) {
     ["DELETE FROM achievements WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
     ["DELETE FROM trainer_checkins WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
     ["DELETE FROM feedback WHERE user_id = ?", [id]],
+    ["DELETE FROM feedback_prompt_state WHERE user_id = ?", [id]],
     ["DELETE FROM daily_readiness_results WHERE user_id = ?", [id]],
     ["DELETE FROM daily_readiness_checkins WHERE user_id = ?", [id]],
     ["DELETE FROM readiness_biometrics WHERE user_id = ?", [id]],
