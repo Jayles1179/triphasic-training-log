@@ -1234,7 +1234,8 @@ details.rpe-setup>summary h2{margin:0}
 .rpe-setup-summary{color:var(--cga-accent,#7CC4FF);font-size:.86rem;font-weight:700}
 details.rpe-setup[open] .rpe-setup-summary{display:none}
 details.rpe-setup[open]>summary{margin-bottom:8px}
-.rpe-start-now{width:100%;min-height:56px;margin:2px 0 12px;font-size:1.04rem;font-weight:820}
+.rpe-start-now{width:100%;min-height:56px;margin:2px 0 6px;font-size:1.04rem;font-weight:820}
+.rpe-start-hint{margin:0 0 12px;font-size:.88rem;line-height:1.35;text-align:center}
 /* Master mandate §6/§11/§13 (2026-12-19): one exercise at a time, Finish menu,
    Reset only under Workout settings, CGA Coach help in the floating bubble. */
 body.cga-takeover:not(.cga-circuit) .workout-panel .exercise:has(>.set-card)>h3{display:none}
