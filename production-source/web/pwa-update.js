@@ -49,8 +49,11 @@
     if (!entries) return ["unknown-state"];
     entries.forEach(function (e) {
       if (!e || e.id === selfId) return;
-      if (typeof e.t !== "number" || nowMs - e.t > CLIENT_FRESH_MS) return; // stale: closed tab
       if (!Array.isArray(e.blockers)) { blockers.push("unknown-state"); return; }
+      // Suspended != closed: iOS background timers stop while workout state
+      // persists, so a stale heartbeat WITH blockers still blocks. Only a
+      // stale heartbeat that last reported safe is ignored.
+      if ((typeof e.t !== "number" || nowMs - e.t > CLIENT_FRESH_MS) && !e.blockers.length) return;
       e.blockers.forEach(function (b) { blockers.push("other-client:" + b); });
     });
     return blockers;
@@ -128,7 +131,7 @@
     return cgaOtherClientBlockers(entries, Date.now(), clientId);
   }
   heartbeat();
-  setInterval(heartbeat, 5000);
+  setInterval(heartbeat, 2000);
   window.addEventListener("beforeunload", function () {
     try { localStorage.removeItem(CLIENT_PREFIX + clientId); } catch (e) {}
   });
@@ -179,10 +182,9 @@
       return;
     }
     if (!userTapped && !cgaShouldReload(sessionStorage, pendingBuildId)) { hideBanner(); return; }
-    if (!cgaMarkReloaded(sessionStorage, pendingBuildId)) {
-      showBanner("A CGA update is ready. It will apply after your workout — nothing will interrupt this session.", false);
-      scheduleRecheck(); return;
-    }
+    // Do NOT commit the reload guard here: it is written only immediately
+    // before the genuine safe reload in controllerchange/recheck, so the
+    // initiator actually reloads and an unsafe race can still defer.
     hideBanner();
     worker.postMessage({type: "CGA_SKIP_WAITING"});
     // controllerchange (below) performs the single reload.
