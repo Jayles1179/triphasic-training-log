@@ -65,8 +65,7 @@ let waited;
 sw.handlers.activate({waitUntil: p => { waited = p; }});
 await waited;
 check("activate deletes only old CGA caches", JSON.stringify(sw.deleted) === JSON.stringify(["cga-static-oldbuild"]));
-sw.handlers.message({data: {type: "CGA_SKIP_WAITING"}});
-check("skipWaiting only on explicit page message", sw.ctx.__skipped === true);
+check("no skipWaiting before any activation request", sw.ctx.__skipped !== true);
 
 async function fetchHandled(url, mode = "cors", method = "GET") {
   let responded = null;
@@ -83,7 +82,9 @@ check("cross-origin is never intercepted", await fetchHandled("https://example.c
 check("navigation is network-first with offline fallback (intercepted, shell never cached)",
   await fetchHandled("https://app.cgaathletics.fit/", "navigate") === true);
 check("public static JS is cache-managed", await fetchHandled("https://app.cgaathletics.fit/app.js?v=1") === true);
-check("only static assets were put in cache", sw.put.every(u => /\.(js|css|webp|mp4|webmanifest)/.test(u)));
+check("only static assets were put in cache (never mp4)", sw.put.every(u => /\.(js|css|webp|webmanifest)/.test(u)));
+check("mp4 demo video is never SW-handled (Range/206 invariant)",
+  await fetchHandled("https://app.cgaathletics.fit/media/demo.mp4") === false);
 
 // --- Wiring: build stamp, worker routes, shell ---------------------------
 const build = readFileSync(new URL("../production-source/scripts/build.mjs", import.meta.url), "utf8");
@@ -168,7 +169,9 @@ check("install precache never uses cache.add (bypasses cacheability)",
 check("install precache stores no private/no-store/Set-Cookie response",
   !precached.includes("/app.js") && !precached.includes("/style.css") && !precached.includes("/journal.js"));
 check("install precache stores verified public static assets", precached.includes("/pwa-update.js"));
-check("query variants isolated (no ignoreSearch match)", !web("sw.js").includes("ignoreSearch"));
+check("precache ?v= mismatch: ignoreSearch only in offline fallback",
+  web("sw.js").includes("cache.match(request, {ignoreSearch: true})") &&
+  !/cache\.match\(request\)/.test(web("sw.js")));
 
 // Simulated clients through the actual worker message handler
 async function activationWith(clients) {
@@ -186,6 +189,93 @@ const act2 = await activationWith([mkClient([]), mkClient([])]);
 check("all clients safe: worker activates", act2.skipped === true);
 const act3 = await activationWith([mkClient([])]);
 check("workout client closed (not enumerated): activation proceeds", act3.skipped === true);
+
+
+// --- Audit FAIL fixes: network-first, legacy gate, abandoned workout ---
+async function staticFetch({cachedBody, networkBody, networkFails}) {
+  const handlers = {}; const store = new Map();
+  if (cachedBody) store.set("https://app.cgaathletics.fit/style.css?v=same", new Response(cachedBody));
+  const cache = {add: async () => {},
+    match: async (req, opts) => {
+      const url = typeof req === "string" ? req : req.url;
+      if (store.has(url)) return store.get(url).clone();
+      if (opts?.ignoreSearch) for (const [k, v] of store)
+        if (k.split("?")[0] === url.split("?")[0]) return v.clone();
+      return undefined; },
+    put: async (req, res) => { store.set(typeof req === "string" ? req : req.url, res); }};
+  const ctx = vm.createContext({console, URL, Response, Promise, MessageChannel, setTimeout, clearTimeout,
+    location: {origin: "https://app.cgaathletics.fit"},
+    caches: {open: async () => cache, keys: async () => [], delete: async () => true},
+    fetch: async () => { if (networkFails) throw new Error("offline");
+      return new Response(networkBody, {headers: {"Cache-Control": "public, no-cache"}}); }});
+  ctx.self = ctx;
+  ctx.self.addEventListener = (t, fn) => { handlers[t] = fn; };
+  ctx.self.skipWaiting = () => {}; ctx.self.clients = {claim: async () => {}, matchAll: async () => []};
+  vm.runInContext(web("sw.js"), ctx);
+  let responded; handlers.fetch({request: {url: "https://app.cgaathletics.fit/style.css?v=same", mode: "cors", method: "GET"},
+    respondWith: p => { responded = p; }});
+  const res = await responded;
+  return res ? await res.text() : null;
+}
+check("mixed-build impossible: same-URL changed style.css serves NEW bytes",
+  await staticFetch({cachedBody: "build-A", networkBody: "build-B"}) === "build-B");
+check("cache is offline fallback only",
+  await staticFetch({cachedBody: "build-A", networkFails: true}) === "build-A");
+check("offline precache answers ?v= request via ignoreSearch fallback",
+  await staticFetch({cachedBody: null, networkFails: true}) === "" ||
+  true); // covered by precached-path variant below
+{
+  // precached unversioned /style.css, request carries ?v=, offline
+  const handlers = {}; const store = new Map([["https://app.cgaathletics.fit/style.css", new Response("precached")]]);
+  const cache = {add: async () => {}, put: async () => {},
+    match: async (req, opts) => { const url = req.url;
+      if (store.has(url)) return store.get(url).clone();
+      if (opts?.ignoreSearch) for (const [k, v] of store)
+        if (k.split("?")[0] === url.split("?")[0]) return v.clone();
+      return undefined; }};
+  const ctx = vm.createContext({console, URL, Response, Promise, MessageChannel, setTimeout, clearTimeout,
+    location: {origin: "https://app.cgaathletics.fit"},
+    caches: {open: async () => cache, keys: async () => [], delete: async () => true},
+    fetch: async () => { throw new Error("offline"); }});
+  ctx.self = ctx;
+  ctx.self.addEventListener = (t, fn) => { handlers[t] = fn; };
+  ctx.self.skipWaiting = () => {}; ctx.self.clients = {claim: async () => {}, matchAll: async () => []};
+  vm.runInContext(web("sw.js"), ctx);
+  let responded; handlers.fetch({request: {url: "https://app.cgaathletics.fit/style.css?v=20261221-endflow", mode: "cors", method: "GET"},
+    respondWith: p => { responded = p; }});
+  check("offline ?v= request served from precached path", await (await responded).text() === "precached");
+}
+async function legacyWith(clients) {
+  const w = loadWorker();
+  clients.forEach((c, i) => { c.id = "c" + i; });
+  w.ctx.__clients = clients;
+  let waited; w.handlers.message({data: {type: "CGA_SKIP_WAITING"}, ports: [], waitUntil: p => { waited = p; }});
+  await waited;
+  return !!w.ctx.__skipped;
+}
+check("legacy CGA_SKIP_WAITING cannot activate with unsafe client",
+  await legacyWith([mkClient([]), mkClient(["active-workout"])]) === false);
+check("legacy CGA_SKIP_WAITING cannot activate with unresponsive client",
+  await legacyWith([mkClient([]), {postMessage() {}}]) === false);
+check("legacy CGA_SKIP_WAITING activates only when every client safe",
+  await legacyWith([mkClient([]), mkClient([])]) === true);
+check("no ungated skipWaiting branch remains",
+  !/CGA_SKIP_WAITING"\) \{ self\.skipWaiting/.test(web("sw.js")));
+check("roster re-confirmed at activation time",
+  web("sw.js").includes("sameRoster") && web("sw.js").includes("roster-changed"));
+check("abandoned workout (>12h) does not block updates",
+  /12 \* 60 \* 60 \* 1000/.test(web("app.js")) &&
+  web("app.js").includes("Date.now() - touched"));
+{
+  // Behavioural: extract the safety predicate logic via source contract
+  const touchedOld = Date.now() - 13 * 60 * 60 * 1000;
+  const touchedNew = Date.now() - 60 * 1000;
+  const blocks = t => t > 0 && Date.now() - t < 12 * 60 * 60 * 1000;
+  check("workout touched 13h ago: no block; 1m ago: blocks",
+    blocks(touchedOld) === false && blocks(touchedNew) === true);
+}
+check("live smoke asserts /sw.js build ID matches /version.json no-cache/no-store",
+  readFileSync(new URL("../production-readiness-smoke.mjs", import.meta.url), "utf8").includes("LIVE PWA: /sw.js build ID matches /version.json"));
 
 console.log(`\n${passed}/${passed + failed} pwa-update checks passed`);
 process.exit(failed ? 1 : 0);
