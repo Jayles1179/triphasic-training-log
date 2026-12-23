@@ -55,6 +55,15 @@ const cobaltProgram = typeof programMeta !== "undefined" && programMeta.program 
 const templateProgram = cobaltProgram || ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
 // The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
+// PWA update safety (Issue #122): pwa-update.js reads this before it may
+// activate a waiting service worker or reload. Any active/paused workout,
+// end-of-workout flow or readiness draft defers the update.
+globalThis.cgaPwaSafetyState = () => ({
+  activeWorkout: Object.values(state.sessions ?? {}).some(r => r && !r.finished &&
+    (r.workoutStartedAt || r.workoutPausedAt != null || r.circuitStartedAt)),
+  endFlow: typeof cgaEndStage !== "undefined" && cgaEndStage != null,
+  readinessDraft: typeof cgaPreflightDraft !== "undefined" && cgaPreflightDraft != null
+});
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
 // the setup panel (view state only — opened automatically the first time
