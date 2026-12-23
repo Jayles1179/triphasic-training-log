@@ -116,8 +116,14 @@ check("workout starting between check and activation defers reload",
   api.reloadDecision({...safe, activeWorkout: true}, [], false) === "defer");
 check("all clients idle reloads once", api.reloadDecision(safe, [], false) === "reload");
 check("already-reloaded build skips (no loop)", api.reloadDecision(safe, [], true) === "skip");
-check("stale closed-tab heartbeat does not block forever",
-  api.otherClientBlockers([{id: "B", t: now - 60000, blockers: ["active-workout"]}], now, "A").length === 0);
+check("stale suspended workout client still blocks (suspended != closed)",
+  api.otherClientBlockers([{id: "B", t: now - 60000, blockers: ["active-workout"]}], now, "A").length > 0);
+check("stale last-safe heartbeat does not block",
+  api.otherClientBlockers([{id: "B", t: now - 60000, blockers: []}], now, "A").length === 0);
+check("initiator sequence reloads: guard unset at controllerchange",
+  api.reloadDecision(safe, [], !api.shouldReload(storage, "build-new")) === "reload");
+check("guard committed only before genuine reload (source order)",
+  !/maybeApplyUpdate[\s\S]{0,900}cgaMarkReloaded/.test(web("pwa-update.js").split("function scheduleRecheck")[0].split("function maybeApplyUpdate")[1] || ""));
 check("malformed other-client entry is unsafe (fail closed)",
   api.otherClientBlockers([{id: "B", t: now, blockers: null}], now, "A").length > 0);
 check("missing entries list is unsafe", api.otherClientBlockers(null, now, "A").length > 0);
