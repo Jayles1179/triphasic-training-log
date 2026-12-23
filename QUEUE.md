@@ -18,10 +18,22 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   request routine human approvals. Escalate only for additional spending,
   destructive database changes, security permission changes or unrecoverable
   technical blockers.
-- **Freeze:** net-new features are frozen only while the base-branch lock says
-  active. Resume the queue in one locked batch at a time. The P0 hotfix lane
-  remains open with owner authorization (`P0-AUTHORIZED` in an owner-authored
-  issue), required checks and an independent cross-model audit.
+- **Freeze:** lifted by Issue #209 (`GOVERNANCE-AUTHORIZED`, authorized by
+  Jason 2026-12-22). `docs/governance/batch-lock.json` sets `freeze.active`
+  to `false`; the batch stays `open`, and the markers and prefixes are
+  unchanged. Scope is the four priorities recorded in the lock `scope` text:
+  1. realistic exercise demonstrations (#202, #111); 2. workout navigation,
+  readability and usability (#169); 3. marketing attribution and trial
+  conversion tracking (#205 phase 1); 4. onboarding, progress tracking and
+  retention where customer feedback supports it (#207 first). Every feature PR
+  must name its priority and reference an open issue; the independent audit
+  enforces the scope. One customer PR at a time, plus one render PR alongside
+  it when they do not edit the same files. Tests, exact-head audit PASS,
+  GitHub-only deploy, live verification and $0 still apply. Billing, pricing,
+  security permissions, destructive database changes and spending still need
+  Jason. The P0 hotfix lane remains open with owner authorization
+  (`P0-AUTHORIZED` in an owner-authored issue), required checks and an
+  independent cross-model audit.
 - **Active builder:** one builder per batch. The opposite model audits once per
   batch before release; record the audit evidence in the PR, this queue and
   `docs/handoffs/HANDOFF.md`. Routine human approval is not required. No
@@ -70,8 +82,9 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   `83a0f0a` and printed `PASS deploy audit gate`. Old PR #179 was closed with
   a link to PR #200. It stays advisory, deterministic, read-only, job-summary
   only and $0, with no app, training, customer-data, guard, deploy, freeze or
-  lock changes. Issue #196 closes after one real triage run is confirmed; the
-  authorization ends with it.
+  lock changes. **Closed as completed 2026-12-22T20:27:34Z** after the real
+  triage run on real code (run 51182507932) was confirmed clean; the
+  authorization ended with it.
 - **Accepted guard limits (#192 audit, updated by #195):** app-verified audit
   identities and permanent `governance-audit-fail` statuses address fake PASS
   comments and deleted or edited FAIL verdicts. Changing a PR description after
@@ -121,8 +134,13 @@ migrating the queue. Verified rows cite the successful deploy run.
 | #170 Timer dock and next-set emphasis | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/50931076983` | Already live before the governance cutover; deploy run succeeded at `dc0e74d`. |
 | Muse reliability branches `ops/bounded-off-peak-diagnostics`, `ops/reliability-read-only-canary` | `superseded — do not duplicate` | Each has one commit touching only `ops/` and `test-harness/`; their files are already present on `main`. Preserve the branches. No destructive cleanup without a backup tag and unmerged-work check. |
 | #195 App-verified audit identities and permanent FAIL statuses | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/51146142339` | Issue #195 closed as completed 2026-12-22T19:24:12Z after Claude confirmed the live gate. PR #199 head `58aede24474e59e6a89c9bf8e1a0460977d4dfdf` PASS (`auditor=Claude builder=Freebuff`), merged at `42a64e81c3072cbb732f4711a8a38da5f489901b`; deploy run 51146142339 printed `PASS deploy audit gate`, verified live assets for `42a64e8` and passed live checks. Live deleted-FAIL proof on PR #179 (`4993f7a`): deleted comment 404, `governance-audit-fail` = `FAIL 2026-12-22T19:22:41Z` stays. Numeric app-stamp verification, Claude-opened PR `BUILD-CONFIRM` (edited or undated does not count), permanent `governance-audit-fail` statuses, all-pages status reads; `deploy.yml` adds only `statuses: read`; lock and freeze unchanged. Tests: 41 guard unit tests, 25 updated acceptance cases, 11 #195 acceptance cases. |
-| #196 Security triage redesign (replaces PR #179) | `live — verified deploy: https://github.com/Jayles1179/triphasic-training-log/actions/runs/51155731310` | Owner-authored Issue #196 (`GOVERNANCE-AUTHORIZED`). Builder: Freebuff. Independent auditor: Claude. PR #200 head `4cff63a64a0281d603d95918d1dbfbe5d0ca9c36` PASS (`auditor=Claude builder=Freebuff`), squash-merged at `83a0f0aa3cb8188866d641b84e732b94c82b8a3c`; deploy run 51155731310 printed `PASS deploy audit gate`, verified live assets for `83a0f0a` and passed live checks. Old PR #179 closed 2026-12-22T19:27:13Z with a link to PR #200. Claude FAILs on `c2b6193` (ten diff/verdict/nosem fixes) and `b4967e1` (strict `guarded` rule; `unreachable` removed from counts) were fixed with regression tests. Closing records PR on branch `ops/issue-196-closing-records` records the evidence and accepted limits; Issue #196 closes after Claude confirms one real triage run. No freeze or lock change; no app, training, customer-data, guard or deploy changes. |
-| Next batch: consolidated UI polish (timer, contrast, session notes/back button, workout summary/close) | `held — after #196 is verified and closed` | Check open PRs and production first; #170 and #172 are already live. Do not duplicate completed work. One active builder and one independent auditor per batch; do not start until the active issues are verified and a later governance change authorizes it. |
+| #196 Security triage redesign (replaces PR #179) | `done — verified: https://github.com/Jayles1179/triphasic-training-log/actions/runs/51155731310` | Closed as completed 2026-12-22T20:27:34Z. Owner-authored Issue #196 (`GOVERNANCE-AUTHORIZED`). Builder: Freebuff. Independent auditor: Claude. PR #200 head `4cff63a64a0281d603d95918d1dbfbe5d0ca9c36` PASS (`auditor=Claude builder=Freebuff`), squash-merged at `83a0f0aa3cb8188866d641b84e732b94c82b8a3c`; deploy run 51155731310 printed `PASS deploy audit gate`, verified live assets for `83a0f0a` and passed live checks. Old PR #179 closed 2026-12-22T19:27:13Z with a link to PR #200. Claude FAILs on `c2b6193` (ten diff/verdict/nosem fixes) and `b4967e1` (strict `guarded` rule; `unreachable` removed from counts) were fixed with regression tests. Live scan of real code (run 51182507932) confirmed clean. Governance infrastructure is frozen unless a new, reproducible defect or security vulnerability is found. |
+| #209 Lift the feature freeze for the customer-facing backlog | `live — verified deploy: pending this PR's deploy run` | Owner-authored Issue #209 (`GOVERNANCE-AUTHORIZED`, authorized by Jason 2026-12-22). Builder: Freebuff. Independent auditor: Claude. Branch `ops/issue-209-lift-freeze`. Sets `freeze.active=false` with the four-priority scope in `docs/governance/batch-lock.json`; batch stays `open`, markers and prefixes unchanged; updates `QUEUE.md` and `docs/handoffs/HANDOFF.md`. No guard, workflow, ruleset, app or deploy-path change. #206 closed `not_planned` as a duplicate of #209. |
+| #204 Workout polish (Issue #169 batch 1: first-visit start button, fixed summary close) | `merged, awaiting verification — deploy run 51190167747 needs a green re-run` | Builder: Freebuff. Auditor: Claude PASS on exact head `e26ad82f0117be08e13b2206c535f2dc8da14d95` (`auditor=Claude builder=Freebuff`), squash-merged at `ea42cedcb6034293e4a8a7abc4d1cc41b14eaaea`. Deploy run 51190167747 (`ea42ced`) passed the audit gate, build, tests, deploy, asset checks and printed `LIVE WORKOUT POLISH`; live `app.js` (278272 bytes) and `style.css` (213531 bytes) match `main`. It concluded failure only at the later recovery-mode live check (`Could not load script: program-rpe.js`, a transient download blip; live file returns 200). A re-run of the failed jobs is requested from Claude/Jason; the workspace token gets HTTP 403 on the rerun and dispatch endpoints. No verified row until a green deploy run exists. |
+| Priority 1 — realistic exercise demonstrations (#202 Dead bug, #111 catalog batches) | `open — waiting for the Dead bug render from Codex` | Codex makes the render from `IMG_3451.mp4`; Freebuff integrates it in one PR (`Refs #202`, branch e.g. `cga/dead-bug-photo-guide`) and removes `Dead bug` from `cgaPhotorealDemos` so the new image shows; Claude audits the exact head. No render, branch or PR exists yet. Order after Dead bug: Barbell bench press, then batches of about 6 exercises (`Refs #111`) by template count, per #202. |
+| Priority 2 — workout navigation, readability and usability (#169) | `open — #204 merged; next batch pending` | #170, #172 and #176 are live. #204 is merged at `ea42ced` (see row above). Next workout-screen batch includes Claude's non-blocking note: add a short line under the start button such as "Training with less equipment? Check your list below first". Keep #169 open for the tracking gate. |
+| Priority 3 — marketing attribution and trial conversion tracking (#205) | `open — phase 1 (attribution) is the next batch after #209 is live` | Builds on the existing acquisition table and campaign list. Web checkout, billing, legal terms and anything that contacts members are not part of this approval. |
+| Priority 4 — onboarding, progress tracking and retention (#207 first) | `open — starts with #207 one-tap feedback` | Customer feedback needed first; only build where feedback supports it. |
 | Read-only Command Center | `deferred` | Deferred until the queue is stable (Issue #174). |
 | D1 backup retention and CI quota evaluation | `open — gate before enabling schedules` | Free Actions quota evaluation: public repository standard runners are free for this repo; no paid minutes. D1 backup schedule is not enabled; requires owner/Cloudflare retention evaluation before enabling. |
 | P0 hotfix lane | `open` | Owner-authored issue with `P0-AUTHORIZED` line, required `tests` + `governance-guard` checks and an independent cross-model audit; routine human approval is not required. |

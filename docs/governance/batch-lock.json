@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "freeze": {
-    "active": true,
-    "scope": "Net-new features are frozen for one cycle. P0 hotfix lane remains open.",
+    "active": false,
+    "scope": "Freeze lifted by Issue #209 (authorized by Jason 2026-12-22) for four priorities, in order: 1. realistic exercise demonstrations (#202, #111); 2. workout navigation, readability and usability (#169); 3. marketing attribution and trial conversion tracking (#205 phase 1); 4. onboarding, progress tracking and retention where customer feedback supports it (#207 first). Each feature PR must name its priority and reference an open issue; scope is enforced in the independent audit. Tests, an exact-head audit PASS, the GitHub-only deploy, live verification and $0 extra cost still apply. Billing, pricing, security permissions, destructive database changes and spending still need owner approval.",
     "feature_branch_prefixes": ["feat/", "feature/"],
     "p0_exception_marker": "P0-AUTHORIZED",
     "governance_marker": "GOVERNANCE-AUTHORIZED"
@@ -15,6 +15,6 @@
     "auditor": null,
     "allowed_paths": []
   },
-  "updated_at": "2026-12-22",
-  "notes": "Issue #174 cutover state. A batch coordinator sets state to 'locked' with the active issue, branch, builder, auditor and allowed_paths before build work starts. This file is read from the protected base branch by ops/governance-guard.mjs; a pull request cannot change its own lock."
+  "updated_at": "2026-12-23",
+  "notes": "Issue #209 lifted the feature freeze; the batch state stays open and the markers and prefixes are unchanged. A batch coordinator sets state to 'locked' with the active issue, branch, builder, auditor and allowed_paths before build work starts. This file is read from the protected base branch by ops/governance-guard.mjs; a pull request cannot change its own lock."
 }

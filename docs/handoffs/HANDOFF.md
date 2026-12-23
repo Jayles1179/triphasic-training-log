@@ -4,179 +4,141 @@ Canonical handoff record for Issues, batches and agent coordination (Issue #174)
 Every handoff records: changed files, script/test output, open risk, next
 command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
-## Current handoff — Issue #196 closing records
+## Current handoff — Issue #209 freeze lift
 
-- **Batch / issue:** Issue #196 closing records PR (Replaces-PR #200). Owner
-  authored Issue #196 carries `GOVERNANCE-AUTHORIZED`; its number appears in
-  the branch name. This PR records the verified triage release, the accepted
-  limits from Claude's audit and the real triage run to verify.
-- **Branch:** `ops/issue-196-closing-records`
-- **Base:** `main` at `83a0f0aa3cb8188866d641b84e732b94c82b8a3c` (PR #200).
+- **Batch / issue:** Issue #209, owner-authored, carries `GOVERNANCE-AUTHORIZED`
+  (authorized by Jason 2026-12-22, recorded by Claude). Records and freeze
+  state only. The authorization ends when this PR is live and verified.
+- **Branch:** `ops/issue-209-lift-freeze`
+- **Base:** `main` at `ea42cedcb6034293e4a8a7abc4d1cc41b14eaaea` (PR #204).
 - **Active builder:** Freebuff. **Independent auditor:** Claude (owner account,
   separate model). Routine human approval is not required; the owner-account
   audit PASS on the exact head is required.
-- **Base lock and freeze:** unchanged. The base lock stays `open` and freeze
-  stays `active`; there is no batch-lock or freeze change in this PR. Issue #196
-  requires no freeze or lock file change.
+- **Base lock and freeze:** this PR sets `freeze.active` to `false` in
+  `docs/governance/batch-lock.json` and puts the four-priority scope in
+  `freeze.scope`. The batch stays `open`; `feature_branch_prefixes`,
+  `p0_exception_marker` and `governance_marker` are unchanged. No guard,
+  workflow, required-check, ruleset or deploy-path change.
 
-### Issue #196 closing changes
+### Issue #209 changes
 
-- **Recorded release:** PR #200 head
-  `4cff63a64a0281d603d95918d1dbfbe5d0ca9c36` had Claude's exact-head PASS
-  (`auditor=Claude builder=Freebuff`, 19:58:23Z, app `1236702`), squash-merged
-  at `83a0f0aa3cb8188866d641b84e732b94c82b8a3c`. Deploy run 51155731310 printed
-  `PASS deploy audit gate: merged PR for 83a0f0a has an independent audit
-  PASS.`, verified live assets against `83a0f0a` and passed the live checks.
-- **Tracking:** old PR #179 (`feat/security-reachability-triage`) was closed
-  2026-12-22T19:27:13Z with a link to PR #200; its FAIL history stays recorded.
-  Issue #197 (duplicate tracking issue) was closed `not_planned` with its
-  marker removed; PR #198 was closed without merge on Claude's FAIL.
-- **Triage design verified on `main`:** advisory `workflow_run` after **PR
-  tests**; default-branch checkout; open PR found through the read-only API;
-  PR head fetched as data into a separate detached worktree and checked
-  against the event SHA; merge-base diff with git `--text` and
-  `-c core.quotePath=false`, quoted path decoding and hunk line counting;
-  pinned `semgrep==1.190.0` with `--disable-nosem` and repository-owned
-  `.github/security-triage/rules.yml`; every Semgrep result listed (a result
-  outside the parsed diff is `needs_human_review`); deterministic sink scan on
-  every added line; statement-local verdicts with the strict `guarded` rule;
-  `unreachable` removed from the counts; explicit `Semgrep scan did not run`
-  reporting; job-summary output only with `contents: read` and
-  `pull-requests: read`; no write token, comment job, artifact upload, secrets,
-  schedule or external AI call.
-- **Audit history:** Claude's first FAIL on `c2b6193` required ten fixes
-  (diff parser bypasses, unsafe labels from neighbouring lines, `unreachable`
-  for helper files, `// nosemgrep`, skipped sink-scan lines and backtick
-  breakouts). Claude's second FAIL on `b4967e1` required the strict `guarded`
-  rule and removal of `unreachable` from counts. All 18 items were fixed with
-  regression tests; the final PASS on `4cff63a` confirmed all 18 are closed
-  and that planted PR files were not executed.
-- **Accepted #196 limits:** if one line holds two operations of the same kind,
-  only the first is judged, so `prepare("SELECT 1")...; prepare(id)` on one
-  line can still read `guarded`; only 2 of 232 lines with such operations in
-  our code have more than one. Semgrep also lists older code in a changed
-  file, marked "not matched to the parsed merge-base diff"; that is extra
-  noise, not a new problem in the PR. The triage stays advisory, scans changed
-  files against the merge base only, and a reviewer must verify every
-  `likely_reachable` and `needs_human_review` item.
+- `docs/governance/batch-lock.json` — `freeze.active` = `false`; `scope` names
+  the four priorities in order; `updated_at` = `2026-12-23`; batch `open`.
+- `QUEUE.md` — freeze bullet updated to the lifted state, the four priorities
+  and the audit-enforced scope; #196 recorded closed and verified with its live
+  scan; #204 recorded as merged and awaiting a green deploy re-run; priority
+  rows added for #202/#111, #169, #205 and #207; #206 recorded as closed
+  `not_planned` duplicate of #209.
+- `docs/handoffs/HANDOFF.md` — this handoff, the recorded evidence and the
+  priorities.
+- `CLAUDE.md` — not changed: the freeze line there is conditional ("frozen only
+  while the lock says active") and does not contradict the lifted freeze.
 
-### Verified history retained
+### Priorities after the lift (in order)
 
-- **Issue #196 security triage redesign:** triage PR #200 merged and deployed
-  as recorded above. Issue #196 stays open until Claude confirms one real
-  triage run from this closing records PR; then #196 closes as completed.
-- **Issue #195 (app-verified audit identities):** closed as completed
-  2026-12-22T19:24:12Z after Claude confirmed the live gate. PR #199 head
-  `58aede24474e59e6a89c9bf8e1a0460977d4dfdf` had Claude's PASS
-  (`auditor=Claude builder=Freebuff`, 19:13:15Z, app `1236702`), merged at
-  `42a64e81c3072cbb732f4711a8a38da5f489901b`; deploy run 51146142339 printed
-  `PASS deploy audit gate`, verified live assets for `42a64e8` and passed live
-  checks. Claude proved the live deleted-FAIL case on PR #179 (`4993f7a`): the
-  deleted FAIL comment returns 404, while `governance-audit-fail` =
-  `FAIL 2026-12-22T19:22:41Z` stays on the commit. The guard on `main` matches
-  the audited file. Claude's first FAIL on `786724b` (an edited comment could
-  act as `BUILD-CONFIRM`) was fixed by ignoring edited or undated
-  `BUILD-CONFIRM` comments, with merge-check and deploy-gate tests.
-- **Issue #195 guard rules live on `main`:**
-  - App stamps: `performed_via_github_app` numeric ids only (Claude `1236702`,
-    Freebuff `null`, Codex `1144995`); missing, unreadable or unrecognized app
-    data blocks PASS and blocks the deploy gate.
-  - PASS: a non-Claude PR needs a Claude-app PASS with typed `auditor=Claude`.
-    A Claude-opened PR needs a non-Claude-app PASS whose typed `auditor=`
-    matches its stamp, plus an owner-account Claude-app
-    `BUILD-CONFIRM: <40-char SHA>` for the exact head. Claude cannot pass its
-    own PR; a commit pushed after `BUILD-CONFIRM` is refused; an edited or
-    undated `BUILD-CONFIRM` does not count, same as an edited PASS.
-  - FAIL: counts from any owner-account stamp, including unstamped comments;
-    writes a permanent commit status with context `governance-audit-fail` and
-    description `FAIL <comment.created_at>`, recorded from created/edited/
-    deleted `issue_comment` events (`GITHUB_EVENT_PATH`, `changes.body.from`)
-    and from comment reads. A PASS counts only if newer than every recorded
-    FAIL for that head; the merge check and deploy gate read every status page.
-  - Recovery: a recovery PASS naming the exact `main` commit must come through
-    the Claude app, is refused when PR app data is missing, and must be newer
-    than every recorded FAIL for that commit. `deploy.yml` adds only
-    `statuses: read`.
-- **Issue #174:** closed as completed 2026-12-22T17:19:05Z. Records PR #193
-  (`adf8ffa`, PASS `auditor=Claude builder=Freebuff`) merged at `9e7e2ac`;
-  deploy run 51119218463 printed `PASS deploy audit gate` and live checks
-  passed. Cutover releases: #192 (deploy 51105629569), #185 (deploy
-  51110627484, `LIVE GPX IMPORT`), #188 (deploy 51114668786). Live gate proof on
-  #185: no verdict `failure` 16:24:58 UTC blocked; FAIL `failure` 16:25:40 UTC
-  blocked; PASS `success` 16:31:54 UTC allowed.
-- **FAIL history kept:** PR #177 (`1f4f1aa`), #189 (`53abf8b`) and #190
-  (`e484880`) were merged on FAIL, not audited passing. Links:
-  - https://github.com/Jayles1179/triphasic-training-log/pull/177#pullrequestreview-6461882386
-  - https://github.com/Jayles1179/triphasic-training-log/pull/189#pullrequestreview-6462405428
-  - https://github.com/Jayles1179/triphasic-training-log/pull/190#issuecomment-7956050156
-- **Tracking issue #194 / PR #171 (half-kneeling thoracic rotation):** closed
-  as completed 2026-12-22T17:41:00Z. PR #171 PASS on `c9f627b`
-  (`auditor=Claude builder=Codex/Freebuff`), merged at `eb3b495`; deploy run
-  51123755546 printed `PASS deploy audit gate`; live image SHA256
-  `a952f7ed1e0abf7d5cd84854a2e4573a91bdd77ab3b00408316e0742529222a7` matches
-  the audited manifest and live `exercise-videos.js` matches `main`.
-- **Tracking references corrected:** tracking issues are real issues, not pull
-  request numbers. PR #171 is tracked by Issue #194; the security triage
-  redesign is tracked by owner-authored Issue #196. Old PR #179 is the
-  superseded early-FAIL implementation; its PR number is not a tracking issue.
-  Issue #197 was a duplicate tracking issue: its marker was removed and it was
-  closed `not_planned`; PR #198 was closed without merge on Claude's FAIL.
-  No marker was added to any other issue.
+1. **Realistic exercise demonstrations** (#202, #111) — Codex renders, Freebuff
+   integrates, Claude audits. Dead bug (#202) is in progress; no render, branch
+   or PR exists yet. Next: Barbell bench press, then batches of about 6
+   exercises (`Refs #111`) by template count, per #202.
+2. **Workout navigation, readability and usability** (#169) — #170, #172 and
+   #176 are live; #204 is merged at `ea42ced`. Next batch includes Claude's
+   non-blocking note: a short line under the start button such as "Training
+   with less equipment? Check your list below first".
+3. **Marketing attribution and trial conversion tracking** (#205) — phase 1
+   (attribution) is the next locked batch after this PR is live; builds on the
+   existing acquisition table and campaign list. Web checkout, billing, legal
+   terms and member contact are not approved.
+4. **Onboarding, progress tracking and retention** (#207 first) — starts with
+   the one-tap feedback; build only where customer feedback supports it.
 
-### Accepted limits after #195 and #196
+Rules for the work that follows: every feature PR names its priority and
+references an open issue; one customer PR at a time, plus one render PR when
+they do not edit the same files; tests, exact-head audit PASS, GitHub-only
+deploy, live verification and $0 extra cost still apply; training logic,
+customer data and safety checks are preserved; billing, pricing, security
+permissions, destructive database changes and spending still go to Jason.
 
-- Remaining #192 limits: changing a PR description after the check passes does
-  not re-run the check; re-running an old deploy as a rollback is refused by
-  design, so rollback needs a revert PR or a PASS naming the exact `main`
-  commit.
-- Residual #195 limits: no record is written if GitHub Actions is down when a
-  FAIL is posted and deleted; the owner's own comments from the website are
-  unstamped and look like Freebuff's; every Claude session on the owner account
-  shares one app stamp; a FAIL naming a commit that does not exist may make
-  GitHub reject the status, so the check stays red until that comment is
-  removed, which fails safe.
-- Issue #196 limits: advisory and never a required check; scans changed files
-  against the merge base only; Semgrep rules are repository-owned and pinned;
-  the deterministic sink scan also runs on its own; a static trace cannot
-  prove every path is guarded, so a reviewer must verify every
-  `likely_reachable` and `needs_human_review` item; `unreachable` is removed
-  from the counts and no entry point gives `needs_human_review`; one line with
-  two operations of the same kind judges only the first; Semgrep lists older
-  code in a changed file as "not matched to the parsed merge-base diff".
+### Verified evidence recorded
+
+- **Issue #196 (security triage redesign):** closed as completed
+  2026-12-22T20:27:34Z. PR #200 head
+  `4cff63a64a0281d603d95918d1dbfbe5d0ca9c36` PASS (`auditor=Claude
+  builder=Freebuff`), squash-merged at
+  `83a0f0aa3cb8188866d641b84e732b94c82b8a3c`; deploy run 51155731310 printed
+  `PASS deploy audit gate`, verified live assets and passed live checks. Live
+  scan of real code (run 51182507932) confirmed clean. Governance
+  infrastructure (Semgrep triage, guard, freeze machinery) is now frozen
+  unless a new, reproducible defect or security vulnerability is found; do not
+  re-audit completed work without cause.
+- **Issue #169 batch 1 / PR #204:** Claude PASS on exact head
+  `e26ad82f0117be08e13b2206c535f2dc8da14d95` (`auditor=Claude
+  builder=Freebuff`, 2026-12-22T22:46:40Z, app `1236702`), squash-merged at
+  `ea42cedcb6034293e4a8a7abc4d1cc41b14eaaea`. Deploy run 51190167747 passed
+  the audit gate, build, tests, deploy, live asset checks and printed
+  `LIVE WORKOUT POLISH`; live `app.js` (278272 bytes) and `style.css`
+  (213531 bytes) match `main`. The run concluded failure only at the later
+  recovery-mode live check: one missed download of `program-rpe.js` left the
+  test page on "Loading your saved log…" (live file returns 200). No change
+  was made to that check; PR #208 was closed unmerged. **No green deploy run
+  exists yet**, so #204 is not recorded as `done`. It clears when the failed
+  jobs of run 51190167747 are re-run green (the workspace token gets HTTP 403
+  on the rerun and dispatch endpoints; Claude/Jason asked to click **Re-run
+  failed jobs**).
+- **Issue #206:** closed `not_planned` as a duplicate of #209, with a link.
+- **Kept history:** #195 closed as completed 2026-12-22T19:24:12Z (PR #199,
+  deploy 51146142339; live deleted-FAIL proof on PR #179). #174 closed as
+  completed 2026-12-22T17:19:05Z (PR #193, deploy 51119218463). #194 closed
+  2026-12-22T17:41:00Z (PR #171, deploy 51123755546). FAIL history kept: PR
+  #177 (`1f4f1aa`), #189 (`53abf8b`) and #190 (`e484880`) were merged on FAIL,
+  not audited passing. Issue #197 was a duplicate tracking issue, closed
+  `not_planned`; PR #198 was closed unmerged on Claude's FAIL.
+- **Guard rules live on `main` (#195):** app-verified audit identities
+  (Claude `1236702`, Freebuff `null`, Codex `1144995`); a non-Claude PR needs
+  a Claude-app PASS with typed `auditor=Claude`; a Claude-opened PR needs a
+  non-Claude PASS plus an owner-account Claude-app `BUILD-CONFIRM: <40-char
+  SHA>` for the exact head; FAILs write a permanent `governance-audit-fail`
+  status; a PASS counts only if newer than every recorded FAIL; recovery PASS
+  naming the exact `main` commit comes through the Claude app; `deploy.yml`
+  adds only `statuses: read`.
+- **Accepted limits:** #192 (PR description edits do not re-run the check;
+  old deploys cannot be re-run as rollback); #195 (no record if Actions is down
+  when a FAIL is posted and deleted; owner website comments look unstamped;
+  one app stamp per Claude session; a FAIL naming a missing commit fails safe);
+  #196 (advisory, never required; merge-base diff only; repository-owned
+  pinned rules; two same-kind operations on one line judge only the first;
+  Semgrep lists older code in a changed file as "not matched to the parsed
+  merge-base diff"; a reviewer must verify every `likely_reachable` and
+  `needs_human_review` item).
 
 ### Changed files in this PR
 
-- `QUEUE.md` — records the #196 release and accepted limits; keeps #195 and
-  #174 verified evidence and marks the next UI polish batch held until #196 is
-  verified and closed.
-- `docs/handoffs/HANDOFF.md` — this closing handoff and retained history.
+- `docs/governance/batch-lock.json` — freeze lifted, scope updated.
+- `QUEUE.md` — freeze state, priorities, #196/#204/#206 and priority rows.
+- `docs/handoffs/HANDOFF.md` — this handoff.
 
 ### Script and test output (exact commit is canonical on the PR)
 
-- `node --test test-harness/security-triage-deterministic.test.mjs`: 11
-  passed, 0 failed.
 - `node --test test-harness/governance-guard.test.mjs`: 41 passed, 0 failed.
-- `git diff --check` clean.
+- `git diff --check` clean; `batch-lock.json` parses as valid JSON with
+  `freeze.active=false` and batch `open`.
 - Required PR checks (`tests`, trusted `governance-guard`) and Claude's
   exact-head `AUDIT-VERDICT: PASS` are pending; do not merge without them.
 
 ### Open risks
 
-- Issue #196 stays open until Claude confirms one real triage run from this
-  PR's `PR tests` workflow_run; the triage workflow is advisory and its report
-  is only in the job summary.
-- The closing records PR changes governance files, so it needs its own
-  owner-account exact-head PASS before merge.
+- This PR changes governance files, so it needs its own exact-head PASS.
+- #204 stays `awaiting verification` until run 51190167747 is re-run green.
+- Freeze is off repository-wide; scope discipline rests on the independent
+  audit of each feature PR (priority named, open issue referenced).
 
 ### Next command
 
 - Wait for `tests`, trusted `governance-guard` and Claude's exact-head
-  `AUDIT-VERDICT: PASS` on this PR. Verify the real **Security reachability
-  triage** workflow run triggered by this PR's `PR tests`, read its job summary
-  and ask Claude to confirm it. If PASS, squash-merge this exact head, wait for
-  **Deploy Triphasic Training Log** to print `PASS deploy audit gate` and verify
-  production, then close Issue #196 as completed. The next consolidated UI
-  polish batch needs its own authorization after #196 closes.
+  `AUDIT-VERDICT: PASS` on this PR. If PASS, squash-merge this exact head, wait
+  for **Deploy Triphasic Training Log** to print `PASS deploy audit gate` and
+  verify production, then comment the evidence on Issue #209. After that: ask
+  for the #204 deploy re-run and start Priority 3 (#205 phase 1 attribution)
+  or Priority 1/2 work per #209 order and open issues.
 
 ### Operating rules (reconciled 2026-12-22)
 
