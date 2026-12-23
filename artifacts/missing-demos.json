@@ -1700,18 +1700,19 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-cable-pull-through-19646e03.webp",
-      "sha256": "db4bc4e8896a27b246030faad9e697f621a9b241e1e28e59a2e56c1cd3500323",
-      "bytes": 99594,
-      "width": 1440,
-      "height": 960,
+      "sha256": "1fcfbe2cf0d43c187aa6e11879ffee90532894a59790670932457f09f6c09260",
+      "bytes": 62148,
+      "width": 1200,
+      "height": 600,
       "left": "Hinge at hips",
       "right": "Stand tall",
       "cue": "Keep your spine long, push your hips back, and keep the load close.",
       "retry": false,
       "photo_review": {
-        "date": "2026-12-21",
-        "method": "individual visual inspection",
-        "note": "Low cable from behind, rope through legs in both positions; hips back with soft knees, then stand tall without leaning back. No branding or weights held in hand."
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: a single cable runs from the low pulley behind the near leg, between the legs, to one two-handed D-handle; hinge with hips back, soft knees and flat back facing away from the stack; stand with hips extended and the handle at the hips. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
       }
     },
     {
@@ -2106,17 +2107,22 @@
       ],
       "slug": "dead-bug-9dbe1775",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-dead-bug-9dbe1775.webp",
-      "sha256": "67777e46fe6e974a13850add14dc5b3d6c6866ac6e3e2c3f108310b223942206",
-      "bytes": 8728,
-      "width": 960,
-      "height": 640,
-      "left": "Arms and knees up",
-      "right": "Extend opposite limbs",
+      "sha256": "6fd0d5ac469dfdd6e152d5eb3408e0d456481dd337acb67fa46a0f0c5543b62f",
+      "bytes": 86328,
+      "width": 1200,
+      "height": 600,
+      "left": "Low back flat, arms up",
+      "right": "Reach opposite arm and leg",
       "cue": "Keep your lower back gently supported; move only as far as you can control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection of staged render from Jason's source video by Freebuff (builder), independent intake review by Claude",
+        "note": "Both poses show the same generic anonymous faceless avatar on its back: low back flat on the mat, hips and knees about 90 degrees, both arms pointing at the ceiling; then the near arm reaches overhead and the far leg extends and hovers just above the mat while the opposite arm and leg stay in the start position. Contralateral movement confirmed by the near bent thigh overlapping the extended far leg. Reviewed against Jason's IMG_3451.mp4; only the exact Dead bug key uses this card."
+      }
     },
     {
       "id": 95,
@@ -3004,17 +3010,23 @@
       ],
       "slug": "easy-walk-b3fcd89e",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 6,
       "asset": "production-source/media/cga-photo-easy-walk-b3fcd89e.webp",
-      "sha256": "3f7ab7f5170204099c773f8a39b62d721152db39a085bc64a2eb7b51f3ecc7c2",
-      "bytes": 8846,
-      "width": 960,
-      "height": 640,
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "width": 1200,
+      "height": 600,
       "left": "First stride",
       "right": "Next stride",
       "cue": "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+      }
     },
     {
       "id": 135,
@@ -4272,17 +4284,23 @@
       ],
       "slug": "incline-push-up-ccc9948b",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-incline-push-up-ccc9948b.webp",
-      "sha256": "ad36d67afd164d1128a90e7a9dbd1e1444e697b6077890340917e236f1a97591",
-      "bytes": 11912,
-      "width": 960,
-      "height": 640,
+      "sha256": "407e7c89fafdedb4f75a145932fd7d30bdb6ecb0dbdb3b6dcdefbfbff4b2af1f",
+      "bytes": 65328,
+      "width": 1200,
+      "height": 600,
       "left": "Arms straight",
       "right": "Lower chest",
       "cue": "Keep your trunk braced as a unit and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: start with hands on the box under the shoulders, arms straight and one straight line from head to heels; lower with elbows bent, chest to the box edge and trunk still a straight line. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+      }
     },
     {
       "id": 192,
@@ -4314,17 +4332,23 @@
       ],
       "slug": "inverted-row-d43b218a",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-inverted-row-d43b218a.webp",
-      "sha256": "8fa640f973b04a773b7079fedac8120c46f1d034d14bdf01ca95f15c28213a4c",
-      "bytes": 12558,
-      "width": 960,
-      "height": 640,
+      "sha256": "91bc1a66e583fbe07af3f8d80e74fc725abb12937b072ec69fb24f4303769e00",
+      "bytes": 95730,
+      "width": 1200,
+      "height": 600,
       "left": "Arms extended",
       "right": "Pull chest up",
       "cue": "Hold a straight body line; pull your chest toward the handles.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: start under the bar with straight arms, heels down and body in one straight line; pull with chest to the bar, elbows back, body still straight and hips not sagging. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+      }
     },
     {
       "id": 194,
@@ -5949,17 +5973,23 @@
       ],
       "slug": "recovery-walk-25f22f40",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 11,
       "asset": "production-source/media/cga-photo-recovery-walk-25f22f40.webp",
-      "sha256": "3f7ab7f5170204099c773f8a39b62d721152db39a085bc64a2eb7b51f3ecc7c2",
-      "bytes": 8846,
-      "width": 960,
-      "height": 640,
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "width": 1200,
+      "height": 600,
       "left": "First stride",
       "right": "Next stride",
       "cue": "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+      }
     },
     {
       "id": 269,
@@ -7580,17 +7610,23 @@
       ],
       "slug": "steady-brisk-walk-618d327b",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 14,
       "asset": "production-source/media/cga-photo-steady-brisk-walk-618d327b.webp",
-      "sha256": "3f7ab7f5170204099c773f8a39b62d721152db39a085bc64a2eb7b51f3ecc7c2",
-      "bytes": 8846,
-      "width": 960,
-      "height": 640,
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "width": 1200,
+      "height": 600,
       "left": "First stride",
       "right": "Next stride",
       "cue": "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+      }
     },
     {
       "id": 345,

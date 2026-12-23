@@ -4,6 +4,12 @@
 - A waiting update activates and reloads exactly once only when nothing can be disturbed — no active/paused workout, end-of-workout flow, readiness draft, pending/dirty journal sync, focused input or preview mode. Otherwise it defers with a plain-language notice and applies after the workout. A per-build guard prevents reload loops.
 - Cache boundaries: only public static JS/CSS/media are cached in a versioned cache with bounded cleanup of old CGA caches. Navigations are network-first with a generic offline fallback; the authenticated shell, API and journal responses are never cached, so no account data can leak across sign-out or account switch.
 - Tests: `test-harness/pwa-update.check.mjs` (36 checks) covers deferral blockers, the reload guard, worker cache boundaries, bounded cleanup and build-ID wiring. Real iPhone standalone verification remains a separate device-evidence step; the permanent release gate is tracked in #221.
+## 2026-12-23 · Dead bug original two-pose photo guide (Issue #202, priority 1)
+
+- **Dead bug** (`dead-bug-9dbe1775`): replaces the original 3D pose-pair illustration with Jason's reviewed 1200 × 600 two-pose photo guide from IMG_3451.mp4 — low back flat with arms toward the ceiling, then opposite arm and leg extending. Generic anonymous faceless avatar, unbranded. Exact `Dead bug` key only; `Heel tap dead bug`, `Paused dead bug`, `Stability-ball dead bug`, `Dead bug with band`, `Bird dog` and `Hollow hold` keep their own demos.
+- The full-screen photoreal Dead bug reel is removed from `cgaPhotorealDemos`, so the photo card is now the primary demo (inline **View poses** and enlarged guide) in every template that names `Dead bug`. The reel files stay in `media-src`; no other photoreal demo changes.
+- Manifest entry, reviewed bytes/SHA-256, quality-review approval record and guide dimensions/alt updated. No programming, load, RPE, safety or journal change.
+- Tests: `jason-photo-guides.test.mjs` checks the new card, byte integrity, dimensions, review approval, variant isolation and the program templates that name Dead bug; `photoreal-demos.test.mjs` now expects 47 photoreal names over 45 assets and confirms Dead bug resolves to the photo card.
 
 ## 2026-12-23 · Session notes bottom clearance on phone (Issue #169, follow-up)
 

@@ -126,13 +126,6 @@
       "note": "One lateral cable remains connected while both hands press the handle forward without rotating the pelvis."
     },
     {
-      "exercise": "Cable pull-through",
-      "slug": "cable-pull-through-19646e03",
-      "sha256": "db4bc4e8896a27b246030faad9e697f621a9b241e1e28e59a2e56c1cd3500323",
-      "bytes": 99594,
-      "note": "Low cable from behind, rope through legs in both positions; hips back with soft knees, then stand tall without leaning back. No branding or weights held in hand."
-    },
-    {
       "exercise": "Chest-supported dumbbell row",
       "slug": "chest-supported-dumbbell-row-4ec76e74",
       "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
@@ -474,6 +467,61 @@
       "sha256": "390891c578f5551836d4ab2fb4b639d677c34f8c572695f4122f7e370464c071",
       "bytes": 55978,
       "note": "Both poses show a generic anonymous outward-facing avatar holding one dumbbell in each hand: lead foot flat on a low step with the trailing foot on the floor, then standing tall on the step. Reviewed against Jason's IMG_3502.mp4; no other step-up variant remapped."
+    },
+    {
+      "exercise": "Dead bug",
+      "slug": "dead-bug-9dbe1775",
+      "sha256": "6fd0d5ac469dfdd6e152d5eb3408e0d456481dd337acb67fa46a0f0c5543b62f",
+      "bytes": 86328,
+      "note": "Both poses show the same generic anonymous faceless avatar on its back: low back flat on the mat, hips and knees about 90 degrees, both arms pointing at the ceiling; then the near arm reaches overhead and the far leg extends and hovers just above the mat while the opposite arm and leg stay in the start position. Contralateral movement confirmed by the near bent thigh overlapping the extended far leg. Reviewed against Jason's IMG_3451.mp4; only the exact Dead bug key uses this card."
+    },
+    {
+      "exercise": "Inverted row",
+      "slug": "inverted-row-d43b218a",
+      "sha256": "91bc1a66e583fbe07af3f8d80e74fc725abb12937b072ec69fb24f4303769e00",
+      "bytes": 95730,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: start under the bar with straight arms, heels down and body in one straight line; pull with chest to the bar, elbows back, body still straight and hips not sagging. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Incline push-up",
+      "slug": "incline-push-up-ccc9948b",
+      "sha256": "407e7c89fafdedb4f75a145932fd7d30bdb6ecb0dbdb3b6dcdefbfbff4b2af1f",
+      "bytes": 65328,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: start with hands on the box under the shoulders, arms straight and one straight line from head to heels; lower with elbows bent, chest to the box edge and trunk still a straight line. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Easy walk",
+      "slug": "easy-walk-b3fcd89e",
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Steady brisk walk",
+      "slug": "steady-brisk-walk-618d327b",
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Recovery walk",
+      "slug": "recovery-walk-25f22f40",
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Cable pull-through",
+      "slug": "cable-pull-through-19646e03",
+      "sha256": "1fcfbe2cf0d43c187aa6e11879ffee90532894a59790670932457f09f6c09260",
+      "bytes": 62148,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: a single cable runs from the low pulley behind the near leg, between the legs, to one two-handed D-handle; hinge with hips back, soft knees and flat back facing away from the stack; stand with hips extended and the handle at the hips. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
     }
   ],
   "rejected": [
@@ -784,10 +832,6 @@
       "slug": "db-reverse-lunge-69d273b2"
     },
     {
-      "exercise": "Dead bug",
-      "slug": "dead-bug-9dbe1775"
-    },
-    {
       "exercise": "Decline push-up",
       "slug": "decline-push-up-4aeb8698"
     },
@@ -902,10 +946,6 @@
     {
       "exercise": "Easy treadmill walk",
       "slug": "easy-treadmill-walk-88d783b0"
-    },
-    {
-      "exercise": "Easy walk",
-      "slug": "easy-walk-b3fcd89e"
     },
     {
       "exercise": "Easy walk outdoors",
@@ -1084,16 +1124,8 @@
       "slug": "hip-thrust-f8b4300d"
     },
     {
-      "exercise": "Incline push-up",
-      "slug": "incline-push-up-ccc9948b"
-    },
-    {
       "exercise": "Inverted barbell row",
       "slug": "inverted-barbell-row-efbe484b"
-    },
-    {
-      "exercise": "Inverted row",
-      "slug": "inverted-row-d43b218a"
     },
     {
       "exercise": "Jumping lunges",
@@ -1350,10 +1382,6 @@
     {
       "exercise": "Rear-delt raise",
       "slug": "rear-delt-raise-7d0186c8"
-    },
-    {
-      "exercise": "Recovery walk",
-      "slug": "recovery-walk-25f22f40"
     },
     {
       "exercise": "Relaxed outdoor walk",
@@ -1634,10 +1662,6 @@
     {
       "exercise": "Steady bike",
       "slug": "steady-bike-ab9cdf60"
-    },
-    {
-      "exercise": "Steady brisk walk",
-      "slug": "steady-brisk-walk-618d327b"
     },
     {
       "exercise": "Steady incline walk",
