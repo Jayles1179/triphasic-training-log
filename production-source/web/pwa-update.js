@@ -117,11 +117,14 @@
     if (!banner) {
       banner = document.createElement("div");
       banner.setAttribute("role", "status");
-      banner.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));" +
+      // Sit above the timer dock / PT bubble (bottom ~10-16px, z 40/60)
+      // so the deferral notice never covers workout controls (#169).
+      banner.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));" +
         "z-index:9999;background:#12161C;color:#F5F7FA;border:1px solid #FF5A1F;border-radius:14px;" +
         "padding:12px 14px;font:14px/1.4 system-ui;display:flex;gap:10px;align-items:center;justify-content:space-between";
       document.body.appendChild(banner);
     }
+    banner.style.pointerEvents = canApply ? "auto" : "none";
     banner.innerHTML = "";
     var label = document.createElement("span");
     label.textContent = text;
