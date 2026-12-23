@@ -4,6 +4,19 @@ Canonical handoff record for Issues, batches and agent coordination (Issue #174)
 Every handoff records: changed files, script/test output, open risk, next
 command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
+## Permanent continuity procedure — all four agents (Issue #219)
+
+Use the latest assigned issue checkpoint for every active batch. Historical
+handoffs below are evidence, not a claim about today's branch or status. On
+pause, capacity warning, blocked connection, media delivery or transfer of
+ownership, record the template below on the tracking issue. Push coherent
+recoverable work only to the assigned branch. For approved media include the
+repository branch/path, exact exercise key and SHA/checksum plus review
+record. The receiver acknowledges on the issue; a direct app-to-app or desktop
+connection is optional, not a required handoff channel. Never create a second
+builder or self-audit. Update these canonical records only through the existing
+protected governance process. See `CLAUDE.md` for the standing requirement.
+
 ## Current handoff — Issue #209 freeze lift
 
 - **Batch / issue:** Issue #209, owner-authored, carries `GOVERNANCE-AUTHORIZED`
@@ -160,12 +173,13 @@ permissions, destructive database changes and spending still go to Jason.
   `workflow_run` and `issue_comment` and posts commit statuses. Untrusted PR
   code is never executed.
 
-## Handoff template
+## Handoff / session checkpoint template (post on the assigned issue)
 
-- **Batch / issue:**
-- **Branch / base SHA:**
-- **Builder / independent auditor:**
-- **Changed files:**
-- **Script/test output (exact commit):**
-- **Open risk:**
-- **Next command:**
+- **UTC timestamp / batch / issue:**
+- **Outgoing / receiving agent; builder / independent auditor:**
+- **Branch / base SHA / full last verified remote head SHA / PR and state:**
+- **Completed milestone / changed files / asset path, exact key, checksum and review (if applicable):**
+- **Exact script/test commands and output at that SHA (or not run):**
+- **Uncommitted or untested work / remaining task / blocker and open risk:**
+- **Literal next command or action; one required resume step if unavailable:**
+- **Receiver acknowledgment (on issue, when actually available):**
