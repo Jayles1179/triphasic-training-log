@@ -101,5 +101,61 @@ check("app exposes workout safety state", web("app.js").includes("cgaPwaSafetySt
 check("journal exposes sync safety state", web("journal.js").includes("cgaJournalSyncState"));
 check("manifest is standalone CGA", JSON.parse(web("manifest.webmanifest")).display === "standalone");
 
+// --- Multi-tab / multi-instance coordination (preflight regression) -----
+const now = 1000000;
+const idleA = {id: "A", t: now, blockers: []};
+const workoutB = {id: "B", t: now, blockers: ["active-workout"]};
+check("idle tab A sees active-workout tab B as blocker",
+  api.otherClientBlockers([idleA, workoutB], now, "A").includes("other-client:active-workout"));
+check("workout tab B does not reload when idle tab A updates",
+  api.reloadDecision({...safe, activeWorkout: true}, [], false) === "defer");
+check("idle tab A defers activation while tab B has dirty journal",
+  api.reloadDecision(safe, api.otherClientBlockers(
+    [idleA, {id: "B", t: now, blockers: ["journal-sync"]}], now, "A"), false) === "defer");
+check("workout starting between check and activation defers reload",
+  api.reloadDecision({...safe, activeWorkout: true}, [], false) === "defer");
+check("all clients idle reloads once", api.reloadDecision(safe, [], false) === "reload");
+check("already-reloaded build skips (no loop)", api.reloadDecision(safe, [], true) === "skip");
+check("stale closed-tab heartbeat does not block forever",
+  api.otherClientBlockers([{id: "B", t: now - 60000, blockers: ["active-workout"]}], now, "A").length === 0);
+check("malformed other-client entry is unsafe (fail closed)",
+  api.otherClientBlockers([{id: "B", t: now, blockers: null}], now, "A").length > 0);
+check("missing entries list is unsafe", api.otherClientBlockers(null, now, "A").length > 0);
+const pageSrc = web("pwa-update.js");
+check("controllerchange rechecks safety before reload",
+  /controllerchange[\s\S]{0,600}cgaReloadDecision\(gatherSafetyState\(\)/.test(pageSrc));
+check("missing safety hook treated unsafe",
+  pageSrc.includes('cgaPwaSafetyState !== "function"') && pageSrc.includes("storageUnavailable: true"));
+check("failed heartbeat/storage write treated unsafe", pageSrc.includes("heartbeatOk = false"));
+
+// --- Install-time precache privacy + query isolation ---------------------
+async function installWith(headersByPath) {
+  const putPaths = [];
+  const cache = {add: async p => { putPaths.push("ADD:" + p); },
+    match: async () => undefined, put: async req => { putPaths.push(typeof req === "string" ? req : req.url); }};
+  const handlers = {};
+  const ctx = vm.createContext({console, URL, Response, Promise,
+    location: {origin: "https://app.cgaathletics.fit"},
+    caches: {open: async () => cache, keys: async () => [], delete: async () => true},
+    fetch: async path => new Response("x", {headers: headersByPath[path] || {"Cache-Control": "public, no-cache"}})});
+  ctx.self = ctx;
+  ctx.self.addEventListener = (t, fn) => { handlers[t] = fn; };
+  ctx.self.skipWaiting = () => {}; ctx.self.clients = {claim: async () => {}};
+  vm.runInContext(web("sw.js"), ctx);
+  let waited; handlers.install({waitUntil: p => { waited = p; }});
+  await waited;
+  return putPaths;
+}
+const precached = await installWith({
+  "/app.js": {"Cache-Control": "private, no-store"},
+  "/style.css": {"Cache-Control": "public", "Set-Cookie": "session=secret"},
+  "/journal.js": {"Cache-Control": "no-store"}});
+check("install precache never uses cache.add (bypasses cacheability)",
+  !precached.some(p => p.startsWith("ADD:")));
+check("install precache stores no private/no-store/Set-Cookie response",
+  !precached.includes("/app.js") && !precached.includes("/style.css") && !precached.includes("/journal.js"));
+check("install precache stores verified public static assets", precached.includes("/pwa-update.js"));
+check("query variants isolated (no ignoreSearch match)", !web("sw.js").includes("ignoreSearch"));
+
 console.log(`\n${passed}/${passed + failed} pwa-update checks passed`);
 process.exit(failed ? 1 : 0);
