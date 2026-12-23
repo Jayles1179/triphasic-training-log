@@ -609,6 +609,7 @@ async function appDeleteAccount(env, row, body) {
     ["DELETE FROM connected_sources WHERE user_id = ?", [id]],
     ["DELETE FROM imported_workouts WHERE user_id = ?", [id]],
     ["DELETE FROM support_requests WHERE user_id = ?", [id]],
+    ["DELETE FROM risk_acknowledgments WHERE user_id = ?", [id]],
     ["DELETE FROM entitlements WHERE user_id = ?", [id]],
     ["UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],
     ["DELETE FROM app_logins WHERE user_id = ?", [id]],

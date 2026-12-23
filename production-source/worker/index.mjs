@@ -384,6 +384,7 @@ function shellFor(account, fill = {}) {
       ? `<meta name="account-moved" content="${fill.movedFrom}>${account.id}">\n<script>${deviceCacheMoveScript(fill.movedFrom, account.id)}</script>\n<meta name="journal-account"`
       : '<meta name="journal-account"')
     .replace("__SCREENING__", () => esc(fill.screening ?? ""))
+    .replace("__RISK_ACK__", () => esc(fill.riskAck ?? '{"active":false}'))
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
     .replace("__PROGRAM_SCRIPT__", page.script)
@@ -2201,6 +2202,13 @@ const worker = {
         return json({profile, updatedAt: now});
       } catch { return json({error:"Profile temporarily unavailable"}, 503); }
     }
+    if (url.pathname === "/api/risk-ack") {
+      try {
+        return await riskAckRoute(request, env, account, url);
+      } catch {
+        return json({error:"Risk acknowledgment temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/api/screening") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (!account.member) return json({error:"Screening is for member accounts"}, 403);
@@ -2397,6 +2405,7 @@ const worker = {
         journalId:journalIdFor(account, resolved.program),
         movedFrom:await movedFromId(env, account.id),
         screening:screeningFillFor(account),
+        riskAck:JSON.stringify(await riskAckMetaFor(env, account)),
         programsLink:resolved.entitlements.length > 1
           ? '<a class="members-link" href="/programs">My programs</a>' : ""
       });
