@@ -1,0 +1,105 @@
+// PWA update lifecycle checks (Issue #122).
+// Covers: safe-deferral blockers, one-time reload guard, service-worker
+// cache boundaries (never cache private/API/navigation), bounded old-cache
+// cleanup, skipWaiting only on page message, and build-ID stamping wiring.
+// Run: node test-harness/pwa-update.check.mjs
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+
+let passed = 0, failed = 0;
+const check = (name, cond) => { cond ? passed++ : failed++; console.log((cond ? "PASS  " : "FAIL  ") + name); };
+const web = name => readFileSync(new URL("../production-source/web/" + name, import.meta.url), "utf8");
+
+// --- Page-side decision logic -------------------------------------------
+const pageCtx = vm.createContext({console});
+vm.runInContext(web("pwa-update.js"), pageCtx);
+const api = pageCtx.cgaPwaUpdate;
+check("pwa-update exposes decision logic", !!api && typeof api.safeToUpdate === "function");
+const safe = {preview:false, activeWorkout:false, endFlow:false, readinessDraft:false,
+  journalDirty:false, journalSyncing:false, pendingResets:false, focusedInput:false, storageUnavailable:false};
+check("idle state is safe to update", api.safeToUpdate(safe) === true);
+for (const [key, label] of [["activeWorkout","active/paused workout defers"],
+    ["endFlow","end-of-workout flow defers"], ["readinessDraft","readiness draft defers"],
+    ["journalDirty","dirty journal defers"], ["journalSyncing","journal sync in flight defers"],
+    ["pendingResets","pending journal reset defers"], ["focusedInput","focused input defers"],
+    ["preview","preview mode defers"], ["storageUnavailable","unavailable storage defers"]])
+  check(label, api.safeToUpdate({...safe, [key]: true}) === false);
+check("unknown state defers (fail closed)", api.safeToUpdate(null) === false);
+
+// --- No reload loop ------------------------------------------------------
+const store = new Map();
+const storage = {getItem: k => store.get(k) ?? null, setItem: (k,v) => store.set(k,v)};
+check("first reload for a build allowed", api.shouldReload(storage, "build-b") === true);
+api.markReloaded(storage, "build-b");
+check("second reload for same build blocked (no loop)", api.shouldReload(storage, "build-b") === false);
+check("a later build may reload once again", api.shouldReload(storage, "build-c") === true);
+check("broken storage never reloads", api.shouldReload({getItem(){throw new Error("x")}}, "b") === false);
+
+// --- Service worker behaviour (mocked SW globals) ------------------------
+function loadWorker() {
+  const handlers = {};
+  const deleted = [], put = [];
+  const cache = {add: async () => {}, match: async () => undefined,
+    put: async (req) => { put.push(typeof req === "string" ? req : req.url); }};
+  const ctx = vm.createContext({
+    console, URL, Response, Promise,
+    location: {origin: "https://app.cgaathletics.fit"},
+    caches: {
+      open: async () => cache,
+      keys: async () => ["cga-static-oldbuild", "cga-static-__CGA_BUILD_ID__", "other-app-cache"],
+      delete: async name => { deleted.push(name); return true; }
+    },
+    fetch: async () => new Response("ok", {headers: {"Cache-Control": "public, no-cache"}})
+  });
+  ctx.self = ctx;
+  ctx.self.addEventListener = (type, fn) => { handlers[type] = fn; };
+  ctx.self.skipWaiting = () => { ctx.__skipped = true; };
+  ctx.self.clients = {claim: async () => { ctx.__claimed = true; }};
+  vm.runInContext(web("sw.js"), ctx);
+  return {ctx, handlers, deleted, put};
+}
+const sw = loadWorker();
+check("worker registers install/activate/fetch/message", ["install","activate","fetch","message"].every(t => sw.handlers[t]));
+check("install does not skipWaiting (page-controlled activation)", !sw.ctx.__skipped);
+let waited;
+sw.handlers.activate({waitUntil: p => { waited = p; }});
+await waited;
+check("activate deletes only old CGA caches", JSON.stringify(sw.deleted) === JSON.stringify(["cga-static-oldbuild"]));
+sw.handlers.message({data: {type: "CGA_SKIP_WAITING"}});
+check("skipWaiting only on explicit page message", sw.ctx.__skipped === true);
+
+async function fetchHandled(url, mode = "cors", method = "GET") {
+  let responded = null;
+  sw.handlers.fetch({request: {url, mode, method}, respondWith: p => { responded = p; }});
+  if (responded) await responded.catch(() => null);
+  return responded !== null;
+}
+check("API/journal requests are network-only (not intercepted)",
+  await fetchHandled("https://app.cgaathletics.fit/api/journal") === false);
+check("version.json is network-only", await fetchHandled("https://app.cgaathletics.fit/version.json") === false);
+check("signin is network-only", await fetchHandled("https://app.cgaathletics.fit/signin") === false);
+check("non-GET is never intercepted", await fetchHandled("https://app.cgaathletics.fit/app.js", "cors", "POST") === false);
+check("cross-origin is never intercepted", await fetchHandled("https://example.com/app.js") === false);
+check("navigation is network-first with offline fallback (intercepted, shell never cached)",
+  await fetchHandled("https://app.cgaathletics.fit/", "navigate") === true);
+check("public static JS is cache-managed", await fetchHandled("https://app.cgaathletics.fit/app.js?v=1") === true);
+check("only static assets were put in cache", sw.put.every(u => /\.(js|css|webp|mp4|webmanifest)/.test(u)));
+
+// --- Wiring: build stamp, worker routes, shell ---------------------------
+const build = readFileSync(new URL("../production-source/scripts/build.mjs", import.meta.url), "utf8");
+check("build stamps build ID into sw.js and pwa-update.js",
+  build.includes('"/sw.js", "/pwa-update.js"') && build.includes("__CGA_BUILD_ID__"));
+check("build publishes version.json", build.includes('assets["/version.json"]'));
+const worker = readFileSync(new URL("../production-source/worker/index.mjs", import.meta.url), "utf8");
+check("worker serves version.json no-store before auth",
+  worker.includes('"/version.json"') && worker.includes('"no-store"'));
+check("worker serves manifest", worker.includes('"/manifest.webmanifest"'));
+const index = web("index.html");
+check("shell links manifest and loads pwa-update.js",
+  index.includes('rel="manifest"') && index.includes("pwa-update.js"));
+check("app exposes workout safety state", web("app.js").includes("cgaPwaSafetyState"));
+check("journal exposes sync safety state", web("journal.js").includes("cgaJournalSyncState"));
+check("manifest is standalone CGA", JSON.parse(web("manifest.webmanifest")).display === "standalone");
+
+console.log(`\n${passed}/${passed + failed} pwa-update checks passed`);
+process.exit(failed ? 1 : 0);
