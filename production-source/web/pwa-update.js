@@ -36,7 +36,32 @@
     catch (e) { return false; } // no storage: never risk a reload loop
   }
   function cgaMarkReloaded(storage, buildId) {
-    try { storage.setItem(RELOAD_GUARD_PREFIX + buildId, "1"); } catch (e) { /* guarded above */ }
+    try { storage.setItem(RELOAD_GUARD_PREFIX + buildId, "1"); return true; }
+    catch (e) { return false; } // failed write: caller must treat as unsafe
+  }
+  // Cross-client coordination (multi-tab / installed-app instances):
+  // every client heartbeats its blockers to localStorage; activation and
+  // reload are deferred while ANY fresh same-origin client is unsafe.
+  var CLIENT_PREFIX = "cga-pwa-client-";
+  var CLIENT_FRESH_MS = 15000;
+  function cgaOtherClientBlockers(entries, nowMs, selfId) {
+    var blockers = [];
+    if (!entries) return ["unknown-state"];
+    entries.forEach(function (e) {
+      if (!e || e.id === selfId) return;
+      if (typeof e.t !== "number" || nowMs - e.t > CLIENT_FRESH_MS) return; // stale: closed tab
+      if (!Array.isArray(e.blockers)) { blockers.push("unknown-state"); return; }
+      e.blockers.forEach(function (b) { blockers.push("other-client:" + b); });
+    });
+    return blockers;
+  }
+  // Reload decision at controllerchange time, rechecked in EVERY client:
+  // a client that did not initiate must not reload while unsafe.
+  function cgaReloadDecision(ownState, otherBlockers, alreadyReloaded) {
+    if (alreadyReloaded) return "skip";
+    if (!cgaSafeToUpdate(ownState)) return "defer";
+    if (!otherBlockers || otherBlockers.length) return "defer";
+    return "reload";
   }
 
   var api = {
@@ -44,18 +69,25 @@
     blockers: cgaUpdateBlockers,
     safeToUpdate: cgaSafeToUpdate,
     shouldReload: cgaShouldReload,
-    markReloaded: cgaMarkReloaded
+    markReloaded: cgaMarkReloaded,
+    otherClientBlockers: cgaOtherClientBlockers,
+    reloadDecision: cgaReloadDecision,
+    clientPrefix: CLIENT_PREFIX
   };
   if (typeof globalThis !== "undefined") globalThis.cgaPwaUpdate = api;
   if (typeof document === "undefined" || typeof navigator === "undefined") return;
 
   function gatherSafetyState() {
     var app = {};
-    try { app = (typeof globalThis.cgaPwaSafetyState === "function" && globalThis.cgaPwaSafetyState()) || {}; }
-    catch (e) { app = {activeWorkout: true}; } // unknown: defer, never disturb
+    try {
+      if (typeof globalThis.cgaPwaSafetyState !== "function") app = {activeWorkout: true};
+      else app = globalThis.cgaPwaSafetyState() || {activeWorkout: true};
+    } catch (e) { app = {activeWorkout: true}; } // unknown/missing hook: defer, never disturb
     var journal = {};
-    try { journal = (typeof globalThis.cgaJournalSyncState === "function" && globalThis.cgaJournalSyncState()) || {}; }
-    catch (e) { journal = {dirty: true}; }
+    try {
+      if (typeof globalThis.cgaJournalSyncState !== "function") journal = {dirty: true, storageUnavailable: true};
+      else journal = globalThis.cgaJournalSyncState() || {dirty: true, storageUnavailable: true};
+    } catch (e) { journal = {dirty: true, storageUnavailable: true}; }
     var active = document.activeElement;
     var focusedInput = !!active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "") &&
       active.type !== "button" && active.type !== "checkbox";
@@ -72,6 +104,37 @@
       focusedInput: focusedInput
     };
   }
+
+  var clientId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var heartbeatOk = true;
+  function heartbeat() {
+    try {
+      localStorage.setItem(CLIENT_PREFIX + clientId, JSON.stringify(
+        {id: clientId, t: Date.now(), blockers: cgaUpdateBlockers(gatherSafetyState())}));
+      heartbeatOk = true;
+    } catch (e) { heartbeatOk = false; } // failed write = unsafe
+  }
+  function otherBlockers() {
+    var entries = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(CLIENT_PREFIX) !== 0) continue;
+        try { entries.push(JSON.parse(localStorage.getItem(k))); }
+        catch (e) { entries.push({id: k, t: Date.now(), blockers: null}); }
+      }
+    } catch (e) { return ["storage-unavailable"]; }
+    if (!heartbeatOk) return ["storage-unavailable"];
+    return cgaOtherClientBlockers(entries, Date.now(), clientId);
+  }
+  heartbeat();
+  setInterval(heartbeat, 5000);
+  window.addEventListener("beforeunload", function () {
+    try { localStorage.removeItem(CLIENT_PREFIX + clientId); } catch (e) {}
+  });
+  window.addEventListener("storage", function (e) {
+    if (e.key && e.key.indexOf(CLIENT_PREFIX) === 0) maybeApplyUpdate(false);
+  });
 
   var registration = null;
   var pendingBuildId = null;
@@ -109,13 +172,17 @@
   function maybeApplyUpdate(userTapped) {
     var worker = waitingWorker();
     if (!worker || !pendingBuildId) return;
-    if (!cgaSafeToUpdate(gatherSafetyState())) {
+    heartbeat();
+    if (!cgaSafeToUpdate(gatherSafetyState()) || otherBlockers().length) {
       showBanner("A CGA update is ready. It will apply after your workout — nothing will interrupt this session.", false);
       scheduleRecheck();
       return;
     }
     if (!userTapped && !cgaShouldReload(sessionStorage, pendingBuildId)) { hideBanner(); return; }
-    cgaMarkReloaded(sessionStorage, pendingBuildId);
+    if (!cgaMarkReloaded(sessionStorage, pendingBuildId)) {
+      showBanner("A CGA update is ready. It will apply after your workout — nothing will interrupt this session.", false);
+      scheduleRecheck(); return;
+    }
     hideBanner();
     worker.postMessage({type: "CGA_SKIP_WAITING"});
     // controllerchange (below) performs the single reload.
@@ -123,7 +190,15 @@
 
   function scheduleRecheck() {
     if (recheckTimer) return;
-    recheckTimer = setTimeout(function () { recheckTimer = null; maybeApplyUpdate(false); }, 30000);
+    recheckTimer = setTimeout(function () {
+      recheckTimer = null;
+      if (waitingWorker()) { maybeApplyUpdate(false); return; }
+      // Worker already activated by another client: reload once when safe.
+      if (pendingBuildId && cgaReloadDecision(gatherSafetyState(), otherBlockers(),
+          !cgaShouldReload(sessionStorage, pendingBuildId)) === "reload" &&
+          cgaMarkReloaded(sessionStorage, pendingBuildId)) location.reload();
+      else if (pendingBuildId) scheduleRecheck();
+    }, 30000);
   }
 
   function onUpdateReady(buildId) {
@@ -175,6 +250,18 @@
     var reloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (reloading || !pendingBuildId) return;
+      // Recheck safety in THIS client at activation time, whoever
+      // initiated: an idle tab must never reload a workout tab.
+      heartbeat();
+      var decision = cgaReloadDecision(gatherSafetyState(), otherBlockers(),
+        !cgaShouldReload(sessionStorage, pendingBuildId));
+      if (decision === "defer") {
+        showBanner("A CGA update is ready. It will apply after your workout — nothing will interrupt this session.", false);
+        scheduleRecheck();
+        return;
+      }
+      if (decision === "skip") return;
+      if (!cgaMarkReloaded(sessionStorage, pendingBuildId)) { scheduleRecheck(); return; }
       reloading = true;
       location.reload();
     });
