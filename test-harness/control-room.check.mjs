@@ -394,6 +394,10 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
     /Your plan setup/.test(setup()?.querySelector("summary")?.textContent ?? "") && setup()?.open === true && !/Template setup/.test(viewText(dom)));
   check("new member: Start today's workout shows at the top of the open plan setup",
     setup()?.querySelector("[data-rpe-start-now]")?.textContent.trim() === "Start today's workout");
+  check("new member: a short hint under the button points to the equipment list below",
+    setup()?.querySelector("[data-rpe-start-hint]")?.textContent.trim() === "Training with less equipment? Check your list below first." &&
+    setup()?.querySelector("[data-rpe-start-now]")?.nextElementSibling === setup()?.querySelector("[data-rpe-start-hint]") &&
+    !!setup()?.querySelector("[data-rpe-gear]"));
   let startClicked = false;
   const stopStart = event => { startClicked = true; event.stopImmediatePropagation(); };
   doc.querySelector("#start-workout")?.addEventListener("click", stopStart, true);
@@ -404,8 +408,8 @@ const viewText = dom => dom.window.document.querySelector("#view")?.textContent 
   dom.window.render();
   check("plan setup: folds to a one-line summary once a workout has been started",
     setup()?.open === false && /· Edit/.test(setup()?.querySelector(".rpe-setup-summary")?.textContent ?? ""));
-  check("plan setup: the new-member Start button disappears once training starts",
-    !setup()?.querySelector("[data-rpe-start-now]"));
+  check("plan setup: the new-member Start button and its equipment hint disappear once training starts",
+    !setup()?.querySelector("[data-rpe-start-now]") && !setup()?.querySelector("[data-rpe-start-hint]"));
   setup().querySelector("summary").click();
   doc.querySelector('button[data-rpe-exp="experienced"]')?.click();
   check("plan setup: a member who opened it keeps it open while changing a setting",

@@ -1,3 +1,8 @@
+## 2026-12-23 · New-member equipment hint under the start button (Issue #169, priority 2)
+
+- On a template program's first visit, the **Start today's workout** button now has one short line underneath: "Training with less equipment? Check your list below first." The plan setup assumes a full home gym, so a member with less gear is pointed at the equipment list before they start. The line disappears with the button once training starts.
+- Tests: `control-room.check.mjs` checks the hint sits directly under the button, points at the equipment checkboxes, and disappears once training starts. The live readiness smoke checks the hint text, marker and style on the deployed app.
+
 ## 2026-12-23 · Campaign attribution phase 1: verified trials and first paid conversions (Issue #205, priority 3)
 
 - **First-party campaign token:** a registered campaign landing visit now sets an opaque random token (`cga_attr`, HttpOnly, Secure, SameSite=Lax, Domain=cgaathletics.fit, 30-day limit) and stores only its hash with the allowlisted campaign fields. The token has no personal data. Bots, deployment checks, unregistered tags and browsers sending Sec-GPC or DNT get no token. Existing tagged click counters are unchanged.
