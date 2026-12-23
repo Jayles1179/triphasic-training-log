@@ -42,7 +42,7 @@ function loadWorker() {
   const cache = {add: async () => {}, match: async () => undefined,
     put: async (req) => { put.push(typeof req === "string" ? req : req.url); }};
   const ctx = vm.createContext({
-    console, URL, Response, Promise,
+    console, URL, Response, Promise, MessageChannel, setTimeout, clearTimeout,
     location: {origin: "https://app.cgaathletics.fit"},
     caches: {
       open: async () => cache,
@@ -54,7 +54,7 @@ function loadWorker() {
   ctx.self = ctx;
   ctx.self.addEventListener = (type, fn) => { handlers[type] = fn; };
   ctx.self.skipWaiting = () => { ctx.__skipped = true; };
-  ctx.self.clients = {claim: async () => { ctx.__claimed = true; }};
+  ctx.self.clients = {claim: async () => { ctx.__claimed = true; }, matchAll: async () => ctx.__clients || []};
   vm.runInContext(web("sw.js"), ctx);
   return {ctx, handlers, deleted, put};
 }
@@ -116,10 +116,14 @@ check("workout starting between check and activation defers reload",
   api.reloadDecision({...safe, activeWorkout: true}, [], false) === "defer");
 check("all clients idle reloads once", api.reloadDecision(safe, [], false) === "reload");
 check("already-reloaded build skips (no loop)", api.reloadDecision(safe, [], true) === "skip");
-check("stale suspended workout client still blocks (suspended != closed)",
-  api.otherClientBlockers([{id: "B", t: now - 60000, blockers: ["active-workout"]}], now, "A").length > 0);
-check("stale last-safe heartbeat does not block",
-  api.otherClientBlockers([{id: "B", t: now - 60000, blockers: []}], now, "A").length === 0);
+check("worker protocol: all-safe acks activate",
+  sw.ctx.cgaActivationDecision([{blockers: []}, {blockers: []}], 2).activate === true);
+check("worker protocol: one workout ack defers",
+  sw.ctx.cgaActivationDecision([{blockers: []}, {blockers: ["active-workout"]}], 2).activate === false);
+check("worker protocol: unresponsive enumerated client defers (fail closed)",
+  sw.ctx.cgaActivationDecision([{blockers: []}, null], 2).activate === false);
+check("worker protocol: closed client not enumerated, no false-block",
+  sw.ctx.cgaActivationDecision([{blockers: []}], 1).activate === true);
 check("initiator sequence reloads: guard unset at controllerchange",
   api.reloadDecision(safe, [], !api.shouldReload(storage, "build-new")) === "reload");
 check("guard committed only before genuine reload (source order)",
@@ -132,7 +136,10 @@ check("controllerchange rechecks safety before reload",
   /controllerchange[\s\S]{0,600}cgaReloadDecision\(gatherSafetyState\(\)/.test(pageSrc));
 check("missing safety hook treated unsafe",
   pageSrc.includes('cgaPwaSafetyState !== "function"') && pageSrc.includes("storageUnavailable: true"));
-check("failed heartbeat/storage write treated unsafe", pageSrc.includes("heartbeatOk = false"));
+check("page answers worker safety queries with fresh state",
+  pageSrc.includes("CGA_SAFETY_QUERY") && pageSrc.includes("cgaUpdateBlockers(gatherSafetyState())"));
+check("activation via worker enumeration protocol, not heartbeat",
+  pageSrc.includes("CGA_REQUEST_ACTIVATION") && !pageSrc.includes("localStorage.setItem(CLIENT_PREFIX"));
 
 // --- Install-time precache privacy + query isolation ---------------------
 async function installWith(headersByPath) {
@@ -140,7 +147,7 @@ async function installWith(headersByPath) {
   const cache = {add: async p => { putPaths.push("ADD:" + p); },
     match: async () => undefined, put: async req => { putPaths.push(typeof req === "string" ? req : req.url); }};
   const handlers = {};
-  const ctx = vm.createContext({console, URL, Response, Promise,
+  const ctx = vm.createContext({console, URL, Response, Promise, MessageChannel, setTimeout, clearTimeout,
     location: {origin: "https://app.cgaathletics.fit"},
     caches: {open: async () => cache, keys: async () => [], delete: async () => true},
     fetch: async path => new Response("x", {headers: headersByPath[path] || {"Cache-Control": "public, no-cache"}})});
@@ -162,6 +169,23 @@ check("install precache stores no private/no-store/Set-Cookie response",
   !precached.includes("/app.js") && !precached.includes("/style.css") && !precached.includes("/journal.js"));
 check("install precache stores verified public static assets", precached.includes("/pwa-update.js"));
 check("query variants isolated (no ignoreSearch match)", !web("sw.js").includes("ignoreSearch"));
+
+// Simulated clients through the actual worker message handler
+async function activationWith(clients) {
+  const w = loadWorker(); w.ctx.__clients = clients;
+  let waited; const port = {msgs: [], postMessage(m) { this.msgs.push(m); }};
+  w.handlers.message({data: {type: "CGA_REQUEST_ACTIVATION"}, ports: [port], waitUntil: p => { waited = p; }});
+  await waited;
+  return {skipped: !!w.ctx.__skipped, msgs: port.msgs};
+}
+const mkClient = blockers => ({postMessage(msg, ports) { ports[0].postMessage({blockers}); }});
+const act1 = await activationWith([mkClient([]), mkClient(["active-workout"])]);
+check("idle A + workout B: worker does not activate, deferral returned",
+  act1.skipped === false && act1.msgs[0]?.type === "CGA_ACTIVATION_DEFERRED");
+const act2 = await activationWith([mkClient([]), mkClient([])]);
+check("all clients safe: worker activates", act2.skipped === true);
+const act3 = await activationWith([mkClient([])]);
+check("workout client closed (not enumerated): activation proceeds", act3.skipped === true);
 
 console.log(`\n${passed}/${passed + failed} pwa-update checks passed`);
 process.exit(failed ? 1 : 0);
