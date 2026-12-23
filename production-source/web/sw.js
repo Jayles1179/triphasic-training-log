@@ -50,9 +50,18 @@ function cgaResponseCacheable(response) {
 }
 
 self.addEventListener("install", event => {
-  // Precache best-effort per file: one missing asset must not block install.
+  // Precache best-effort per file through the SAME cacheability checks as
+  // fetch-time caching: only explicitly listed public static resources,
+  // never private/no-store/Set-Cookie/authenticated responses.
   event.waitUntil(caches.open(CGA_CACHE).then(cache =>
-    Promise.all(CGA_PRECACHE.map(path => cache.add(path).catch(() => null)))));
+    Promise.all(CGA_PRECACHE.map(path => {
+      const url = new URL(path, self.location.origin);
+      if (!cgaIsCacheableStatic(url) || cgaIsNetworkOnly(url)) return null;
+      return fetch(path, {credentials: "same-origin"}).then(response => {
+        if (!cgaResponseCacheable(response)) return null;
+        return cache.put(path, response.clone());
+      }).catch(() => null);
+    }))));
   // Deliberately no skipWaiting here: activation is page-controlled.
 });
 
@@ -86,7 +95,7 @@ self.addEventListener("fetch", event => {
   }
   if (!cgaIsCacheableStatic(url)) return;
   event.respondWith(caches.open(CGA_CACHE).then(async cache => {
-    const cached = await cache.match(request, {ignoreSearch: true});
+    const cached = await cache.match(request) // exact query: variants isolated;
     const network = fetch(request).then(response => {
       if (cgaResponseCacheable(response)) cache.put(request, response.clone()).catch(() => null);
       return response;
