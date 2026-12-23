@@ -515,9 +515,11 @@ async function signin(request, env, url) {
     let app = null;
     try { app = await appWebLogin(env, form.get("email"), form.get("password") ?? ""); } catch { app = null; }
     if (!app) return failed();
-    await attributionBind(env, request, app.userId);
-    return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/",
-      "Set-Cookie":SESSION_COOKIE + "=" + app.sessionHash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE}});
+    const headers = new Headers({...responseHeaders, "Location":"/",
+      "Set-Cookie":SESSION_COOKIE + "=" + app.sessionHash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE});
+    const clear = await attributionClaim(env, request, app.userId);
+    if (clear) headers.append("Set-Cookie", clear);
+    return new Response(null, {status:303, headers});
   }
   // Compare against every configured account's PIN (no early exit, so the
   // timing does not say which account a near-miss belonged to).
@@ -2101,9 +2103,6 @@ const worker = {
     const membershipResponse = await membershipRoutes(request, env, url);
     if (membershipResponse) return membershipResponse;
     const account = await accountForRequest(request, env);
-    // First-party campaign attribution (Issue #205): bind a visitor's unexpired
-    // campaign token to the signed-in account once. No-op without the cookie.
-    if (account) await attributionBind(env, request, account.id);
     // Connected equipment and trackers: the page, imports and the
     // (off-until-configured) Strava routes — worker/connected.mjs.
     const connectedResponse = await connectedRoutes(request, env, account, url, ctx);
@@ -2413,6 +2412,24 @@ const worker = {
 // pattern, renewed only when the selection the request presented is
 // the one that still resolves for the member. The gateway hosts never
 // see app cookies and are skipped outright.
+// First-party campaign attribution (Issue #205): bind a visitor's unexpired
+// campaign token to the signed-in account once, then clear the cookie, so
+// later signed-in requests cost no attribution work. Signs-in and handoff
+// responses bind directly and clear the same cookie themselves.
+async function withAttributionCookie(request, env, response) {
+  const url = new URL(request.url);
+  if (url.hostname === "www.cgaathletics.fit" || url.hostname === "cgaathletics.fit") return response;
+  if (isStaticAssetRequest(request, url)) return response;
+  if (!attributionCookie(request)) return response;
+  let account = null;
+  try { account = await accountForRequest(request, env); } catch { account = null; }
+  if (!account) return response;
+  const clear = await attributionClaim(env, request, account.id);
+  if (!clear) return response;
+  const headers = new Headers(response.headers);
+  headers.append("Set-Cookie", clear);
+  return new Response(response.body, {status:response.status, statusText:response.statusText, headers});
+}
 async function withRenewedSession(request, env, response) {
   const url = new URL(request.url);
   if (url.hostname === "www.cgaathletics.fit" || url.hostname === "cgaathletics.fit") return response;
@@ -2464,7 +2481,8 @@ function withSecurityHeaders(response) {
 }
 export default {
   async fetch(request, env, ctx) {
-    return withSecurityHeaders(await withRenewedSession(request, env, await worker.fetch(request, env, ctx)));
+    const response = await worker.fetch(request, env, ctx);
+    return withSecurityHeaders(await withRenewedSession(request, env, await withAttributionCookie(request, env, response)));
   },
   // Hourly: tracker data expiry and unfinished Strava work (tracker-hub.mjs).
   async scheduled(controller, env) {

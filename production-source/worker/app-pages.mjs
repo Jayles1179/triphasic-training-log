@@ -222,6 +222,9 @@ const ATTRIBUTION_MAX_AGE = ATTRIBUTION_RETENTION_DAYS * 86400;
 const ATTRIBUTION_SCHEMA = "CREATE TABLE IF NOT EXISTS attribution_tokens (token_hash TEXT PRIMARY KEY,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,content TEXT NOT NULL,slot TEXT NOT NULL,created_at TEXT NOT NULL,expires_at TEXT NOT NULL,user_id TEXT,bound_at TEXT)";
 const ATTRIBUTION_USER_INDEX = "CREATE INDEX IF NOT EXISTS attribution_tokens_user_idx ON attribution_tokens(user_id)";
 const ATTRIBUTION_EXPIRY_INDEX = "CREATE INDEX IF NOT EXISTS attribution_tokens_expiry_idx ON attribution_tokens(expires_at)";
+const ATTRIBUTION_CREATED_INDEX = "CREATE INDEX IF NOT EXISTS attribution_tokens_created_idx ON attribution_tokens(created_at)";
+const ATTRIBUTION_CLEAR = ATTRIBUTION_COOKIE + "=; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=cgaathletics.fit; Max-Age=0";
+let attributionSchemaReady = false;
 function attributionB64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");}
 function attributionOptOut(request){const h=request.headers;return h.get("sec-gpc")==="1"||h.get("dnt")==="1";}
 function attributionCookie(request){
@@ -234,10 +237,14 @@ function attributionCookie(request){
 async function attributionDigest(value){
   return attributionB64url(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
 }
+// Schema setup runs once per isolate, like the other ensure* helpers.
 async function attributionEnsure(env){
+  if(attributionSchemaReady)return;
   await env.DB.prepare(ATTRIBUTION_SCHEMA).run();
   await env.DB.prepare(ATTRIBUTION_USER_INDEX).run();
   await env.DB.prepare(ATTRIBUTION_EXPIRY_INDEX).run();
+  await env.DB.prepare(ATTRIBUTION_CREATED_INDEX).run();
+  attributionSchemaReady = true;
 }
 async function attributionMint(request,env,tag){
   if(!tag||!env?.DB||!acquisitionUserNavigation(request)||attributionOptOut(request))return null;
@@ -246,7 +253,9 @@ async function attributionMint(request,env,tag){
     await acquisitionInit(env);
     await attributionEnsure(env);
     const now=new Date(),iso=now.toISOString(),day=iso.slice(0,10)+"T00:00:00.000Z";
-    await env.DB.prepare("DELETE FROM attribution_tokens WHERE token_hash IN (SELECT token_hash FROM attribution_tokens WHERE expires_at < ? LIMIT 100)").bind(iso).run();
+    // Only unbound tokens expire: a bound row is the member's attribution
+    // history until account deletion, so later renewals still count.
+    await env.DB.prepare("DELETE FROM attribution_tokens WHERE token_hash IN (SELECT token_hash FROM attribution_tokens WHERE expires_at < ? AND user_id IS NULL LIMIT 100)").bind(iso).run();
     const counts=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM attribution_tokens WHERE created_at >= ? AND content = ?) AS campaign_tokens,(SELECT COUNT(*) FROM attribution_tokens WHERE created_at >= ?) AS day_tokens").bind(day,tag.content,day).first();
     if(Number(counts?.campaign_tokens??0)>=200||Number(counts?.day_tokens??0)>=2000)return null;
     const random=new Uint8Array(32);
@@ -257,26 +266,33 @@ async function attributionMint(request,env,tag){
     return ATTRIBUTION_COOKIE+"="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=cgaathletics.fit; Max-Age="+ATTRIBUTION_MAX_AGE;
   }catch{return null;}
 }
-// Bind a visitor's unexpired, unbound token to the signed-in account once.
-// A member keeps the first campaign token that reached their account.
-async function attributionBind(env,request,userId){
-  if(!userId||!env?.DB)return false;
+// Bind a visitor's unexpired, unused token to the signed-in account once.
+// A member keeps the first campaign token that reached their account. Returns
+// the Set-Cookie clearing the first-party cookie (bound, expired, used or
+// unknown) so later signed-in requests cost no attribution database work.
+async function attributionClaim(env,request,userId){
   const token=attributionCookie(request);
-  if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))return false;
-  try{
-    await attributionEnsure(env);
-    const hash=await attributionDigest(token),iso=new Date().toISOString();
-    const open=await env.DB.prepare("SELECT 1 AS open FROM attribution_tokens WHERE token_hash = ? AND expires_at > ? AND user_id IS NULL").bind(hash,iso).first();
-    if(!open)return false;
-    const held=await env.DB.prepare("SELECT 1 AS held FROM attribution_tokens WHERE user_id = ? LIMIT 1").bind(userId).first();
-    if(held)return false;
-    await env.DB.prepare("UPDATE attribution_tokens SET user_id = ?, bound_at = ? WHERE token_hash = ? AND user_id IS NULL").bind(userId,iso,hash).run();
-    return true;
-  }catch{return false;}
+  if(!token)return null;
+  if(userId&&env?.DB&&/^[A-Za-z0-9_-]{43}$/.test(token)){
+    try{
+      await attributionEnsure(env);
+      const hash=await attributionDigest(token),iso=new Date().toISOString();
+      const open=await env.DB.prepare("SELECT 1 AS open FROM attribution_tokens WHERE token_hash = ? AND expires_at > ? AND user_id IS NULL").bind(hash,iso).first();
+      if(open){
+        const held=await env.DB.prepare("SELECT 1 AS held FROM attribution_tokens WHERE user_id = ? LIMIT 1").bind(userId).first();
+        if(!held)await env.DB.prepare("UPDATE attribution_tokens SET user_id = ?, bound_at = ? WHERE token_hash = ? AND user_id IS NULL").bind(userId,iso,hash).run();
+      }
+    }catch{/* Never block a signed-in response on attribution. */}
+  }
+  return ATTRIBUTION_CLEAR;
 }
 // Record a verified conversion for the member's bound campaign. Idempotent per
 // subscription through acquisition_events.conversion_id; Sandbox, test and
-// non-live accounts never produce a conversion row.
+// non-live accounts never produce a conversion row. A conversion counts only
+// when the binding happened before the subscription started (original
+// purchase), so an existing subscriber or trialist is not credited to a
+// campaign they met later. Free promotional periods (offerType 2/3 at zero
+// price) count as trial starts, never as paid conversions.
 async function attributionConversion(env,original,tx,userId){
   if(!env?.DB||!userId||tx?.environment!=="Production")return;
   try{
@@ -284,13 +300,22 @@ async function attributionConversion(env,original,tx,userId){
     await attributionEnsure(env);
     const account=await env.DB.prepare("SELECT source,test_account,disabled FROM accounts WHERE user_id = ?").bind(userId).first();
     if(!account||account.source!=="app"||Number(account.test_account)!==0||Number(account.disabled)!==0)return;
-    const link=await env.DB.prepare("SELECT source,medium,campaign,content,slot FROM attribution_tokens WHERE user_id = ? AND bound_at IS NOT NULL ORDER BY bound_at ASC LIMIT 1").bind(userId).first();
+    const link=await env.DB.prepare("SELECT source,medium,campaign,content,slot,bound_at FROM attribution_tokens WHERE user_id = ? AND bound_at IS NOT NULL ORDER BY bound_at ASC LIMIT 1").bind(userId).first();
     if(!link)return;
-    const isTrial=Number(tx.offerType)===1;
+    const sub=await env.DB.prepare("SELECT purchase_date FROM apple_subscriptions WHERE original_transaction_id = ?").bind(String(original)).first();
+    const start=Number(tx.originalPurchaseDate ?? tx.purchaseDate ?? sub?.purchase_date ?? 0);
+    const bound=Date.parse(link.bound_at);
+    if(!Number.isFinite(bound)||!Number.isFinite(start)||!(bound<start))return;
+    const offer=Number(tx.offerType??0);
+    const price=Number(tx.price);
+    const freePromo=(offer===2||offer===3)&&!(Number.isFinite(price)&&price>0);
+    const isTrial=offer===1||freePromo;
     const kind=isTrial?"trial_start":"paid_conversion";
     const conversionId=(isTrial?"trial:":"paid:")+String(original);
+    const at=Number(tx.purchaseDate);
+    const occurred=Number.isFinite(at)&&at>0?new Date(at).toISOString():new Date().toISOString();
     await env.DB.prepare("INSERT INTO acquisition_events(event_type,occurred_at,source,medium,campaign,content,slot,ref_code,conversion_id) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(conversion_id) DO NOTHING")
-      .bind(kind,new Date().toISOString(),link.source,link.medium,link.campaign,link.content,link.slot,null,conversionId).run();
+      .bind(kind,occurred,link.source,link.medium,link.campaign,link.content,link.slot,null,conversionId).run();
   }catch{/* Attribution never interrupts a purchase or notification. */}
 }
 // Owner-only aggregates for the Business dashboard. No member identifiers.

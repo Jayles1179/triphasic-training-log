@@ -492,10 +492,12 @@ async function appHandoffRedeem(request, env, url) {
   if (!row || row.expires_at < Date.now()) return Response.redirect(new URL("/signin", url), 303);
   const account = await appAccountById(env, row.user_id);
   if (!account) return Response.redirect(new URL("/signin", url), 303);
-  await attributionBind(env, request, row.user_id);
   const next = url.searchParams.get("next") === "record" ? "/trainer-record" : "/";
-  return new Response(null, {status:303, headers:{...responseHeaders, "Location":next,
-    "Set-Cookie":SESSION_COOKIE + "=" + account.session_hash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE}});
+  const headers = new Headers({...responseHeaders, "Location":next,
+    "Set-Cookie":SESSION_COOKIE + "=" + account.session_hash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE});
+  const clear = await attributionClaim(env, request, row.user_id);
+  if (clear) headers.append("Set-Cookie", clear);
+  return new Response(null, {status:303, headers});
 }
 
 // ---- Assessment → program recommendation (shared engine) ----
