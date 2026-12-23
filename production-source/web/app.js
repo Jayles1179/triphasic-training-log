@@ -59,8 +59,14 @@ const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 // activate a waiting service worker or reload. Any active/paused workout,
 // end-of-workout flow or readiness draft defers the update.
 globalThis.cgaPwaSafetyState = () => ({
-  activeWorkout: Object.values(state.sessions ?? {}).some(r => r && !r.finished &&
-    (r.workoutStartedAt || r.workoutPausedAt != null || r.circuitStartedAt)),
+  // Only a workout touched within 12h blocks updates; an abandoned
+  // unfinished session from days ago must not defer updates forever.
+  activeWorkout: Object.values(state.sessions ?? {}).some(r => {
+    if (!r || r.finished) return false;
+    const touched = Math.max(Number(r.workoutStartedAt) || 0,
+      Number(r.workoutPausedAt) || 0, Number(r.circuitStartedAt) || 0);
+    return touched > 0 && Date.now() - touched < 12 * 60 * 60 * 1000;
+  }),
   endFlow: typeof cgaEndStage !== "undefined" && cgaEndStage != null,
   readinessDraft: typeof cgaPreflightDraft !== "undefined" && cgaPreflightDraft != null
 });
