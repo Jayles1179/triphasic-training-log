@@ -2698,11 +2698,13 @@ function cgaPaintEndFlow(panel) {
         ${summary && typeof dashTalliesLine==="function" ? dashTalliesLine(summary) : ""}
         ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
         <div class="cga-end-body"></div>
+        <div class="cga-fb" data-cga-fb hidden></div>
         <p class="cga-end-saved">Session saved and syncing to your journal. Tap ✕ to close.</p>
       </div>`;
     }
     panel.append(screen);
   }
+  if (cgaEndStage==="summary" && record.finished) cgaFeedbackOffer(screen,sessionKey,record);
   const body=screen.querySelector(".cga-end-body");
   if (cgaEndStage==="notes") {
     // Move the existing finish nodes in, in reading order. Each lookup
@@ -2731,6 +2733,64 @@ function cgaPaintEndFlow(panel) {
     screen.querySelector(cgaEndStage==="summary" ? "[data-cga-end-close]" : "#cga-end-title")
       ?.focus({preventScroll:true});
   }
+}
+// One-tap product feedback (Issue #207): one optional, dismissible prompt in
+// the finished-workout summary only. The server picks whether to prompt (at
+// most two per rolling 7 days) and rotates the question. Thumbs up/down save
+// on one tap; the optional short comment is saved separately. Doing nothing
+// or dismissing is fine, and failures stay silent.
+let cgaFeedbackDismissed=null;
+function cgaFeedbackOffer(screen,sessionKey,record) {
+  const slot=screen.querySelector("[data-cga-fb]");
+  if (!slot || previewActive() || (typeof navigator!=="undefined" && navigator.onLine===false) || typeof fetch!=="function") return;
+  const session=location.pathname+"|"+sessionKey+"|"+record.finished;
+  if (slot.dataset.state || cgaFeedbackDismissed===session) return;
+  slot.dataset.state="loading";
+  const post=payload=>fetch("/api/product-feedback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({...payload,session}),cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  post({action:"invite"}).then(data=>{
+    if (!data?.show || !data.question || !slot.isConnected) { slot.dataset.state="done"; return; }
+    slot.dataset.state="shown";
+    slot.innerHTML=`<div class="cga-fb-head"><p class="cga-fb-q" id="cga-fb-q">${escapeHTML(data.question.text)}</p>
+        <button type="button" class="cga-fb-dismiss" data-cga-fb-dismiss aria-label="Dismiss feedback question"><span aria-hidden="true">✕</span></button></div>
+      <div class="cga-fb-row" role="group" aria-labelledby="cga-fb-q">
+        <button type="button" class="cga-fb-btn" data-cga-fb-answer="up" aria-label="Yes"><span aria-hidden="true">👍</span></button>
+        <button type="button" class="cga-fb-btn" data-cga-fb-answer="down" aria-label="No"><span aria-hidden="true">👎</span></button>
+      </div>
+      <p class="cga-fb-note">Optional · anonymous weekly totals only</p>
+      <div class="cga-fb-comment">
+        <input type="text" maxlength="200" data-cga-fb-comment placeholder="Optional short comment" aria-label="Optional short comment">
+        <button type="button" class="button cga-fb-send" data-cga-fb-send>Send</button>
+      </div>
+      <p class="cga-fb-status" role="status"></p>`;
+    slot.hidden=false;
+    slot.addEventListener("click",event=>{
+      const dismiss=event.target.closest?.("[data-cga-fb-dismiss]");
+      if (dismiss) { cgaFeedbackDismissed=session; slot.hidden=true; slot.dataset.state="dismissed"; return; }
+      const status=slot.querySelector(".cga-fb-status");
+      const answerButton=event.target.closest?.("[data-cga-fb-answer]");
+      if (answerButton) {
+        if (slot.dataset.sent) return;
+        slot.dataset.sent="1";
+        for (const b of slot.querySelectorAll("[data-cga-fb-answer]")) b.disabled=true;
+        post({action:"answer",answer:answerButton.dataset.cgaFbAnswer}).then(result=>{
+          if (result?.ok && status) status.textContent="Thanks — noted.";
+        });
+        return;
+      }
+      const sendButton=event.target.closest?.("[data-cga-fb-send]");
+      if (sendButton) {
+        const input=slot.querySelector("[data-cga-fb-comment]");
+        const comment=(input?.value ?? "").trim();
+        if (!comment || sendButton.dataset.sent) return;
+        sendButton.dataset.sent="1"; sendButton.disabled=true;
+        post({action:"comment",comment}).then(result=>{
+          if (result?.ok) { if (input) input.value=""; if (status) status.textContent="Thanks — noted."; }
+          else { delete sendButton.dataset.sent; sendButton.disabled=false; }
+        });
+      }
+    });
+  });
 }
 function cgaEndBack() {
   cgaEndStage=null; cgaFinishing=false;
