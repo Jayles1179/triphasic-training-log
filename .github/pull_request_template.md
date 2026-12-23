@@ -17,6 +17,13 @@ Refs #
 - Changed paths / real lanes (see QUEUE.md lane map):
 - No parallel module edits outside this batch: [ ]
 
+## Continuity checkpoint
+
+- Issue checkpoint link / assigned branch / full current remote head:
+- Remaining risk and literal next action (including audit handoff):
+- Media asset path, exact exercise key, checksum and review link (if applicable):
+- [ ] Recoverable work is pushed and the assigned issue records the handoff; no dependency on private chat or direct agent connections.
+
 ## Tests on the exact commit
 
 - Commands run:

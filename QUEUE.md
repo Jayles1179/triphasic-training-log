@@ -18,6 +18,17 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   request routine human approvals. Escalate only for additional spending,
   destructive database changes, security permission changes or unrecoverable
   technical blockers.
+- **Permanent agent continuity (Issue #219):** applies to Freebuff, Claude,
+  Antigravity and Codex. Read `AGENTS.md` / `CLAUDE.md` and the assigned
+  issue checkpoint before resuming; push coherent tested increments to the
+  assigned branch, record exact remote SHA and literal next action on the
+  issue before pause/capacity exhaustion, and acknowledge handoffs there.
+  GitHub is the asynchronous coordination channel; direct agent connections
+  and chat history are not prerequisites. Repository-accessible reviewed
+  assets are required for media handoffs. No duplicate builders or audit of
+  unchanged heads. Keep all current role, scope, approval and safety rules.
+  This records-only amendment is pending independent audit, required checks
+  and normal verification; see #219 for the current checkpoint.
 - **Freeze:** lifted by Issue #209 (`GOVERNANCE-AUTHORIZED`, authorized by
   Jason 2026-12-22). `docs/governance/batch-lock.json` sets `freeze.active`
   to `false`; the batch stays `open`, and the markers and prefixes are
