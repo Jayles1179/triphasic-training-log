@@ -515,6 +515,7 @@ async function signin(request, env, url) {
     let app = null;
     try { app = await appWebLogin(env, form.get("email"), form.get("password") ?? ""); } catch { app = null; }
     if (!app) return failed();
+    await attributionBind(env, request, app.userId);
     return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/",
       "Set-Cookie":SESSION_COOKIE + "=" + app.sessionHash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE}});
   }
@@ -2100,6 +2101,9 @@ const worker = {
     const membershipResponse = await membershipRoutes(request, env, url);
     if (membershipResponse) return membershipResponse;
     const account = await accountForRequest(request, env);
+    // First-party campaign attribution (Issue #205): bind a visitor's unexpired
+    // campaign token to the signed-in account once. No-op without the cookie.
+    if (account) await attributionBind(env, request, account.id);
     // Connected equipment and trackers: the page, imports and the
     // (off-until-configured) Strava routes — worker/connected.mjs.
     const connectedResponse = await connectedRoutes(request, env, account, url, ctx);

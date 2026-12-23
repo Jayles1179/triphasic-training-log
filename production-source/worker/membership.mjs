@@ -288,6 +288,7 @@ async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
       await env.DB.prepare("UPDATE apple_subscriptions SET user_id = ?, updated_at = ? WHERE original_transaction_id = ?")
         .bind(owner, now, original).run();
     }
+    await attributionConversion(env, original, tx, owner);
     return;
   }
   const latestExpires = Math.max(Number(tx.expiresDate ?? 0), Number(existing?.expires_at ?? 0)) || null;
@@ -323,6 +324,7 @@ async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
       row.purchase_date, row.expires_at, row.is_trial, row.ever_trial, row.paid_periods, row.auto_renew,
       row.billing_retry, row.grace_expires_at, row.revoked_at, row.revocation_reason, row.signed_date,
       row.updated_at).run();
+  await attributionConversion(env, original, tx, row.user_id);
 }
 async function userForAppAccountToken(env, token) {
   if (typeof token !== "string" || !/^[0-9a-f-]{36}$/i.test(token)) return null;
@@ -469,7 +471,7 @@ async function appWebLogin(env, email, password) {
     return null;
   }
   const row = await appAccountById(env, login.user_id);
-  return row ? {sessionHash:row.session_hash} : null;
+  return row ? {sessionHash:row.session_hash, userId:row.user_id} : null;
 }
 async function sha256B64(value) {
   return base64url(await crypto.subtle.digest("SHA-256", textEncoder.encode(value)));
@@ -490,6 +492,7 @@ async function appHandoffRedeem(env, url) {
   if (!row || row.expires_at < Date.now()) return Response.redirect(new URL("/signin", url), 303);
   const account = await appAccountById(env, row.user_id);
   if (!account) return Response.redirect(new URL("/signin", url), 303);
+  await attributionBind(env, request, row.user_id);
   const next = url.searchParams.get("next") === "record" ? "/trainer-record" : "/";
   return new Response(null, {status:303, headers:{...responseHeaders, "Location":next,
     "Set-Cookie":SESSION_COOKIE + "=" + account.session_hash + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE}});
@@ -597,6 +600,7 @@ async function appDeleteAccount(env, row, body) {
     ["DELETE FROM onboarding_assessments WHERE user_id = ?", [id]],
     ["DELETE FROM member_profiles WHERE user_id = ?", [id]],
     ["DELETE FROM app_handoffs WHERE user_id = ?", [id]],
+    ["DELETE FROM attribution_tokens WHERE user_id = ?", [id]],
     ["DELETE FROM external_workouts WHERE user_id = ?", [id]],
     ["DELETE FROM tracker_connections WHERE user_id = ?", [id]],
     ["DELETE FROM connected_sources WHERE user_id = ?", [id]],

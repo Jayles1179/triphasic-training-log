@@ -209,6 +209,119 @@ function acquisitionSummaryHTML(rows) {
   return intro+'<table><thead><tr><th>Campaign</th><th>Content / slot</th><th>Source / medium</th><th>Event</th><th>7d</th><th>30d</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.campaign)+'</td><td>'+esc(r.content)+' / '+esc(r.slot)+'</td><td>'+esc(r.source)+' / '+esc(r.medium)+'</td><td>'+esc(r.event_type)+'</td><td>'+esc(r.n7)+'</td><td>'+esc(r.n30)+'</td></tr>').join("")+'</tbody></table>';
 }
 
+/* Phase 1 first-party campaign attribution (Issue #205). A registered campaign
+   landing navigation mints an opaque random token (no personal data, 30-day
+   limit) in a first-party cookie and a hashed row. The token binds once to a
+   signed-in CGA account on this site. A verified trial start or first paid
+   conversion is recorded only from an Apple-signed Production transaction for
+   a live account, once per subscription. Sandbox, test accounts and clicks
+   never count as conversions. Opt-out signals (Sec-GPC / DNT) stop the token. */
+const ATTRIBUTION_COOKIE = "cga_attr";
+const ATTRIBUTION_RETENTION_DAYS = 30;
+const ATTRIBUTION_MAX_AGE = ATTRIBUTION_RETENTION_DAYS * 86400;
+const ATTRIBUTION_SCHEMA = "CREATE TABLE IF NOT EXISTS attribution_tokens (token_hash TEXT PRIMARY KEY,source TEXT NOT NULL,medium TEXT NOT NULL,campaign TEXT NOT NULL,content TEXT NOT NULL,slot TEXT NOT NULL,created_at TEXT NOT NULL,expires_at TEXT NOT NULL,user_id TEXT,bound_at TEXT)";
+const ATTRIBUTION_USER_INDEX = "CREATE INDEX IF NOT EXISTS attribution_tokens_user_idx ON attribution_tokens(user_id)";
+const ATTRIBUTION_EXPIRY_INDEX = "CREATE INDEX IF NOT EXISTS attribution_tokens_expiry_idx ON attribution_tokens(expires_at)";
+function attributionB64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");}
+function attributionOptOut(request){const h=request.headers;return h.get("sec-gpc")==="1"||h.get("dnt")==="1";}
+function attributionCookie(request){
+  for(const part of (request.headers.get("Cookie")??"").split(";")){
+    const eq=part.indexOf("=");
+    if(eq>0&&part.slice(0,eq).trim()===ATTRIBUTION_COOKIE)return part.slice(eq+1).trim();
+  }
+  return null;
+}
+async function attributionDigest(value){
+  return attributionB64url(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
+}
+async function attributionEnsure(env){
+  await env.DB.prepare(ATTRIBUTION_SCHEMA).run();
+  await env.DB.prepare(ATTRIBUTION_USER_INDEX).run();
+  await env.DB.prepare(ATTRIBUTION_EXPIRY_INDEX).run();
+}
+async function attributionMint(request,env,tag){
+  if(!tag||!env?.DB||!acquisitionUserNavigation(request)||attributionOptOut(request))return null;
+  if(new URL(request.url).searchParams.get("cga_deployment_check")==="1")return null;
+  try{
+    await acquisitionInit(env);
+    await attributionEnsure(env);
+    const now=new Date(),iso=now.toISOString(),day=iso.slice(0,10)+"T00:00:00.000Z";
+    await env.DB.prepare("DELETE FROM attribution_tokens WHERE token_hash IN (SELECT token_hash FROM attribution_tokens WHERE expires_at < ? LIMIT 100)").bind(iso).run();
+    const counts=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM attribution_tokens WHERE created_at >= ? AND content = ?) AS campaign_tokens,(SELECT COUNT(*) FROM attribution_tokens WHERE created_at >= ?) AS day_tokens").bind(day,tag.content,day).first();
+    if(Number(counts?.campaign_tokens??0)>=200||Number(counts?.day_tokens??0)>=2000)return null;
+    const random=new Uint8Array(32);
+    crypto.getRandomValues(random);
+    const token=attributionB64url(random);
+    const expires=new Date(now.getTime()+ATTRIBUTION_RETENTION_DAYS*86400000).toISOString();
+    await env.DB.prepare("INSERT INTO attribution_tokens(token_hash,source,medium,campaign,content,slot,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?)").bind(await attributionDigest(token),tag.source,tag.medium,tag.campaign,tag.content,tag.slot,iso,expires).run();
+    return ATTRIBUTION_COOKIE+"="+token+"; HttpOnly; Secure; SameSite=Lax; Path=/; Domain=cgaathletics.fit; Max-Age="+ATTRIBUTION_MAX_AGE;
+  }catch{return null;}
+}
+// Bind a visitor's unexpired, unbound token to the signed-in account once.
+// A member keeps the first campaign token that reached their account.
+async function attributionBind(env,request,userId){
+  if(!userId||!env?.DB)return false;
+  const token=attributionCookie(request);
+  if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))return false;
+  try{
+    await attributionEnsure(env);
+    const hash=await attributionDigest(token),iso=new Date().toISOString();
+    const open=await env.DB.prepare("SELECT 1 AS open FROM attribution_tokens WHERE token_hash = ? AND expires_at > ? AND user_id IS NULL").bind(hash,iso).first();
+    if(!open)return false;
+    const held=await env.DB.prepare("SELECT 1 AS held FROM attribution_tokens WHERE user_id = ? LIMIT 1").bind(userId).first();
+    if(held)return false;
+    await env.DB.prepare("UPDATE attribution_tokens SET user_id = ?, bound_at = ? WHERE token_hash = ? AND user_id IS NULL").bind(userId,iso,hash).run();
+    return true;
+  }catch{return false;}
+}
+// Record a verified conversion for the member's bound campaign. Idempotent per
+// subscription through acquisition_events.conversion_id; Sandbox, test and
+// non-live accounts never produce a conversion row.
+async function attributionConversion(env,original,tx,userId){
+  if(!env?.DB||!userId||tx?.environment!=="Production")return;
+  try{
+    await acquisitionInit(env);
+    await attributionEnsure(env);
+    const account=await env.DB.prepare("SELECT source,test_account,disabled FROM accounts WHERE user_id = ?").bind(userId).first();
+    if(!account||account.source!=="app"||Number(account.test_account)!==0||Number(account.disabled)!==0)return;
+    const link=await env.DB.prepare("SELECT source,medium,campaign,content,slot FROM attribution_tokens WHERE user_id = ? AND bound_at IS NOT NULL ORDER BY bound_at ASC LIMIT 1").bind(userId).first();
+    if(!link)return;
+    const isTrial=Number(tx.offerType)===1;
+    const kind=isTrial?"trial_start":"paid_conversion";
+    const conversionId=(isTrial?"trial:":"paid:")+String(original);
+    await env.DB.prepare("INSERT INTO acquisition_events(event_type,occurred_at,source,medium,campaign,content,slot,ref_code,conversion_id) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(conversion_id) DO NOTHING")
+      .bind(kind,new Date().toISOString(),link.source,link.medium,link.campaign,link.content,link.slot,null,conversionId).run();
+  }catch{/* Attribution never interrupts a purchase or notification. */}
+}
+// Owner-only aggregates for the Business dashboard. No member identifiers.
+async function attributionSummary(env){
+  if(!env?.DB)return null;
+  try{
+    await acquisitionInit(env);
+    await attributionEnsure(env);
+    const {results:links}=await env.DB.prepare("SELECT campaign,content,SUM(CASE WHEN user_id IS NOT NULL THEN 1 ELSE 0 END) AS attributed FROM attribution_tokens GROUP BY campaign,content ORDER BY campaign,content").all();
+    const {results:conversions}=await env.DB.prepare("SELECT campaign,content,event_type,COUNT(*) AS n FROM acquisition_events WHERE event_type IN ('trial_start','paid_conversion') GROUP BY campaign,content,event_type").all();
+    const {results:refunds}=await env.DB.prepare("SELECT t.campaign AS campaign,t.content AS content,COUNT(DISTINCT s.original_transaction_id) AS n FROM attribution_tokens t JOIN apple_subscriptions s ON s.user_id = t.user_id AND s.revoked_at IS NOT NULL WHERE t.user_id IS NOT NULL GROUP BY t.campaign,t.content").all();
+    const totals=(await env.DB.prepare("SELECT COUNT(*) AS members,COALESCE(SUM(CASE WHEN ever_trial = 1 THEN 1 ELSE 0 END),0) AS trials,COALESCE(SUM(CASE WHEN paid_periods > 0 THEN 1 ELSE 0 END),0) AS paid FROM apple_subscriptions WHERE environment = 'Production' AND user_id IN (SELECT user_id FROM accounts WHERE source = 'app' AND test_account = 0 AND disabled = 0)").all()).results[0]??{};
+    const map=new Map();
+    const rowFor=(campaign,content)=>{const key=campaign+"\u0000"+content;if(!map.has(key))map.set(key,{campaign,content,attributed:0,trials:0,paid:0,refunds:0});return map.get(key);};
+    for(const l of links)rowFor(l.campaign,l.content).attributed+=Number(l.attributed??0);
+    for(const c of conversions){const row=rowFor(c.campaign,c.content);if(c.event_type==="trial_start")row.trials+=Number(c.n??0);else row.paid+=Number(c.n??0);}
+    for(const r of refunds)rowFor(r.campaign,r.content).refunds+=Number(r.n??0);
+    const rows=[...map.values()].sort((a,b)=>a.campaign.localeCompare(b.campaign)||a.content.localeCompare(b.content));
+    const lives={members:Number(totals.members??0),trials:Number(totals.trials??0),paid:Number(totals.paid??0)};
+    const attributedTrials=rows.reduce((sum,r)=>sum+r.trials,0),attributedPaid=rows.reduce((sum,r)=>sum+r.paid,0);
+    return {rows,liveMembers:lives.members,verifiedTrials:lives.trials,verifiedPaidSubscriptions:lives.paid,
+      attributedTrials,attributedPaid,unknownTrials:Math.max(0,lives.trials-attributedTrials),unknownPaid:Math.max(0,lives.paid-attributedPaid)};
+  }catch{return null;}
+}
+function attributionSummaryHTML(summary){
+  const intro='<h2>Campaign attribution · verified trials and first paid conversions</h2><p>First-party campaign links only. A registered campaign landing visit sets an opaque random token (no personal data, 30-day limit, no third-party tracker) in a first-party cookie. The token binds once to a signed-in CGA account on this site. A trial start or first paid conversion is recorded only from an Apple-signed, verified Production transaction for a live account, once per subscription. Sandbox, test accounts and clicks never count as conversions. Members with no bound token are shown under Unknown / unattributed. Refunds and revocations are reported separately and are not netted out of the first paid conversion count.</p>';
+  if(summary===null)return intro+'<p>Attribution summary unavailable.</p>';
+  const body=summary.rows.length?'<table><thead><tr><th>Campaign</th><th>Content / slot</th><th>Attributed members</th><th>Verified trial starts</th><th>First paid conversions</th><th>Refunds / revocations</th></tr></thead><tbody>'+summary.rows.map(r=>'<tr><td>'+esc(r.campaign)+'</td><td>'+esc(r.content)+'</td><td>'+esc(r.attributed)+'</td><td>'+esc(r.trials)+'</td><td>'+esc(r.paid)+'</td><td>'+esc(r.refunds)+'</td></tr>').join("")+'</tbody></table>':'<p>No linked campaign tokens or verified conversions yet.</p>';
+  return intro+body+'<table><thead><tr><th>Cohort</th><th>Members</th><th>Verified trial starts</th><th>Verified subscriptions with a paid period</th></tr></thead><tbody><tr><td>Attributed to a campaign</td><td>'+esc(summary.rows.reduce((sum,r)=>sum+r.attributed,0))+'</td><td>'+esc(summary.attributedTrials)+'</td><td>'+esc(summary.attributedPaid)+'</td></tr><tr><td>Unknown / unattributed</td><td>—</td><td>'+esc(summary.unknownTrials)+'</td><td>'+esc(summary.unknownPaid)+'</td></tr><tr><td>All live App Store subscriptions</td><td>'+esc(summary.liveMembers)+'</td><td>'+esc(summary.verifiedTrials)+'</td><td>'+esc(summary.verifiedPaidSubscriptions)+'</td></tr></tbody></table>';
+}
+
 const growthStyle=pageStyle+".growth{width:min(900px,100%)}.growth h1{font-size:clamp(2rem,6vw,3.5rem);max-width:760px}.growth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}.growth-grid .card{margin:0}.growth .lead{font-size:1.14rem;max-width:70ch}.growth .cta{display:inline-flex;min-height:48px;align-items:center;padding:12px 20px;background:var(--accent);color:#0B1A2B;font-weight:750;border-radius:10px;text-decoration:none;margin:8px 12px 8px 0}.growth a:focus-visible,.growth button:focus-visible{outline:3px solid white;outline-offset:4px}.growth input{font-size:.85rem}.growth .card p{overflow-wrap:anywhere}";
 function growthShell(title,description,path,heading,body,noindex=false){
   const canonical=GROWTH_ORIGIN+path;
@@ -234,9 +347,13 @@ function growthPageResponse(request,env,url){
     const tag=acquisitionTag(url,slug);
     if(request.method==="GET")await growthCount(env,slug,src,"page_request");
     await acquisitionRecord(request,env,tag,"link_click");
-    if(p)return reply(growthShell(p.title,p.description,growthURL(p.slug),p.headline,'<p class="lead">'+esc(p.description)+'</p><section><h2>Who this is for</h2><p>'+esc(p.audience)+'</p><h2>Getting started</h2><p>'+esc(p.guide)+'</p><h2>Explore a CGA program</h2><p>'+esc(p.program)+'</p><h2>Common questions</h2>'+p.details.map(([q,a])=>'<h3>'+esc(q)+'</h3><p>'+esc(a)+'</p>').join('')+'</section>'+growthMembership(slug,src,tag)+'<p><a href="/refer">Share a guide with a friend</a></p><h2>More training guides</h2>'+growthCards(src)));
-    if(slug==="refer")return reply(growthShell("Share CGA Athletics","Share a CGA training guide with a friend.","/refer","Strength is better shared.",growthReferralBody(),true));
-    return reply(growthShell("Strength training guides for adults","Find a practical CGA training path matched to your goals and schedule.","/learn","Find strength that fits you.",'<p class="lead">Start with your goals, experience and schedule. These four free guides help you discover the type of training that fits your life.</p>'+growthCards(src)+growthMembership(slug,src)));
+    const attributionCookie=await attributionMint(request,env,tag);
+    let response;
+    if(p)response=reply(growthShell(p.title,p.description,growthURL(p.slug),p.headline,'<p class="lead">'+esc(p.description)+'</p><section><h2>Who this is for</h2><p>'+esc(p.audience)+'</p><h2>Getting started</h2><p>'+esc(p.guide)+'</p><h2>Explore a CGA program</h2><p>'+esc(p.program)+'</p><h2>Common questions</h2>'+p.details.map(([q,a])=>'<h3>'+esc(q)+'</h3><p>'+esc(a)+'</p>').join('')+'</section>'+growthMembership(slug,src,tag)+'<p><a href="/refer">Share a guide with a friend</a></p><h2>More training guides</h2>'+growthCards(src)));
+    else if(slug==="refer")response=reply(growthShell("Share CGA Athletics","Share a CGA training guide with a friend.","/refer","Strength is better shared.",growthReferralBody(),true));
+    else response=reply(growthShell("Strength training guides for adults","Find a practical CGA training path matched to your goals and schedule.","/learn","Find strength that fits you.",'<p class="lead">Start with your goals, experience and schedule. These four free guides help you discover the type of training that fits your life.</p>'+growthCards(src)+growthMembership(slug,src)));
+    if(attributionCookie)response.headers.append("Set-Cookie",attributionCookie);
+    return response;
   })();
   if(url.pathname.startsWith("/go/")){
     const slug=url.pathname.slice(4);
@@ -387,6 +504,7 @@ async function businessPageResponse(request, env, url) {
   const m = await businessMetrics(env);
   const growthRows = await growthSummary(env);
   const acquisitionRows = await acquisitionSummary(env);
+  const attributionRows = await attributionSummary(env);
   const pct = value => value === null ? "—" : (value * 100).toFixed(1) + "%";
   const usd = value => "$" + value.toFixed(2);
   const rows = [
@@ -420,6 +538,7 @@ async function businessPageResponse(request, env, url) {
 <table><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join("")}</tbody></table>
 ${growthSummaryHTML(growthRows)}
 ${acquisitionSummaryHTML(acquisitionRows)}
+${attributionSummaryHTML(attributionRows)}
 <h2>Apple notifications (production)</h2>
 <table><tbody>${m.notifications.length ? m.notifications.map(n => `<tr><th scope="row">${esc(n.type)}</th><td>${n.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
 <h2>CGA Coach feedback by month</h2>

@@ -657,3 +657,12 @@ const liveCoverage=hub.hubMuscleCoverage([{name:'Back squat',sets:4}],[{name:'Ba
 assert.equal(liveCoverage.groups.quads.ratio,0.5,'coverage is completed against planned sets');
 assert.equal(hub.hubLocalDay('2026-12-22T03:00:00Z',300),'2026-12-21','member-local calendar date');
 console.log('LIVE MY PROGRESS HUB: served file matches tested source, loads on demand, revalidates; goal, consistency, coverage and local-date calculations verified on the published file.');
+
+// Issue #205 phase 1: campaign attribution is owner-only. Signed-out visitors
+// are sent to sign-in, and the non-owner test account cannot read the Business
+// dashboard that carries the verified trial and first paid conversion summary.
+const businessSignedOut=await request(origin+'/control/business');
+assert.ok([302,303].includes(businessSignedOut.status)&&(businessSignedOut.headers.get('location')??'').endsWith('/signin'),'Signed-out Business dashboard must redirect to /signin');
+const businessTestAccount=await request(origin+'/control/business',{headers});
+assert.equal(businessTestAccount.status,404,'A non-owner account must not read the owner-only Business dashboard');
+console.log('LIVE CAMPAIGN ATTRIBUTION ACCESS: signed-out /control/business redirects to /signin; the signed-in test account is refused the owner-only Business dashboard.');
