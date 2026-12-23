@@ -404,6 +404,12 @@ assert.ok(!livePrivacy.includes('do not establish a trial or paid conversion')&&
 console.log('LIVE PRIVACY: approved campaign-cookie wording and deletion note served');
 console.log('LIVE WORKOUT POLISH: new-member Start today\'s workout, equipment-list hint and the fixed summary close X verified');
 console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish -> summary, X closes');
+for(const marker of ['data-cga-fb','cgaFeedbackOffer','/api/product-feedback','data-cga-fb-dismiss'])
+  assert.ok(liveApp.includes(marker),'Live app.js is missing one-tap feedback marker '+marker);
+assert.ok(liveStyle.includes('.cga-fb-btn{min-width:64px;min-height:52px')&&liveStyle.includes('.cga-fb-dismiss{min-width:44px;min-height:44px'),'Live CSS is missing the one-tap feedback controls');
+const fbSignedOut=await request(origin+'/api/product-feedback',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({action:'invite',sessionKey:'0-0',finishedAt:'deployment-check'})});
+assert.equal(fbSignedOut.status,401,'Signed-out /api/product-feedback must be 401');
+console.log('LIVE ONE-TAP FEEDBACK: summary control, explicit Not now dismissal and authenticated product-feedback route verified');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 // Master mandate §8, §10, §12: A/B pair colours, the independent set timer
 // (served byte-identical, executed live against a stub card) and opt-in cues.

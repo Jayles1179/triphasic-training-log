@@ -201,12 +201,13 @@ check("(g) the worker accepts exactly the expected questions and options",
     feedbackRegion.includes(`${key}:`) && options.every(option => feedbackRegion.includes(`"${option}"`))));
 
 // ---------- Part D: one-tap product feedback (#207) ----------
-// Real built worker + fresh in-memory D1. Covers: auth/origin/preview gates;
-// server-side limit of two prompts per rolling 7 days per member with retries
-// and other devices not double-counting; question rotation; anonymous answer
-// rows (no member/session/comment columns); small-cohort suppression for both
-// weeks and question splits, including totals/subtraction; optional comments
-// stored separately and absent from every owner output; account deletion.
+// Real built worker + fresh in-memory D1. Covers the latest #207 acceptance:
+// no free text; completed member-owned session eligibility; two prompts per
+// rolling 7 days with 48 h cooldown and durable dismissal; deterministic
+// rotation over the versioned question set; atomic answer + counter trigger
+// with failure/retry and concurrent regressions; anonymous answer rows;
+// distinct-member suppression for every weekly cell, total and ranking;
+// bounded 90-day retention; account deletion; client contract.
 const APP = "https://app.cgaathletics.fit";
 const SECRET = "feedback-one-tap-secret";
 const db2 = new DatabaseSync(":memory:");
@@ -237,7 +238,7 @@ async function wcall(path, { method = "GET", body, cookie, origin, form, headers
   const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
   return { status: response.status, text, data, cookies };
 }
-let fbMembers = 0;
+let fbMembers = 0, fbFinishedClock = 0;
 async function fbMember() {
   fbMembers++;
   const email = `fb${fbMembers}@example.com`;
@@ -247,162 +248,231 @@ async function fbMember() {
   const userId = db2.prepare("SELECT user_id FROM app_logins WHERE email = ?").get(email)?.user_id;
   return { email, cookie, userId, token: reg.data?.token };
 }
+function fbSeedSession(member, sessionKey = "0-0", { finishedAt, complete = true } = {}) {
+  const ts = finishedAt || new Date(Date.now() - (++fbFinishedClock) * 1000).toISOString();
+  const row = db2.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(member.userId);
+  const data = row ? JSON.parse(row.data) : { sessions: {}, conditioning: {} };
+  data.sessions = data.sessions ?? {};
+  data.sessions[sessionKey] = complete ? { finished: ts } : { workoutStartedAt: Date.now(), sets: {} };
+  if (row) db2.prepare("UPDATE training_logs SET data = ? WHERE user_id = ?").run(JSON.stringify(data), member.userId);
+  else db2.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?)").run(member.userId, JSON.stringify(data));
+  return { sessionKey, finishedAt: ts };
+}
 const fbPost = (cookie, body, opts = {}) => wcall("/api/product-feedback", { method: "POST", cookie, origin: APP, body, ...opts });
-const fbInvite = (cookie, session) => fbPost(cookie, { action: "invite", session });
-const fbAnswer = (cookie, session, answer, extra = {}) => fbPost(cookie, { action: "answer", session, answer, ...extra });
-const fbPromptRows = userId => db2.prepare("SELECT * FROM feedback_prompt_state WHERE user_id = ? ORDER BY rowid").all(userId);
-const fbCounts = () => Object.fromEntries(db2.prepare("SELECT question_id, answer, SUM(n) AS n FROM feedback_answers GROUP BY question_id, answer").all().map(r => [r.question_id + ":" + r.answer, Number(r.n)]));
+const fbInvite = (cookie, session) => fbPost(cookie, { action: "invite", ...session });
+const fbAnswer = (cookie, session, answer) => fbPost(cookie, { action: "answer", ...session, answer });
+const fbDismiss = (cookie, session) => fbPost(cookie, { action: "dismiss", ...session });
+const fbHasTable = name => db2.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?").get(name).n === 1;
+const fbPromptRows = userId => fbHasTable("feedback_prompt_state") ? db2.prepare("SELECT * FROM feedback_prompt_state WHERE user_id = ? ORDER BY rowid").all(userId) : [];
+const fbCounts = () => fbHasTable("feedback_answers") ? Object.fromEntries(db2.prepare("SELECT question_id, answer, SUM(n) AS n FROM feedback_answers GROUP BY question_id, answer").all().map(r => [r.question_id + ":" + r.answer, Number(r.n)])) : {};
 const fbCurrentWeek = ms => { const d = new Date(ms); const day = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10); };
-const FB_QUESTION_IDS = ["usability", "experience", "instructions", "navigation"];
+const FB_QUESTION_IDS = ["v1-usability", "v1-experience", "v1-instructions", "v1-navigation"];
+const questionTexts = {"v1-usability": "Was this workout easy to follow?", "v1-experience": "Did today's session feel right for you?", "v1-instructions": "Were the exercise guides clear?", "v1-navigation": "Could you find what you needed today?"};
+const escText = s => s.replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
+const weekText = (source, week) => {
+  const match = source.match(new RegExp(`<tr><th scope="row">${week}</th>[\\s\\S]*?<\\/tr>`));
+  return match ? match[0] : "";
+};
 
-// Small cohorts: 4 members in a past week (whole week suppressed) and 5 in the
-// current week, with only 2 of those answering the second rotated question.
+// Gates, free-text refusal and real completed-session eligibility.
+const gate = await fbMember();
+const gateSession = fbSeedSession(gate);
+const gateOther = await fbMember();
+const gateOtherSession = fbSeedSession(gateOther, "0-1");
+check("product feedback signed out: 401", (await fbInvite(null, gateSession)).status === 401);
+check("product feedback GET: 405", (await wcall("/api/product-feedback", { cookie: gate.cookie })).status === 405);
+check("product feedback cross-origin: 403", (await fbPost(gate.cookie, { action: "invite", ...gateSession }, { origin: "https://evil.example" })).status === 403);
+check("product feedback preview referer: 403", (await fbPost(gate.cookie, { action: "invite", ...gateSession }, { headers: { Referer: APP + "/control/preview/rpe" } })).status === 403);
+check("product feedback malformed JSON: 400", (await fbPost(gate.cookie, "{not json")).status === 400);
+check("unknown action: 400", (await fbPost(gate.cookie, { action: "rate", ...gateSession })).status === 400);
+check("arbitrary legacy session token is rejected: 400", (await fbPost(gate.cookie, { action: "invite", session: "rate|s1" })).status === 400);
+check("free-text comment action is rejected: 400", (await fbPost(gate.cookie, { action: "comment", ...gateSession, comment: "my knee hurts" })).status === 400);
+check("comment embedded in invite is rejected: 400", (await fbPost(gate.cookie, { action: "invite", ...gateSession, comment: "private note" })).status === 400);
+check("comment embedded in answer is rejected: 400", (await fbPost(gate.cookie, { action: "answer", ...gateSession, answer: "up", comment: "private note" })).status === 400);
+check("no prompt or answer row is stored by rejected requests", fbPromptRows(gate.userId).length === 0 && Object.keys(fbCounts()).length === 0);
+check("the unused comment table is not created", db2.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'feedback_comments'").get().n === 0);
+fbSeedSession(gate, "0-2", { complete: false });
+const incomplete = await fbInvite(gate.cookie, { sessionKey: "0-2", finishedAt: "2026-12-23T10:00:00.000Z" });
+check("incomplete workout session is refused: 403", incomplete.status === 403);
+check("wrong finished timestamp is refused: 403", (await fbInvite(gate.cookie, { sessionKey: gateSession.sessionKey, finishedAt: "1999-01-01T00:00:00.000Z" })).status === 403);
+check("another member's finished session is refused: 403", (await fbInvite(gate.cookie, gateOtherSession)).status === 403);
+const noJournal = await fbMember();
+check("member without a journal is refused: 403", (await fbInvite(noJournal.cookie, gateSession)).status === 403);
+check("eligibility refusals stored no prompt state", fbPromptRows(gate.userId).length === 0 && fbPromptRows(gateOther.userId).length === 0);
+
+// Small cohorts: 4 members in a past week (suppressed) and 5 in the current
+// week, with only 2 of those answering the second rotated question.
 const pastWeek = "2026-01-05";
 const pastMembers = [];
 for (let i = 0; i < 4; i++) {
   const m = await fbMember();
-  const inv = await fbInvite(m.cookie, "cohort-past|s1");
-  const ans = await fbAnswer(m.cookie, "cohort-past|s1", "up");
+  const session = fbSeedSession(m);
+  const inv = await fbInvite(m.cookie, session);
+  const ans = await fbAnswer(m.cookie, session, "up");
   pastMembers.push({ m, inv, ans });
 }
-check("four members can answer the first rotated question", pastMembers.every(x => x.inv.data?.show === true && x.inv.data?.question?.id === "usability" && x.ans.data?.recorded === true));
-db2.prepare(`UPDATE feedback_prompt_state SET week_key = ?, answered_week = ? WHERE user_id IN (${pastMembers.map(() => "?").join(",")})`).run(pastWeek, pastWeek, ...pastMembers.map(x => x.m.userId));
-db2.prepare("UPDATE feedback_answers SET week_key = ? WHERE week_key = ? AND question_id = 'usability' AND answer = 'up'").run(pastWeek, fbCurrentWeek(Date.now()));
-check("the suppressed past week has 4 anonymous aggregate answers", fbCounts()["usability:up"] === 4 && db2.prepare("SELECT COUNT(*) AS n FROM feedback_answers").get().n === 1);
-
+check("four members can answer the first rotated question", pastMembers.every(x => x.inv.data?.show === true && x.inv.data?.question?.id === "v1-usability" && x.inv.data?.question?.version === 1 && x.ans.data?.recorded === true));
+db2.prepare(`UPDATE feedback_prompt_state SET week_key = ? WHERE user_id IN (${pastMembers.map(() => "?").join(",")})`).run(pastWeek, ...pastMembers.map(x => x.m.userId));
+db2.prepare("UPDATE feedback_answers SET week_key = ? WHERE question_id = 'v1-usability' AND answer = 'up'").run(pastWeek);
 const currentMembers = [];
 for (let i = 0; i < 5; i++) {
   const m = await fbMember();
-  const inv = await fbInvite(m.cookie, "cohort-now|s1");
-  const ans = await fbAnswer(m.cookie, "cohort-now|s1", "up", i === 0 ? { comment: "The rack setup confused me near set three" } : {});
+  const session = fbSeedSession(m);
+  const inv = await fbInvite(m.cookie, session);
+  const ans = await fbAnswer(m.cookie, session, "up");
   currentMembers.push({ m, inv, ans });
 }
-check("five current-week members answer the first question", currentMembers.every(x => x.inv.data?.show === true && x.inv.data?.question?.id === "usability" && x.ans.data?.recorded === true));
+check("five current-week members answer the first question", currentMembers.every(x => x.inv.data?.show === true && x.inv.data?.question?.id === "v1-usability" && x.ans.data?.recorded === true));
 for (const { m } of currentMembers.slice(0, 2)) {
-  const second = await fbInvite(m.cookie, "cohort-now|s2");
-  check("second allowed prompt rotates to the next question", second.data?.show === true && second.data?.question?.id === "experience");
-  check("second question answer saves", (await fbAnswer(m.cookie, "cohort-now|s2", "down")).data?.recorded === true);
+  const second = fbSeedSession(m, "0-1");
+  db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(new Date(Date.now() - 49 * 3600 * 1000).toISOString(), m.userId);
+  const inv = await fbInvite(m.cookie, second);
+  check("second allowed prompt rotates to the next question", inv.data?.show === true && inv.data?.question?.id === "v1-experience");
+  check("second question answer saves", (await fbAnswer(m.cookie, second, "down")).data?.recorded === true);
 }
-const commentOnly = await fbPost(currentMembers[1].m.cookie, { action: "comment", session: "cohort-now|s1", comment: "Could not find the timer control" });
-check("optional comment-only submission is accepted", commentOnly.status === 200 && commentOnly.data?.ok === true);
-const commentRows = db2.prepare("SELECT comment FROM feedback_comments ORDER BY rowid").all().map(r => r.comment);
-check("comments are stored separately, not in the answer aggregate",
-  commentRows.includes("The rack setup confused me near set three") && commentRows.includes("Could not find the timer control") &&
-  !JSON.stringify(db2.prepare("SELECT * FROM feedback_answers").all()).includes("rack") &&
-  !JSON.stringify(db2.prepare("SELECT * FROM feedback_answers").all()).includes("timer"));
 const answerCols = db2.prepare("PRAGMA table_info(feedback_answers)").all().map(r => r.name);
-check("answer rows are anonymous aggregates only (week_key, question_id, answer, n)",
-  JSON.stringify(answerCols) === JSON.stringify(["week_key", "question_id", "answer", "n"]));
+check("answer rows are anonymous aggregates only (week_key, question_id, answer, n)", JSON.stringify(answerCols) === JSON.stringify(["week_key", "question_id", "answer", "n"]));
 const answerRows = db2.prepare("SELECT * FROM feedback_answers ORDER BY week_key, question_id, answer").all();
-check("answer rows hold no member id, session or comment text",
-  answerRows.every(r => FB_QUESTION_IDS.includes(r.question_id) && ["up", "down"].includes(r.answer) && /^\d{4}-\d{2}-\d{2}$/.test(r.week_key)) &&
-  !/example\.com|cohort-|rack|timer|@/.test(JSON.stringify(answerRows)));
+check("answer rows hold no member id, session, timestamp or free text", answerRows.every(r => FB_QUESTION_IDS.includes(r.question_id) && ["up", "down"].includes(r.answer) && /^\d{4}-\d{2}-\d{2}$/.test(r.week_key)) && !/example\.com|0-0|0-1|@|comment|note|knee/.test(JSON.stringify(answerRows)));
 
 // Owner dashboard: suppression of the 4-member week and the 2-member question
-// split, totals that exclude suppressed cells (no subtraction leak), no raw
-// comments and no member identifiers.
+// split, aligned invited/answered/up/down measures, totals excluding
+// suppressed cells, ranked opportunities only for safe cohorts.
 const owner = await wcall("/control/business", { cookie: JASON });
 const regionStart = owner.text.indexOf("One-tap product feedback");
 const regionEnd = owner.text.indexOf("<h2>Apple notifications", regionStart);
 const ownerFeedback = regionStart >= 0 && regionEnd > regionStart ? owner.text.slice(regionStart, regionEnd) : "";
-const questionTexts = {"usability": "Was this workout easy to follow?", "experience": "Did today's session feel right for you?", "instructions": "Were the exercise guides clear?", "navigation": "Could you find what you needed today?"};
-const escText = s => s.replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
-check("owner dashboard shows the anonymous one-tap feedback report", owner.status === 200 && ownerFeedback.length > 0 &&
-  FB_QUESTION_IDS.every(id => ownerFeedback.includes(escText(questionTexts[id]))));
 const currentWeek = fbCurrentWeek(Date.now());
-check("owner report shows the safe week's question counts and percentages",
-  ownerFeedback.includes("<td>Was this workout easy to follow?</td><td>5</td><td>0</td><td>100%</td><td>0%</td>") &&
-  new RegExp(`<th scope="row">${currentWeek}</th><td>Was this workout easy to follow\\?</td><td>5</td><td>0</td><td>100%</td><td>0%</td>`).test(ownerFeedback));
-check("a week with fewer than 5 distinct members is suppressed entirely", !ownerFeedback.includes(pastWeek) && !ownerFeedback.includes("2026-01"));
-check("a question split with fewer than 5 distinct members is hidden",
-  ownerFeedback.includes("hidden (&lt;5 distinct members)") &&
-  !ownerFeedback.includes("<td>Did today's session feel right for you?</td><td>"));
-check("totals exclude suppressed weeks and splits (no subtraction disclosure)",
-  !ownerFeedback.includes("<td>Was this workout easy to follow?</td><td>9</td>") &&
-  !ownerFeedback.includes("<td>Was this workout easy to follow?</td><td>7</td>") &&
-  ownerFeedback.includes("Question totals (visible weeks only)") &&
-  ownerFeedback.includes("Improvement hints (fixed answer mapping)"));
-check("owner report contains no raw comments",
-  !owner.text.includes("The rack setup confused me near set three") && !owner.text.includes("Could not find the timer control"));
-check("owner report contains no member identifiers",
+check("owner dashboard shows the anonymous one-tap feedback report", owner.status === 200 && ownerFeedback.length > 0 && ownerFeedback.includes("Version 1 fixed-choice set") && ownerFeedback.includes("Ranked improvement opportunities"));
+check("owner report shows safe weekly invited/answered/up/down counts and percentages",
+  ownerFeedback.includes(`<th scope="row">${currentWeek}</th><td>${escText(questionTexts["v1-usability"])}</td><td>5</td><td>5</td><td>5</td><td>5</td><td>0</td><td>100%</td><td>0%</td><td>Unknown</td>`));
+const pastRow = weekText(ownerFeedback, pastWeek);
+check("a week with fewer than 5 distinct members reports Unknown with no counts", pastRow.includes("Unknown — fewer than 5 distinct members") && !/<td>\s*\d+\s*<\/td>/.test(pastRow));
+check("a question split with fewer than 5 distinct members is Unknown", ownerFeedback.includes(`<th scope="row">${currentWeek}</th><td>${escText(questionTexts["v1-experience"])}</td><td colspan="8">Unknown — fewer than 5 distinct members</td>`) && ownerFeedback.includes(`<th scope="row">${escText(questionTexts["v1-experience"])}</th><td colspan="7">Unknown — fewer than 5 distinct members</td>`));
+check("totals and ranking exclude suppressed weeks and splits (no subtraction disclosure)",
+  ownerFeedback.includes(`<tr><th scope="row">${escText(questionTexts["v1-usability"])}</th><td>5</td><td>5</td><td>5</td><td>5</td><td>0</td><td>100%</td><td>0%</td></tr>`) &&
+  !ownerFeedback.includes("<td>9</td>") && !ownerFeedback.includes("<td>4</td>"));
+const rankedStart = ownerFeedback.indexOf("<h3>Ranked improvement opportunities");
+const rankedRegion = rankedStart >= 0 ? ownerFeedback.slice(rankedStart) : "";
+check("ranked improvement opportunities list only safe cohorts with actionable hints",
+  rankedRegion.includes(questionTexts["v1-usability"]) && rankedRegion.includes("Review the workout flow and set guidance.") &&
+  !rankedRegion.includes(questionTexts["v1-experience"]) && !rankedRegion.includes("Review workout length, load and exercise choices."));
+check("owner report contains no member identifiers, session keys or free text",
   !currentMembers.concat(pastMembers).some(({ m }) => owner.text.includes(m.email) || owner.text.includes(m.userId)) &&
-  !owner.text.includes("cohort-now|") && !owner.text.includes("cohort-past|"));
-const memberOwner = await wcall("/control/business", { cookie: currentMembers[0].m.cookie });
-check("members cannot open the owner dashboard", memberOwner.status !== 200 || !memberOwner.text.includes("One-tap product feedback"));
+  !ownerFeedback.includes("0-0") && !ownerFeedback.includes("0-1") && !ownerFeedback.includes("knee") && !ownerFeedback.includes("comment"));
 
-// Rate limit and rotation on a fresh member.
-const r = await fbMember();
-const s1 = await fbInvite(r.cookie, "rate|s1");
-const s1Retry = await fbInvite(r.cookie, "rate|s1");
-check("first prompt is allowed and retries are not double-counted",
-  s1.data?.show === true && s1.data?.question?.id === "usability" && s1Retry.data?.show === true &&
-  s1Retry.data?.question?.id === "usability" && fbPromptRows(r.userId).length === 1);
-check("the prompt stores only a session hash, not the raw session",
-  fbPromptRows(r.userId).every(row => row.session_hash.length === 43 && !row.session_hash.includes("rate|")));
-const s2 = await fbInvite(r.cookie, "rate|s2");
-const s2Retry = await fbInvite(r.cookie, "rate|s2");
-check("second prompt is allowed and rotates to the next question",
-  s2.data?.show === true && s2.data?.question?.id === "experience" && s2Retry.data?.show === true &&
-  s2Retry.data?.question?.id === "experience" && fbPromptRows(r.userId).length === 2);
-const s3Denied = await fbInvite(r.cookie, "rate|s3");
-check("third prompt inside the rolling 7 days is refused server-side",
-  s3Denied.data?.show === false && fbPromptRows(r.userId).length === 2);
-const oldIso = new Date(Date.now() - 8 * 86400000).toISOString();
-db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(oldIso, r.userId);
-const s3 = await fbInvite(r.cookie, "rate|s3");
-const s4 = await fbInvite(r.cookie, "rate|s4");
-const s5Denied = await fbInvite(r.cookie, "rate|s5");
-check("prompts older than 7 days leave room for two more",
-  s3.data?.show === true && s3.data?.question?.id === "instructions" &&
-  s4.data?.show === true && s4.data?.question?.id === "navigation" && s5Denied.data?.show === false);
-const beforeAnswer = fbCounts();
-const answered = await fbAnswer(r.cookie, "rate|s1", "up");
-const answerRetry = await fbAnswer(r.cookie, "rate|s1", "up");
-const answerFlip = await fbAnswer(r.cookie, "rate|s1", "down");
-const afterAnswer = fbCounts();
-check("one tap saves once; retries and other-device flips do not double-count",
-  answered.data?.recorded === true && answerRetry.data?.recorded === false && answerFlip.data?.recorded === false &&
-  (afterAnswer["usability:up"] ?? 0) - (beforeAnswer["usability:up"] ?? 0) === 1 &&
-  (afterAnswer["usability:down"] ?? 0) === (beforeAnswer["usability:down"] ?? 0));
-check("an answered session is not prompted again", (await fbInvite(r.cookie, "rate|s1")).data?.show === false);
-
-// Gates and validation.
-check("product feedback signed out: 401", (await fbInvite(null, "gate|s1")).status === 401);
-check("product feedback GET: 405", (await wcall("/api/product-feedback", { cookie: r.cookie })).status === 405);
-check("product feedback cross-origin: 403", (await fbPost(r.cookie, { action: "invite", session: "gate|s1" }, { origin: "https://evil.example" })).status === 403);
-check("product feedback preview referer: 403", (await fbPost(r.cookie, { action: "invite", session: "gate|s1" }, { headers: { Referer: APP + "/control/preview/rpe" } })).status === 403);
-check("product feedback malformed JSON: 400", (await fbPost(r.cookie, "{not json")).status === 400);
-check("product feedback unknown action: 400", (await fbPost(r.cookie, { action: "rate", session: "gate|s1" })).status === 400);
-check("product feedback missing session: 400", (await fbPost(r.cookie, { action: "invite" })).status === 400);
-check("product feedback bad answer: 400", (await fbPost(r.cookie, { action: "answer", session: "gate|s1", answer: "meh" })).status === 400);
-check("product feedback over-long comment: 400", (await fbPost(r.cookie, { action: "comment", session: "rate|s2", comment: "x".repeat(201) })).status === 400);
-check("product feedback empty comment: 400", (await fbPost(r.cookie, { action: "comment", session: "rate|s2", comment: "   " })).status === 400);
-
-// Account deletion removes per-member prompt state and comments; anonymous
-// aggregates stay.
+// Account deletion removes prompt state; anonymous counts stay but the cohort
+// drops below five distinct members, so every measure becomes Unknown.
 const victim = currentMembers[0];
+const beforeDeleteCounts = fbCounts();
 const del = await wcall("/api/app/delete", { method: "POST", origin: "capacitor://localhost", headers: { Authorization: "Bearer " + victim.m.token }, body: { password: "strong-pass-1" } });
-check("account deletion removes the member's prompt state and comments, anonymous counts stay",
-  del.status === 200 && fbPromptRows(victim.m.userId).length === 0 &&
-  db2.prepare("SELECT COUNT(*) AS n FROM feedback_comments WHERE user_id = ?").get(victim.m.userId).n === 0 &&
-  fbCounts()["usability:up"] >= 5);
+check("account deletion removes the member's prompt state; anonymous counts stay", del.status === 200 && fbPromptRows(victim.m.userId).length === 0 && JSON.stringify(fbCounts()) === JSON.stringify(beforeDeleteCounts));
+const ownerAfterDelete = await wcall("/control/business", { cookie: JASON });
+const afterStart = ownerAfterDelete.text.indexOf("One-tap product feedback");
+const afterEnd = ownerAfterDelete.text.indexOf("<h2>Apple notifications", afterStart);
+const afterRegion = afterStart >= 0 && afterEnd > afterStart ? ownerAfterDelete.text.slice(afterStart, afterEnd) : "";
+const currentAfter = weekText(afterRegion, currentWeek);
+check("after deletion the cohort falls under 5 distinct members and all measures become Unknown",
+  currentAfter.includes("Unknown — fewer than 5 distinct members") && !currentAfter.includes("<td>5</td>") &&
+  afterRegion.includes(`<th scope="row">${escText(questionTexts["v1-usability"])}</th><td colspan="7">Unknown — fewer than 5 distinct members</td>`) &&
+  !afterRegion.includes("<td>100%</td>"));
 
-// Client contract (real app.js + style.css).
+// Rolling 7-day cap, 48 h cooldown, deterministic rotation and durable dismissal.
+const rate = await fbMember();
+const rateSessions = [0, 1, 2, 3].map(i => fbSeedSession(rate, `0-${i}`));
+const r1 = await fbInvite(rate.cookie, rateSessions[0]);
+const r1Retry = await fbInvite(rate.cookie, rateSessions[0]);
+check("first prompt is allowed and retries are not double-counted", r1.data?.show === true && r1.data?.question?.id === "v1-usability" && r1Retry.data?.show === true && r1Retry.data?.question?.id === "v1-usability" && fbPromptRows(rate.userId).length === 1);
+check("the prompt stores only a session hash, not the raw session", fbPromptRows(rate.userId).every(row => row.session_hash.length === 43 && !row.session_hash.includes("|")));
+const cooldownDenied = await fbInvite(rate.cookie, rateSessions[1]);
+check("a second prompt inside the 48 h cooldown is refused", cooldownDenied.data?.show === false && fbPromptRows(rate.userId).length === 1);
+const threeDaysAgo = new Date(Date.now() - 3 * 86400000).toISOString();
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(threeDaysAgo, rate.userId);
+const r2 = await fbInvite(rate.cookie, rateSessions[1]);
+check("after the cooldown the second prompt rotates to the next question", r2.data?.show === true && r2.data?.question?.id === "v1-experience" && fbPromptRows(rate.userId).length === 2);
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(threeDaysAgo, rate.userId);
+const capDenied = await fbInvite(rate.cookie, rateSessions[2]);
+check("a third prompt inside the rolling 7 days is refused server-side", capDenied.data?.show === false && fbPromptRows(rate.userId).length === 2);
+const eightDaysAgo = new Date(Date.now() - 8 * 86400000).toISOString();
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(eightDaysAgo, rate.userId);
+const r3 = await fbInvite(rate.cookie, rateSessions[2]);
+check("prompts older than 7 days leave room and rotate to the third question", r3.data?.show === true && r3.data?.question?.id === "v1-instructions" && fbPromptRows(rate.userId).length === 3);
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ? AND question_id = 'v1-instructions'").run(threeDaysAgo, rate.userId);
+const r4 = await fbInvite(rate.cookie, rateSessions[3]);
+check("fourth allowed prompt rotates to the fourth question", r4.data?.show === true && r4.data?.question?.id === "v1-navigation" && fbPromptRows(rate.userId).length === 4);
+
+const dismissMember = await fbMember();
+const dSessions = [0, 1, 2].map(i => fbSeedSession(dismissMember, `0-${i}`));
+const d1 = await fbInvite(dismissMember.cookie, dSessions[0]);
+const dismissResult = await fbDismiss(dismissMember.cookie, dSessions[0]);
+check("explicit dismissal is accepted", d1.data?.show === true && dismissResult.status === 200 && dismissResult.data?.ok === true);
+check("dismissal is durable across retries and devices", (await fbInvite(dismissMember.cookie, dSessions[0])).data?.show === false && fbPromptRows(dismissMember.userId).length === 1);
+const dismissBefore = fbCounts();
+const dismissedAnswer = await fbAnswer(dismissMember.cookie, dSessions[0], "up");
+check("a dismissed session cannot add an answer", dismissedAnswer.data?.recorded === false && JSON.stringify(fbCounts()) === JSON.stringify(dismissBefore));
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(threeDaysAgo, dismissMember.userId);
+const d2 = await fbInvite(dismissMember.cookie, dSessions[1]);
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(threeDaysAgo, dismissMember.userId);
+const d3Denied = await fbInvite(dismissMember.cookie, dSessions[2]);
+check("a dismissed invitation still counts toward the rolling cap", d2.data?.show === true && d3Denied.data?.show === false && fbPromptRows(dismissMember.userId).length === 2);
+
+// Concurrency: duplicate invites, simultaneous different invites, and answers.
+const concDup = await fbMember();
+const concDupSession = fbSeedSession(concDup);
+const dupResults = await Promise.all([fbInvite(concDup.cookie, concDupSession), fbInvite(concDup.cookie, concDupSession)]);
+check("concurrent duplicate-session invites create exactly one row and one question", dupResults.every(r => r.status === 200 && r.data?.show === true && r.data?.question?.id === "v1-usability") && fbPromptRows(concDup.userId).length === 1);
+const concDiff = await fbMember();
+const concDiffSessions = [0, 1].map(i => fbSeedSession(concDiff, `0-${i}`));
+const diffResults = await Promise.all([fbInvite(concDiff.cookie, concDiffSessions[0]), fbInvite(concDiff.cookie, concDiffSessions[1])]);
+check("concurrent different-session invites respect the cooldown with one row", diffResults.filter(r => r.data?.show === true).length === 1 && diffResults.filter(r => r.data?.show === false).length === 1 && fbPromptRows(concDiff.userId).length === 1);
+const concAns = await fbMember();
+const concAnsSession = fbSeedSession(concAns);
+await fbInvite(concAns.cookie, concAnsSession);
+const ansBefore = fbCounts();
+const ansResults = await Promise.all([fbAnswer(concAns.cookie, concAnsSession, "up"), fbAnswer(concAns.cookie, concAnsSession, "down")]);
+const ansAfter = fbCounts();
+const delta = (after) => (after["v1-usability:up"] ?? 0) - (ansBefore["v1-usability:up"] ?? 0) + (after["v1-usability:down"] ?? 0) - (ansBefore["v1-usability:down"] ?? 0);
+check("concurrent answers on one session save exactly once", ansResults.filter(r => r.data?.recorded === true).length === 1 && ansResults.filter(r => r.data?.recorded === false).length === 1 && delta(ansAfter) === 1);
+
+// Atomic counter failure and retry.
+const atomic = await fbMember();
+const atomicSession = fbSeedSession(atomic);
+await fbInvite(atomic.cookie, atomicSession);
+const atomicBefore = fbCounts();
+db2.exec("CREATE TRIGGER test_fail_answer_aggregate BEFORE INSERT ON feedback_answers WHEN NEW.question_id = 'v1-usability' BEGIN SELECT RAISE(ABORT, 'simulated counter failure'); END");
+const failedAnswer = await fbAnswer(atomic.cookie, atomicSession, "up");
+const atomicRowsAfterFail = fbPromptRows(atomic.userId);
+db2.exec("DROP TRIGGER test_fail_answer_aggregate");
+check("a counter write failure rolls the answer state back for retry", failedAnswer.status === 503 && atomicRowsAfterFail[0].answered === 0 && JSON.stringify(fbCounts()) === JSON.stringify(atomicBefore));
+const retryAnswer = await fbAnswer(atomic.cookie, atomicSession, "up");
+const retryAgain = await fbAnswer(atomic.cookie, atomicSession, "up");
+const atomicAfter = fbCounts();
+check("a retry after failure records exactly one answer", retryAnswer.data?.recorded === true && retryAgain.data?.recorded === false && (atomicAfter["v1-usability:up"] ?? 0) - (atomicBefore["v1-usability:up"] ?? 0) === 1);
+
+// Bounded 90-day retention.
+const retention = await fbMember();
+const retSessions = [0, 1].map(i => fbSeedSession(retention, `0-${i}`));
+await fbInvite(retention.cookie, retSessions[0]);
+await fbAnswer(retention.cookie, retSessions[0], "down");
+const ninetyOneDaysAgo = new Date(Date.now() - 91 * 86400000).toISOString();
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(ninetyOneDaysAgo, retention.userId);
+db2.prepare("INSERT OR REPLACE INTO feedback_answers(week_key,question_id,answer,n) VALUES ('2020-01-06','v1-usability','up',99)").run();
+await fbInvite(retention.cookie, retSessions[1]);
+check("retention removes prompt state and aggregates older than 90 days",
+  db2.prepare("SELECT COUNT(*) AS n FROM feedback_prompt_state WHERE user_id = ? AND invited_at < ?").get(retention.userId, new Date(Date.now() - 90 * 86400000).toISOString()).n === 0 &&
+  db2.prepare("SELECT COUNT(*) AS n FROM feedback_answers WHERE week_key = '2020-01-06'").get().n === 0);
+
+// Client contract (real app.js + style.css): fixed-choice only, no free text.
 const fbApp = readFileSync(new URL("app.js", webDir), "utf8");
 const fbCss = readFileSync(new URL("style.css", webDir), "utf8");
-check("client prompts only from the finished-workout summary, never during a set",
-  /if \(cgaEndStage==="summary" && record\.finished\) cgaFeedbackOffer\(/.test(fbApp) &&
-  fbApp.includes('<div class="cga-fb" data-cga-fb hidden></div>\n        <p class="cga-end-saved">'));
-check("client skips previews and offline summaries, and failures stay silent",
-  /previewActive\(\) \|\| \(typeof navigator!=="undefined" && navigator\.onLine===false\)/.test(fbApp) &&
-  !/Couldn.t save|Feedback temporarily unavailable/.test(fbApp.slice(fbApp.indexOf("function cgaFeedbackOffer"), fbApp.indexOf("function cgaEndBack"))));
-check("client prompt is dismissible, has thumbs up/down and an optional short comment",
-  fbApp.includes("data-cga-fb-dismiss") && fbApp.includes('data-cga-fb-answer="up"') && fbApp.includes('data-cga-fb-answer="down"') &&
-  fbApp.includes('maxlength="200" data-cga-fb-comment') && fbApp.includes('action:"comment"') && fbApp.includes("cgaFeedbackDismissed=session"));
-check("client answer posts once and disables both thumbs",
-  fbApp.includes('slot.dataset.sent="1"') && fbApp.includes('for (const b of slot.querySelectorAll("[data-cga-fb-answer]")) b.disabled=true'));
-check("client targets are thumb-sized with a focus ring",
-  fbCss.includes(".cga-fb-btn{min-width:64px;min-height:52px") && fbCss.includes(".cga-fb-btn:focus-visible{outline:3px solid #7CC4FF"));
+const fbFunction = fbApp.slice(fbApp.indexOf("function cgaFeedbackOffer"), fbApp.indexOf("function cgaEndBack"));
+check("client prompts only from the finished-workout summary, never during a set", /if \(cgaEndStage==="summary" && record\.finished\) cgaFeedbackOffer\(/.test(fbApp) && fbApp.includes('<div class="cga-fb" data-cga-fb hidden></div>\n        <p class="cga-end-saved">'));
+check("client skips previews and offline summaries, and failures stay silent", /previewActive\(\) \|\| \(typeof navigator!=="undefined" && navigator\.onLine===false\)/.test(fbApp) && !/Couldn.t save|Feedback temporarily unavailable/.test(fbFunction));
+check("client has no free-text input or comment action", !/data-cga-fb-comment|textarea|type="text"|type="submit"|action:"comment"/.test(fbFunction) && !fbFunction.includes("cga-fb-send"));
+check("client prompt is explicitly dismissible and sends durable dismissal", fbApp.includes("data-cga-fb-dismiss>Not now") && fbFunction.includes('action:"dismiss"') && fbFunction.includes("cgaFeedbackDismissed=sessionId"));
+check("client sends verified journal session key and finished timestamp", fbFunction.includes("sessionKey,finishedAt:record.finished") && fbFunction.includes("finishedAt:record.finished"));
+check("client thumbs post once and disable both buttons", fbFunction.includes('slot.dataset.sent="1"') && fbFunction.includes('for (const b of slot.querySelectorAll("[data-cga-fb-answer]")) b.disabled=true'));
+check("client targets are thumb-sized with a focus ring", fbCss.includes(".cga-fb-btn{min-width:64px;min-height:52px") && fbCss.includes(".cga-fb-btn:focus-visible{outline:3px solid #7CC4FF") && fbCss.includes(".cga-fb-dismiss{min-width:44px;min-height:44px"));
 
 const failed = results.filter(result => !result.pass);
 console.log(`\n${results.length - failed.length}/${results.length} feedback + rest checks passed`);

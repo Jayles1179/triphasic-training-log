@@ -354,41 +354,70 @@ function attributionSummaryHTML(summary){
 }
 
 // ---- One-tap product feedback (Issue #207) -------------------------------
-// A small fixed question list rotates at each allowed prompt. Per-member
-// prompt state (feedback_prompt_state) allows at most TWO prompts per rolling
-// 7 days, checked server-side; retries and other devices find the same
-// session hash and never count again. Answer rows (feedback_answers) hold
-// only the week key, question id, up/down answer and count: no member id,
-// session or comment. Optional comments live separately in
-// feedback_comments and are never returned to clients or shown to the owner.
+// A versioned set of four short fixed-choice questions rotates at each allowed
+// prompt. No free text is collected in v1. Per-member prompt state
+// (feedback_prompt_state) enforces server-side eligibility (a real completed
+// workout from the member's own journal), at most TWO prompts per rolling 7
+// days, a 48 h cooldown between prompts, one prompt per finished session, and
+// durable dismissal across retries and devices. Answer rows (feedback_answers)
+// hold only the week key, question id, up/down answer and count: no member id,
+// session or free text. Owner reporting counts distinct members from prompt
+// state and suppresses every measure for cohorts under 5 distinct members.
+const FEEDBACK_QUESTION_SET = Object.freeze({id:"cga-product-feedback",version:1});
 const FEEDBACK_QUESTIONS = Object.freeze([
-  Object.freeze({id:"usability",text:"Was this workout easy to follow?",up:"Easy to follow",down:"Hard to follow",hint:"Review the workout flow and set guidance."}),
-  Object.freeze({id:"experience",text:"Did today's session feel right for you?",up:"Felt right",down:"Felt off",hint:"Review workout length, load and exercise choices."}),
-  Object.freeze({id:"instructions",text:"Were the exercise guides clear?",up:"Clear",down:"Unclear",hint:"Improve exercise guide steps and demonstration detail."}),
-  Object.freeze({id:"navigation",text:"Could you find what you needed today?",up:"Found it",down:"Could not find it",hint:"Improve navigation labels and placement."})
+  Object.freeze({id:"v1-usability",topic:"usability",version:1,text:"Was this workout easy to follow?",up:"Easy to follow",down:"Hard to follow",hint:"Review the workout flow and set guidance."}),
+  Object.freeze({id:"v1-experience",topic:"workout experience",version:1,text:"Did today's session feel right for you?",up:"Felt right",down:"Felt off",hint:"Review workout length, load and exercise choices."}),
+  Object.freeze({id:"v1-instructions",topic:"exercise instructions",version:1,text:"Were the exercise guides clear?",up:"Clear",down:"Unclear",hint:"Improve exercise guide steps and demonstration detail."}),
+  Object.freeze({id:"v1-navigation",topic:"navigation",version:1,text:"Could you find what you needed today?",up:"Found it",down:"Could not find it",hint:"Improve navigation labels and placement."})
 ]);
-const FEEDBACK_WEEKLY_MAX = 2, FEEDBACK_WEEK_MS = 7*86400000, FEEDBACK_MIN_COHORT = 5, FEEDBACK_COMMENT_MAX = 200;
-const FEEDBACK_PROMPT_SCHEMA = "CREATE TABLE IF NOT EXISTS feedback_prompt_state (user_id TEXT NOT NULL,session_hash TEXT NOT NULL,question_id TEXT NOT NULL,week_key TEXT NOT NULL,invited_at TEXT NOT NULL,answered INTEGER NOT NULL DEFAULT 0,answered_week TEXT,answered_at TEXT,PRIMARY KEY(user_id,session_hash))";
+const FEEDBACK_WEEKLY_MAX = 2, FEEDBACK_WEEK_MS = 7*86400000, FEEDBACK_COOLDOWN_MS = 48*3600*1000, FEEDBACK_RETENTION_MS = 90*86400000, FEEDBACK_MIN_COHORT = 5;
+const FEEDBACK_PROMPT_SCHEMA = "CREATE TABLE IF NOT EXISTS feedback_prompt_state (user_id TEXT NOT NULL,session_hash TEXT NOT NULL,question_id TEXT NOT NULL,week_key TEXT NOT NULL,invited_at TEXT NOT NULL,answered INTEGER NOT NULL DEFAULT 0,answer TEXT CHECK(answer IN ('up','down')),answered_at TEXT,dismissed INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,session_hash))";
 const FEEDBACK_PROMPT_INDEX = "CREATE INDEX IF NOT EXISTS feedback_prompt_state_user_idx ON feedback_prompt_state(user_id,invited_at)";
 const FEEDBACK_ANSWER_SCHEMA = "CREATE TABLE IF NOT EXISTS feedback_answers (week_key TEXT NOT NULL,question_id TEXT NOT NULL,answer TEXT NOT NULL CHECK(answer IN ('up','down')),n INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(week_key,question_id,answer))";
-const FEEDBACK_COMMENT_SCHEMA = "CREATE TABLE IF NOT EXISTS feedback_comments (user_id TEXT NOT NULL,session_hash TEXT NOT NULL,week_key TEXT NOT NULL,question_id TEXT NOT NULL,comment TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(user_id,session_hash))";
+// The prompt answer transition and its anonymous counter update are one SQL
+// statement: the trigger runs inside the UPDATE, so a counter failure rolls
+// the answer back and a retry can recover without double-counting.
+const FEEDBACK_ANSWER_TRIGGER = "CREATE TRIGGER IF NOT EXISTS feedback_prompt_answer_count AFTER UPDATE OF answered ON feedback_prompt_state WHEN NEW.answered = 1 AND OLD.answered = 0 BEGIN INSERT INTO feedback_answers(week_key,question_id,answer,n) VALUES (NEW.week_key,NEW.question_id,NEW.answer,1) ON CONFLICT(week_key,question_id,answer) DO UPDATE SET n = n + 1; END";
 let feedbackSchemaReady = false;
 async function feedbackEnsure(env){
   if(feedbackSchemaReady)return;
   await env.DB.prepare(FEEDBACK_PROMPT_SCHEMA).run();
   await env.DB.prepare(FEEDBACK_PROMPT_INDEX).run();
   await env.DB.prepare(FEEDBACK_ANSWER_SCHEMA).run();
-  await env.DB.prepare(FEEDBACK_COMMENT_SCHEMA).run();
+  await env.DB.prepare(FEEDBACK_ANSWER_TRIGGER).run();
   feedbackSchemaReady = true;
 }
-// Week key is the UTC Monday date (YYYY-MM-DD) of the answer week.
+// Week key is the UTC Monday date (YYYY-MM-DD) of the invitation week.
 function feedbackWeekKey(ms){
   const d=new Date(ms), day=(d.getUTCDay()+6)%7;
   return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day)).toISOString().slice(0,10);
 }
 function feedbackQuestion(id){return FEEDBACK_QUESTIONS.find(q=>q.id===id)??null;}
-// POST /api/product-feedback {action:"invite"|"answer"|"comment", session, answer?, comment?}
-// The client session string is hashed; only the hash is stored with the member.
+// A session is eligible only when it is a finished record in a training_logs
+// journal owned by this account (the bare account id or one of its program
+// suffixes). The client identity must match the stored finished timestamp.
+async function feedbackCompletedSession(env,userId,sessionKey,finishedAt){
+  const rows=(await env.DB.prepare("SELECT user_id,data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?)").bind(userId,userId+":",userId+";").all()).results??[];
+  for(const row of rows){
+    let data; try{data=JSON.parse(row.data);}catch{continue;}
+    const record=data?.sessions?.[sessionKey];
+    if(record&&typeof record.finished==="string"&&record.finished&&record.finished===finishedAt)
+      return {journalUserId:row.user_id,finished:record.finished};
+  }
+  return null;
+}
+// Bounded retention: prompt state and anonymous counts older than 90 days are
+// removed. Deletion removes a member's prompt state before this boundary.
+async function feedbackPrune(env,now){
+  try{
+    await env.DB.prepare("DELETE FROM feedback_prompt_state WHERE invited_at < ?").bind(new Date(now-FEEDBACK_RETENTION_MS).toISOString()).run();
+    await env.DB.prepare("DELETE FROM feedback_answers WHERE week_key < ?").bind(feedbackWeekKey(now-FEEDBACK_RETENTION_MS)).run();
+  }catch{/* Best-effort retention never interrupts feedback. */}
+}
+// POST /api/product-feedback
+// Body: {action:"invite"|"answer"|"dismiss", sessionKey, finishedAt, answer?}.
+// No free-text field is accepted. The hashed session identity is stored with
+// the member; only week key, question id, answer and count are aggregated.
 async function feedbackRoute(request,env,userId,url){
   if(request.method!=="POST")return json({error:"Method not allowed"},405);
   if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json")
@@ -396,123 +425,151 @@ async function feedbackRoute(request,env,userId,url){
   const source=await request.text();
   if(source.length>2048)return json({error:"Too large"},413);
   let body; try{body=JSON.parse(source);}catch{return json({error:"Invalid JSON"},400);}
-  const action=body?.action, session=body?.session;
-  if(typeof session!=="string"||!session.length||session.length>200)return json({error:"Invalid session"},400);
-  if(!["invite","answer","comment"].includes(action))return json({error:"Invalid action"},400);
-  if(action==="answer"&&body.answer!=="up"&&body.answer!=="down")return json({error:"Invalid answer"},400);
-  let comment="";
-  if(body.comment!==undefined){
-    if(typeof body.comment!=="string"||body.comment.length>FEEDBACK_COMMENT_MAX)return json({error:"Invalid comment"},400);
-    comment=body.comment.trim();
-  }
-  if(action==="comment"&&!comment)return json({error:"Invalid comment"},400);
+  if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"Invalid body"},400);
+  const action=body.action, sessionKey=body.sessionKey, finishedAt=body.finishedAt;
+  if(!["invite","answer","dismiss"].includes(action))return json({error:"Invalid action"},400);
+  if(Object.keys(body).some(key=>!["action","sessionKey","finishedAt","answer"].includes(key)))return json({error:"Invalid fields"},400);
+  if(typeof sessionKey!=="string"||!/^\d{1,3}-\d{1,3}$/.test(sessionKey))return json({error:"Invalid session"},400);
+  if(typeof finishedAt!=="string"||finishedAt.length<10||finishedAt.length>40)return json({error:"Invalid session"},400);
+  if(action==="answer"){
+    if(body.answer!=="up"&&body.answer!=="down")return json({error:"Invalid answer"},400);
+  }else if(body.answer!==undefined)return json({error:"Invalid fields"},400);
   await feedbackEnsure(env);
-  const hash=await attributionDigest(userId+"\n"+session);
-  const now=Date.now(), iso=new Date(now).toISOString();
+  const now=Date.now();
+  await feedbackPrune(env,now);
+  const completed=await feedbackCompletedSession(env,userId,sessionKey,finishedAt);
+  if(!completed)return json({error:"Completed workout required"},403);
+  const hash=await attributionDigest(userId+"\n"+completed.journalUserId+"\n"+sessionKey+"\n"+completed.finished);
+  const iso=new Date(now).toISOString();
   if(action==="invite"){
-    const existing=await env.DB.prepare("SELECT answered,question_id FROM feedback_prompt_state WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
+    const existing=await env.DB.prepare("SELECT answered,dismissed,question_id FROM feedback_prompt_state WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
     if(existing){
-      if(Number(existing.answered)!==0)return json({show:false});
+      if(Number(existing.answered)!==0||Number(existing.dismissed)!==0)return json({show:false});
       const question=feedbackQuestion(existing.question_id);
-      return question?json({show:true,question:{id:question.id,text:question.text}}):json({show:false});
+      return question?json({show:true,question:{id:question.id,version:question.version,text:question.text,up:question.up,down:question.down}}):json({show:false});
     }
     const cutoff=new Date(now-FEEDBACK_WEEK_MS).toISOString();
-    const total=Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback_prompt_state WHERE user_id = ?").bind(userId).first())?.n??0);
-    const recent=Number((await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback_prompt_state WHERE user_id = ? AND invited_at >= ?").bind(userId,cutoff).first())?.n??0);
-    if(recent>=FEEDBACK_WEEKLY_MAX)return json({show:false});
-    const question=FEEDBACK_QUESTIONS[total%FEEDBACK_QUESTIONS.length];
-    const inserted=await env.DB.prepare("INSERT INTO feedback_prompt_state(user_id,session_hash,question_id,week_key,invited_at,answered) SELECT ?,?,?,?,?,0 WHERE (SELECT COUNT(*) FROM feedback_prompt_state WHERE user_id = ? AND invited_at >= ?) < ?")
-      .bind(userId,hash,question.id,feedbackWeekKey(now),iso,userId,cutoff,FEEDBACK_WEEKLY_MAX).run();
-    const changed=Number(inserted?.meta?.changes??inserted?.changes??0);
-    return changed===1?json({show:true,question:{id:question.id,text:question.text}}):json({show:false});
+    const cooldownCutoff=new Date(now-FEEDBACK_COOLDOWN_MS).toISOString();
+    const q=FEEDBACK_QUESTIONS;
+    const insert=`INSERT OR IGNORE INTO feedback_prompt_state(user_id,session_hash,question_id,week_key,invited_at,answered,dismissed)
+      SELECT ?,?,CASE (SELECT COUNT(*) FROM feedback_prompt_state WHERE user_id = ?) % ${q.length} WHEN 0 THEN ? WHEN 1 THEN ? WHEN 2 THEN ? ELSE ? END,?,?,0,0
+      WHERE (SELECT COUNT(*) FROM feedback_prompt_state WHERE user_id = ? AND invited_at >= ?) < ?
+        AND NOT EXISTS (SELECT 1 FROM feedback_prompt_state WHERE user_id = ? AND invited_at > ?)`;
+    await env.DB.prepare(insert).bind(userId,hash,userId,q[0].id,q[1].id,q[2].id,q[3].id,feedbackWeekKey(now),iso,userId,cutoff,FEEDBACK_WEEKLY_MAX,userId,cooldownCutoff).run();
+    const row=await env.DB.prepare("SELECT answered,dismissed,question_id FROM feedback_prompt_state WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
+    if(!row||Number(row.answered)!==0||Number(row.dismissed)!==0)return json({show:false});
+    const question=feedbackQuestion(row.question_id);
+    return question?json({show:true,question:{id:question.id,version:question.version,text:question.text,up:question.up,down:question.down}}):json({show:false});
   }
-  const row=await env.DB.prepare("SELECT question_id,answered FROM feedback_prompt_state WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
-  if(!row)return json({ok:true,recorded:false});
-  if(action==="answer"){
-    const week=feedbackWeekKey(now);
-    const updated=await env.DB.prepare("UPDATE feedback_prompt_state SET answered = 1, answered_week = ?, answered_at = ? WHERE user_id = ? AND session_hash = ? AND answered = 0").bind(week,iso,userId,hash).run();
-    const changed=Number(updated?.meta?.changes??updated?.changes??0);
-    if(changed===1){
-      await env.DB.prepare("INSERT INTO feedback_answers(week_key,question_id,answer,n) VALUES (?,?,?,1) ON CONFLICT(week_key,question_id,answer) DO UPDATE SET n = n + 1")
-        .bind(week,row.question_id,body.answer).run();
-    }
-    if(comment)await feedbackSaveComment(env,userId,hash,week,row.question_id,comment,iso);
-    return json({ok:true,recorded:changed===1});
+  if(action==="dismiss"){
+    // Durable across retries and devices; the invitation already counts
+    // toward the rolling weekly cap.
+    await env.DB.prepare("UPDATE feedback_prompt_state SET dismissed = 1 WHERE user_id = ? AND session_hash = ? AND answered = 0 AND dismissed = 0").bind(userId,hash).run();
+    return json({ok:true});
   }
-  // comment-only action: stored separately, never counted as an answer.
-  await feedbackSaveComment(env,userId,hash,feedbackWeekKey(now),row.question_id,comment,iso);
-  return json({ok:true});
-}
-async function feedbackSaveComment(env,userId,hash,week,questionId,comment,iso){
-  await env.DB.prepare("INSERT INTO feedback_comments(user_id,session_hash,week_key,question_id,comment,created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id,session_hash) DO UPDATE SET comment = excluded.comment, created_at = excluded.created_at")
-    .bind(userId,hash,week,questionId,comment,iso).run();
+  // One atomic UPDATE: the database trigger increments the anonymous answer
+  // aggregate in the same statement. Retries change zero rows, so they never
+  // count twice; if the trigger fails, the answer stays unanswered for retry.
+  const updated=await env.DB.prepare("UPDATE feedback_prompt_state SET answered = 1, answer = ?, answered_at = ? WHERE user_id = ? AND session_hash = ? AND answered = 0 AND dismissed = 0")
+    .bind(body.answer,iso,userId,hash).run();
+  const changed=Number(updated?.meta?.changes??updated?.changes??0);
+  return json({ok:true,recorded:changed===1});
 }
 // Owner-only anonymous weekly aggregates. Distinct-member counts come from the
-// per-member prompt state, never from the reporting table. Any week or
-// question split under FEEDBACK_MIN_COHORT distinct members is suppressed and
-// left out of every total, so subtraction cannot reveal it either.
+// per-member prompt state, never from the reporting table. Any weekly cell,
+// question total, filter breakdown or ranked topic with fewer than
+// FEEDBACK_MIN_COHORT distinct answered members is reported as Unknown and is
+// left out of every total and ranking, so subtraction cannot reveal it.
 async function feedbackSummary(env){
   try{
     await feedbackEnsure(env);
-    const answers=(await env.DB.prepare("SELECT week_key,question_id,answer,n FROM feedback_answers").all()).results??[];
-    const weekMembers=(await env.DB.prepare("SELECT answered_week AS week_key, COUNT(DISTINCT user_id) AS n FROM feedback_prompt_state WHERE answered = 1 AND answered_week IS NOT NULL GROUP BY answered_week").all()).results??[];
-    const cellMembers=(await env.DB.prepare("SELECT answered_week AS week_key, question_id, COUNT(DISTINCT user_id) AS n FROM feedback_prompt_state WHERE answered = 1 AND answered_week IS NOT NULL GROUP BY answered_week, question_id").all()).results??[];
-    const weekCount=new Map(weekMembers.map(r=>[r.week_key,Number(r.n)||0]));
-    const cellCount=new Map(cellMembers.map(r=>[r.week_key+"\u0000"+r.question_id,Number(r.n)||0]));
-    const byWeek=new Map();
-    for(const r of answers){
-      if(!byWeek.has(r.week_key))byWeek.set(r.week_key,new Map());
-      const q=byWeek.get(r.week_key);
-      if(!q.has(r.question_id))q.set(r.question_id,{up:0,down:0});
-      q.get(r.question_id)[r.answer]+=Number(r.n)||0;
+    const promptRows=(await env.DB.prepare("SELECT user_id,week_key,question_id,answered FROM feedback_prompt_state").all()).results??[];
+    const answerRows=(await env.DB.prepare("SELECT week_key,question_id,answer,n FROM feedback_answers").all()).results??[];
+    const questionById=new Map(FEEDBACK_QUESTIONS.map(q=>[q.id,q]));
+    const weeks=new Map();
+    const cellFor=(week,qid)=>{ if(!weeks.has(week))weeks.set(week,new Map()); const qm=weeks.get(week); if(!qm.has(qid))qm.set(qid,{invited:new Set(),answered:new Set(),invitations:0,answeredInvitations:0,up:0,down:0}); return qm.get(qid); };
+    for(const r of promptRows){
+      if(!questionById.has(r.question_id))continue;
+      const c=cellFor(r.week_key,r.question_id);
+      c.invited.add(r.user_id); c.invitations++;
+      if(Number(r.answered)===1){c.answered.add(r.user_id); c.answeredInvitations++;}
     }
-    const questionTotals=new Map(FEEDBACK_QUESTIONS.map(q=>[q.id,{up:0,down:0}]));
-    const weeks=[];
-    for(const [week,questions] of [...byWeek.entries()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,8)){
-      if((weekCount.get(week)??0)<FEEDBACK_MIN_COHORT)continue; // whole week suppressed
-      const cells=[];
-      for(const question of FEEDBACK_QUESTIONS){
-        const counts=questions.get(question.id);
-        if(!counts)continue;
-        const members=cellCount.get(week+"\u0000"+question.id)??0;
-        if(members<FEEDBACK_MIN_COHORT){cells.push({question,suppressed:true});continue;}
-        cells.push({question,suppressed:false,up:counts.up,down:counts.down,answered:counts.up+counts.down});
-        const total=questionTotals.get(question.id);
-        total.up+=counts.up; total.down+=counts.down;
+    for(const r of answerRows){
+      if(!questionById.has(r.question_id))continue;
+      const c=cellFor(r.week_key,r.question_id);
+      if(r.answer==="up")c.up+=Number(r.n)||0; else if(r.answer==="down")c.down+=Number(r.n)||0;
+    }
+    const allWeeks=[...weeks.keys()].sort((a,b)=>b.localeCompare(a));
+    const safeByQuestion=new Map(FEEDBACK_QUESTIONS.map(q=>[q.id,[]]));
+    for(const week of allWeeks){
+      const qm=weeks.get(week);
+      for(const q of FEEDBACK_QUESTIONS){
+        const c=qm.get(q.id);
+        if(c&&c.answered.size>=FEEDBACK_MIN_COHORT)safeByQuestion.get(q.id).push({week,...c});
       }
-      if(cells.some(c=>!c.suppressed))weeks.push({week,cells});
     }
-    return {weeks,questionTotals};
+    const trendByQuestion=new Map();
+    const totalsByQuestion=new Map();
+    const delta=pts=>pts===0?"0 pts":(pts>0?"+":"")+pts+" pts";
+    for(const q of FEEDBACK_QUESTIONS){
+      const cells=[...safeByQuestion.get(q.id)].sort((a,b)=>a.week.localeCompare(b.week));
+      const trends=new Map();
+      const unionInvited=new Set(), unionAnswered=new Set();
+      let prev=null, up=0, down=0;
+      for(const c of cells){
+        const total=c.up+c.down;
+        const pct=total?Math.round(100*c.up/total):null;
+        trends.set(c.week,prev===null||pct===null?"Unknown":delta(pct-prev));
+        if(pct!==null)prev=pct;
+        for(const u of c.invited)unionInvited.add(u);
+        for(const u of c.answered)unionAnswered.add(u);
+        up+=c.up; down+=c.down;
+      }
+      trendByQuestion.set(q.id,trends);
+      if(cells.length&&unionAnswered.size>=FEEDBACK_MIN_COHORT)
+        totalsByQuestion.set(q.id,{invited:unionInvited.size,answered:unionAnswered.size,up,down,responses:up+down});
+    }
+    return {allWeeks,weeks,trendByQuestion,totalsByQuestion};
   }catch{return null;}
 }
 function feedbackSummaryHTML(summary){
-  const intro='<h2>One-tap product feedback · anonymous weekly totals</h2><p>Optional thumbs up/down on the finished-workout summary, rotated across a small fixed question list. Answers are stored as anonymous weekly counts only (question, up/down answer, week). Only weeks and question splits with at least '+FEEDBACK_MIN_COHORT+' distinct members are shown, and suppressed cells are left out of every total. Optional comments are stored separately and never appear in any owner report. No member identifiers.</p>';
+  const pct=(n,d)=>d?Math.round(100*n/d)+"%":"Unknown";
+  const unknown='Unknown — fewer than '+FEEDBACK_MIN_COHORT+' distinct members';
+  const intro='<h2>One-tap product feedback · anonymous weekly cohorts</h2><p>Version '+FEEDBACK_QUESTION_SET.version+' fixed-choice set (no free text). Optional thumbs up/down on the finished-workout summary; answers are anonymous weekly counts only (question, up/down answer, week). Every published count, percentage, trend, total and ranked topic needs at least '+FEEDBACK_MIN_COHORT+' distinct answered members in its cohort. Suppressed cells are reported as Unknown and are excluded from every total and ranking, so they cannot be inferred by subtraction. No member identifiers, free text, notes or health data are shown.</p>';
   if(summary===null)return intro+'<p>Feedback summary unavailable.</p>';
-  if(!summary.weeks.length)return intro+'<p>No reportable feedback yet. Weeks or question splits with fewer than '+FEEDBACK_MIN_COHORT+' distinct members stay hidden.</p>';
-  const pct=(n,d)=>d?Math.round(100*n/d)+"%":"—";
-  let body='<table><thead><tr><th scope="col">Week of</th><th scope="col">Question</th><th scope="col">Up</th><th scope="col">Down</th><th scope="col">Up %</th><th scope="col">Down %</th></tr></thead><tbody>';
-  for(const {week,cells} of summary.weeks){
-    for(const cell of cells){
-      if(cell.suppressed)
-        body+='<tr><th scope="row">'+esc(week)+'</th><td>'+esc(cell.question.text)+'</td><td colspan="4">hidden (&lt;'+FEEDBACK_MIN_COHORT+' distinct members)</td></tr>';
-      else
-        body+='<tr><th scope="row">'+esc(week)+'</th><td>'+esc(cell.question.text)+'</td><td>'+cell.up+'</td><td>'+cell.down+'</td><td>'+pct(cell.up,cell.answered)+'</td><td>'+pct(cell.down,cell.answered)+'</td></tr>';
+  if(!summary.allWeeks.length)return intro+'<p>No reportable feedback yet. Weeks without at least '+FEEDBACK_MIN_COHORT+' distinct answered members stay Unknown.</p>';
+  let weekly='<table><thead><tr><th scope="col">Week of</th><th scope="col">Question</th><th scope="col">Invited members</th><th scope="col">Answered members</th><th scope="col">Responses</th><th scope="col">Up</th><th scope="col">Down</th><th scope="col">Up %</th><th scope="col">Down %</th><th scope="col">Trend</th></tr></thead><tbody>';
+  for(const week of summary.allWeeks){
+    const qm=summary.weeks.get(week);
+    for(const q of FEEDBACK_QUESTIONS){
+      const c=qm.get(q.id);
+      if(!c)continue;
+      weekly+='<tr><th scope="row">'+esc(week)+'</th><td>'+esc(q.text)+'</td>';
+      if(c.answered.size<FEEDBACK_MIN_COHORT){
+        weekly+='<td colspan="8">'+unknown+'</td></tr>';
+      }else{
+        const responses=c.up+c.down;
+        weekly+='<td>'+c.invited.size+'</td><td>'+c.answered.size+'</td><td>'+responses+'</td><td>'+c.up+'</td><td>'+c.down+'</td><td>'+pct(c.up,responses)+'</td><td>'+pct(c.down,responses)+'</td><td>'+esc(summary.trendByQuestion.get(q.id)?.get(week)??"Unknown")+'</td></tr>';
+      }
     }
   }
-  body+='</tbody></table>';
-  let totals='';
-  const totalRows=[];
-  for(const question of FEEDBACK_QUESTIONS){
-    const t=summary.questionTotals.get(question.id);
-    if(!t||!(t.up+t.down))continue;
-    if(t.up+t.down<FEEDBACK_MIN_COHORT)continue;
-    totalRows.push('<tr><td>'+esc(question.text)+'</td><td>'+t.up+'</td><td>'+t.down+'</td><td>'+pct(t.up,t.up+t.down)+'</td><td>'+pct(t.down,t.up+t.down)+'</td></tr>');
+  weekly+='</tbody></table>';
+  let totals='<h3>Question totals (safe cells only)</h3><table><thead><tr><th scope="col">Topic</th><th scope="col">Invited members</th><th scope="col">Answered members</th><th scope="col">Responses</th><th scope="col">Up</th><th scope="col">Down</th><th scope="col">Up %</th><th scope="col">Down %</th></tr></thead><tbody>';
+  for(const q of FEEDBACK_QUESTIONS){
+    const t=summary.totalsByQuestion.get(q.id);
+    totals+='<tr><th scope="row">'+esc(q.text)+'</th>';
+    if(!t)totals+='<td colspan="7">'+unknown+'</td></tr>';
+    else totals+='<td>'+t.invited+'</td><td>'+t.answered+'</td><td>'+t.responses+'</td><td>'+t.up+'</td><td>'+t.down+'</td><td>'+pct(t.up,t.responses)+'</td><td>'+pct(t.down,t.responses)+'</td></tr>';
   }
-  if(totalRows.length){
-    totals='<h3>Question totals (visible weeks only)</h3><table><thead><tr><th scope="col">Question</th><th scope="col">Up</th><th scope="col">Down</th><th scope="col">Up %</th><th scope="col">Down %</th></tr></thead><tbody>'+totalRows.join("")+'</tbody></table>';
-  }
-  const hints='<h3>Improvement hints (fixed answer mapping)</h3><ul>'+FEEDBACK_QUESTIONS.map(q=>'<li><strong>'+esc(q.text)+'</strong> Up = “'+esc(q.up)+'”, down = “'+esc(q.down)+'”. If members answer down: '+esc(q.hint)+'</li>').join("")+'</ul>';
-  return intro+body+totals+hints;
+  totals+='</tbody></table>';
+  const ranked=FEEDBACK_QUESTIONS.map((q,index)=>({q,index,t:summary.totalsByQuestion.get(q.id)}))
+    .filter(row=>row.t&&row.t.responses>0)
+    .map(row=>({...row,pct:row.t.up/row.t.responses}))
+    .sort((a,b)=>a.pct-b.pct||b.t.down-a.t.down||a.index-b.index);
+  const opportunities='<h3>Ranked improvement opportunities (cohorts of '+FEEDBACK_MIN_COHORT+'+ distinct members)</h3>'+
+    (ranked.length?'<p>Ranked by lowest positive share; ties sort by more down answers. These are product-experience signals, not causal claims. Unknown topics stay hidden until their cohort reaches '+FEEDBACK_MIN_COHORT+' distinct answered members.</p><ol>'+ranked.map(row=>'<li><strong>'+esc(row.q.text)+'</strong> — positive '+pct(row.t.up,row.t.responses)+', down '+pct(row.t.down,row.t.responses)+' ('+row.t.responses+' responses, '+row.t.answered+' distinct members). Improvement hint: '+esc(row.q.hint)+'</li>').join("")+'</ol>':
+      '<p>'+unknown+'.</p>');
+  return intro+weekly+totals+opportunities;
 }
 
 const growthStyle=pageStyle+".growth{width:min(900px,100%)}.growth h1{font-size:clamp(2rem,6vw,3.5rem);max-width:760px}.growth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}.growth-grid .card{margin:0}.growth .lead{font-size:1.14rem;max-width:70ch}.growth .cta{display:inline-flex;min-height:48px;align-items:center;padding:12px 20px;background:var(--accent);color:#0B1A2B;font-weight:750;border-radius:10px;text-decoration:none;margin:8px 12px 8px 0}.growth a:focus-visible,.growth button:focus-visible{outline:3px solid white;outline-offset:4px}.growth input{font-size:.85rem}.growth .card p{overflow-wrap:anywhere}";
