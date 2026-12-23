@@ -1,0 +1,99 @@
+// CGA Athletics service worker (Issue #122 — installed PWA update lifecycle).
+//
+// Controlled lifecycle: a new worker installs into its own versioned cache
+// and WAITS. It never calls skipWaiting on its own; the page (pwa-update.js)
+// sends SKIP_WAITING only when no workout, draft or unsaved journal state
+// can be disturbed, then reloads exactly once.
+//
+// Cache boundaries (privacy): only public, identical-for-everyone static
+// assets (JS/CSS/media) are cached. Navigations are network-first with a
+// generic offline fallback — the authenticated shell HTML is private,
+// no-store and is NEVER cached, so no account data can leak across
+// sign-out or account switch. API/journal/auth/version requests are
+// network-only. Responses marked private/no-store or carrying Set-Cookie
+// are never stored.
+//
+// __CGA_BUILD_ID__ is replaced by scripts/build.mjs with a content hash of
+// the build, so every deploy is a new worker version and a new cache name.
+const CGA_BUILD_ID = "__CGA_BUILD_ID__";
+const CGA_CACHE_PREFIX = "cga-static-";
+const CGA_CACHE = CGA_CACHE_PREFIX + CGA_BUILD_ID;
+// Public shell scripts/styles precached at install so the installed app
+// opens offline. No HTML, no account data.
+const CGA_PRECACHE = [
+  "/style.css", "/app.js", "/journal.js", "/pwa-update.js",
+  "/engine.js", "/progression.js", "/readiness.js", "/set-timer.js",
+  "/manifest.webmanifest"
+];
+const CGA_OFFLINE_HTML = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+  "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+  "<title>CGA Athletics — offline</title></head><body style=\"font-family:system-ui;" +
+  "background:#0A0C0F;color:#F5F7FA;padding:2rem 1.25rem\">" +
+  "<h1>You're offline</h1><p>CGA Athletics needs a connection to load your training log. " +
+  "Your saved workouts stay on this device and sync when you reconnect.</p>" +
+  "<p><a href=\"/\" style=\"color:#FF5A1F\">Try again</a></p></body></html>";
+
+function cgaIsCacheableStatic(url) {
+  return /\.(?:js|css|webp|mp4|webmanifest)$/.test(url.pathname) &&
+    url.pathname !== "/sw.js" && url.pathname !== "/version.json";
+}
+function cgaIsNetworkOnly(url) {
+  return url.pathname.startsWith("/api/") || url.pathname === "/signin" ||
+    url.pathname === "/version.json" || url.pathname === "/sw.js";
+}
+function cgaResponseCacheable(response) {
+  if (!response || !response.ok) return false;
+  const cc = (response.headers.get("Cache-Control") || "").toLowerCase();
+  if (cc.includes("private") || cc.includes("no-store")) return false;
+  if (response.headers.get("Set-Cookie")) return false;
+  return true;
+}
+
+self.addEventListener("install", event => {
+  // Precache best-effort per file: one missing asset must not block install.
+  event.waitUntil(caches.open(CGA_CACHE).then(cache =>
+    Promise.all(CGA_PRECACHE.map(path => cache.add(path).catch(() => null)))));
+  // Deliberately no skipWaiting here: activation is page-controlled.
+});
+
+self.addEventListener("activate", event => {
+  // Bounded cleanup: delete only old CGA caches, never other origins' or
+  // other apps' caches on this origin.
+  event.waitUntil(caches.keys()
+    .then(names => Promise.all(names
+      .filter(name => name.startsWith(CGA_CACHE_PREFIX) && name !== CGA_CACHE)
+      .map(name => caches.delete(name))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener("message", event => {
+  if (event.data && event.data.type === "CGA_SKIP_WAITING") self.skipWaiting();
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (cgaIsNetworkOnly(url)) return; // default network handling, never cached
+  if (request.mode === "navigate") {
+    // Network-first navigation; offline gets a generic page, never a
+    // cached authenticated shell.
+    event.respondWith(fetch(request).catch(() => new Response(CGA_OFFLINE_HTML, {
+      headers: {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}
+    })));
+    return;
+  }
+  if (!cgaIsCacheableStatic(url)) return;
+  event.respondWith(caches.open(CGA_CACHE).then(async cache => {
+    const cached = await cache.match(request, {ignoreSearch: true});
+    const network = fetch(request).then(response => {
+      if (cgaResponseCacheable(response)) cache.put(request, response.clone()).catch(() => null);
+      return response;
+    }).catch(() => null);
+    // Cache-first within a build (assets are versioned by cache name);
+    // the network copy refreshes the entry for next time.
+    return cached || network.then(response => response ||
+      new Response("", {status: 504, statusText: "Offline"}));
+  }));
+});
