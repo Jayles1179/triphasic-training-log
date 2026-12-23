@@ -6,6 +6,12 @@
 - Both-pose images are generic, anonymous, outward-facing and unbranded. Manifest, quality-review records, guide dimensions (1200 × 600) and alt text updated; the three exact names now render as AI-generated photo guides in every template that names them. No programming, load, RPE, safety or journal change.
 - Tests: `jason-photo-guides.test.mjs` covers the three new guides, byte integrity, dimensions, review approval and no variant remapping; `original-guides.test.mjs` accepts the new 1200 × 600 size for realistic guides.
 
+## 2026-12-23 · Privacy policy for the campaign cookie and EEA/UK/CH cookie skip (Issue #205, priority 3 follow-up)
+
+- The privacy page now carries the owner-approved campaign-cookie wording: the first-party cookie lasts up to 30 days, holds a random code, is skipped on Global Privacy Control or Do Not Track and in the EEA, UK and Switzerland, the campaign may link to the account until deletion, conversions come only from Apple's verified records, and no health data or third-party trackers are used. The old sentences that said the counters collect no tracking cookies and do not establish a conversion are removed. The retention section notes that campaign conversion counts kept with the minimal Apple record are no longer linked to the account after deletion. Last updated date set to December 23, 2026.
+- `attributionMint` now mints no token and sets no cookie when `request.cf.country` is an EEA country, GB or CH (no consent banner needed). Binding, conversions and existing members are unchanged; visits without a country value (local tests) keep the previous behaviour.
+- Tests: `attribution.check.mjs` covers 15 blocked countries (no cookie, no token row), a US landing that still mints, and the exact privacy wording and date; the live readiness smoke checks the live `/privacy` page.
+
 ## 2026-12-23 · New-member equipment hint under the start button (Issue #169, priority 2)
 
 - On a template program's first visit, the **Start today's workout** button now has one short line underneath: "Training with less equipment? Check your list below first." The plan setup assumes a full home gym, so a member with less gear is pointed at the equipment list before they start. The line disappears with the button once training starts.
