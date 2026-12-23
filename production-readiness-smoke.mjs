@@ -87,7 +87,7 @@ const liveAssetMatches=async(name,url)=>{
     if(text===expected)return text;
     if(attempt<7)await new Promise(resolve=>setTimeout(resolve,5000));
   }
-  assert.equal(text,expected,'Live member experience asset mismatch: '+name);
+  assert.equal(text,expected,'Live asset mismatch during rollout: '+name);
   return text;
 };
 for (const name of ['app.js','trainer.js','trainer-coaching.js','onboarding-match.js','program-tut.js','conditioning.js','style.css']) {
@@ -127,10 +127,7 @@ for (const [number,zone,level,label] of [[3,"green",3,"Light"],[6,"green",6,"Mod
 }
 assert.equal(vm.runInContext('loggedEffortHTML("")',effortContext),'');
 assert.equal(vm.runInContext('loggedEffortHTML(11)',effortContext),'');
-const effortCss=await request(origin+'/style.css?effort='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
-assert.equal(effortCss.status,200);
-const effortStyle=await effortCss.text();
-assert.equal(effortStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'));
+const effortStyle=await liveAssetMatches('style.css',origin+'/style.css?effort='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()));
 for(const zone of ["green","yellow","red"])assert.ok(effortStyle.includes(`data-rpe-zone="${zone}"`));
 assert.ok(progressSource.includes('id="last-set-effort"')&&progressSource.includes('paintLastSetEffort();')&&effortStyle.includes('.rpe-strip.confirmed i.on'));
 console.log('LIVE RPE EFFORT LIGHTS: green, yellow and red confirmed effort, exact rating and rest-dock feedback verified');
@@ -255,13 +252,8 @@ console.log('LIVE authenticated Personal Trainer: private record, shorter progra
 // Execute the exact live coaching and video assets with the authenticated
 // test record in an isolated client context. This does not post a check-in.
 const guidanceAssetNames=['trainer-coaching.js','trainer.js','exercise-videos.js','app.js','style.css'];
-const guidanceAssets=await Promise.all(guidanceAssetNames.map(async name=>{
-  const asset=await request(origin+'/'+name+'?guidance='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
-  assert.equal(asset.status,200);
-  const live=await asset.text();
-  assert.equal(live,await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'));
-  return live;
-}));
+const guidanceAssets=await Promise.all(guidanceAssetNames.map(name=>
+  liveAssetMatches(name,origin+'/'+name+'?guidance='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()))));
 assert.ok(shellHTML.includes('app.js?v=20261221-endflow')&&shellHTML.includes('style.css?v=20261221-endflow')&&shellHTML.includes('exercise-videos.js?v=20261221-photoreal1'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
@@ -397,8 +389,7 @@ for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>F
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
   assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
-const liveStyle=await (await request(origin+'/style.css?v=20261221-endflow',{headers:{'Cache-Control':'no-cache'}})).text();
-assert.equal(liveStyle,await readFile(new URL('./production-source/web/style.css',import.meta.url),'utf8'),'Live style.css mismatch');
+const liveStyle=await liveAssetMatches('style.css',origin+'/style.css?v=20261221-endflow');
 assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
 for(const marker of ['cga-end-screen','data-cga-end-back','data-cga-end-close','data-cga-end-open','Session notes','Workout complete','data-rpe-start-now',"Start today's workout",'data-rpe-start-hint','Training with less equipment? Check your list below first.'])
   assert.ok(liveApp.includes(marker),'Live app.js is missing end-of-workout marker '+marker);
@@ -585,7 +576,7 @@ console.log('LIVE TEMPLATE AUDIT: exact app.js; weighted sets with no history op
 const practiceApp=await (await request(origin+'/app.js?practice='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(practiceApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
 assert.ok(practiceApp.includes('function cgaPracticeRoundHTML(')&&practiceApp.includes('data-practice-log')&&practiceApp.includes('(0 for bodyweight)')&&practiceApp.includes('return !row?.done && !row?.skipped;'));
-const practiceStyle=await (await request(origin+'/style.css?v=20261221-endflow',{headers:{'Cache-Control':'no-cache'}})).text();
+const practiceStyle=await liveAssetMatches('style.css',origin+'/style.css?v=20261221-endflow');
 assert.ok(practiceStyle.includes('body.cga-takeover.cga-practice .set-card:not([hidden])'));
 console.log('LIVE GUIDED PRACTICE: practice rounds share one screen and log with one control; weights asked, skipped drills kept skipped');
 
