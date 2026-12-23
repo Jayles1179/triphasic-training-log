@@ -5,10 +5,10 @@ import {readFile} from "node:fs/promises";
 import {DatabaseSync} from "node:sqlite";
 import vm from "node:vm";
 const pages=await readFile(new URL("../production-source/worker/app-pages.mjs",import.meta.url),"utf8");
-const context=vm.createContext({Response,URL,URLSearchParams,Date,Set,console,responseHeaders:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"},esc:v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))});
+const context=vm.createContext({Response,URL,URLSearchParams,Date,Set,console,crypto:globalThis.crypto,btoa,TextEncoder,responseHeaders:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"},esc:v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))});
 vm.runInContext(pages,context);
 const db=new DatabaseSync(":memory:");
-const env={DB:{prepare(sql){const stmt=db.prepare(sql);const bind=(...args)=>({run:async()=>stmt.run(...args),all:async()=>({results:stmt.all(...args)})});return{...bind(),bind};}}};
+const env={DB:{prepare(sql){const stmt=db.prepare(sql);const bind=(...args)=>({run:async()=>stmt.run(...args),all:async()=>({results:stmt.all(...args)}),first:async()=>stmt.get(...args)??null});return{...bind(),bind};}}};
 const get=async(path,{method="GET",e=env,headers={}}={})=>{
   const u=new URL(path,"https://cgaathletics.fit");return await context.publicPageResponse(new Request(u,{method,headers}),e,u);
 };
@@ -103,4 +103,32 @@ test("campaign writes are bounded and no public conversion endpoints exist",asyn
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM acquisition_events WHERE event_type IN ('web_signup','trial_start','paid_conversion')").get().n,0);
   assert.equal(await get("/api/acquisition/paid_conversion",{method:"POST"}),null);
   assert.equal((await get(u,{headers:navHeaders,e:{DB:{prepare(){throw Error("unavailable");}}}})).status,200);
+});
+test("registered campaign navigation sets one opaque first-party token; opt-out, bots, deployment checks and unregistered tags do not",async()=>{
+  db.exec("DELETE FROM attribution_tokens");
+  const tagged="/learn/exercise-education?utm_source=ig&utm_medium=organic&utm_campaign=exercise-education&utm_content=20261221-rpe-slot-a";
+  const r=await get(tagged,{headers:navHeaders});
+  assert.equal(r.status,200);
+  const cookie=r.headers.get("set-cookie")||"";
+  const token=cookie.match(/^cga_attr=([A-Za-z0-9_-]{43}); HttpOnly; Secure; SameSite=Lax; Path=\/; Domain=cgaathletics\.fit; Max-Age=2592000$/);
+  assert.ok(token,"token cookie shape");
+  const rows=db.prepare("SELECT * FROM attribution_tokens").all();
+  assert.equal(rows.length,1);
+  assert.notEqual(rows[0].token_hash,token[1]);
+  assert.match(rows[0].token_hash,/^[A-Za-z0-9_-]{43}$/);
+  assert.equal(rows[0].user_id,null);
+  assert.deepEqual([rows[0].source,rows[0].medium,rows[0].campaign,rows[0].content,rows[0].slot],["ig","organic","exercise-education","20261221-rpe-slot-a","A"]);
+  assert.equal(Math.round((new Date(rows[0].expires_at)-new Date(rows[0].created_at))/86400000),30);
+  assert.ok(!(await r.text()).includes("cga_attr"));
+  for(const [path,headers] of [
+    [tagged,{...navHeaders,"sec-gpc":"1"}],
+    [tagged,{...navHeaders,dnt:"1"}],
+    [tagged+"&cga_deployment_check=1",navHeaders],
+    [tagged,{...navHeaders,"user-agent":"ExampleBot"}],
+    [tagged.replace("20261221-rpe-slot-a","unknown%40example.com"),navHeaders]
+  ]){
+    const res=await get(path,{headers});
+    assert.ok(!(res.headers.get("set-cookie")||"").includes("cga_attr"));
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM attribution_tokens").get().n,1);
 });
