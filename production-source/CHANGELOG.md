@@ -1,3 +1,11 @@
+## 2026-12-23 · One-tap feedback on the workout summary (Issue #207, priority 4)
+
+- After a finished workout, the summary can show one optional question, "Did CGA make training easy today?", with 👍 / 👎. There's no modal and no submit button, the ✕ close stays clear, and doing nothing is fine. A tap saves at once and says "Thanks — noted."
+- The server decides when to ask: at most 2 invitations per member per rolling 7 days, at least 48 h apart, with skipped ones counted. It never asks during sets, on the notes screen, in Control Room previews or while offline.
+- Data: `quick_feedback_invites` holds per-member invitation and dedup state (a SHA-256 of the session only, pruned after 30 days, deleted with the account). `quick_feedback_counts` holds anonymous weekly totals (invited / up / down) with no member, session or comment. One answer per finished session across retries and devices.
+- Owner: `/control/business` gets a "One-tap feedback (anonymous)" weekly table. Splits under 5 answers are hidden. The legacy `/api/feedback` and the Personal Trainer check-in are unchanged.
+- Tests: `test-harness/quick-feedback.check.mjs` (39 checks). The readiness smoke asserts the live markers and that `/api/quick-feedback` returns 401 when signed out.
+
 ## 2026-12-23 · Render batch: Deadlift, Kettlebell swing corrective and Low dumbbell step-up photo guides (Refs #111, priority 1)
 
 - **Deadlift** (`deadlift-33cabc52`): replaced the earlier realistic photo with Jason's reviewed 1200 × 600 two-pose guide from IMG_3500.mp4 — floor setup with plates grounded, standing lockout with the bar at the hips. Exact name only; `Barbell deadlift` and every other deadlift variant keep their own demo.

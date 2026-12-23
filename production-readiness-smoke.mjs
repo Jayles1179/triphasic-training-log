@@ -404,6 +404,12 @@ assert.ok(!livePrivacy.includes('do not establish a trial or paid conversion')&&
 console.log('LIVE PRIVACY: approved campaign-cookie wording and deletion note served');
 console.log('LIVE WORKOUT POLISH: new-member Start today\'s workout, equipment-list hint and the fixed summary close X verified');
 console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish -> summary, X closes');
+for(const marker of ['data-cga-qf','cgaQuickFeedbackOffer','/api/quick-feedback','Did CGA make training easy today?'])
+  assert.ok(liveApp.includes(marker),'Live app.js is missing one-tap feedback marker '+marker);
+assert.ok(liveStyle.includes('.cga-qf-btn{min-width:64px;min-height:52px'),'Live CSS is missing the one-tap feedback buttons');
+const pulseSignedOut=await request(origin+'/api/quick-feedback',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({action:'invite',session:'deployment-check'})});
+assert.equal(pulseSignedOut.status,401,'Signed-out /api/quick-feedback must be 401');
+console.log('LIVE ONE-TAP FEEDBACK: summary control shipped, /api/quick-feedback refuses signed-out requests');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 // Master mandate §8, §10, §12: A/B pair colours, the independent set timer
 // (served byte-identical, executed live against a stub card) and opt-in cues.
