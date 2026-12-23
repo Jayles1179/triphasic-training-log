@@ -485,7 +485,7 @@ async function appHandoffCreate(env, row, origin) {
     .bind(await sha256B64(token), row.user_id, Date.now() + 120000).run();
   return json({url:`${origin}/app-handoff?t=${encodeURIComponent(token)}`});
 }
-async function appHandoffRedeem(env, url) {
+async function appHandoffRedeem(request, env, url) {
   await ensureMembership(env);
   const hash = await sha256B64(url.searchParams.get("t") ?? "");
   const row = await env.DB.prepare("DELETE FROM app_handoffs WHERE token_hash = ? RETURNING user_id, expires_at").bind(hash).first();
@@ -651,7 +651,7 @@ async function membershipRoutes(request, env, url) {
     try { return await appleNotification(request, env); }
     catch { return json({error:"Notification processing failed"}, 500); }
   }
-  if (url.pathname === "/app-handoff") return appHandoffRedeem(env, url);
+  if (url.pathname === "/app-handoff") return appHandoffRedeem(request, env, url);
   if (!url.pathname.startsWith("/api/app/")) return null;
   if (request.method === "OPTIONS") {
     const origin = request.headers.get("Origin");
