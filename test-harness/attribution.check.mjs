@@ -51,7 +51,7 @@ const env = makeEnv();
 const APP = "https://app.cgaathletics.fit";
 const APEX = "https://cgaathletics.fit";
 const JASON = "triphasic_session=" + createHmac("sha256", SECRET).update("jason").digest("base64url");
-async function call(path, { method = "GET", body, token, cookie, origin, host = APP, form, headers: extra, e = env } = {}) {
+async function call(path, { method = "GET", body, token, cookie, origin, host = APP, form, headers: extra, e = env, cf } = {}) {
   const headers = new Headers(extra || {});
   if (token) headers.set("Authorization", "Bearer " + token);
   if (cookie) headers.set("Cookie", cookie);
@@ -59,7 +59,9 @@ async function call(path, { method = "GET", body, token, cookie, origin, host = 
   let payload;
   if (form) { payload = new URLSearchParams(form).toString(); headers.set("Content-Type", "application/x-www-form-urlencoded"); }
   else if (body !== undefined) { payload = typeof body === "string" ? body : JSON.stringify(body); headers.set("Content-Type", "application/json"); }
-  const response = await worker.fetch(new Request(host + path, { method, headers, body: payload }), e);
+  const request = new Request(host + path, { method, headers, body: payload });
+  if (cf) Object.defineProperty(request, "cf", { value: cf });
+  const response = await worker.fetch(request, e);
   const text = await response.text();
   let data = null;
   try { data = JSON.parse(text); } catch { /* html */ }
@@ -123,7 +125,29 @@ for (const [label, path, headers] of [
   const res = await call(path, { host: APEX, headers });
   check(`${label}: no attribution cookie and no new token`, !res.cookies.some(c => c.includes("cga_attr=")));
 }
+for (const country of ["DE", "FR", "IE", "ES", "IT", "PL", "SE", "GR", "IS", "LI", "NO", "GB", "CH", "AX", "RE"]) {
+  const res = await call(campaignPath, { host: APEX, headers: navHeaders, cf: { country } });
+  check(`${country} landing: no attribution cookie and no new token`, !res.cookies.some(c => c.includes("cga_attr=")) && tokens().length === 1);
+}
 check("refused cases did not mint extra tokens", tokens().length === 1, String(tokens().length));
+const usLanding = await call(campaignPath, { host: APEX, headers: navHeaders, cf: { country: "US" } });
+const usToken = (usLanding.cookies[0] ?? "").match(/^cga_attr=([A-Za-z0-9_-]{43});/)?.[1];
+check("US landing still mints an opaque token and hashed row", !!usToken && tokens().length === 2 && tokens().some(r => r.token_hash !== usToken && r.user_id === null));
+const privacy = await call("/privacy", { host: APEX, headers: navHeaders });
+check("privacy page shows the approved campaign-cookie wording and date", privacy.status === 200 &&
+  privacy.text.includes("Last updated December 23, 2026") &&
+  privacy.text.includes("CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions.") &&
+  privacy.text.includes("not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland.") &&
+  privacy.text.includes("Campaign information may be associated with your account until account deletion; when you sign in, the campaign is linked to your account once and the cookie is removed.") &&
+  privacy.text.includes("Trial and paid conversions are counted only from Apple's verified subscription records.") &&
+  privacy.text.includes("This attribution system does not use health information or third-party advertising trackers.") &&
+  privacy.text.includes("Campaign conversion counts kept with that record are no longer linked to your account.") &&
+  !privacy.text.includes("do not establish a trial or paid conversion") &&
+  !privacy.text.includes("do not collect a unique visitor identifier") &&
+  !privacy.text.includes("tracking cookies, personal health data"), "privacy wording");
+// Remove the extra US token so the later binding/conversion counts start from the same baseline.
+database.prepare("DELETE FROM attribution_tokens WHERE rowid = (SELECT MAX(rowid) FROM attribution_tokens)").run();
+check("baseline token count restored after the US check", tokens().length === 1, String(tokens().length));
 
 // ---- Binding at sign-in (real enrollment) ----
 const A = await register("alex@example.com", "Alex");
@@ -250,4 +274,4 @@ check("aggregate conversion facts stay after account deletion (no personal data)
 
 const failed = results.filter(r => !r.pass);
 if (failed.length) { console.error("FAILED: " + failed.map(f => f.name).join("; ")); process.exit(1); }
-console.log(`PASS attribution phase 1: ${results.length} checks — landing token, consent opt-out, one-time binding with cookie clearing, verified trial/first paid conversion after binding only, idempotency, promotional periods, Sandbox/existing-member/unattributed handling, refund reporting, bound-token retention, expired-token cleanup, deletion and owner-only aggregate dashboard`);
+console.log(`PASS attribution phase 1: ${results.length} checks — landing token, consent opt-out, EEA/UK/CH geo skip, approved privacy wording, one-time binding with cookie clearing, verified trial/first paid conversion after binding only, idempotency, promotional periods, Sandbox/existing-member/unattributed handling, refund reporting, bound-token retention, expired-token cleanup, deletion and owner-only aggregate dashboard`);

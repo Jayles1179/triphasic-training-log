@@ -398,6 +398,10 @@ assert.ok(liveStyle.includes('.rpe-start-hint{margin:0 0 12px;font-size:.88rem;l
 assert.ok(liveStyle.includes('.cga-end-screen{position:fixed'),'Live CSS is missing the end-of-workout screen');
 assert.ok(liveStyle.includes('.cga-end-close{position:fixed'),'Live CSS summary X is not fixed');
 assert.ok(liveStyle.includes('.cga-end-summary .cga-end-head{padding-right:64px}'),'Live CSS summary heading does not clear the close X');
+const livePrivacy=await (await request('https://cgaathletics.fit/privacy',{headers:{'Cache-Control':'no-cache'}})).text();
+assert.ok(livePrivacy.includes('Last updated December 23, 2026')&&livePrivacy.includes('CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions.')&&livePrivacy.includes('not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland.')&&livePrivacy.includes('Campaign conversion counts kept with that record are no longer linked to your account.'),'Live privacy page is missing the approved campaign-cookie wording');
+assert.ok(!livePrivacy.includes('do not establish a trial or paid conversion')&&!livePrivacy.includes('do not collect a unique visitor identifier'),'Live privacy page still has the old attribution sentences');
+console.log('LIVE PRIVACY: approved campaign-cookie wording and deletion note served');
 console.log('LIVE WORKOUT POLISH: new-member Start today\'s workout, equipment-list hint and the fixed summary close X verified');
 console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish -> summary, X closes');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');

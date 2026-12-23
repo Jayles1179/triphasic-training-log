@@ -227,6 +227,12 @@ const ATTRIBUTION_CLEAR = ATTRIBUTION_COOKIE + "=; HttpOnly; Secure; SameSite=La
 let attributionSchemaReady = false;
 function attributionB64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");}
 function attributionOptOut(request){const h=request.headers;return h.get("sec-gpc")==="1"||h.get("dnt")==="1";}
+// Prior consent is needed for a non-essential cookie in the EEA, UK and
+// Switzerland. Without a consent banner, the site does not set the campaign
+// cookie there at all; those visits stay Unknown. Missing request.cf (local
+// tests) keeps the default behaviour.
+const ATTRIBUTION_NO_COOKIE_COUNTRIES=new Set(["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","EL","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","GB","CH","AX","GF","GP","MQ","YT","RE","MF"]);
+function attributionRegionBlocked(request){return ATTRIBUTION_NO_COOKIE_COUNTRIES.has(String(request.cf?.country??"").toUpperCase());}
 function attributionCookie(request){
   for(const part of (request.headers.get("Cookie")??"").split(";")){
     const eq=part.indexOf("=");
@@ -247,7 +253,7 @@ async function attributionEnsure(env){
   attributionSchemaReady = true;
 }
 async function attributionMint(request,env,tag){
-  if(!tag||!env?.DB||!acquisitionUserNavigation(request)||attributionOptOut(request))return null;
+  if(!tag||!env?.DB||!acquisitionUserNavigation(request)||attributionOptOut(request)||attributionRegionBlocked(request))return null;
   if(new URL(request.url).searchParams.get("cga_deployment_check")==="1")return null;
   try{
     await acquisitionInit(env);
@@ -398,7 +404,7 @@ function growthSummaryHTML(rows){
 }
 
 const LEGAL_UPDATED = "December 20, 2026";
-const PRIVACY_UPDATED = "December 21, 2026";
+const PRIVACY_UPDATED = "December 23, 2026";
 
 const privacyBody = `
 <p>Last updated ${PRIVACY_UPDATED}. This policy explains what the CGA Athletics app and website (“CGA Athletics”, “we”) collect, why, and the choices you have. We collect only what the training service needs. We do not sell your information, show advertising, or use third-party tracking or advertising SDKs.</p>
@@ -413,14 +419,14 @@ const privacyBody = `
 <li><strong>Subscription:</strong> Apple handles all payments. We receive and verify Apple’s signed subscription records (transaction identifiers, product, purchase and expiry dates, renewal and refund status). We never see your payment card or Apple ID.</li>
 </ul>
 <h2>How we use it</h2>
-<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles. Public training guides count aggregate page and membership-link requests by date, guide and campaign channel, including referral links. Registered campaign links can also record the content label, posting slot and time of filtered landing and membership-link navigation events. These events do not identify an individual and do not establish a trial or paid conversion. The counters do not collect a unique visitor identifier, tracking cookies, personal health data or third-party tracking data.</p>
+<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles. Public training guides count aggregate page and membership-link requests by date, guide and campaign channel, including referral links. Registered campaign links can also record the content label, posting slot and time of filtered landing and membership-link navigation events. These counters do not identify an individual. CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions. The cookie is set only when you arrive through a CGA campaign link, holds a random code rather than personal information, and is not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland. Campaign information may be associated with your account until account deletion; when you sign in, the campaign is linked to your account once and the cookie is removed. Trial and paid conversions are counted only from Apple's verified subscription records. This attribution system does not use health information or third-party advertising trackers.</p>
 <h2>Health and fitness information</h2>
 <p>Training and readiness information is used only to provide and improve your training. It is never used for advertising, never sold, and never shared with data brokers. CGA Athletics reads workouts from Apple Health or Health Connect only after you tap Connect and allow it, and only the details listed above. That information is used only to show your workouts in your training log. If you choose to save a finished workout to Apple Health, that happens on your device through Apple’s own tools.</p>
 <p>If you connect Strava, we keep each activity’s summary for no more than 7 days, show it only to you, and never use it with artificial intelligence. Disconnecting any tracker on the Connected equipment page removes the workouts it brought in.</p>
 <h2>Where it is stored and who processes it</h2>
 <p>Your data is stored with Cloudflare (Workers and D1 database), our hosting provider, which processes it on our behalf. Apple processes payments and subscriptions under Apple’s privacy policy. We share information only with these providers, or when the law requires it.</p>
 <h2>Retention and deletion</h2>
-<p>We keep your account and training history while your account exists — including after a subscription ends, so you can pick up where you left off. You can delete your account at any time in the app: <em>Profile → Delete account</em>. Deleting removes your account, assessment, training records, connected-tracker workouts, readiness check-ins, feedback and support messages. A minimal record of Apple subscription transactions (with no name, email or training data) is kept for accounting and fraud prevention. <strong>Deleting your account does not cancel an Apple subscription</strong> — cancel it in Settings → your name → Subscriptions.</p>
+<p>We keep your account and training history while your account exists — including after a subscription ends, so you can pick up where you left off. You can delete your account at any time in the app: <em>Profile → Delete account</em>. Deleting removes your account, assessment, training records, connected-tracker workouts, readiness check-ins, feedback and support messages. A minimal record of Apple subscription transactions (with no name, email or training data) is kept for accounting and fraud prevention. Campaign conversion counts kept with that record are no longer linked to your account. <strong>Deleting your account does not cancel an Apple subscription</strong> — cancel it in Settings → your name → Subscriptions.</p>
 <h2>Your choices and rights</h2>
 <p>You can view and correct your information in the app, request a copy, or ask us to delete it, through <a href="/support">Support</a>. Depending on where you live you may have additional rights (for example under the GDPR or US state privacy laws); we honor them for every customer.</p>
 <h2>Children</h2>
