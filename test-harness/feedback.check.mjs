@@ -461,6 +461,19 @@ await fbInvite(retention.cookie, retSessions[1]);
 check("retention removes prompt state and aggregates older than 90 days",
   db2.prepare("SELECT COUNT(*) AS n FROM feedback_prompt_state WHERE user_id = ? AND invited_at < ?").get(retention.userId, new Date(Date.now() - 90 * 86400000).toISOString()).n === 0 &&
   db2.prepare("SELECT COUNT(*) AS n FROM feedback_answers WHERE week_key = '2020-01-06'").get().n === 0);
+const prunePlan = db2.prepare("EXPLAIN QUERY PLAN DELETE FROM feedback_prompt_state WHERE rowid IN (SELECT rowid FROM feedback_prompt_state WHERE invited_at < ? LIMIT 100)").all(new Date().toISOString()).map(r => r.detail).join(" | ");
+check("the bounded retention prune uses the invited_at index, not a table SCAN",
+  prunePlan.includes("feedback_prompt_state_time_idx") && !/SCAN feedback_prompt_state/.test(prunePlan) &&
+  db2.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' AND name = 'feedback_prompt_state_time_idx'").get().n === 1, prunePlan);
+const pruneOnlyInvite = await fbMember();
+const pruneSessions = [0, 1].map(i => fbSeedSession(pruneOnlyInvite, `0-${i}`));
+await fbInvite(pruneOnlyInvite.cookie, pruneSessions[0]);
+db2.prepare("UPDATE feedback_prompt_state SET invited_at = ? WHERE user_id = ?").run(ninetyOneDaysAgo, pruneOnlyInvite.userId);
+await fbDismiss(pruneOnlyInvite.cookie, pruneSessions[0]);
+const oldAfterDismiss = db2.prepare("SELECT COUNT(*) AS n FROM feedback_prompt_state WHERE user_id = ? AND invited_at < ?").get(pruneOnlyInvite.userId, new Date(Date.now() - 90 * 86400000).toISOString()).n;
+await fbInvite(pruneOnlyInvite.cookie, pruneSessions[1]);
+const oldAfterInvite = db2.prepare("SELECT COUNT(*) AS n FROM feedback_prompt_state WHERE user_id = ? AND invited_at < ?").get(pruneOnlyInvite.userId, new Date(Date.now() - 90 * 86400000).toISOString()).n;
+check("retention pruning runs only on the invite path", oldAfterDismiss === 1 && oldAfterInvite === 0);
 
 // Client contract (real app.js + style.css): fixed-choice only, no free text.
 const fbApp = readFileSync(new URL("app.js", webDir), "utf8");

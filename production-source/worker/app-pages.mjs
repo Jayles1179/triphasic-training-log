@@ -373,6 +373,7 @@ const FEEDBACK_QUESTIONS = Object.freeze([
 const FEEDBACK_WEEKLY_MAX = 2, FEEDBACK_WEEK_MS = 7*86400000, FEEDBACK_COOLDOWN_MS = 48*3600*1000, FEEDBACK_RETENTION_MS = 90*86400000, FEEDBACK_MIN_COHORT = 5;
 const FEEDBACK_PROMPT_SCHEMA = "CREATE TABLE IF NOT EXISTS feedback_prompt_state (user_id TEXT NOT NULL,session_hash TEXT NOT NULL,question_id TEXT NOT NULL,week_key TEXT NOT NULL,invited_at TEXT NOT NULL,answered INTEGER NOT NULL DEFAULT 0,answer TEXT CHECK(answer IN ('up','down')),answered_at TEXT,dismissed INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,session_hash))";
 const FEEDBACK_PROMPT_INDEX = "CREATE INDEX IF NOT EXISTS feedback_prompt_state_user_idx ON feedback_prompt_state(user_id,invited_at)";
+const FEEDBACK_PROMPT_TIME_INDEX = "CREATE INDEX IF NOT EXISTS feedback_prompt_state_time_idx ON feedback_prompt_state(invited_at)";
 const FEEDBACK_ANSWER_SCHEMA = "CREATE TABLE IF NOT EXISTS feedback_answers (week_key TEXT NOT NULL,question_id TEXT NOT NULL,answer TEXT NOT NULL CHECK(answer IN ('up','down')),n INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(week_key,question_id,answer))";
 // The prompt answer transition and its anonymous counter update are one SQL
 // statement: the trigger runs inside the UPDATE, so a counter failure rolls
@@ -383,6 +384,7 @@ async function feedbackEnsure(env){
   if(feedbackSchemaReady)return;
   await env.DB.prepare(FEEDBACK_PROMPT_SCHEMA).run();
   await env.DB.prepare(FEEDBACK_PROMPT_INDEX).run();
+  await env.DB.prepare(FEEDBACK_PROMPT_TIME_INDEX).run();
   await env.DB.prepare(FEEDBACK_ANSWER_SCHEMA).run();
   await env.DB.prepare(FEEDBACK_ANSWER_TRIGGER).run();
   feedbackSchemaReady = true;
@@ -410,7 +412,7 @@ async function feedbackCompletedSession(env,userId,sessionKey,finishedAt){
 // removed. Deletion removes a member's prompt state before this boundary.
 async function feedbackPrune(env,now){
   try{
-    await env.DB.prepare("DELETE FROM feedback_prompt_state WHERE invited_at < ?").bind(new Date(now-FEEDBACK_RETENTION_MS).toISOString()).run();
+    await env.DB.prepare("DELETE FROM feedback_prompt_state WHERE rowid IN (SELECT rowid FROM feedback_prompt_state WHERE invited_at < ? LIMIT 100)").bind(new Date(now-FEEDBACK_RETENTION_MS).toISOString()).run();
     await env.DB.prepare("DELETE FROM feedback_answers WHERE week_key < ?").bind(feedbackWeekKey(now-FEEDBACK_RETENTION_MS)).run();
   }catch{/* Best-effort retention never interrupts feedback. */}
 }
@@ -436,12 +438,13 @@ async function feedbackRoute(request,env,userId,url){
   }else if(body.answer!==undefined)return json({error:"Invalid fields"},400);
   await feedbackEnsure(env);
   const now=Date.now();
-  await feedbackPrune(env,now);
   const completed=await feedbackCompletedSession(env,userId,sessionKey,finishedAt);
   if(!completed)return json({error:"Completed workout required"},403);
   const hash=await attributionDigest(userId+"\n"+completed.journalUserId+"\n"+sessionKey+"\n"+completed.finished);
   const iso=new Date(now).toISOString();
   if(action==="invite"){
+    // Bounded retention runs only on the invite path, using the invited_at index.
+    await feedbackPrune(env,now);
     const existing=await env.DB.prepare("SELECT answered,dismissed,question_id FROM feedback_prompt_state WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
     if(existing){
       if(Number(existing.answered)!==0||Number(existing.dismissed)!==0)return json({show:false});
