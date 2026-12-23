@@ -2098,6 +2098,17 @@ const worker = {
     // member, and served before any account lookup (Batch 2): no D1 read,
     // no session renewal, and a 304 when the browser already holds them.
     if (isStaticAssetRequest(request, url)) return staticAssetResponse(request, url);
+    // PWA update metadata (Issue #122): public, non-personal, identical
+    // for everyone; served before account work. version.json must never
+    // be cached stale, or installed PWAs cannot see a new build.
+    if ((request.method === "GET" || request.method === "HEAD") &&
+        (url.pathname === "/version.json" || url.pathname === "/manifest.webmanifest") &&
+        typeof assets !== "undefined" && Object.hasOwn(assets, url.pathname)) {
+      return new Response(request.method === "HEAD" ? null : assets[url.pathname], {headers: {
+        "Cache-Control": url.pathname === "/version.json" ? "no-store" : "public, no-cache",
+        "Content-Type": url.pathname === "/version.json" ? "application/json" : "application/manifest+json",
+        "X-Content-Type-Options": "nosniff"}});
+    }
     // The iOS app's API, Apple's server notifications and the app's
     // one-time training handoff.
     const membershipResponse = await membershipRoutes(request, env, url);

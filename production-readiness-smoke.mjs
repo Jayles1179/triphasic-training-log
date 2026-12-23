@@ -93,6 +93,26 @@ const liveAssetMatches=async(name,url)=>{
 for (const name of ['app.js','trainer.js','trainer-coaching.js','onboarding-match.js','program-tut.js','conditioning.js','style.css']) {
   await liveAssetMatches(name,origin+'/'+name+'?member-experience='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()));
 }
+// PWA update lifecycle (#122): live /sw.js must carry the same build ID
+// as /version.json, both revalidated (no-cache/no-store), retrying through
+// rollout like the asset comparisons above.
+{
+  let ok=false, detail='';
+  for(let attempt=1;attempt<=7&&!ok;attempt++){
+    const [ver,sw]=await Promise.all([
+      request(origin+'/version.json',{headers:{'Cache-Control':'no-cache'}}),
+      request(origin+'/sw.js',{headers:{'Cache-Control':'no-cache'}})]);
+    const vcc=ver.headers.get('cache-control')??'', scc=sw.headers.get('cache-control')??'';
+    const vtext=await ver.text(), stext=await sw.text();
+    let buildId=''; try{buildId=JSON.parse(vtext).buildId??'';}catch{}
+    detail='version '+ver.status+' cc='+vcc+' buildId='+buildId+' sw '+sw.status+' cc='+scc;
+    ok=ver.status===200&&sw.status===200&&buildId.length>0&&stext.includes(buildId)&&
+      /no-store|no-cache/.test(vcc)&&/no-store|no-cache/.test(scc);
+    if(!ok&&attempt<7)await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+  assert.ok(ok,'Live PWA build ID mismatch: '+detail);
+  console.log('LIVE PWA: /sw.js build ID matches /version.json, both no-cache/no-store');
+}
 console.log('LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout and coaching assets and public value proposition verified');
 // Confirm the post-workout progress disclosure and the permanent progress
 // destination on the exact live source, without writing a member record.
