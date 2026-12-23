@@ -1690,6 +1690,7 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .cga-end-notes #finish{width:100%;min-height:64px;font-size:1.2rem;font-weight:850;border-radius:16px;
   background:linear-gradient(160deg,#7CC4FF,#65B8F4);border-color:#65B8F4;color:#0B1A2B;
   box-shadow:0 16px 36px rgba(0,0,0,.45)}
+.cga-end-notes .cga-end-body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 .cga-end-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .cga-end-metric{background:linear-gradient(160deg,#223A56,#14263B);border:1px solid #45607A;border-top:4px solid #65B8F4;
   border-radius:18px;padding:18px;box-shadow:0 16px 36px rgba(0,0,0,.4);display:grid;gap:6px;align-content:center;min-height:128px}

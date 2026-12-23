@@ -108,6 +108,9 @@ check("summary X stays visible while scrolling and clears the title",
   /\.cga-end-close\{position:fixed;/.test(css) &&
   /\.cga-end-summary \.cga-end-head\{[^}]*padding-right:64px/.test(css) &&
   /\.cga-end-summary \.cga-end-head h2\{[^}]*font-size:clamp\(/.test(css));
+check("notes body reserves the sticky Finish bar height so Volume rests above it",
+  /\.cga-end-notes \.cga-end-body\{padding-bottom:calc\(96px \+ env\(safe-area-inset-bottom\)\)\}/.test(css) &&
+  /\.cga-end-notes \.actions\{position:sticky;bottom:0/.test(css));
 
 const PORT = 8920 + Math.floor(Math.random() * 60);
 const server = await startServer(PORT);

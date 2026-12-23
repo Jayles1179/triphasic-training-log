@@ -75,23 +75,31 @@ assert.equal(landing.status,200);
 const landingText=await landing.text();
 assert.ok(landingText.includes('Strength for real life.') && landingText.includes('CGA Coach') && landingText.includes('<span>09</span>PULSE'));
 assert.doesNotMatch(landingText,/CGA Pulse/);
+// A new Worker version can still be rolling out to the edge just after
+// deploy; retry the live asset comparison for up to 30 seconds before failing.
+const liveAssetMatches=async(name,url)=>{
+  const expected=await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8');
+  let text='';
+  for(let attempt=1;attempt<=7;attempt++){
+    const asset=await request(url+(url.includes('?')?'&':'?')+'rollout='+attempt,{headers:{'Cache-Control':'no-cache'}});
+    assert.equal(asset.status,200);
+    text=await asset.text();
+    if(text===expected)return text;
+    if(attempt<7)await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+  assert.equal(text,expected,'Live member experience asset mismatch: '+name);
+  return text;
+};
 for (const name of ['app.js','trainer.js','trainer-coaching.js','onboarding-match.js','program-tut.js','conditioning.js','style.css']) {
-  const asset=await request(origin+'/'+name+'?member-experience='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
-  assert.equal(asset.status,200);
-  assert.equal(await asset.text(),await readFile(new URL('./production-source/web/'+name,import.meta.url),'utf8'),'Live member experience asset mismatch: '+name);
+  await liveAssetMatches(name,origin+'/'+name+'?member-experience='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()));
 }
 console.log('LIVE MEMBER EXPERIENCE: PULSE program, CGA Coach, focused workout and coaching assets and public value proposition verified');
 // Confirm the post-workout progress disclosure and the permanent progress
 // destination on the exact live source, without writing a member record.
 assert.match(shellHTML, /href="#progress" data-tab="progress">My progress<\/a>/);
 assert.match(shellHTML, /dashboard\.js\?v=20261220-preflight/);
-const progressAssetResponse=await request(origin+'/app.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
-const dashboardResponse=await request(origin+'/dashboard.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
-assert.equal(progressAssetResponse.status,200);
-assert.equal(dashboardResponse.status,200);
-const progressSource=await progressAssetResponse.text(), dashboardSource=await dashboardResponse.text();
-assert.equal(progressSource,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
-assert.equal(dashboardSource,await readFile(new URL('./production-source/web/dashboard.js',import.meta.url),'utf8'));
+const progressSource=await liveAssetMatches('app.js',origin+'/app.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()));
+const dashboardSource=await liveAssetMatches('dashboard.js',origin+'/dashboard.js?progress='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()));
 const progressFnStart=progressSource.indexOf('function workoutProgressHTML(saved)');
 const progressFnEnd=progressSource.indexOf('function furnaceSessionHTML',progressFnStart);
 assert.ok(progressFnStart>=0&&progressFnEnd>progressFnStart);

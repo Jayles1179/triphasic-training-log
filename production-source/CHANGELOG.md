@@ -1,3 +1,9 @@
+## 2026-12-23 · Session notes bottom clearance on phone (Issue #169, follow-up)
+
+- On the full-screen Session notes step, the scrollable body now carries bottom padding equal to the sticky **Finish workout** bar (96 px plus the safe area). At the bottom of the scroll the **Volume** field rests above the sticky bar instead of being covered by it; the Finish bar stays sticky.
+- Tests: `end-workout-flow.check.mjs` checks the padding rule; `session-notes-clearance.test.mjs` runs a real headless-browser 390×844 geometry check proving the Volume field is above the sticky bar and not covered at the bottom of the scroll.
+- Deploy verification: `production-readiness-smoke.mjs` retries live asset reads for up to 30 seconds during rollout, so a new worker version cannot cause a false asset-mismatch failure while assets propagate.
+
 ## 2026-12-23 · One-tap product feedback on the workout summary (Issue #207, priority 4)
 
 - After a finished workout, the summary can show one optional, dismissible fixed-choice question from a versioned set of four (app ease, workout experience, exercise instructions, navigation). Thumbs up/down save on one tap; the explicit **Not now** control dismisses the prompt. There is no free text in v1, no modal and no submit button, and the summary X stays clear.
