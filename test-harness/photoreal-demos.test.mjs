@@ -15,9 +15,9 @@ vm.runInContext(read("production-source/web/exercise-videos.js") +
 const api = ctx.api;
 const manifest = JSON.parse(read("production-source/media-src/manifest.json"));
 
-test("46 assets cover 48 exact names", () => {
-  assert.equal(Object.keys(api.cgaPhotorealDemos).length, 48);
-  assert.equal(new Set(Object.values(api.cgaPhotorealDemos)).size, 46);
+test("45 assets cover 47 exact names", () => {
+  assert.equal(Object.keys(api.cgaPhotorealDemos).length, 47);
+  assert.equal(new Set(Object.values(api.cgaPhotorealDemos)).size, 45);
   assert.equal(api.cgaPhotorealDemos["Broad jump"], "standing-broad-jump");
   assert.equal(api.cgaPhotorealDemos["Benchmark — broad jump"], "standing-broad-jump");
 });
@@ -27,6 +27,12 @@ test("inspection FAILs are not integrated", () => {
   assert.equal(api.exercisePhotorealFor("Kettlebell swing"), null);
   assert.ok(!existsSync(root + "production-source/media-src/cga-photoreal-barbell-bench-press.mp4.b64"));
   assert.ok(!existsSync(root + "production-source/media-src/cga-photoreal-kettlebell-swing.mp4.b64"));
+});
+
+test("Dead bug uses its reviewed photo card, not the photoreal reel", () => {
+  assert.equal(api.exercisePhotorealFor("Dead bug"), null);
+  assert.equal(api.exerciseVideoURL("Dead bug"), "/cga-photo-dead-bug-9dbe1775.webp");
+  assert.equal(api.exerciseVideoPin("Dead bug").kind, "photo");
 });
 
 test("photoreal takes precedence and never routes external", () => {
