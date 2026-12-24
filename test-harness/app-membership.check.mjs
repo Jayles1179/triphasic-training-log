@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // App Store membership checks (iOS subscription backend).
 //
 // Runs the REAL built worker against an in-memory D1 and proves, end to end:
@@ -178,10 +179,10 @@ const appPicker = await call("/programs", { cookie: cookieA });
 check("trial: the program library lists every category with the latest recommendation first",
   appPicker.text.includes("RECOMMENDED FOR YOU") && appPicker.text.includes("Speed, Power &amp; Sport") &&
   appPicker.text.slice(appPicker.text.indexOf("RECOMMENDED FOR YOU") - 200, appPicker.text.indexOf("RECOMMENDED FOR YOU")).includes("p=functional"));
-check("trial: journal API open", (await call("/api/journal", { cookie: cookieA })).status === 200);
+const fixture=memberFixture((path,init)=>worker.fetch(new Request(APP+path,init),env),APP);
+check("trial: journal API open", (await fixture.journal(cookieA)).status===200);
 // log a workout while entitled
-const patch = await worker.fetch(new Request(APP + "/api/journal", { method: "PATCH", headers: { Cookie: cookieA, Origin: APP, "Content-Type": "application/json" },
-  body: JSON.stringify({ sessions: { "0-0": { finished: new Date().toISOString(), note: "first" } } }) }), env);
+const patch=await fixture.journal(cookieA,{method:"PATCH",headers:{Origin:APP,"Content-Type":"application/json"},body:JSON.stringify({sessions:{"0-0":{finished:new Date().toISOString(),note:"first"}}})});
 check("trial: a workout is logged", patch.status === 200);
 me = await call("/api/app/me", { token: A.token });
 check("me reports completed workouts (for the review prompt)", me.data.completedWorkouts === 1);

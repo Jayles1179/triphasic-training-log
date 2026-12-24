@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // Sliding session renewal checks (v37, Item A).
 //
 // Spins up the REAL built worker (same in-memory D1 pattern as
@@ -120,7 +121,8 @@ try {
     memberSignin.status === 303 && memberCookie.startsWith("triphasic_session=") &&
     memberCookie !== `triphasic_session=${hmac(idOf("Ren Tester"))}` && flagsOk(cookiesOf(memberSignin)[0]) &&
     picker.includes('href="/programs?p=athlete"'));
-  const selection = await call("/programs?p=athlete", { cookie: memberCookie });
+  const fixture=memberFixture((path,init)=>worker.fetch(new Request("https://"+HOST+path,init),env),"https://"+HOST);
+  const selection = await fixture.select(memberCookie,"athlete");
   const selectionCookies = cookiesOf(selection);
   const programCookie = `triphasic_program=athlete.${hmac("program:" + idOf("Ren Tester") + ":athlete")}`;
   check("(d) the selection response is untouched by renewal — exactly its own program cookie",
