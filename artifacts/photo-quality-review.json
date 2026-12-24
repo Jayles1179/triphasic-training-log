@@ -618,6 +618,22 @@
       "bytes": 16932,
       "note": "Claude independent intake PASS exact key Landmine press",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+    },
+    {
+      "exercise": "Neutral-grip pulldown",
+      "slug": "neutral-grip-pulldown-927648ed",
+      "sha256": "b86ddf43456c5d32fa565889eaea7d75f6a6c50071c01541421cb86272edf8c2",
+      "bytes": 19164,
+      "note": "Corrected. Seated directly under the pulley with the thighs under the knee pad, near-vertical cable; neutral handle from full overhead reach to upper chest, torso tall.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8016464446"
+    },
+    {
+      "exercise": "Stability-ball hamstring curl",
+      "slug": "stability-ball-hamstring-curl-f5b24146",
+      "sha256": "309f97347c331174f89511316b5dc35aa46d46008d0073d9cd8e5dc83bcf1177",
+      "bytes": 17814,
+      "note": "Corrected. Hips lifted in a bridge in both frames, shoulders and arms on the floor; legs straight with heels on the ball to knees flexed, ball rolled in, hips still up.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8016464446"
     }
   ],
   "rejected": [
@@ -1300,10 +1316,6 @@
       "slug": "neutral-grip-dumbbell-bench-press-4ad112aa"
     },
     {
-      "exercise": "Neutral-grip pulldown",
-      "slug": "neutral-grip-pulldown-927648ed"
-    },
-    {
       "exercise": "Nordic curl negatives",
       "slug": "nordic-curl-negatives-8e10e596"
     },
@@ -1634,10 +1646,6 @@
     {
       "exercise": "Stability-ball dumbbell bench press",
       "slug": "stability-ball-dumbbell-bench-press-21162987"
-    },
-    {
-      "exercise": "Stability-ball hamstring curl",
-      "slug": "stability-ball-hamstring-curl-f5b24146"
     },
     {
       "exercise": "Stability-ball rollout",

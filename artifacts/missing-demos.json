@@ -5189,17 +5189,23 @@
       ],
       "slug": "neutral-grip-pulldown-927648ed",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 10,
       "asset": "production-source/media/cga-photo-neutral-grip-pulldown-927648ed.webp",
-      "sha256": "aa67e4e0793dbec7f02de3d3d55f20a18025799fd547364660669f7046a1a495",
-      "bytes": 10316,
-      "width": 960,
-      "height": 640,
+      "sha256": "b86ddf43456c5d32fa565889eaea7d75f6a6c50071c01541421cb86272edf8c2",
+      "bytes": 19164,
+      "width": 1200,
+      "height": 600,
       "left": "Reach up",
       "right": "Pull to upper chest",
       "cue": "Pull elbows toward your ribs without leaning back excessively.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Corrected. Seated directly under the pulley with the thighs under the knee pad, near-vertical cable; neutral handle from full overhead reach to upper chest, torso tall.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8016464446"
+      }
     },
     {
       "id": 230,
@@ -7230,17 +7236,23 @@
       ],
       "slug": "stability-ball-hamstring-curl-f5b24146",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 13,
       "asset": "production-source/media/cga-photo-stability-ball-hamstring-curl-f5b24146.webp",
-      "sha256": "238bb2c8853369943a1a923dfb4f38ff0e7362ab02d4c2f5ba2d72c6653bc742",
-      "bytes": 10280,
-      "width": 960,
-      "height": 640,
-      "left": "Bridge with knees bent",
-      "right": "Extend legs",
-      "cue": "Keep your hips steady and move from the knee with control.",
-      "retry": false
+      "sha256": "309f97347c331174f89511316b5dc35aa46d46008d0073d9cd8e5dc83bcf1177",
+      "bytes": 17814,
+      "width": 1200,
+      "height": 600,
+      "left": "Bridge, legs straight",
+      "right": "Curl ball in",
+      "cue": "Keep your hips lifted and curl the ball in with your knees.",
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Corrected. Hips lifted in a bridge in both frames, shoulders and arms on the floor; legs straight with heels on the ball to knees flexed, ball rolled in, hips still up.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8016464446"
+      }
     },
     {
       "id": 324,
