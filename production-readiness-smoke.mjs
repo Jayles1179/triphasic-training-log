@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {assertDemoOrKnownHold} from './test-harness/known-demo-hold-contract.mjs';
+import {productionSmokeContexts, smokeFinderFields, smokeJournalRevision} from './test-harness/production-smoke-context-contract.mjs';
 const origin='https://app.cgaathletics.fit';
 const pin=process.env.CGA_TEST_PIN;
 if(!pin) throw new Error('CGA_TEST_PIN is not configured');
@@ -37,6 +38,9 @@ for(let attempt=1;attempt<=7;attempt++){
   if(!shellHTML.includes(oldHeading)||attempt===7) throw new Error('Signed-in RPE workout page did not serve the new Strength That Adapts heading');
   await new Promise(resolve=>setTimeout(resolve,5000));
 }
+// Only after the existing dedicated-account and exact-program shell checks.
+// These scoped proofs are never printed or used on signed-out requests.
+const {accountHeaders,journalHeaders}=productionSmokeContexts(shellHTML,cookie);
 console.log('LIVE workout heading: Strength That Adapts under RELATABLE TRAINING on the signed-in RPE page');
 assert.ok(shellHTML.includes('onboarding-match.js?v=20261218-cobalt')&&shellHTML.includes('trainer.js?v=20261219-about'),'Live app does not load the PT program-switch build');
 console.log('LIVE PT program switch: app loads the finder engine and the switch-enabled PT');
@@ -52,7 +56,7 @@ assert.ok(newPick.includes('Foundry Strength')&&newPick.includes('Functional Per
 console.log('LIVE program finder: questions, plain-English guide, speed → IGNITION, new lifter → Foundry Strength');
 assert.ok(finderText.includes('action="/programs/profile-match"') && ['birthYear','heightFt','weightLb','pathway','sport','minutes','jobTier'].every(n=>finderText.includes('name="'+n+'"')));
 const intakeFields={units:'imperial',birthYear:'2003',heightFt:'6',heightIn:'1',weightLb:'200',pathway:'sport',sport:'football',goals:'sport',experience:'intermediate',jobTier:'1',equipment:'full_gym',daysPerWeek:'3',minutes:'60'};
-const intakePreview=async fields=>request(origin+'/programs/profile-match',{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields)});
+const intakePreview=async fields=>request(origin+'/programs/profile-match',{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:smokeFinderFields(finderText,fields,accountHeaders)});
 const sportPreview=await intakePreview(intakeFields);
 assert.equal(sportPreview.status,200); const sportHTML=await sportPreview.text();
 assert.match(sportHTML,/RECOMMENDED FOR YOU<\/span><strong>Athlete<\/strong>/);
@@ -205,7 +209,7 @@ console.log('LIVE CGA NAVY IDENTITY: navy surfaces, glacier-blue actions, lavend
 
 
 const input={date:new Date().toISOString().slice(0,10),jobTier:3,shift:'hard',stress:3,soreness:3,acutePain:false,painAreas:[],feelingSick:false,sleepHours:6};
-const post=(body,source=origin)=>request(endpoint,{method:'POST',headers:{...headers,Origin:source,'Content-Type':'application/json'},body:JSON.stringify(body)});
+const post=(body,source=origin)=>request(endpoint,{method:'POST',headers:{...accountHeaders,Origin:source,'Content-Type':'application/json'},body:JSON.stringify(body)});
 assert.equal((await post({...input,userId:'jason'})).status,400);
 assert.equal((await post(input,'https://invalid.example')).status,403);
 const response=await post(input);
@@ -231,7 +235,7 @@ const unsleptResponse=await post({...noSleep,source:'checkin'});
 assert.equal(unsleptResponse.status,200);
 const unslept=await unsleptResponse.json();
 assert.equal(unslept.pillars.sleep,null);assert.equal(unslept.availableMax,50);
-const history=await request(endpoint,{headers});
+const history=await request(endpoint,{headers:accountHeaders});
 assert.equal(history.status,200);
 const rows=(await history.json()).checkins;
 assert.ok(rows.some(x=>x.id===result.id)&&rows.some(x=>x.id===pain.id&&x.hold===false)&&rows.some(x=>x.id===held.id&&x.hold===true));
@@ -254,7 +258,7 @@ const trainerInput = {
   change:'Production smoke on isolated test account', direction:'Review a shorter training option'
 };
 const trainerPost = input => request(trainer,{method:'POST',
-  headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(input)});
+  headers:{...journalHeaders,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(input)});
 assert.equal((await trainerPost({...trainerInput,userId:'jason'})).status,400);
 const trained = await trainerPost(trainerInput);
 assert.equal(trained.status,200);
@@ -263,7 +267,7 @@ assert.ok((await trained.json()).checkins.some(entry => entry.id === trainerInpu
   entry.plan.tone === 'plan' && entry.plan.steps?.length === 2 &&
   entry.plan.programPriority?.includes('readiness tier')));
 assert.equal((await trainerPost(trainerInput)).status,200);
-const record = await request(trainer,{headers});
+const record = await request(trainer,{headers:journalHeaders});
 assert.equal(record.status,200);
 const trainingRecord = await record.json();
 assert.ok(Array.isArray(trainingRecord.workouts));
@@ -293,7 +297,7 @@ assert.match(vm.runInContext('exerciseInlineDemoHTML("Broad jump")',guidanceCont
 assert.equal(vm.runInContext('new Set([...Object.keys(pinnedExerciseVideos),...Object.keys(cgaOriginalDemos)].filter(name=>!Object.hasOwn(cgaPhotoDemonstrations,name))).size',guidanceContext),0);
 assert.ok(guidanceAssets[3].includes('data-cga-density="learn"')&&guidanceAssets[3].includes('cgaSetCoachAction'));
 assert.ok(guidanceAssets[4].includes('.cga-learn-note')&&guidanceAssets[4].includes('.cga-quick-answer'));
-const afterQuickRecord=await (await request(trainer,{headers})).json();
+const afterQuickRecord=await (await request(trainer,{headers:journalHeaders})).json();
 assert.equal(afterQuickRecord.checkins.length,trainingRecord.checkins.length,'Quick help unexpectedly saved a check-in');
 // Run against the byte-identical live video asset, not a separate registry.
 function verifyLiveGuideCatalog(context) {
@@ -557,12 +561,12 @@ for (const asset of ['about-you.js','profile-rules.js']) {
 }
 assert.equal((await request(origin+'/api/profile')).status,401);
 const aboutProfile={units:'imperial',birthYear:1985,heightCm:180.3,weightKg:81.6,experience:'intermediate',goals:['strength','health'],jobTier:2,daysPerWeek:3,equipment:'full_gym'};
-const jsonHeaders={...headers,'Content-Type':'application/json'};
+const jsonHeaders={...accountHeaders,Origin:origin,'Content-Type':'application/json'};
 assert.equal((await request(origin+'/api/profile',{method:'PUT',headers:jsonHeaders,body:JSON.stringify({profile:{...aboutProfile,goals:[]}})})).status,400);
 assert.equal((await request(origin+'/api/profile',{method:'PUT',headers:{...jsonHeaders,Referer:origin+'/control/preview/rpe'},body:JSON.stringify({profile:aboutProfile})})).status,403);
 const aboutSave=await request(origin+'/api/profile',{method:'PUT',headers:jsonHeaders,body:JSON.stringify({profile:aboutProfile})});
 assert.equal(aboutSave.status,200,'Profile save failed');
-const aboutRead=await (await request(origin+'/api/profile',{headers})).json();
+const aboutRead=await (await request(origin+'/api/profile',{headers:accountHeaders})).json();
 assert.deepEqual(aboutRead.profile,aboutProfile);
 console.log('LIVE ABOUT YOU: exact about-you.js and profile-rules.js; /api/profile refuses signed-out (401), invalid (400) and preview (403) requests; the account saves and reads back its own metric profile');
 // Set-by-set recommended weight (master mandate §3): the live app.js shows
@@ -687,11 +691,16 @@ assert.ok(shellHTML.includes('unload.js?v=20261220-preflight'));
 assert.equal(await (await request(origin+'/unload.js?v=20261220-preflight',{headers:{'Cache-Control':'no-cache'}})).text(),await readFile(new URL('./production-source/web/unload.js',import.meta.url),'utf8'));
 const {checkPreflightLive}=await import('./test-harness/preflight-live-fixture.mjs');
 assert.match(shellHTML,/data-workout-loading/);
-const syncRead=await request(origin+'/api/journal',{headers});
+const syncRead=await request(origin+'/api/journal',{headers:journalHeaders});
 assert.equal(syncRead.status,200,'Authenticated production journal did not load');
 assert.ok(Object.hasOwn(await syncRead.json(),'sessions'));
 await checkPreflightLive(shellHTML,origin);
-const invalidPreflight=await request(origin+'/api/journal',{method:'PATCH',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({sessions:{'0-0':{preFlight:{readiness_score:6,zone:'Go',tags:[],skipped:false,timestamp:new Date().toISOString()}}}})});
+// The browser probe is isolated, but obtain the latest real revision immediately
+// before the existing invalid (non-mutating) validator request.
+const freshJournal=await request(origin+'/api/journal',{headers:journalHeaders});
+const revision=smokeJournalRevision(freshJournal);
+await freshJournal.text();
+const invalidPreflight=await request(origin+'/api/journal',{method:'PATCH',headers:{...journalHeaders,Origin:origin,'Content-Type':'application/json','X-CGA-Journal-Revision':revision},body:JSON.stringify({sessions:{'0-0':{preFlight:{readiness_score:6,zone:'Go',tags:[],skipped:false,timestamp:new Date().toISOString()}}}})});
 assert.equal(invalidPreflight.status,400,'Live journal accepted an invalid readiness zone');
 console.log('LIVE PRE-FLIGHT: default, low-score tag disclosure, quick start, compact pill, skip and resume exercised on actual published shell; invalid payload refused.');
 
