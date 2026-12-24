@@ -135,7 +135,7 @@ const usToken = (usLanding.cookies[0] ?? "").match(/^cga_attr=([A-Za-z0-9_-]{43}
 check("US landing still mints an opaque token and hashed row", !!usToken && tokens().length === 2 && tokens().some(r => r.token_hash !== usToken && r.user_id === null));
 const privacy = await call("/privacy", { host: APEX, headers: navHeaders });
 check("privacy page shows the approved campaign-cookie wording and date", privacy.status === 200 &&
-  privacy.text.includes("Last updated December 23, 2026") &&
+  privacy.text.includes("Last updated December 24, 2026") &&
   privacy.text.includes("CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions.") &&
   privacy.text.includes("not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland.") &&
   privacy.text.includes("Campaign information may be associated with your account until account deletion; when you sign in, the campaign is linked to your account once and the cookie is removed.") &&

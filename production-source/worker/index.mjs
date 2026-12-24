@@ -2332,6 +2332,16 @@ const worker = {
         return json({error:"Business dashboard temporarily unavailable"}, 503);
       }
     }
+    if (url.pathname === "/control/feedback-review") {
+      if (!account) return Response.redirect(new URL("/signin", url));
+      if (account.id !== "jason") return new Response("Not found", {status:404});
+      if (previewReferer(request)) return new Response("Control-room previews are read-only", {status:403});
+      try {
+        return await feedbackReviewResponse(request, env, url);
+      } catch {
+        return json({error:"Feedback review temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/control" || url.pathname.startsWith("/control/preview/")) {
       if (!account) return Response.redirect(new URL("/signin", url));
       if (account.id !== "jason") return new Response("Not found", {status:404});
