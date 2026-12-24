@@ -67,7 +67,7 @@ globalThis.cgaPwaSafetyState = () => ({
       Number(r.workoutPausedAt) || 0, Number(r.circuitStartedAt) || 0);
     return touched > 0 && Date.now() - touched < 12 * 60 * 60 * 1000;
   }),
-  endFlow: typeof cgaEndStage !== "undefined" && cgaEndStage != null,
+  endFlow: (typeof cgaEndStage !== "undefined" && cgaEndStage != null) || !!document.querySelector("#cga-info-dialog[open]"),
   readinessDraft: typeof cgaPreflightDraft !== "undefined" && cgaPreflightDraft != null
 });
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
@@ -127,14 +127,62 @@ if (alloyProgram) infoTips.band.body = "HIGH: a quick power exercise, the heavy 
 if (ignitionProgram) infoTips.band.body = "HIGH: a heavy set, then a fast movement, with full rest; only experienced, cleared lifters use jumps or throws. MID: fast movements that keep your feet on the ground, lighter weights and fewer rounds. LOW: slow, controlled bodyweight work only. Lighter weeks also keep your feet on the ground. Stop if something hurts or you slow down noticeably.";
 if (cobaltProgram) infoTips.band.body = "HIGH: the main lift and two stretch-focused pairs, three sets each at effort 8 or below; in weeks 5–7 some last sets add a few half reps in the stretch. MID: the same exercises, two sets on the accessories, effort 7 or below. LOW: bodyweight only, slow with a pause at the bottom. Week 4 keeps the sets but lightens the weights; week 8 halves the sets and retests the main lift. If something hurts, stop and swap it.";
 let openInfoTip = null;
+let cgaInfoDialog = null, cgaInfoOpener = null, cgaInfoReturn = null;
 function infoButtonHTML(tip) {
-  return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;
+  return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-haspopup="dialog" aria-expanded="false" aria-label="What does this mean?">i</button>`;
 }
-function infoPanelHTML() {
-  const tip = openInfoTip ? infoTips[openInfoTip] : null;
-  if (!tip) return "";
-  const body = tip.bodyHTML ?? `<p>${tip.body}</p>`;
-  return `<div class="info-tip-panel" role="note"><strong>${tip.title}</strong>${body}</div>`;
+// A native modal can open over a detailed Pre-Flight Check without
+// replacing it. Opening/closing does not rerender, mutate the journal,
+// or touch a workout/rest/tempo clock. One root, one close operation.
+function infoPanelHTML(){ return ""; }
+function cgaCloseInfoTip(restore=true) {
+  const dialog=cgaInfoDialog;
+  if(!dialog)return;
+  const tip=openInfoTip,opener=cgaInfoOpener,returnInfo=cgaInfoReturn;
+  cgaInfoDialog=null;cgaInfoOpener=null;cgaInfoReturn=null;openInfoTip=null;
+  if(typeof dialog.close==="function"&&dialog.open)dialog.close();
+  dialog.remove();
+  if(opener?.isConnected)opener.setAttribute("aria-expanded","false");
+  if(!restore)return;
+  let target=opener?.isConnected?opener:null;
+  if(!target&&returnInfo?.rowKey){
+    const card=Array.from(view.querySelectorAll(".set-card")).find(e=>e.dataset.rowLogKey===returnInfo.rowKey&&e.dataset.rowSet===returnInfo.rowSet);
+    target=card?.querySelector('[data-info-tip="'+CSS.escape(tip)+'"]')??null;
+  }
+  if(!target&&returnInfo?.preflight)target=view.querySelector('#cga-preflight [data-info-tip="'+CSS.escape(tip)+'"]')??view.querySelector("[data-preflight-cancel]");
+  if(!target)target=view.querySelector('.set-card.up-next [data-info-tip="'+CSS.escape(tip)+'"]')??view.querySelector('[data-info-tip="'+CSS.escape(tip)+'"]')??view.querySelector("#start-workout");
+  target?.focus({preventScroll:true});
+}
+function cgaOpenInfoTip(tipKey,trigger) {
+  if(!Object.hasOwn(infoTips,tipKey))return;
+  if(cgaInfoDialog&&openInfoTip===tipKey){cgaCloseInfoTip();return;}
+  cgaCloseInfoTip(false);
+  const tip=infoTips[tipKey],card=trigger.closest(".set-card");
+  const dialog=document.createElement("dialog");
+  dialog.id="cga-info-dialog";dialog.className="cga-info-dialog";
+  dialog.setAttribute("aria-labelledby","cga-info-title");dialog.setAttribute("aria-modal","true");
+  dialog.innerHTML=`<div class="cga-info-head"><h2 id="cga-info-title">${escapeHTML(tip.title)}</h2><button type="button" class="button cga-info-close" data-info-close aria-label="Close explanation">×</button></div><div class="info-tip-panel" role="note">${tip.bodyHTML??`<p>${escapeHTML(tip.body)}</p>`}</div>`;
+  openInfoTip=tipKey;cgaInfoDialog=dialog;cgaInfoOpener=trigger;
+  cgaInfoReturn={rowKey:card?.dataset.rowLogKey,rowSet:card?.dataset.rowSet,preflight:!!trigger.closest("#cga-preflight")};
+  trigger.setAttribute("aria-expanded","true");
+  const close=dialog.querySelector("[data-info-close]");
+  close.addEventListener("click",()=>cgaCloseInfoTip());
+  dialog.addEventListener("cancel",event=>{event.preventDefault();event.stopPropagation();cgaCloseInfoTip();});
+  dialog.addEventListener("close",()=>{if(cgaInfoDialog===dialog)cgaCloseInfoTip();});
+  dialog.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cgaCloseInfoTip();return;}
+    if(event.key!=="Tab")return;
+    const list=Array.from(dialog.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled]),select:not([disabled])')).filter(e=>!e.closest("[hidden]"));
+    if(!list.length){event.preventDefault();return;}
+    const first=list[0],last=list.at(-1);
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  });
+  document.body.append(dialog);
+  if(typeof dialog.showModal==="function")dialog.showModal();
+  else dialog.setAttribute("open",""); // deterministic DOM harness fallback
+  close.focus({preventScroll:true});
+  dialog.querySelector(".info-tip-panel")?.scrollIntoView({block:"nearest"});
 }
 // RPE template (v5): the in-progress pre-workout check-in, held as view
 // state until the Deploy tap stamps it into the journal. Keyed to the
@@ -4012,19 +4060,8 @@ view.addEventListener("click",event=>{
   const {week,day,history,openSwap,useSwap} = button.dataset;
   const {logDate:date,logMonth:month} = button.dataset;
   if (button.dataset.infoTip!==undefined) {
-    // The info buttons sit inside set-row labels: keep the tap from
-    // activating the label (which would focus the input instead).
     event.preventDefault();
-    openInfoTip = openInfoTip===button.dataset.infoTip ? null : button.dataset.infoTip;
-    render();
-    view.querySelector(`[data-info-tip="${button.dataset.infoTip}"]`)?.focus({preventScroll:true});
-    // The one shared panel renders once, near the top of the session
-    // view — on a phone that can be screens away from the tapped
-    // button, which reads as "nothing happened" (owner report,
-    // 2026-12-03). Bring the opened panel to the member: scroll it
-    // into view, the same scroll + highlight language as the
-    // traffic-light advance.
-    if (openInfoTip) view.querySelector(".info-tip-panel")?.scrollIntoView({block:"center"});
+    cgaOpenInfoTip(button.dataset.infoTip,button);
   } else if (button.dataset.restChip!==undefined) {
     retargetRest(Number(button.dataset.restChip));
   } else if (button.dataset.restReady!==undefined) {
@@ -4667,7 +4704,13 @@ view.addEventListener("submit",event=>{
   view.querySelector("#conditioning-form button").focus({preventScroll:true});
 });
 document.addEventListener("keydown",event=>{
-  if (event.key!=="Escape" || !cgaEndStage || activeTab()!=="workouts") return;
+  if(event.key!=="Escape"||event.defaultPrevented)return;
+  if(cgaInfoDialog){event.preventDefault();cgaCloseInfoTip();return;}
+  if(!cgaEndStage||activeTab()!=="workouts")return;
+  // The innermost modal owns Escape, even when an earlier listener removed
+  // its root during this same event. Never unwind the saved summary too.
+  if(event.target?.closest?.('dialog,[data-cga-fb-modal]')||
+      document.querySelector('dialog[open],[data-cga-fb-modal]:not([hidden])'))return;
   if (cgaEndStage==="notes") cgaEndBack(); else cgaEndClose();
 });
 trainerBind(view);
@@ -4678,6 +4721,7 @@ document.addEventListener("visibilitychange",()=>{
   }
 });
 window.addEventListener("hashchange",()=>{
+  cgaCloseInfoTip(false);
   notify("");
   render();
   if (activeTab()==="about") {

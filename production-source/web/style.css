@@ -1877,3 +1877,5 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
     margin:auto auto 0;max-width:calc(100% - var(--cga-modal-left) - var(--cga-modal-right));
     border-radius:22px}
 }
+/* Accessible hit target for every explanation opener, including set rows. */
+.info-tip-button,.workout-panel .set-card .cga-effort-field .info-tip-button{min-width:44px;min-height:44px}
