@@ -3,6 +3,14 @@ const mediaTypes = {
   ".css":"text/css; charset=utf-8",
   "/":"text/html; charset=utf-8"
 };
+// PRIME rollout is deliberately closed until the exact, independently
+// approved exercise+instruction catalog and protected release are complete.
+const PRIME_RELEASE_ENABLED = false;
+const primerPrograms = new Set(["triphasic","megan","rpe","athlete","furnace","conjugate","functional","essentials","alloy","tut","ignition","cobalt"]);
+function primeSlotAllowed(program,key) {
+  return primerPrograms.has(program) && sessionKeys.test(key) &&
+    Number(key.split("-")[1]) < (program==="rpe"?5:4);
+}
 const sessionKeys = /^(?:[0-9]|[1-3][0-9]|4[0-7])-[0-4]$/; // week 0-47 (six 8-week cycles, 2026-12-13), day 0-4 (day 4 is the RPE template's circuit day, v12)
 const dateKeys = /^\d{4}-\d{2}-\d{2}$/;
 const exerciseKeys = /^[a-z][a-z0-9:-]{0,110}$/;
@@ -40,13 +48,40 @@ const validPreFlight = value => {
 // Unlike RFC 7396 json_patch, json_set preserves the two literal nulls on skip.
 // Only regex-validated session keys reach the SQL paths; all data is bound.
 // Groups keep the SQLite function argument count below 100 even on offline sync.
+function primeReadySQL(document) {
+  // Per-program journal row and regex-validated key; both existing and
+  // incoming workout state must be Ready. Never count a primer as a workout.
+  const path=field=>`'$.sessions."' || candidate.key || '".${field}'`;
+  const blank=["finished","workoutStartedAt","workoutPausedAt","workoutElapsedMs","circuitStartedAt","circuitElapsedMs"]
+    .map(field=>`json_extract(${document}, ${path(field)}) IS NULL`).join(" AND ");
+  const otherActive=["workoutStartedAt","workoutPausedAt","workoutElapsedMs","circuitStartedAt","circuitElapsedMs"]
+    .map(field=>`json_extract(other.value,'$.${field}') IS NOT NULL`).join(" OR ");
+  return `(${blank} AND NOT EXISTS (
+    SELECT 1 FROM json_each(${document},'$.sessions') other
+    WHERE json_extract(other.value,'$.finished') IS NULL AND (${otherActive})
+  ) AND NOT EXISTS (
+    SELECT 1 FROM json_each(json_extract(${document}, ${path("sets")})) exercise
+    JOIN json_each(exercise.value) row
+    WHERE COALESCE(json_extract(row.value,'$.value'),'') <> '' OR COALESCE(json_extract(row.value,'$.load'),'') <> ''
+  ))`;
+}
 function journalPatchExpression(base,patch) {
-  let expression=`json_patch(${base}, ?2)`;
+  const hasPrimers=Object.hasOwn(patch,"primers");
+  let expression=hasPrimers?`json_patch(${base}, json_remove(?2,'$.primers'))`:`json_patch(${base}, ?2)`;
   const paths=Object.entries(patch.sessions ?? {}).filter(([,record])=>record?.preFlight)
     .map(([key])=>`$.sessions."${key}".preFlight`);
   for(let i=0;i<paths.length;i+=40){
     const args=paths.slice(i,i+40).map(path=>`'${path}', json_extract(?2, '${path}')`);
     expression=`json_set(${expression}, ${args.join(", ")})`;
+  }
+  if(hasPrimers) {
+    // Single statement, first terminal wins, even under concurrent stale
+    // PATCHes. The legacy workout reset/delta path remains unchanged.
+    const eligible=`SELECT json_group_object(candidate.key,json(candidate.value))
+      FROM json_each(?2,'$.primers') candidate
+      WHERE json_type(${base}, '$.primers."' || candidate.key || '"') IS NULL
+        AND ${primeReadySQL(base)} AND ${primeReadySQL("?2")}`;
+    expression=`json_patch(${expression},json_object('primers',json((${eligible}))))`;
   }
   return expression;
 }
@@ -177,9 +212,24 @@ const conditioning = value => safeRecord(value, {
   plan:text, activity:text, minutes:metric, miles:metric, rpe:metric, note:text, finished:date,
   week:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) < 48
 });
+function validPrimer(value) {
+  const keys=["type","selectedMinutes","intensity","workSeconds","recoverySeconds","elapsedSeconds","status","readinessBand"];
+  return object(value) && Object.keys(value).length===keys.length && keys.every(key=>Object.hasOwn(value,key)) &&
+    ["FLOW","ACTIVATE","IGNITE"].includes(value.type) && ["Low","Medium","Hard"].includes(value.intensity) &&
+    Number.isInteger(value.selectedMinutes) && value.selectedMinutes>=5 && value.selectedMinutes<=10 &&
+    [value.workSeconds,value.recoverySeconds,value.elapsedSeconds].every(x=>Number.isInteger(x)&&x>=0&&x<=600) &&
+    value.workSeconds+value.recoverySeconds===value.elapsedSeconds && value.elapsedSeconds<=value.selectedMinutes*60 &&
+    value.workSeconds<=value.selectedMinutes*30+10 && value.recoverySeconds<=value.selectedMinutes*40 &&
+    ["complete","early"].includes(value.status) && (value.status!=="complete"||value.elapsedSeconds===value.selectedMinutes*60) &&
+    ["unknown","low","mid","high"].includes(value.readinessBand) &&
+    (value.readinessBand==="high"||value.intensity==="Low");
+}
+const validPrimers = value => object(value) && Object.keys(value).length<=240 &&
+  Object.entries(value).every(([key,record])=>sessionKeys.test(key)&&validPrimer(record));
 const validPatch = value => members(value, (key, entry) =>
   key === "sessions" ? dictionary(entry, sessionKeys, session) :
   key === "conditioning" ? dictionary(entry, dateKeys, conditioning) :
+  key === "primers" ? validPrimers(entry) :
   // Optional program stamps (v23): journal.js stamps the saved document
   // with the loaded program module's name and version so the backend
   // record says which program produced it. Strings only, still closed
@@ -384,6 +434,7 @@ function shellFor(account, fill = {}) {
       ? `<meta name="account-moved" content="${fill.movedFrom}>${account.id}">\n<script>${deviceCacheMoveScript(fill.movedFrom, account.id)}</script>\n<meta name="journal-account"`
       : '<meta name="journal-account"')
     .replace("__SCREENING__", () => esc(fill.screening ?? ""))
+    .replace("<!--__PRIME_ASSETS__-->", PRIME_RELEASE_ENABLED && fill.primeAuthorized===true ? '<link rel="stylesheet" href="prime.css?v=20261224-prime"><script defer src="prime-planner.js?v=20261224-prime"></script><script defer src="prime-session.js?v=20261224-prime"></script><script defer src="prime-catalog.js?v=20261224-prime"></script>' : "")
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
     .replace("__PROGRAM_SCRIPT__", page.script)
@@ -880,7 +931,7 @@ async function programsRoute(request, env, account, url) {
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
-async function journal(request, env, userId, url) {
+async function journal(request, env, userId, url, account, program) {
   if (request.method === "GET") {
     const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
     return json(row ? JSON.parse(row.data) : {sessions:{}, conditioning:{}});
@@ -912,6 +963,14 @@ async function journal(request, env, userId, url) {
     return json({error:"Invalid JSON"}, 400);
   }
   if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
+  if (Object.hasOwn(patch,"primers")) {
+    if (!PRIME_RELEASE_ENABLED || !account?.member || account.underage || account.screenStatus!=="cleared" ||
+      !Number.isInteger(account.birthYear) || new Date().getFullYear()-account.birthYear<18)
+      return json({error:"PRIME is not available"},403);
+    if (Object.entries(patch.primers).some(([key,record])=>!primeSlotAllowed(program,key) ||
+      (record.intensity==="Hard"&&!account.coachCleared)))
+      return json({error:"Invalid primer fields"},400);
+  }
   const row = await env.DB.prepare(`
     INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
     ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}
@@ -2241,13 +2300,14 @@ const worker = {
         // account id; each further program has its own). No resolved
         // program — none granted, or a choice still to make — means
         // no journal access at all.
-        let userId = account.id;
+        let userId = account.id, program=account.program;
         if (account.member) {
           const resolved = await resolveMemberProgram(request, env, account);
           if (resolved.kind !== "one") return json({error:"Program not available"}, 403);
-          userId = journalIdFor(account, resolved.program);
+          program=resolved.program;
+          userId = journalIdFor(account, program);
         }
-        return await journal(request, env, userId, url);
+        return await journal(request, env, userId, url, account, program);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }
@@ -2418,6 +2478,7 @@ const worker = {
         journalId:journalIdFor(account, resolved.program),
         movedFrom:await movedFromId(env, account.id),
         screening:screeningFillFor(account),
+        primeAuthorized:account.screenStatus==="cleared"&&!account.underage&&Number.isInteger(account.birthYear)&&new Date().getFullYear()-account.birthYear>=18,
         programsLink:resolved.entitlements.length > 1
           ? '<a class="members-link" href="/programs">My programs</a>' : ""
       });

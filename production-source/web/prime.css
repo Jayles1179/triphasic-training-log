@@ -1,0 +1,44 @@
+/* PRIME — compact optional preparation card. Reuses CGA theme variables;
+   native dialog top layer avoids covering or moving the workout controls. */
+.cga-prime-card {
+  width:100%;display:flex;align-items:center;gap:12px;min-height:52px;
+  padding:9px 12px;margin:10px 0;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
+}
+.cga-prime-card strong,.cga-prime-card small{display:block}
+.cga-prime-card small{color:var(--muted);font-size:.85rem;font-weight:500}
+.cga-prime-card .cga-prime-icon{color:var(--accent);font-size:1.15rem}
+.cga-prime-card .cga-prime-arrow{margin-inline-start:auto;color:var(--accent);font-size:1.5rem}
+.cga-prime-dialog {
+  color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:18px;
+  width:min(500px,calc(100% - 24px));max-width:none;max-height:calc(100vh - 28px);
+  max-height:calc(100dvh - 28px);margin:auto;padding:0;overflow:auto;box-sizing:border-box;
+  box-shadow:0 18px 65px rgba(0,0,0,.45);overscroll-behavior:contain;
+}
+.cga-prime-dialog::backdrop{background:rgba(5,10,18,.75)}
+.cga-prime-inner{width:min(680px,100%);margin:0 auto;padding:16px 16px max(16px,env(safe-area-inset-bottom));box-sizing:border-box}
+.cga-prime-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cga-prime-head h2,.cga-prime-dialog h3,.cga-prime-dialog h4{margin:.35em 0}
+.cga-prime-head button{min-width:44px;min-height:44px;font-size:1.3rem}
+.cga-prime-dialog fieldset{min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;display:grid;gap:10px}
+.cga-prime-dialog label{display:grid;gap:4px;color:var(--ink);font-weight:650}
+.cga-prime-dialog select{width:100%;min-height:44px;color:var(--ink);background:var(--field-bg);border-color:var(--line)}
+.cga-prime-dialog button{min-height:44px;margin:6px 0}
+.cga-prime-dialog button:disabled{opacity:.65;cursor:default}
+.cga-prime-dialog [data-prime-start]{width:100%}
+.cga-prime-dialog p{color:var(--muted);overflow-wrap:anywhere}
+.cga-prime-dialog [data-prime-reason],.cga-prime-dialog [data-prime-notice]{color:var(--ink)}
+.cga-prime-guided{width:100%;height:100%;max-height:none;border:0;border-radius:0;background:var(--paper)}
+.cga-prime-guided .cga-prime-inner{padding-top:max(16px,env(safe-area-inset-top))}
+.cga-prime-dialog [data-prime-clock]{display:block;font-size:clamp(2.4rem,10vw,3.5rem);font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}
+.cga-prime-dialog [data-prime-phase]{color:var(--ink);font-weight:750;font-size:1.2rem}
+.cga-prime-dialog progress{width:100%;height:10px;margin:2px 0 10px;accent-color:var(--accent)}
+.cga-prime-dialog article{margin:12px 0;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.cga-prime-dialog img{display:block;max-width:100%;height:auto;border-radius:8px}
+.cga-prime-dialog details{border-top:1px solid var(--line);padding:8px 0}
+.cga-prime-dialog summary{min-height:44px;cursor:pointer;padding:10px 4px;box-sizing:border-box;color:var(--ink)}
+.cga-prime-controls{display:flex;flex-wrap:wrap;gap:8px}
+.cga-prime-controls button{flex:1 1 130px}
+.cga-prime-dialog :focus-visible,.cga-prime-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:600px){.cga-prime-dialog:not(.cga-prime-guided){margin:auto auto max(10px,env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.cga-prime-dialog,.cga-prime-card{scroll-behavior:auto}}

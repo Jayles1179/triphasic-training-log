@@ -31,8 +31,29 @@ function readLegacyJournal() {
   }
   return null;
 }
+// PRIME terminals are independent from workout sessions/history and immutable
+// per existing journal slot. No extra storage key, sync endpoint or timer.
+function cgaPrimerTerminal(value) {
+  return journalObject(value) && Object.keys(value).length===8 &&
+    ["FLOW","ACTIVATE","IGNITE"].includes(value.type) &&
+    ["Low","Medium","Hard"].includes(value.intensity) &&
+    Number.isInteger(value.selectedMinutes)&&value.selectedMinutes>=5&&value.selectedMinutes<=10 &&
+    [value.workSeconds,value.recoverySeconds,value.elapsedSeconds].every(x=>Number.isInteger(x)&&x>=0&&x<=600) &&
+    value.workSeconds+value.recoverySeconds===value.elapsedSeconds && value.elapsedSeconds<=value.selectedMinutes*60 &&
+    value.workSeconds<=value.selectedMinutes*30+10 && value.recoverySeconds<=value.selectedMinutes*40 &&
+    ["complete","early"].includes(value.status)&&(value.status!=="complete"||value.elapsedSeconds===value.selectedMinutes*60) &&
+    ["unknown","low","mid","high"].includes(value.readinessBand)&&(value.readinessBand==="high"||value.intensity==="Low") &&
+    ["type","selectedMinutes","intensity","workSeconds","recoverySeconds","elapsedSeconds","status","readinessBand"].every(k=>Object.hasOwn(value,k));
+}
+const cgaPrimerSlot=key=>/^(?:[0-9]|[1-3][0-9]|4[0-7])-[0-4]$/.test(key);
+function cgaPrimerMap(value) {
+  return Object.fromEntries(Object.entries(journalObject(value)?value:{}).filter(([key,record])=>cgaPrimerSlot(key)&&cgaPrimerTerminal(record)));
+}
+const cgaPrimerSyncEnabled=()=>typeof CGAPrimeCatalog!=="undefined"&&CGAPrimeCatalog.releaseReady===true;
 function journalData(value) {
   const data = {sessions:value.sessions ?? {}, conditioning:value.conditioning ?? {}};
+  const primers=cgaPrimerMap(value.primers);
+  if(Object.keys(primers).length)data.primers=primers;
   // Program stamps (v23): the saved journal carries the loaded program
   // module's name and version, so the backend record always says which
   // program produced it. The stamps ride the normal sync delta — a
@@ -48,11 +69,17 @@ function journalData(value) {
 function journalDelta(before, after) {
   const patch = {};
   for (const key of Object.keys(before)) {
-    if (!Object.hasOwn(after,key)) patch[key] = null;
+    if (key!=="primers"&&!Object.hasOwn(after,key)) patch[key] = null;
   }
   for (const [key,value] of Object.entries(after)) {
     const prior = Object.hasOwn(before,key) ? before[key] : undefined;
-    if (key === "preFlight" && journalObject(value)) {
+    if(key==="primers") {
+      if(cgaPrimerSyncEnabled()) {
+        const existing=cgaPrimerMap(prior), incoming=cgaPrimerMap(value);
+        const additions=Object.fromEntries(Object.entries(incoming).filter(([slot])=>!Object.hasOwn(existing,slot)));
+        if(Object.keys(additions).length)patch.primers=additions;
+      }
+    } else if (key === "preFlight" && journalObject(value)) {
       // Atomic value: JSON null on a skipped readiness is data, not deletion.
       if (JSON.stringify(value)!==JSON.stringify(prior)) patch[key]=value;
     } else if (journalObject(value) && journalObject(prior)) {
@@ -72,7 +99,11 @@ function mergeJournal(base, patch) {
   const merged = {...base};
   for (const [key,value] of Object.entries(patch)) {
     if (["__proto__","constructor","prototype"].includes(key)) continue;
-    if (value === null) delete merged[key];
+    if(key==="primers") {
+      // Read back the server winner when two devices attempt one terminal.
+      const prior=cgaPrimerMap(merged[key]), additions=cgaPrimerMap(value);
+      merged[key]={...additions,...prior};
+    } else if (value === null) delete merged[key];
     else if (key === "preFlight" && journalObject(value)) merged[key] = structuredClone(value);
     else if (journalObject(value)) merged[key] = mergeJournal(journalObject(merged[key]) ? merged[key] : {}, value);
     else merged[key] = value;
@@ -177,6 +208,9 @@ async function synchronizeJournal() {
     const more = Object.keys(pendingJournalResets).length>0 || Object.keys(journalDelta(remote,combined)).length>0;
     renderSyncedJournal ||= !journalReady || Object.keys(journalDelta(journalData(state),combined)).length > 0;
     state = {...state,...combined};
+    // The server may decline a stale primer because its workout is active.
+    // Absence is authoritative; do not retain/resend that attempted entry.
+    if(Object.hasOwn(sent,"primers")||Object.hasOwn(remote,"primers")||Object.hasOwn(pending,"primers"))state.primers=combined.primers??{};
     // journalBase must stay a private snapshot of the server journal. If it
     // shared objects with the live state, in-place edits would change the
     // base too, the next sync would compute an empty patch, fetch instead of
@@ -219,7 +253,7 @@ async function synchronizeJournal() {
   }
 }
 function refreshSyncedJournal() {
-  if (!renderSyncedJournal || document.activeElement?.matches("#view input, #view textarea, #view select, #view button, #view summary, #view a")) return;
+  if (!renderSyncedJournal || (typeof CGAPrimeSession!=="undefined"&&CGAPrimeSession.isBlocking()) || document.activeElement?.matches("#view input, #view textarea, #view select, #view button, #view summary, #view a")) return;
   renderSyncedJournal = false;
   const focused = document.activeElement;
   const selector = focused?.id ? "#" + CSS.escape(focused.id) :

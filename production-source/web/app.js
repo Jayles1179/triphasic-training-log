@@ -68,7 +68,8 @@ globalThis.cgaPwaSafetyState = () => ({
     return touched > 0 && Date.now() - touched < 12 * 60 * 60 * 1000;
   }),
   endFlow: typeof cgaEndStage !== "undefined" && cgaEndStage != null,
-  readinessDraft: typeof cgaPreflightDraft !== "undefined" && cgaPreflightDraft != null
+  readinessDraft: (typeof cgaPreflightDraft !== "undefined" && cgaPreflightDraft != null) ||
+    (typeof CGAPrimeSession !== "undefined" && CGAPrimeSession.isBlocking())
 });
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
@@ -151,6 +152,163 @@ const cgaPreflightZones = [
 ];
 const cgaPreflightTags = ["Low Sleep", "Sore / Beat Up", "Work Shift", "Short on Time"];
 let cgaPreflightDraft = null;
+// PRIME uses the existing pre-flight modal in preparation-only mode. The
+// answers below stay transient; no workout check-in, timestamp or start is
+// committed. Unknown inputs remain conservative rather than invented.
+let cgaPrimeSafety = null;
+function cgaPrimeEnabled(){
+  return typeof CGAPrimeCatalog!=="undefined" && CGAPrimeCatalog.releaseReady===true &&
+    typeof CGAPrimePlanner!=="undefined" && typeof CGAPrimeSession!=="undefined" &&
+    CGAPrimeSession.supported();
+}
+function cgaPrimeScreened(){
+  if(typeof screeningState==="undefined"||!screeningState||screeningState.status!=="cleared"||
+    !Number.isInteger(screeningState.birthYear)||new Date().getFullYear()-screeningState.birthYear<18||
+    typeof screeningState.over45!=="boolean"||typeof screeningState.coachCleared!=="boolean")return false;
+  return true;
+}
+function cgaPrimeTimerConflict(){
+  if(activeRest&&!activeRest.finished)return true;
+  if(Object.values(state.sessions??{}).some(r=>r&&!r.finished&&(r.workoutStartedAt||r.workoutPausedAt!=null||
+    r.workoutElapsedMs!=null||r.circuitStartedAt||r.circuitElapsedMs!=null)))return true;
+  return [...document.querySelectorAll(".cga-set-timer[data-set-timer]")].some(box=>{
+    const t=typeof cgaSetTimerLoad==="function"?cgaSetTimerLoad(box.dataset.setTimer):null;
+    return !!t?.startedAt&&!t.done;
+  });
+}
+function cgaPrimeReady(allowDraft=false,checkLanding=false){
+  if(!cgaPrimeEnabled()||previewActive()||!journalReady||!cgaPrimeScreened()||activeTab()!=="workouts"||
+    (cgaPreflightDraft&&!(allowDraft&&cgaPreflightDraft.prime===true))||cgaEndStage||cgaPrimeTimerConflict()||
+    !Number.isInteger(state.week)||state.week<0||state.week>=CGA_TOTAL_WEEKS||
+    !Number.isInteger(state.day)||state.day<0||state.day>=days.length||
+    typeof journalAccount!=="string"||!journalAccount||
+    document.querySelector('meta[name="program-id"]')?.content!==programMeta.program)return false;
+  const key=keyFor(state.week,state.day);
+  if(Object.hasOwn(state.primers??{},key)||sessionStatus(currentRecord())!=="Ready")return false;
+  if(checkLanding){const slot=landingSlot();if(slot.week!==state.week||slot.day!==state.day)return false;}
+  return true;
+}
+function cgaPrimeHardHold(record=currentRecord()){
+  return !!(cgaPreflightBlocked(record)||record?.readinessScore?.tier===4||
+    record?.readinessScore?.overrides?.includes("acute_pain")||
+    record?.checkin?.illness||(record?.checkin?.fatigue??[]).some(flag=>flag?.kind==="pain"));
+}
+function cgaPrimeEntryHTML(){
+  return cgaPrimeReady(true,true)&&!cgaPrimeHardHold()?CGAPrimeSession.cardHTML():"";
+}
+function cgaOpenPrime(){
+  if(!cgaPrimeReady(false,true)||cgaPrimeHardHold())return;
+  cgaPrimeSafety=null;rpeCheckinDraft=null;
+  cgaPreflightDraft={key:keyFor(state.week,state.day),score:6,tags:new Set(),detailed:false,prime:true,safeConfirmed:false,noExtraHard:false};
+  render();
+}
+function cgaPrimeCheckAllowed(){
+  const draft=cgaPreflightDraft;
+  return !!(draft?.prime===true&&draft.safeConfirmed===true&&draft.key===keyFor(state.week,state.day)&&
+    Number.isInteger(draft.score)&&draft.score>=4&&draft.score<=10&&cgaPrimeReady(true,true)&&!cgaPrimeHardHold()&&
+    !["above","below"].includes(rpeCheckinDraft?.illness)&&!Object.values(rpeCheckinDraft?.fatigue??{}).includes("pain"));
+}
+function cgaPrimePaintCheck(){
+  const button=view.querySelector("[data-prime-prepare]");
+  if(button)button.disabled=!cgaPrimeCheckAllowed();
+}
+function cgaPrimePatterns(session){
+  // Exact authored anchor/known primary IDs only. Do not guess unknown
+  // exercise patterns from names. Planner safely restricts incomplete data.
+  const exact={squat:"squat","goblet-squat":"squat","squat-primer":"squat",bench:"push",deadlift:"hinge",
+    "kb-deadlift":"hinge",row:"pull","broad-jump":"landing","co-squat":"squat","co-goblet":"squat",
+    "co-rdl":"hinge","co-dbrdl":"hinge","co-dbbench":"push","al-squat":"squat","al-goblet":"squat",
+    "al-rdl":"hinge","al-bench":"push","ig-squat":"squat","ig-rdl":"hinge","ig-bench":"push"};
+  const anchor={squat:"squat",press:"push",hinge:"hinge",conditioning:"gait"}[session.rpeAnchor];
+  const patterns=(session.exercises??[]).map(e=>exact[e.id]).filter(Boolean);
+  return [...new Set([anchor,...patterns].filter(Boolean))];
+}
+function cgaPrimeContext(safety){
+  if(!safety||safety!==cgaPrimeSafety||Date.now()-safety.confirmedAt>30*60*1000||safety.key!==keyFor(state.week,state.day)||!cgaPrimeReady()||cgaPrimeHardHold())return null;
+  const record=currentRecord(),session=getSession(state.week,state.day,record);
+  const phase=cgaWeekInfo(state.week,record)?.phase??cgaPhaseFor(state.week)?.name??"";
+  const phaseStyle=cgaPhaseFor(state.week)?.style;
+  session.exercises=activeExercises(session,record);
+  const patterns=cgaPrimePatterns(session), profile=typeof cgaAboutState!=="undefined"?cgaAboutState.profile:null;
+  const conditioning=!!(session.furnaceCircuit||session.rpeAnchor==="conditioning"||state.day===3&&!conjugateProgram&&session.optional);
+  const recentHard=[...Object.values(state.sessions??{}),...Object.values(state.conditioning??{})].some(r=>{
+    const at=Date.parse(r?.finished??""),rpe=Number(r.avgRpe??r.rpe);
+    return Number.isFinite(at)&&Date.now()-at<48*60*60*1000&&(!Number.isFinite(rpe)||rpe>=7);
+  });
+  const caps=screeningCapsFor(screeningState);
+  return {
+    authorization:{authenticated:journalReady===true,adultEligible:true,screeningStatus:screeningState.status,
+      coachCleared:screeningState.coachCleared,over45:screeningState.over45,rpeCap:caps?.rpeCap??10},
+    session:{program:programMeta.program,phase,active:false,completed:false,current:true,week:state.week,day:state.day,
+      rpeAnchor:session.rpeAnchor,unload:typeof cgaTemplateUnload==="function"&&cgaTemplateUnload(state.week,record),
+      power:phaseStyle==="power",conditioning,upcomingPatterns:patterns,secondaryPatterns:[],
+      heavy:(session.exercises??[]).some(e=>e.weighted&&(e.cap==null||Number(e.cap)>=7))},
+    readiness:{current:true,score:safety.score,tier:safety.tier,occupationTier:safety.occupationTier,
+      heavyFatigue:safety.heavyFatigue,symptomatic:false,hardHold:false,restRecommended:false,occupationalHold:false,balanceStable:false},
+    workload:{known:safety.noExtraHard===true,conditioningPlanned:conditioning,recentHard,duplicatePreparation:false},
+    experience:typeof cgaProfileRules!=="undefined"?cgaProfileRules.planExperience(profile?.experience)??"unknown":"unknown",equipment:["none"]
+  };
+}
+function cgaCommitPrimeCheck(){
+  if(!cgaPrimeCheckAllowed())return;
+  const draft=cgaPreflightDraft,details=rpeCheckinDraft;
+  let tier,heavyFatigue=draft.tags.has("Work Shift")||draft.tags.has("Sore / Beat Up")||draft.score<=5;
+  const employmentTier=typeof cgaJobTier==="function"?cgaJobTier():null;
+  if(details&&[details.workday,details.energy,details.soreness].every(n=>Number.isInteger(n)&&n>=1&&n<=10)&&
+    typeof rpeCheckinResult==="function"&&typeof rpeSettings==="function"){
+    const checkin={workdayRpe:details.workday,energy:details.energy,soreness:details.soreness,
+      fatigue:Object.entries(details.fatigue??{}).map(([area,kind])=>({area,kind}))};
+    if(details.sleep!=="")checkin.sleepHours=Number(details.sleep);
+    const result=rpeCheckinResult(checkin,rpeSettings().experience)?.readinessV2;
+    if(result?.restRecommended||result?.tier===4){notify("Rest is recommended. PRIME is unavailable today.");return;}
+    tier=Number.isInteger(result?.tier)?result.tier:undefined;
+    heavyFatigue ||= details.workday>=7||details.soreness>=7||details.energy<=4;
+  }
+  const saved=currentRecord();
+  if(saved.preFlight?.timestamp&&occupationalCurrent(saved)&&Number.isInteger(saved.readinessScore?.tier))
+    tier=tier?Math.max(tier,saved.readinessScore.tier):saved.readinessScore.tier;
+  cgaPrimeSafety={key:draft.key,confirmedAt:Date.now(),score:draft.score,tier,occupationTier:occupationalCurrent(saved)&&Number.isInteger(saved.occupationalTier)?
+    Math.min(3,saved.occupationalTier):employmentTier,heavyFatigue,noExtraHard:draft.noExtraHard===true};
+  cgaPreflightDraft=null;rpeCheckinDraft=null;render();
+  const trigger=view.querySelector("[data-cga-prime-open]");
+  const safety=cgaPrimeSafety, account=journalAccount, program=programMeta.program;
+  let contextCache=null,contextSessions=null,contextConditioning=null;
+  const context=()=>{
+    if(cgaPrimeSafety!==safety||Date.now()-safety.confirmedAt>30*60*1000||!cgaPrimeReady()||cgaPrimeHardHold())return null;
+    if(!contextCache||state.sessions!==contextSessions||state.conditioning!==contextConditioning){
+      if(!cgaPrimeReady(false,true))return null;
+      contextCache=cgaPrimeContext(safety);contextSessions=state.sessions;contextConditioning=state.conditioning;
+    }
+    return contextCache;
+  };
+  const current=key=>journalAccount===account&&programMeta.program===program&&key===keyFor(state.week,state.day)&&cgaPrimeReady();
+  const eligible=plan=>{
+    const ctx=context();if(!ctx)return false;
+    const opts=CGAPrimePlanner.selectionOptions(ctx);
+    return opts.ok===true&&(!plan||(opts.allowedTypes.includes(plan.type)&&opts.allowedLevels.includes(plan.intensity)&&
+      opts.allowedDurations.includes(plan.durationMinutes)&&opts.maxRpe>=plan.maxRpe));
+  };
+  if(!trigger||!eligible(null)){cgaPrimeSafety=null;notify("PRIME is unavailable with today's safety or equipment information.");return;}
+  CGAPrimeSession.open(trigger,{
+    sessionKey:safety.key,isCurrent:current,isEligible:eligible,
+    selectionOptions:()=>CGAPrimePlanner.selectionOptions(context()),
+    buildPlan:selection=>CGAPrimePlanner.build(context(),selection,CGAPrimeCatalog.approved),
+    now:Date.now,elapsed:cgaSetTimerElapsed,formatClock:cgaSetTimerClock,
+    canSpeak:()=>cgaVoiceOn()&&!cgaPrimeTimerConflict(),speak:cgaSpeak,stopSpeech:()=>window.speechSynthesis?.cancel(),
+    onTerminal:(result,key)=>{
+      if(!current(key))return false;
+      const record={...result,readinessBand:safety.score>=8?"high":safety.score>=6?"mid":"low"};
+      if(!cgaPrimerTerminal(record))return false;
+      state.primers={...(state.primers??{}),[key]:record};
+      const saved=saveJournalCache();scheduleJournalSync(0);return saved;
+    },
+    onReturn:({result,saved})=>{
+      cgaPrimeSafety=null;
+      if(result&&saved){view.querySelector("[data-cga-prime-open]")?.remove();notify("PRIME logged separately. Your scheduled workout is ready when you are.");}
+      else if(result)notify("PRIME ended. Your scheduled workout has not started.");
+    }
+  });
+}
 const cgaDismissedPreflights = new Set();
 function cgaPreflightZone(score) { return cgaPreflightZones[Math.floor((score-1)/2)]; }
 function cgaPreflightPayload(draft, skipped, now = new Date()) {
@@ -168,20 +326,22 @@ function cgaPreflightBlocked(record) {
 }
 function cgaOpenPreflight() {
   if (!cgaPreflightNeeded(currentRecord())) return;
+  cgaPrimeSafety=null;
   landingTouched=true;
   rpeCheckinDraft=null;
   cgaPreflightDraft={key:keyFor(state.week,state.day), score:6, tags:new Set(), detailed:false};
   render();
 }
 function cgaClosePreflight() {
-  cgaPreflightDraft=null;
+  const prime=cgaPreflightDraft?.prime===true;
+  cgaPreflightDraft=null;cgaPrimeSafety=null;
   rpeCheckinDraft=null;
   render();
-  view.querySelector("#start-workout")?.focus({preventScroll:true});
+  view.querySelector(prime?"[data-cga-prime-open]":"#start-workout")?.focus({preventScroll:true});
 }
 function cgaPreflightHTML() {
   const draft=cgaPreflightDraft;
-  if (!draft || draft.key!==keyFor(state.week,state.day) || !cgaPreflightNeeded(currentRecord())) return "";
+  if (!draft || draft.key!==keyFor(state.week,state.day) || (draft.prime?!cgaPrimeReady(true):!cgaPreflightNeeded(currentRecord()))) return "";
   const z=cgaPreflightZone(draft.score);
   // Known safety holds are never bypassed by either quick action.
   const detailed=rpeCheckinDraft;
@@ -189,7 +349,7 @@ function cgaPreflightHTML() {
     detailed?.illness==="above" || Object.values(detailed?.fatigue ?? {}).includes("pain");
   return `<dialog class="cga-preflight" id="cga-preflight" aria-labelledby="cga-preflight-title" aria-describedby="cga-preflight-sub">
     <div class="cga-preflight-inner">
-      <div class="cga-preflight-head"><div><h2 id="cga-preflight-title">Pre-Flight Check</h2><p id="cga-preflight-sub">Slide to set today's pace · ~5 sec</p></div>
+      <div class="cga-preflight-head"><div><h2 id="cga-preflight-title">Pre-Flight Check</h2><p id="cga-preflight-sub">${draft.prime?"PRIME only · your main workout will not start":"Slide to set today's pace · ~5 sec"}</p></div>
         <button type="button" class="cga-preflight-close" data-preflight-cancel aria-label="Cancel pre-flight check">×</button></div>
       <div class="cga-preflight-zone" data-color="${z.color}" role="status" aria-live="polite">
         <div><strong data-preflight-score>${draft.score} / 10</strong><span data-preflight-zone>${z.zone}</span></div>
@@ -206,9 +366,12 @@ function cgaPreflightHTML() {
         </div>
       </div>
       ${safetyHold ? '<p class="cga-preflight-hold" role="alert">Your safety details call for caution. Rest or complete the detailed check below; quick start and skip are unavailable.</p>' : ""}
-      <button type="button" class="cga-preflight-start" data-preflight-start ${safetyHold?"disabled":""}>Start Session</button>
-      <button type="button" class="cga-preflight-skip" data-preflight-skip ${safetyHold?"disabled":""}>Skip for today</button>
-      ${templateProgram ? `<details class="cga-preflight-details" ${draft.detailed?"open":""}><summary>Detailed safety check (optional)</summary>${rpeCheckinHTML(getSession(state.week,state.day,currentRecord()))}</details>` : '<p class="cga-preflight-safety">If you feel sick or have new pain, rest instead of training.</p>'}
+      ${draft.prime?`<label class="field"><input type="checkbox" data-prime-safe-confirm ${draft.safeConfirmed?"checked":""}> I have no pain, illness, dizziness or other new symptoms; I can move safely.</label>
+        <label class="field"><input type="checkbox" data-prime-extra-confirm ${draft.noExtraHard?"checked":""}> No extra hard training, sport or heavy exertion in the last 48 hours (optional; otherwise use gentle preparation).</label>
+        <button type="button" class="cga-preflight-start" data-prime-prepare ${cgaPrimeCheckAllowed()?"":"disabled"}>Choose PRIME</button>`:
+        `<button type="button" class="cga-preflight-start" data-preflight-start ${safetyHold?"disabled":""}>Start Session</button>
+        <button type="button" class="cga-preflight-skip" data-preflight-skip ${safetyHold?"disabled":""}>Skip for today</button>`}
+      ${templateProgram ? `<details class="cga-preflight-details" ${draft.detailed?"open":""}><summary>Detailed safety check (optional)</summary>${rpeCheckinHTML(getSession(state.week,state.day,currentRecord()),draft.prime===true)}</details>` : '<p class="cga-preflight-safety">If you feel sick or have new pain, rest instead of training.</p>'}
     </div></dialog>`;
 }
 function cgaPaintPreflightSlider(input) {
@@ -230,6 +393,7 @@ function cgaPaintPreflightSlider(input) {
   context.toggleAttribute("inert",score>4);
   context.setAttribute("aria-hidden",String(score>4));
   for (const chip of context.querySelectorAll("[data-preflight-tag]")) chip.setAttribute("aria-pressed",String(draft.tags.has(chip.dataset.preflightTag)));
+  if(draft.prime)cgaPrimePaintCheck();
 }
 function cgaMountPreflight(previous) {
   const modal=view.querySelector("#cga-preflight");
@@ -253,6 +417,8 @@ function cgaPreflightPillHTML(record) {
   return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
 }
 function cgaStartWorkout() {
+    if(typeof CGAPrimeSession!=="undefined")CGAPrimeSession.cancelActive();
+    cgaPrimeSafety=null;
     cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaEndStage=null;
     if (furnaceProgram) {
       persist(); render();
@@ -297,7 +463,7 @@ function cgaStampTemplateDay(session,record) {
 }
 function cgaCommitPreflight(skipped) {
   const draft=cgaPreflightDraft;
-  if (!draft || draft.key!==keyFor(state.week,state.day) || !cgaPreflightNeeded(currentRecord()) ||
+  if (!draft || draft.prime || draft.key!==keyFor(state.week,state.day) || !cgaPreflightNeeded(currentRecord()) ||
       cgaPreflightBlocked(currentRecord()) || ["above","below"].includes(rpeCheckinDraft?.illness) ||
       Object.values(rpeCheckinDraft?.fatigue ?? {}).includes("pain")) return;
   const session=getSession(state.week,state.day,currentRecord());
@@ -1722,7 +1888,7 @@ function cgaJobRowHTML() {
   return `<div class="rpe-checkin-row cga-job"><div class="rpe-checkin-head"><strong>Your usual work</strong><span>Asked once — it sharpens your readiness score</span></div>
     <div class="cga-choices">${[1, 2, 3].map(value => `<button type="button" class="button" data-cga-job="${value}">${cgaJobTierLabels[value]}</button>`).join("")}</div></div>`;
 }
-function rpeCheckinHTML(session) {
+function rpeCheckinHTML(session,primeOnly=false) {
   // Readiness check-in, redesigned 2026-12-13 (queue task 51): the same
   // 1-10 answers and scoring, in plain words — an illness "neck check"
   // first, word labels on every scale, quick sleep choices, compact sore
@@ -1802,7 +1968,7 @@ function rpeCheckinHTML(session) {
     <p class="muted cga-ci-note">Sore eases that part of the workout. Pain swaps the movement out and adds a stop-and-check note.</p></div>
     ${cgaJobRowHTML()}
     ${levelHTML}
-    <div class="actions"><button type="button" class="button primary" data-rpe-deploy ${ready ? "" : "disabled"}>Start today's plan</button></div>
+    ${primeOnly?"":`<div class="actions"><button type="button" class="button primary" data-rpe-deploy ${ready ? "" : "disabled"}>Start today's plan</button></div>`}
     ${ready || sickRest ? "" : occupationalHold ? '<p class="muted">Your work and pain details recommend rest today. Check in again on your next training day.</p>' : ""}
   </div>`;
 }
@@ -2119,6 +2285,7 @@ function furnaceSessionHTML(session,saved) {
     ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
     ${!furnaceStarted(saved) ? cgaPreflightPillHTML(saved) : ""}
+    ${cgaPrimeEntryHTML()}
     ${furnaceTimerHTML(session,saved)}
     ${cgaRestartable(saved) ? `<details class="cga-workout-settings"><summary>Workout settings</summary>${restartDayHTML(saved)}</details>` : ""}
     ${furnaceMovementsHTML(session)}
@@ -2141,6 +2308,7 @@ function renderSession() {
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
+    ${cgaPrimeEntryHTML()}
     <button id="start-workout" class="button primary workout-start" type="button">Start workout</button>
     ${cgaRecoveryHTML(saved)}
     </section></div>`;
@@ -2149,6 +2317,7 @@ function renderSession() {
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
+    ${cgaPrimeEntryHTML()}
     <button id="start-workout" class="button primary workout-start" type="button">${action}</button>
     ${trainerWorkoutLink()}
     ${cgaDensityHTML()}
@@ -3281,6 +3450,7 @@ function mountTempoBars() {
   }
 }
 function render() {
+  if(typeof CGAPrimeSession!=="undefined")CGAPrimeSession.cancelActive();
   if (typeof cgaCloseVoiceReview === "function") cgaCloseVoiceReview();
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
@@ -3858,6 +4028,8 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if(button.hasAttribute("data-cga-prime-open")){cgaOpenPrime();return;}
+  if(button.hasAttribute("data-prime-prepare")){cgaCommitPrimeCheck();return;}
   if (button.hasAttribute("data-preflight-cancel")) { cgaClosePreflight(); return; }
   if (button.hasAttribute("data-preflight-start") || button.hasAttribute("data-preflight-skip")) {
     cgaCommitPreflight(button.hasAttribute("data-preflight-skip")); return;
@@ -4103,7 +4275,7 @@ view.addEventListener("click",event=>{
     // gone from new deploys — the three inputs are the record now.
     if (currentRecord().finished) return;
     const draft = rpeDraft();
-    if (!cgaPreflightDraft || !cgaPreflightNeeded(currentRecord()) || draft.workday === null || draft.energy === null || draft.soreness === null || draft.occPending || draft.illness === "below" || cgaPreflightBlocked(currentRecord())) return;
+    if (!cgaPreflightDraft || cgaPreflightDraft.prime || !cgaPreflightNeeded(currentRecord()) || draft.workday === null || draft.energy === null || draft.soreness === null || draft.occPending || draft.illness === "below" || cgaPreflightBlocked(currentRecord())) return;
     const session = getSession(state.week, state.day, currentRecord());
     const checkin = {
       workdayRpe: draft.workday, energy: draft.energy, soreness: draft.soreness,
@@ -4345,6 +4517,7 @@ view.addEventListener("click",event=>{
     render();
     view.querySelector(`[data-day="${day}"]`).focus({preventScroll:true});
   } else if (button.id==="start-workout") {
+    if(cgaPreflightDraft?.prime)return;
     if (cgaPreflightNeeded(currentRecord())) cgaOpenPreflight();
     else cgaStartWorkout();
   } else if (button.hasAttribute("data-rpe-start-now")) {
@@ -4561,6 +4734,11 @@ view.addEventListener("click",event=>{
 });
 view.addEventListener("change",event=>{
   const input = event.target;
+  if(cgaPreflightDraft?.prime&&(input.hasAttribute?.("data-prime-safe-confirm")||input.hasAttribute?.("data-prime-extra-confirm"))){
+    if(input.hasAttribute("data-prime-safe-confirm"))cgaPreflightDraft.safeConfirmed=input.checked===true;
+    else cgaPreflightDraft.noExtraHard=input.checked===true;
+    cgaPrimePaintCheck();return;
+  }
   if (input.dataset?.rpeHealth!==undefined) {
     // RPE template setup: the Apple Health opt-in. Turning it on opens
     // the one-time Shortcut setup steps right here in the panel.

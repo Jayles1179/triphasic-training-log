@@ -217,6 +217,7 @@ function cgaSetTimerWriteResult(box, timer) {
   card.querySelector('input[data-field="rpe"]')?.focus({ preventScroll: true });
 }
 function cgaSetTimerTick() {
+  if(typeof CGAPrimeSession!=="undefined")CGAPrimeSession.tick();
   for (const box of document.querySelectorAll(".cga-set-timer[data-set-timer]")) cgaPaintSetTimer(box);
 }
 let cgaSetTimerInterval = null;
