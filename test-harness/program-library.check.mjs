@@ -181,9 +181,10 @@ try {
   const fields = {units:"imperial",birthYear:"2003",heightFt:"6",heightIn:"1",weightLb:"200",pathway:"sport",sport:"football",goals:"sport",experience:"intermediate",jobTier:"1",equipment:"full_gym",daysPerWeek:"3",minutes:"60",limitations:"none"};
   const postProfile = (cookie, answers, requestOrigin=origin, referer) => fetch(origin+"/programs/profile-match",{method:"POST",headers:{Cookie:cookie,Origin:requestOrigin,"Content-Type":"application/x-www-form-urlencoded",...(referer ? {Referer:referer} : {})},body:new URLSearchParams(answers),redirect:"manual"});
   const unscreenedFinder = await (await get("/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard", sam)).text();
-  check("(d) an unscreened member's finder result stays on all-level programs",
+  check("(d) an unscreened member's finder result stays on all-level programs and names the missing limitations answer",
     unscreenedFinder.includes("Your best fit") && !unscreenedFinder.includes('href="/programs?p=ignition"') && !unscreenedFinder.includes('href="/programs?p=athlete"') &&
-    (unscreenedFinder.includes("Functional Performance") || unscreenedFinder.includes("Foundry Strength")));
+    (unscreenedFinder.includes("Functional Performance") || unscreenedFinder.includes("Foundry Strength")) &&
+    unscreenedFinder.includes("Limitations are not answered yet") && unscreenedFinder.includes('name="limitations"'));
   await postMembers(jason, { action: "screenclear", user_id: idOf("Sam Sprint") });
   const profileSaved = await (await postProfile(sam,fields)).text();
   check("(d) a cleared member with known limitations gets their individual match", profileSaved.includes("Your best fit") && profileSaved.includes('href="/programs?p=athlete"'));

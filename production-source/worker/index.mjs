@@ -669,7 +669,18 @@ const intakeForm = (account, p = {}) => {
   </form>`;
 };
 
-const finderPage = (account, entitlements, answers, result, profile = {}) => `<!doctype html>
+const finderPage = (account, entitlements, answers, result, profile = {}) => {
+  const limitChoices = [["none","None"],["lower_back","Lower back"],["knee","Knee"],["shoulder","Shoulder"],["hip","Hip"],["other","Other"]];
+  const needsLimits = result?.ok && (result.missingLimitations || result.limitationsKnown === false);
+  const limitPrompt = needsLimits ? (answers
+    ? `<form class="finder-limits" method="get" action="/programs/find">
+      <fieldset><legend>Any areas to work around?</legend>
+      ${["goal","experience","equipment","time"].map(key => `<input type="hidden" name="${key}" value="${esc(answers[key] ?? "")}">`).join("")}
+      ${limitChoices.map(([value,label]) => `<label><input type="radio" name="limitations" value="${esc(value)}" required> ${esc(label)}</label>`).join("")}</fieldset>
+      <p class="note">Limitations are not answered yet. Choose None or any that apply so CGA Coach can check higher-demand programs.</p>
+      <button type="submit">Show my match</button></form>`
+    : `<p class="note">Limitations are not answered yet. <a href="/programs/find">Answer the limitations question</a> so CGA Coach can check higher-demand programs.</p>`) : "";
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -683,6 +694,7 @@ ${result?.ok ? `<h1>Your best fit</h1>
 <p>Based on your answers. You can train any program you have — this is where we’d start.</p>
 ${programCard(result.program, {recommended:true, held:entitlements.includes(result.program)})}
 <ul class="reasons">${result.reasons.map(reason => `<li>${esc(reason)}</li>`).join("")}</ul>
+${limitPrompt}
 <h2>Also a good fit</h2>
 ${result.alternatives.map(id => programCard(id, {held:entitlements.includes(id)})).join("")}
 <p><a href="/programs/find">Answer again</a> · <a href="/programs">See all programs</a></p>` : `<h1>Find my program</h1>
@@ -694,6 +706,7 @@ ${glossaryHTML()}
 </main>
 </body>
 </html>`;
+};
 const noProgramsPage = account => `<!doctype html>
 <html lang="en">
 <head>
@@ -778,6 +791,8 @@ async function screeningSubmit(request, env, account) {
   await env.DB.prepare(
     "UPDATE accounts SET birth_year = ?, screen_status = ?, screened_at = ?, underage = 0 WHERE user_id = ?")
     .bind(birthYear, status, new Date().toISOString(), account.id).run();
+  // An app member's assessment answer follows their current screening state.
+  if (account.source === "app" && typeof appRefreshAssessment === "function") await appRefreshAssessment(env, account.id);
   return json({ok:true, status});
 }
 // The program a member is pointed to first: an App Store member's latest
@@ -807,7 +822,7 @@ const screeningContextFor = account => account?.member ? {
   birthYear:account.birthYear ?? null,
   over45:account.birthYear ? (new Date().getFullYear() - account.birthYear) >= 45 : false,
   underage:!!account.underage
-} : null;
+} : {status:"not_applicable", notApplicable:true, coachCleared:false, birthYear:null, over45:null, underage:false};
 async function finderProfile(env, account) {
   if (!account.member) return {};
   await ensureMembership(env);
@@ -865,8 +880,11 @@ async function finderRoute(request, env, account, url) {
   const saved = await finderProfile(env,account);
   const profile = asked ? {} : saved;
   const screening = screeningContextFor(account);
+  const requestedLimitations = url.searchParams.getAll("limitations")
+    .flatMap(value => value.split(",")).map(value => value.trim()).filter(value => cgaProfileRules.LIMITS.includes(value));
   const matchContext = {screening, birthYear:saved.birthYear ?? account?.birthYear ?? null,
-    limitations:saved.limitations ?? null, experience:saved.experience, equipment:saved.equipment, goals:saved.goals,
+    limitations:requestedLimitations.length ? requestedLimitations : saved.limitations ?? null,
+    experience:saved.experience, equipment:saved.equipment, goals:saved.goals,
     daysPerWeek:saved.daysPerWeek, minutes:saved.minutes};
   const result = asked ? cgaProgramMatch.quickMatch(answers, matchContext) :
     url.searchParams.get("personal") === "1" && profile.pathway && profile.minutes ? cgaProgramMatch.profileMatch(profile, undefined, {screening}) : null;

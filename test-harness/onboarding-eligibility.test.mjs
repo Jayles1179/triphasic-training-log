@@ -101,6 +101,72 @@ test("trainerAlternative uses About You and screening context instead of always 
   assert.equal(A({...profile, barrier:"illness", illness:"above"}, "furnace", context), null);
 });
 
+test("a recovery reason never offers a more demanding program than the current one", () => {
+  const profile = {fit:"pivot", barrier:"recovery", focus:"none", goal:"strength", minutes:60, illness:"none", exerciseKey:"", exercise:""};
+  const context = {profile:{birthYear:year-30, experience:"advanced", equipment:"full_gym", goals:["strength"],
+    limitations:["none"], daysPerWeek:4, minutes:60}, screening:cleared};
+  const alt = A(profile, "triphasic", context);
+  assert.ok(alt && alt.program);
+  assert.equal(alt.program, "rpe");
+  assert.notEqual(alt.program, "conjugate");
+  assert.doesNotMatch(alt.why, /heavy days and speed days|Tempered/);
+  const current = M.PROGRAM_RULES.triphasic, chosen = M.PROGRAM_RULES[alt.program];
+  assert.ok(chosen.rank < current.rank || (chosen.rank === current.rank && chosen.days <= current.days && chosen.minutes <= current.minutes));
+});
+
+test("an equipment reason never assumes the gym saved in the profile", () => {
+  const profile = {fit:"pivot", barrier:"equipment", focus:"none", goal:"strength", minutes:60, illness:"none", exerciseKey:"", exercise:""};
+  const context = {profile:{birthYear:year-30, experience:"advanced", equipment:"full_gym", goals:["strength"],
+    limitations:["none"], daysPerWeek:4, minutes:60}, screening:cleared};
+  const alt = A(profile, "triphasic", context);
+  assert.ok(alt && alt.program);
+  assert.equal(alt.program, "essentials");
+  assert.notEqual(alt.program, "conjugate");
+  assert.doesNotMatch(alt.why, /heavy days and speed days|Tempered/);
+});
+
+test("missing limitations are named, the member can answer them, and rejected-program praise is removed", () => {
+  const unknown = M.quickMatch({goal:"strength",experience:"advanced",equipment:"gym",time:"more"},{birthYear:year-30,screening:cleared});
+  assert.equal(unknown.program, "tut");
+  assert.equal(unknown.missingLimitations, true);
+  assert.match(unknown.reasons.join(" "), /Limitations are not answered yet/);
+  assert.doesNotMatch(unknown.reasons.join(" "), /heavy days and speed days|Tempered/);
+  const answered = M.quickMatch({goal:"strength",experience:"advanced",equipment:"gym",time:"more",limitations:"none"},{birthYear:year-30,screening:cleared});
+  assert.equal(answered.program, "conjugate");
+  assert.equal(answered.missingLimitations, false);
+  const profile = {units:"imperial", birthYear:year-30, experience:"advanced", goals:["strength"],
+    jobTier:1, equipment:"full_gym", daysPerWeek:4, minutes:60, limitations:undefined};
+  const matched = M.profileMatch(profile, year, {screening:cleared});
+  assert.equal(matched.program, "tut");
+  assert.equal(matched.limitationsKnown, false);
+  assert.equal(matched.missingLimitations, true);
+  assert.match(matched.reasons[0], /Limitations are not answered yet/);
+  assert.doesNotMatch(matched.reasons.join(" "), /heavy days and speed days|Tempered/);
+});
+
+test("the Coach check-in names a missing session length instead of assuming 30 minutes", () => {
+  const profile = {fit:"pivot", barrier:"none", focus:"none", goal:"strength", minutes:0, illness:"none", exerciseKey:"", exercise:""};
+  const context = {profile:{birthYear:year-30, experience:"intermediate", equipment:"full_gym", goals:["strength"],
+    limitations:["none"], daysPerWeek:3}, screening:cleared};
+  const plan = T(profile, "rpe", [], context);
+  assert.equal(plan.alternative.program, null);
+  assert.match(plan.alternative.why, /how much time/i);
+  assert.match(plan.alternative.why, /check-in/i);
+});
+
+test("home gym keeps its saved equipment and never gets full-gym-only COBALT", () => {
+  const context = {profile:{birthYear:year-30, experience:"intermediate", equipment:"home_gym", goals:["muscle"],
+    limitations:["none"], daysPerWeek:3, minutes:45}, screening:cleared};
+  const profile = {fit:"pivot", barrier:"none", focus:"none", goal:"muscle", minutes:45, illness:"none", exerciseKey:"", exercise:""};
+  const alt = A(profile, "rpe", context);
+  assert.ok(alt && alt.program);
+  assert.notEqual(alt.program, "cobalt");
+  assert.equal(alt.program, "tut");
+  const direct = M.quickMatch({goal:"muscle",experience:"intermediate",equipment:"home_gym",time:"standard"}, known);
+  assert.notEqual(direct.program, "cobalt");
+  assert.equal(direct.program, "tut");
+});
+
 test("pain and illness hold switching and added work; low energy is not illness", () => {
   const profile = {fit:"pivot", barrier:"none", focus:"none", goal:"strength", minutes:45, exerciseKey:"", exercise:""};
   const context = {profile:{birthYear:year-30, experience:"intermediate", equipment:"full_gym", goals:["strength"],

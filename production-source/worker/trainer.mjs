@@ -96,12 +96,10 @@ async function trainerAPI(request, env, account, url) {
     change:entry.change.trim(), direction:entry.direction.trim()};
   const workouts = await trainerWorkouts(env, account);
   let about = null;
-  if (account.member) {
-    try {
-      const row = await env.DB.prepare("SELECT profile FROM member_profiles WHERE user_id = ?").bind(account.id).first();
-      if (row) about = JSON.parse(row.profile);
-    } catch { /* profile table optional for a first check-in */ }
-  }
+  try {
+    const row = await env.DB.prepare("SELECT profile FROM member_profiles WHERE user_id = ?").bind(account.id).first();
+    if (row) about = JSON.parse(row.profile);
+  } catch { /* profile table optional for a first check-in */ }
   const screening = account.member ? {
     status:account.screenStatus ?? "unscreened", coachCleared:!!account.coachCleared,
     birthYear:account.birthYear ?? null,

@@ -81,7 +81,7 @@ for (let attempt = 0; attempt < 2; attempt++) {
   assert.equal(response.status,200);
   const record = await response.json();
   assert.equal(record.checkins.length,1);
-  assert.equal(record.checkins[0].plan.alternative.program,"essentials");
+  assert.equal(record.checkins[0].plan.alternative.program,"furnace");
   assert.match(record.checkins[0].plan.evidence,/averaged 50 min.*150 lb/);
   assert.equal(record.checkins[0].plan.tone,"plan");
   assert.equal(record.checkins[0].plan.steps.length,2);

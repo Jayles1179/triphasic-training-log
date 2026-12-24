@@ -54,26 +54,51 @@ function trainerAlternative(profile, program, context = {}) {
   if (profile.fit !== "pivot" && !(profile.fit === "tight" && short)) return null;
   if (typeof cgaProgramMatch === "undefined" || typeof cgaProgramMatch.recommendFromContext !== "function") return null;
   const about = context?.profile && typeof context.profile === "object" ? context.profile : {};
+  const barrier = profile.barrier;
   const goals = ({ strength:["strength"], muscle:["muscle"], mobility:["joints"], weight:["fat_loss"],
-    endurance:["conditioning"], basics:["everyday"], maintain:["everyday"], time:["everyday"] })[profile.goal] ??
+    endurance:["conditioning"], basics:["everyday"], maintain:["everyday"], time:["conditioning"] })[profile.goal] ??
     (Array.isArray(about.goals) && about.goals.length ? about.goals : ["everyday"]);
-  const minutes = Number(profile.minutes) > 0 ? Number(profile.minutes) :
-    (Number(context?.minutes) > 0 ? Number(context.minutes) : (Number(about.minutes) > 0 ? Number(about.minutes) : 30));
+  const minutesValue = Number(profile.minutes) > 0 ? Number(profile.minutes) :
+    (Number(context?.minutes) > 0 ? Number(context.minutes) : (Number(about.minutes) > 0 ? Number(about.minutes) : null));
+  if (minutesValue == null) {
+    return {program:null, missing:"minutes",
+      why:"Tell us how much time you have for a session in your check-in so CGA Coach can match a program."};
+  }
+  const minutes = minutesValue;
   const daysPerWeek = Number.isInteger(context?.daysPerWeek) ? context.daysPerWeek :
     (Number.isInteger(about.daysPerWeek) ? about.daysPerWeek : (minutes <= 20 ? 2 : 3));
   const limitations = Array.isArray(context?.limitations) ? context.limitations :
     (Array.isArray(about.limitations) ? about.limitations : (Array.isArray(profile.limitations) ? profile.limitations : null));
+  // An equipment barrier means the saved equipment may be unavailable; never
+  // assume the member still has access to the gym saved in their profile.
+  const equipment = barrier === "equipment" ? "minimal" :
+    (context?.equipment ?? about.equipment ?? profile.equipment ?? null);
   const raw = {goals, minutes, daysPerWeek, limitations,
     experience: context?.experience ?? about.experience ?? profile.experience ?? null,
-    equipment: context?.equipment ?? about.equipment ?? profile.equipment ?? null,
+    equipment,
     age: context?.age ?? about.age ?? profile.age ?? null,
     birthYear: context?.birthYear ?? about.birthYear ?? profile.birthYear ?? null,
     underage: context?.underage ?? about.underage ?? profile.underage,
     screening: context?.screening ?? about.screening ?? profile.screening ?? null};
   const result = cgaProgramMatch.recommendFromContext(raw, raw);
   if (!result?.ok || !result.program) return null;
-  const pick = result.program !== program ? result.program :
-    (result.alternatives ?? []).find(id => id !== program && cgaProgramMatch.PROGRAMS?.[id]);
+  const rules = cgaProgramMatch.PROGRAM_RULES ?? {};
+  // A recovery reason must never lead to a more demanding program than the
+  // member's current one.
+  const noMoreDemanding = id => {
+    if (barrier !== "recovery") return true;
+    const candidate = rules[id], current = rules[program];
+    if (!candidate) return false;
+    if (!current) return candidate.rank <= 0;
+    if (candidate.rank !== current.rank) return candidate.rank < current.rank;
+    return candidate.days <= current.days && candidate.minutes <= current.minutes;
+  };
+  const eligibleCtx = cgaProgramMatch.eligibilityContext(raw, raw);
+  const eligibleForAlternative = id => id && id !== program && cgaProgramMatch.PROGRAMS?.[id] &&
+    noMoreDemanding(id) && cgaProgramMatch.eligibility(id, eligibleCtx).ok;
+  const ordered = [...new Set([result.program, ...(result.alternatives ?? []),
+    ...Object.keys(rules), ...(cgaProgramMatch.FOUNDATIONAL ?? [])])];
+  const pick = ordered.find(eligibleForAlternative) ?? null;
   if (!pick) return null;
   const name = cgaProgramMatch.PROGRAMS?.[pick]?.name ?? pick;
   const why = pick === result.program && result.reasons?.[0]
@@ -190,7 +215,7 @@ function trainerHistoryHTML({checkins, workouts}, escape, limit = 6) {
         ${profile.direction ? `<p><strong>Future programming</strong> ${escape(profile.direction)}</p>` : ""}
         <p>${escape(plan.action)} ${escape(plan.why)}</p>
         ${plan.next ? `<p>${escape(plan.next)}</p>` : ""}
-        ${plan.alternative ? `<p><strong>Alternative</strong> ${name(plan.alternative.program)}. ${escape(plan.alternative.why)}</p>` : ""}
+        ${plan.alternative ? (plan.alternative.program ? `<p><strong>Alternative</strong> ${name(plan.alternative.program)}. ${escape(plan.alternative.why)}</p>` : `<p><strong>Alternative</strong> ${escape(plan.alternative.why)}</p>`) : ""}
       </details>`;
     }
     const workout = entry.kind === "conditioning" ? "Conditioning" : trainerSessionLabel(entry.key);

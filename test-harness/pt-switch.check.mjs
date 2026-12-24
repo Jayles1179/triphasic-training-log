@@ -104,7 +104,11 @@ const pain = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit
   plan:{tone:"stop", action:"Stop the movement that causes pain.", why:"Pain holds switching.", alternative:{program:"furnace", why:"should stay hidden"}}}, {exercises:[]}, {}, {})`);
 check("pain hides SWITCH and any added work or alternative", !pain.includes("Find my next program") && !pain.includes("data-pulse-switch=") && !pain.includes("Another program to consider") && !pain.includes("should stay hidden"));
 run(`trainerState.record.checkins = [{profile:{fit:"pivot",barrier:"pain"},plan:{tone:"stop"}}]`);
-check("a current pain check-in hides the change-programs entry until resolved", run("pulseSwitchHTML()") === "");
+{
+  const held = run("pulseSwitchHTML()");
+  check("a current pain check-in hides the change-programs entry and explains a new check-in clears it",
+    held.includes("paused while you report pain") && held.includes("new check-in") && !held.includes("I want to switch programs"));
+}
 run("trainerState.record.checkins = []");
 // Age and screening are used by the Coach switcher, including when unknown.
 const elder = run(`(() => { cgaAboutState.profile.birthYear = new Date().getFullYear() - 70; screeningState.status = "pending_clearance";

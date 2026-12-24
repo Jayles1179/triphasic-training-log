@@ -501,11 +501,53 @@ async function appHandoffRedeem(request, env, url) {
 }
 
 // ---- Assessment → program recommendation (shared engine) ----
+function appScreeningContext(row, answers) {
+  const year = new Date().getFullYear();
+  const status = row.screen_status ?? "unscreened";
+  const birthYear = row.birth_year ?? answers.birthYear ?? null;
+  return {status, coachCleared:!!row.coach_cleared, birthYear,
+    over45:birthYear ? year - birthYear >= 45 : null, underage:!!row.underage};
+}
+// "Not screened yet" is different from "clearance pending": a new app member
+// sees the program that fits their answers and that becomes available after
+// screening. Pending clearance stays restricted to all-level programs.
+function appRecommendation(answers, row) {
+  const year = new Date().getFullYear();
+  const screening = appScreeningContext(row, answers);
+  if (screening.status === "unscreened") {
+    const result = cgaProgramMatch.recommend(answers, year, {screening:{...screening, status:"cleared", coachCleared:false}});
+    if (!result.underage) {
+      result.screeningStatus = "unscreened";
+      result.screeningRequired = true;
+      result.reasons = [...(result.reasons ?? []),
+        "Not screened yet: complete the safety screening before you start. This program fits your answers once you are cleared; effort stays capped until then."];
+    }
+    return result;
+  }
+  const result = cgaProgramMatch.recommend(answers, year, {screening});
+  if (!result.underage) result.screeningStatus = screening.status;
+  return result;
+}
+async function appRefreshAssessment(env, userId) {
+  const row = await appAccountById(env, userId);
+  if (!row || row.source !== "app") return;
+  const stored = await env.DB.prepare("SELECT answers, program FROM onboarding_assessments WHERE user_id = ?").bind(userId).first();
+  if (!stored) return;
+  let answers;
+  try { answers = JSON.parse(stored.answers); } catch { return; }
+  const result = appRecommendation(answers, row);
+  const program = result.underage ? null : result.program ?? null;
+  await env.DB.prepare("UPDATE onboarding_assessments SET program = ?, result = ? WHERE user_id = ?")
+    .bind(program, JSON.stringify(result), userId).run();
+  if (program && (!row.program || row.program === stored.program)) {
+    await env.DB.prepare("UPDATE accounts SET program = ? WHERE user_id = ?").bind(program, userId).run();
+  }
+}
 async function appAssessment(env, row, body) {
   const answers = body?.answers;
   const checked = cgaProgramMatch.validate(answers);
   if (!checked.ok) return json({error:checked.error}, 400);
-  const result = cgaProgramMatch.recommend(answers, new Date().getFullYear());
+  const result = appRecommendation(answers, row);
   const now = new Date().toISOString();
   await env.DB.prepare(`INSERT INTO onboarding_assessments (user_id, answers, program, result, created_at)
     VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET answers = excluded.answers,
@@ -552,11 +594,12 @@ async function completedWorkouts(env, userId) {
   return count;
 }
 async function appMe(env, row) {
+  if (row.source === "app") await appRefreshAssessment(env, row.user_id);
   const assessment = await env.DB.prepare("SELECT result FROM onboarding_assessments WHERE user_id = ?").bind(row.user_id).first();
   const login = await env.DB.prepare("SELECT email FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
   return json({
     account:{id:row.user_id, name:row.display_name, email:login?.email ?? null, source:row.source,
-      underage:!!row.underage, screening:row.screen_status},
+      underage:!!row.underage, screening:row.screen_status ?? "unscreened"},
     appAccountToken:row.app_account_token,
     membership:await membershipFor(env, row.user_id),
     assessment:assessment ? JSON.parse(assessment.result) : null,

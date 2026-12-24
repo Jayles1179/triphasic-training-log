@@ -136,14 +136,16 @@ const beginner = await call("/api/app/assessment", { method: "POST", token: A.to
 check("a beginner is matched to Foundry Strength", beginner.data?.program === "essentials");
 const assess = await call("/api/app/assessment", { method: "POST", token: A.token, body: { answers: answers() } });
 check("assessment recommends ONE program with reasons", assess.status === 200 && assess.data.program === "functional" && assess.data.reasons.length >= 2, JSON.stringify(assess.data).slice(0, 160));
+check("not screened yet is named and shown as available after screening",
+  assess.data.screeningRequired === true && assess.data.screeningStatus === "unscreened" && assess.data.reasons.some(reason => /screening/i.test(reason)));
 check("a retaken assessment replaces the recommendation, and membership includes every program (Jason, 2026-12-18)",
   database.prepare("SELECT program FROM entitlements WHERE user_id = ? ORDER BY program").all(A.account.id).map(r => r.program).join() ===
     ["alloy", "athlete", "cobalt", "conjugate", "essentials", "functional", "furnace", "ignition", "rpe", "tut"].join() &&
   database.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").get(A.account.id).program === "functional");
 check("the assessment offers only eligible alternatives (fewer than two is allowed)",
   Array.isArray(assess.data.alternatives) && assess.data.alternatives.length <= 2 &&
-  assess.data.alternatives.every(id => ["essentials", "functional", "tut", "furnace"].includes(id)) &&
-  assess.data.alternatives.join() === "essentials");
+  assess.data.alternatives.every(id => ["essentials", "functional", "tut", "furnace", "ignition", "athlete"].includes(id)) &&
+  assess.data.alternatives.join() === "ignition,essentials");
 const ent = database.prepare("SELECT program FROM entitlements WHERE user_id = ?").all(A.account.id).map(r => r.program);
 check("assessment assigns the program (home program set once, entitlement current)", ent.includes("functional") &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(A.account.id).program === "essentials");
@@ -151,6 +153,28 @@ const kid = (await call("/api/app/register", { method: "POST", body: { email: "k
 const kidAssess = await call("/api/app/assessment", { method: "POST", token: kid.token, body: { answers: answers({ birthYear: new Date().getFullYear() - 15 }) } });
 check("youth restriction preserved: under-18 assessment → hold, no program", kidAssess.data?.underage === true && kidAssess.data.program === null &&
   database.prepare("SELECT underage FROM accounts WHERE user_id = ?").get(kid.account.id).underage === 1);
+// A new app member is not screened yet: show the suitable program that is
+// available after screening. Pending clearance stays restricted, and the
+// recommendation updates once the member clears screening.
+const footballAnswers = answers({pathway:"sport", sport:"football", goals:["sport"], experience:"intermediate",
+  equipment:"full_gym", daysPerWeek:3, minutes:60, jobTier:1, limitations:["none"]});
+const F = (await call("/api/app/register", { method:"POST", body:{ email:"football@example.test", password:"football-pass-1", name:"Foot" } })).data;
+const footballPre = await call("/api/app/assessment", { method:"POST", token:F.token, body:{ answers:footballAnswers } });
+check("not screened yet: a healthy intermediate football player sees Athlete as available after screening",
+  footballPre.status === 200 && footballPre.data.program === "athlete" && footballPre.data.screeningRequired === true &&
+  footballPre.data.screeningStatus === "unscreened", JSON.stringify(footballPre.data).slice(0, 180));
+database.prepare("UPDATE accounts SET screen_status = 'pending_clearance' WHERE user_id = ?").run(F.account.id);
+const footballPending = await call("/api/app/assessment", { method:"POST", token:F.token, body:{ answers:footballAnswers } });
+check("pending clearance stays restricted to all-level programs",
+  footballPending.data.program === "functional" && footballPending.data.screeningRequired !== true &&
+  footballPending.data.alternatives.every(id => ["essentials", "functional", "tut", "furnace"].includes(id)));
+const footballCookie = "triphasic_session=" + F.token;
+const clearedScreen = await call("/api/screening", { method:"POST", cookie:footballCookie,
+  body:{ birthYear:1990, answers:[false,false,false,false,false,false,false], attested:true } });
+const footballMe = await call("/api/app/me", { token:F.token });
+check("clearing screening updates the app recommendation to Athlete without a new assessment",
+  clearedScreen.status === 200 && clearedScreen.data.status === "cleared" && footballMe.data.assessment.program === "athlete" &&
+  footballMe.data.assessment.screeningRequired !== true, JSON.stringify(footballMe.data.assessment).slice(0, 160));
 
 // ---- (e) gating before purchase ----
 const cookieA = "triphasic_session=" + A.token;

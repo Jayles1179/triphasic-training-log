@@ -147,7 +147,7 @@ function trainerResponse(entry, session, saved, exercises) {
   if (!entry) return "";
   const {plan, profile} = entry;
   const alternative = plan.alternative;
-  const haveAlternative = alternative && trainerState.record.entitlements.includes(alternative.program);
+  const haveAlternative = alternative && alternative.program && trainerState.record.entitlements.includes(alternative.program);
   const inCurrentWorkout = entry.program === trainerProgramId() && entry.sessionKey === trainerKey();
   const tone = ["stop","recovery","plan"].includes(plan.tone) ? plan.tone : profile.barrier === "pain" ? "stop" : profile.barrier === "recovery" ? "recovery" : "plan";
   const status = {stop:"Pause movement",recovery:"Recovery first",plan:"Session guidance"}[tone];
@@ -163,9 +163,11 @@ function trainerResponse(entry, session, saved, exercises) {
     ${plan.next ? `<h3>What to focus on next</h3><p>${escapeHTML(plan.next)}</p>` : ""}
     ${inCurrentWorkout && tone !== "stop" && !trainerSafetyHold(profile) ? trainerWorkoutOptions(tone === "recovery" ? {...profile,barrier:"recovery"} : profile, session, saved, exercises) : ""}
     ${profile.fit === "pivot" && tone !== "stop" && !trainerSafetyHold(profile) && !trainerState.switching ? `<p><button type="button" class="button primary" data-pulse-switch="start">Find my next program — 4 quick questions</button></p>` : ""}
-    ${alternative && tone !== "stop" && !trainerSafetyHold(profile) ? `<h3>Another program to consider</h3><p><strong>${escapeHTML(trainerPrograms[alternative.program])}</strong> · ${escapeHTML(alternative.why)}</p>
+    ${alternative && tone !== "stop" && !trainerSafetyHold(profile) ? (alternative.program
+      ? `<h3>Another program to consider</h3><p><strong>${escapeHTML(trainerPrograms[alternative.program])}</strong> · ${escapeHTML(alternative.why)}</p>
       ${haveAlternative ? `<a class="button" href="/programs?p=${encodeURIComponent(alternative.program)}">Open ${escapeHTML(trainerPrograms[alternative.program])}</a>`
-        : "<p>Ask your coach about switching. This check-in is saved in your member record for them to review.</p>"}` : ""}
+        : "<p>Ask your coach about switching. This check-in is saved in your member record for them to review.</p>"}`
+      : `<h3>Another program to consider</h3><p>${escapeHTML(alternative.why)}</p>`) : ""}
   </section>`;
 }
 // Native radio tiles keep keyboard, touch, FormData and API validation aligned.
@@ -192,8 +194,9 @@ function pulseCheckin(draft, exercises, latest) {
         ${pulseChoices("barrier","02 / What’s in the way?",pulseBarrier,draft.barrier || "none",true,"pulse-barriers")}
         <details class="pulse-drawer" ${Object.hasOwn(pulseOtherBarriers,draft.barrier) ? "open" : ""}><summary>MORE BARRIERS</summary>${pulseChoices("barrier","Other barriers",pulseOtherBarriers,draft.barrier,false,"pulse-compact")}</details>
         <div class="pulse-time">
-          ${pulseChoices("minutes","Time available",{"0":"No limit","10":"10 min","20":"20 min","30":"30 min","45":"45 min","60":"60 min",...(draft.minutes && ![10,20,30,45,60].includes(Number(draft.minutes)) ? {[draft.minutes]:String(draft.minutes) + " min"} : {})},String(draft.minutes || 0),false,"pulse-minutes")}
-          ${draft.minutes && ![10,20,30,45,60].includes(Number(draft.minutes)) ? `<p class="pulse-small">Previous time: ${escapeHTML(draft.minutes)} min. Choose a new duration if needed.</p>` : ""}
+          ${pulseChoices("minutes","Time available",{"0":"No limit","10":"10 min","20":"20 min","30":"30 min","45":"45 min","60":"60 min",...(draft.minutes && ![10,20,30,45,60,0].includes(Number(draft.minutes)) ? {[draft.minutes]:String(draft.minutes) + " min"} : {})},draft.minutes == null || draft.minutes === "" ? "" : String(draft.minutes),false,"pulse-minutes")}
+          ${draft.minutes && ![10,20,30,45,60,0].includes(Number(draft.minutes)) ? `<p class="pulse-small">Previous time: ${escapeHTML(draft.minutes)} min. Choose a new duration if needed.</p>` : ""}
+          ${draft.minutes == null || draft.minutes === "" ? '<p class="pulse-small">Choose your time available so CGA Coach can match a program.</p>' : ""}
         </div>
         <div class="pulse-pain" role="status">Stop any movement that causes pain. Do not increase effort or load to work through it.</div>
         ${pulseChoices("goal","03 / What do you want next?",pulseGoals,goal,true,"pulse-goals")}
@@ -236,7 +239,8 @@ function pulseSwitchStart() {
   const answers = {};
   for (const [key] of pulseSwitchSteps) {
     const value = known?.[key];
-    if (value && cgaProgramMatch.FINDER[key]?.some(([option]) => option === value)) answers[key] = value; else break;
+    const valid = cgaProgramMatch.FINDER[key]?.some(([option]) => option === value) || (key === "equipment" && value === "home_gym");
+    if (value && valid) answers[key] = value; else break;
   }
   trainerState.switching = {step:Object.keys(answers).length, answers, fromProfile:Object.keys(answers).length > 0};
 }
@@ -261,7 +265,14 @@ function pulseSwitchProgramCard(id, best, current) {
 function pulseSwitchHTML() {
   const flow = trainerState.switching;
   const current = trainerProgramId();
-  if (trainerSwitchHeld()) return "";
+  if (trainerSwitchHeld()) {
+    const latest = trainerState.record?.checkins?.[0];
+    const heldByPain = latest?.profile?.barrier === "pain";
+    return `<section class="panel pulse-switch-entry pulse-switch-held">
+      <p class="pulse-kicker">CHANGE PROGRAMS</p>
+      <p>${heldByPain ? "Changing programs is paused while you report pain." : "Changing programs is paused while you are unwell."} A new check-in that clears this hold brings the change-programs option back.</p>
+    </section>`;
+  }
   if (!flow) {
     return `<section class="panel pulse-switch-entry">
       <p class="pulse-kicker">CHANGE PROGRAMS</p>
@@ -289,6 +300,10 @@ function pulseSwitchHTML() {
     <h2 tabindex="-1" id="pulse-switch-heading">${result.program === current ? "You’re in the right program" : "Here’s your next program"}</h2>
     <ul class="reasons">${result.reasons.map(reason => `<li>${escapeHTML(reason)}</li>`).join("")}</ul>
     ${pulseSwitchProgramCard(result.program, true, current)}
+    ${result.missingLimitations ? `<div class="pulse-switch-limits"><h3>One more answer needed</h3>
+      <p>Tell us if you have any areas to work around. Choose None if none apply.</p>
+      <div class="pulse-grid pulse-switch-options">${[["none","None"],["lower_back","Lower back"],["knee","Knee"],["shoulder","Shoulder"],["hip","Hip"],["other","Other"]].map(([value, label]) =>
+        `<button type="button" class="pulse-tile" data-pulse-switch-answer="limitations" data-value="${escapeHTML(value)}">${escapeHTML(label)}</button>`).join("")}</div></div>` : ""}
     ${result.alternatives.length ? `<h3>Also a good fit</h3>
     ${result.alternatives.map(id => pulseSwitchProgramCard(id, false, current)).join("")}` : ""}
     <p class="pulse-small">Switching keeps everything you logged in ${escapeHTML(currentName)} — come back any time from “My programs” and it picks up where you left off. Your daily check-in, safety screening and effort limits work the same in every program.</p>
@@ -349,8 +364,7 @@ function trainerFormValue(form) {
   const values = Object.fromEntries(new FormData(form));
   // Keep the existing server contract, including empty optional values.
   const illness = Object.hasOwn(pulseIllness, values.illness) ? values.illness : "none";
-  return {fit:"",barrier:"none",focus:"none",goal:"maintain",minutes:"0",illness:"none",exercise:"",change:"",direction:"",...values,
-    illness, minutes:values.barrier === "time" ? (values.minutes || "0") : "0"};
+  return {fit:"",barrier:"none",focus:"none",goal:"maintain",minutes:"",illness:"none",exercise:"",change:"",direction:"",...values, illness};
 }
 async function trainerSave(form) {
   if (trainerState.pending) return;
