@@ -1,6 +1,8 @@
 // First approved realistic render batch: Inverted row, Incline push-up, the shared
 // walking guide for its 3 exact names, and Cable pull-through.
-// Also guards the cleared-but-deferred face renders and rejected bench/hip thrust.
+// Also guards the still-deferred Lat pulldown and rejected bench/hip thrust;
+// the later-approved Bodyweight box/squat, Pallof press and Prone W raise are
+// covered by render-integration-11-keys.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -130,13 +132,9 @@ test("nearby variants and other walking entries are not remapped", () => {
   }
 });
 
-test("deferred face renders and rejected bench/hip thrust stay out of this batch", () => {
+test("deferred Lat pulldown and rejected bench/hip thrust stay out of this batch", () => {
   const deferred = [
-    ["Bodyweight box squat", "bodyweight-box-squat-c85efe7f", "10de1131f304d99d4ca5fd6441304dbf9e06c1712acc6a15123422b4b2b5ad91"],
-    ["Bodyweight squat", "bodyweight-squat-52021c0b", "df59b9deccc24a8c0bfcd4bb6824a3d5cefa0eb375c684a1d049bca87d22833f"],
     ["Lat pulldown", "lat-pulldown-8a9f60a3", "9b8ccb1f4e06163ce75f8b0cfdb3e4bf21b3b98e1fc9270c0072f5e7fd857525"],
-    ["Pallof press", "pallof-press-76481480", "f4fb5b5836ba58dc37078bb37f38139dba05833572dc61ffcbdecd245006dc0f"],
-    ["Prone W raise", "prone-w-raise-fd498ff2", "efc562e9ab7561bdea8aadb2148454e674373735913c9b7722604d75bcc54756"],
   ];
   for (const [name, slug, stagedSha] of deferred) {
     const entry = manifest.entries.find((row) => row.exercise === name);
