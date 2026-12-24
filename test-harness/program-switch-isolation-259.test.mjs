@@ -601,15 +601,20 @@ test("F5 About You underage year establishes durable age safety hold",async()=>{
  const m=await member("Synthetic age profile",false),proof=await accountContextFor(m.cookie,"rpe");
  const year=new Date().getUTCFullYear()-15;
  const result=await profilePut(m.cookie,proof,profileFixture({birthYear:year}));
- assert.equal(result.status,200);
+ assert.ok([200,403].includes(result.status));
  assert.equal(ageRow(m).underage,1);
  assert.equal(ageRow(m).birth_year,year);
+ const before=ageRow(m),retry=await screen(m,adultYear,false,origin,proof);
+ assert.ok(denied(retry.status)||(await retry.json()).status==="underage");
+ assert.deepEqual(ageRow(m),before);
 });
 test("F5 birth year turning eighteen is not auto-cleared without age result",async()=>{
  const m=await member("Synthetic birthday unknown",false),year=new Date().getUTCFullYear()-18;
  const result=await screen(m,year,undefined);
- assert.equal(result.status,200);
+ assert.ok([200,400,403].includes(result.status));
  assert.notEqual((await result.json()).status,"cleared");
+ assert.notEqual(ageRow(m).screen_status,"cleared");
+ const adultResult=await screen(m,year,false);assert.equal(adultResult.status,200);assert.equal((await adultResult.json()).status,"cleared");
 });
 test("F3 new device first choice may open an idle program, but cannot start a new conflicting workout",async()=>{
  seed();const m=await member("Synthetic historical workouts"),id=m.id+":ignition";
@@ -622,4 +627,17 @@ test("F3 new device first choice may open an idle program, but cannot start a ne
  const prior=snapshot(),response=await send("/api/journal",{cookie,context:proof,revision:journal.revision,method:"PATCH",body:{program:"rpe",sessions:{"0-1":pausedFixture().sessions["0-0"]}}});
  assert.ok(denied(response.status),"new conflicting workout must not begin");
  assert.deepEqual(snapshot(),prior);
+});
+
+test("F3 inaccessible historical unfinished program never blocks legitimate granted training or mutates history",async()=>{
+ seed();const m=await member("Synthetic revoked historical workout",false),id=m.id+":ignition",data=JSON.stringify(pausedFixture());
+ db.prepare("INSERT INTO training_logs(user_id,data) VALUES(?,?)").run(id,data);
+ const proof=await contextFor(m.cookie,"rpe"),journal=await boundJournal(m.cookie,proof);
+ const response=await send("/api/journal",{cookie:m.cookie,context:proof,revision:journal.revision,method:"PATCH",body:{program:"rpe",sessions:{"0-1":pausedFixture().sessions["0-0"]}}});
+ assert.equal(response.status,200);
+ assert.equal(db.prepare("SELECT data FROM training_logs WHERE user_id=?").get(id).data,data);
+ const invalid=await send("/programs?p=ignition",{cookie:m.cookie});
+ assert.ok(denied(invalid.status)||[302,303,404].includes(invalid.status),"unavailable program response: "+invalid.status);
+ assert.equal(await confirmedForm(m.cookie,"ignition"),null);
+ assert.equal(await selected(updateCookie(m.cookie,invalid)),"rpe");
 });

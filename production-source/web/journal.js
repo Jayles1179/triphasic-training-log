@@ -113,20 +113,24 @@ let journalConflict=journalCache.conflict===true;
 // Retain only the actual last unacknowledged patch in this scoped cache, not a second full journal.
 let journalAttempt=journalObject(journalCache.attempt)?journalCache.attempt:null;
 let journalResolution=journalObject(journalCache.resolution)?journalCache.resolution:null;
+// Preserve original conflict pairs in this scoped cache before member review.
+let journalUnresolved=Array.isArray(journalCache.unresolved)?journalCache.unresolved:[];
+const journalSameConflict=(a,b)=>a.field===b.field&&a.key===b.key;
+const journalConflictLimit=2*1024*1024;
 let journalRecoveryRetries=0;
 const journalEqual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function journalRecovery(base,local,remote,resets){
  const delta=journalDelta(base,local),expected=journalAttempt?mergeJournal(base,journalAttempt):null;
  const combined=structuredClone(remote),conflicts=[];
  for(const field of ["sessions","conditioning"]){
-  const keys=new Set([...Object.keys(delta[field]??{}),...(field==="sessions"?resets:[])]);
+  const keys=new Set([...Object.keys(delta[field]??{}),...(field==="sessions"?resets:[]),...journalUnresolved.filter(c=>c.field===field).map(c=>c.key)]);
   combined[field]??={};
   for(const key of keys){
    const prior=base[field]?.[key],desired=local[field]?.[key],actual=remote[field]?.[key];
    const attempted=expected?.[field]?.[key];
    // A prior attempted record only authorizes a rebase when it exactly equals the authoritative result.
    const own=!!journalAttempt&&Object.hasOwn(journalAttempt[field]??{},key)&&journalEqual(actual,attempted);
-   if(journalEqual(actual,prior)||own){
+   if(!journalUnresolved.some(c=>c.field===field&&c.key===key)&&(journalEqual(actual,prior)||own)){
     if(desired===undefined)delete combined[field][key];else combined[field][key]=structuredClone(desired);
    }else conflicts.push({field,key,local:desired,remote:actual});
   }
@@ -134,12 +138,22 @@ function journalRecovery(base,local,remote,resets){
  return {combined,conflicts};
 }
 function showJournalResolution(conflicts,remote,revision){
- journalHold("Sync paused: saved log changed. Choose which version to keep for each conflicting workout. Both versions are retained on this device.",true);
+ const originalPairs=[...journalUnresolved,...conflicts.filter(c=>!journalUnresolved.some(old=>journalSameConflict(old,c)))];
+ if(JSON.stringify(originalPairs).length>journalConflictLimit){
+  journalHold("Sync paused: saved log changed. Your edits are retained, but the additional recovery copies exceed this device's safe limit. Contact support before trying again.",true);return;
+ }
+ journalUnresolved=structuredClone(originalPairs);
+ if(!journalHold("Sync paused: saved log changed. Review each conflicting workout. The original local and server versions are retained on this device.",true))return;
  const list=document.createElement("div");list.setAttribute("role","group");list.setAttribute("aria-label","Resolve saved workout conflicts");
  const choices=new Map();
  for(const conflict of conflicts){
   const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=`Review ${conflict.field==="sessions"?"workout":"conditioning"} ${conflict.key}`;details.append(summary);
   for(const [label,value] of [["Saved on server",conflict.remote],["Saved on this device",conflict.local]]){const heading=document.createElement("p"),data=document.createElement("pre");heading.textContent=label;data.textContent=value===undefined?"No record":JSON.stringify(value,null,2);details.append(heading,data);}
+  const original=journalUnresolved.find(c=>journalSameConflict(c,conflict));
+  if(original&&(!journalEqual(original.local,conflict.local)||!journalEqual(original.remote,conflict.remote))){
+   const prior=document.createElement("details"),title=document.createElement("summary");title.textContent="Original conflict copies (before later changes)";prior.append(title);
+   for(const [label,value] of [["Original device version",original.local],["Original server version",original.remote]]){const heading=document.createElement("p"),data=document.createElement("pre");heading.textContent=label;data.textContent=value===undefined?"No record":JSON.stringify(value,null,2);prior.append(heading,data);}details.append(prior);
+  }
   for(const [choice,label] of [["remote","Keep server version"],["local","Keep device version"]]){const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>{choices.set(conflict,choice);for(const other of details.querySelectorAll("button"))other.setAttribute("aria-pressed",String(other===b));apply.disabled=choices.size!==conflicts.length;});details.append(b);}
   list.append(details);
  }
@@ -153,12 +167,14 @@ function showJournalResolution(conflicts,remote,revision){
   if(resolved.conflicts.length!==conflicts.length||resolved.conflicts.some(c=>!conflicts.some(v=>v.field===c.field&&v.key===c.key))){journalContextHeld=false;journalConflict=true;scheduleJournalSync(0);return;}
   // Keep both versions locally, scoped and bounded by the existing cache limit; never transmit this recovery copy.
   const savedCopies=journalResolution?.records??[];
-  if(savedCopies.length&&(savedCopies.some(old=>conflicts.some(c=>c.field===old.field&&c.key===old.key))||JSON.stringify([...savedCopies,...conflicts]).length>1024*1024)){
+  const reviewed=conflicts.map(c=>{const original=journalUnresolved.find(old=>journalSameConflict(old,c));return original&&(!journalEqual(original.local,c.local)||!journalEqual(original.remote,c.remote))?{...c,original}:c;});
+  if(savedCopies.length&&(savedCopies.some(old=>conflicts.some(c=>journalSameConflict(c,old)))||JSON.stringify([...savedCopies,...reviewed]).length>journalConflictLimit)){
    journalStatus.textContent="An earlier copy of this workout is retained. Save that copy before resolving this newer conflict.";
    const download=document.createElement("button");download.type="button";download.textContent="Save earlier conflict copy";
    download.addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(journalResolution,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="CGA-saved-workout-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);const confirm=document.createElement("button");confirm.type="button";confirm.textContent="I saved the copy; continue review";confirm.addEventListener("click",()=>{journalResolution=null;if(saveJournalCache()){journalContextHeld=false;journalConflict=true;scheduleJournalSync(0);}});journalStatus.append(confirm);},{once:true});journalStatus.append(download);return;
   }
-  journalResolution={records:[...savedCopies,...conflicts]};
+  if(JSON.stringify(reviewed).length>journalConflictLimit){journalStatus.textContent="Recovery copies exceed this device's safe limit. Your original copies and local edits remain retained. Contact support before continuing.";return;}
+  journalResolution={records:[...savedCopies,...reviewed]};journalUnresolved=[];
   for(const c of conflicts){const choice=choices.get(c),value=choice==="local"?c.local:c.remote;if(value===undefined)delete resolved.combined[c.field][c.key];else resolved.combined[c.field][c.key]=structuredClone(value);if(choice==="remote"&&c.field==="sessions")delete pendingJournalResets[c.key];}
   state={...state,...resolved.combined};journalBase=structuredClone(remote);journalRevisionToken=revision;journalAttempt=null;journalConflict=false;journalContextHeld=false;
   if(!saveJournalCache()){journalContextHeld=true;journalStatus.textContent="Recovery not saved to device. Keep this tab open and contact support.";return;}
@@ -174,6 +190,7 @@ function journalHold(message,conflict=false){
  journalStatus.textContent=stored?message+" ":"Sync paused. Keep this tab open; edits could not be saved to device storage. ";
  const support=document.createElement("a");support.href="https://cgaathletics.fit/support";support.textContent="Get help with saved edits.";
  journalStatus.append(support);
+ return stored;
 }
 
 // Reset workout: a discarded day stays discarded until the server confirms
@@ -196,7 +213,7 @@ function saveJournalCache() {
   if (previewMode) return true;
   if(journalCacheUnreadable){storageAvailable=false;return false;}
   try {
-    localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported, pendingJournalResets,revision:journalRevisionToken,conflict:journalConflict,attempt:journalAttempt,resolution:journalResolution}));
+    localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported, pendingJournalResets,revision:journalRevisionToken,conflict:journalConflict,attempt:journalAttempt,resolution:journalResolution,unresolved:journalUnresolved}));
     storageAvailable = true;
     return true;
   } catch {
