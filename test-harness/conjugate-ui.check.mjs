@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Conjugate end to end through the real worker + app shell (jsdom):
 // the station lists Conjugate and creates a member on it, the member
@@ -60,12 +61,12 @@ async function signin(pin) {
   });
   return res.headers.get("set-cookie").split(";")[0];
 }
-const patch = (cookie, body) => fetch(origin + "/api/journal", {
+const patch = (cookie, body) => httpFixture(origin).journal(cookie, {
   method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
   body: JSON.stringify(body)
 });
 const journal = async cookie =>
-  (await (await fetch(origin + "/api/journal", { headers: { Cookie: cookie } })).json()).sessions ?? {};
+  (await (await httpFixture(origin).journal(cookie)).json()).sessions ?? {};
 
 async function loadApp(cookie, selector) {
   const nodeFetch = globalThis.fetch, nodeClone = globalThis.structuredClone;
@@ -101,10 +102,10 @@ try {
   // would, and the training flow below runs on her cleared status.
   check("the new member's shell carries the unscreened screening state",
     shell.includes('name="screening"') && shell.includes("unscreened"));
-  const screened = await (await fetch(origin + "/api/screening", {
-    method: "POST", headers: { "Content-Type": "application/json", Cookie: memberCookie },
+  const screened = await (await httpFixture(origin).authorized(memberCookie,"/api/screening", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: memberCookie, Origin: origin },
     body: JSON.stringify({ birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true })
-  })).json();
+  },"account")).json();
   check("the member clears screening with all-no answers, so the flow below runs uncapped",
     screened.status === "cleared");
 

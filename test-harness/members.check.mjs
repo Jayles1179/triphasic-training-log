@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // Member-account (account station) checks.
 //
 // Spins up the REAL built worker with its own in-memory D1 and proves:
@@ -109,8 +110,9 @@ const postMembers = (cookie, fields) => fetch(origin + "/members", {
   body: new URLSearchParams(fields),
   redirect: "manual"
 });
-const getJournal = cookie => fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
-const patchJournal = (cookie, body) => fetch(origin + "/api/journal", {
+const fixture=memberFixture((path,init)=>fetch(origin+path,init),origin);
+const getJournal = cookie => fixture.journal(cookie).then(r=>r.json());
+const patchJournal = (cookie, body) => fixture.journal(cookie, {
   method: "PATCH",
   headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie },
   body: JSON.stringify(body)

@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Readiness check-in redesign (queue task 51, 2026-12-13).
 // The check-in keeps the same three 1-10 answers and the same score, and adds:
@@ -87,7 +88,7 @@ async function signin(origin, pin) {
   return { status: response.status, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] };
 }
 const getJournal = (origin, cookie) =>
-  fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
+  httpFixture(origin).journal(cookie).then(r=>r.json());
 
 async function loadApp(origin, cookie, readySelector) {
   const nodeFetch = globalThis.fetch;
@@ -241,7 +242,7 @@ try {
   dom.window.close();
 
   // ---------- 3. The server only accepts a head cold ----------
-  const patch = illness => fetch(origin + "/api/journal", {
+  const patch = illness => httpFixture(origin).journal(rpe.cookie, {
     method: "PATCH", headers: { "Content-Type": "application/json", Origin: origin, Cookie: rpe.cookie },
     body: JSON.stringify({ sessions: { "5-1": { checkin: { workdayRpe: 3, energy: 6, soreness: 3, fatigue: [], illness } } } })
   });

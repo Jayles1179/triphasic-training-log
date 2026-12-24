@@ -916,9 +916,58 @@ async function accountWorkoutOpen(env,account,target){
   return state==="unknown"||state==="open"&&row.user_id!==targetId;
  }catch{return true;}});
 }
-function confirmProgramPage(program,context){
+function confirmProgramPage(account,program,context,entitlements){
  const name=memberProgram(program)?.name??program;
- return finderResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm program · CGA Athletics</title><style>${pickerStyle}</style></head><body><main><h1>Switch to ${esc(name)}?</h1><p>Your existing training history stays with its original program. Finish or reset any unfinished workout before switching.</p><form method="post" action="/programs"><input type="hidden" name="p" value="${esc(program)}"><input type="hidden" name="context" value="${esc(context)}"><button type="submit">Confirm program</button></form><a class="finder-link" href="/programs">Back to programs</a><a class="finder-link" href="/">Return to workout</a></main></body></html>`);
+ // Only exact current-owner keys; never enumerate other browser storage,
+ // read the target draft or transmit any local cache. Server authorization
+ // still decides; this advisory cannot see a disconnected other device.
+ const keys=[...new Set([...entitlements,account.home])].filter(id=>id!==program&&memberProgram(id))
+  .map(id=>"triphasic-training-journal-v2:"+journalIdFor(account,id));
+ const scopedKeys=JSON.stringify(keys).replace(/</g,"\\u003c");
+ return finderResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm program · CGA Athletics</title><style>${pickerStyle}</style></head><body><main><h1>Switch to ${esc(name)}?</h1><p>Your existing training history stays with its original program. Finish or reset any unfinished workout before switching.</p><form id="confirm-program" method="post" action="/programs"><input type="hidden" name="p" value="${esc(program)}"><input type="hidden" name="context" value="${esc(context)}"><button type="submit">Confirm program</button><p id="program-local-status" role="status" aria-live="polite" hidden></p></form><a class="finder-link" href="/programs">Back to programs</a><a class="finder-link" href="/">Return to workout</a>
+ <script>
+ (()=>{"use strict";const keys=${scopedKeys},form=document.getElementById("confirm-program"),button=form.querySelector("button"),status=document.getElementById("program-local-status");
+ const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+ function canonical(v,depth=0){
+  if(depth>25)throw Error("uncertain");
+  if(Array.isArray(v))return v.map(x=>canonical(x,depth+1));
+  if(record(v))return Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k],depth+1)]));
+  return v;
+ }
+ const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+ function check(){
+  try{
+   for(const key of keys){
+    const raw=localStorage.getItem(key);if(raw===null)continue;
+    if(raw.length>2*1024*1024)return "unknown";
+    const cache=JSON.parse(raw);
+    if(!record(cache)||!record(cache.state)||!record(cache.base))return "unknown";
+    if(cache.pendingJournalResets!=null&&!record(cache.pendingJournalResets))return "unknown";
+    if(cache.conflict===true||Object.keys(cache.pendingJournalResets??{}).length)return "dirty";
+    const ses=cache.state.sessions??{},base=cache.base.sessions??{};
+    if(!record(ses)||!record(base)||!record(cache.state.conditioning??{})||!record(cache.base.conditioning??{}))return "unknown";
+    for(const r of Object.values(ses)){
+      if(!record(r))return "unknown";
+      if(!r.finished&&(r.workoutStartedAt!=null||r.workoutPausedAt!=null||r.workoutElapsedMs!=null||r.circuitStartedAt!=null||r.circuitElapsedMs!=null||Object.values(r.sets??{}).some(group=>record(group)&&Object.keys(group).length)))return "dirty";
+    }
+    if(!equal(ses,base)||!equal(cache.state.conditioning??{},cache.base.conditioning??{}))return "dirty";
+   }
+   return "";
+  }catch{return "unknown";}
+ }
+ function refresh(){
+   const reason=check();button.disabled=!!reason;status.hidden=!reason;
+   status.textContent=reason==="dirty"?"Another workout or unsynced edits are saved on this device. Return to that workout, finish or reset it, and let it sync before switching. Your saved edits have not been changed.":reason==="unknown"?"Saved edits could not be checked on this device. Return to your workout or contact CGA Support before switching. Your saved edits have not been changed.":"";
+   if(reason==="unknown"){
+    const a=document.createElement("a");a.href="https://cgaathletics.fit/support";a.textContent=" Contact CGA Support.";status.append(a);
+   }
+   return reason;
+ }
+ form.addEventListener("submit",event=>{if(refresh())event.preventDefault();});
+ addEventListener("storage",event=>{if(event.key===null||keys.includes(event.key))refresh();});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});refresh();
+ })();
+ </script></main></body></html>`);
 }
 async function programsRoute(request,env,account,url){
  if(!["GET","POST"].includes(request.method))return json({error:"Method not allowed"},405);
@@ -941,7 +990,7 @@ async function programsRoute(request,env,account,url){
  }
  const wanted=url.searchParams.get("p");
  if(wanted){
-  if(memberProgram(wanted)&&entitlements.includes(wanted))return confirmProgramPage(wanted,await switchProof(wanted));
+  if(memberProgram(wanted)&&entitlements.includes(wanted))return confirmProgramPage(account,wanted,await switchProof(wanted),entitlements);
   return Response.redirect(new URL("/programs",url));
  }
  if(entitlements.length<2)return Response.redirect(new URL("/",url));

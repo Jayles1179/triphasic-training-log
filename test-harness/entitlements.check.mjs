@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // Member-entitlement (per-program unlock) checks.
 //
 // Spins up the REAL built worker with its own in-memory D1 and proves:
@@ -141,18 +142,16 @@ const postMembers = (cookie, fields) => fetch(origin + "/members", {
 const getRoot = (cookie, programCookie = "") => fetch(origin + "/", {
   headers: { Cookie: programCookie ? `${cookie}; ${programCookie}` : cookie }, redirect: "manual"
 });
-const getJournal = (cookie, programCookie = "") => fetch(origin + "/api/journal", {
-  headers: { Cookie: programCookie ? `${cookie}; ${programCookie}` : cookie }
-});
-const patchJournal = (cookie, programCookie, body) => fetch(origin + "/api/journal", {
+const fixture=memberFixture((path,init)=>fetch(origin+path,init),origin);
+const cookieFor=(cookie,programCookie)=>programCookie?`${cookie}; ${programCookie}`:cookie;
+const getJournal = (cookie, programCookie = "") => fixture.journal(cookieFor(cookie,programCookie));
+const patchJournal = (cookie, programCookie, body) => fixture.journal(cookieFor(cookie,programCookie), {
   method: "PATCH",
   headers: { Origin: origin, "Content-Type": "application/json",
     Cookie: programCookie ? `${cookie}; ${programCookie}` : cookie },
   body: JSON.stringify(body)
 });
-const selectProgram = (cookie, program) => fetch(origin + "/programs?p=" + program, {
-  headers: { Cookie: cookie }, redirect: "manual"
-});
+const selectProgram = (cookie,program)=>fixture.select(cookie,program);
 const rawRow = userId => database.prepare("SELECT data FROM training_logs WHERE user_id = ?")
   .get(userId)?.data ?? null;
 const grantsOf = userId => database.prepare(

@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // PT-guided program switch (Jason, 2026-12-18): a member who tells the PT
 // they want a different program — mid-program or not — answers the four
 // finder questions one at a time, gets a best fit plus two alternatives, and
@@ -128,24 +129,25 @@ const form = (path, fields, Cookie = "") => send(path, { method: "POST", headers
 const owner = cookieOf(await form("/signin", { pin: "owner-pin" }));
 const made = await (await form("/members", { action: "create", name: "Mid Switch", program: "rpe", all: "1" }, owner)).text();
 const member = cookieOf(await form("/signin", { pin: made.match(/<strong>(\d{6})<\/strong>/)[1] }));
-const pick = async program => [member, cookieOf(await send("/programs?p=" + program, { headers: { Cookie: member } }))].join("; ");
+const fixture=memberFixture(send,origin);
+const pick = async program => {const chosen=await fixture.select(member,program);check("confirmed selection "+program,chosen.status===303);return [member,cookieOf(chosen)].join("; ");};
 const rpe = await pick("rpe");
 const midProgram = { sessions: { "0-0": { finished: "2026-12-01T18:00:00.000Z", sets: { squat: { "0": { load: 185, value: 5, rpe: 7, done: true } } } },
   "1-0": { finished: "2026-12-08T18:00:00.000Z", sets: { squat: { "0": { load: 190, value: 5, rpe: 7, done: true } } } } } };
-await send("/api/journal", { method: "PATCH", headers: { Cookie: rpe, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(midProgram) });
+check("mid-program journal fixture stored", (await fixture.journal(rpe,{method:"PATCH",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(midProgram)})).status===200);
 const before = database.prepare("SELECT data FROM training_logs WHERE user_id = '" + idOf("Mid Switch") + "'").get().data;
 const shell = await (await send("/", { headers: { Cookie: rpe } })).text();
 check("the app shell loads the finder engine the PT uses", shell.includes('<script src="onboarding-match.js?v=20261218-cobalt" defer></script>') &&
   shell.indexOf("onboarding-match.js") < shell.indexOf("trainer.js"));
-const chosen = await send("/programs?p=ignition", { headers: { Cookie: member } });
-check("the PT's switch link changes programs in one tap (signed selection, no PIN)", chosen.status === 303 && chosen.headers.get("location") === "/" && cookieOf(chosen).startsWith("triphasic_program=ignition."));
+const chosen = await fixture.select(rpe,"ignition");
+check("the PT's switch link and explicit confirmation change programs (signed selection, no PIN)", chosen.status === 303 && chosen.headers.get("location") === "/" && cookieOf(chosen).startsWith("triphasic_program=ignition."));
 const ignition = [member, cookieOf(chosen)].join("; ");
 const ignitionShell = await (await send("/", { headers: { Cookie: ignition } })).text();
 check("mid-program, the member lands in the new program", ignitionShell.includes("program-ignition.js"));
-const ignitionJournal = await (await send("/api/journal", { headers: { Cookie: ignition } })).json();
+const ignitionJournal = await (await fixture.journal(ignition)).json();
 check("the new program starts with its own empty journal", Object.keys(ignitionJournal.sessions ?? {}).length === 0);
 check("the old program's journal is untouched by the switch", database.prepare("SELECT data FROM training_logs WHERE user_id = '" + idOf("Mid Switch") + "'").get().data === before);
-const back = await (await send("/api/journal", { headers: { Cookie: await pick("rpe") } })).json();
+const back = await (await fixture.journal(await pick("rpe"))).json();
 check("switching back brings the old program's history back whole", back.sessions["1-0"]?.sets?.squat?.["0"]?.load === 190);
 
 finish();
