@@ -4,6 +4,43 @@ Canonical handoff record for Issues, batches and agent coordination (Issue #174)
 Every handoff records: changed files, script/test output, open risk, next
 command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
+## Current handoff — permanent exercise render deployment directive (Issue #219, owner 2026-12-24)
+
+- **Batch / issue:** Issue #219, owner-authored, carries `GOVERNANCE-AUTHORIZED`.
+  Records-only amendment to persist the owner's permanent exercise render
+  deployment directive in the existing operating framework. No new queue,
+  workflow, schedule, permission or spending; the authorization ends when this
+  PR is live and verified.
+- **Branch:** `freebuff/issue-219-render-directive`; base `main` at
+  `fad230d8f8febedc022488dc4307d0e9508be53f`.
+- **Active builder:** Freebuff. **Independent auditor:** Claude (exact-head PASS
+  required; routine human approval is not required).
+- **Recorded directive:** Freebuff is development and integration lead
+  (monitor renders/tickets, cross-check the production manifest, integrate
+  independently approved renders across all matching templates, alternates and
+  shared libraries, remove outdated overrides, run tests, open one PR per
+  batch, complete protected merge/deploy/live verification on exact-head PASS,
+  delegate or hand off stalled work). Claude is independent audit and release
+  oversight (anatomical/mechanics/positioning/visual review of every staged
+  render with specific corrections, integration PR audit, safeguard enforcement,
+  production verification and GitHub evidence, no re-audit of unchanged heads).
+  Continuous workflow: render → review → correct → integrate → test/audit →
+  deploy → verify live → update the two existing tracker docs (Shot List —
+  Most-Used First; Exercise Filming Checklist) → reprioritize by template
+  usage. Completion requires verified production deploy; GitHub #111 is
+  authoritative; approved renders continue while rejects are corrected in
+  parallel; no routine owner prompts; escalate only genuine blockers; $0.
+- **Changed files:** `CLAUDE.md` (standing render pipeline section), `QUEUE.md`
+  (operating-state bullet), `docs/handoffs/HANDOFF.md` (this handoff). No
+  workflow, guard, lock, permission, production-code or data change.
+- **Tests / output:** no code change; `git diff --check` clean and the
+existing governance guard tests remain the gate in CI.
+- **Open risks / next command:** governance paths require Claude's exact-head
+  `AUDIT-VERDICT: PASS ... auditor=Claude builder=Freebuff`, `tests` and
+  `governance-guard`; then squash-merge, verify the Deploy run and close the
+  records step. Separate render batch PRs (#239 and later) use their own exact
+  heads and audits.
+
 ## Permanent continuity procedure — all four agents (Issue #219)
 
 Use the latest assigned issue checkpoint for every active batch. Historical

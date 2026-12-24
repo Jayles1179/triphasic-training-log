@@ -29,6 +29,21 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   unchanged heads. Keep all current role, scope, approval and safety rules.
   This records-only amendment is pending independent audit, required checks
   and normal verification; see #219 for the current checkpoint.
+- **Permanent exercise render deployment (owner, 2026-12-24):** continuous
+  pipeline for every render batch under #111. Freebuff monitors incoming renders
+  and tickets, cross-checks the production manifest, integrates independently
+  approved renders across all matching templates, alternates and shared
+  libraries, removes outdated overrides, runs tests and opens one PR per batch;
+  Claude independently reviews staged renders for anatomy, mechanics,
+  positioning and visual consistency, audits integration PRs, merges/deploys/
+  verifies on exact-head PASS and records evidence. Workflow: render → review →
+  correct if needed → integrate → test and audit → deploy → verify live →
+  update the two existing tracker docs (Shot List — Most-Used First; Exercise
+  Filming Checklist) → reprioritize by template usage. Remove a key from the
+  filming queue only after verified production. GitHub #111 is authoritative;
+  no new queue/tracker, $0, no routine owner prompts; escalate only genuine
+  blockers. This records-only amendment is pending independent audit, required
+  checks and normal verification; see #219 for the record.
 - **Freeze:** lifted by Issue #209 (`GOVERNANCE-AUTHORIZED`, authorized by
   Jason 2026-12-22). `docs/governance/batch-lock.json` sets `freeze.active`
   to `false`; the batch stays `open`, and the markers and prefixes are
