@@ -45,8 +45,8 @@ async function until(fn, timeout = 8000, step = 25) {
 // ---------- Part A ----------
 const ctx = vm.createContext({ URLSearchParams });
 vm.runInContext(readFileSync(WEB + "exercise-videos.js", "utf8") +
-  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, cgaPhotorealDemos, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist };", ctx);
-const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, cgaPhotorealDemos, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist } = ctx.__v;
+  ";globalThis.__v = { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, cgaPhotorealDemos, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist, exerciseDemoHeld };", ctx);
+const { exerciseVideoURL, exerciseVideoLink, exerciseVideoEmbedURL, exerciseVideoButtonHTML, pinnedExerciseVideos, cgaOriginalDemos, cgaPhotoDemonstrations, cgaPhotorealDemos, exerciseInlineDemoHTML, cgaDemoPlaceholders, brandedDemoBlocklist, exerciseDemoHeld } = ctx.__v;
 const pins = Object.entries(pinnedExerciseVideos);
 const isPinned = name => Object.prototype.hasOwnProperty.call(pinnedExerciseVideos, name);
 const hasDemo = name => Object.hasOwn(cgaPhotoDemonstrations,name);
@@ -220,12 +220,14 @@ function auditDay(doc) {
     if (!link) { problems.push(`${label}: no video link`); return; }
     const name = link.dataset.exerciseVideo;
     exercises++;
-    if (Object.hasOwn(cgaPhotorealDemos,name)) {
+    if (exerciseDemoHeld(name)) {
+      if (link.dataset.demoUnavailable !== "true" || link.dataset.demoPhoto || link.dataset.videoId || link.dataset.videoLocal || link.dataset.videoPhotoreal) problems.push(name+": held demo exposes media");
+    } else if (Object.hasOwn(cgaPhotorealDemos,name)) {
       if (link.dataset.videoPhotoreal !== cgaPhotorealDemos[name] || link.dataset.videoId || link.dataset.videoLocal || link.dataset.demoPhoto) problems.push(`${name}: incorrect photoreal demo`);
     } else if (Object.hasOwn(cgaPhotoDemonstrations,name)) {
       if (link.dataset.demoPhoto !== cgaPhotoDemonstrations[name].slug || link.dataset.videoId || link.dataset.videoLocal) problems.push(`${name}: incorrect static demo`);
     } else problems.push(name+": missing original two-image guide");
-    if (link.getAttribute("href") !== exerciseVideoURL(name)) problems.push(`${name}: wrong href ${link.href}`);
+    if (link.getAttribute("href") !== (exerciseDemoHeld(name) ? "#demo-unavailable" : exerciseVideoURL(name))) problems.push(`${name}: wrong href ${link.href}`);
     if (link.classList.contains("exercise-video-link") && link.textContent !== name)
       problems.push(`${name}: link text ${link.textContent}`);
     if (label.startsWith("Alternative ") && label !== `Alternative ${name}`) problems.push(`${label}: links to ${name}`);
@@ -246,7 +248,10 @@ function auditDay(doc) {
     const name=card.querySelector(".cga-active-exercise-title")?.textContent.trim();
     if (!name || !card.querySelector("[data-next-set]")?.getAttribute("aria-label")?.endsWith(" of "+name)) problems.push("set card missing correct performed exercise title");
     const photo=card.querySelector(".cga-photo-guide");
-    if (name && Object.hasOwn(cgaPhotorealDemos,name)) {
+    if (name && exerciseDemoHeld(name)) {
+      const hold=card.querySelector(".cga-demo-placeholder");
+      if (!hold || hold.dataset.demoPlaceholder!==name || hold.querySelector("img,iframe,video") || !hold.nextElementSibling?.matches(".log-row")) problems.push(name+": incorrect held demo or logging placement");
+    } else if (name && Object.hasOwn(cgaPhotorealDemos,name)) {
       const demo=card.querySelector("details.inline-demo--photoreal");
       if (!demo || demo.dataset.inlineDemo!==name || demo.querySelector("img.inline-demo-poster--photoreal")?.getAttribute("src")!=="/cga-photoreal-"+cgaPhotorealDemos[name]+"-poster.webp" || demo.querySelector("video,iframe")) problems.push(name+": incorrect active photoreal demo");
       const logging=demo?.nextElementSibling;
@@ -338,6 +343,14 @@ try {
   for (const [name, guide] of Object.entries(cgaPhotoDemonstrations)) {
     if (Object.hasOwn(cgaPhotorealDemos,name)) continue; // photoreal reel is primary; verified below
     const path=exerciseVideoURL(name);
+    if (exerciseDemoHeld(name)) {
+      const asset=await fetch(origin+"/cga-photo-"+guide.slug+".webp");
+      const expected=readFileSync(SOURCE_DIR+"media/cga-photo-"+guide.slug+".webp");
+      check("(b) "+name+" held: original bytes retained, no displayed or external route",
+        path===null && asset.status===200 && expected.equals(Buffer.from(await asset.arrayBuffer())) &&
+        exerciseVideoEmbedURL(name)===null && !JSDOM.fragment(exerciseInlineDemoHTML(name)).querySelector("img,video,iframe"));
+      continue;
+    }
     const response=await fetch(origin+path);
     const local=WEB+path.slice(1);
     const expected=readFileSync(existsSync(local)?local:SOURCE_DIR+"media/"+path.slice(1)),actual=Buffer.from(await response.arrayBuffer());
@@ -403,7 +416,11 @@ try {
   for (const name of Object.keys(cgaPhotoDemonstrations)) {
     localDom.window.eval("exerciseVideoOpen("+JSON.stringify(name)+",null)");
     const d=localDoc.getElementById("demo-player");
-    if (Object.hasOwn(cgaPhotorealDemos,name)) {
+    if (exerciseDemoHeld(name)) {
+      check("(c) "+name+" held modal shows technique, no media",!!d && !d.querySelector("img,iframe,video") && d.querySelector(".demo-player-cue")?.textContent.includes("incline bench"));
+      localDom.window.eval("exerciseVideoClose()");
+      check("(c) "+name+" held modal closes",!d.hasAttribute("open"));
+    } else if (Object.hasOwn(cgaPhotorealDemos,name)) {
       const video=d?.querySelector("video");
       check("(c) "+name+" photoreal reel plays inside CGA",!!video && new URL(video.src).pathname===exerciseVideoURL(name) && !d.querySelector("iframe") && d.querySelector("h2")?.textContent===name);
       localDom.window.eval("exerciseVideoClose()");
