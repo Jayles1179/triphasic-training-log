@@ -338,6 +338,23 @@ async function sessionCookieValue(secret, accountId) {
     {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
   return base64url(await crypto.subtle.sign("HMAC", key, textEncoder.encode(accountId)));
 }
+// Page proof binds authenticated member/session and exact program; not a credential.
+const JOURNAL_CONTEXT_HEADER="X-CGA-Journal-Context", JOURNAL_REVISION_HEADER="X-CGA-Journal-Revision";
+async function journalContextFor(request,env,account,program){
+ return sessionCookieValue(env.SESSION_SECRET,JSON.stringify(["journal-context-v1",account.id,program,cookieValue(request,SESSION_COOKIE)]));
+}
+async function checkedJournalContext(request,env,account,program){
+ const supplied=request.headers.get(JOURNAL_CONTEXT_HEADER);
+ if(!supplied||!/^[A-Za-z0-9_-]{43}$/.test(supplied))return null;
+ const expected=await journalContextFor(request,env,account,program);
+ return constantTimeEqual(supplied,expected)?expected:null;
+}
+async function journalRevision(env,context,data){
+ return sessionCookieValue(env.SESSION_SECRET,JSON.stringify(["journal-revision-v1",context,data]));
+}
+const journalSlotForProgram=(key,program)=>sessionKeys.test(key)&&(program==="rpe"||!key.endsWith("-4"));
+const journalContextError=()=>json({error:"Training context changed. Reload the same account and program to reconnect your saved edits.",code:"JOURNAL_CONTEXT_CHANGED"},409);
+const journalRevisionError=()=>json({error:"The saved log changed. Your unsent edits must be reconciled before syncing.",code:"JOURNAL_REVISION_CHANGED"},409);
 function cookieValue(request, name) {
   for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
     const eq = part.indexOf("=");
@@ -377,6 +394,9 @@ function shellFor(account, fill = {}) {
     // slugs and program ids are registry keys, so the suffixed form
     // ("member:athlete") is attribute-safe as it stands.
     .replace("__JOURNAL_ACCOUNT__", fill.journalId ?? account.id)
+    .replace('<meta name="journal-account"',()=>fill.journalContext
+      ? '<meta name="journal-context" content="'+esc(fill.journalContext)+'">\n<meta name="journal-account"'
+      : '<meta name="journal-account"')
     // A member whose name-based ID was replaced (Batch 4) gets one extra
     // meta naming the old and new account IDs, so the app moves its
     // device cache (journal, drafts, settings) to the new keys.
@@ -749,6 +769,8 @@ const underagePage = account => `<!doctype html>
 // coach clearance already given is never undone by re-attesting.
 async function screeningSubmit(request, env, account) {
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  if(request.headers.get("Origin")!==new URL(request.url).origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json")return json({error:"Invalid request"},403);
+  if(account.underage)return json({error:"Account held by the age gate"},403);
   let body = null;
   try {
     body = await request.json();
@@ -768,15 +790,16 @@ async function screeningSubmit(request, env, account) {
   // The device computed the exact age from the full birth date; the
   // year alone also proves the hold whenever the gap is 17 or less.
   if (body?.underage === true || year - birthYear <= 17) {
-    await env.DB.prepare("UPDATE accounts SET birth_year = ?, underage = 1 WHERE user_id = ?")
+    await env.DB.prepare("UPDATE accounts SET birth_year = ?, underage = 1 WHERE user_id = ? AND underage = 0")
       .bind(birthYear, account.id).run();
     return json({ok:true, status:"underage"});
   }
   const status = account.coachCleared ? "cleared"
     : answers.some(Boolean) ? "pending_clearance" : "cleared";
-  await env.DB.prepare(
-    "UPDATE accounts SET birth_year = ?, screen_status = ?, screened_at = ?, underage = 0 WHERE user_id = ?")
-    .bind(birthYear, status, new Date().toISOString(), account.id).run();
+  const updated=await env.DB.prepare(
+    "UPDATE accounts SET birth_year = ?, screen_status = ?, screened_at = ? WHERE user_id = ? AND underage = 0 RETURNING user_id")
+    .bind(birthYear,status,new Date().toISOString(),account.id).first();
+  if(!updated)return json({error:"Account held by the age gate"},403);
   return json({ok:true, status});
 }
 // The program a member is pointed to first: an App Store member's latest
@@ -858,33 +881,62 @@ async function finderRoute(request, env, account, url) {
     url.searchParams.get("personal") === "1" && profile.pathway && profile.minutes ? cgaProgramMatch.profileMatch(profile) : null;
   return finderResponse(finderPage(account, entitlements, answers, result, profile));
 }
-async function programsRoute(request, env, account, url) {
-  if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
-  if (!account.member) return Response.redirect(new URL("/", url));
-  const entitlements = await memberEntitlements(env, account.id);
-  const wanted = url.searchParams.get("p");
-  if (wanted) {
-    // Selection is validated against the live entitlement set; an
-    // unowned or unknown program never sets the cookie — the member
-    // simply lands back on the picker.
-    if (memberProgram(wanted) && entitlements.includes(wanted)) {
-      const cookie = PROGRAM_COOKIE + "=" + wanted + "." +
-        await sessionCookieValue(env.SESSION_SECRET, `program:${account.id}:${wanted}`) +
-        "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + SESSION_MAX_AGE;
-      return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/", "Set-Cookie":cookie}});
-    }
-    return Response.redirect(new URL("/programs", url));
-  }
-  if (entitlements.length < 2) return Response.redirect(new URL("/", url));
-  return new Response(pickerPage(account, entitlements, await recommendedProgram(env, account)),
-    {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+// Persisted unfinished workouts hold selection across the same owner's
+// indexed journal IDs. No switch changes any training history.
+function hasUnfinishedWorkout(data){
+ if(!object(data))return true;
+ if(data.sessions===undefined)return false;
+ if(!object(data.sessions))return true;
+ return Object.values(data.sessions).some(record=>!object(record)||!record.finished&&(
+  record.workoutStartedAt!=null||record.workoutPausedAt!=null||record.workoutElapsedMs!=null||
+  record.circuitStartedAt!=null||record.circuitElapsedMs!=null||
+  object(record.sets)&&Object.values(record.sets).some(group=>object(group)&&Object.values(group).some(entry=>object(entry)&&Object.keys(entry).length))));
+}
+async function accountWorkoutOpen(env,account){
+ const {results}=await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?) LIMIT 25").bind(account.id,account.id+":",account.id+";").all();
+ return results.length>=25||results.some(row=>{try{return hasUnfinishedWorkout(JSON.parse(row.data));}catch{return true;}});
+}
+function confirmProgramPage(program,context){
+ const name=memberProgram(program)?.name??program;
+ return finderResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm program · CGA Athletics</title><style>${pickerStyle}</style></head><body><main><h1>Switch to ${esc(name)}?</h1><p>Your existing training history stays with its original program. Finish or reset any unfinished workout before switching.</p><form method="post" action="/programs"><input type="hidden" name="p" value="${esc(program)}"><input type="hidden" name="context" value="${esc(context)}"><button type="submit">Confirm program</button></form><a class="finder-link" href="/programs">Back to programs</a><a class="finder-link" href="/">Return to workout</a></main></body></html>`);
+}
+async function programsRoute(request,env,account,url){
+ if(!["GET","POST"].includes(request.method))return json({error:"Method not allowed"},405);
+ if(!account.member)return Response.redirect(new URL("/",url));
+ if(account.underage)return request.method==="GET"?finderResponse(underagePage(account)):json({error:"Account held by the age gate"},403);
+ const resolved=await resolveMemberProgram(request,env,account);
+ if(resolved.kind==="inactive")return request.method==="GET"?Response.redirect(new URL("/",url)):json({error:"Membership not available"},403);
+ const entitlements=resolved.entitlements;
+ const switchProof=wanted=>journalContextFor(request,env,account,JSON.stringify(["switch",resolved.kind==="one"?resolved.program:resolved.kind,wanted]));
+ if(request.method==="POST"){
+  if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/x-www-form-urlencoded")return json({error:"Invalid request"},403);
+  let form;try{form=await request.formData();}catch{return json({error:"Invalid program selection"},400);}
+  const wanted=form.get("p"),proof=form.get("context");
+  if(typeof wanted!=="string"||!memberProgram(wanted)||!entitlements.includes(wanted))return json({error:"Program not available"},403);
+  if(typeof proof!=="string"||proof.length!==43||!constantTimeEqual(proof,await switchProof(wanted)))return journalContextError();
+  if((resolved.kind!=="one"||resolved.program!==wanted)&&await accountWorkoutOpen(env,account))
+   return json({error:"Finish or reset the unfinished workout before switching programs."},409);
+  const cookie=PROGRAM_COOKIE+"="+wanted+"."+await sessionCookieValue(env.SESSION_SECRET,`program:${account.id}:${wanted}`)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age="+SESSION_MAX_AGE;
+  return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/","Set-Cookie":cookie}});
+ }
+ const wanted=url.searchParams.get("p");
+ if(wanted){
+  if(memberProgram(wanted)&&entitlements.includes(wanted))return confirmProgramPage(wanted,await switchProof(wanted));
+  return Response.redirect(new URL("/programs",url));
+ }
+ if(entitlements.length<2)return Response.redirect(new URL("/",url));
+ return finderResponse(pickerPage(account,entitlements,await recommendedProgram(env,account)));
 }
 
-async function journal(request, env, userId, url) {
-  if (request.method === "GET") {
-    const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
-    return json(row ? JSON.parse(row.data) : {sessions:{}, conditioning:{}});
-  }
+async function journal(request,env,userId,url,memberContext=null){
+ const respond=async raw=>{
+  const body=raw==null?{sessions:{},conditioning:{}}:JSON.parse(raw);
+  return memberContext?Response.json(body,{headers:{...responseHeaders,[JOURNAL_REVISION_HEADER]:await journalRevision(env,memberContext.scope,raw)}}):json(body);
+ };
+ if(request.method==="GET"){
+  const row=await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
+  return respond(row?.data??null);
+ }
   if (request.method !== "PATCH") return json({error:"Method not allowed"}, 405);
   if (request.headers.get("Origin") !== url.origin ||
       request.headers.get("Content-Type")?.split(";")[0] !== "application/json") {
@@ -912,6 +964,31 @@ async function journal(request, env, userId, url) {
     return json({error:"Invalid JSON"}, 400);
   }
   if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
+  if(memberContext){
+   if((Object.hasOwn(patch,"program")&&patch.program!==memberContext.program)||Object.keys(patch.sessions??{}).some(key=>!journalSlotForProgram(key,memberContext.program)))return json({error:"Invalid program or workout slot"},400);
+   const revision=request.headers.get(JOURNAL_REVISION_HEADER);
+   if(!revision||!/^[A-Za-z0-9_-]{43}$/.test(revision))return journalRevisionError();
+   const current=await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
+   const raw=current?.data??null,expected=await journalRevision(env,memberContext.scope,raw);
+   if(!constantTimeEqual(revision,expected)){
+    // Lost ACK: only an exact effective no-op may succeed on a stale revision.
+    if(raw!=null){
+     const simulated=await env.DB.prepare(`SELECT ${journalPatchExpression("?1",patch)} AS data`).bind(raw,JSON.stringify(patch)).first();
+     if(simulated?.data===raw)return respond(raw);
+    }
+    return journalRevisionError();
+   }
+   // Re-check the authoritative account/session/grant in the same write,
+   // including a concurrent age hold or entitlement revocation.
+   const saved=await env.DB.prepare(`INSERT INTO training_logs(user_id,data)
+     SELECT ?1,${journalPatchExpression("'{}'",patch)} WHERE EXISTS(
+       SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
+       WHERE a.user_id=?4 AND a.session_hash=?5 AND a.disabled=0 AND a.underage=0 AND e.program=?6)
+     ON CONFLICT(user_id) DO UPDATE SET data=${journalPatchExpression("training_logs.data",patch)} WHERE training_logs.data IS ?3 RETURNING data`)
+     .bind(userId,JSON.stringify(patch),raw,memberContext.accountId,memberContext.sessionValue,memberContext.program).first();
+   if(!saved)return journalRevisionError();
+   return respond(saved.data);
+  }
   const row = await env.DB.prepare(`
     INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
     ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}
@@ -942,7 +1019,8 @@ const ACHIEVEMENT_INDEX = `CREATE UNIQUE INDEX IF NOT EXISTS achievements_one_pe
 const validAward = value => object(value) && typeof value.sessionKey === "string" &&
   /^\d{1,2}-\d$/.test(value.sessionKey) && typeof value.trophyId === "string" &&
   /^[a-z]{2,12}-\d{1,8}$/.test(value.trophyId);
-async function achievements(request, env, userId, url) {
+async function achievements(request,env,userId,url,memberContext=null){
+  const program=memberContext?.program??null;
   await env.DB.prepare(ACHIEVEMENT_TABLE).run();
   await env.DB.prepare(ACHIEVEMENT_INDEX).run();
   const list = async () => {
@@ -965,7 +1043,7 @@ async function achievements(request, env, userId, url) {
   } catch {
     return json({error:"Invalid JSON"}, 400);
   }
-  if (!object(body) || !Array.isArray(body.awards) || body.awards.length > 64 || !body.awards.every(validAward)) {
+  if (!object(body) || !Array.isArray(body.awards) || body.awards.length > 64 || !body.awards.every(award=>validAward(award)&&(!program||journalSlotForProgram(award.sessionKey,program)))) {
     return json({error:"Invalid award fields"}, 400);
   }
   const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
@@ -974,8 +1052,17 @@ async function achievements(request, env, userId, url) {
   let refused = 0;
   for (const award of body.awards) {
     if (!sessions[award.sessionKey]?.finished) { refused++; continue; }
-    await env.DB.prepare("INSERT OR IGNORE INTO achievements (user_id, session_key, trophy_id, awarded_at) VALUES (?, ?, ?, ?)")
-      .bind(userId, award.sessionKey, award.trophyId, now).run();
+    if(memberContext){
+      const path='$.sessions."'+award.sessionKey+'".finished';
+      const saved=await env.DB.prepare(`INSERT OR IGNORE INTO achievements(user_id,session_key,trophy_id,awarded_at)
+        SELECT ?1,?2,?3,?4 WHERE EXISTS(SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
+          WHERE a.user_id=?5 AND a.session_hash=?6 AND a.disabled=0 AND a.underage=0 AND e.program=?7)
+          AND EXISTS(SELECT 1 FROM training_logs WHERE user_id=?1 AND json_extract(data,?8) IS NOT NULL)`)
+        .bind(userId,award.sessionKey,award.trophyId,now,memberContext.accountId,memberContext.sessionValue,program,path).run();
+    } else {
+      await env.DB.prepare("INSERT OR IGNORE INTO achievements (user_id, session_key, trophy_id, awarded_at) VALUES (?, ?, ?, ?)")
+        .bind(userId,award.sessionKey,award.trophyId,now).run();
+    }
   }
   const listed = await list();
   const payload = await listed.json();
@@ -1519,6 +1606,7 @@ async function membersStation(request, env) {
         notice = `${esc(row.display_name)} no longer has ${esc(entry.name)}. Their journal in it is kept, and comes back if you grant it again.`;
       }
     } else if (action === "screenclear" || action === "screenreset") {
+      if(request.headers.get("Origin")!==new URL(request.url).origin)return json({error:"Invalid request"},403);
       const id = String(form.get("user_id") ?? "");
       const row = await env.DB.prepare("SELECT user_id, display_name FROM accounts WHERE user_id = ?").bind(id).first();
       if (!row) {
@@ -2199,6 +2287,7 @@ const worker = {
             {status:200, headers:{...responseHeaders, "Content-Type":"application/json", "Cache-Control":"no-store"}});
         }
         if (request.method !== "PUT") return json({error:"Method not allowed"}, 405);
+        if(account.member&&(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json"))return json({error:"Invalid request"},403);
         if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
         let body = null;
         try { body = await request.json(); } catch { body = null; }
@@ -2241,13 +2330,15 @@ const worker = {
         // account id; each further program has its own). No resolved
         // program — none granted, or a choice still to make — means
         // no journal access at all.
-        let userId = account.id;
-        if (account.member) {
-          const resolved = await resolveMemberProgram(request, env, account);
-          if (resolved.kind !== "one") return json({error:"Program not available"}, 403);
-          userId = journalIdFor(account, resolved.program);
+        let userId=account.id,memberContext=null;
+        if(account.member){
+          const resolved=await resolveMemberProgram(request,env,account);
+          if(resolved.kind!=="one")return json({error:"Program not available"},403);
+          const context=await checkedJournalContext(request,env,account,resolved.program);
+          if(!context)return journalContextError();
+          userId=journalIdFor(account,resolved.program);memberContext={context,scope:JSON.stringify([account.id,resolved.program]),program:resolved.program,accountId:account.id,sessionValue:cookieValue(request,SESSION_COOKIE)};
         }
-        return await journal(request, env, userId, url);
+        return await journal(request,env,userId,url,memberContext);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }
@@ -2259,13 +2350,14 @@ const worker = {
       try {
         // Same program resolution as the journal: achievements belong to
         // the journal id the request resolves to.
-        let userId = account.id;
-        if (account.member) {
-          const resolved = await resolveMemberProgram(request, env, account);
-          if (resolved.kind !== "one") return json({error:"Program not available"}, 403);
-          userId = journalIdFor(account, resolved.program);
+        let userId=account.id,memberContext=null;
+        if(account.member){
+          const resolved=await resolveMemberProgram(request,env,account);
+          if(resolved.kind!=="one")return json({error:"Program not available"},403);
+          if(!await checkedJournalContext(request,env,account,resolved.program))return journalContextError();
+          userId=journalIdFor(account,resolved.program);memberContext={program:resolved.program,accountId:account.id,sessionValue:cookieValue(request,SESSION_COOKIE)};
         }
-        return await achievements(request, env, userId, url);
+        return await achievements(request,env,userId,url,memberContext);
       } catch {
         return json({error:"Achievements temporarily unavailable"}, 503);
       }
@@ -2415,7 +2507,8 @@ const worker = {
           {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
       }
       content = shellFor({id:account.id, program:resolved.program}, {
-        journalId:journalIdFor(account, resolved.program),
+        journalId:journalIdFor(account,resolved.program),
+        journalContext:await journalContextFor(request,env,account,resolved.program),
         movedFrom:await movedFromId(env, account.id),
         screening:screeningFillFor(account),
         programsLink:resolved.entitlements.length > 1
