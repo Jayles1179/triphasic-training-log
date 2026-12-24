@@ -1950,3 +1950,49 @@ body.cga-end-summary header.top #journal-status,body.cga-end-notes header.top #j
   body.journal-action-active.cga-takeover:not(.cga-circuit){display:flex;flex-direction:column}
   body.journal-action-active.cga-takeover:not(.cga-circuit)>main.shell{flex:1 1 0;height:auto;min-height:0}
 }
+
+/* PIVOT — Adapt. Align. Advance. Compact CGA Coach card, accessible shadow box,
+   follow-up card. Uses the existing theme tokens so dark and light (Megan's
+   light theme) work without a second palette. Mobile-safe: the dialog body
+   scrolls on its own and the close control stays visible. */
+.cga-pivot-card{border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:10px;padding:12px 14px;margin:12px 0;background:var(--panel);color:var(--ink)}
+.cga-pivot-card strong{display:block;color:var(--orange);letter-spacing:.06em;font-size:.84rem;margin-bottom:4px}
+.cga-pivot-card p{margin:0 0 10px;font-size:.88rem}
+.cga-pivot-backdrop{position:fixed;inset:0;z-index:130;display:flex;align-items:center;justify-content:center;background:rgba(4,10,18,.72);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.cga-pivot-backdrop[hidden]{display:none!important}
+.cga-pivot-dialog{width:min(580px,100%);max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom)));display:flex;flex-direction:column;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.55);overflow:hidden}
+.cga-pivot-dialog:focus{outline:none}
+.cga-pivot-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 16px max(10px,env(safe-area-inset-top,10px));border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.cga-pivot-head h2{margin:2px 0 0;font-size:1.2rem;letter-spacing:-.01em}
+.cga-pivot-close{min-height:44px;min-width:44px;flex:none;font-size:.86rem;padding:8px 12px}
+.cga-pivot-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px max(18px,env(safe-area-inset-bottom,18px));overscroll-behavior:contain}
+.cga-pivot-body h3{margin:4px 0 8px;font-size:1.08rem}
+.cga-pivot-prefill{background:var(--field-bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.86rem}
+.cga-pivot-group{border:0;margin:0 0 12px;padding:0;min-width:0}
+.cga-pivot-group legend{font-weight:800;font-size:.86rem;letter-spacing:.03em;margin-bottom:6px;color:var(--muted)}
+.cga-pivot-grid,.cga-pivot-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cga-pivot-choice{min-height:48px;font-size:.88rem;line-height:1.2;align-items:flex-start;text-align:left}
+.cga-pivot-choice small{display:block;color:var(--muted);font-weight:500;margin-top:3px}
+.cga-pivot-choice.selected{outline:2px solid var(--orange);outline-offset:1px}
+.cga-pivot-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.cga-pivot-fields input[type=number],.cga-pivot-fields select{width:100%;min-width:0}
+.cga-pivot-check{display:flex;align-items:center;gap:10px;min-height:44px;grid-column:1/-1;color:var(--ink);font-size:.9rem}
+.cga-pivot-check input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--orange)}
+.cga-pivot-edit{margin:4px 0 10px}
+.cga-pivot-edit summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--accent)}
+.cga-pivot-evidence,.cga-pivot-evidence summary{font-size:.88rem}
+.cga-pivot-evidence summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:750;color:var(--accent)}
+.cga-pivot-evidence ul,.cga-pivot-steps,.cga-pivot-bridge-list{padding-left:1.2rem;color:var(--muted);font-size:.88rem}
+.cga-pivot-result[data-coaching-tone="stop"]{border-left:4px solid #ff998a;padding-left:10px}
+.cga-pivot-result[data-coaching-tone="recovery"]{border-left:4px solid var(--orange);padding-left:10px}
+.cga-pivot-bridge{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--field-bg)}
+.cga-pivot-answers{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.cga-pivot-answers .button{flex:1 1 160px}
+.cga-pivot-followup{border-left:4px solid var(--orange)}
+.cga-pivot-followup h3{font-size:1.05rem;margin:4px 0}
+.cga-pivot-followup-result{border-left:4px solid var(--orange)}
+html[data-program="megan"] .cga-pivot-backdrop{background:rgba(46,34,53,.46)}
+html[data-program="megan"] .cga-pivot-dialog{box-shadow:0 24px 64px rgba(46,34,53,.28)}
+@media(max-width:520px){.cga-pivot-grid,.cga-pivot-options,.cga-pivot-fields{grid-template-columns:1fr}.cga-pivot-dialog{width:100%;border-radius:12px}.cga-pivot-head{padding:12px}.cga-pivot-body{padding:12px 12px max(16px,env(safe-area-inset-bottom,16px))}}
+@media(max-height:560px){.cga-pivot-dialog{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
+.cga-pivot-head{padding-top:8px;padding-bottom:8px}}

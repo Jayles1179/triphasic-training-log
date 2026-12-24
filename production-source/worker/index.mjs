@@ -2581,6 +2581,18 @@ const worker = {
         return json({error:"Achievements temporarily unavailable"}, 503);
       }
     }
+    if (url.pathname === "/api/pivot") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (account.underage) return json({error:"Account held by the age gate"}, 403);
+      // Every PIVOT write binds the page's signed-in account and session (#260).
+      if (request.method === "POST" && !await checkedAccountContext(request, env, account)) return accountContextError();
+      try {
+        return await pivotAPI(request, env, account, url);
+      } catch {
+        return json({error:"PIVOT is temporarily unavailable"}, 503);
+      }
+    }
     if (url.pathname === "/api/trainer" || url.pathname === "/trainer-record") {
       if (!account) return url.pathname === "/trainer-record"
         ? Response.redirect(new URL("/signin", url)) : json({error:"Sign-in required"}, 401);

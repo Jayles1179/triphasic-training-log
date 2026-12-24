@@ -88,8 +88,10 @@ function cgaUnloadNote(program) {
     ? "Unload week: today's circuit runs at the LOW level — a shorter clock and fewer rounds — at an easy pace. A planned lighter week every four weeks helps you recover and come back stronger."
     : "Unload week: weights start at about 75% of your last working weight, every exercise has half the sets, and heavy barbell lifts start as an easier version. A planned lighter week every four weeks helps you recover and come back stronger.";
 }
-function cgaUnloadSession(session, week, record) {
-  if (!session || !Array.isArray(session.exercises) || !cgaIsUnloadWeek(week)) return session;
+function cgaUnloadSession(session, week, record, forced = false) {
+  // forced is used only by the optional PIVOT 7-day bridge / recovery window,
+  // which reuses these exact unload rules on a non-unload week.
+  if (!session || !Array.isArray(session.exercises) || (!forced && !cgaIsUnloadWeek(week))) return session;
   // A day already started under the old plan keeps exactly what it had.
   if (typeof cgaLegacyRecord === "function" && cgaLegacyRecord(week, record)) return session;
   const program = cgaProgramName();
@@ -155,7 +157,8 @@ const cgaTemplateRecommendLift = recommendLift;
 // eslint-disable-next-line no-global-assign
 recommendLift = function (sessions, week, day, exercise) {
   const history = cgaWithoutUnloadSessions(sessions, week);
-  if (!cgaIsUnloadWeek(week) || !exercise?.weighted || cgaIsTestExercise(exercise) || cgaProgramName() === "furnace")
+  const bridge = !cgaIsUnloadWeek(week) && typeof cgaPivotBridgeActive === "function" && cgaPivotBridgeActive();
+  if ((!cgaIsUnloadWeek(week) && !bridge) || !exercise?.weighted || cgaIsTestExercise(exercise) || cgaProgramName() === "furnace")
     return cgaTemplateRecommendLift(history, week, day, exercise);
   const last = cgaLastWorkingLoad(history, week, day, exercise);
   if (!last) return null;
@@ -163,6 +166,8 @@ recommendLift = function (sessions, week, day, exercise) {
   const weight = Math.max(step, Math.floor(last.load * CGA_UNLOAD_LOAD / step) * step);
   // Shape matches the templates' own suggestions (the weight box shows
   // "<direction> · Start at <weight>" and "Week <week> top logged load").
-  return { weight, units: " lb", direction: "Lighter (unload week)", attempted: last.load, week: last.week, unload: true,
-    reason: "Unload week: start at 75% of that weight, rounded down." };
+  return { weight, units: " lb", direction: bridge ? "Lighter (7-day bridge)" : "Lighter (unload week)", attempted: last.load, week: last.week,
+    unload: true, bridge,
+    reason: bridge ? "7-day bridge: start at 75% of that weight, rounded down (same rule as an unload week)."
+      : "Unload week: start at 75% of that weight, rounded down." };
 };
