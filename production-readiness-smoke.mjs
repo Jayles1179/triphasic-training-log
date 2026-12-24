@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {assertDemoOrKnownHold} from './test-harness/known-demo-hold-contract.mjs';
 const origin='https://app.cgaathletics.fit';
 const pin=process.env.CGA_TEST_PIN;
 if(!pin) throw new Error('CGA_TEST_PIN is not configured');
@@ -294,25 +295,44 @@ assert.ok(guidanceAssets[3].includes('data-cga-density="learn"')&&guidanceAssets
 assert.ok(guidanceAssets[4].includes('.cga-learn-note')&&guidanceAssets[4].includes('.cga-quick-answer'));
 const afterQuickRecord=await (await request(trainer,{headers})).json();
 assert.equal(afterQuickRecord.checkins.length,trainingRecord.checkins.length,'Quick help unexpectedly saved a check-in');
-const originalGuideNames=vm.runInContext('Object.keys(cgaPhotoDemonstrations)',guidanceContext);
-assert.equal(originalGuideNames.length,402);
-const uniqueGuidePaths=new Set();
-// Limit concurrency to avoid hammering the public app; compare bytes on the live host.
-for (const name of originalGuideNames) {
-  const html=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(name)+')',guidanceContext);
-  assert.doesNotMatch(html,/External video|youtube/);
-  const path=vm.runInContext('exerciseVideoURL('+JSON.stringify(name)+')',guidanceContext);
-  if (path.startsWith('/cga-photoreal-')) {
-    // REC-VIS-002 Tranche 1: photoreal reel is primary over the photo guide.
-    assert.match(html,/inline-demo--photoreal/,name);
-    uniqueGuidePaths.add(path);
-    uniqueGuidePaths.add(path.replace(/\.mp4$/,'-poster.webp'));
-  } else {
-    assert.match(html,/data-photo-exercise=/,name);
-    uniqueGuidePaths.add(path);
+// Run against the byte-identical live video asset, not a separate registry.
+function verifyLiveGuideCatalog(context) {
+  const api=vm.runInContext('({exerciseDemoHolds,exerciseDemoHeld,exerciseVideoPin,exerciseVideoURL,exerciseVideoEmbedURL,exercisePhotoFor,cgaPhotoDemonstrations,exerciseTechniqueCue,exerciseInlineDemoHTML,exerciseVideoLink,exerciseVideoButtonHTML})',context);
+  const originalGuideNames=Object.keys(api.cgaPhotoDemonstrations);
+  assert.equal(originalGuideNames.length,402);
+  const heldNames=Object.keys(api.exerciseDemoHolds);
+  assert.ok(heldNames.length===0||(heldNames.length===1&&heldNames[0]==='Bench-supported dumbbell row'),'Unreviewed demonstration hold');
+  const verifiedHolds=new Set();
+  const uniqueGuidePaths=new Set();
+  for(const name of originalGuideNames) {
+    const html=api.exerciseInlineDemoHTML(name);
+    assert.doesNotMatch(html,/External video|youtube/);
+    const path=api.exerciseVideoURL(name);
+    if(path===null) {
+      // Only the positive exact #111/#256 hold contract permits a null path.
+      assert.ok(name==='Bench-supported dumbbell row'&&api.exerciseDemoHeld(name),name+': missing demonstration path');
+      assertDemoOrKnownHold(api,name);
+      verifiedHolds.add(name);
+      continue;
+    }
+    assert.ok(!api.exerciseDemoHeld(name),name+': held demonstration still exposes media');
+    assert.equal(typeof path,'string',name+': invalid demonstration path');
+    if(path.startsWith('/cga-photoreal-')) {
+      assert.match(path,/^\/cga-photoreal-[a-z0-9-]+\.mp4$/,name);
+      assert.match(html,/inline-demo--photoreal/,name);
+      uniqueGuidePaths.add(path);
+      uniqueGuidePaths.add(path.replace(/\.mp4$/,'-poster.webp'));
+    } else {
+      assert.equal(path,'/cga-photo-'+api.cgaPhotoDemonstrations[name].slug+'.webp',name);
+      assert.match(html,/data-photo-exercise=/,name);
+      uniqueGuidePaths.add(path);
+    }
   }
+  assert.deepEqual([...verifiedHolds],heldNames,'Unverified or orphaned demonstration hold');
+  return {originalGuideNames,guidePaths:[...uniqueGuidePaths],verifiedHolds};
 }
-const guidePaths=[...uniqueGuidePaths];
+const {originalGuideNames,guidePaths,verifiedHolds}=verifyLiveGuideCatalog(guidanceContext);
+// Limit concurrency to avoid hammering the public app; compare bytes on the live host.
 for(let i=0;i<guidePaths.length;i+=12) await Promise.all(guidePaths.slice(i,i+12).map(async path=>{
   const localWeb=new URL('./production-source/web'+path,import.meta.url);
   const expected=await readFile(localWeb).catch(e=>{if(e.code!=='ENOENT')throw e;return readFile(new URL('./production-source/media'+path,import.meta.url));});
@@ -327,14 +347,16 @@ const guideManifest=JSON.parse(await readFile(new URL('./artifacts/missing-demos
 const realisticGuides=guideManifest.entries.filter(entry=>entry.source==="original AI-generated photorealistic two-phase exercise demonstration");
 assert.ok(realisticGuides.length>0);
 for(const entry of realisticGuides) {
+  if(verifiedHolds.has(entry.exercise)) continue; // exact reviewed non-media hold only
   const realCard=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(entry.exercise)+')',guidanceContext);
   if (realCard.includes('inline-demo--photoreal')) continue; // Tranche 1 reel supersedes the photo guide
   assert.ok(realCard.includes('/cga-photo-'+entry.slug+'.webp'),entry.exercise);
   assert.ok(realCard.includes(`width="${entry.width}" height="${entry.height}"`),entry.exercise);
   assert.match(realCard,/AI-generated photo guide/,entry.exercise);
 }
-console.log('LIVE REALISTIC EXERCISE CARDS: '+realisticGuides.length+' exact-name two-pose photos rendered by the workout template and served byte-identical');
-console.log('LIVE ORIGINAL GUIDE COVERAGE: '+originalGuideNames.length+' exact names, '+guidePaths.length+' unique first-party WebP images, zero missing, every asset byte-identical');
+console.log('LIVE REALISTIC EXERCISE CARDS: '+realisticGuides.filter(entry=>!verifiedHolds.has(entry.exercise)).length+' exact-name photo guides or primary reels verified');
+console.log('LIVE ORIGINAL GUIDE COVERAGE: '+originalGuideNames.length+' exact names, '+guidePaths.length+' unique first-party media assets byte-identical, '+verifiedHolds.size+' exact reviewed safety hold(s), zero unexpected missing guides');
+for(const name of verifiedHolds) console.log('LIVE SAFETY HOLD: '+name+' — technique-only, no media or external link');
 {
 }
 assert.ok(guidanceAssets[3].includes('class="cga-active-exercise-title"'));
