@@ -1,8 +1,8 @@
 // #259: defensive isolation acceptance; ONLY synthetic accounts in ephemeral
 // SQLite and an in-process Worker. No network, no real member or secrets.
 // Build once before node --test (like member-id-migration.test.mjs).
-// Positive page-context binding transport remains pending the owner contract;
-// the denial/unchanged-history assertions below are independent of its shape.
+// #260 continuation: page context and revision are obtained from genuine
+// served synthetic member shell and GET response. No token minting or mocks.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
@@ -39,9 +39,11 @@ function updateCookie(cookie,response){
  }
  return [...map].map(([k,v])=>k+"="+v).join("; ");
 }
-const send=(path,{cookie="",method="GET",body,form,requestOrigin=origin}={})=>{
+const send=(path,{cookie="",method="GET",body,form,requestOrigin=origin,context,revision}={})=>{
  const headers=new Headers({Cookie:cookie});
  if(requestOrigin!==null)headers.set("Origin",requestOrigin);
+ if(context!==undefined)headers.set("X-CGA-Journal-Context",context);
+ if(revision!==undefined)headers.set("X-CGA-Journal-Revision",revision);
  if(body!==undefined)headers.set("Content-Type","application/json");
  if(form!==undefined)headers.set("Content-Type","application/x-www-form-urlencoded");
  return worker.fetch(new Request(new URL(path,origin),{method,headers,redirect:"manual",
@@ -59,7 +61,7 @@ async function member(name,all=true){
  assert.ok(pin,"synthetic account created");
  const id=db.prepare("SELECT user_id FROM accounts WHERE display_name=?").get(name)?.user_id;
  assert.ok(id);
- return {id,cookie:await signIn(pin)};
+ return {id,pin,cookie:await signIn(pin)};
 }
 function field(html,name){
  const dom=new JSDOM(html);
@@ -171,6 +173,144 @@ for(const [label,cookie] of [["different program",second],["different signed-in 
   });
  }
 }
+// Actual served scope and revision; values remain in memory and are never
+// printed, manufactured, or written to disk.
+async function contextFor(cookie,program){
+ const response=await send("/",{cookie});
+ assert.equal(response.status,200);
+ const html=await response.text();
+ assert.equal(field(html,"program-id"),program);
+ const context=field(html,"journal-context");
+ assert.ok(typeof context==="string"&&context.length>0,"authenticated shell supplies page context");
+ return context;
+}
+async function boundJournal(cookie,context){
+ const response=await send("/api/journal",{cookie,context});
+ assert.equal(response.status,200,"own bound journal read allowed");
+ const revision=response.headers.get("X-CGA-Journal-Revision");
+ assert.ok(typeof revision==="string"&&revision.length>0,"own revision issued");
+ return {revision,data:await response.json()};
+}
+function assertOtherScopesUnchanged(before,ownId){
+ const after=snapshot();
+ assert.deepEqual(after.journals.filter(r=>r.user_id!==ownId),before.journals.filter(r=>r.user_id!==ownId));
+ assert.deepEqual(after.achievements.filter(r=>r.user_id!==ownId),before.achievements.filter(r=>r.user_id!==ownId));
+}
+test("fresh bound journal loads its own history and permits idempotent same-scope save/retry",async()=>{
+ seed();const before=snapshot(),context=await contextFor(first,"rpe"),initial=await boundJournal(first,context);
+ assert.equal(initial.data.sessions["0-0"].note,"private-fixture-0");
+ const body={program:"rpe",sessions:{"0-1":{note:"new synthetic entry",sets:{squat:{"0":{load:5,value:5,rpe:3,done:true}}}}}};
+ const write=await send("/api/journal",{cookie:first,context,revision:initial.revision,method:"PATCH",body});
+ assert.equal(write.status,200);
+ const nextRevision=write.headers.get("X-CGA-Journal-Revision");
+ assert.ok(nextRevision&&nextRevision!==initial.revision,"revision advanced on a change");
+ const own=await write.json();assert.equal(own.sessions["0-1"].note,"new synthetic entry");
+ assert.equal(own.sessions["0-0"].note,"private-fixture-0","older history retained");
+ const saved=snapshot();
+ const duplicate=await send("/api/journal",{cookie:first,context,revision:initial.revision,method:"PATCH",body});
+ assert.equal(duplicate.status,200,"exact retry is a no-op");
+ assert.equal(duplicate.headers.get("X-CGA-Journal-Revision"),nextRevision);
+ assert.deepEqual(snapshot(),saved,"duplicate retry must not change stored history");
+ const freshContext=await contextFor(first,"rpe"),reloaded=await boundJournal(first,freshContext);
+ assert.equal(reloaded.revision,nextRevision);
+ assert.deepEqual(reloaded.data,own);
+ assertOtherScopesUnchanged(before,A.id);
+});
+test("a non-duplicate queued save with an old revision cannot overwrite a newer save",async()=>{
+ seed();const context=await contextFor(first,"rpe"),initial=await boundJournal(first,context);
+ const newer=await send("/api/journal",{cookie:first,context,revision:initial.revision,method:"PATCH",body:{sessions:{"0-1":{note:"newer synthetic entry"}}}});
+ assert.equal(newer.status,200);const saved=snapshot();
+ const delayed=await send("/api/journal",{cookie:first,context,revision:initial.revision,method:"PATCH",body:{sessions:{"0-1":{note:"older synthetic entry"}}}});
+ assert.equal(delayed.status,409);
+ assert.deepEqual(snapshot(),saved);
+ const refreshed=await contextFor(first,"rpe");
+ assert.equal((await boundJournal(first,refreshed)).data.sessions["0-1"].note,"newer synthetic entry");
+});
+test("a delayed reset may not remove a workout that was reopened and changed",async()=>{
+ seed();const context=await contextFor(first,"rpe"),initial=await boundJournal(first,context);
+ const body={sessions:{"0-0":{finished:null,workoutStartedAt:Date.now(),note:"resumed synthetic workout"}}};
+ const newer=await send("/api/journal",{cookie:first,context,revision:initial.revision,method:"PATCH",body});
+ assert.equal(newer.status,200);const saved=snapshot();
+ const staleReset=await send("/api/journal",{cookie:first,context,revision:initial.revision,method:"PATCH",body:{sessions:{"0-0":null}}});
+ assert.equal(staleReset.status,409);
+ assert.deepEqual(snapshot(),saved);
+ const current=await boundJournal(first,context);
+ assert.equal(current.data.sessions["0-0"].note,"resumed synthetic workout");
+});
+test("the existing RPE day-four workout slot remains valid",async()=>{
+ seed();const context=await contextFor(first,"rpe"),initial=await boundJournal(first,context),before=snapshot();
+ const response=await send("/api/journal",{cookie:first,context,revision:initial.revision,method:"PATCH",body:{program:"rpe",sessions:{"0-4":{note:"synthetic RPE circuit"}}}});
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).sessions["0-4"].note,"synthetic RPE circuit");
+ assertOtherScopesUnchanged(before,A.id);
+});
+test("a legitimate bound achievement award belongs only to its own completed workout and duplicates do not multiply",async()=>{
+ seed();const before=snapshot(),context=await contextFor(first,"rpe");
+ const list=await send("/api/achievements",{cookie:first,context});
+ assert.equal(list.status,200);assert.deepEqual((await list.json()).trophies.map(a=>a.trophyId),["fixture-1"]);
+ const body={awards:[{sessionKey:"0-0",trophyId:"fixture-8"}]};
+ const award=await send("/api/achievements",{cookie:first,context,method:"POST",body});
+ assert.equal(award.status,200);
+ assert.deepEqual((await award.json()).trophies.map(a=>a.trophyId).sort(),["fixture-1","fixture-8"]);
+ const saved=snapshot();
+ const repeat=await send("/api/achievements",{cookie:first,context,method:"POST",body});
+ assert.equal(repeat.status,200);assert.deepEqual(snapshot(),saved);
+ assertOtherScopesUnchanged(before,A.id);
+});
+for(const [label,cookie] of [["program change",second],["account change",other],["expired browser cookie",""]]){
+ test("bound credentials from a previous page cannot access the current journal after "+label,async()=>{
+  seed();const previous=await contextFor(first,"rpe"),initial=await boundJournal(first,previous),before=snapshot();
+  for(const [route,method,body] of [
+   ["/api/journal","GET",undefined],["/api/journal","PATCH",{sessions:{"0-1":{note:"old context fixture"}}}],
+   ["/api/achievements","GET",undefined],["/api/achievements","POST",{awards:[{sessionKey:"0-0",trophyId:"fixture-9"}]}]
+  ]){
+   const response=await send(route,{cookie,method,body,context:previous,revision:initial.revision});
+   assert.equal(response.status,cookie?409:401);
+   assert.doesNotMatch(await response.text(),/private-fixture-|fixture-[123]/);
+   assert.deepEqual(snapshot(),before,"failed context leaves every scope untouched");
+  }
+  if(cookie){
+   const expected=label==="program change"?"ignition":"rpe";
+   const scoped=await contextFor(cookie,expected),fresh=await boundJournal(cookie,scoped);
+   assert.equal(fresh.data.sessions["0-0"].note,label==="program change"?"private-fixture-1":"private-fixture-2");
+  }
+ });
+}
+test("valid page binding cannot stamp a different program or out-of-scope workout slot",async()=>{
+ seed();const context=await contextFor(second,"ignition"),initial=await boundJournal(second,context),before=snapshot();
+ for(const body of [
+  {program:"rpe",sessions:{"0-0":{note:"other program fixture"}}},
+  {program:"ignition",sessions:{"0-4":{note:"invalid slot fixture"}}},
+  {program:"ignition",sessions:{"48-0":{note:"invalid week fixture"}}}
+ ]){
+  const response=await send("/api/journal",{cookie:second,context,revision:initial.revision,method:"PATCH",body});
+  assert.ok(denied(response.status));
+  assert.deepEqual(snapshot(),before);
+ }
+ const wrongAward=await send("/api/achievements",{cookie:second,context,method:"POST",body:{awards:[{sessionKey:"0-4",trophyId:"fixture-9"}]}});
+ assert.ok(denied(wrongAward.status));assert.deepEqual(snapshot(),before);
+});
+test("session renewal invalidates previous page binding; re-signed-in owner can safely reload",async()=>{
+ // A separate synthetic one-program account, with owner-controlled session
+ // renewal through the existing member grant workflow.
+ const renewal=await member("Synthetic renewal",false);
+ const context=await contextFor(renewal.cookie,"rpe");
+ const firstRead=await boundJournal(renewal.cookie,context);
+ const body={program:"rpe",sessions:{"0-0":{note:"renewal fixture",finished:seedFinished}}};
+ const written=await send("/api/journal",{cookie:renewal.cookie,context,revision:firstRead.revision,method:"PATCH",body});
+ assert.equal(written.status,200);
+ const before=snapshot();
+ const grant=await send("/members",{cookie:owner,method:"POST",form:{action:"grant",user_id:renewal.id,program:"ignition"}});
+ assert.equal(grant.status,200);
+ const expired=await send("/api/journal",{cookie:renewal.cookie,context});
+ assert.equal(expired.status,401);
+ const signedIn=await signIn(renewal.pin),freshCookie=await setupSelection(signedIn,"rpe");
+ const rejected=await send("/api/journal",{cookie:freshCookie,context});
+ assert.equal(rejected.status,409);
+ const refreshed=await contextFor(freshCookie,"rpe");
+ assert.equal((await boundJournal(freshCookie,refreshed)).data.sessions["0-0"].note,"renewal fixture");
+ assert.deepEqual(snapshot(),before);
+});
 const no=Array(7).fill(false);
 const adult=await member("Synthetic adult",false),minor=await member("Synthetic age hold",false);
 const adultYear=new Date().getUTCFullYear()-30,youngYear=new Date().getUTCFullYear()-10;
