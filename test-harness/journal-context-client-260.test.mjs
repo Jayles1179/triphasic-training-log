@@ -155,6 +155,7 @@ async function page(cookie,cache){
 }
 const settle=async p=>{await p.t.sync();await p.t.sync();};
 const nextTick=()=>new Promise(r=>setTimeout(r,15));
+async function awaitAutomatic(predicate){const deadline=Date.now()+2500;while(Date.now()<deadline){if(predicate())return;await nextTick();}assert.ok(predicate(),"automatic sync did not reach expected state");}
 test("actual journal client transmits page context plus revision, preserves offline edits and duplicate lost ACK",async()=>{
  const p=await page(first);
  try{
@@ -184,7 +185,7 @@ test("actual stale tab preserves queued old-program/account edit, holds retries,
 test("stale reset retains draft and conflict across reload, never auto-deletes newer saved workout",async()=>{
  const stale=await page(first),fresh=await page(first);let retained;
  try{await settle(stale);await settle(fresh);fresh.t.note("new authoritative");await fresh.t.sync();
-  stale.t.reset();await stale.t.sync();assert.equal(stale.t.held(),true);
+  stale.t.reset();await stale.t.sync();await awaitAutomatic(()=>stale.t.held());assert.equal(stale.t.held(),true);
   assert.match(stale.t.status(),/saved log changed/i);assert.equal(stale.t.cache().conflict,true);assert.ok(stale.t.cache().pendingJournalResets["0-0"]);
   assert.equal(dbData(A.id).sessions["0-0"].note,"new authoritative");retained=stale.t.cache();
  }finally{stale.close();fresh.close();}
@@ -263,7 +264,7 @@ test("F1 lost save reply then next set and reload preserves all own sets",async(
   p.t.set(2);retained=p.t.cache();
  }finally{p.close();}
  const resumed=await page(m.cookie,retained);
- try{await settle(resumed);assert.equal(resumed.t.held(),false);
+ try{await resumed.t.sync();await awaitAutomatic(()=>Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length===3&&!resumed.t.pending().dirty);assert.equal(resumed.t.held(),false);
   assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,3);
   assert.equal(resumed.t.pending().dirty,false);
  }finally{resumed.close();}
@@ -272,7 +273,7 @@ test("F2 independent devices preserve disjoint training days across reload",asyn
  const m=await member("Synthetic two device",false),a=await page(m.cookie),b=await page(await signIn(m.pin));let retained;
  try{await settle(a);await settle(b);
   a.t.note("first training day","0-0");await settle(a);
-  b.t.note("second training day","0-1");await b.t.sync();retained=b.t.cache();
+  b.t.note("second training day","0-1");await b.t.sync();await awaitAutomatic(()=>dbData(m.id).sessions["0-1"]?.note==="second training day"&&!b.t.pending().dirty);retained=b.t.cache();
  }finally{a.close();b.close();}
  const resumed=await page(m.cookie,retained);
  try{await settle(resumed);assert.equal(resumed.t.held(),false);
@@ -305,7 +306,30 @@ test("F4 actual signed-in app renders saved record without sets, retains origina
   const limit=Date.now()+3000;
   while(Date.now()<limit&&w.document.querySelector("#journal-status")?.textContent!=="Log synced")await new Promise(r=>setTimeout(r,20));
   assert.equal(w.document.querySelector("#journal-status")?.textContent,"Log synced");
-  assert.ok(w.document.querySelector(".set-card"));
+  assert.equal(dbData(m.id).sessions["0-0"].note,seed.sessions["0-0"].note);
+  assert.equal(Object.hasOwn(dbData(m.id).sessions["0-0"],"sets"),false,"read-only rendering must not rewrite the historical record");
+  const start=w.document.querySelector("#start-workout");assert.ok(start);start.click();
+  const skip=w.document.querySelector("[data-preflight-skip]");if(skip&&!skip.disabled)skip.click();
+  assert.ok(w.document.querySelector(".set-card"),"normal start flow renders usable set cards");
   assert.equal(dbData(m.id).sessions["0-0"].note,seed.sessions["0-0"].note);
  }finally{w.close();}
+});
+
+test("F2 same-record conflict preserves both and deliberate in-app choice archives both locally",async()=>{
+ const m=await member("Synthetic explicit conflict",false),a=await page(m.cookie),b=await page(await signIn(m.pin));let retained;
+ try{await settle(a);await settle(b);
+  a.t.note("server version");await settle(a);b.t.note("device version");await b.t.sync();
+  await awaitAutomatic(()=>b.t.held());retained=b.t.cache();
+  assert.equal(dbData(m.id).sessions["0-0"].note,"server version");
+  assert.equal(retained.state.sessions["0-0"].note,"device version");
+ }finally{a.close();b.close();}
+ const reopened=await page(m.cookie,retained);
+ try{await reopened.t.sync();await awaitAutomatic(()=>!!reopened.w.document.querySelector('[aria-label="Resolve saved workout conflicts"]'));
+  const doc=reopened.w.document,apply=[...doc.querySelectorAll("button")].find(b=>b.textContent==="Apply selected versions");
+  const keep=[...doc.querySelectorAll("button")].find(b=>b.textContent==="Keep device version");
+  assert.ok(apply?.disabled&&keep);keep.click();assert.equal(apply.disabled,false);apply.click();
+  await awaitAutomatic(()=>dbData(m.id).sessions["0-0"]?.note==="device version"&&!reopened.t.pending().dirty);
+  const copies=reopened.t.cache().resolution.records;assert.ok(copies.some(c=>c.local.note==="device version"&&c.remote.note==="server version"));
+  assert.equal(Object.hasOwn(dbData(m.id),"resolution"),false);
+ }finally{reopened.close();}
 });
