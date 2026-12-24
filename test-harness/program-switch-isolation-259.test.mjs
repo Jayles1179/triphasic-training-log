@@ -39,11 +39,13 @@ function updateCookie(cookie,response){
  }
  return [...map].map(([k,v])=>k+"="+v).join("; ");
 }
-const send=(path,{cookie="",method="GET",body,form,requestOrigin=origin,context,revision}={})=>{
+const send=(path,{cookie="",method="GET",body,form,requestOrigin=origin,context,revision,accountContext,bearer}={})=>{
  const headers=new Headers({Cookie:cookie});
  if(requestOrigin!==null)headers.set("Origin",requestOrigin);
  if(context!==undefined)headers.set("X-CGA-Journal-Context",context);
  if(revision!==undefined)headers.set("X-CGA-Journal-Revision",revision);
+ if(accountContext!==undefined)headers.set("X-CGA-Account-Context",accountContext);
+ if(bearer!==undefined)headers.set("Authorization","Bearer "+bearer);
  if(body!==undefined)headers.set("Content-Type","application/json");
  if(form!==undefined)headers.set("Content-Type","application/x-www-form-urlencoded");
  return worker.fetch(new Request(new URL(path,origin),{method,headers,redirect:"manual",
@@ -311,11 +313,199 @@ test("session renewal invalidates previous page binding; re-signed-in owner can 
  assert.equal((await boundJournal(freshCookie,refreshed)).data.sessions["0-0"].note,"renewal fixture");
  assert.deepEqual(snapshot(),before);
 });
+// Account-wide state is distinct from the current program's journal.
+// Proofs are read from the genuine served shell, never manufactured.
+async function accountContextFor(cookie,program){
+ const response=await send("/",{cookie});assert.equal(response.status,200);
+ const html=await response.text();assert.equal(field(html,"program-id"),program);
+ const accountContext=field(html,"account-context");
+ assert.ok(typeof accountContext==="string"&&accountContext.length>0,"authenticated shell supplies account proof");
+ return accountContext;
+}
+const tableRows=table=>{
+ // Only fixed fixture table names passed below; no external input.
+ if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table))return [];
+ return db.prepare("SELECT * FROM "+table+" ORDER BY user_id").all();
+};
+const profileFixture=(extra={})=>({units:"metric",birthYear:new Date().getUTCFullYear()-30,experience:"intermediate",goals:["health"],jobTier:2,daysPerWeek:3,equipment:"dumbbells",pathway:"active",sport:"none",minutes:30,...extra});
+const profilePut=(cookie,accountContext,profile)=>send("/api/profile",{cookie,accountContext,method:"PUT",body:{profile}});
+const profileGet=(cookie,accountContext)=>send("/api/profile",{cookie,accountContext});
+
+test("fixed PIN journal uses the genuine context/revision contract and preserves member journals",async()=>{
+ seed();const context=await contextFor(owner,"triphasic"),initial=await boundJournal(owner,context),before=snapshot();
+ const body={program:"triphasic",sessions:{"0-0":{note:"synthetic fixed entry",finished:seedFinished}}};
+ const saved=await send("/api/journal",{cookie:owner,context,revision:initial.revision,method:"PATCH",body});
+ assert.equal(saved.status,200);
+ assert.equal((await saved.json()).sessions["0-0"].note,"synthetic fixed entry");
+ const correct=await send("/api/achievements",{cookie:owner,context,method:"POST",body:{awards:[{sessionKey:"0-0",trophyId:"fixture-7"}]}});
+ assert.equal(correct.status,200);
+ assertOtherScopesUnchanged(before,"jason");
+ const fixedSnapshot=snapshot();
+ for(const [cookie,proof] of [[owner,undefined],[first,context],[owner,await contextFor(first,"rpe")]]){
+  const rejected=await send("/api/journal",{cookie,context:proof});
+  assert.ok(denied(rejected.status));
+  assert.deepEqual(snapshot(),fixedSnapshot);
+ }
+});
+test("profile remains account-wide across entitled programs, while other-account proof is denied",async()=>{
+ const a=await accountContextFor(first,"rpe"),b=await accountContextFor(other,"rpe");
+ const aProfile=profileFixture({minutes:30}),bProfile=profileFixture({minutes:20});
+ assert.equal((await profilePut(first,a,aProfile)).status,200);
+ assert.equal((await profilePut(other,b,bProfile)).status,200);
+ const alternate=await profileGet(second,a);
+ assert.equal(alternate.status,200);
+ assert.equal((await alternate.json()).profile.minutes,30);
+ const update=await profilePut(second,a,profileFixture({minutes:45}));
+ assert.equal(update.status,200);
+ assert.equal((await (await profileGet(first,a)).json()).profile.minutes,45);
+ const before=tableRows("member_profiles");
+ for(const response of [await profileGet(other,a),await profilePut(other,a,profileFixture({minutes:60})),await profileGet(other,undefined)]){
+  assert.ok(denied(response.status));assert.deepEqual(tableRows("member_profiles"),before);
+ }
+ assert.equal((await (await profileGet(other,b)).json()).profile.minutes,20);
+});
+test("fixed PIN profile uses its own proof and cannot read another synthetic account",async()=>{
+ const own=await accountContextFor(owner,"triphasic"),memberProof=await accountContextFor(first,"rpe");
+ assert.equal((await profilePut(owner,own,profileFixture({minutes:60}))).status,200);
+ assert.equal((await (await profileGet(owner,own)).json()).profile.minutes,60);
+ const before=tableRows("member_profiles");
+ for(const response of [await profileGet(owner,memberProof),await profileGet(first,own),await profilePut(owner,undefined,profileFixture())]){
+  assert.ok(denied(response.status));assert.deepEqual(tableRows("member_profiles"),before);
+ }
+});
+const readinessFixture=(extra={})=>({date:new Date().toISOString().slice(0,10),jobTier:2,shift:"off",stress:2,soreness:2,acutePain:false,painAreas:[],feelingSick:false,sleepHours:7,source:"manual",...extra});
+const readiness=(cookie,accountContext,method="GET",body)=>send("/api/occupational-readiness",{cookie,accountContext,method,body});
+test("readiness is account-wide across programs and only its own proof can read or save",async()=>{
+ const a=await accountContextFor(first,"rpe"),b=await accountContextFor(other,"rpe");
+ const initial=await readiness(first,a,"POST",readinessFixture());
+ assert.equal(initial.status,200);const entry=await initial.json();assert.ok(entry.id);
+ const alternate=await readiness(second,a);
+ assert.equal(alternate.status,200);
+ assert.ok((await alternate.json()).checkins.some(row=>row.id===entry.id));
+ const before=tableRows("daily_readiness_checkins");
+ for(const response of [await readiness(other,a),await readiness(other,a,"POST",readinessFixture({stress:5})),await readiness(other,undefined)]){
+  assert.ok(denied(response.status));assert.deepEqual(tableRows("daily_readiness_checkins"),before);
+ }
+ assert.equal((await readiness(other,b)).status,200);
+});
+test("fixed PIN occupational readiness remains available with current account proof",async()=>{
+ const a=await accountContextFor(owner,"triphasic");
+ const response=await readiness(owner,a,"POST",readinessFixture());
+ assert.equal(response.status,200);
+ const entry=await response.json();assert.ok(entry.id);
+ const list=await readiness(owner,a);assert.equal(list.status,200);
+ assert.ok((await list.json()).checkins.some(row=>row.id===entry.id));
+ const before=tableRows("daily_readiness_checkins");
+ assert.ok(denied((await readiness(owner,undefined)).status));
+ assert.deepEqual(tableRows("daily_readiness_checkins"),before);
+});
+const trainerFixture=(program="rpe",extra={})=>({id:randomUUID(),program,sessionKey:"0-0",fit:"pivot",barrier:"time",focus:"trunk",goal:"time",minutes:15,exerciseKey:"squat",exercise:"Back squat",change:"Synthetic adjustment.",direction:"Synthetic cue.",...extra});
+test("trainer uses current journal proof but retains the same member's past program history",async()=>{
+ seed();const a=await contextFor(first,"rpe"),a2=await contextFor(second,"ignition"),b=await contextFor(other,"rpe");
+ const initial=await send("/api/trainer",{cookie:first,context:a});
+ assert.equal(initial.status,200);assert.ok((await initial.json()).workouts.some(row=>row.program==="ignition"));
+ const entry=trainerFixture(),saved=await send("/api/trainer",{cookie:first,context:a,method:"POST",body:entry});
+ assert.equal(saved.status,200);
+ const alternate=await send("/api/trainer",{cookie:second,context:a2});
+ assert.equal(alternate.status,200);
+ assert.ok((await alternate.json()).checkins.some(row=>row.id===entry.id));
+ const before=tableRows("trainer_checkins");
+ for(const response of [
+  await send("/api/trainer",{cookie:second,context:a}),
+  await send("/api/trainer",{cookie:second,context:a,method:"POST",body:trainerFixture("ignition")}),
+  await send("/api/trainer",{cookie:other,context:a}),
+  await send("/api/trainer",{cookie:other,context:undefined}),
+  await send("/api/trainer",{cookie:second,context:a2,method:"POST",body:trainerFixture("rpe")}),
+  await send("/api/trainer",{cookie:second,context:a2,method:"POST",body:trainerFixture("ignition",{sessionKey:"0-4"})})
+ ]){
+  assert.ok(denied(response.status));assert.deepEqual(tableRows("trainer_checkins"),before);
+ }
+ const otherList=await send("/api/trainer",{cookie:other,context:b});
+ assert.equal(otherList.status,200);assert.ok(!(await otherList.json()).checkins.some(row=>row.id===entry.id));
+});
+test("fixed PIN trainer uses its own journal context",async()=>{
+ const fixed=await contextFor(owner,"triphasic"),a=await contextFor(first,"rpe");
+ const read=await send("/api/trainer",{cookie:owner,context:fixed});
+ assert.equal(read.status,200);
+ const post=await send("/api/trainer",{cookie:owner,context:fixed,method:"POST",body:trainerFixture("triphasic")});
+ assert.equal(post.status,200);
+ const before=tableRows("trainer_checkins");
+ for(const response of [await send("/api/trainer",{cookie:owner,context:undefined}),await send("/api/trainer",{cookie:first,context:fixed}),await send("/api/trainer",{cookie:owner,context:a})]){
+  assert.ok(denied(response.status));assert.deepEqual(tableRows("trainer_checkins"),before);
+ }
+});
+async function intake(cookie,minutes){
+ const response=await send("/programs/find",{cookie});
+ assert.equal(response.status,200);
+ const dom=new JSDOM(await response.text(),{url:origin+"/programs/find"});
+ try{
+  const form=dom.window.document.querySelector('form[action="/programs/profile-match"]');
+  assert.ok(form,"served intake");
+  const data=new dom.window.FormData(form);
+  assert.ok(data.get("accountContext"),"actual hidden account proof");
+  const p=profileFixture({minutes});
+  for(const [key,value] of Object.entries(p)){
+   if(key==="goals")continue;
+   data.set(key,String(value));
+  }
+  data.delete("goals");data.append("goals","health");
+  return [...data.entries()];
+ }finally{dom.window.close();}
+}
+test("the served intake form saves only to its signed-in account and leaves other profiles unchanged",async()=>{
+ const formA=await intake(first,30),formB=await intake(other,20);
+ assert.equal((await send("/programs/profile-match",{cookie:first,method:"POST",form:formA})).status,200);
+ assert.equal((await send("/programs/profile-match",{cookie:other,method:"POST",form:formB})).status,200);
+ const before=tableRows("member_profiles");
+ for(const response of [
+  await send("/programs/profile-match",{cookie:other,method:"POST",form:formA}),
+  await send("/programs/profile-match",{cookie:other,method:"POST",form:formB.filter(([key])=>key!=="accountContext")}),
+  await send("/programs/profile-match",{cookie:other,method:"POST",form:formB,requestOrigin:"https://other.invalid"})
+ ]){
+  assert.ok(denied(response.status));assert.deepEqual(tableRows("member_profiles"),before);
+ }
+ const stored=before.find(row=>row.user_id===B.id);assert.equal(JSON.parse(stored.profile).minutes,20);
+});
+const nativeAnswers=(birthYear)=>({birthYear,experience:"intermediate",goals:["everyday"],equipment:"full_gym",daysPerWeek:3,minutes:45,limitations:["none"],jobTier:2,sleepHours:7,stress:"moderate",readiness:7});
+async function nativeMember(){
+ const response=await send("/api/app/register",{method:"POST",requestOrigin:"capacitor://localhost",body:{email:randomUUID()+"@fixture.invalid",password:randomUUID(),name:"Synthetic native"}});
+ assert.equal(response.status,201);const data=await response.json();assert.ok(data.token&&data.account?.id);return data;
+}
+test("native bearer legitimate initial assessment and durable age hold remain unchanged",async()=>{
+ const adult=await nativeMember(),young=await nativeMember(),year=new Date().getUTCFullYear();
+ const response=await send("/api/app/assessment",{method:"POST",requestOrigin:"capacitor://localhost",bearer:adult.token,body:{answers:nativeAnswers(year-30)}});
+ assert.equal(response.status,200);assert.ok((await response.json()).program);
+ const held=await send("/api/app/assessment",{method:"POST",requestOrigin:"capacitor://localhost",bearer:young.token,body:{answers:nativeAnswers(year-10)}});
+ assert.equal(held.status,200);assert.equal((await held.json()).underage,true);
+ const before=tableRows("onboarding_assessments"),age=db.prepare("SELECT underage,birth_year FROM accounts WHERE user_id=?").get(young.account.id);
+ assert.equal(age.underage,1);
+ const attempted=await send("/api/app/assessment",{method:"POST",requestOrigin:"capacitor://localhost",bearer:young.token,body:{answers:nativeAnswers(year-30)}});
+ assert.ok(denied(attempted.status));assert.deepEqual(tableRows("onboarding_assessments"),before);
+ assert.deepEqual(db.prepare("SELECT underage,birth_year FROM accounts WHERE user_id=?").get(young.account.id),age);
+});
 const no=Array(7).fill(false);
 const adult=await member("Synthetic adult",false),minor=await member("Synthetic age hold",false);
 const adultYear=new Date().getUTCFullYear()-30,youngYear=new Date().getUTCFullYear()-10;
-const screen=(member,year,underage,requestOrigin=origin)=>send("/api/screening",{method:"POST",cookie:member.cookie,requestOrigin,body:{birthYear:year,underage,answers:no,attested:true}});
+const screen=async(member,year,underage,requestOrigin=origin,proof)=>send("/api/screening",{method:"POST",cookie:member.cookie,accountContext:proof??await accountContextFor(member.cookie,"rpe"),requestOrigin,body:{birthYear:year,underage,answers:no,attested:true}});
 const ageRow=member=>db.prepare("SELECT birth_year,screen_status,screened_at,coach_cleared,underage FROM accounts WHERE user_id=?").get(member.id);
+test("screening proof is account-wide across programs; another account and fixed PIN remain refused",async()=>{
+ const a=await accountContextFor(first,"rpe"),b=await accountContextFor(other,"rpe"),fixed=await accountContextFor(owner,"triphasic");
+ const payload={birthYear:adultYear,underage:false,answers:no,attested:true};
+ const firstScreen=await send("/api/screening",{cookie:first,accountContext:a,method:"POST",body:payload});
+ assert.equal(firstScreen.status,200);
+ const switched=await send("/api/screening",{cookie:second,accountContext:a,method:"POST",body:payload});
+ assert.equal(switched.status,200);
+ const bScreen=await send("/api/screening",{cookie:other,accountContext:b,method:"POST",body:payload});
+ assert.equal(bScreen.status,200);
+ const before=ageRow(B);
+ for(const response of [
+  await send("/api/screening",{cookie:other,accountContext:a,method:"POST",body:{...payload,birthYear:adultYear-1}}),
+  await send("/api/screening",{cookie:other,method:"POST",body:{...payload,birthYear:adultYear-1}}),
+  await send("/api/screening",{cookie:owner,accountContext:fixed,method:"POST",body:payload})
+ ]){
+  assert.ok(denied(response.status));assert.deepEqual(ageRow(B),before);
+ }
+});
 test("initial legitimate same-origin adult screening still clears",async()=>{
  const response=await screen(adult,adultYear,false);
  assert.equal(response.status,200);
@@ -331,12 +521,13 @@ for(const [label,requestOrigin] of [["foreign","https://other.invalid"],["absent
  });
 }
 test("previously established age hold cannot be self-cleared by a later member attestation",async()=>{
- const hold=await screen(minor,youngYear,true);
+ const proof=await accountContextFor(minor.cookie,"rpe");
+ const hold=await screen(minor,youngYear,true,origin,proof);
  assert.equal(hold.status,200);
  assert.equal((await hold.json()).status,"underage");
  const before=ageRow(minor);
  assert.equal(before.underage,1);
- const response=await screen(minor,adultYear,false);
+ const response=await screen(minor,adultYear,false,origin,proof);
  assert.deepEqual(ageRow(minor),before);
  assert.ok(denied(response.status)||(await response.json()).status==="underage");
  const blocked=await send("/",{cookie:minor.cookie});assert.match(await blocked.text(),/Adults only/);
