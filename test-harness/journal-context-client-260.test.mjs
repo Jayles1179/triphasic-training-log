@@ -1,0 +1,219 @@
+// #259: defensive isolation acceptance; ONLY synthetic accounts in ephemeral
+// SQLite and an in-process Worker. No network, no real member or secrets.
+// Build once before node --test (like member-id-migration.test.mjs).
+// #260 continuation: page context and revision are obtained from genuine
+// served synthetic member shell and GET response. No token minting or mocks.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFile} from "node:fs/promises";
+import {randomUUID} from "node:crypto";
+import {JSDOM} from "jsdom";
+
+const source=new URL("../production-source/",import.meta.url);
+const bundle=await readFile(new URL("dist/server/index.js",source));
+const {default:worker}=await import("data:text/javascript;base64,"+bundle.toString("base64"));
+const db=new DatabaseSync(":memory:");
+db.exec(await readFile(new URL("drizzle/0000_training_logs.sql",source),"utf8"));
+const wrap=(sql,values=[])=>{
+ const st=db.prepare(sql);
+ return {first:async()=>st.get(...values),run:async()=>st.run(...values),all:async()=>({results:st.all(...values)}),bind:(...v)=>wrap(sql,v)};
+};
+const env={
+ APP_PIN:randomUUID(),SESSION_SECRET:randomUUID(),
+ DB:{prepare:sql=>wrap(sql),async batch(statements){
+   db.exec("BEGIN");try{const out=[];for(const s of statements)out.push(await s.run());db.exec("COMMIT");return out;}
+   catch(error){db.exec("ROLLBACK");throw error;}
+ }}
+};
+const origin="https://fixture.invalid";
+const cookieMap=cookie=>new Map(String(cookie||"").split(/;\s*/).filter(Boolean).map(pair=>{
+ const i=pair.indexOf("=");return [pair.slice(0,i),pair.slice(i+1)];
+}));
+function updateCookie(cookie,response){
+ const map=cookieMap(cookie);
+ for(const entry of response.headers.getSetCookie()){
+  const pair=entry.split(";")[0],i=pair.indexOf("=");
+  const name=pair.slice(0,i),value=pair.slice(i+1);
+  if(value==="")map.delete(name);else map.set(name,value);
+ }
+ return [...map].map(([k,v])=>k+"="+v).join("; ");
+}
+const send=(path,{cookie="",method="GET",body,form,requestOrigin=origin,context,revision}={})=>{
+ const headers=new Headers({Cookie:cookie});
+ if(requestOrigin!==null)headers.set("Origin",requestOrigin);
+ if(context!==undefined)headers.set("X-CGA-Journal-Context",context);
+ if(revision!==undefined)headers.set("X-CGA-Journal-Revision",revision);
+ if(body!==undefined)headers.set("Content-Type","application/json");
+ if(form!==undefined)headers.set("Content-Type","application/x-www-form-urlencoded");
+ return worker.fetch(new Request(new URL(path,origin),{method,headers,redirect:"manual",
+  ...(body!==undefined?{body:JSON.stringify(body)}:form!==undefined?{body:new URLSearchParams(form)}:{})}),env);
+};
+const signIn=async pin=>{
+ const response=await send("/signin",{method:"POST",form:{pin}});
+ assert.equal(response.status,303,"fixture sign-in");
+ return updateCookie("",response);
+};
+const owner=await signIn(env.APP_PIN);
+async function member(name,all=true){
+ const response=await send("/members",{method:"POST",cookie:owner,form:{action:"create",name,program:"rpe",all:all?"1":"0"}});
+ const html=await response.text(),pin=html.match(/<strong>(\d{6})<\/strong>/)?.[1];
+ assert.ok(pin,"synthetic account created");
+ const id=db.prepare("SELECT user_id FROM accounts WHERE display_name=?").get(name)?.user_id;
+ assert.ok(id);
+ return {id,pin,cookie:await signIn(pin)};
+}
+function field(html,name){
+ const dom=new JSDOM(html);
+ try{return dom.window.document.querySelector('meta[name="'+name+'"]')?.content??null;}finally{dom.window.close();}
+}
+async function selected(cookie){
+ return field(await (await send("/",{cookie})).text(),"program-id");
+}
+// Discover a real confirmation form from the served picker or confirmation
+// page; no guessed POST fields. Fallback to the old GET selection ONLY to
+// set up a failing baseline fixture, never accepted as secure behavior.
+function matchingForm(html,target,path){
+ const dom=new JSDOM(html,{url:origin+path});
+ try{
+  for(const f of dom.window.document.querySelectorAll("form")){
+   if(f.method.toLowerCase()!=="post" || new URL(f.action).origin!==origin)continue;
+   for(const button of [null,...f.querySelectorAll('button[type="submit"],button:not([type]),input[type="submit"]')]){
+    const fields=[...new dom.window.FormData(f,button??undefined).entries()];
+    const action=new URL(f.action);
+    if(!fields.some(([,v])=>v===target)&&![...action.searchParams.values()].includes(target))continue;
+    return {path:action.pathname+action.search,form:fields};
+   }
+  }
+  return null;
+ }finally{dom.window.close();}
+}
+async function confirmedForm(cookie,target){
+ const picker=await send("/programs",{cookie});
+ let form=matchingForm(await picker.text(),target,"/programs");
+ if(form)return form;
+ const path="/programs?p="+encodeURIComponent(target);
+ const confirmation=await send(path,{cookie});
+ form=matchingForm(await confirmation.text(),target,path);
+ return form;
+}
+async function setupSelection(cookie,target){
+ const form=await confirmedForm(cookie,target);
+ const response=form?await send(form.path,{method:"POST",cookie,form:form.form}):await send("/programs?p="+encodeURIComponent(target),{cookie});
+ const next=updateCookie(cookie,response);
+ assert.equal(await selected(next),target,"fixture selection");
+ return next;
+}
+
+const A=await member("Synthetic client A"),B=await member("Synthetic client B",false);
+const first=await setupSelection(A.cookie,"rpe"),second=await setupSelection(A.cookie,"ignition");
+const dbData=id=>JSON.parse(db.prepare("SELECT data FROM training_logs WHERE user_id=?").get(id)?.data??'{}');
+const journalSource=await readFile(new URL("web/journal.js",source),"utf8");
+async function page(cookie,cache){
+ const response=await send("/",{cookie}),html=await response.text();
+ const namespace=field(html,"journal-account"),program=field(html,"program-id");
+ assert.ok(namespace&&program&&field(html,"journal-context"),"actual member shell context");
+ const dom=new JSDOM(html,{url:origin+"/",runScripts:"outside-only"}),w=dom.window;
+ const key="triphasic-training-journal-v2:"+namespace;
+ if(cache)w.localStorage.setItem(key,JSON.stringify(cache));
+ let currentCookie=cookie,offline=false,loseACK=false,requests=[];
+ w.fetch=async(path,init={})=>{
+  const url=new URL(path,origin);const headers=new Headers(init.headers??{});
+  headers.set("Cookie",currentCookie);headers.set("Origin",origin);
+  const method=init.method??"GET";requests.push({method,path:url.pathname,context:headers.has("X-CGA-Journal-Context"),revision:headers.has("X-CGA-Journal-Revision")});
+  if(offline)throw Error("Synthetic network unavailable");
+  const res=await worker.fetch(new Request(url,{method,headers,...(init.body===undefined?{}:{body:init.body})}),env);
+  if(loseACK&&method==="PATCH"){loseACK=false;throw Error("Synthetic lost acknowledgement");}
+  return res;
+ };
+ w.structuredClone=structuredClone;
+ w.eval(journalSource+`
+  let state={...emptyJournal(),...journalCache.state};
+  let storageAvailable=true;
+  const programMeta={program:${JSON.stringify(program)},version:"fixture"};
+  const view=document.querySelector("#view")??document.body;
+  const settleLanding=()=>{};
+  const renderWorkoutView=()=>true;
+  const activeTab=()=>"workout";
+  window.test={
+   sync:synchronizeJournal,
+   note:(note)=>{state.sessions["0-0"]={...state.sessions["0-0"],note,finished:"2026-01-01T00:00:00Z"};saveJournalCache();},
+   pause:()=>{state.sessions["0-1"]={workoutStartedAt:Date.now()};saveJournalCache();},
+   reset:()=>{delete state.sessions["0-0"];queueJournalReset("0-0");saveJournalCache();},
+   status:()=>journalStatus.textContent,
+   held:()=>journalContextHeld,
+   cache:()=>JSON.parse(localStorage.getItem(journalKey)??"null"),
+   pending:()=>({...cgaJournalSyncState()}),
+   revision:()=>journalRevisionToken,
+   legacy:()=>readLegacyJournal(),
+   schedule:scheduleJournalSync
+  };
+ `);
+ return {w,t:w.test,requests,key,setCookie:c=>{currentCookie=c;},offline:v=>offline=v,loseACK:()=>loseACK=true,close:()=>w.close()};
+}
+const settle=async p=>{await p.t.sync();await p.t.sync();};
+const nextTick=()=>new Promise(r=>setTimeout(r,15));
+test("actual journal client transmits page context plus revision, preserves offline edits and duplicate lost ACK",async()=>{
+ const p=await page(first);
+ try{
+  await settle(p);assert.ok(p.t.revision());assert.equal(p.t.pending().syncing,false);
+  p.t.note("offline exact scope");p.offline(true);await p.t.sync();
+  assert.match(p.t.status(),/Sync paused/);assert.equal(p.t.cache().state.sessions["0-0"].note,"offline exact scope");
+  p.offline(false);p.loseACK();await p.t.sync();assert.equal(dbData(A.id).sessions["0-0"].note,"offline exact scope");
+  await p.t.sync();assert.equal(p.t.pending().dirty,false);assert.equal(p.t.pending().syncing,false);
+  assert.ok(p.requests.filter(r=>r.method==="PATCH").every(r=>r.context&&r.revision));
+ }finally{p.close();}
+});
+test("actual stale tab preserves queued old-program/account edit, holds retries, and fresh same scope can sync",async()=>{
+ const p=await page(first);let retained;
+ try{
+  await settle(p);p.t.note("retained local");
+  p.setCookie(second);await p.t.sync();assert.equal(p.t.held(),true);
+  assert.equal(dbData(A.id+':ignition').sessions?.["0-0"],undefined);
+  retained=p.t.cache();assert.equal(retained.state.sessions["0-0"].note,"retained local");
+  const count=p.requests.length;p.t.schedule(0);await nextTick();assert.equal(p.requests.length,count);
+ }finally{p.close();}
+ const retry=await page(first,retained);
+ try{await settle(retry);assert.equal(dbData(A.id).sessions["0-0"].note,"retained local");assert.equal(retry.t.pending().dirty,false);
+  retry.t.note("must not enter other account");retry.setCookie(B.cookie);await retry.t.sync();
+  assert.equal(retry.t.held(),true);assert.equal(dbData(B.id).sessions?.["0-0"],undefined);
+ }finally{retry.close();}
+});
+test("stale reset retains draft and conflict across reload, never auto-deletes newer saved workout",async()=>{
+ const stale=await page(first),fresh=await page(first);let retained;
+ try{await settle(stale);await settle(fresh);fresh.t.note("new authoritative");await fresh.t.sync();
+  stale.t.reset();await stale.t.sync();assert.equal(stale.t.held(),true);
+  assert.match(stale.t.status(),/saved log changed/i);assert.equal(stale.t.cache().conflict,true);assert.ok(stale.t.cache().pendingJournalResets["0-0"]);
+  assert.equal(dbData(A.id).sessions["0-0"].note,"new authoritative");retained=stale.t.cache();
+ }finally{stale.close();fresh.close();}
+ const reload=await page(first,retained);try{await reload.t.sync();assert.equal(reload.t.held(),true);assert.equal(reload.requests.filter(r=>r.method==="PATCH").length,0);assert.equal(dbData(A.id).sessions["0-0"].note,"new authoritative");}finally{reload.close();}
+});
+test("legacy unversioned same-scope cache only resumes when its exact base still agrees",async()=>{
+ const p=await page(first);let saved;
+ try{await settle(p);p.t.note("legacy queued");saved=p.t.cache();delete saved.revision;}finally{p.close();}
+ const resumed=await page(first,saved);try{await settle(resumed);assert.equal(dbData(A.id).sessions["0-0"].note,"legacy queued");assert.equal(resumed.t.pending().dirty,false);resumed.w.localStorage.setItem("triphasic-training-log-v1",JSON.stringify({sessions:{"0-0":{note:"unscoped"}}}));assert.equal(resumed.t.legacy(),null);}finally{resumed.close();}
+ const conflict=await page(first,saved);try{await conflict.t.sync();assert.equal(conflict.t.held(),true);assert.equal(conflict.requests.filter(r=>r.method==="PATCH").length,0);}finally{conflict.close();}
+});
+test("context holds old tab on expiry, session rotation reconnects same scoped cached revision",async()=>{
+ const p=await page(first);let retained;
+ try{await settle(p);p.t.note("rotation queued");retained=p.t.cache();
+  // A grant to an already entitled program may be idempotent; use the
+  // existing explicit session reset action via coach's new PIN.
+  const renewed=await send("/members",{method:"POST",cookie:owner,form:{action:"newpin",user_id:A.id}});
+  const pin=(await renewed.text()).match(/<strong>(\d{6})<\/strong>/)?.[1];assert.ok(pin);
+  await p.t.sync();assert.equal(p.t.held(),true);assert.match(p.t.status(),/expired/i);
+  const cookie=await setupSelection(await signIn(pin),"rpe"),resumed=await page(cookie,retained);
+  try{await settle(resumed);assert.equal(dbData(A.id).sessions["0-0"].note,"rotation queued");assert.equal(resumed.t.pending().dirty,false);}finally{resumed.close();}
+ }finally{p.close();}
+});
+test("dirty or active local workout prevents direct My programs click",async()=>{
+ // Session rotation above invalidates the original shared session, so use
+ // a separate synthetic account for the actual link guard.
+ const memberC=await member("Synthetic client C"),cookie=await setupSelection(memberC.cookie,"rpe"),p=await page(cookie);
+ try{await settle(p);p.t.pause();
+  const link=p.w.document.querySelector('a[href="/programs"]');assert.ok(link);
+  const event=new p.w.MouseEvent("click",{bubbles:true,cancelable:true});link.dispatchEvent(event);
+  assert.equal(event.defaultPrevented,true);
+  assert.match(p.t.status(),/finish or reset/i);
+ }finally{p.close();}
+});
