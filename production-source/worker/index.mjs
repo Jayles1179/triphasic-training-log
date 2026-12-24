@@ -807,6 +807,7 @@ async function screeningSubmit(request, env, account) {
       .bind(birthYear, account.id).run();
     return json({ok:true, status:"underage"});
   }
+  if(year-birthYear===18&&body?.underage!==false)return json({error:"Confirm whether you are already 18 before screening."},400);
   const status = account.coachCleared ? "cleared"
     : answers.some(Boolean) ? "pending_clearance" : "cleared";
   const updated=await env.DB.prepare(
@@ -873,6 +874,10 @@ async function finderProfileRoute(request, env, account, url) {
   const badHeight = !metric && ((ft != null && (!Number.isInteger(ft) || ft < 3 || ft > 7)) || (inch != null && (!Number.isInteger(inch) || inch < 0 || inch > 11)) || (ft == null && inch != null));
   const result = !valid.ok ? valid : incomplete ? {ok:false,error:"Complete the training pathway, sport and session length."} :
     badHeight ? {ok:false,error:"Check your height."} : cgaProgramMatch.profileMatch(profile);
+  if(valid.ok&&account.member&&Number.isInteger(profile.birthYear)&&new Date().getFullYear()-profile.birthYear<=17){
+    await env.DB.prepare("UPDATE accounts SET birth_year=?, underage=1 WHERE user_id=? AND underage=0").bind(profile.birthYear,account.id).run();
+    return finderResponse(underagePage(account));
+  }
   if (result.ok && account.member) {
     await ensureMembership(env);
     const normalized = R.normalize(profile);
@@ -2370,6 +2375,10 @@ const worker = {
         const checked = cgaProfileRules.validate(body?.profile);
         if (!checked.ok) return json({error:checked.error}, 400);
         const profile = cgaProfileRules.normalize(body.profile);
+        if(account.member&&Number.isInteger(profile.birthYear)&&new Date().getFullYear()-profile.birthYear<=17){
+          await env.DB.prepare("UPDATE accounts SET birth_year=?, underage=1 WHERE user_id=? AND underage=0").bind(profile.birthYear,account.id).run();
+          return json({error:"Account held by the age gate",status:"underage"},403);
+        }
         const now = new Date().toISOString();
         await env.DB.prepare(`INSERT INTO member_profiles (user_id, profile, updated_at) VALUES (?, ?, ?)
           ON CONFLICT(user_id) DO UPDATE SET profile = excluded.profile, updated_at = excluded.updated_at`)
