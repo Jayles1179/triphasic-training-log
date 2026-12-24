@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Conjugate end to end through the real worker + app shell (jsdom):
 // the station lists Conjugate and creates a member on it, the member
@@ -60,12 +61,12 @@ async function signin(pin) {
   });
   return res.headers.get("set-cookie").split(";")[0];
 }
-const patch = (cookie, body) => fetch(origin + "/api/journal", {
+const patch = (cookie, body) => httpFixture(origin).journal(cookie, {
   method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
   body: JSON.stringify(body)
 });
 const journal = async cookie =>
-  (await (await fetch(origin + "/api/journal", { headers: { Cookie: cookie } })).json()).sessions ?? {};
+  (await (await httpFixture(origin).journal(cookie)).json()).sessions ?? {};
 
 async function loadApp(cookie, selector) {
   const nodeFetch = globalThis.fetch, nodeClone = globalThis.structuredClone;

@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {execFileSync} from "node:child_process";
@@ -21,7 +22,9 @@ const env = {
   }}
 };
 const origin = "https://app.example";
-const send = (path, options = {}) => worker.fetch(new Request(origin + path,options),env);
+const sendRaw=(path,options={})=>worker.fetch(new Request(origin+path,options),env);
+const requestFixture=memberFixture(sendRaw,origin);
+const send=(path,options={})=>path==="/api/trainer"?requestFixture.authorized(new Headers(options.headers).get("Cookie")??"",path,options):sendRaw(path,options);
 const withCookie = Cookie => ({headers:{Cookie}});
 const form = (path, fields, Cookie = "") => send(path, {method:"POST",
   headers:{Cookie,"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams(fields)});
@@ -44,15 +47,15 @@ const member = await create("Trainer Sample","rpe");
 const other = await create("Other Sample","essentials");
 await form("/members",{action:"grant",user_id:member.id,program:"furnace"},owner);
 member.cookie = await login(member.pin);
+const fixture=memberFixture(send,origin);
 async function select(program) {
-  const chosen = await send("/programs?p=" + program,withCookie(member.cookie));
+  const chosen = await fixture.select(member.cookie,program);
   assert.equal(chosen.status,303);
   return [member.cookie,responseCookie(chosen)].join("; ");
 }
 const rpe = await select("rpe");
 const furnace = await select("furnace");
-const post = (path, method, body, Cookie, headers = {}) => send(path,{method,
-  headers:{Cookie,Origin:origin,"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+const post = (path,method,body,Cookie,headers={}) => {const init={method,headers:{Cookie,Origin:origin,"Content-Type":"application/json",...headers},body:JSON.stringify(body)};return path==="/api/journal"?fixture.journal(Cookie,init):send(path,init);};
 const endpoint = "/api/trainer";
 const input = overrides => ({id:crypto.randomUUID(),program:"rpe",sessionKey:"7-0",fit:"pivot",
   barrier:"time",focus:"trunk",goal:"time",minutes:15,exerciseKey:"squat",exercise:"Back squat",

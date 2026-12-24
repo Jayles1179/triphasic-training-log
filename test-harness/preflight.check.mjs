@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Pre-Flight Check: real signed-in app, exact journal persistence and safety.
 import { createServer } from "node:http";
 import { createHmac } from "node:crypto";
@@ -75,7 +76,7 @@ async function signin(origin, pin) {
   return { status: response.status, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] };
 }
 const getJournal = (origin, cookie) =>
-  fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
+  httpFixture(origin).journal(cookie).then(r=>r.json());
 
 async function loadApp(origin, cookie, readySelector, options = {}) {
   const nodeFetch = globalThis.fetch;
@@ -222,7 +223,7 @@ try {
     !!recoveryLog.sessions?.["0-0"]?.preFlight && !!recoveryLog.sessions?.["0-0"]?.workoutStartedAt);
   held.window.close();
 
-  const invalid=(value)=>fetch(origin+"/api/journal",{method:"PATCH",headers:{"Content-Type":"application/json",Origin:origin,Cookie:rpe.cookie},body:JSON.stringify({sessions:{"5-1":{preFlight:value}}})});
+  const invalid=(value)=>httpFixture(origin).journal(rpe.cookie,{method:"PATCH",headers:{"Content-Type":"application/json",Origin:origin,Cookie:rpe.cookie},body:JSON.stringify({sessions:{"5-1":{preFlight:value}}})});
   const now=new Date().toISOString();
   for(const bad of [
     {...payload(11,"Go",[],false),timestamp:now},

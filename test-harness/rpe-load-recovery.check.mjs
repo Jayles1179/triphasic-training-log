@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // RPE workout load recovery (owner report Dec 21 2026): a member with
 // 3/24 workouts finished was stranded on "Workout didn't load" with a
 // reload link that did nothing and a header stuck on "Syncing your
@@ -40,7 +41,7 @@ try {
     body: new URLSearchParams({ pin: "rpe-test-pin" }), redirect: "manual" });
   const cookie = (signin.headers.get("set-cookie") ?? "").split(";")[0];
   const fin = "2026-12-18T15:00:00.000Z";
-  await fetch(origin + "/api/journal", { method: "PATCH",
+  await httpFixture(origin).journal(cookie,{ method: "PATCH",
     headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie },
     // The screenshot shape: finished sessions with logged sets in the
     // app-written index-keyed object shape (writeSetField), today a
