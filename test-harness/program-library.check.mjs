@@ -184,8 +184,6 @@ try {
   const busy={...fields,birthYear:"1980",pathway:"work",sport:"none",goals:"conditioning",jobTier:"3",equipment:"dumbbells",daysPerWeek:"2",minutes:"20"};
   const busyCard=await (await postProfile(jason,busy)).text();
   check("short, physically demanding life leads to FURNACE circuit; coach preview not saved", busyCard.includes("Your best fit")&&busyCard.includes("FURNACE")&&database.prepare("SELECT COUNT(*) AS n FROM member_profiles WHERE user_id='jason'").get().n===0);
-  const minor = await (await postProfile(sam,{...fields,birthYear:String(new Date().getFullYear()-16)})).text();
-  check("minor intake does not recommend a workout or overwrite the saved profile",minor.includes("adults 18")&&!minor.includes("Your best fit")&&JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='" + idOf("Sam Sprint") + "'").get().profile).birthYear===2003);
   check("cross-origin and control preview profile submissions are refused",(await postProfile(sam,fields,"https://untrusted.example")).status===403&&(await postProfile(sam,fields,origin,origin+"/control/preview/rpe")).status===403);
 
   // (f) plain language in what members read first.
@@ -197,6 +195,9 @@ try {
   check("(f) the picker, finder and program pages carry none of the old jargon", jargon.every(term => !picker.includes(term) && !finderResult.includes(term) && !shellText.includes(term)),
     jargon.filter(term => picker.includes(term) || shellText.includes(term)).join());
   check("(f) the program page explains the clock in plain words", shellText.includes("20 minutes on a strong day"));
+  // The durable age hold now stays on this account; run it after the adult selection checks.
+  const minor = await (await postProfile(sam,{...fields,birthYear:String(new Date().getFullYear()-16)})).text();
+  check("minor intake does not recommend a workout or overwrite the saved profile",(minor.includes("Adults only")||minor.includes("adults 18"))&&!minor.includes("Your best fit")&&JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='" + idOf("Sam Sprint") + "'").get().profile).birthYear===2003&&database.prepare("SELECT underage FROM accounts WHERE user_id='" + idOf("Sam Sprint") + "'").get().underage===1);
 
 } finally {
   server.close();

@@ -308,11 +308,14 @@ async function synchronizeJournal() {
       if(queued||journalConflict){
         const recovered=journalRecovery(journalBase,journalData(state),remote,resets);
         if(recovered.conflicts.length){showJournalResolution(recovered.conflicts,remote,response.revision);return;}
+        const beforeCombined=journalData(state);
         state={...state,...recovered.combined};
+        renderSyncedJournal ||= Object.keys(journalDelta(beforeCombined,recovered.combined)).length>0;
         for(const key of resets)if(journalAttempt?.sessions?.[key]===null&&!Object.hasOwn(remote.sessions??{},key))delete pendingJournalResets[key];
         journalBase=structuredClone(remote);journalAttempt=null;
         journalRevisionToken=response.revision;journalConflict=false;freshJournalBootstrap=false;
         journalReady=true;saveJournalCache();
+        refreshSyncedJournal();
         scheduleJournalSync(0);return;
       }
     }else if(journalPageContext&&!write&&!journalTouchedUnchanged(journalBase,remote,pending)){
