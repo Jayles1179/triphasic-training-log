@@ -47,8 +47,8 @@
     if (session.recovery===true) return 'recovery';
     if (session.program==='react') return 'react';
     if (session.contrast===true || /french contrast/.test(p)) return 'contrast';
-    if (session.power===true || session.program==='ignition' || /\bpower\b/.test(p)) return 'power';
     if (session.conditioning===true || session.program==='furnace' || session.rpeAnchor==='conditioning') return 'conditioning';
+    if (session.power===true || session.program==='ignition' || /\bpower\b/.test(p)) return 'power';
     if (/eccentric/.test(p)) return 'eccentric';
     if (/isometric/.test(p)) return 'isometric';
     if (/concentric/.test(p)) return 'concentric';

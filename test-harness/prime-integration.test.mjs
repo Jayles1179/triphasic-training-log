@@ -493,3 +493,20 @@ test("audit account safety evidence from normal sync: cross-program paused/runni
   }finally{dom.window.close();}
  }finally{await new Promise(resolve=>local.server.close(resolve));f.db.close();}
 });
+
+test("actual host maps performed exact primary and secondary movements, reserves unknown or included preparation conservatively",async()=>{
+ const f=setup(), worker=await importWorker(syntheticSource+"\n// isolated pattern fixture"), local=await startServer(f,worker);
+ try {
+  const m=await member(worker,f,"cobalt","PRIME Patterns Fixture");
+  const {dom}=await browserApp(local.base,m.session,390,844);
+  try {
+   const w=dom.window;
+   const result=w.eval('JSON.stringify(cgaPrimePatterns({rpeAnchor:"squat",exercises:[{id:"co-squat",name:"Bodyweight box squat"},{id:"co-rdl",name:"Pallof press"},{id:"co-bench",name:"Wall push-up"},{id:"x",name:"Band row"}]}))');
+   assert.deepEqual(JSON.parse(result),{primary:["squat"],secondary:["rotation","push","pull"],complete:true});
+   const unknown=w.eval('JSON.stringify(cgaPrimePatterns({rpeAnchor:"squat",exercises:[{id:"co-squat",name:"Unknown movement"},{id:"x",name:"Band row"}]}))');
+   assert.deepEqual(JSON.parse(unknown),{primary:["pull"],secondary:[],complete:false});
+   const actual=w.eval('JSON.stringify(cgaPrimePatterns({...getSession(state.week,state.day,currentRecord()),exercises:activeExercises(getSession(state.week,state.day,currentRecord()),currentRecord())}))');
+   assert.ok(JSON.parse(actual).primary.length>0,"current actual program primary");
+  } finally {dom.window.close()}
+ } finally {await new Promise(resolve=>local.server.close(resolve));f.db.close();}
+});

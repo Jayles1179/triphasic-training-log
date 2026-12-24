@@ -130,3 +130,7 @@ test('independent finding 4: duplicate preparation or planned conditioning suppr
  }
  const c=ctx();c.workload.conditioningPlanned=true;const p=selectionOptions(c);assert.ok(!p.allowedTypes.includes('IGNITE'));assert.ok(!p.allowedLevels.includes('Hard'));assert.equal(p.allowBurst,false);assert.equal(build(c,sel('IGNITE',6,'Hard'),catalog()).ok,false);
 });
+
+test('conditioning overrides generic power style for Furnace and Ignition conditioning day',()=>{
+ for(const program of ['furnace','ignition']){const c=ctx();Object.assign(c.session,{program,phase:'Power',power:true,conditioning:true});const p=selectionOptions(c);assert.equal(p.block,'conditioning');assert.ok(!p.allowedTypes.includes('IGNITE'));assert.ok(!p.allowedLevels.includes('Hard'));}
+});

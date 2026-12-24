@@ -216,16 +216,31 @@ function cgaPrimePaintCheck(){
   const button=view.querySelector("[data-prime-prepare]");
   if(button)button.disabled=!cgaPrimeCheckAllowed();
 }
+// Exact performed names, not the original slot id: swaps retain the slot id,
+// and may change the movement. Unknown variants remain unclassified rather
+// than inheriting a guess or a higher intensity allowance.
+const cgaPrimeMovementPatterns=Object.freeze(Object.fromEntries(Object.entries({
+  squat:["Back squat","Back squat primer","Goblet squat","Bodyweight squat","Bodyweight box squat","Dumbbell box squat","Dumbbell front squat","Box squat","Supported squat","Sit-to-stand","Speed box squat","High-bar back squat","Benchmark · Goblet squat reps","Benchmark — squat top set"],
+  hinge:["Deadlift","Barbell speed deadlift","Dumbbell deadlift","Kettlebell deadlift","Dumbbell Romanian deadlift","DB Romanian deadlift","Kettlebell swing","Glute bridge","Heel-dig bridge","Hip hinge drill","Hip thrust","Single-leg glute bridge","Band pull-through","Cable pull-through","Stability-ball hamstring curl","Slider hamstring curl","Hamstring walkout","Trap-bar deadlift","Kickstand dumbbell RDL","Benchmark · Hip thrust top set"],
+  lunge:["DB reverse lunge","Dumbbell split squat","Supported split squat","Split squat","Supported reverse lunge","Dumbbell step-up","Supported low step-up","Goblet reverse lunge","Goblet lateral lunge","Shallow supported split squat"],
+  push:["Barbell bench press","Dumbbell bench press","DB bench press","Dumbbell floor press","Dumbbell overhead press","DB overhead press","Barbell overhead press","Half-kneeling single-arm DB press","Incline DB bench press","Incline push-up","Wall push-up","Push-up","Band-resisted push-up","Close-grip push-up","Dips","Counter push-up","High-incline push-up","Speed bench press","Fast incline push-up","Fast wall push-up","Fast knee push-up","Neutral-grip dumbbell bench press","Medicine-ball chest pass","Med-ball chest throw","Stability-ball dumbbell bench press"],
+  pull:["Cable face pull","Cable lat pulldown","Cable row","Seated cable row","Chest-supported DB row","Chest-supported dumbbell row","Bench-supported dumbbell row","One-arm dumbbell row","Band row","Ring row","Inverted row","Pull-up","Chin-up","Band pull-apart","Prone W raise","Prone T raise","Prone Y raise","Standing scapular retraction"],
+  carry:["DB farmer carry","Farmer carry","Farmer","Sandbag bear-hug carry","Suitcase carry","Goblet carry","Kettlebell goblet carry"],
+  rotation:["Side plank with rotation","Pallof press","Band Pallof press","Half-kneeling cable Pallof press","Cable lift","Half-kneeling cable chop","Cable wood chop","Standing cable rotation","Rotational med-ball throw"],
+  gait:["March in place","Fast standing march","Easy treadmill walk","Light treadmill walk","Brisk treadmill walk","Steady incline walk","Easy walk","Steady brisk walk","Recovery walk","Easy row","Steady row","Easy spin","Steady bike","Brisk walking intervals","Treadmill walk","Zone 2 · steady bike","Zone 2 · steady incline walk or jog","Zone 2 · steady row","Alactic bike sprints","Alactic rowing sprints","Alactic treadmill sprints","Norwegian 4×4 · bike","Norwegian 4×4 · rower","Norwegian 4×4 · treadmill"],
+  balance:["Standing ankle rock","Standing calf raise","Wall-supported shin raise","Supported single-leg calf raise","Single-leg balance reach","Supported single-leg balance reach"],
+  landing:["Countermovement jump","Practice countermovement jump","Standing broad jump","Practice DB squat jump","Light DB squat jump","Band-assisted vertical jump or pogos","Practice low pogos","Bodyweight squat jump","Box jump","Vertical jump and stick","Benchmark — broad jump","Benchmark — vertical jump"],
+  deceleration:["Lateral bound and stick","Snap-down to athletic stance","Lateral step and stick"],
+  agility:["Acceleration wall drive","5-10-5 shuttle","Randomized directional drill"]
+}).flatMap(([pattern,names])=>names.map(name=>[name,pattern]))));
 function cgaPrimePatterns(session){
-  // Exact authored anchor/known primary IDs only. Do not guess unknown
-  // exercise patterns from names. Planner safely restricts incomplete data.
-  const exact={squat:"squat","goblet-squat":"squat","squat-primer":"squat",bench:"push",deadlift:"hinge",
-    "kb-deadlift":"hinge",row:"pull","broad-jump":"landing","co-squat":"squat","co-goblet":"squat",
-    "co-rdl":"hinge","co-dbrdl":"hinge","co-dbbench":"push","al-squat":"squat","al-goblet":"squat",
-    "al-rdl":"hinge","al-bench":"push","ig-squat":"squat","ig-rdl":"hinge","ig-bench":"push"};
+  const exercises=session.exercises??[];
+  const neutralCore=new Set(["Dead bug","Bird dog","Side plank","Stability-ball rollout","Benchmark · Side plank hold"]);
+  const actual=exercises.map(e=>Object.hasOwn(cgaPrimeMovementPatterns,e.name)?cgaPrimeMovementPatterns[e.name]:neutralCore.has(e.name)?"neutral":null);
+  const patterns=[...new Set(actual.filter(p=>p&&p!=="neutral"))];
   const anchor={squat:"squat",press:"push",hinge:"hinge",conditioning:"gait"}[session.rpeAnchor];
-  const patterns=(session.exercises??[]).map(e=>exact[e.id]).filter(Boolean);
-  return [...new Set([anchor,...patterns].filter(Boolean))];
+  const primary=anchor&&patterns.includes(anchor)?[anchor]:patterns.slice(0,1);
+  return {primary,secondary:patterns.filter(pattern=>!primary.includes(pattern)),complete:actual.length>0&&actual.every(Boolean)};
 }
 function cgaPrimeContext(safety){
   if(!safety||safety!==cgaPrimeSafety||Date.now()-safety.confirmedAt>30*60*1000||safety.key!==keyFor(state.week,state.day)||!cgaPrimeReady()||cgaPrimeHardHold())return null;
@@ -233,8 +248,12 @@ function cgaPrimeContext(safety){
   const phase=cgaWeekInfo(state.week,record)?.phase??cgaPhaseFor(state.week)?.name??"";
   const phaseStyle=cgaPhaseFor(state.week)?.style;
   session.exercises=activeExercises(session,record);
+  if(!session.exercises.length)return null;
   const patterns=cgaPrimePatterns(session), profile=typeof cgaAboutState!=="undefined"?cgaAboutState.profile:null;
-  const conditioning=!!(session.furnaceCircuit||session.rpeAnchor==="conditioning"||state.day===3&&!conjugateProgram&&session.optional);
+  const conditioning=!!(session.furnaceCircuit||session.rpeCircuit||session.rpeAnchor==="conditioning"||session.rpeAnchor==="extra-work"||state.day===3&&!conjugateProgram&&session.optional);
+  const plannedConditioning=conditioning||programMeta.program==="alloy";
+  const contrast=session.contrast===true||session.exercises.some(e=>e.contrastRole==="power");
+  const duplicatePreparation=session.practice===true||session.exercises.some(e=>e.id==="squat-primer"||e.id==="p-cmj"||e.id==="p-db"||e.id==="p-pogos");
   const recentHard=[...Object.values(state.sessions??{}),...Object.values(state.conditioning??{})].some(r=>{
     if(!r?.finished)return false;
     const at=Date.parse(r.finished),now=Date.now(),raw=r.avgRpe??r.rpe;
@@ -250,11 +269,13 @@ function cgaPrimeContext(safety){
       coachCleared:authority.coachCleared,over45:authority.over45,rpeCap:authority.rpeCap},
     session:{program:programMeta.program,phase,active:false,completed:false,current:true,week:state.week,day:state.day,
       rpeAnchor:session.rpeAnchor,unload:typeof cgaTemplateUnload==="function"&&cgaTemplateUnload(state.week,record),
-      power:phaseStyle==="power",conditioning,upcomingPatterns:patterns,secondaryPatterns:[],
+      power:!conditioning&&(session.rpeAnchor==="speed-legs"||session.rpeAnchor==="speed-press"||phaseStyle==="power"&&!/concentric/i.test(phase)),contrast,conditioning,
+      block:session.rpeAnchor==="heavy-legs"?"heavy-lower":session.rpeAnchor==="heavy-press"?"heavy-upper":/hypertrophy|growth/i.test(phase)?"hypertrophy":undefined,
+      upcomingPatterns:patterns.primary,secondaryPatterns:patterns.secondary,
       heavy:(session.exercises??[]).some(e=>e.weighted&&(e.cap==null||Number(e.cap)>=7))},
     readiness:{current:true,score:safety.score,tier:safety.tier,occupationTier:safety.occupationTier,
       heavyFatigue:safety.heavyFatigue,symptomatic:false,hardHold:false,restRecommended:false,occupationalHold:false,balanceStable:false},
-    workload:{known:safety.noExtraHard===true,conditioningPlanned:conditioning,recentHard,duplicatePreparation:false},
+    workload:{known:safety.noExtraHard===true&&patterns.complete,conditioningPlanned:plannedConditioning,recentHard,duplicatePreparation},
     experience:typeof cgaProfileRules!=="undefined"?cgaProfileRules.planExperience(profile?.experience)??"unknown":"unknown",equipment:["none"]
   };
 }
