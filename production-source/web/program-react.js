@@ -97,6 +97,17 @@ function reactMergeSafetyRecord(remote,local,merged){
   else if(validB)out.reactEvidence={...b};
   else delete out.reactEvidence;
   const union={};let stop=reactEvidenceStopped(a)||reactEvidenceStopped(b);
+  // A server-confirmed impact attempt is immutable for the active slot. The
+  // ordinary merge may replay an in-flight pending un-complete/value edit or
+  // nested deletion. Restore the entire authoritative row before rendering;
+  // any divergent attempted actual result stops this slot (even same owner).
+  for(const [id,rows] of Object.entries(remote?.sets??{}))for(const [index,row] of Object.entries(rows??{})){
+    if(row?.done!==true||reactContactLimit(`${id}:${index}`)===null)continue;
+    const pending=out.sets?.[id]?.[index];
+    const same=(x,y)=>x===y||(x!=null&&y!=null&&String(x)!==""&&String(y)!==""&&Number.isFinite(Number(x))&&Number.isFinite(Number(y))&&Number(x)===Number(y));
+    if(pending?.done!==true||!same(pending.value,row.value)||!same(pending.rpe,row.rpe))stop=true;
+    out.sets={...(out.sets??{}),[id]:{...(out.sets?.[id]??{}),[index]:{...row}}};
+  }
   for(const r of [remote,local,merged]){const spent=reactLoggedImpact(r);stop||=spent.invalid;for(const [key,count] of Object.entries(spent.contacts))union[key]=Math.max(union[key]??0,count);}
   if(remote?.reactReservationId)out.reactReservationId=remote.reactReservationId;else if(local?.reactReservationId)out.reactReservationId=local.reactReservationId;
   if(Object.keys(union).length)out.reactContacts=union;
