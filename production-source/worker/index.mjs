@@ -415,6 +415,7 @@ function shellFor(account, fill = {}) {
     .replace('<meta name="journal-account"',()=>fill.accountContext
       ? '<meta name="account-context" content="'+esc(fill.accountContext)+'">\n<meta name="journal-account"'
       : '<meta name="journal-account"')
+    .replace('<meta name="journal-account"',()=>fill.recoveryOnly?'<meta name="workout-recovery-only" content="true">\n<meta name="journal-account"':'<meta name="journal-account"')
     .replace("__SCREENING__", () => esc(fill.screening ?? ""))
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
@@ -908,18 +909,18 @@ function persistedWorkoutState(data){
  if(!object(data.sessions)||Object.values(data.sessions).some(record=>!object(record)))return "unknown";
  return Object.values(data.sessions).some(record=>!record.finished&&(
   record.workoutStartedAt!=null||record.workoutPausedAt!=null||record.workoutElapsedMs!=null||
-  record.circuitStartedAt!=null||record.circuitElapsedMs!=null||
+  record.circuitStartedAt!=null||record.circuitElapsedMs!=null||record.scoreRounds!=null||record.scoreReps!=null||record.scoreSeconds!=null||
   object(record.sets)&&Object.values(record.sets).some(group=>object(group)&&Object.values(group).some(entry=>object(entry)&&Object.keys(entry).length))))?"open":"idle";
 }
-async function accountWorkoutOpen(env,account,target){
+async function accountWorkoutState(env,account,target){
  const {results}=await env.DB.prepare("SELECT user_id,data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?) LIMIT 25").bind(account.id,account.id+":",account.id+";").all();
  const targetId=journalIdFor(account,target);
- // Returning to the sole unfinished target is a resume, not leaving an
- // unfinished workout behind. Any OTHER open or ambiguous journal holds.
- return results.length>=25||results.some(row=>{try{
-  const state=persistedWorkoutState(JSON.parse(row.data));
-  return state==="unknown"||state==="open"&&row.user_id!==targetId;
- }catch{return true;}});
+ let targetOpen=false,otherOpen=results.length>=25;
+ for(const row of results){let state;try{state=persistedWorkoutState(JSON.parse(row.data));}catch{state="unknown";}
+  if(row.user_id===targetId){targetOpen=state==="open";if(state==="unknown")otherOpen=true;}
+  else if(state!=="idle")otherOpen=true;
+ }
+ return {targetOpen,otherOpen};
 }
 function confirmProgramPage(account,program,context,entitlements){
  const name=memberProgram(program)?.name??program;
@@ -993,8 +994,12 @@ async function programsRoute(request,env,account,url){
   const wanted=form.get("p"),proof=form.get("context");
   if(typeof wanted!=="string"||!memberProgram(wanted)||!entitlements.includes(wanted))return json({error:"Program not available"},403);
   if(typeof proof!=="string"||proof.length!==43||!constantTimeEqual(proof,await switchProof(wanted)))return journalContextError();
-  if((resolved.kind!=="one"||resolved.program!==wanted)&&await accountWorkoutOpen(env,account,wanted))
-   return programSwitchHeld(request);
+  if(resolved.kind==="one"&&resolved.program!==wanted){
+   const activity=await accountWorkoutState(env,account,wanted);
+   // A member can return to an existing unfinished workout even if another
+   // older program also has an unfinished record. No first selection lockout.
+   if(activity.otherOpen&&!activity.targetOpen)return programSwitchHeld(request);
+  }
   const cookie=PROGRAM_COOKIE+"="+wanted+"."+await sessionCookieValue(env.SESSION_SECRET,`program:${account.id}:${wanted}`)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age="+SESSION_MAX_AGE;
   return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/","Set-Cookie":cookie}});
  }
@@ -1057,16 +1062,33 @@ async function journal(request,env,userId,url,memberContext=null){
     }
     return journalRevisionError();
    }
+   // Existing unfinished journals can be recovered, not used to launch another workout.
+   let starting=false;
+   if(memberContext.member&&object(patch.sessions)){
+    const before=raw==null?{}:JSON.parse(raw);
+    const simulated=await env.DB.prepare(`SELECT ${journalPatchExpression("?1",patch)} AS data`).bind(raw??"{}",JSON.stringify(patch)).first();
+    const after=JSON.parse(simulated.data);
+    starting=Object.keys(patch.sessions).some(key=>persistedWorkoutState({sessions:{[key]:before.sessions?.[key]??{}}})!=="open"&&persistedWorkoutState({sessions:{[key]:after.sessions?.[key]??{}}})==="open");
+   }
    // Re-check the authoritative account/session/grant in the same write,
    // including a concurrent age hold or entitlement revocation.
    const insert=`INSERT INTO training_logs(user_id,data) SELECT ?1,${journalPatchExpression("'{}'",patch)} WHERE `;
    const update=` ON CONFLICT(user_id) DO UPDATE SET data=${journalPatchExpression("training_logs.data",patch)} WHERE training_logs.data IS ?3 RETURNING data`;
-   const required=memberContext.member?`EXISTS(SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
+   let required=memberContext.member?`EXISTS(SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
       WHERE a.user_id=?4 AND a.session_hash=?5 AND a.disabled=0 AND a.underage=0 AND e.program=?6)`:"1";
    const params=[userId,JSON.stringify(patch),raw];
    if(memberContext.member)params.push(memberContext.accountId,memberContext.sessionValue,memberContext.program);
+   if(starting){
+    // Atomic across program rows: deny a new workout while another saved
+    // program is unfinished or unreadable, including concurrent starts.
+    required+=` AND NOT EXISTS(SELECT 1 FROM training_logs other WHERE other.user_id<>?1 AND (other.user_id=?4 OR (other.user_id>=?4||':' AND other.user_id<?4||';')) AND CASE
+     WHEN NOT json_valid(other.data) THEN 1
+     WHEN json_type(other.data)<>'object' OR (json_type(other.data,'$.sessions') IS NOT NULL AND json_type(other.data,'$.sessions')<>'object') THEN 1
+     ELSE EXISTS(SELECT 1 FROM json_each(other.data,'$.sessions') r WHERE r.type<>'object' OR (NOT COALESCE(json_extract(r.value,'$.finished'),0) AND (
+      json_extract(r.value,'$.workoutStartedAt') IS NOT NULL OR json_extract(r.value,'$.workoutPausedAt') IS NOT NULL OR json_extract(r.value,'$.workoutElapsedMs') IS NOT NULL OR json_extract(r.value,'$.circuitStartedAt') IS NOT NULL OR json_extract(r.value,'$.circuitElapsedMs') IS NOT NULL OR json_extract(r.value,'$.scoreRounds') IS NOT NULL OR json_extract(r.value,'$.scoreReps') IS NOT NULL OR json_extract(r.value,'$.scoreSeconds') IS NOT NULL OR EXISTS(SELECT 1 FROM json_each(r.value,'$.sets') g JOIN json_each(CASE WHEN g.type='object' THEN g.value ELSE '{}' END) entry WHERE entry.type='object' AND EXISTS(SELECT 1 FROM json_each(CASE WHEN entry.type='object' THEN entry.value ELSE '{}' END)))))) END)`;
+   }
    const saved=await env.DB.prepare(insert+required+update).bind(...params).first();
-   if(!saved)return journalRevisionError();
+   if(!saved){if(starting&&(await accountWorkoutState(env,{id:memberContext.accountId,home:memberContext.home},memberContext.program)).otherOpen)return json({error:"Finish or reset another unfinished workout before starting a new workout.",code:"WORKOUT_RECOVERY_REQUIRED"},409);return journalRevisionError();}
    return respond(saved.data);
   }
   const row = await env.DB.prepare(`
@@ -2423,7 +2445,7 @@ const worker = {
         const context=await checkedJournalContext(request,env,account,resolved.program);
         if(!context)return journalContextError();
         const userId=account.member?journalIdFor(account,resolved.program):account.id;
-        return await journal(request,env,userId,url,{context,scope:JSON.stringify([account.id,resolved.program]),program:resolved.program,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)});
+        return await journal(request,env,userId,url,{context,scope:JSON.stringify([account.id,resolved.program]),program:resolved.program,home:account.home,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)});
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }
@@ -2599,6 +2621,7 @@ const worker = {
         accountContext:await accountContextFor(request,env,account),
         movedFrom:await movedFromId(env, account.id),
         screening:screeningFillFor(account),
+        recoveryOnly:(await accountWorkoutState(env,account,resolved.program)).otherOpen,
         programsLink:resolved.entitlements.length > 1
           ? '<a class="members-link" href="/programs">My programs</a>' : ""
       });

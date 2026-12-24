@@ -139,6 +139,7 @@ async function page(cookie,cache){
   window.test={
    sync:synchronizeJournal,
    note:(note,key="0-0")=>{state.sessions[key]={...state.sessions[key],note,finished:"2026-01-01T00:00:00Z"};saveJournalCache();},
+   set:(index)=>{const session=state.sessions["0-0"]??={sets:{}};session.sets??={};session.sets.squat??={};session.sets.squat[index]={load:20,value:5,rpe:4,done:true};saveJournalCache();},
    pause:()=>{state.sessions["0-1"]={workoutStartedAt:Date.now()};saveJournalCache();},
    reset:()=>{delete state.sessions["0-0"];queueJournalReset("0-0");saveJournalCache();},
    status:()=>journalStatus.textContent,
@@ -252,4 +253,59 @@ test("confirmation malformed exact same-account cache holds safely and clean sta
   w.localStorage.removeItem(key);w.dispatchEvent(new w.StorageEvent("storage",{key}));assert.equal(button.disabled,false);
   const allowed=new w.Event("submit",{bubbles:true,cancelable:true});form.dispatchEvent(allowed);assert.equal(allowed.defaultPrevented,false);
  }finally{dom.window.close();}
+});
+
+test("F1 lost save reply then next set and reload preserves all own sets",async()=>{
+ const m=await member("Synthetic lost reply",false),p=await page(m.cookie);let retained;
+ try{await settle(p);p.t.set(0);await settle(p);
+  p.t.set(1);p.loseACK();await p.t.sync();
+  assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,2);
+  p.t.set(2);retained=p.t.cache();
+ }finally{p.close();}
+ const resumed=await page(m.cookie,retained);
+ try{await settle(resumed);assert.equal(resumed.t.held(),false);
+  assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,3);
+  assert.equal(resumed.t.pending().dirty,false);
+ }finally{resumed.close();}
+});
+test("F2 independent devices preserve disjoint training days across reload",async()=>{
+ const m=await member("Synthetic two device",false),a=await page(m.cookie),b=await page(await signIn(m.pin));let retained;
+ try{await settle(a);await settle(b);
+  a.t.note("first training day","0-0");await settle(a);
+  b.t.note("second training day","0-1");await b.t.sync();retained=b.t.cache();
+ }finally{a.close();b.close();}
+ const resumed=await page(m.cookie,retained);
+ try{await settle(resumed);assert.equal(resumed.t.held(),false);
+  const saved=dbData(m.id).sessions;
+  assert.equal(saved["0-0"].note,"first training day");
+  assert.equal(saved["0-1"].note,"second training day");
+  assert.equal(resumed.t.pending().dirty,false);
+ }finally{resumed.close();}
+});
+test("F4 actual signed-in app renders saved record without sets, retains original note",async()=>{
+ const m=await member("Synthetic missing sets",false);
+ const seed={sessions:{"0-0":{note:"historical note without sets"}},program:"rpe",programVersion:"fixture",conditioning:{}};
+ db.prepare("INSERT INTO training_logs(user_id,data) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data").run(m.id,JSON.stringify(seed));
+ const html=await (await send("/",{cookie:m.cookie})).text();
+ const dom=new JSDOM(html,{url:origin+"/",runScripts:"outside-only",pretendToBeVisual:true}),w=dom.window;
+ try{
+  w.structuredClone=structuredClone;w.CSS??={};w.CSS.escape??=s=>String(s);w.Element.prototype.scrollIntoView=()=>{};
+  w.fetch=async(input,init={})=>{
+   const headers=new Headers(init.headers);headers.set("Cookie",m.cookie);headers.set("Origin",origin);
+   return worker.fetch(new Request(new URL(typeof input==="string"?input:input.url,origin),{...init,headers}),env);
+  };
+  const scripts=[];
+  for(const script of w.document.querySelectorAll("script[src]")){
+   const url=new URL(script.src,origin);if(url.origin!==origin)continue;
+   const response=await send(url.pathname+url.search,{cookie:m.cookie});assert.equal(response.status,200,url.pathname);
+   scripts.push(await response.text());
+  }
+  w.eval(scripts.join("\n;\n"));
+  // All scripts share the global classic-script realm, including the real app.
+  const limit=Date.now()+3000;
+  while(Date.now()<limit&&w.document.querySelector("#journal-status")?.textContent!=="Log synced")await new Promise(r=>setTimeout(r,20));
+  assert.equal(w.document.querySelector("#journal-status")?.textContent,"Log synced");
+  assert.ok(w.document.querySelector(".set-card"));
+  assert.equal(dbData(m.id).sessions["0-0"].note,seed.sessions["0-0"].note);
+ }finally{w.close();}
 });

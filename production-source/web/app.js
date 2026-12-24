@@ -252,7 +252,12 @@ function cgaPreflightPillHTML(record) {
   if (!z) return "";
   return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
 }
+function cgaRecoveryStartAllowed(record=currentRecord()){
+  if(!document.querySelector('meta[name="workout-recovery-only"]')||sessionStatus(record)!=="Ready")return true;
+  notify("Finish or reset an existing unfinished workout in My programs before starting a new one.");return false;
+}
 function cgaStartWorkout() {
+  if(!cgaRecoveryStartAllowed())return;
     cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaEndStage=null;
     if (furnaceProgram) {
       persist(); render();
@@ -432,7 +437,7 @@ function escapeHTML(value) {
   ));
 }
 const keyFor = (week, day) => `${week}-${day}`;
-const recordFor = (week, day) => state.sessions[keyFor(week,day)] ?? {sets:{}, note:""};
+const recordFor = (week, day) => {const record=state.sessions[keyFor(week,day)];return record?.sets!=null?record:{note:"",...record,sets:{}};};
 const currentRecord = () => recordFor(state.week,state.day);
 const dose = exercise => exercise.id === "assisted" && !exercise.logKey ? "3 jumps or 4 pogos" :
   exercise.target === undefined ? "Max distance" : `${exercise.target} ${exercise.unit}`;
@@ -3382,6 +3387,7 @@ document.addEventListener("click", event => {
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
+  record.sets ??= {}; // Only initialize missing sets when the member explicitly edits this record.
   if (triphasicProgram && !record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
     stampPlannedExerciseDefaults(getSession(state.week,state.day,record),record);
   if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
@@ -4345,6 +4351,7 @@ view.addEventListener("click",event=>{
     render();
     view.querySelector(`[data-day="${day}"]`).focus({preventScroll:true});
   } else if (button.id==="start-workout") {
+    if(!cgaRecoveryStartAllowed())return;
     if (cgaPreflightNeeded(currentRecord())) cgaOpenPreflight();
     else cgaStartWorkout();
   } else if (button.hasAttribute("data-rpe-start-now")) {
@@ -4355,6 +4362,7 @@ view.addEventListener("click",event=>{
     // Furnace circuit timer: start / pause / reset, persisted on the
     // record like the workout clock. Visual only — no sound, ever.
     if (currentRecord().finished) return;
+    if(button.dataset.circuitTimer==="start"&&!cgaRecoveryStartAllowed())return;
     const record = mutateCurrent();
     if (button.dataset.circuitTimer==="start" && !record.circuitStartedAt) {
       record.circuitStartedAt = Date.now();
