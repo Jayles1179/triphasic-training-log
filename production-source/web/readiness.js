@@ -160,8 +160,9 @@ function cgaReadinessSession(session, week, day, record) {
         session.furnaceCircuit || (typeof cgaIsUnloadWeek==="function" && cgaIsUnloadWeek(week))) return session;
     const cap=pre.readiness_score<=2 ? 5 : 7;
     return {...session, exercises:session.exercises.map(exercise=>
-      (typeof cgaIsTestExercise==="function" && cgaIsTestExercise(exercise)) || exercise.benchmark ||
-        !Number.isFinite(exercise.cap) || exercise.cap<=cap ? exercise : {...exercise,cap})};
+      (typeof cgaIsTestExercise==="function" && cgaIsTestExercise(exercise)) || exercise.benchmark
+        ? exercise : {...exercise, readinessAlternativeCap:cap,
+          ...(Number.isFinite(exercise.cap) && exercise.cap>cap ? {cap, readinessCapFrom: exercise.cap} : {})})};
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "furnace") return session;
   const rx = cgaReadinessRx(stamp.tier);
@@ -172,7 +173,9 @@ function cgaReadinessSession(session, week, day, record) {
   let trimmed = 0;
   const exercises = session.exercises.map(exercise => {
     if (isTest(exercise)) return exercise;
-    let next = exercise;
+    // Preserve uncapped original work, but a replacement may introduce a
+    // heavier resistance prescription. Carry the overlay to swap resolution.
+    let next = { ...exercise, readinessAlternativeCap:rx.cap };
     if (Number.isFinite(exercise.cap) && exercise.cap > rx.cap) next = { ...next, cap: rx.cap, readinessCapFrom: exercise.cap };
     const isPrimary = !primary || primary.has(exercise.id) || exercise.conjMain === true;
     if (!isPrimary && rx.fraction < 1 && Number.isFinite(exercise.sets) && exercise.sets > 1) {

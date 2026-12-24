@@ -1374,7 +1374,11 @@ function swapChoices(exercise, style, includeChallenges = false) {
       (option.starterFactor && exercise.low ? Math.max(5,Math.floor(exercise.low*option.starterFactor/5)*5) : undefined);
     const target = option.target ?? (option.repOffset && !exercise.fastWork && exercise.cap ?
       exercise.target+option.repOffset : exercise.target);
-    return {...exercise, ...option, ...(rule ?? {}), logKey, low, high:undefined, target,
+    // An alternative may tighten the resolved slot's effort ceiling, never
+    // relax it (including readiness and screening clamps from getSession).
+    const caps = [exercise.cap, option.cap, rule?.cap, exercise.readinessAlternativeCap].filter(Number.isFinite);
+    const cap = caps.length ? Math.min(...caps) : (rule?.cap ?? option.cap ?? exercise.cap);
+    return {...exercise, ...option, ...(rule ?? {}), logKey, low, high:undefined, target, cap,
       weighted:rule?.weighted ?? option.weighted ?? exercise.weighted,
       medBall:rule?.medBall === true,
       ...(foundry && option.weighted === false ? {perHand:false} : {}),

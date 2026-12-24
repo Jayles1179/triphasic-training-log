@@ -52,12 +52,63 @@ function liftMethod(week,id) {
   return "speed";
 }
 
+// A lighter session is a fresh prescription, not permission to increase from
+// last week's higher effort target. This only adjusts today's advice; seed
+// history remains untouched. Unknown effort cannot qualify for an increase.
+function capAdjustedStartingLoad(weight, reference, cap, previousCap, rows, increment, floor=increment) {
+  if (!validNumber(cap) || !validNumber(previousCap) || Number(cap) >= Number(previousCap)) return null;
+  const harder = rows.some(row => validNumber(row.rpe) && Number(row.rpe) > Number(cap));
+  const limit = harder ? Math.min(reference,Math.max(floor, Math.floor(reference / increment) * increment - increment)) : reference;
+  return Math.min(weight, limit);
+}
+
+// Delegate the program-specific seed algorithm unchanged; apply the present
+// cap to its exact-key prior session, with the same newest-slot ordering.
+function capAdjustedTemplateAdvice(sessions, week, day, exercise, advice) {
+  if (!advice || !validNumber(exercise.cap) || !validNumber(advice.weight) ||
+      !validNumber(advice.attempted) || advice.direction === "Work up") return advice;
+  const keys = Object.keys(sessions ?? {}).filter(key => {
+    const [w,d] = key.split("-").map(Number);
+    return w < week || (w === week && d < day);
+  }).sort((a,b) => {
+    const [aw,ad] = a.split("-").map(Number), [bw,bd] = b.split("-").map(Number);
+    return bw-aw || bd-ad;
+  });
+  for (const key of keys) {
+    const record = sessions[key];
+    if (!record?.finished) continue;
+    const rows = Object.values(record.sets?.[exercise.logKey ?? exercise.id] ?? {})
+      .filter(row => Number(row?.load) > 0);
+    if (!rows.length) continue;
+    const [w,d] = key.split("-").map(Number);
+    const base = typeof rpeUnadapted === "function" ? rpeUnadapted(record) :
+      typeof athUnadapted === "function" ? athUnadapted(record) :
+      typeof conjUnadapted === "function" ? conjUnadapted(record) : record;
+    const original = journalExercises(w,d,base).find(entry => entry.id === exercise.id);
+    if (!original) return advice;
+    const deployed = exercise.logKey && typeof swapChoices === "function"
+      ? ((typeof performedSwapChoices === "function" ? performedSwapChoices(original) : swapChoices(original))
+        .find(option => option.logKey === exercise.logKey) ?? original) : original;
+    const reference = Number(advice.attempted);
+    const increment = exercise.perHand ? 2.5 : 5;
+    const adjusted = capAdjustedStartingLoad(Number(advice.weight), reference, exercise.cap, deployed.cap,
+      rows.filter(row => Number(row.load) === reference), increment,
+      typeof rpeLoadFloor === "function" ? rpeLoadFloor(exercise) :
+      typeof athLoadFloor === "function" ? athLoadFloor(exercise) :
+      typeof conjLoadFloor === "function" ? conjLoadFloor(exercise) : increment);
+    if (adjusted === null) return advice;
+    return {...advice, weight:adjusted, direction:adjusted < reference ? "down" : "hold",
+      reason: "Today's lower effort cap takes priority. Start conservatively and adjust by feel."};
+  }
+  return advice;
+}
+
 function recommendLift(sessions, week, day, exercise) {
   // The readiness templates (RPE, Athlete and Conjugate) run their own
   // percentage-table progression (defined in their program modules);
   // every other program takes the stock path below.
   if (typeof programMeta !== "undefined" && ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "tut", "ignition", "cobalt"].includes(programMeta.program) &&
-      typeof rpeRecommendLift === "function") return rpeRecommendLift(sessions, week, day, exercise);
+      typeof rpeRecommendLift === "function") return capAdjustedTemplateAdvice(sessions, week, day, exercise, rpeRecommendLift(sessions, week, day, exercise));
   if (!exercise.weighted || !progressiveLifts.has(exercise.id)) return null;
   const last = previousLiftRecord(sessions,week,day,exercise);
   if (!last) return null;
@@ -113,6 +164,13 @@ function recommendLift(sessions, week, day, exercise) {
     reason += " This session has a lower effort target.";
   }
 
+  const cappedWeight = capAdjustedStartingLoad(weight, best ?? attempted, exercise.cap, previousCap,
+    last.sets.filter(set => set.load === (best ?? attempted)), increment,
+    !exercise.logKey && ["squat","bench","deadlift"].includes(id) ? 45 : increment);
+  if (cappedWeight !== null) {
+    weight = cappedWeight;
+    reason += " Today's lower effort cap takes priority; start conservatively and adjust by feel.";
+  }
   const direction = weight > attempted ? "Increase" : weight < attempted ? "Reduce" : "Hold";
   const units = (exercise.logKey ? exercise.perHand : perHandLifts.has(id)) ? " lb per hand" : " lb";
   return {weight,units,direction,attempted,week:last.week+1,reason};

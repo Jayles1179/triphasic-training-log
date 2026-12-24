@@ -476,8 +476,43 @@ function nextSetAdvice(exercise, index) {
   const prior=cgaCompletedPrior(currentRecord(),exercise,index);
   return prior ? nextSetSuggestion(exercise,prior) ?? cgaFallbackNextWeight(exercise,prior) : null;
 }
+// Presentation uses the already resolved effective prescription. Never
+// echo a higher authored effort target or its starting weight after a cap
+// overlay; no change to journal values, tempo, sets, or progression math.
+function cgaEffortRestricted(exercise) {
+  if(!validNumber(exercise?.cap)) return false;
+  const cap=Number(exercise.cap);
+  if(exercise.screeningCapped||Number(exercise.readinessCapFrom)>cap)return true;
+  const authored=[String(exercise.detail??""),String(exercise.tempoGuidance??"")].join(" ");
+  const matches=authored.matchAll(/\bRPE\s*(?:cap\s*|[≤<]\s*)?(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?/gi);
+  return [...matches].some(m=>Number(m[2]??m[1])>cap);
+}
+function cgaEffectiveDetail(exercise) {
+  const detail=String(exercise.detail??"");
+  if(!cgaEffortRestricted(exercise))return detail;
+  const cap=Number(exercise.cap);
+  return detail.replace(/\bRPE\s*(?:cap\s*|[≤<]\s*)?(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?(?:\s+or less)?/gi,(m,lo,hi)=>Number(hi??lo)>cap?"RPE cap "+cap:m);
+}
+// The only authored HTML in exercise detail is the shell-generated info
+// button. Escape all text and re-emit only exact known static tip buttons;
+// arbitrary markup, unknown tip keys and modified attributes stay text.
+function cgaEffectiveDetailHTML(exercise) {
+  const detail=cgaEffectiveDetail(exercise);
+  const buttonPattern=/(<button type="button" class="info-tip-button" data-info-tip="[a-z0-9-]+" aria-expanded="(?:true|false)" aria-label="What does this mean\?">i<\/button>)/g;
+  return detail.split(buttonPattern).map(part=>{
+    const key=part.match(/^<button type="button" class="info-tip-button" data-info-tip="([a-z0-9-]+)" aria-expanded="(?:true|false)" aria-label="What does this mean\?">i<\/button>$/)?.[1];
+    return key && Object.hasOwn(infoTips,key) ? infoButtonHTML(key) : escapeHTML(part);
+  }).join("");
+}
+function cgaEffectiveTempoGuidance(exercise) {
+  if(!exercise.tempoGuidance)return "";
+  if(!exercise.weighted)return "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.";
+  if(cgaEffortRestricted(exercise))return "Keep the full prescribed tempo and stay at RPE "+exercise.cap+" or less. Start light; do not increase load just to meet the original target. Log the weight, RPE, and reps that met the full tempo.";
+  return exercise.tempoGuidance;
+}
 function loadTarget(exercise, advice) {
   if (advice) return advice.weight ? `start at ${advice.weight}${advice.units}` : "bodyweight";
+  if (exercise.weighted && cgaEffortRestricted(exercise)) return "Start light · RPE "+exercise.cap+" or less; use the first set to calibrate.";
   if (exercise.weighted && exercise.name === "Dumbbell split squat" && !(exercise.low != null && validNumber(exercise.low))) return "Calibration: start with bodyweight (0 lb), then use a light pair only if appropriate. Log effort to set the next load.";
   if (exercise.logKey) {
     if (!exercise.weighted) return "";
@@ -488,7 +523,7 @@ function loadTarget(exercise, advice) {
     return `calibration set: start light${exercise.perHand ? " (weight per hand)" : ""}, ${effort} — your next set's weight is set from it`;
   }
   if (exercise.id === "step-up" && ((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord()))) return "Bodyweight";
-  if (exercise.tempoGuidance && exercise.low) return `~${exercise.low} lb start · RPE 6–7`;
+  if (exercise.tempoGuidance && exercise.low) return `~${exercise.low} lb start · RPE ${Math.min(6,exercise.cap??7)}–${Math.min(7,exercise.cap??7)}`;
   if (exercise.high) return `${exercise.low}–${exercise.high} lb${exercise.id === "db-jump" ? " per hand or bodyweight" : ""}`;
   if (exercise.low) return exercise.cap ? `~${exercise.low} lb start` : `${exercise.low} lb`;
   if (startingLoads[exercise.id]) return startingLoads[exercise.id];
@@ -555,7 +590,7 @@ function cgaLiveCoachingHTML(exercise, index, within, advice, suggestion, recomm
   const tempoText = exercise.tempo ? "Tempo " + exercise.tempo : null;
   const rpeText = validNumber(exercise.cap) ? "Target RPE ≤ " + exercise.cap : "Controlled, pain-free effort";
   const cue = (typeof exerciseTechniqueCue === "function" ? exerciseTechniqueCue(exercise.name) : "") ||
-    String(exercise.detail ?? "");
+    cgaEffectiveDetail(exercise);
   const instruction = (cue.match(/^[^.!]+[.!]?/)?.[0] ?? "").trim();
   const timedBall = exercise.medBall === true && exercise.unit !== "reps";
   const doseWord = timedBall ? "seconds" : "reps";
@@ -1028,7 +1063,7 @@ function setRecorded(exercise,row) {
   return exercise.medBall === true && row.done === true;
 }
 function prescription(exercise) {
-  return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${exercise.detail}</p>`;
+  return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${cgaEffectiveDetailHTML(exercise)}</p>`;
 }
 // The RPE strip is a preview as you type and a bright, single-zone
 // confirmation after Complete Set. The number stays exactly as entered in
@@ -1283,7 +1318,7 @@ function cgaPrefillable(input, touchKey) {
 // an authored starting load, or the exact DB split squat's unloaded calibration.
 // Never infer a weight for an unknown strength movement from age or body mass.
 function cgaInitialLoadNumber(exercise) {
-  if (!exercise.weighted) return null;
+  if (!exercise.weighted || cgaEffortRestricted(exercise)) return null;
   if (exercise.low != null && validNumber(exercise.low)) return Number(exercise.low);
   if (exercise.name === "Dumbbell split squat") return 0;
   if (exercise.logKey) return null; // alternative: do not borrow the original lift's load
@@ -1347,7 +1382,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
     ${alreadyLogged || confirmed || skipped || currentRecord().finished ? "" : cgaRpePickerHTML(exercise,index,values.rpe)}
-    <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
+    <details class="technique"><summary>Technique &amp; coaching</summary><p>${cgaEffectiveDetailHTML(exercise)}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(cgaEffectiveTempoGuidance(exercise))}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished && typeof cgaVoiceRecognition !== "undefined" && cgaVoiceRecognition ? `<button type="button" class="button cga-voice-button" data-cga-voice-set>Log by voice</button>` : ""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
@@ -1441,8 +1476,7 @@ function exerciseHTML(exercise,advice,original) {
   return `<section class="exercise"><h3>${title}${exercise.optional ? ` <span class="optional-tag">Optional</span>` : ""}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,original)}
     ${conditioningAlternativesHTML(exercise,original)}
-    ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
-      "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
+    ${exercise.tempoGuidance ? `<p>${escapeHTML(cgaEffectiveTempoGuidance(exercise))}</p>` : ""}
     ${exercise.conjMe && typeof conjugateMePanelHTML === "function" ? conjugateMePanelHTML(exercise,original) : ""}
     ${Array.from({length:exercise.sets},(_,index)=>{
       const planned = rpeChallengeSelected(exercise,index);
@@ -1519,8 +1553,7 @@ function pairAccessoryBlocks(accessories) {
 function accessoryPairHTML(a, b, advice, originals, contrast = false) {
   const head = (exercise,tag) => { return `<div class="cga-pair-heading" data-pair="${tag}" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3><span class="pair-tag">${tag}</span> ${swapLink(exercise)}</h3>${prescription(exercise)}
     ${inlineSwapsHTML(exercise,originals.get(exercise.id))}
-    ${exercise.tempoGuidance ? `<p>${exercise.weighted ? exercise.tempoGuidance :
-      "Choose a variation that lets you keep the full tempo. Log reps that met the tempo."}</p>` : ""}
+    ${exercise.tempoGuidance ? `<p>${escapeHTML(cgaEffectiveTempoGuidance(exercise))}</p>` : ""}
     </div>`; };
   const cards = (exercise,tag) => Array.from({length:exercise.sets},(_,index)=>{
     const planned = rpeChallengeSelected(exercise,index);
@@ -1544,11 +1577,42 @@ function pairedAccessoriesHTML(accessories, advice, originals) {
     accessoryPairHTML(block[0],block[1],advice,originals) :
     exerciseHTML(block[0],advice[block[0].id],originals.get(block[0].id))).join("");
 }
+function rpeCircuitRowsHTML(session,advice,originals) {
+  // The optional conditioning circuit includes all movement stations.
+  // Normal LOW anchor days have an authored group-A main circuit, then
+  // a separate optional extra and mobility flow. Normal MID days keep their
+  // straight-set anchor before the group-A accessory circuit. Never pull
+  // separate extras into rounds; honor adaptations/removals and set counts.
+  const isStation=e=>session.rpeCircuit ? !e.id.startsWith("rpe-cond-") : e.group==="A"&&!e.optional&&e.id!=="rpe-mobility";
+  const stations=session.exercises.filter(isStation);
+  const straight=session.exercises.filter(e=>!isStation(e));
+  if(!stations.length)return straight.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
+  const prefix=session.rpeCircuit||session.rpeBand!=="mid"?[]:straight;
+  const finishers=prefix.length?[]:straight;
+  const rounds=Math.max(...stations.map(e=>e.sets));
+  let html=prefix.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
+  for(let index=0;index<rounds;index++){
+    const active=stations.filter(e=>index<e.sets);
+    active.forEach((exercise,position)=>{
+      const original=originals.get(exercise.id),planned=rpeChallengeSelected(exercise,index);
+      const performed=performedExercise(planned,index,original);
+      // Rest before the next station or full recovery after the last,
+      // including before the separate conditioning finisher.
+      const row={...performed,restSeconds:position===active.length-1?60:20};
+      // A station is the exercise section, not the enclosing round.
+      // Keep the genuine linked exercise heading and the direct-child
+      // .exercise contract used by the focus/takeover and media audit.
+      html+=`<section class="exercise" data-rpe-circuit-round="${index+1}" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3>${swapLink(exercise)}</h3><p class="superset-note">Round ${index+1} of ${rounds} · Station ${position+1} of ${active.length}. Take about 20 seconds between stations and 60 seconds after the round.</p>${inlineSwapsHTML(exercise,original)}${logRow(row,index,false,performed===exercise?advice[exercise.id]:null,performed!==planned || (!!performed.challengeOnly&&!!currentRecord().sets?.[exerciseLogKey(performed)]?.[index]?.done))}</section>`;
+    });
+  }
+  return html+finishers.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
+}
 function sessionExercises(session) {
   const originals = new Map(getSession(state.week,state.day,currentRecord()).exercises.map(item=>[item.id,item]));
   const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : session.practice ? ["p-cmj","p-db","p-pogos"] : [];
   const advice = Object.fromEntries(session.exercises.map(item =>
     [item.id,recommendLift(state.sessions,state.week,state.day,item)]));
+  if (rpeProgram && (session.rpeCircuit || (["low","mid"].includes(session.rpeBand) && session.rpeAnchor!=="conditioning"))) return rpeCircuitRowsHTML(session,advice,originals);
   if (ignitionProgram) {
     const strength = session.exercises.find(e => e.contrastRole === "strength");
     const power = session.exercises.find(e => e.contrastRole === "power");
@@ -2066,7 +2130,7 @@ function furnaceMovementsHTML(session) {
       <h3><span class="circuit-move-name">${swapLink(exercise)}</span></h3>
       <p class="prescription"><strong>${dose(exercise)}</strong> ${doseLabel}</p>
       ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : ""}
-      ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}<details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}</details>
+      ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}<details class="technique"><summary>Technique &amp; coaching</summary><p>${cgaEffectiveDetailHTML(exercise)}</p>${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}</details>
       ${inlineSwapsHTML(exercise,original)}
     </section>`;
   }).join("")}</div>`;
@@ -3194,7 +3258,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
     if (!fatigue.active || ex.conjMe || (ex.conjMain && !ex.cap)) continue;
     const prior=loggedSetRow(record,ex,index);
     const suggestion=nextSetAdvice(ex,index) ?? recommendLift(state.sessions,state.week,state.day,ex);
-    const base=prior?.load>0?prior.load:validNumber(suggestion?.weight)?Number(suggestion.weight):validNumber(ex.low)?Number(ex.low):validNumber(ex.high)?Number(ex.high):NaN;
+    const base=prior?.load>0?prior.load:validNumber(suggestion?.weight)?Number(suggestion.weight):!cgaEffortRestricted(ex)&&validNumber(ex.low)?Number(ex.low):!cgaEffortRestricted(ex)&&validNumber(ex.high)?Number(ex.high):NaN;
     const perHand=ex.logKey ? !!ex.perHand : (ex.perHand || perHandLifts.has(ex.id));
     const increment=perHand?2.5:5;
     const floor=!ex.logKey && ["squat","bench","deadlift"].includes(ex.id)?45:increment;
