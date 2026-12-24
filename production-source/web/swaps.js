@@ -1,10 +1,28 @@
 const alternative = (name, note, options = {}) => ({name,note,...options});
 const db = (name,note) => alternative(name,note,{weighted:true,perHand:true});
 const body = (name,note) => alternative(name,note,{weighted:false});
+// Performed-movement load semantics. A catalog option replaces the slot's
+// exercise, so a single-implement movement must never inherit per-hand or
+// per-side flags from the dumbbell or unilateral slot it lands on. Goblet
+// squats use one dumbbell or kettlebell (bilateral, total load, reps); goblet
+// lunges use one implement and stay genuinely unilateral. Medicine-ball
+// lifts/chops use one ball, with a light authored starter and total load.
+const performedMovementRules = {
+  "Goblet squat": {weighted:true, perHand:false, perSide:false, unit:"reps"},
+  "Paused goblet squat": {weighted:true, perHand:false, perSide:false, unit:"reps"},
+  "Kettlebell goblet box squat": {weighted:true, perHand:false, perSide:false, unit:"reps"},
+  "Goblet reverse lunge": {weighted:true, perHand:false, perSide:true},
+  "Goblet lateral lunge": {weighted:true, perHand:false, perSide:true},
+  "Goblet carry": {weighted:true, perHand:false},
+  "Kettlebell goblet carry": {weighted:true, perHand:false},
+  "Standing medicine-ball lift": {weighted:true, perHand:false, low:5, medBall:true},
+  "Standing medicine-ball chop": {weighted:true, perHand:false, low:5, medBall:true},
+  "Half-kneeling medicine-ball chop": {weighted:true, perHand:false, low:5, medBall:true}
+};
 const swaps = {
   // IGNITION strength-to-speed pairs. Grounded options never increase impact.
-  "ig-squat":[alternative("Goblet squat","Use one light dumbbell, keep the prescribed reserve.",{weighted:true,perHand:false}),db("Dumbbell front squat","Log one dumbbell; keep at least two reps in reserve."),body("Bodyweight box squat","Use a stable bench.")],
-  "ig-goblet":[db("Dumbbell front squat","Dumbbells at shoulders."),alternative("Kettlebell goblet box squat","Sit to a stable box.",{weighted:true,perHand:false,needs:"kettlebells"}),body("Bodyweight box squat","Use a stable bench.")],
+  "ig-squat":[alternative("Goblet squat","Use one light dumbbell, keep the prescribed reserve.",{weighted:true,perHand:false,perSide:false}),db("Dumbbell front squat","Log one dumbbell; keep at least two reps in reserve."),body("Bodyweight box squat","Use a stable bench.")],
+  "ig-goblet":[db("Dumbbell front squat","Dumbbells at shoulders."),alternative("Kettlebell goblet box squat","Sit to a stable box.",{weighted:true,perHand:false,perSide:false,needs:"kettlebells"}),body("Bodyweight box squat","Use a stable bench.")],
   "ig-rdl":[db("Dumbbell Romanian deadlift","Log one dumbbell; controlled hinge."),alternative("Trap-bar deadlift","Light, controlled reps.",{weighted:true,perHand:false}),body("Hip hinge drill","No load.")],
   "ig-dbrdl":[alternative("Kettlebell deadlift","One light bell.",{weighted:true,perHand:false,needs:"kettlebells"}),db("Kickstand dumbbell RDL","Rear foot as kickstand."),body("Hip hinge drill","No load.")],
   "ig-bench":[db("Dumbbell bench press","Log one dumbbell."),db("Dumbbell floor press","Control the lowering."),body("Incline push-up","Hands on stable bench.")],
@@ -30,8 +48,8 @@ const swaps = {
   "ig-deadbug":[body("Heel tap dead bug","Keep low back still."),body("Bird dog","Reach slowly."),body("Supine alternating march","Ribs down.")]
 ,
   // ALLOY (hybrid strength + engine, 2026-12-13). Bodyweight fallback last in every list.
-  "al-squat":[alternative("Goblet squat","One dumbbell or kettlebell at the chest; log its weight.",{weighted:true,perHand:false}),alternative("Barbell front squat","Same reps; a lighter load than your back squat.",{weighted:true,perHand:false}),body("Bodyweight box squat","Sit back to a box; stand tall.")],
-  "al-goblet":[alternative("Dumbbell front squat","Two dumbbells on the shoulders; log one.",{weighted:true,perHand:true}),alternative("Kettlebell goblet box squat","Sit to a box each rep.",{weighted:true,perHand:false}),body("Bodyweight box squat","Sit back to a box; stand tall.")],
+  "al-squat":[alternative("Goblet squat","One dumbbell or kettlebell at the chest; log its weight.",{weighted:true,perHand:false,perSide:false}),alternative("Barbell front squat","Same reps; a lighter load than your back squat.",{weighted:true,perHand:false}),body("Bodyweight box squat","Sit back to a box; stand tall.")],
+  "al-goblet":[alternative("Dumbbell front squat","Two dumbbells on the shoulders; log one.",{weighted:true,perHand:true}),alternative("Kettlebell goblet box squat","Sit to a box each rep.",{weighted:true,perHand:false,perSide:false}),body("Bodyweight box squat","Sit back to a box; stand tall.")],
   "al-rdl":[db("Dumbbell Romanian deadlift","Log one dumbbell; hinge until the hamstrings stretch."),alternative("Trap-bar deadlift","Same reps; stand tall at the top.",{weighted:true,perHand:false}),body("Glute bridge","Squeeze at the top; ribs down.")],
   "al-dbrdl":[alternative("Kettlebell deadlift","One kettlebell between the feet.",{weighted:true,perHand:false}),db("Kickstand dumbbell RDL","Rear foot is a kickstand; log one dumbbell."),body("Glute bridge","Squeeze at the top; ribs down.")],
   "al-bench":[db("Dumbbell bench press","Log one dumbbell."),alternative("Barbell floor press","Lie on the floor; pause the elbows down.",{weighted:true,perHand:false}),body("Push-up","Hands on a bench if needed.")],
@@ -66,8 +84,8 @@ const swaps = {
   "al-fin-thruster":[alternative("Wall balls + row","8 wall balls, row the rest of the minute.",{weighted:false,needs:"medBalls"}),alternative("Goblet squat + push press + bike","8 reps, bike the rest of the minute.",{weighted:false}),body("Air squats + row","10 squats, row the rest of the minute.")],
 // COBALT (stretch-focused muscle building, 2026-12-18). Every option keeps
 // the deep, stretched position; bodyweight fallback last in every list.
-  "co-squat":[alternative("Goblet squat","One dumbbell or kettlebell at the chest; sit all the way down.",{weighted:true,perHand:false}),alternative("Safety squat bar squat","Same depth and pause.",{weighted:true,perHand:false}),alternative("Barbell front squat","Lighter than your back squat; sit deep.",{weighted:true,perHand:false}),body("Bodyweight squat","Sit deep and pause at the bottom.")],
-  "co-goblet":[db("Double dumbbell front squat","Two dumbbells on the shoulders; log one."),alternative("Kettlebell goblet box squat","Sit to a low box each rep.",{weighted:true,perHand:false,needs:"kettlebells"}),alternative("Dumbbell box squat","Sit to a low box; stand tall.",{weighted:true,perHand:false}),body("Bodyweight squat","Sit deep and pause at the bottom.")],
+  "co-squat":[alternative("Goblet squat","One dumbbell or kettlebell at the chest; sit all the way down.",{weighted:true,perHand:false,perSide:false}),alternative("Safety squat bar squat","Same depth and pause.",{weighted:true,perHand:false}),alternative("Barbell front squat","Lighter than your back squat; sit deep.",{weighted:true,perHand:false}),body("Bodyweight squat","Sit deep and pause at the bottom.")],
+  "co-goblet":[db("Double dumbbell front squat","Two dumbbells on the shoulders; log one."),alternative("Kettlebell goblet box squat","Sit to a low box each rep.",{weighted:true,perHand:false,perSide:false,needs:"kettlebells"}),alternative("Dumbbell box squat","Sit to a low box; stand tall.",{weighted:true,perHand:false}),body("Bodyweight squat","Sit deep and pause at the bottom.")],
   "co-goblet-deep":[db("Double dumbbell front squat","Two dumbbells on the shoulders; log one."),db("Dumbbell split squat","Sink deep; log per hand and side."),alternative("Dumbbell box squat","Use a low box.",{weighted:true,perHand:false}),body("Bodyweight squat","Sit deep and pause at the bottom.")],
   "co-rdl":[db("Dumbbell Romanian deadlift","Log one dumbbell; hinge until the hamstrings stretch."),alternative("Kettlebell Romanian deadlift","One bell, both hands.",{weighted:true,perHand:false}),alternative("Good morning","Light bar; hinge until the hamstrings stretch.",{weighted:true,perHand:false}),body("Hip hinge drill","Push the hips back; pause in the stretch.")],
   "co-dbrdl":[alternative("Kettlebell Romanian deadlift","One bell, both hands.",{weighted:true,perHand:false,needs:"kettlebells"}),alternative("Kickstand dumbbell RDL","Rear foot is a kickstand; log one dumbbell.",{weighted:true,perHand:false}),alternative("Cable pull-through","Cable low between the feet; hinge back.",{weighted:true,perHand:false,needs:"cables"}),body("Hip hinge drill","Push the hips back; pause in the stretch.")],
@@ -174,9 +192,10 @@ const swaps = {
     body("Half-kneeling thoracic rotation","Rotate gently and log seconds per side.")
   ],
   "rotation-chop":[
-    body("Standing medicine-ball chop","Use a light ball and log seconds per side."),
+    alternative("Standing medicine-ball chop","Use a light ball and log seconds per side.",{weighted:true,perHand:false,low:5,medBall:true}),
     body("Half-kneeling cable chop","Use a light load and log seconds per side."),
-    body("Split-stance cross-body reach","Move with control and log seconds per side.")
+    body("Split-stance cross-body reach","Move with control and log seconds per side."),
+    alternative("Standing medicine-ball lift","Use a light ball, low to high, with control. Log seconds per side.",{weighted:true,perHand:false,low:5,medBall:true})
   ],
   bench:[
     alternative("Flat dumbbell bench press","Use a flat bench and a comfortable grip.",{weighted:true,perHand:true,starterFactor:.23,repOffset:1}),
@@ -186,7 +205,7 @@ const swaps = {
   squat:[
     alternative("Safety squat bar squat","Use the rack safeties. Log total weight including the bar.",{starterFactor:.8,style:"tempo"}),
     alternative("Barbell front squat","Use a comfortable rack position and an upright torso.",{starterFactor:.65,style:"tempo"}),
-    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{starterFactor:.2,repOffset:2,style:"power"}),
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false,starterFactor:.2,repOffset:2,style:"power"}),
     alternative("Double dumbbell front squat","Hold one dumbbell at each shoulder.",{weighted:true,perHand:true,style:"power"})
   ],
   deadlift:[
@@ -236,8 +255,8 @@ const swaps = {
     alternative("Single-arm cable pulldown","Kneel or sit securely. Log reps per side.")
   ],
   sandbag:[
-    alternative("Kettlebell goblet carry","Use one bell from your 20–70 lb set and log its full weight.",{starterFactor:.5}),
-    alternative("Goblet carry","Hold one dumbbell at your chest and log its full weight.",{starterFactor:.5}),
+    alternative("Kettlebell goblet carry","Use one bell from your 20–70 lb set and log its full weight.",{weighted:true,perHand:false,starterFactor:.5}),
+    alternative("Goblet carry","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perHand:false,starterFactor:.5}),
     alternative("Double dumbbell front-rack carry","Hold a dumbbell at each shoulder.",{weighted:true,perHand:true,starterFactor:.35}),
     alternative("Sandbag front-load carry","Support the sandbag in the crooks of both arms and log bag weight.",{starterFactor:1})
   ],
@@ -249,7 +268,7 @@ const swaps = {
   "step-up":[
     db("Dumbbell split squat","Use a controlled range and log reps per side."),
     body("Supported step-up","Use hand support on a stable low step. Log reps per side."),
-    alternative("Goblet reverse lunge","Hold one dumbbell at your chest and log reps per side.")
+    alternative("Goblet reverse lunge","Hold one dumbbell at your chest and log reps per side.",{weighted:true,perHand:false,perSide:true})
   ],
   "dead-bug":[
     body("Stability-ball dead bug","Press opposite hand and thigh into the ball as you extend the other arm and leg."),
@@ -332,7 +351,7 @@ const swaps = {
   ],
   "cable-chop":[
     alternative("Half-kneeling cable lift","Low-to-high across your body, trunk doing the turning.",{weighted:true}),
-    body("Standing medicine-ball chop","Use a light ball and move with control. Log reps per side."),
+    alternative("Standing medicine-ball chop","Use a light ball and move with control. Log reps per side.",{weighted:true,perHand:false,low:5,medBall:true}),
     body("Half-kneeling thoracic rotation","Rotate gently without load. Log reps per side.")
   ],
   "cable-rotation":[
@@ -342,7 +361,7 @@ const swaps = {
   ],
   "cable-lift":[
     alternative("Half-kneeling cable chop","High-to-low across your body with control.",{weighted:true}),
-    body("Standing medicine-ball lift","Use a light ball, low to high, with control. Log reps per side."),
+    alternative("Standing medicine-ball lift","Use a light ball, low to high, with control. Log reps per side.",{weighted:true,perHand:false,low:5,medBall:true}),
     body("Split-stance cross-body reach","Move with control and log reps per side.")
   ],
   pallof:[
@@ -390,7 +409,7 @@ const swaps = {
   // Options are untagged (style-neutral): the template's tiers, not week
   // styles, drive its ordering, so the authored order always shows.
   "rpe-squat":[
-    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its full weight. First time: set 1 is a feeler at about RPE 5.",{weighted:true,perSide:false,repOffset:3}),
+    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its total weight. First time: set 1 is a feeler at about RPE 5.",{weighted:true,perHand:false,perSide:false,repOffset:3}),
     alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false,repOffset:3}),
     alternative("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.",{weighted:false,perSide:false,repOffset:5})
   ],
@@ -507,7 +526,7 @@ const swaps = {
     alternative("Prone Y raise","Face down on the floor or a bench, thumbs up, lift the arms into a Y and squeeze the shoulder blades.",{weighted:false,perSide:false,target:10})
   ],
   "rpe-db-box-squat":[
-    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false}),
     alternative("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.",{weighted:false,perSide:false,repOffset:2})
   ],
   "rpe-push-up":[
@@ -515,7 +534,7 @@ const swaps = {
     alternative("Decline push-up","Feet on a bench or step, hands on the floor.",{weighted:false,perSide:false,target:10})
   ],
   "rpe-bw-box-squat":[
-    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its full weight.",{weighted:true,perSide:false,target:8,cap:6}),
+    alternative("Goblet squat","Hold one dumbbell or kettlebell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false,target:8,cap:6}),
     alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false,target:8,cap:6}),
     alternative("Bodyweight squat","No box — sit between your heels as deep as your ankles allow, chest tall.",{weighted:false,perSide:false,target:10})
   ],
@@ -606,12 +625,12 @@ const swaps = {
   ],
   "ath-broad-jump":[
     alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
-    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perHand:false,perSide:false}),
     body("Bodyweight box squat","Bodyweight — no equipment at all.")
   ],
   "ath-box-jump":[
     alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
-    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perHand:false,perSide:false}),
     body("Bodyweight box squat","Bodyweight — no equipment at all.")
   ],
   // The v9 power block: throws, primers and the LOW balance primer.
@@ -643,12 +662,12 @@ const swaps = {
   ],
   "ath-skater":[
     alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
-    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perHand:false,perSide:false}),
     body("Bodyweight box squat","Bodyweight — no equipment at all.")
   ],
   "ath-cmj":[
     alternative("Med-ball chest throw","Medicine balls — throw hard; power without the jump.",{weighted:false,needs:"medBalls"}),
-    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest — strength instead of jumps today.",{weighted:true,perHand:false,perSide:false}),
     body("Bodyweight box squat","Bodyweight — no equipment at all.")
   ],
   "ath-wall-drive":[
@@ -660,7 +679,7 @@ const swaps = {
     body("Glute bridge","Drive through your whole foot and squeeze at the top.")
   ],
   "ath-squat":[
-    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false}),
     alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false}),
     body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
   ],
@@ -669,15 +688,15 @@ const swaps = {
     body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
   ],
   "ath-db-box-squat":[
-    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false}),
     body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
   ],
   "ath-bw-box-squat":[
-    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false}),
     body("Glute bridge","Drive through your whole foot and squeeze at the top.")
   ],
   "ath-split-squat":[
-    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true,perSide:false}),
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false}),
     alternative("Dumbbell box squat","Sit back to touch the bench lightly, then stand tall. Log the total weight held at your chest.",{weighted:true,perSide:false}),
     body("Bodyweight box squat","Sit back to a bench or chair and stand tall, arms reaching forward.")
   ],
@@ -831,7 +850,7 @@ const swaps = {
     body("Bodyweight squat","Full depth, fast and crisp.")
   ],
   "fur-squat":[
-    alternative("Goblet squat","One dumbbell or kettlebell at the chest.",{weighted:true}),
+    alternative("Goblet squat","One dumbbell or kettlebell at the chest.",{weighted:true,perHand:false,perSide:false}),
     body("Sit-to-stand","From a chair or box — stand up fully each rep, sit back with control.")
   ],
   "fur-box-jump":[
@@ -922,7 +941,8 @@ const swaps = {
     body("Dead bug","Slow, ribs down, no arch — the finisher at its gentlest.")
   ],
   "fur-russian-twist":[
-    body("Standing medicine-ball chop","Light ball, rotate the whole trunk — counts without a ball too, hands clasped."),
+    alternative("Standing medicine-ball chop","Light ball, rotate the whole trunk and log total reps.",{weighted:true,perHand:false,low:5,medBall:true}),
+    body("Standing trunk rotation","No ball — hands clasped, rotate the whole trunk with control."),
     body("Dead bug","Slow, ribs down, no arch — rotation traded for control.")
   ],
   "fur-dead-bug":[
@@ -947,7 +967,7 @@ const swaps = {
   "conj-box-squat":[
     alternative("High-bar back squat","The safety-bar stand-in in this gym: high-bar position, same box if you like. Work up the same way."),
     alternative("Barbell front squat","Upright torso, honest depth. Work up the same way."),
-    alternative("Goblet squat","Unload-week easier version: one dumbbell or kettlebell at the chest; log the total load.",{weighted:true,perHand:false})
+    alternative("Goblet squat","Unload-week easier version: one dumbbell or kettlebell at the chest; log the total load.",{weighted:true,perHand:false,perSide:false})
   ],
   "conj-deficit-deadlift":[
     alternative("Deadlift","Off the floor — drop the deficit if the position hurts. Work up the same way."),
@@ -961,12 +981,12 @@ const swaps = {
   ],
   "conj-front-squat":[
     alternative("High-bar back squat","Same squat pattern, bar on the back. Work up the same way."),
-    alternative("Goblet squat","Hold one dumbbell at your chest and log its full weight.",{weighted:true})
+    alternative("Goblet squat","Hold one dumbbell at your chest and log its total weight.",{weighted:true,perHand:false,perSide:false})
   ],
   "conj-pin-squat":[
     alternative("Box squat","The same sit-back pattern, off a box instead of pins."),
     alternative("High-bar back squat","Full squats, worked up the same way."),
-    alternative("Goblet squat","Unload-week easier version: one dumbbell or kettlebell at the chest; log the total load.",{weighted:true,perHand:false})
+    alternative("Goblet squat","Unload-week easier version: one dumbbell or kettlebell at the chest; log the total load.",{weighted:true,perHand:false,perSide:false})
   ],
   "conj-rack-pull":[
     alternative("Sumo deadlift","Your stance — the week's other lockout pull. Work up the same way."),
@@ -1019,7 +1039,7 @@ const swaps = {
   ],
   "conj-speed-box-squat":[
     alternative("Back squat","Same wave load, no box — sit to depth and drive up fast.",{starterFactor:1}),
-    alternative("Goblet squat","Hold one dumbbell at your chest and move fast.",{weighted:true,starterFactor:0.35})
+    alternative("Goblet squat","Hold one dumbbell at your chest and move fast.",{weighted:true,perHand:false,perSide:false,starterFactor:0.35})
   ],
   "conj-speed-deadlift":[
     alternative("Barbell block pull","Same wave load from blocks — a shorter, faster pull.",{starterFactor:1}),
@@ -1263,7 +1283,7 @@ const rpeChallengeSwaps = {
   "rpe-cs-row":[alternative("Paused chest-supported row","Pause at the top for two seconds; keep the chest supported.",{weighted:true,perHand:true,target:6,challengeOnly:true})],
   "rpe-db-rdl":[alternative("Tempo dumbbell RDL","Lower for three seconds with a light load and neutral spine.",{weighted:true,perHand:true,target:6,challengeOnly:true})],
   "rpe-split-squat":[alternative("Paused split squat","Use a lighter load if needed; pause for two seconds at comfortable depth.",{weighted:true,perHand:true,perSide:true,target:6,challengeOnly:true})],
-  "rpe-goblet-squat":[alternative("Paused goblet squat","Use a light load and pause for two seconds at comfortable depth.",{weighted:true,target:6,challengeOnly:true})],
+  "rpe-goblet-squat":[alternative("Paused goblet squat","Use a light load and pause for two seconds at comfortable depth.",{weighted:true,perHand:false,perSide:false,target:6,challengeOnly:true})],
   "rpe-db-press":[alternative("Paused dumbbell overhead press","Pause briefly at shoulder height without arching; use a lighter load.",{weighted:true,perHand:true,target:6,challengeOnly:true})]
 };
 
@@ -1347,13 +1367,16 @@ function swapChoices(exercise, style, includeChallenges = false) {
     const tempoCue = exercise.detail.match(
       /Control the lowering phase\.|Keep each rep smooth and leave at least \d+ reps in reserve\.|Pause briefly at the top\./)?.[0];
     const foundry = typeof foundryExerciseCues !== "undefined" && foundryExerciseCues[option.name];
+    const rule = performedMovementRules[option.name];
     const cue = foundry ? foundryLiftingDetail(option.name) : option.cue ?? (keepDetails ? exercise.detail :
       [tempoCue,rest].filter(Boolean).join(" ") || undefined);
-    const low = option.starterFactor && exercise.low ? Math.max(5,Math.floor(exercise.low*option.starterFactor/5)*5) : undefined;
+    const low = rule && rule.low != null ? rule.low :
+      (option.starterFactor && exercise.low ? Math.max(5,Math.floor(exercise.low*option.starterFactor/5)*5) : undefined);
     const target = option.target ?? (option.repOffset && !exercise.fastWork && exercise.cap ?
       exercise.target+option.repOffset : exercise.target);
-    return {...exercise, ...option, logKey, low, high:undefined, target,
-      weighted:option.weighted ?? exercise.weighted,
+    return {...exercise, ...option, ...(rule ?? {}), logKey, low, high:undefined, target,
+      weighted:rule?.weighted ?? option.weighted ?? exercise.weighted,
+      medBall:rule?.medBall === true,
       ...(foundry && option.weighted === false ? {perHand:false} : {}),
       detail:foundry ? cue : [option.note,cue].filter(Boolean).join(" ")};
   });

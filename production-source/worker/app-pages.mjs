@@ -410,32 +410,84 @@ async function feedbackCompletedSession(env,userId,sessionKey,finishedAt){
 }
 // Bounded retention: prompt state and anonymous counts older than 90 days are
 // removed. Deletion removes a member's prompt state before this boundary.
+async function feedbackCommentsPruneIfPresent(env,now){
+  try{
+    await env.DB.prepare("DELETE FROM feedback_comments WHERE rowid IN (SELECT rowid FROM feedback_comments WHERE created_at < ? LIMIT 100)").bind(new Date(now-FEEDBACK_RETENTION_MS).toISOString()).run();
+  }catch{/* No written-feedback table yet, or best-effort retention failed. */}
+}
 async function feedbackPrune(env,now){
   try{
     await env.DB.prepare("DELETE FROM feedback_prompt_state WHERE rowid IN (SELECT rowid FROM feedback_prompt_state WHERE invited_at < ? LIMIT 100)").bind(new Date(now-FEEDBACK_RETENTION_MS).toISOString()).run();
     await env.DB.prepare("DELETE FROM feedback_answers WHERE week_key < ?").bind(feedbackWeekKey(now-FEEDBACK_RETENTION_MS)).run();
   }catch{/* Best-effort retention never interrupts feedback. */}
+  await feedbackCommentsPruneIfPresent(env,now);
+}
+// Optional private written feedback (Issue #232). It is stored separately from
+// the anonymous thumbs counts and only for a member who already has a
+// non-dismissed invitation on the same verified finished session. Text is
+// bounded to 500 characters, sanitized before storage (contact details, links
+// and phone-like numbers are redacted), never logged or returned, and never
+// placed in owner reporting. The owner reviews it into a fixed theme, which
+// immediately deletes the text; the remaining row holds only a fixed theme id
+// and week/member key for >=5 distinct-member cohort suppression. Retention is
+// 90 days; account deletion removes the member's rows.
+const FEEDBACK_COMMENT_MAX = 500, FEEDBACK_COMMENT_WEEKLY_MAX = 2;
+const FEEDBACK_THEMES = Object.freeze([
+  Object.freeze({id:"usability",label:"Workout flow and usability"}),
+  Object.freeze({id:"instructions",label:"Exercise guides and instructions"}),
+  Object.freeze({id:"length_load",label:"Workout length, load and exercise choices"}),
+  Object.freeze({id:"navigation",label:"Navigation and finding features"}),
+  Object.freeze({id:"bug",label:"App problem or defect"}),
+  Object.freeze({id:"other",label:"Other recurring theme"})
+]);
+const FEEDBACK_THEME_IDS = FEEDBACK_THEMES.map(theme=>theme.id);
+const FEEDBACK_COMMENT_SCHEMA = "CREATE TABLE IF NOT EXISTS feedback_comments (user_id TEXT NOT NULL,session_hash TEXT NOT NULL,week_key TEXT NOT NULL,text TEXT,created_at TEXT NOT NULL,theme_id TEXT CHECK(theme_id IS NULL OR theme_id IN ('usability','instructions','length_load','navigation','bug','other')),reviewed_at TEXT,PRIMARY KEY(user_id,session_hash))";
+const FEEDBACK_COMMENT_USER_INDEX = "CREATE INDEX IF NOT EXISTS feedback_comments_user_idx ON feedback_comments(user_id,created_at)";
+const FEEDBACK_COMMENT_TIME_INDEX = "CREATE INDEX IF NOT EXISTS feedback_comments_time_idx ON feedback_comments(created_at)";
+let feedbackCommentsSchemaReady=false;
+async function feedbackCommentsEnsure(env){
+  if(feedbackCommentsSchemaReady)return;
+  await env.DB.prepare(FEEDBACK_COMMENT_SCHEMA).run();
+  await env.DB.prepare(FEEDBACK_COMMENT_USER_INDEX).run();
+  await env.DB.prepare(FEEDBACK_COMMENT_TIME_INDEX).run();
+  feedbackCommentsSchemaReady=true;
+}
+function feedbackSanitizeComment(value){
+  let text=String(value).replace(/\r\n?/g,"\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"");
+  text=text.replace(/\bhttps?:\/\/[^\s<>"']+/gi,"[link removed]");
+  text=text.replace(/\bwww\.[^\s<>"']+/gi,"[link removed]");
+  text=text.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,"[contact removed]");
+  text=text.replace(/\+?\d[\d\s().-]{7,}\d/g,"[number removed]");
+  return text.replace(/\n{3,}/g,"\n\n").trim();
 }
 // POST /api/product-feedback
-// Body: {action:"invite"|"answer"|"dismiss", sessionKey, finishedAt, answer?}.
-// No free-text field is accepted. The hashed session identity is stored with
-// the member; only week key, question id, answer and count are aggregated.
+// Body: {action:"invite"|"answer"|"dismiss"|"comment", sessionKey, finishedAt, answer?, comment?}.
+// Thumbs actions are anonymous fixed-choice only. The optional comment action
+// stores bounded sanitized text separately and never changes the aggregate.
 async function feedbackRoute(request,env,userId,url){
   if(request.method!=="POST")return json({error:"Method not allowed"},405);
   if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json")
     return json({error:"Invalid request"},403);
   const source=await request.text();
-  if(source.length>2048)return json({error:"Too large"},413);
+  if(source.length>8192)return json({error:"Too large"},413);
   let body; try{body=JSON.parse(source);}catch{return json({error:"Invalid JSON"},400);}
   if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"Invalid body"},400);
   const action=body.action, sessionKey=body.sessionKey, finishedAt=body.finishedAt;
-  if(!["invite","answer","dismiss"].includes(action))return json({error:"Invalid action"},400);
-  if(Object.keys(body).some(key=>!["action","sessionKey","finishedAt","answer"].includes(key)))return json({error:"Invalid fields"},400);
+  if(!["invite","answer","dismiss","comment"].includes(action))return json({error:"Invalid action"},400);
+  const allowed=action==="answer"?["action","sessionKey","finishedAt","answer"]:action==="comment"?["action","sessionKey","finishedAt","comment"]:["action","sessionKey","finishedAt"];
+  if(Object.keys(body).some(key=>!allowed.includes(key)))return json({error:"Invalid fields"},400);
   if(typeof sessionKey!=="string"||!/^\d{1,3}-\d{1,3}$/.test(sessionKey))return json({error:"Invalid session"},400);
   if(typeof finishedAt!=="string"||finishedAt.length<10||finishedAt.length>40)return json({error:"Invalid session"},400);
   if(action==="answer"){
     if(body.answer!=="up"&&body.answer!=="down")return json({error:"Invalid answer"},400);
-  }else if(body.answer!==undefined)return json({error:"Invalid fields"},400);
+  }
+  let sanitizedComment=null;
+  if(action==="comment"){
+    if(typeof body.comment!=="string")return json({error:"Invalid comment"},400);
+    if(!body.comment.trim()||body.comment.length>FEEDBACK_COMMENT_MAX)return json({error:"Invalid comment"},400);
+    sanitizedComment=feedbackSanitizeComment(body.comment);
+    if(!sanitizedComment)return json({error:"Invalid comment"},400);
+  }
   await feedbackEnsure(env);
   const now=Date.now();
   const completed=await feedbackCompletedSession(env,userId,sessionKey,finishedAt);
@@ -469,6 +521,26 @@ async function feedbackRoute(request,env,userId,url){
     // toward the rolling weekly cap.
     await env.DB.prepare("UPDATE feedback_prompt_state SET dismissed = 1 WHERE user_id = ? AND session_hash = ? AND answered = 0 AND dismissed = 0").bind(userId,hash).run();
     return json({ok:true});
+  }
+  if(action==="comment"){
+    const invitation=await env.DB.prepare("SELECT dismissed FROM feedback_prompt_state WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
+    if(!invitation||Number(invitation.dismissed)!==0)return json({error:"Feedback invitation required"},403);
+    await feedbackCommentsEnsure(env);
+    await feedbackPrune(env,now);
+    const existing=await env.DB.prepare("SELECT 1 AS ok FROM feedback_comments WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
+    if(existing)return json({ok:true,recorded:false});
+    const cutoff=new Date(now-FEEDBACK_WEEK_MS).toISOString();
+    const cooldownCutoff=new Date(now-FEEDBACK_COOLDOWN_MS).toISOString();
+    const stored=sanitizedComment.slice(0,1000);
+    const inserted=await env.DB.prepare(`INSERT OR IGNORE INTO feedback_comments(user_id,session_hash,week_key,text,created_at)
+      SELECT ?,?,?,?,?
+      WHERE (SELECT COUNT(*) FROM feedback_comments WHERE user_id = ? AND created_at >= ?) < ?
+        AND NOT EXISTS (SELECT 1 FROM feedback_comments WHERE user_id = ? AND created_at > ?)`)
+      .bind(userId,hash,feedbackWeekKey(now),stored,iso,userId,cutoff,FEEDBACK_COMMENT_WEEKLY_MAX,userId,cooldownCutoff).run();
+    const changed=Number(inserted?.meta?.changes??inserted?.changes??0);
+    if(changed===1)return json({ok:true,recorded:true});
+    const raced=await env.DB.prepare("SELECT 1 AS ok FROM feedback_comments WHERE user_id = ? AND session_hash = ?").bind(userId,hash).first();
+    return raced?json({ok:true,recorded:false}):json({error:"Too many comments. Try again later."},429);
   }
   // One atomic UPDATE: the database trigger increments the anonymous answer
   // aggregate in the same statement. Retries change zero rows, so they never
@@ -538,7 +610,7 @@ async function feedbackSummary(env){
 function feedbackSummaryHTML(summary){
   const pct=(n,d)=>d?Math.round(100*n/d)+"%":"Unknown";
   const unknown='Unknown — fewer than '+FEEDBACK_MIN_COHORT+' distinct members';
-  const intro='<h2>One-tap product feedback · anonymous weekly cohorts</h2><p>Version '+FEEDBACK_QUESTION_SET.version+' fixed-choice set (no free text). Optional thumbs up/down on the finished-workout summary; answers are anonymous weekly counts only (question, up/down answer, week). Every published count, percentage, trend, total and ranked topic needs at least '+FEEDBACK_MIN_COHORT+' distinct answered members in its cohort. Suppressed cells are reported as Unknown and are excluded from every total and ranking, so they cannot be inferred by subtraction. No member identifiers, free text, notes or health data are shown.</p>';
+  const intro='<h2>One-tap product feedback · anonymous weekly cohorts</h2><p>Version '+FEEDBACK_QUESTION_SET.version+' fixed-choice set. Optional thumbs up/down on the finished-workout summary; answers are anonymous weekly counts only (question, up/down answer, week). Optional private written feedback is stored separately, sanitized before owner review, and reported only as fixed theme cohorts with at least '+FEEDBACK_MIN_COHORT+' distinct members; no written text, member identifiers, notes or health data are shown. Every published count, percentage, trend, total and ranked topic needs at least '+FEEDBACK_MIN_COHORT+' distinct answered members in its cohort. Suppressed cells are reported as Unknown and are excluded from every total and ranking, so they cannot be inferred by subtraction.</p>';
   if(summary===null)return intro+'<p>Feedback summary unavailable.</p>';
   if(!summary.allWeeks.length)return intro+'<p>No reportable feedback yet. Weeks without at least '+FEEDBACK_MIN_COHORT+' distinct answered members stay Unknown.</p>';
   let weekly='<table><thead><tr><th scope="col">Week of</th><th scope="col">Question</th><th scope="col">Invited members</th><th scope="col">Answered members</th><th scope="col">Responses</th><th scope="col">Up</th><th scope="col">Down</th><th scope="col">Up %</th><th scope="col">Down %</th><th scope="col">Trend</th></tr></thead><tbody>';
@@ -573,6 +645,109 @@ function feedbackSummaryHTML(summary){
     (ranked.length?'<p>Ranked by lowest positive share; ties sort by more down answers. These are product-experience signals, not causal claims. Unknown topics stay hidden until their cohort reaches '+FEEDBACK_MIN_COHORT+' distinct answered members.</p><ol>'+ranked.map(row=>'<li><strong>'+esc(row.q.text)+'</strong> — positive '+pct(row.t.up,row.t.responses)+', down '+pct(row.t.down,row.t.responses)+' ('+row.t.responses+' responses, '+row.t.answered+' distinct members). Improvement hint: '+esc(row.q.hint)+'</li>').join("")+'</ol>':
       '<p>'+unknown+'.</p>');
   return intro+weekly+totals+opportunities;
+}
+
+// Owner-only aggregate of reviewed written-feedback themes. Rows keep a fixed
+// theme id and week key with the member id only for distinct-member
+// suppression; the text is deleted when the owner assigns a theme. Nothing
+// here selects or returns any written text.
+async function feedbackThemeSummary(env){
+  try{
+    const existing=await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'feedback_comments'").first();
+    if(!Number(existing?.n))return {weeks:[],totals:new Map()};
+    const rows=(await env.DB.prepare("SELECT week_key,theme_id,user_id FROM feedback_comments WHERE theme_id IS NOT NULL").all()).results??[];
+    const themeIds=new Set(FEEDBACK_THEME_IDS);
+    const cells=new Map();
+    for(const r of rows){
+      if(!themeIds.has(r.theme_id))continue;
+      const key=r.week_key+"|"+r.theme_id;
+      if(!cells.has(key))cells.set(key,{week:r.week_key,themeId:r.theme_id,members:new Set()});
+      cells.get(key).members.add(r.user_id);
+    }
+    const weeks=[...cells.values()].sort((a,b)=>b.week.localeCompare(a.week)||FEEDBACK_THEME_IDS.indexOf(a.themeId)-FEEDBACK_THEME_IDS.indexOf(b.themeId));
+    const totals=new Map();
+    for(const theme of FEEDBACK_THEMES){
+      const safe=weeks.filter(c=>c.themeId===theme.id&&c.members.size>=FEEDBACK_MIN_COHORT);
+      if(!safe.length)continue;
+      const members=new Set();
+      for(const c of safe)for(const m of c.members)members.add(m);
+      if(members.size>=FEEDBACK_MIN_COHORT)totals.set(theme.id,{members:members.size,weeks:safe.length});
+    }
+    return {weeks,totals};
+  }catch{return null;}
+}
+function feedbackThemeSummaryHTML(summary){
+  const unknown='Unknown — fewer than '+FEEDBACK_MIN_COHORT+' distinct members';
+  const intro='<h3>Recurring themes from optional private written feedback</h3><p>Only fixed theme labels and distinct-member cohorts from owner-reviewed feedback are shown. The written text is deleted when the owner assigns a theme and is never included in this report. Every weekly theme cell and theme total needs at least '+FEEDBACK_MIN_COHORT+' distinct members; smaller cohorts stay Unknown and are excluded from totals.</p><p><a href="/control/feedback-review">Private written-feedback review queue (owner only)</a></p>';
+  if(summary===null)return intro+'<p>Written-feedback theme summary unavailable.</p>';
+  if(!summary.weeks.length)return intro+'<p>No reviewed themes yet. Small cohorts stay Unknown.</p>';
+  const themeById=new Map(FEEDBACK_THEMES.map(t=>[t.id,t]));
+  let weekly='<table><thead><tr><th scope="col">Week of</th><th scope="col">Theme</th><th scope="col">Distinct members</th></tr></thead><tbody>';
+  for(const c of summary.weeks){
+    const label=themeById.get(c.themeId)?.label??c.themeId;
+    weekly+='<tr><th scope="row">'+esc(c.week)+'</th><td>'+esc(label)+'</td><td>'+(c.members.size>=FEEDBACK_MIN_COHORT?c.members.size:unknown)+'</td></tr>';
+  }
+  weekly+='</tbody></table>';
+  let totals='<h4>Theme totals (safe cohorts only)</h4><table><thead><tr><th scope="col">Theme</th><th scope="col">Distinct members</th><th scope="col">Reported weeks</th></tr></thead><tbody>';
+  for(const theme of FEEDBACK_THEMES){
+    const t=summary.totals.get(theme.id);
+    totals+='<tr><th scope="row">'+esc(theme.label)+'</th><td>'+(t?t.members:unknown)+'</td><td>'+(t?t.weeks:"—")+'</td></tr>';
+  }
+  totals+='</tbody></table>';
+  return intro+weekly+totals;
+}
+// Owner-only private written-feedback review queue. Sanitized text is shown
+// escaped, without member identifiers, only so the owner can assign one fixed
+// theme (which deletes the text) or delete it. All POSTs are same-origin form
+// posts; reviewed text is never returned to the client again.
+function feedbackReviewPage(pending,reviewed=false){
+  const cards=pending.length?pending.map(row=>{
+    const options=FEEDBACK_THEMES.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.label)+'</option>').join("");
+    return '<section class="card"><p><strong>Week of '+esc(row.week_key)+' · '+esc(String(row.created_at).slice(0,16).replace("T"," "))+' UTC</strong></p>'+
+      '<p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(row.text??"")+'</p>'+
+      '<form method="post" action="/control/feedback-review">'+
+      '<input type="hidden" name="id" value="'+esc(row.id)+'">'+
+      '<label>Theme<select name="theme">'+options+'</select></label>'+
+      '<button type="submit" name="action" value="theme">Save theme and delete text</button>'+
+      '<button type="submit" name="action" value="delete">Delete without theme</button>'+
+      '</form></section>';
+  }).join(""):"<p>No private written feedback is waiting for review.</p>";
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Feedback review · Control Room</title><style>'+pageStyle+'</style></head><body><main><header><p class="eyebrow">CONTROL ROOM · OWNER ONLY</p><h1>Private written-feedback review</h1><nav><a href="/control">Control Room</a><a href="/control/business">Business</a><a href="/members">Members</a></nav></header>'+
+    (reviewed?'<p role="status"><strong>Saved. The written text was deleted.</strong></p>':'')+
+    '<p>Written feedback is optional and private. Text is sanitized on submission (contact details, links and phone-like numbers are redacted before storage) and never appears in the Business report, logs or public pages. Do not copy or publish it. Choose one fixed theme to keep only an anonymous theme cohort with 5+ distinct-member suppression; saving deletes the text. Comments older than 90 days are deleted automatically and account deletion removes all of a member’s feedback.</p>'+
+    cards+'</main></body></html>';
+}
+async function feedbackReviewResponse(request,env,url){
+  if(!["GET","POST"].includes(request.method))return new Response("Method not allowed",{status:405,headers:{Allow:"GET, POST"}});
+  if(request.method==="POST"){
+    if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/x-www-form-urlencoded")
+      return json({error:"Invalid request"},403);
+    const source=await request.text();
+    if(source.length>2048)return json({error:"Too large"},413);
+    const form=new URLSearchParams(source);
+    if([...form.keys()].some(key=>!["id","action","theme"].includes(key)))return json({error:"Invalid fields"},400);
+    const id=/^\d{1,12}$/.test(form.get("id")??"")?form.get("id"):null;
+    const action=form.get("action");
+    if(!id||!["theme","delete"].includes(action))return json({error:"Invalid review action"},400);
+    const theme=form.get("theme");
+    if(action==="theme"&&!FEEDBACK_THEME_IDS.includes(theme))return json({error:"Invalid theme"},400);
+    await feedbackCommentsEnsure(env);
+    const row=await env.DB.prepare("SELECT rowid AS id,reviewed_at,text FROM feedback_comments WHERE rowid = ?").bind(id).first();
+    if(!row)return json({error:"Feedback not found"},404);
+    if(row.reviewed_at||row.text===null)return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/control/feedback-review"}});
+    if(action==="delete"){
+      await env.DB.prepare("DELETE FROM feedback_comments WHERE rowid = ? AND reviewed_at IS NULL").bind(id).run();
+    }else{
+      await env.DB.prepare("UPDATE feedback_comments SET text = NULL, theme_id = ?, reviewed_at = ? WHERE rowid = ? AND reviewed_at IS NULL").bind(theme,new Date().toISOString(),id).run();
+    }
+    return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/control/feedback-review?reviewed=1"}});
+  }
+  let pending=[];
+  try{
+    const has=await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'feedback_comments'").first();
+    if(Number(has?.n))pending=(await env.DB.prepare("SELECT rowid AS id,week_key,text,created_at FROM feedback_comments WHERE reviewed_at IS NULL AND text IS NOT NULL ORDER BY created_at ASC, rowid ASC LIMIT 50").all()).results??[];
+  }catch{pending=[];}
+  return new Response(feedbackReviewPage(pending,url.searchParams.get("reviewed")==="1"),{headers:{...responseHeaders,"Content-Type":"text/html; charset=utf-8"}});
 }
 
 const growthStyle=pageStyle+".growth{width:min(900px,100%)}.growth h1{font-size:clamp(2rem,6vw,3.5rem);max-width:760px}.growth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}.growth-grid .card{margin:0}.growth .lead{font-size:1.14rem;max-width:70ch}.growth .cta{display:inline-flex;min-height:48px;align-items:center;padding:12px 20px;background:var(--accent);color:#0B1A2B;font-weight:750;border-radius:10px;text-decoration:none;margin:8px 12px 8px 0}.growth a:focus-visible,.growth button:focus-visible{outline:3px solid white;outline-offset:4px}.growth input{font-size:.85rem}.growth .card p{overflow-wrap:anywhere}";
@@ -626,7 +801,7 @@ function growthSummaryHTML(rows){
 }
 
 const LEGAL_UPDATED = "December 20, 2026";
-const PRIVACY_UPDATED = "December 23, 2026";
+const PRIVACY_UPDATED = "December 24, 2026";
 
 const privacyBody = `
 <p>Last updated ${PRIVACY_UPDATED}. This policy explains what the CGA Athletics app and website (“CGA Athletics”, “we”) collect, why, and the choices you have. We collect only what the training service needs. We do not sell your information, show advertising, or use third-party tracking or advertising SDKs.</p>
@@ -637,18 +812,18 @@ const privacyBody = `
 <li><strong>Safety screening:</strong> the outcome of the PAR-Q+ screening (cleared or pending clearance) and the date. Your individual answers are not stored.</li>
 <li><strong>Training records:</strong> the workouts you log (exercises, loads, reps, effort ratings, notes, durations), readiness check-ins (for example sleep, soreness, stress and, only if you enter them, heart-rate variability and resting heart rate), achievements and Personal Trainer check-ins.</li>
 <li><strong>Connected trackers (only if you connect one or import a file):</strong> for each workout, its type, date, start time, duration, distance, calories, average and highest heart rate, and the app or device that recorded it. We do not import routes, locations, titles or notes. Workout files are read on your device; only these summaries are sent to us.</li>
-<li><strong>Feedback:</strong> CGA Coach survey answers and messages you send to support.</li>
+<li><strong>Feedback:</strong> CGA Coach survey answers; optional anonymous thumbs up/down and private written feedback on the finished-workout summary; and messages you send to support. Written feedback is limited to 500 characters, stored separately from anonymous counts, has basic safeguards that remove contact details, is kept for up to 90 days or until deleted after owner review, and is deleted when you delete your account. It is never published, used for advertising, or sent to external AI tools.</li>
 <li><strong>Subscription:</strong> Apple handles all payments. We receive and verify Apple’s signed subscription records (transaction identifiers, product, purchase and expiry dates, renewal and refund status). We never see your payment card or Apple ID.</li>
 </ul>
 <h2>How we use it</h2>
-<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles. Public training guides count aggregate page and membership-link requests by date, guide and campaign channel, including referral links. Registered campaign links can also record the content label, posting slot and time of filtered landing and membership-link navigation events. These counters do not identify an individual. CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions. The cookie is set only when you arrive through a CGA campaign link, holds a random code rather than personal information, and is not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland. Campaign information may be associated with your account until account deletion; when you sign in, the campaign is linked to your account once and the cookie is removed. Trial and paid conversions are counted only from Apple's verified subscription records. This attribution system does not use health information or third-party advertising trackers.</p>
+<p>To provide your account, recommend and adapt your training, keep your workout history, verify your membership, answer support requests, keep the service secure, and understand in aggregate how the service is used so we can improve it. Business reporting uses counts and totals, not individual profiles. Optional written feedback is reviewed only by CGA Athletics to assign a fixed product theme; its text is then deleted, and only theme cohorts with at least five distinct members are reported. Public training guides count aggregate page and membership-link requests by date, guide and campaign channel, including referral links. Registered campaign links can also record the content label, posting slot and time of filtered landing and membership-link navigation events. These counters do not identify an individual. CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions. The cookie is set only when you arrive through a CGA campaign link, holds a random code rather than personal information, and is not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland. Campaign information may be associated with your account until account deletion; when you sign in, the campaign is linked to your account once and the cookie is removed. Trial and paid conversions are counted only from Apple's verified subscription records. This attribution system does not use health information or third-party advertising trackers.</p>
 <h2>Health and fitness information</h2>
 <p>Training and readiness information is used only to provide and improve your training. It is never used for advertising, never sold, and never shared with data brokers. CGA Athletics reads workouts from Apple Health or Health Connect only after you tap Connect and allow it, and only the details listed above. That information is used only to show your workouts in your training log. If you choose to save a finished workout to Apple Health, that happens on your device through Apple’s own tools.</p>
 <p>If you connect Strava, we keep each activity’s summary for no more than 7 days, show it only to you, and never use it with artificial intelligence. Disconnecting any tracker on the Connected equipment page removes the workouts it brought in.</p>
 <h2>Where it is stored and who processes it</h2>
 <p>Your data is stored with Cloudflare (Workers and D1 database), our hosting provider, which processes it on our behalf. Apple processes payments and subscriptions under Apple’s privacy policy. We share information only with these providers, or when the law requires it.</p>
 <h2>Retention and deletion</h2>
-<p>We keep your account and training history while your account exists — including after a subscription ends, so you can pick up where you left off. You can delete your account at any time in the app: <em>Profile → Delete account</em>. Deleting removes your account, assessment, training records, connected-tracker workouts, readiness check-ins, feedback and support messages. A minimal record of Apple subscription transactions (with no name, email or training data) is kept for accounting and fraud prevention. Campaign conversion counts kept with that record are no longer linked to your account. <strong>Deleting your account does not cancel an Apple subscription</strong> — cancel it in Settings → your name → Subscriptions.</p>
+<p>We keep your account and training history while your account exists — including after a subscription ends, so you can pick up where you left off. You can delete your account at any time in the app: <em>Profile → Delete account</em>. Deleting removes your account, assessment, training records, connected-tracker workouts, readiness check-ins, feedback (including optional written feedback) and support messages. Optional written feedback is kept for no more than 90 days, or until it is reviewed into a fixed theme and its text is deleted. A minimal record of Apple subscription transactions (with no name, email or training data) is kept for accounting and fraud prevention. Campaign conversion counts kept with that record are no longer linked to your account. <strong>Deleting your account does not cancel an Apple subscription</strong> — cancel it in Settings → your name → Subscriptions.</p>
 <h2>Your choices and rights</h2>
 <p>You can view and correct your information in the app, request a copy, or ask us to delete it, through <a href="/support">Support</a>. Depending on where you live you may have additional rights (for example under the GDPR or US state privacy laws); we honor them for every customer.</p>
 <h2>Children</h2>
@@ -759,6 +934,7 @@ async function businessPageResponse(request, env, url) {
   const acquisitionRows = await acquisitionSummary(env);
   const attributionRows = await attributionSummary(env);
   const feedbackRows = await feedbackSummary(env);
+  const feedbackThemeRows = await feedbackThemeSummary(env);
   const pct = value => value === null ? "—" : (value * 100).toFixed(1) + "%";
   const usd = value => "$" + value.toFixed(2);
   const rows = [
@@ -794,6 +970,7 @@ ${growthSummaryHTML(growthRows)}
 ${acquisitionSummaryHTML(acquisitionRows)}
 ${attributionSummaryHTML(attributionRows)}
 ${feedbackSummaryHTML(feedbackRows)}
+${feedbackThemeSummaryHTML(feedbackThemeRows)}
 <h2>Apple notifications (production)</h2>
 <table><tbody>${m.notifications.length ? m.notifications.map(n => `<tr><th scope="row">${esc(n.type)}</th><td>${n.n}</td></tr>`).join("") : "<tr><td>None yet</td></tr>"}</tbody></table>
 <h2>CGA Coach feedback by month</h2>

@@ -154,6 +154,9 @@ function cgaRotationStep(week) {
 // [name, options]: w = loaded (log the weight), ph = log load per hand,
 // needs = gear key (templates with a gear survey only).
 const cgaW = { weighted: true }, cgaPH = { weighted: true, perHand: true }, cgaBW = { weighted: false };
+const cgaGoblet = { weighted: true, perHand: false, perSide: false };
+const cgaGobletLunge = { weighted: true, perHand: false, perSide: true };
+const cgaMB = note => ({ weighted: true, perHand: false, low: 5, medBall: true, note });
 const cgaNeed = (base, needs) => ({ ...base, needs });
 const cgaCoachRotations = {
   triphasic: {
@@ -165,30 +168,30 @@ const cgaCoachRotations = {
     "lunge": [["Dumbbell split squat", cgaPH], ["Rear-foot-elevated split squat", cgaPH], ["Dumbbell lateral lunge", cgaPH]],
     "db-rdl": [["Kettlebell Romanian deadlift", cgaW], ["Dumbbell kickstand Romanian deadlift", cgaPH], ["Cable pull-through", cgaW]],
     "rotation-reach": [["Quadruped reach-through", cgaBW], ["Half-kneeling thoracic rotation", cgaBW], ["Bent-knee side plank reach-through", cgaBW]],
-    "step-up": [["Dumbbell lateral step-up", cgaPH], ["Goblet reverse lunge", cgaW], ["Dumbbell step-up", cgaPH]],
+    "step-up": [["Dumbbell lateral step-up", cgaPH], ["Goblet reverse lunge", cgaGobletLunge], ["Dumbbell step-up", cgaPH]],
     "press": [["Seated dumbbell overhead press", cgaPH], ["Landmine press", cgaW], ["Standing single-arm dumbbell press", cgaW]],
     "pulldown": [["Pull-up", cgaBW], ["Neutral-grip pulldown", cgaW], ["Chin-up", cgaBW]],
     "sandbag": [["DB farmer carry", cgaPH], ["Double dumbbell front-rack carry", cgaPH], ["Dumbbell suitcase carry", cgaW]],
-    "rotation-chop": [["Half-kneeling cable chop", cgaBW], ["Standing medicine-ball lift", cgaBW], ["Cable wood chop", cgaBW]]
+    "rotation-chop": [["Half-kneeling cable chop", cgaBW], ["Standing medicine-ball lift", cgaMB("Light ball, low to high, with control. Log seconds per side.")], ["Cable wood chop", cgaBW]]
   },
   megan: {
     "db-rdl": [["Kettlebell Romanian deadlift", cgaW], ["Single-leg dumbbell Romanian deadlift", cgaPH], ["Dumbbell kickstand Romanian deadlift", cgaPH]],
     "db-bench": [["Neutral-grip dumbbell bench press", cgaPH], ["Dumbbell floor press", cgaPH], ["Cable chest press", cgaW]],
     "hip-thrust": [["Cable pull-through", cgaW], ["Single-leg glute bridge", cgaBW], ["Frog pump", cgaBW]],
     "plank": [["Elevated side plank", cgaBW], ["Suitcase hold", cgaW], ["Side plank with rotation", cgaBW]],
-    "cable-chop": [["Half-kneeling cable lift", cgaW], ["Cable wood chop", cgaW], ["Standing medicine-ball chop", cgaBW]],
+    "cable-chop": [["Half-kneeling cable lift", cgaW], ["Cable wood chop", cgaW], ["Standing medicine-ball chop", cgaMB("Use a light ball and move with control. Log reps per side.")]],
     "dead-bug": [["Stability-ball dead bug", cgaBW], ["Bird dog", cgaBW], ["Heel tap dead bug", cgaBW]],
     "press": [["Seated dumbbell overhead press", cgaPH], ["Landmine press", cgaW], ["Half-kneeling single-arm DB press", cgaW]],
     "split-squat": [["Dumbbell reverse lunge", cgaPH], ["Rear-foot-elevated split squat", cgaPH], ["Low dumbbell step-up", cgaPH]],
     "pulldown": [["Single-arm cable pulldown", cgaW], ["Neutral-grip pulldown", cgaW], ["Assisted pull-up", cgaBW]],
     "cable-kickback": [["Cable pull-through", cgaW], ["Cable hip abduction", cgaW], ["Single-leg glute bridge", cgaBW]],
-    "cable-rotation": [["Half-kneeling cable rotation", cgaW], ["Cable wood chop", cgaW], ["Standing medicine-ball chop", cgaBW]],
+    "cable-rotation": [["Half-kneeling cable rotation", cgaW], ["Cable wood chop", cgaW], ["Standing medicine-ball chop", cgaMB("Use a light ball and move with control. Log reps per side.")]],
     "pallof": [["Half-kneeling pallof press", cgaW], ["Band Pallof press", cgaBW], ["Stability-ball rollout", cgaBW]],
     "push-up": [["Hand-release push-up", cgaBW], ["Decline push-up", cgaBW], ["Close-grip push-up", cgaBW]],
     "lunge": [["Dumbbell split squat", cgaPH], ["Dumbbell lateral lunge", cgaPH], ["Low dumbbell step-up", cgaPH]],
     "cable-row": [["Single-arm cable row", cgaW], ["Chest-supported dumbbell row", cgaPH], ["Band row", cgaBW]],
-    "farmer": [["Dumbbell suitcase carry", cgaW], ["Double dumbbell front-rack carry", cgaPH], ["Goblet carry", cgaW]],
-    "cable-lift": [["Half-kneeling cable chop", cgaW], ["Standing medicine-ball lift", cgaBW], ["Cable wood chop", cgaW]],
+    "farmer": [["Dumbbell suitcase carry", cgaW], ["Double dumbbell front-rack carry", cgaPH], ["Goblet carry", cgaGoblet]],
+    "cable-lift": [["Half-kneeling cable chop", cgaW], ["Standing medicine-ball lift", cgaMB("Use a light ball, low to high, with control. Log reps per side.")], ["Cable wood chop", cgaW]],
     "rotation-reach": [["Quadruped reach-through", cgaBW], ["Half-kneeling thoracic rotation", cgaBW], ["Bent-knee side plank reach-through", cgaBW]],
     "glute-bridge": [["Single-leg glute bridge", cgaBW], ["Frog pump", cgaBW], ["Staggered glute bridge", cgaBW]],
     "calf": [["Bent-knee calf raise", cgaBW], ["Supported single-leg calf raise", cgaBW], ["Seated dumbbell calf raise", cgaW]]
@@ -196,8 +199,8 @@ const cgaCoachRotations = {
   rpe: {
     "rpe-db-rdl": [["Dumbbell kickstand Romanian deadlift", cgaPH], ["Single-leg dumbbell Romanian deadlift", cgaPH], ["Cable pull-through", cgaNeed(cgaW, "cables")]],
     "rpe-db-row": [["Chest-supported dumbbell row", cgaPH], ["Seated cable row", cgaNeed(cgaW, "cables")], ["Bent-over dumbbell row", cgaPH]],
-    "rpe-farmer": [["Dumbbell suitcase carry", cgaW], ["Double dumbbell front-rack carry", cgaPH], ["Goblet carry", cgaW]],
-    "rpe-goblet-squat": [["Double dumbbell front squat", cgaPH], ["Dumbbell box squat", cgaW], ["Goblet reverse lunge", cgaW]],
+    "rpe-farmer": [["Dumbbell suitcase carry", cgaW], ["Double dumbbell front-rack carry", cgaPH], ["Goblet carry", cgaGoblet]],
+    "rpe-goblet-squat": [["Double dumbbell front squat", cgaPH], ["Dumbbell box squat", cgaW], ["Goblet reverse lunge", cgaGobletLunge]],
     "rpe-push-up": [["Hand-release push-up", cgaBW], ["Decline push-up", cgaBW], ["Close-grip push-up", cgaBW]],
     "rpe-cable-row": [["Single-arm cable row", cgaNeed(cgaW, "cables")], ["One-arm dumbbell row", cgaPH], ["Band row", cgaNeed(cgaBW, "bands")]],
     "rpe-glute-bridge": [["Single-leg glute bridge", cgaBW], ["Frog pump", cgaBW], ["Staggered glute bridge", cgaBW]]
@@ -233,7 +236,7 @@ const cgaCoachRotations = {
   cobalt: {
     "co-legcurl": [["Single-leg dumbbell Romanian deadlift", cgaW], ["Stability-ball hamstring curl", cgaNeed(cgaBW, "stabilityBall")], ["Slider hamstring curl", cgaBW]],
     "co-pullover": [["Single-arm cable pulldown", cgaNeed(cgaW, "cables")], ["Bent-over dumbbell row", cgaPH], ["Band pulldown", cgaNeed(cgaBW, "bands")]],
-    "co-rfess": [["Dumbbell split squat", cgaPH], ["Dumbbell reverse lunge", cgaPH], ["Goblet reverse lunge", cgaW]],
+    "co-rfess": [["Dumbbell split squat", cgaPH], ["Dumbbell reverse lunge", cgaPH], ["Goblet reverse lunge", cgaGobletLunge]],
     "co-incline-db": [["Neutral-grip dumbbell bench press", cgaPH], ["Landmine press", cgaW], ["Cable chest press", cgaNeed(cgaW, "cables")]],
     "co-cablerow": [["Single-arm cable row", cgaW], ["Chest-supported dumbbell row", cgaPH], ["Bench-supported dumbbell row", cgaW]],
     "co-cablelat": [["Lateral raise", cgaPH], ["Rear-delt raise", cgaPH], ["Seated dumbbell overhead press", cgaPH]],
@@ -247,14 +250,14 @@ const cgaCoachRotations = {
     "ig-deadbug": [["Heel tap dead bug", cgaBW], ["Bird dog", cgaBW], ["Supine alternating march", cgaBW]]
   },
   tut: {
-    "tut-revlunge": [["Dumbbell lateral lunge", cgaPH], ["Dumbbell step-up", cgaPH], ["Goblet reverse lunge", cgaW]],
+    "tut-revlunge": [["Dumbbell lateral lunge", cgaPH], ["Dumbbell step-up", cgaPH], ["Goblet reverse lunge", cgaGobletLunge]],
     "tut-kneelpress": [["Seated dumbbell overhead press", cgaPH], ["Standing one-arm dumbbell press", cgaW], ["Landmine press", cgaW]],
     "tut-calf": [["Bent-knee calf raise", cgaBW], ["Supported single-leg calf raise", cgaBW], ["Seated dumbbell calf raise", cgaW]],
     "tut-deadbug": [["Heel tap dead bug", cgaBW], ["Bird dog", cgaBW], ["Stability-ball dead bug", cgaNeed(cgaBW, "stabilityBall")]],
     "tut-hipthrust": [["Single-leg glute bridge", cgaBW], ["Frog pump", cgaBW], ["Cable pull-through", cgaNeed(cgaW, "cables")]],
     "tut-pulldown": [["Neutral-grip pulldown", cgaNeed(cgaW, "cables")], ["Single-arm cable pulldown", cgaNeed(cgaW, "cables")], ["Band-assisted pull-up", cgaNeed(cgaBW, "pullUp")]],
     "tut-slider": [["Stability-ball hamstring curl", cgaNeed(cgaBW, "stabilityBall")], ["Hamstring walkout", cgaBW], ["Nordic curl negatives", cgaBW]],
-    "tut-carry": [["Dumbbell suitcase carry", cgaW], ["Double dumbbell front-rack carry", cgaPH], ["Goblet carry", cgaW]],
+    "tut-carry": [["Dumbbell suitcase carry", cgaW], ["Double dumbbell front-rack carry", cgaPH], ["Goblet carry", cgaGoblet]],
     "tut-row": [["Seated cable row", cgaNeed(cgaW, "cables")], ["Bench-supported dumbbell row", cgaW], ["Bent-over dumbbell row", cgaPH]],
     "tut-latraise": [["Cable lateral raise", cgaNeed(cgaW, "cables")], ["Cable reverse fly", cgaNeed(cgaW, "cables")], ["Chest-supported dumbbell reverse fly", cgaPH]],
     "tut-pushdown": [["Dumbbell floor extension", cgaW], ["Band pushdown", cgaNeed(cgaBW, "bands")], ["Close-grip push-up", cgaBW]],

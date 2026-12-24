@@ -55,6 +55,21 @@ const cobaltProgram = typeof programMeta !== "undefined" && programMeta.program 
 const templateProgram = cobaltProgram || ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
 // The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
+// PWA update safety (Issue #122): pwa-update.js reads this before it may
+// activate a waiting service worker or reload. Any active/paused workout,
+// end-of-workout flow or readiness draft defers the update.
+globalThis.cgaPwaSafetyState = () => ({
+  // Only a workout touched within 12h blocks updates; an abandoned
+  // unfinished session from days ago must not defer updates forever.
+  activeWorkout: Object.values(state.sessions ?? {}).some(r => {
+    if (!r || r.finished) return false;
+    const touched = Math.max(Number(r.workoutStartedAt) || 0,
+      Number(r.workoutPausedAt) || 0, Number(r.circuitStartedAt) || 0);
+    return touched > 0 && Date.now() - touched < 12 * 60 * 60 * 1000;
+  }),
+  endFlow: typeof cgaEndStage !== "undefined" && cgaEndStage != null,
+  readinessDraft: typeof cgaPreflightDraft !== "undefined" && cgaPreflightDraft != null
+});
 const triphasicProgram = typeof programMeta !== "undefined" && programMeta.program === "triphasic";
 // RPE template: whether the one-time Shortcut setup steps are expanded in
 // the setup panel (view state only — opened automatically the first time
@@ -542,13 +557,17 @@ function cgaLiveCoachingHTML(exercise, index, within, advice, suggestion, recomm
   const cue = (typeof exerciseTechniqueCue === "function" ? exerciseTechniqueCue(exercise.name) : "") ||
     String(exercise.detail ?? "");
   const instruction = (cue.match(/^[^.!]+[.!]?/)?.[0] ?? "").trim();
+  const timedBall = exercise.medBall === true && exercise.unit !== "reps";
+  const doseWord = timedBall ? "seconds" : "reps";
   const prev = cgaLivePrevious(exercise, index);
   const prevText = prev
-    ? prev.label + ": " + prev.load + " lb × " + prev.reps + " reps · RPE " +
+    ? prev.label + ": " + prev.load + " lb × " + prev.reps + (timedBall ? " sec" : " reps") + " · RPE " +
       (prev.rpe == null ? "Not recorded" : prev.rpe)
-    : "Previous weight/reps/RPE: Not recorded";
+    : (timedBall ? "Previous weight/seconds/RPE: Not recorded" : "Previous weight/reps/RPE: Not recorded");
   const rationale = source?.reason ||
-    (exercise.weighted
+    (timedBall
+      ? "No logged history for this exact medicine-ball exercise yet — your first set, logged with ball weight, seconds and RPE, sets the next recommendation."
+      : exercise.weighted
       ? "No logged history for this exact exercise yet — this calibration set, logged with reps and RPE, sets the next weight."
       : "Follow the prescribed dose and log how hard it felt; effort guides the next set.");
   const stateLine = direction.key === "increase" ? "You earned a small step up." :
@@ -566,7 +585,7 @@ function cgaLiveCoachingHTML(exercise, index, within, advice, suggestion, recomm
         <li>${escapeHTML(prevText)}</li>
         <li>Readiness today: ${escapeHTML(cgaLiveReadinessText())}</li>
         <li>${escapeHTML(rationale)}</li>
-        <li>Safety limits: ${validNumber(exercise.cap) ? "stay at or under RPE " + exercise.cap + "; " : ""}stop if it hurts, keep technique clean, and adjust the weight by hand any time — your logged weight, reps and RPE set the next recommendation.</li>
+        <li>Safety limits: ${validNumber(exercise.cap) ? "stay at or under RPE " + exercise.cap + "; " : ""}stop if it hurts, keep technique clean, and adjust the weight by hand any time — your logged weight, ${doseWord} and RPE set the next recommendation.</li>
       </ul>
     </details>
   </section>`;
@@ -1002,7 +1021,11 @@ function weekPlanHTML() {
   </section>`;
 }
 function setRecorded(exercise,row) {
-  return !!row && validNumber(row.value) && (!exercise.weighted || validNumber(row.load));
+  if (!row || !validNumber(row.value)) return false;
+  if (!exercise.weighted || validNumber(row.load)) return true;
+  // Loadless medicine-ball rows logged before the ball was a weighted
+  // implement stay completed history; their weight reads "Not recorded".
+  return exercise.medBall === true && row.done === true;
 }
 function prescription(exercise) {
   return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${exercise.detail}</p>`;
@@ -2176,7 +2199,9 @@ function recordedExercises(week,day,record) {
 }
 function resultHTML(exercise,index,row) {
   const perHand = exercise.logKey ? exercise.perHand : exercise.perHand || perHandLifts.has(exercise.id) || exercise.id==="farmer";
-  const load = exercise.weighted ? `${Number(row.load)} lb${perHand ? " per hand" : ""} × ` : "";
+  const load = exercise.weighted
+    ? (validNumber(row.load) ? `${Number(row.load)} lb${perHand ? " per hand" : ""} × ` : "weight Not recorded · ")
+    : "";
   const effort = validNumber(row.rpe) ? ` @ RPE ${Number(row.rpe)}` : "";
   return `${exercise.id==="broad-jump" ? "Attempt" : "Set"} ${Number(index)+1} · ${load}${Number(displayResult(exercise,row.value))} ${exercise.unit}${effort}`;
 }
@@ -2734,11 +2759,13 @@ function cgaPaintEndFlow(panel) {
       ?.focus({preventScroll:true});
   }
 }
-// One-tap product feedback (Issue #207): one optional, dismissible fixed-choice
-// question in the finished-workout summary only. The server verifies the
-// finished journal session, applies the weekly cap and cooldown, and rotates
-// the question. No free text is collected. Doing nothing or dismissing is
-// fine, and failures stay silent.
+// One-tap product feedback (Issue #207) and optional private written feedback
+// (Issue #232): one optional, dismissible fixed-choice question in the
+// finished-workout summary only. The server verifies the finished journal
+// session, applies the weekly cap and cooldown, and rotates the question.
+// Thumbs stay anonymous and one-tap; Write a comment opens an accessible modal
+// without requiring a vote. Doing nothing or dismissing is fine, and automatic
+// invitation failures stay silent. No feedback is required to save a workout.
 let cgaFeedbackDismissed=null;
 function cgaFeedbackOffer(screen,sessionKey,record) {
   const slot=screen.querySelector("[data-cga-fb]");
@@ -2765,9 +2792,101 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
           <button type="button" class="cga-fb-btn" data-cga-fb-answer="up" aria-label="Yes: ${escapeHTML(data.question.up ?? "Yes")}"><span aria-hidden="true">👍</span></button>
           <button type="button" class="cga-fb-btn" data-cga-fb-answer="down" aria-label="No: ${escapeHTML(data.question.down ?? "No")}"><span aria-hidden="true">👎</span></button>
         </div>
-        <p class="cga-fb-note">Optional · anonymous weekly totals only · no free text</p>
-        <p class="cga-fb-status" role="status"></p>`;
+        <button type="button" class="cga-fb-write" data-cga-fb-write aria-haspopup="dialog" aria-expanded="false">Write a comment</button>
+        <p class="cga-fb-note">Optional · Thumbs count anonymously in weekly totals. Written feedback is private, not anonymous.</p>
+        <p class="cga-fb-status" role="status"></p>
+        <div class="cga-fb-modal" data-cga-fb-modal hidden>
+          <div class="cga-fb-backdrop" data-cga-fb-cancel></div>
+          <div class="cga-fb-dialog" role="dialog" aria-modal="true" aria-labelledby="cga-fb-title" aria-describedby="cga-fb-prompt cga-fb-warning" tabindex="-1">
+            <div class="cga-fb-dialog-head">
+              <h2 class="cga-fb-title" id="cga-fb-title">Share your feedback</h2>
+              <button type="button" class="cga-fb-x" data-cga-fb-cancel aria-label="Close feedback dialog">✕</button>
+            </div>
+            <div class="cga-fb-dialog-body" data-cga-fb-dialog-body>
+              <p class="cga-fb-prompt" id="cga-fb-prompt">What worked well, or what could we improve?</p>
+              <label class="cga-fb-label" for="cga-fb-text">Your comment (up to 500 characters)</label>
+              <textarea class="cga-fb-text" id="cga-fb-text" data-cga-fb-text rows="4" maxlength="500" placeholder="What helped, or what would make it better?"></textarea>
+              <p class="cga-fb-count" data-cga-fb-count aria-live="polite">0 / 500</p>
+              <p class="cga-fb-warning" id="cga-fb-warning">Do not include names, contact information, medical details or other personal information. Your comment is private feedback to CGA Athletics, not an anonymous vote, and is never published.</p>
+              <p class="cga-fb-dialog-status" data-cga-fb-dialog-status role="status"></p>
+            </div>
+            <p class="cga-fb-thanks" data-cga-fb-thanks tabindex="-1" hidden>Thanks for your feedback.</p>
+            <div class="cga-fb-actions">
+              <button type="button" class="cga-fb-send" data-cga-fb-send>Send feedback</button>
+              <button type="button" class="cga-fb-cancel" data-cga-fb-cancel>Cancel</button>
+            </div>
+          </div>
+        </div>`;
       slot.hidden=false;
+      const modal=slot.querySelector("[data-cga-fb-modal]");
+      const writeButton=slot.querySelector("[data-cga-fb-write]");
+      const dialogBody=slot.querySelector("[data-cga-fb-dialog-body]");
+      const thanks=slot.querySelector("[data-cga-fb-thanks]");
+      const textField=slot.querySelector("[data-cga-fb-text]");
+      const dialogStatus=slot.querySelector("[data-cga-fb-dialog-status]");
+      const countLabel=slot.querySelector("[data-cga-fb-count]");
+      const sendButton=slot.querySelector("[data-cga-fb-send]");
+      const cancelButton=slot.querySelector(".cga-fb-cancel");
+      let modalKeyHandler=null, modalRestore=null;
+      const closeDialog=()=>{
+        if (!modal || modal.hidden) return;
+        modal.hidden=true;
+        writeButton?.setAttribute("aria-expanded","false");
+        if (modalKeyHandler) { document.removeEventListener("keydown",modalKeyHandler); modalKeyHandler=null; }
+        const target=modalRestore && modalRestore.isConnected && !modalRestore.disabled ? modalRestore
+          : (writeButton && !writeButton.disabled ? writeButton : slot.querySelector("[data-cga-fb-dismiss]"));
+        if (target && typeof target.focus==="function") target.focus({preventScroll:true});
+      };
+      const openDialog=()=>{
+        if (!modal) return;
+        modalRestore=writeButton || document.activeElement;
+        modal.hidden=false;
+        writeButton?.setAttribute("aria-expanded","true");
+        if (dialogStatus) dialogStatus.textContent="";
+        if (countLabel) countLabel.textContent=`${(textField?.value??"").length} / 500`;
+        modalKeyHandler=event=>{
+          if (event.key==="Escape") { event.preventDefault(); closeDialog(); return; }
+          if (event.key!=="Tab") return;
+          const list=[...modal.querySelectorAll('button:not([disabled]),textarea')].filter(el=>!el.closest('[hidden]'));
+          if (!list.length) return;
+          const first=list[0], last=list[list.length-1];
+          const inside=modal.contains(document.activeElement);
+          if (event.shiftKey && (!inside || document.activeElement===first)) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && (!inside || document.activeElement===last)) { event.preventDefault(); first.focus(); }
+        };
+        document.addEventListener("keydown",modalKeyHandler);
+        textField?.focus({preventScroll:true});
+      };
+      modal?.addEventListener("input",event=>{
+        if (event.target===textField && countLabel) countLabel.textContent=`${textField.value.length} / 500`;
+      });
+      modal?.addEventListener("click",event=>{
+        if (event.target.closest?.("[data-cga-fb-cancel]")) { closeDialog(); return; }
+        const send=event.target.closest?.("[data-cga-fb-send]");
+        if (!send || send.disabled) return;
+        const value=(textField?.value??"").trim();
+        if (!value) { if (dialogStatus) dialogStatus.textContent="Add a comment before sending."; textField?.focus(); return; }
+        if (value.length>500) { if (dialogStatus) dialogStatus.textContent="Keep your comment to 500 characters or fewer."; return; }
+        send.disabled=true;
+        if (cancelButton) cancelButton.disabled=true;
+        if (dialogStatus) dialogStatus.textContent="Sending…";
+        post({action:"comment",comment:value}).then(result=>{
+          send.disabled=false;
+          if (cancelButton) cancelButton.disabled=false;
+          if (!result.ok) {
+            if (dialogStatus) dialogStatus.textContent=result.status===429
+              ? "You've sent several comments recently. Try again later."
+              : "Could not send. Check your connection and try again.";
+            return;
+          }
+          slot.dataset.comment="sent";
+          if (writeButton) { writeButton.textContent="Comment sent"; writeButton.disabled=true; }
+          if (dialogBody) dialogBody.hidden=true;
+          if (dialogStatus) dialogStatus.textContent="";
+          if (thanks) { thanks.hidden=false; thanks.focus?.(); }
+          if (cancelButton) cancelButton.textContent="Close";
+        });
+      });
       slot.addEventListener("click",event=>{
         const dismiss=event.target.closest?.("[data-cga-fb-dismiss]");
         if (dismiss) {
@@ -2775,6 +2894,7 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
           post({action:"dismiss"});
           return;
         }
+        if (event.target.closest?.("[data-cga-fb-write]")) { openDialog(); return; }
         const status=slot.querySelector(".cga-fb-status");
         const answerButton=event.target.closest?.("[data-cga-fb-answer]");
         if (answerButton) {
@@ -3075,7 +3195,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
     const prior=loggedSetRow(record,ex,index);
     const suggestion=nextSetAdvice(ex,index) ?? recommendLift(state.sessions,state.week,state.day,ex);
     const base=prior?.load>0?prior.load:validNumber(suggestion?.weight)?Number(suggestion.weight):validNumber(ex.low)?Number(ex.low):validNumber(ex.high)?Number(ex.high):NaN;
-    const perHand=ex.perHand || perHandLifts.has(ex.id);
+    const perHand=ex.logKey ? !!ex.perHand : (ex.perHand || perHandLifts.has(ex.id));
     const increment=perHand?2.5:5;
     const floor=!ex.logKey && ["squat","bench","deadlift"].includes(ex.id)?45:increment;
     const reduced=cgaReducedLoad(base,validNumber(suggestion?.weight)?Number(suggestion.weight):NaN,increment,floor,fatigue.reduction);

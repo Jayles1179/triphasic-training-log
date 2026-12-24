@@ -126,13 +126,6 @@
       "note": "One lateral cable remains connected while both hands press the handle forward without rotating the pelvis."
     },
     {
-      "exercise": "Cable pull-through",
-      "slug": "cable-pull-through-19646e03",
-      "sha256": "db4bc4e8896a27b246030faad9e697f621a9b241e1e28e59a2e56c1cd3500323",
-      "bytes": 99594,
-      "note": "Low cable from behind, rope through legs in both positions; hips back with soft knees, then stand tall without leaning back. No branding or weights held in hand."
-    },
-    {
       "exercise": "Chest-supported dumbbell row",
       "slug": "chest-supported-dumbbell-row-4ec76e74",
       "sha256": "5069af6dfd2f41839e3658a796f4bb23cd704da8c296b56155f842e22ef66885",
@@ -481,6 +474,166 @@
       "sha256": "6fd0d5ac469dfdd6e152d5eb3408e0d456481dd337acb67fa46a0f0c5543b62f",
       "bytes": 86328,
       "note": "Both poses show the same generic anonymous faceless avatar on its back: low back flat on the mat, hips and knees about 90 degrees, both arms pointing at the ceiling; then the near arm reaches overhead and the far leg extends and hovers just above the mat while the opposite arm and leg stay in the start position. Contralateral movement confirmed by the near bent thigh overlapping the extended far leg. Reviewed against Jason's IMG_3451.mp4; only the exact Dead bug key uses this card."
+    },
+    {
+      "exercise": "Inverted row",
+      "slug": "inverted-row-d43b218a",
+      "sha256": "91bc1a66e583fbe07af3f8d80e74fc725abb12937b072ec69fb24f4303769e00",
+      "bytes": 95730,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: start under the bar with straight arms, heels down and body in one straight line; pull with chest to the bar, elbows back, body still straight and hips not sagging. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Incline push-up",
+      "slug": "incline-push-up-ccc9948b",
+      "sha256": "407e7c89fafdedb4f75a145932fd7d30bdb6ecb0dbdb3b6dcdefbfbff4b2af1f",
+      "bytes": 65328,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: start with hands on the box under the shoulders, arms straight and one straight line from head to heels; lower with elbows bent, chest to the box edge and trunk still a straight line. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Easy walk",
+      "slug": "easy-walk-b3fcd89e",
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Steady brisk walk",
+      "slug": "steady-brisk-walk-618d327b",
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Recovery walk",
+      "slug": "recovery-walk-25f22f40",
+      "sha256": "47fbebfb36b500121927a5dbd133a7ef73e9a72515ede18c730e4b27f86242c3",
+      "bytes": 58400,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: gait guide with alternating strides, opposite arm swing and upright posture. The treadmill only illustrates the gait; mapped to exactly Easy walk, Steady brisk walk and Recovery walk, with no treadmill requirement and no change to pace, duration, RPE or outdoor alternatives. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Cable pull-through",
+      "slug": "cable-pull-through-19646e03",
+      "sha256": "1fcfbe2cf0d43c187aa6e11879ffee90532894a59790670932457f09f6c09260",
+      "bytes": 62148,
+      "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: a single cable runs from the low pulley behind the near leg, between the legs, to one two-handed D-handle; hinge with hips back, soft knees and flat back facing away from the stack; stand with hips extended and the handle at the hips. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Chin-up",
+      "slug": "chin-up-6eb2d1ea",
+      "sha256": "5041b399edbd935bf996a9601da1e6028f98629041b9dbf7dfc91efd4d0e13f8",
+      "bytes": 28430,
+      "note": "Claude independent intake PASS exact key Chin-up",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "DB overhead press",
+      "slug": "db-overhead-press-b4109852",
+      "sha256": "dacaf46869d08956ea09c0c9a5b71afa97bf209372ce2bd01c76c668dc937e27",
+      "bytes": 25346,
+      "note": "Claude independent intake PASS exact key DB overhead press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Dumbbell overhead press",
+      "slug": "dumbbell-overhead-press-1b3b23d2",
+      "sha256": "dacaf46869d08956ea09c0c9a5b71afa97bf209372ce2bd01c76c668dc937e27",
+      "bytes": 25346,
+      "note": "Claude independent intake PASS exact key Dumbbell overhead press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Dumbbell floor press",
+      "slug": "dumbbell-floor-press-99504ce2",
+      "sha256": "69e454dd909481f812a27adc242bf126aa835082e88ed5ceffb395a7508f8299",
+      "bytes": 36240,
+      "note": "Claude independent intake PASS exact key Dumbbell floor press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Half-kneeling single-arm DB press",
+      "slug": "half-kneeling-single-arm-db-press-0f44dab1",
+      "sha256": "c6907aecda18f76adfb088616bb9f336b5f8c19a80d7ad22d07d4568341d6f45",
+      "bytes": 36766,
+      "note": "Claude independent intake PASS exact key Half-kneeling single-arm DB press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Half-kneeling single-arm dumbbell press",
+      "slug": "half-kneeling-single-arm-dumbbell-press-f3ae1c9e",
+      "sha256": "c6907aecda18f76adfb088616bb9f336b5f8c19a80d7ad22d07d4568341d6f45",
+      "bytes": 36766,
+      "note": "Claude independent intake PASS exact key Half-kneeling single-arm dumbbell press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Med-ball chest throw",
+      "slug": "med-ball-chest-throw-c5288546",
+      "sha256": "94b31540d2921b7ae39695fdd11fe11c1b388459fffdbcb9cd70c07d1937aa8c",
+      "bytes": 31736,
+      "note": "Claude independent intake PASS exact key Med-ball chest throw",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Medicine-ball chest pass",
+      "slug": "medicine-ball-chest-pass-6b3fd74c",
+      "sha256": "94b31540d2921b7ae39695fdd11fe11c1b388459fffdbcb9cd70c07d1937aa8c",
+      "bytes": 31736,
+      "note": "Claude independent intake PASS exact key Medicine-ball chest pass",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Wall push-up",
+      "slug": "wall-push-up-a00f0ec1",
+      "sha256": "4b1d902a54d87014e8223f3bea69ab95c7a52e91d243683f820880113d4605fa",
+      "bytes": 19660,
+      "note": "Claude independent intake PASS exact key Wall push-up",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Double dumbbell front-rack carry",
+      "slug": "double-dumbbell-front-rack-carry-ecd110c6",
+      "sha256": "4d1826d27d08fdd44caa258da2df1b7cb0e562e20e809c35068bd3ead84df3eb",
+      "bytes": 31400,
+      "note": "Claude independent intake PASS exact key Double dumbbell front-rack carry",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+    },
+    {
+      "exercise": "Heel-dig bridge",
+      "slug": "heel-dig-bridge-3f9fe043",
+      "sha256": "e5d8e0bbbf575b4c811a337e106abc5af7bba075fbb15ea68d235219f6e5020f",
+      "bytes": 17556,
+      "note": "Claude independent intake PASS exact key Heel-dig bridge",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+    },
+    {
+      "exercise": "Landmine press",
+      "slug": "landmine-press-addf8fd2",
+      "sha256": "b7d0be7a735fc73ca5e00285d3d0f601d0cd937544427b805832cfc4b4d52697",
+      "bytes": 16932,
+      "note": "Claude independent intake PASS exact key Landmine press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+    },
+    {
+      "exercise": "Neutral-grip pulldown",
+      "slug": "neutral-grip-pulldown-927648ed",
+      "sha256": "b86ddf43456c5d32fa565889eaea7d75f6a6c50071c01541421cb86272edf8c2",
+      "bytes": 19164,
+      "note": "Corrected. Seated directly under the pulley with the thighs under the knee pad, near-vertical cable; neutral handle from full overhead reach to upper chest, torso tall.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8016464446"
+    },
+    {
+      "exercise": "Stability-ball hamstring curl",
+      "slug": "stability-ball-hamstring-curl-f5b24146",
+      "sha256": "309f97347c331174f89511316b5dc35aa46d46008d0073d9cd8e5dc83bcf1177",
+      "bytes": 17814,
+      "note": "Corrected. Hips lifted in a bridge in both frames, shoulders and arms on the floor; legs straight with heels on the ball to knees flexed, ball rolled in, hips still up.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8016464446"
     }
   ],
   "rejected": [
@@ -759,10 +912,6 @@
       "slug": "chest-supported-dumbbell-reverse-fly-a9301a7f"
     },
     {
-      "exercise": "Chin-up",
-      "slug": "chin-up-6eb2d1ea"
-    },
-    {
       "exercise": "Close-grip bench press",
       "slug": "close-grip-bench-press-2d6cd57b"
     },
@@ -781,10 +930,6 @@
     {
       "exercise": "Counter push-up",
       "slug": "counter-push-up-76fb5155"
-    },
-    {
-      "exercise": "DB overhead press",
-      "slug": "db-overhead-press-b4109852"
     },
     {
       "exercise": "DB reverse lunge",
@@ -807,20 +952,12 @@
       "slug": "double-dumbbell-front-squat-0f67d183"
     },
     {
-      "exercise": "Double dumbbell front-rack carry",
-      "slug": "double-dumbbell-front-rack-carry-ecd110c6"
-    },
-    {
       "exercise": "Dumbbell box squat",
       "slug": "dumbbell-box-squat-063d98e7"
     },
     {
       "exercise": "Dumbbell floor extension",
       "slug": "dumbbell-floor-extension-ed4174ea"
-    },
-    {
-      "exercise": "Dumbbell floor press",
-      "slug": "dumbbell-floor-press-99504ce2"
     },
     {
       "exercise": "Dumbbell front squat",
@@ -841,10 +978,6 @@
     {
       "exercise": "Dumbbell lateral step-up",
       "slug": "dumbbell-lateral-step-up-561b5b3c"
-    },
-    {
-      "exercise": "Dumbbell overhead press",
-      "slug": "dumbbell-overhead-press-1b3b23d2"
     },
     {
       "exercise": "Dumbbell pullover",
@@ -905,10 +1038,6 @@
     {
       "exercise": "Easy treadmill walk",
       "slug": "easy-treadmill-walk-88d783b0"
-    },
-    {
-      "exercise": "Easy walk",
-      "slug": "easy-walk-b3fcd89e"
     },
     {
       "exercise": "Easy walk outdoors",
@@ -1035,14 +1164,6 @@
       "slug": "half-kneeling-single-arm-cable-press-c87b2f5c"
     },
     {
-      "exercise": "Half-kneeling single-arm DB press",
-      "slug": "half-kneeling-single-arm-db-press-0f44dab1"
-    },
-    {
-      "exercise": "Half-kneeling single-arm dumbbell press",
-      "slug": "half-kneeling-single-arm-dumbbell-press-f3ae1c9e"
-    },
-    {
       "exercise": "Hand-release push-up",
       "slug": "hand-release-push-up-52532644"
     },
@@ -1071,10 +1192,6 @@
       "slug": "heel-walk-4903779c"
     },
     {
-      "exercise": "Heel-dig bridge",
-      "slug": "heel-dig-bridge-3f9fe043"
-    },
-    {
       "exercise": "High-bar back squat",
       "slug": "high-bar-back-squat-7e007312"
     },
@@ -1087,16 +1204,8 @@
       "slug": "hip-thrust-f8b4300d"
     },
     {
-      "exercise": "Incline push-up",
-      "slug": "incline-push-up-ccc9948b"
-    },
-    {
       "exercise": "Inverted barbell row",
       "slug": "inverted-barbell-row-efbe484b"
-    },
-    {
-      "exercise": "Inverted row",
-      "slug": "inverted-row-d43b218a"
     },
     {
       "exercise": "Jumping lunges",
@@ -1121,10 +1230,6 @@
     {
       "exercise": "Kickstand dumbbell RDL",
       "slug": "kickstand-dumbbell-rdl-6ac3f518"
-    },
-    {
-      "exercise": "Landmine press",
-      "slug": "landmine-press-addf8fd2"
     },
     {
       "exercise": "Lat pulldown",
@@ -1183,14 +1288,6 @@
       "slug": "march-in-place-9bb31277"
     },
     {
-      "exercise": "Med-ball chest throw",
-      "slug": "med-ball-chest-throw-c5288546"
-    },
-    {
-      "exercise": "Medicine-ball chest pass",
-      "slug": "medicine-ball-chest-pass-6b3fd74c"
-    },
-    {
       "exercise": "Medicine-ball overhead throw",
       "slug": "medicine-ball-overhead-throw-d2b4b0d6"
     },
@@ -1217,10 +1314,6 @@
     {
       "exercise": "Neutral-grip dumbbell bench press",
       "slug": "neutral-grip-dumbbell-bench-press-4ad112aa"
-    },
-    {
-      "exercise": "Neutral-grip pulldown",
-      "slug": "neutral-grip-pulldown-927648ed"
     },
     {
       "exercise": "Nordic curl negatives",
@@ -1353,10 +1446,6 @@
     {
       "exercise": "Rear-delt raise",
       "slug": "rear-delt-raise-7d0186c8"
-    },
-    {
-      "exercise": "Recovery walk",
-      "slug": "recovery-walk-25f22f40"
     },
     {
       "exercise": "Relaxed outdoor walk",
@@ -1559,10 +1648,6 @@
       "slug": "stability-ball-dumbbell-bench-press-21162987"
     },
     {
-      "exercise": "Stability-ball hamstring curl",
-      "slug": "stability-ball-hamstring-curl-f5b24146"
-    },
-    {
       "exercise": "Stability-ball rollout",
       "slug": "stability-ball-rollout-be38c9be"
     },
@@ -1637,10 +1722,6 @@
     {
       "exercise": "Steady bike",
       "slug": "steady-bike-ab9cdf60"
-    },
-    {
-      "exercise": "Steady brisk walk",
-      "slug": "steady-brisk-walk-618d327b"
     },
     {
       "exercise": "Steady incline walk",
@@ -1789,10 +1870,6 @@
     {
       "exercise": "Wall balls + row",
       "slug": "wall-balls-row-7c6c5bf7"
-    },
-    {
-      "exercise": "Wall push-up",
-      "slug": "wall-push-up-a00f0ec1"
     },
     {
       "exercise": "Wall-supported shin raise",

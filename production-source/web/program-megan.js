@@ -71,7 +71,7 @@ const startingLoads = {
 const item = (id, name, sets, target, detail, unit = "reps", weighted = false) =>
   ({id, name, sets, target, detail, unit, weighted});
 const lift = (id, name, sets, target, detail, cap, perHand = false) =>
-  ({...item(id, name, sets, target, detail, "reps", true), cap, perHand});
+  ({...item(id, name, sets, target, detail, "reps", true), cap, perHand, perSide:false});
 const core = (id, name, sets, target, detail, unit = "reps", weighted = false) =>
   item(id, name, sets, target, detail, unit, weighted);
 

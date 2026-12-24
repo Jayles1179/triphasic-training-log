@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {triage,classifyStartup} from '../ops/capacity-triage.mjs';
+const a='2026-12-24T03:00:00Z', b='2026-12-24T03:01:00Z', c='2026-12-24T03:02:00Z';
+const fixtures=issue=>{
+  const scope={issue,branch:'work/'+issue,head:'a'.repeat(40),paths:['docs/ops.md']};
+  return {now:c,claim:{...scope,agent:'Freebuff',reviewer:'Claude',active:true,ack:true,ackAt:a}, pr:{...scope,open:true},otherClaims:[]};
+};
+const review=(x,verdict,at=b)=>({...x.pr,verdict,reviewer:'Claude',independent:true,verified:true,permitted:true,at});
+test('#243 audit channel auth hold; manual exact PASS records audit, not credential recovery',()=>{
+ const x=fixtures(243);
+ x.failures=[{...x.pr,role:'auditor',agent:'Claude',source:'Claude Action',at:a,code:401}];
+ assert.equal(triage(x).status,'audit_channel_auth_blocked');
+ x.reviews=[review(x,'PASS')];
+ assert.equal(triage(x).status,'independently_reviewed');
+ for(const patch of [{reviewer:'Freebuff'},{reviewer:'Other'},{verified:false},{permitted:false},{head:'b'.repeat(40)}])
+   assert.equal(triage({...x,reviews:[{...x.reviews[0],...patch}]}).status,'audit_channel_auth_blocked');
+});
+test('#235 latest exact FAIL returns to current builder; superseding PASS must be exact',()=>{
+ const x=fixtures(235);
+ x.reviews=[review(x,'PASS',a),review(x,'FAIL',b)];
+ assert.equal(triage(x).recommendation,'return_findings_to_current_owner');
+ assert.equal(triage({...x,reviews:[...x.reviews,review(x,'PASS',c)]}).status,'independently_reviewed');
+ assert.equal(triage({...x,reviews:[...x.reviews,review(x,'PASS',b)]}).status,'audit_failed');
+});
+test('stale duplicate render claim remains conflict; overlap across distinct active issues',()=>{
+ const x=fixtures(111);
+ const dup={...x.claim,agent:'Ren',ackAt:'2026-12-01T06:00:00Z'};
+ for (const other of [dup,{...dup,issue:112,paths:['docs/**']},{...dup,issue:112,paths:['docs/ops.md']},{...dup,issue:112,paths:undefined}])
+   assert.equal(triage({...x,otherClaims:[other]}).status,'conflicting_claim');
+ assert.equal(triage({...x,otherClaims:[{...dup,issue:112,paths:['web/app.js']}]}).status,'unknown');
+});
+test('eligible explicit exact handoff during builder quota cap, no actual dispatch',()=>{
+ const x=fixtures(219);
+ x.checkpoint={...x.pr,verified:true,at:a,ref:'verified-checkpoint'};
+ x.release={...x.pr,by:'Freebuff',explicit:true,at:b,checkpointRef:x.checkpoint.ref};
+ x.candidate={...x.pr,agent:'Ren',eligible:true,idle:true,ack:true,ackAt:c,independentReviewer:'Claude'};
+ x.failures=[{...x.pr,source:'Freebuff Action',role:'builder',agent:'Freebuff',at:a,code:429}];
+ assert.equal(triage(x).status,'handoff_ready');
+ for (const patch of [{release:undefined},{candidate:{...x.candidate,idle:false}},{candidate:{...x.candidate,ack:false}},{candidate:{...x.candidate,independentReviewer:'Other'}},{candidate:{...x.candidate,agent:'Claude'}}])
+   assert.equal(triage({...x,...patch}).status,'quota_limited');
+ assert.equal(triage({...x,pr:{...x.pr,head:'b'.repeat(40)}}).status,'unknown');
+ assert.equal(triage({...x,release:undefined,recoveries:[{...x.failures[0],at:b,confirmed:true,observed:false}]}).status,'quota_limited');
+ assert.equal(triage({...x,release:undefined,recoveries:[{...x.failures[0],at:b,confirmed:true,observed:true}]}).status,'unknown');
+});
+test('unknown evidence fails closed, expired or future ACK rejected, deterministic key',()=>{
+ assert.equal(classifyStartup(503),'unknown');
+ assert.equal(triage().status,'unknown');
+ const x=fixtures(220);
+ assert.equal(triage({...x,now:'2026-12-26T03:02:00Z'}).status,'unknown');
+ assert.equal(triage({...x,now:'2026-12-23T03:02:00Z'}).status,'unknown');
+ assert.equal(triage(x).key,triage(structuredClone(x)).key);
+ assert.match(triage({...x,claim:{...x.claim,agent:'DO_NOT_ECHO'}}).key,/^[a-f0-9]{64}$/);
+ assert.equal(triage({...x,claim:{...x.claim,agent:'toString'}}).status,'unknown');
+ assert.equal(triage({...x,claim:{...x.claim,agent:'Ren+Kilo',reviewer:'Kilo'}}).status,'unknown');
+});
+
+test('CLI returns only compact decision and rejects oversized or malformed input without echoing it',()=>{
+ const script=fileURLToPath(new URL('../ops/capacity-triage.mjs',import.meta.url));
+ const good=spawnSync(process.execPath,[script],{input:JSON.stringify(fixtures(220)),encoding:'utf8'});
+ assert.equal(good.status,0); assert.deepEqual(JSON.parse(good.stdout),triage(fixtures(220))); assert.equal(good.stderr,'');
+ for(const input of ['{"credential":"DO_NOT_ECHO"', 'x'.repeat(32769)]) {
+  const bad=spawnSync(process.execPath,[script],{input,encoding:'utf8'});
+  assert.equal(bad.status,1); assert.equal(bad.stdout,''); assert.equal(bad.stderr,'capacity-triage: invalid or oversized input\n');
+ }
+});
