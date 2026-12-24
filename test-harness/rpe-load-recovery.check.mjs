@@ -63,7 +63,7 @@ try {
   vc.on("jsdomError", e => { if (!/Not implemented/.test(e.message)) console.error(e.message); });
   const html = await (await fetch(origin + "/", { headers: { Cookie: cookie } })).text();
   check("shell carries rpefix asset versions",
-    html.includes("app.js?v=20261221-endflow") && html.includes("journal.js?v=20261221-rpefix"));
+    html.includes("app.js?v=20261224-modal") && html.includes("journal.js?v=20261221-rpefix"));
   const dom = new JSDOM(html, { url: origin + "/", resources: "usable",
     runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) { w.structuredClone = v => structuredClone(v);

@@ -193,7 +193,6 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 .rest-chip{min-height:36px;min-width:42px;padding:4px 11px;border-radius:22px;border:1px solid #7993AC;background:transparent;color:inherit;font:inherit;font-size:.88rem;font-weight:750;cursor:pointer}
 .rest-chip.ready{border-color:var(--orange);color:var(--accent)}
 .info-tip-button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-height:22px;border-radius:50%;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:.78rem;font-weight:800;font-style:italic;padding:0;margin-left:2px;vertical-align:2px;cursor:pointer}
-.info-tip-panel{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:7px;padding:10px 12px;margin:10px 0;background:var(--panel)}
 .info-tip-panel p{margin:4px 0 0;color:var(--muted);font-size:.92rem}
 .rpe-scale{display:grid;gap:4px;margin:8px 0 2px}
 .rpe-row{display:flex;align-items:baseline;gap:9px;border-left:4px solid var(--line);padding:3px 4px 3px 9px;font-size:.92rem;color:var(--muted)}
@@ -1389,7 +1388,7 @@ body.cga-coach-sheet .cga-workout-coach{outline:3px solid var(--accent)}
   body.cga-takeover:not(.cga-circuit) main.shell,
   body.cga-takeover:not(.cga-circuit) #view,
   body.cga-takeover:not(.cga-circuit) .workout-layout{height:100%;min-height:0;overflow:hidden}
-  body.cga-takeover:not(.cga-circuit) #view>:not(.workout-layout){display:none!important}
+  body.cga-takeover:not(.cga-circuit) #view>:not(.workout-layout):not(.cga-modal){display:none!important}
   body.cga-takeover:not(.cga-circuit) .workout-panel{
     display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;
     padding:8px 10px max(8px,env(safe-area-inset-bottom,0px));
@@ -1654,7 +1653,7 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
   color:#f5f7fa;color-scheme:dark;
   /* Always dark, whatever the template theme (Jason, 2026-12-22: readable text on dark backgrounds). */
   --ink:#f5f7fa;--muted:#B8CADB;--line:#45607A;--panel:#14263B;--paper:#0C1828;--field-bg:#102236;--accent:#A5D8FF;--green:#a3dfb8;
-  padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
+  padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left,0px))}
 .cga-end-inner{width:min(680px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px;min-height:100%}
 .cga-end-head{display:grid;gap:6px}
 .cga-end-eyebrow{margin:0;color:#F5B04C;font-weight:850;letter-spacing:.12em;text-transform:uppercase;font-size:.8rem}
@@ -1664,7 +1663,7 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .cga-end-sub{margin:0;color:#B8CADB;font-size:1.02rem}
 .cga-end-back{justify-self:start;min-height:48px;padding:10px 16px;border-radius:999px;
   background:#1E344B;border:1px solid #45607A;color:#f5f7fa;box-shadow:0 8px 22px rgba(0,0,0,.35)}
-.cga-end-close{position:fixed;top:calc(14px + env(safe-area-inset-top));right:16px;
+.cga-end-close{position:fixed;top:calc(14px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right,0px));
   width:52px;height:52px;border-radius:50%;border:1px solid #45607A;background:#1E344B;color:#f5f7fa;
   font-size:1.35rem;font-weight:800;box-shadow:0 10px 26px rgba(0,0,0,.45);z-index:2}
 .cga-end-body{display:flex;flex-direction:column;gap:14px;flex:1}
@@ -1719,27 +1718,27 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .cga-fb-write{justify-self:center;min-height:44px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:#7CC4FF;font:inherit;font-weight:750;text-decoration:underline;text-underline-offset:3px}
 .cga-fb-write:focus-visible{outline:3px solid #7CC4FF;outline-offset:2px}
 .cga-fb-write:disabled{color:#B8CADB;text-decoration:none;opacity:.8}
-.cga-fb-modal{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.cga-fb-modal{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px))}
 .cga-fb-modal[hidden],.cga-fb-dialog-body[hidden],.cga-fb-thanks[hidden]{display:none!important}
 .cga-fb-backdrop{position:absolute;inset:0;background:rgba(6,12,20,.74)}
-.cga-fb-dialog{position:relative;width:min(480px,100%);max-height:calc(100dvh - 32px);overflow:auto;display:grid;gap:12px;text-align:left;background:#14263B;border:1px solid #45607A;border-radius:20px;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 24px 60px rgba(0,0,0,.55)}
-.cga-fb-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cga-fb-dialog{position:relative;width:min(480px,100%);max-height:calc(100dvh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden;display:flex;flex-direction:column;gap:0;text-align:left;background:#14263B;border:1px solid #45607A;border-radius:20px;padding:0;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.cga-fb-dialog-head{flex:0 0 auto;position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px calc(14px + env(safe-area-inset-right,0px)) 12px calc(18px + env(safe-area-inset-left,0px));border-bottom:1px solid #45607A;background:#14263B}
 .cga-fb-title{margin:0;font-size:1.15rem;color:#f5f7fa}
 .cga-fb-x{min-width:44px;min-height:44px;border-radius:999px;border:1px solid #45607A;background:transparent;color:#B8CADB;font:inherit;font-weight:800}
-.cga-fb-dialog-body{display:grid;gap:10px}
+.cga-fb-dialog-body{display:grid;gap:10px;flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px 18px}
 .cga-fb-prompt{margin:0;color:#f5f7fa;font-weight:750}
 .cga-fb-label{color:#B8CADB;font-size:.88rem;font-weight:700}
 .cga-fb-text{width:100%;min-height:120px;resize:vertical;background:#0C1828;border:1px solid #45607A;border-radius:12px;color:#f5f7fa;font:inherit;font-size:1rem;line-height:1.45;padding:12px}
 .cga-fb-count{margin:0;color:#B8CADB;font-size:.8rem;text-align:right}
 .cga-fb-warning{margin:0;color:#F5B04C;font-size:.85rem;line-height:1.4}
 .cga-fb-dialog-status{margin:0;color:#a3dfb8;font-weight:700;min-height:1em}
-.cga-fb-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cga-fb-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:0 0 auto;padding:10px 18px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid #45607A;background:#14263B}
 .cga-fb-send,.cga-fb-cancel{min-height:52px;border-radius:12px;font:inherit;font-weight:800}
 .cga-fb-send{border:1px solid #65B8F4;background:linear-gradient(160deg,#7CC4FF,#65B8F4);color:#0B1A2B}
 .cga-fb-send:disabled,.cga-fb-cancel:disabled{opacity:.6}
 .cga-fb-cancel{border:1px solid #45607A;background:transparent;color:#f5f7fa}
 .cga-fb-x:focus-visible,.cga-fb-send:focus-visible,.cga-fb-cancel:focus-visible,.cga-fb-text:focus-visible{outline:3px solid #7CC4FF;outline-offset:2px}
-.cga-fb-thanks{margin:0;color:#f5f7fa;font-weight:800;font-size:1.05rem}
+.cga-fb-thanks{margin:0;color:#f5f7fa;font-weight:800;font-size:1.05rem;padding:14px 18px}
 @media(max-width:400px){.cga-fb-actions{grid-template-columns:1fr}}
 .cga-end-return{position:fixed;left:50%;transform:translateX(-50%);
   bottom:calc(86px + env(safe-area-inset-bottom));z-index:60;width:min(680px,calc(100% - 24px));
@@ -1822,3 +1821,68 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 .hub-check input{width:22px;height:22px;accent-color:var(--hub-orange)}
 .hub-share-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 @media (prefers-reduced-motion:reduce){.hub-bar i{transition:none}}
+
+/* ===== Issue #255: shared modal dismissal standard =====
+   Every informational panel, pop-up and shadow box uses the same shell:
+   a fixed header with a visible 44px X close button in the upper-right
+   corner, one independently scrollable body, and a fixed footer action
+   ("Got it" on informational panels). Tokens follow the active program
+   theme (dark navy by default, Megan's light theme via the shared
+   variables), and every edge respects the iPhone safe areas. */
+body.cga-modal-open{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+.cga-modal{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:0;border:1px solid var(--line,#45607A);border-radius:18px;background:var(--panel,#14263B);color:var(--ink,#F5F7FA);box-shadow:0 24px 64px rgba(0,0,0,.55);overflow:hidden;box-sizing:border-box}
+.cga-modal[open]{display:flex;flex-direction:column}
+.cga-modal::backdrop{background:rgba(6,12,20,.74);backdrop-filter:blur(2px)}
+.cga-modal-shell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%;max-height:inherit}
+.cga-modal-head{flex:0 0 auto;position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px calc(12px + env(safe-area-inset-right,0px)) 10px calc(18px + env(safe-area-inset-left,0px));background:var(--panel,#14263B);border-bottom:1px solid var(--line,#45607A);color:var(--ink,#F5F7FA)}
+.cga-modal-head h2,.cga-modal-head strong{margin:0;font-size:1.15rem;line-height:1.25;color:inherit;overflow-wrap:anywhere}
+.cga-modal-x{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid var(--line,#45607A);background:transparent;color:var(--ink,#F5F7FA);font:inherit;font-size:1.15rem;font-weight:800;line-height:1;cursor:pointer}
+.cga-modal-x:focus-visible,.cga-modal-gotit:focus-visible,.cga-modal-body:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:2px}
+.cga-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px calc(18px + env(safe-area-inset-right,0px)) 14px calc(18px + env(safe-area-inset-left,0px));color:var(--ink,#F5F7FA);overflow-wrap:anywhere}
+.cga-modal-body p{color:var(--muted,#B8CADB)}
+.cga-modal-foot{flex:0 0 auto;display:flex;justify-content:stretch;gap:10px;padding:10px calc(18px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(18px + env(safe-area-inset-left,0px));background:var(--panel,#14263B);border-top:1px solid var(--line,#45607A)}
+.cga-modal-foot .button,.cga-modal-gotit{flex:1 1 auto;min-height:48px;width:100%;margin:0}
+@media(max-width:600px){.cga-modal{width:100%;max-width:none;margin:auto auto 0;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 8px);border-radius:20px 20px 0 0;border-left:0;border-right:0;border-bottom:0}}
+@media(prefers-reduced-motion:reduce){.cga-modal::backdrop{backdrop-filter:none}}
+
+/* Exercise demonstration pop-up (in-app player) in the shared shell. */
+.demo-player.cga-modal{width:min(760px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.demo-player .cga-modal-body{padding:12px calc(14px + env(safe-area-inset-right,0px)) 12px calc(14px + env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:8px}
+.demo-player .demo-player-cue{margin:0;color:var(--muted)}
+.demo-player .demo-player-frame{flex:0 0 auto;border-radius:10px;overflow:hidden}
+.demo-player .cga-modal-foot .button{min-height:48px}
+@media(max-width:600px){.demo-player.cga-modal{width:100%;max-width:none;margin:auto auto 0;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 8px);border-radius:20px 20px 0 0;border-left:0;border-right:0;border-bottom:0}}
+
+/* Pre-Flight Check (readiness gate): fixed header/X, scrollable body, fixed safe-area actions. */
+.cga-preflight.cga-modal{max-width:min(460px,calc(100vw - 24px));width:100%;max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));border-radius:22px;background:#111C2C;color:#F1F5F9;border-color:#314359}
+.cga-preflight .cga-preflight-inner{padding:0}
+.cga-preflight .cga-preflight-head{padding:14px calc(16px + env(safe-area-inset-right,0px)) 12px calc(20px + env(safe-area-inset-left,0px));background:#111C2C;border-bottom-color:#314359}
+.cga-preflight .cga-preflight-body{padding:14px calc(20px + env(safe-area-inset-right,0px)) 18px calc(20px + env(safe-area-inset-left,0px));color:#F1F5F9}
+.cga-preflight .cga-preflight-foot{flex-direction:column;gap:6px;padding:10px calc(20px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));background:#111C2C;border-top-color:#314359}
+.cga-preflight .cga-preflight-start{margin:0}
+.cga-preflight .cga-preflight-close{background:#1E2D41;color:#DCE7F5;border:0}
+@media(max-width:600px){.cga-preflight.cga-modal{width:100%;max-width:none;margin:auto auto 0;border-radius:22px 22px 0 0;border-left:0;border-right:0;border-bottom:0}}
+
+/* End-of-workout notes and summary: header and X stay visible; only the middle content scrolls. */
+.cga-end-screen{overflow:hidden;display:flex;flex-direction:column;padding:0}
+.cga-end-inner{width:min(680px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px;min-height:0;height:100%;padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right,0px)) 0 calc(18px + env(safe-area-inset-left,0px));box-sizing:border-box}
+.cga-end-head{flex:0 0 auto;display:grid;gap:6px}
+.cga-end-notes .cga-end-head{padding-right:64px}
+.cga-end-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+.cga-end-body{flex:0 0 auto}
+.cga-end-notes .cga-end-close{background:#1E344B}
+
+/* Voice log review in the shared shell. */
+.cga-voice-review.cga-modal{width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:0;border-radius:16px;background:var(--cga-surface,#14263B);color:var(--ink,#F5F7FA)}
+.cga-voice-review .cga-modal-body{padding:12px calc(20px + env(safe-area-inset-right,0px)) 12px calc(20px + env(safe-area-inset-left,0px));display:grid;gap:8px}
+.cga-voice-review .cga-voice-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.cga-voice-review .cga-voice-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:0;padding:10px calc(20px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));background:var(--cga-surface,#14263B);border-top:1px solid var(--line,#45607A)}
+.cga-voice-review .cga-voice-fields label{min-width:0;flex:none}
+@media(max-width:600px){.cga-voice-review.cga-modal{width:100%;max-width:none;margin:auto auto 0;border-radius:18px 18px 0 0;border-left:0;border-right:0;border-bottom:0}}
+
+/* Contextual CGA Coach sheet: fixed summary header with visible X, scrollable help body. */
+body.cga-coach-sheet .workout-panel .set-card.up-next .cga-set-coach{display:flex;flex-direction:column;overflow:hidden;padding:0;max-height:min(60vh,calc(100dvh - 120px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
+body.cga-coach-sheet .workout-panel .set-card.up-next .cga-set-coach>summary{flex:0 0 auto;position:sticky;top:0;z-index:2;padding:4px 56px 4px 14px;background:var(--cga-surface,#14263B);border-bottom:1px solid var(--line,#45607A)}
+body.cga-coach-sheet .cga-coach-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px calc(14px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px))}
+.cga-coach-x{position:absolute;top:8px;right:10px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--line,#45607A);background:transparent;color:inherit;font:inherit;font-size:1.1rem;font-weight:800;cursor:pointer;z-index:3}
+.cga-coach-x:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:2px}
