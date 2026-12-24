@@ -1,13 +1,10 @@
 // Deterministic checkpoint consumer; no live adapter or dispatcher enabled.
-import { triage } from "./capacity-triage.mjs";
+import { triage, validPaths as paths, pathsOverlap as overlap } from "./capacity-triage.mjs";
 // The trusted adapter is responsible for authenticated,
 // current GitHub refs, verified issue/comment authors and approved #245 evaluation.
 // Neither caller booleans nor issue body text constitute authority.
 const ms = x => typeof x === 'string' && x.endsWith('Z') ? Date.parse(x) : NaN;
 const sha = x => /^[0-9a-f]{40}$/.test(x ?? '');
-const paths = p => Array.isArray(p) && p.length && p.every(x=>typeof x==='string' && x && !x.startsWith('/') && !x.includes('..') && !/[?\[\]{}!\\]/.test(x));
-const prefix = x=>x.split('*')[0].replace(/\/$/,'');
-const overlap=(a,b)=>!paths(a)||!paths(b)||a.some(x=>b.some(y=>prefix(x).startsWith(prefix(y))||prefix(y).startsWith(prefix(x))));
 const matching=(a,b)=>a?.issue===b.issue&&a?.branch===b.branch&&a?.head===b.head;
 const fresh=(d,now)=>Number.isFinite(ms(d))&&ms(d)<=now&&now-ms(d)<=3600000;
 const denied=(reason)=>({ok:false,reason});
@@ -25,7 +22,7 @@ export function reduce(s,e,authority,nowISO) {
     return denied('unknown_or_stale_authority');
   if(e.id===s.lastEvent) return {ok:true,unchanged:true,dispatch:false,state:s};
   if(e.expectedRev!==s.rev||e.expectedHead!==s.head||!matching(e,s)) return denied('stale_revision_or_head');
-  if(!Array.isArray(authority.activeClaims)||authority.activeClaims.some(c=>c?.active!==false&&(c?.issue===s.issue||overlap(c?.paths,s.paths))))return denied('overlap_or_unknown_claim');
+  if(!Array.isArray(authority.activeClaims)||Array.from(authority.activeClaims).some(c=>c?.active!==false&&(!Number.isInteger(c?.issue)||c.issue<=0||c.issue===s.issue||overlap(c?.paths,s.paths))))return denied('overlap_or_unknown_claim');
   const apply=(patch)=>({ok:true,state:{...s,...patch,rev:s.rev+1,lastEvent:e.id,updatedAt:nowISO}});
   const hold=s.hold;
   switch(e.type){

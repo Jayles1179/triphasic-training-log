@@ -18,7 +18,7 @@ function harness(initial=base){
 const checkpoint=h=>({...h.state,verified:true,at:before,ref:'synthetic-proof'});
 function handoffProof(h){const s=h.state;return {
  candidate:{...s,agent:'Kilo',eligible:true,idle:true,at:time},
- triageInput:{now:time,claim:{...s,agent:s.owner,active:true,ack:true,ackAt:before},pr:{...s,open:true},otherClaims:[],candidate:{...s,agent:'Kilo',eligible:true,idle:true,ack:true,ackAt:time,independentReviewer:s.reviewer},checkpoint:{...s,ref:s.checkpoint.ref,verified:true,at:before},release:{...s,by:s.owner,explicit:true,checkpointRef:s.checkpoint.ref,at:before}},
+ triageInput:{now:time,claim:{...s,agent:s.owner,active:true,ack:true,ackAt:before,capacityPoolVerified:true,capacityPoolId:'1'.repeat(64)},pr:{...s,open:true},otherClaims:[],candidate:{...s,agent:'Kilo',eligible:true,idle:true,ack:true,ackAt:time,independentReviewer:s.reviewer,capacityEvidence:{verified:true,available:true,poolId:'2'.repeat(64),at:time}},checkpoint:{...s,ref:s.checkpoint.ref,verified:true,at:before},release:{...s,by:s.owner,explicit:true,checkpointRef:s.checkpoint.ref,at:before}},
  protectedLock:{...s,at:time,permitted:true,baseHead:'b'.repeat(40)},reviewer:{agent:'Claude',available:true,at:time}
 }}
 async function prepare(h){h.patch={checkpoint:checkpoint(h)};assert.equal((await h.run('checkpoint')).ok,true);
@@ -107,4 +107,54 @@ test('simulated quota exhaustion auto-releases only a preauthorized durable chec
  assert.equal((await h.run('checkpoint','replacement-progress')).ok,true);assert.equal(h.state.checkpoint.owner,'Kilo');
  const noConsent=harness();noConsent.patch={checkpoint:checkpoint(noConsent)};await noConsent.run('checkpoint');
  noConsent.patch={failure:{...noConsent.state,code:429,at:before,channel:'provider',verified:true}};await noConsent.run('failure');assert.equal(noConsent.state.release,null);
+});
+
+test('reducer blocks overlapping path aliases in both authoritative and triage claims',async()=>{
+ const h=harness();await prepare(h);
+ for(const path of ['./docs/ops','docs//ops','docs/./ops',' docs/ops','docs/ops ','docs/','docs/**']){
+  const other={issue:246,agent:'Ren',active:true,paths:[path]};
+  h.patch={...handoffProof(h),activeClaims:[other]};assert.equal((await h.run('handoff')).ok,false,path);
+  h.patch=handoffProof(h);h.patch.triageInput.otherClaims=[other];assert.equal((await h.run('handoff')).ok,false,path);
+ }
+ assert.equal(h.state.owner,'Freebuff');
+});
+
+test('reducer cannot handoff across issues with auditor auth hold; only verified current channel recovery clears',async()=>{
+ const h=harness();await prepare(h);
+ for(const issue of [246,undefined]){
+  h.patch=handoffProof(h);h.patch.triageInput.failures=[{role:'auditor',agent:'Claude',issue,source:'Claude Action',at:'2026-12-20T00:00:00Z',code:401}];
+  assert.equal((await h.run('handoff')).ok,false);
+  const recovery={role:'auditor',agent:'Claude',source:'Claude Action',at:time,confirmed:true,observed:true,verified:true};
+  for(const bad of [{verified:false},{observed:false},{source:'manual app'},{at:'2026-12-21T00:00:00Z'}]){
+   h.patch.triageInput.recoveries=[{...recovery,...bad}];assert.equal((await h.run('handoff')).ok,false);
+  }
+  h.patch.triageInput.failures[0].source=undefined;assert.equal((await h.run('handoff')).ok,false);
+ }
+ h.patch=handoffProof(h);h.patch.triageInput.failures=[{role:'auditor',agent:'Claude',issue:246,source:'Claude Action',at:before,code:401}];
+ h.patch.triageInput.recoveries=[{role:'auditor',agent:'Claude',source:'Claude Action',at:time,confirmed:true,observed:true,verified:true}];
+ assert.equal((await h.run('handoff')).ok,true);assert.equal(h.state.owner,'Kilo');
+});
+
+test('simultaneous distinct quota holds allow one reserved successor; duplicate event and unknown or occupied capacity hold',async()=>{
+ const a=harness({...base,issue:998,branch:'synthetic-a'});
+ const b=harness({...base,issue:999,branch:'synthetic-b',owner:'Codex',paths:['web/other']});
+ await Promise.all([prepare(a),prepare(b)]);
+ for(const h of [a,b]) h.patch={failure:{...h.state,code:429,at:before,channel:'synthetic-provider',verified:true}};
+ assert.deepEqual((await Promise.all([a.run('failure','quota-a'),b.run('failure','quota-b')])).map(r=>r.ok),[true,true]);
+ a.patch=handoffProof(a);b.patch=handoffProof(b);
+ b.patch.candidate.idle=undefined;b.patch.triageInput.candidate.idle=undefined;
+ assert.equal((await b.run('handoff','unknown-capacity')).ok,false);
+ const event=a.event('handoff','reserve-once');assert.equal((await run(a,event,time)).ok,true);
+ const rev=a.state.rev;assert.equal((await run(a,event,time)).unchanged,true);assert.equal(a.state.rev,rev);
+ b.patch=handoffProof(b);
+ const occupied={...a.state,agent:'Ren',active:true}; // Ren/Kilo shared lane, distinct nonoverlapping source scope
+ b.patch.activeClaims=[occupied];b.patch.triageInput.otherClaims=[occupied];
+ assert.equal((await b.run('handoff','occupied-shared-lane')).ok,false);
+ assert.equal(a.state.owner,'Kilo');assert.equal(b.state.owner,'Codex');
+});
+
+test('same quota pool or missing provider capacity evidence stops checkpoint transfer',async()=>{
+ const h=harness();await prepare(h);h.patch.triageInput.candidate.capacityEvidence.poolId='1'.repeat(64);
+ assert.equal((await h.run('handoff')).ok,false);h.patch=handoffProof(h);delete h.patch.triageInput.candidate.capacityEvidence;
+ assert.equal((await h.run('handoff')).ok,false);assert.equal(h.state.owner,'Freebuff');
 });
