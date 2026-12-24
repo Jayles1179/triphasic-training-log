@@ -18,13 +18,24 @@ const CGAPrimeSession = (() => {
   const asset = a => a && typeof a.path==="string" && /^\/cga-photo-[a-z0-9-]+\.webp$/.test(a.path) &&
     typeof a.sha256==="string" && /^[a-f0-9]{64}$/.test(a.sha256);
   const instructions = i => i && ["how","cues","safety","why"].every(key => text(i[key]));
+  // The frozen planner carries exact movement/provenance, not role labels.
+  // Recovery and both bursts of a split slot must refer to that same
+  // movement, exact reviewed asset/instructions and exact alternative.
+  function sameMovement(a,b) {
+    return a.exerciseKey===b.exerciseKey && a.role===b.role &&
+      a.asset.path===b.asset.path && a.asset.sha256===b.asset.sha256 &&
+      a.alternativeKey===b.alternativeKey && a.alternative.path===b.alternative.path &&
+      a.alternative.sha256===b.alternative.sha256 &&
+      ["how","cues","safety","why"].every(key=>a.instructions[key]===b.instructions[key] &&
+        a.alternative[key]===b.alternative[key]);
+  }
   // Defensive schedule/envelope validation, not a second programming planner.
   // The injected planner must independently certify exact approved exercises.
   function validatePlan(plan) {
     if (!plan || plan.ok!==true || !TYPES.includes(plan.type) || !DURATIONS.includes(plan.durationMinutes) ||
         !LEVELS.includes(plan.intensity) || !Number.isFinite(plan.maxRpe) ||
         plan.maxRpe<({Low:3,Medium:5,Hard:7}[plan.intensity]) || plan.maxRpe>({Low:4,Medium:6,Hard:7}[plan.intensity]) ||
-        !Number.isFinite(plan.targetRpe) || plan.targetRpe<3 || plan.targetRpe>plan.maxRpe ||
+        !Number.isFinite(plan.targetRpe) || plan.targetRpe<3 || plan.targetRpe>Math.min(6,plan.maxRpe) ||
         plan.totalSeconds!==plan.durationMinutes*60 || plan.jumpContacts!==0 ||
         plan.completionDoesNotStartWorkout!==true || !Array.isArray(plan.phases) ||
         plan.phases.length<10 || plan.phases.length>24 || plan.phases.length%2!==0 ||
@@ -38,7 +49,7 @@ const CGAPrimeSession = (() => {
           !whole(w.slot,0,plan.durationMinutes-1) || w.slot!==r.slot ||
           w.slot<previous || w.slot>previous+1 || w.exerciseKey!==r.exerciseKey ||
           !(w.seconds===30&&r.seconds===30 || w.seconds===20&&r.seconds===40 ||
-            plan.type==="IGNITE"&&w.seconds===20&&r.seconds===10)) return null;
+            plan.type==="IGNITE"&&plan.intensity!=="Low"&&w.seconds===20&&r.seconds===10)) return null;
       if (w.slot!==previous && previous>=0 && slots[previous]!==60) return null;
       previous=w.slot; slots[w.slot]+=w.seconds+r.seconds; total+=w.seconds+r.seconds;
       if(slots[w.slot]>60) return null;
@@ -54,7 +65,7 @@ const CGAPrimeSession = (() => {
         if (!text(step.exerciseKey,120) || !asset(step.asset) || !instructions(step.instructions) ||
             !text(step.alternativeKey,120) || step.alternativeKey===step.exerciseKey || !step.alternative || step.alternative.key!==step.alternativeKey ||
             !asset(step.alternative) || !instructions(step.alternative) ||
-            !(step.repMax===null||whole(step.repMax,1,60)) ||
+            (step.phase==="work"&&!whole(step.repMax,1,5)) ||
             !(step.maxHoldSeconds===null||whole(step.maxHoldSeconds,1,10)) ||
             (step.phase==="recovery"&&(step.repMax!==null||step.maxHoldSeconds!==null))) return null;
         // Copy only known fields, never retain a mutable caller reference.
@@ -67,6 +78,14 @@ const CGAPrimeSession = (() => {
             how:step.alternative.how,cues:step.alternative.cues,safety:step.alternative.safety,why:step.alternative.why}),
           repMax:step.repMax,maxHoldSeconds:step.maxHoldSeconds};
         phases.push(Object.freeze(copy));
+      }
+      if(!sameMovement(w,r))return null;
+      // Only a 20/10 + 20/10 pair can share a slot. Distinct movements,
+      // review metadata, hold/rep ceilings or roles cannot swap mid-slot.
+      if(n>0&&plan.phases[n-2].slot===w.slot){
+        const earlier=plan.phases[n-2], earlierRest=plan.phases[n-1];
+        if(earlier.seconds!==20||earlierRest.seconds!==10||w.seconds!==20||r.seconds!==10||
+          !sameMovement(earlier,w)||earlier.repMax!==w.repMax||earlier.maxHoldSeconds!==w.maxHoldSeconds)return null;
       }
     }
     if(total!==plan.totalSeconds||slots.some(s=>s!==60)||splitSlots>2)return null;
@@ -105,9 +124,9 @@ const CGAPrimeSession = (() => {
         plannedMs:plan?plan.totalSeconds*1000:0,workMs,recoveryMs,skipped});
     }
     function publish(){quiet(()=>onFrame(frame()));}
-    function announce() {
+    function announce(resuming=false) {
       const step=plan.phases[index];
-      if(step.phase==="work") speakCue(step.exerciseKey+". Move with control.");
+      if(step.phase==="work") speakCue(step.exerciseKey+(resuming?". Continue only remaining reps. Do not repeat reps.":". Move with control."));
       else speakCue("Recover. Breathe and settle.");
     }
     function terminate(completed,why) {
@@ -143,7 +162,7 @@ const CGAPrimeSession = (() => {
     function resume() {
       if(state!=="paused"||!permitted()||!safe(visible))return false;
       try {lastAt=clock();}catch{return false;}
-      state="running";reason="";announce();publish();return true;
+      state="running";reason="";announce(true);publish();return true;
     }
     function tick(t) {
       if(!busy())return false;
@@ -250,18 +269,22 @@ const CGAPrimeSession = (() => {
     const q=part=>dialog.querySelector("[data-prime-"+part+"]");
     const type=q("type"),duration=q("duration"),intensity=q("intensity"),start=q("start"),preview=q("preview");
     const listeners=[];
-    let disposed=false,started=false,selectedPlan=null,lastPhase=-1,returned=false,terminal=null;
+    let disposed=false,terminating=false,started=false,selectedPlan=null,lastPhase=-1,returned=false,terminal=null;
+    const dialogOpen=()=>!disposed&&dialog.isConnected===true&&dialog.open===true;
     const current=()=>!disposed&&safe(()=>config.isCurrent(config.sessionKey));
     // Integration rechecks authorized plan and active-workout/speech conflicts;
     // if a context is unknown this module cannot make it eligible.
-    const eligible=plan=>current()&&safe(()=>config.isEligible(plan));
+    const eligible=plan=>dialogOpen()&&current()&&safe(()=>config.isEligible(plan));
     function bind(target,event,fn){target.addEventListener(event,fn);listeners.push(()=>target.removeEventListener(event,fn));}
     function removeListeners(){for(const remove of listeners.splice(0))quiet(remove);}
     function close(result=null,saved=false) {
       if(disposed)return;
       disposed=true; removeListeners();
-      quiet(()=>dialog.close());quiet(()=>dialog.remove());
       if(active?.dialog===dialog)active=null;
+      // Native close may dispatch a close event. Disarm our listener and
+      // blocking state first; never recursively close a finished session.
+      if(dialog.open===true)quiet(()=>dialog.close());
+      quiet(()=>dialog.remove());
       if(trigger?.isConnected&&!trigger.disabled)quiet(()=>trigger.focus({preventScroll:true}));
       if(!returned){returned=true;quiet(()=>config.onReturn?.({result,saved}));}
     }
@@ -278,7 +301,7 @@ const CGAPrimeSession = (() => {
       appendPhoto(container,step.exerciseKey,step.asset);
       if(brief)return;
       container.append(el("p",step.instructions.how),el("p",step.instructions.cues),el("p",step.instructions.safety));
-      if(step.repMax!==null)container.append(el("p","Up to "+step.repMax+" controlled reps."));
+      if(step.repMax!==null)container.append(el("p","Up to "+step.repMax+" controlled reps total this interval, including reps before any pause. Once reached, rest. Do not repeat reps after resume."));
       if(step.maxHoldSeconds!==null)container.append(el("p","Hold no longer than "+step.maxHoldSeconds+" seconds; breathe."));
       const details=el("details"),summary=el("summary","Easier alternative and why");
       details.append(summary,el("p","Do this instead if needed — never both; same work and recovery."),
@@ -353,9 +376,10 @@ const CGAPrimeSession = (() => {
         }
         q("pause").hidden=frame.state!=="running";q("resume").hidden=frame.state!=="paused";
         q("skip").disabled=step.phase!=="work";q("previous").disabled=!frame.previous;
-        q("notice").textContent=frame.state==="paused"?"Your timer is paused; skipped time is not counted.":"";
+        q("notice").textContent=frame.state==="paused"?"Timer paused. Resume only the remaining reps and time; do not replay reps already done.":"";
       },
       onTerminal:result=>{
+        terminating=true; // persistence may synchronously rerender/cancel; never dispose twice
         let saved=false;try{saved=config.onTerminal(result,config.sessionKey)===true;}catch{}
         close(result,saved);
       }
@@ -364,19 +388,22 @@ const CGAPrimeSession = (() => {
     function cleanupStale(){if(terminal&&!disposed)close(null,false);}
     function guardedTick(){
       if(disposed)return;
-      if(!dialog.isConnected||!eligible(started?selectedPlan:null)){
-        if(started)controller.cancel();
-        cleanupStale();if(!disposed)close();return;
-      }
+      if(!dialogOpen()||!eligible(started?selectedPlan:null)){cancel();return;}
       if(started){controller.tick();cleanupStale();}
     }
+    function canInteract(){
+      if(!dialogOpen()||!eligible(started?selectedPlan:null)){cancel();return false;}
+      if(document.visibilityState!=="visible"){if(started)controller.pause("hidden");return false;}
+      return true;
+    }
     function requestClose(){
+      if(!dialogOpen()){cancel();return;}
       if(!started){close();return;}
       controller.pause("close-request");q("notice").textContent="Paused. Resume when ready, or finish early to return to your scheduled workout.";
       quiet(()=>q("finish").focus({preventScroll:true}));
     }
     function showPreview(){
-      if(!refreshSelection(true))return;
+      if(!canInteract()||!refreshSelection(true))return;
       const plan=validateSelectionControls();if(!plan)return;
       const list=q("preview-list");list.replaceChildren();
       for(let index=0;index<plan.phases.length;index+=2){
@@ -392,23 +419,25 @@ const CGAPrimeSession = (() => {
     for(const select of [type,duration,intensity])bind(select,"change",()=>{q("preview-list").hidden=true;q("preview-list").replaceChildren();if(refreshSelection(true))validateSelectionControls();});
     bind(preview,"click",showPreview);
     bind(start,"click",()=>{
-      if(started||disposed||!refreshSelection(true))return;
+      if(started||disposed||!canInteract()||!refreshSelection(true))return;
       const plan=validateSelectionControls();
-      if(!plan)return;
+      if(!canInteract()||!plan)return;
       selectedPlan=plan;
       if(!controller.start(plan)){q("reason").textContent="Cannot safely start PRIME right now.";return;}
       started=true;q("selection").hidden=true;q("guided").hidden=false;dialog.classList.add("cga-prime-guided");
       q("reminder").textContent="Do not exceed RPE "+plan.maxRpe+". "+plan.reminder;
       quiet(()=>q("pause").focus({preventScroll:true}));
     });
-    bind(q("pause"),"click",()=>{controller.pause();quiet(()=>q("resume").focus({preventScroll:true}));});
+    bind(q("pause"),"click",()=>{if(!canInteract())return;controller.pause();quiet(()=>q("resume").focus({preventScroll:true}));});
     bind(q("resume"),"click",()=>{
+      if(!canInteract())return;
       q("previous-view").hidden=true;
       if(!controller.resume())q("notice").textContent="Cannot safely resume. Finish early if you are not ready.";
       else quiet(()=>q("pause").focus({preventScroll:true}));
     });
-    bind(q("skip"),"click",()=>{controller.skip();});
+    bind(q("skip"),"click",()=>{if(canInteract())controller.skip();});
     bind(q("previous"),"click",()=>{
+      if(!canInteract())return;
       const step=controller.previousPreview();if(!step)return;
       appendMove(q("previous-view"),step,"Previous: ");q("previous-view").hidden=false;
       q("notice").textContent="Previous exercise preview only. No added work. Resume the current interval when safe.";
@@ -426,14 +455,16 @@ const CGAPrimeSession = (() => {
       else if(!event.shiftKey&&(!dialog.contains(focused)||focused===last)){event.preventDefault();first.focus();}
     });
     bind(document,"visibilitychange",()=>{if(document.visibilityState!=="visible"&&started)controller.pause("hidden");});
-    const cancel=()=>{if(started)controller.cancel();cleanupStale();if(!disposed)close();};
+    const cancel=()=>{if(disposed||terminating)return;if(started)controller.cancel();cleanupStale();if(!disposed)close();};
+    bind(dialog,"close",cancel);
     bind(window,"pagehide",cancel);bind(window,"hashchange",cancel);
     if(![config.now,config.elapsed,config.formatClock].every(fn=>typeof fn==="function")){removeListeners();return null;}
     try{
       document.body.append(dialog);if(!refreshSelection(false))throw new Error("unavailable");
-      validateSelectionControls();
       dialog.showModal();
+      if(!dialogOpen())throw new Error("dialog unavailable");
       active={dialog,tick:guardedTick,cancel};
+      validateSelectionControls();
       quiet(()=>dialog.querySelector("#cga-prime-title").focus({preventScroll:true}));
       return Object.freeze({cancel});
     }catch{close();return null;}

@@ -18,11 +18,11 @@ function plan(type="ACTIVATE",durationMinutes=5,intensity="Low"){
     const properties={slot,exerciseKey,asset:{...guide},instructions:{...info},
       alternativeKey:"Fixture alternative",alternative:{key:"Fixture alternative",...guide,...info},
       repMax:5,maxHoldSeconds:null};
-    const split=type==="IGNITE"&&slot===1;
+    const split=type==="IGNITE"&&intensity!=="Low"&&slot===1;
     const work=slot===durationMinutes-1||split?20:30,rest=split?10:slot===durationMinutes-1?40:30;
     for(let j=0;j<(split?2:1);j++)phases.push({phase:"work",seconds:work,...properties},{phase:"recovery",seconds:rest,...properties,repMax:null,maxHoldSeconds:null});
   }
-  return {ok:true,type,durationMinutes,intensity,maxRpe:intensity==="Hard"?7:intensity==="Medium"?6:4,targetRpe:intensity==="Hard"?7:intensity==="Medium"?6:4,
+  return {ok:true,type,durationMinutes,intensity,maxRpe:intensity==="Hard"?7:intensity==="Medium"?6:4,targetRpe:intensity==="Hard"?6:intensity==="Medium"?6:4,
     totalSeconds:durationMinutes*60,jumpContacts:0,phases,reminder:"Progressive exercise-specific warm-up separately.",completionDoesNotStartWorkout:true};
 }
 const elapsed=(timer,now)=>timer.elapsedMs+(timer.startedAt?Math.max(0,now-Math.max(timer.startedAt,timer.prepUntil??0)):0);
@@ -147,7 +147,7 @@ class Element {
 }
 class Dialog extends Element{
   showModal(){this.open=true;}
-  close(){this.open=false;}
+  close(){if(!this.open)return;this.open=false;this.emit("close");}
 }
 function browser(){
   const doc=new Element("document",null);doc.doc=doc;doc.visibilityState="visible";
@@ -280,4 +280,60 @@ test("real planner cross-module: mounted selection, repeat terminal, mandatory r
   assert.ok(emptyUi.open());assert.equal(emptyUi.q("start").disabled,true);assert.equal(emptyUi.q("preview").disabled,true);
   emptyUi.q("start").emit("click");assert.equal(emptyUi.q("guided").hidden,true);assert.equal(emptyUi.terminals.length,0);
   emptyUi.c.cancelActive();
+});
+
+test("audit adversarial input: Hard target ceiling, Low split, rep ceilings, same split movement/provenance",()=>{
+  const hard=plan("IGNITE",5,"Hard");hard.targetRpe=7;
+  assert.equal(api.validatePlan(hard),null);
+  const low=plan("IGNITE",5,"Medium");low.intensity="Low";low.targetRpe=4;low.maxRpe=4;
+  assert.equal(api.validatePlan(low),null);
+  for(const repMax of [6,60,0,null]){
+    const p=plan();p.phases[0].repMax=repMax;assert.equal(api.validatePlan(p),null);
+  }
+  const split=plan("IGNITE",5,"Medium");
+  assert.ok(api.validatePlan(split));
+  for(const mutate of [
+    p=>{p.phases[4].exerciseKey=p.phases[5].exerciseKey="Different movement";},
+    p=>{p.phases[4].role=p.phases[5].role="different role";},
+    p=>{p.phases[4].asset={...guide,sha256:"c".repeat(64)};p.phases[5].asset={...p.phases[4].asset};},
+    p=>{p.phases[4].repMax=4;},
+    p=>{p.phases[3].asset={...guide,sha256:"d".repeat(64)};},
+    p=>{p.phases[3].repMax=1;},
+    p=>{p.phases[3].maxHoldSeconds=5;}
+  ]){const p=plan("IGNITE",5,"Medium");mutate(p);assert.equal(api.validatePlan(p),null);}
+});
+test("audit native close event while connected: exactly one early terminal, actual accepted elapsed and blocking cleared",()=>{
+  const b=browser();assert.ok(b.open());b.q("start").emit("click");b.advance(1000);
+  const dialog=b.dialog();assert.equal(dialog.isConnected,true);
+  dialog.close();assert.equal(b.c.isBlocking(),false);assert.equal(b.terminals.length,1);
+  assert.equal(b.terminals[0].r.status,"early");assert.equal(b.terminals[0].r.elapsedSeconds,1);
+  b.advance(299000);dialog.emit("close");b.c.cancelActive();
+  assert.equal(b.terminals.length,1);assert.equal(b.returns.length,1);assert.equal(b.returns[0].saved,true);
+});
+test("audit native close before queued close event: tick, Start, Resume and Skip fail closed",()=>{
+  for(const operation of ["tick","resume","skip"]){
+    const b=browser();assert.ok(b.open());b.q("start").emit("click");b.advance(1000);
+    if(operation==="resume")b.q("pause").emit("click");
+    const dialog=b.dialog();dialog.open=false;assert.equal(dialog.isConnected,true);
+    if(operation==="tick")b.advance(250);else b.q(operation).emit("click");
+    assert.equal(b.c.isBlocking(),false);assert.equal(b.terminals.length,1);
+    assert.equal(b.terminals[0].r.status,"early");assert.equal(b.terminals[0].r.elapsedSeconds,1);
+    dialog.emit("close");b.advance(299000);assert.equal(b.terminals.length,1);
+  }
+  for(const disconnected of [false,true]){
+    const b=browser();assert.ok(b.open());const dialog=b.dialog();
+    if(disconnected)dialog.isConnected=false;else dialog.open=false;
+    b.q("start").emit("click");assert.equal(b.c.isBlocking(),false);assert.equal(b.terminals.length,0);
+  }
+});
+test("audit terminal callback may rerender/cancel synchronously without disposal recursion; resume never replays reps",()=>{
+  const b=browser();let terminalCalls=0;
+  b.config.onTerminal=()=>{terminalCalls++;b.c.cancelActive();return true;};
+  assert.ok(b.open());b.q("start").emit("click");b.advance(1000);
+  assert.ok(b.q("movement").children.some(el=>el.textContent.includes("including reps before any pause")));
+  b.dialog().close();assert.equal(terminalCalls,1);assert.equal(b.returns[0].result.elapsedSeconds,1);
+  assert.equal(b.returns[0].saved,true);assert.equal(b.c.isBlocking(),false);
+  const f=fixture();f.c.start(plan());f.advance(1000);f.c.pause();f.c.resume();
+  assert.match(f.spoken.at(-1),/Continue only remaining reps\. Do not repeat reps\./);
+  assert.equal(f.c.frame().elapsedMs,1000);
 });
