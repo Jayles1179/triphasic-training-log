@@ -92,10 +92,13 @@ function validReactAssessment(value,slot){
   if(day===1&&["broadCm","verticalCm"].some(k=>Object.hasOwn(value,k)))return false;
   return Object.hasOwn(value,"choiceCorrect")===Object.hasOwn(value,"choiceTotal")&&!(value.choiceCorrect>value.choiceTotal);
 }
+const reactContactSpecs={"react-broad":3,"react-bound":6,"react-vertical":3,"react-shuttle":3};
+const reactContactKey=/^(react-(?:broad|bound|vertical|shuttle)):([01])$/;
+const validReactContacts=value=>object(value)&&Object.keys(value).length<=8&&Object.entries(value).every(([k,n])=>reactContactKey.test(k)&&Number.isInteger(n)&&n>=1&&n<=1000);
 const reactSessionKeys = /^(?:[0-9]|[1-3][0-9]|4[0-4])-[0-2]$/;
 const session = (value,program,slot) => safeRecord(value, {
   preFlight:validPreFlight,
-  ...(program === "react" ? {reactEvidence:validReactEvidence,reactAssessment:value=>validReactAssessment(value,slot)} : {}),
+  ...(program === "react" ? {reactEvidence:validReactEvidence,reactAssessment:value=>validReactAssessment(value,slot),reactContacts:validReactContacts,reactImpactStop:value=>value===true,reactReservationId:value=>typeof value==="string"&&/^[a-f0-9-]{36}$/.test(value)} : {}),
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
@@ -223,7 +226,7 @@ const conditioning = value => safeRecord(value, {
 });
 const validPatch = (value,program) => members(value, (key, entry) =>
   key === "sessions" ? (program === "react"
-    ? members(entry,(slot,record)=>reactSessionKeys.test(slot)&&object(record)&&record.reactEvidence!==null&&record.reactAssessment!==null&&session(record,program,slot))
+    ? members(entry,(slot,record)=>reactSessionKeys.test(slot)&&object(record)&&record.reactEvidence!==null&&record.reactAssessment!==null&&record.reactContacts!==null&&record.reactImpactStop!==null&&record.reactReservationId!==null&&session(record,program,slot))
     : dictionary(entry, sessionKeys, record=>session(record,program))) :
   key === "conditioning" ? dictionary(entry, dateKeys, conditioning) :
   // Optional program stamps (v23): journal.js stamps the saved document
@@ -234,6 +237,37 @@ const validPatch = (value,program) => members(value, (key, entry) =>
     typeof entry === "string" && entry.length > 0 && entry.length <= 64 &&
     (key!=="program" || (entry!=="react" || program==="react")));
 
+// REACT only: merge validated patch plus monotonic safety evidence, per-set
+// observed/reserved max, and one browser reservation id. The CAS update below
+// serializes concurrent changes without modifying legacy program journal logic.
+function reactStopEvidence(e){return !!e&&(e.painFree===false||e.symptoms===true||e.qualityDeclined===true||e.repeatedWrongCue===true||e.performanceDecline===true);}
+function reactApplyPatch(base,patch){const out={...base};for(const [key,value] of Object.entries(patch??{})){if(["__proto__","constructor","prototype"].includes(key))continue;if(value===null)delete out[key];else if(["preFlight","reactEvidence","reactAssessment"].includes(key))out[key]=value;else if(object(value))out[key]=reactApplyPatch(object(out[key])?out[key]:{},value);else out[key]=value;}return out;}
+function reactObserved(record){const contacts={};let invalid=record?.reactImpactStop===true;for(const [key,n] of Object.entries(record?.reactContacts??{})){if(!reactContactKey.test(key)||!Number.isInteger(n)||n<1||n>1000){invalid=true;continue;}contacts[key]=n;if(n>reactContactSpecs[key.split(":")[0]])invalid=true;}for(const [id,sets] of Object.entries(record?.sets??{})){const limit=reactContactSpecs[id];if(limit===undefined)continue;for(const [index,row] of Object.entries(sets??{}))if(row?.done){const key=id+":"+index,n=Number(row.value);if(!reactContactKey.test(key)||!Number.isInteger(n)||n<1||n>limit)invalid=true;if(reactContactKey.test(key)&&Number.isFinite(n)&&n>0)contacts[key]=Math.max(contacts[key]??0,Math.min(1000,Math.ceil(n)));}}for(const key of Object.keys(contacts))if(key.endsWith(":1")&&!Object.hasOwn(contacts,key.slice(0,-1)+"0"))invalid=true;return {contacts,invalid};}
+function mergeReactJournal(old,patch){const next=reactApplyPatch(old,patch);for(const [slot,delta] of Object.entries(patch.sessions??{})){
+  const before=old.sessions?.[slot]??{},after=next.sessions?.[slot]??{},prior=reactObserved(before);let stop=prior.invalid||reactStopEvidence(before.reactEvidence)||reactStopEvidence(delta.reactEvidence);
+  if(Object.keys(prior.contacts).length){for(const key of Object.keys(prior.contacts)){const [id,index]=key.split(":"),prev=before.sets?.[id]?.[index],cur=after.sets?.[id]?.[index];if(prev&&(!cur||(prev.done&&(cur.done!==true||!Number.isFinite(Number(cur.value))||Number(cur.value)<=0))))return null;}}
+  // New impact rows require a previously acknowledged same-session reservation;
+  // a reservation and completed assessment cannot bootstrap each other in one patch.
+  for(const [id,rows] of Object.entries(delta.sets??{}))if(Object.hasOwn(reactContactSpecs,id))for(const [index,row] of Object.entries(rows??{}))if(row?.done===true&&!before.sets?.[id]?.[index]?.done){const key=id+":"+index;if(!before.reactReservationId||!Object.hasOwn(prior.contacts,key)||!["react-broad","react-bound"].includes(id))return null;}
+  if(delta.reactContacts&&!before.reactReservationId&&Object.keys(delta.reactContacts).length){if(!delta.reactReservationId||Object.keys(delta.reactContacts).some(k=>!/^react-(broad|bound):[01]$/.test(k)))return null;}
+  const a=before.reactEvidence,b=delta.reactEvidence;if(a&&(reactStopEvidence(a)||!b||(!reactStopEvidence(b)&&Date.parse(a.checkedAt)>=Date.parse(b.checkedAt))))after.reactEvidence=a;
+  if(before.reactReservationId)after.reactReservationId=before.reactReservationId;
+  const proposed=reactObserved(after),contacts={...prior.contacts};stop||=proposed.invalid;
+  for(const [key,n] of Object.entries(proposed.contacts))contacts[key]=Math.max(contacts[key]??0,n);
+  // The first reservation is immutable in shape; new contact rows cannot
+  // silently enlarge the previously reserved workout, even from another tab.
+  if(before.reactReservationId&&Object.keys(proposed.contacts).some(k=>!Object.hasOwn(prior.contacts,k)))stop=true;
+  if(Object.keys(contacts).length)after.reactContacts=contacts;
+  if(stop)after.reactImpactStop=true;else delete after.reactImpactStop;
+  if(delta.reactAssessment&&before.reactAssessment)after.reactAssessment=before.reactAssessment;
+  else if(delta.reactAssessment){
+    const m=delta.reactAssessment;const done=!!before.reactReservationId&&Object.entries(before.sets?.["react-broad"]??{}).some(([i,row])=>row?.done===true&&Number.isInteger(Number(row.value))&&Number(row.value)>0&&Number(row.value)<=3&&prior.contacts[`react-broad:${i}`]>=Number(row.value));
+    // At this exact reviewed source only broad jump has approved assessment
+    // media. All held vertical/shuttle/cue values remain unavailable.
+    if(stop||!done||after.reactEvidence?.painFree!==true||after.reactEvidence?.symptoms!==false||["verticalCm","shuttleSec","choiceCorrect","choiceTotal"].some(k=>Object.hasOwn(m,k)))return null;
+  }
+  (next.sessions??={})[slot]=after;
+}return next;}
 const responseHeaders = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const json = (body, status = 200) => Response.json(body, {status, headers:responseHeaders});
 const maxPatchBytes = 512 * 1024;
@@ -962,6 +996,19 @@ async function journal(request, env, userId, url, program) {
     return json({error:"Invalid JSON"}, 400);
   }
   if (!validPatch(patch,program)) return json({error:"Invalid journal fields"}, 400);
+  if(program==="react"){
+    // Existing D1 row only, bounded optimistic compare-and-swap. A racing
+    // update reloads the latest safety ledger once; never overwrites STOP.
+    for(let attempt=0;attempt<2;attempt++){
+      const previous=await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
+      const old=previous?JSON.parse(previous.data):{sessions:{},conditioning:{}};
+      const next=mergeReactJournal(old,patch);if(!next)return json({error:"Invalid REACT safety or assessment update"},400);
+      const encoded=JSON.stringify(next);
+      const updated=previous?await env.DB.prepare("UPDATE training_logs SET data = ?2 WHERE user_id = ?1 AND data = ?3 RETURNING data").bind(userId,encoded,previous.data).first():await env.DB.prepare("INSERT INTO training_logs(user_id,data) VALUES(?1,?2) ON CONFLICT(user_id) DO NOTHING RETURNING data").bind(userId,encoded).first();
+      if(updated)return json(JSON.parse(updated.data));
+    }
+    return json({error:"REACT journal changed; retry after sync"},409);
+  }
   const row = await env.DB.prepare(`
     INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
     ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}

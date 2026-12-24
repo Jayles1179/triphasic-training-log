@@ -78,3 +78,48 @@ test('REACT release gate is hard false in candidate; disposable in-memory enabli
   const enabled=load(source.replace('const CGA_REACT_RELEASE_READY = false;','const CGA_REACT_RELEASE_READY = true;'));assert.equal(enabled.quickMatch(a).program,'react');assert.equal(enabled.quickMatch({...a,experience:'new'}).program,'essentials');assert.ok(enabled.CATEGORIES.find(c=>c.id==='speed').programs.includes('react'));assert.equal(enabled.categoryOf('react').id,'speed');assert.ok(enabled.quickMatch(a).alternatives.includes('functional'));assert.ok(!enabled.quickMatch(a).reasons.some(r=>r.includes('next weights')));
 });
 test('actual logged impact over dose or fractional events stops future movement and keeps records',()=>{const r=good('athletic');r.sets={'react-broad':{0:{done:true,value:4}}};assert.equal(reactSafety(0,0,r).canMove,false);assert.equal(r.sets['react-broad'][0].value,4);r.sets['react-broad'][0].value=2.5;assert.equal(reactSafety(0,0,r).canMove,false);r.sets['react-broad'][0].value=3;assert.equal(reactSafety(0,0,r).canMove,true);});
+
+test('invalid or prior impact under a zero cap always hard-stops before low-impact/optional returns',()=>{
+ for(const change of [r=>r.preFlight.readiness_score=4,r=>r.reactSafety.coachCleared=false,r=>r.occupationalTier=3,r=>r.reactSafety.externalLoadEligible=false,r=>r.reactSafety.hoursSinceDemanding=10]){
+   const invalid=good('athletic');invalid.sets={'react-broad':{0:{done:true,value:4}}};change(invalid);assert.equal(reactSafety(0,0,invalid).canMove,false);
+   const spent=good('athletic');spent.reactContacts={'react-broad:0':3};change(spent);assert.equal(reactSafety(0,0,spent).canMove,false);
+ }
+ const optional=good('performance');optional.reactContacts={'react-broad:0':3};assert.equal(reactSafety(0,2,optional).canMove,false);
+ const stopped=good('athletic');stopped.reactImpactStop=true;assert.equal(reactSafety(0,0,stopped).canMove,false);
+});
+test('per-set ledger max avoids double count, reserves once, retains after edits/deletion and never adds on replan',()=>{
+ const ctx=vm.createContext({Date});vm.runInContext(readFileSync(new URL('../production-source/web/program-react.js',import.meta.url),'utf8')+';globalThis.x={reactLoggedImpact,reactReservePlan,reactPlan,reactSafety};',ctx);const x=ctx.x;
+ const r=good('athletic');const initial=x.reactPlan(1,0,r);assert.equal(initial.counts.jump,6);const reserve=x.reactReservePlan(r,initial);assert.equal(reserve.reactImpactStop,false);assert.deepEqual({...reserve.reactContacts},{'react-broad:0':3,'react-broad:1':3});
+ r.reactContacts=reserve.reactContacts;r.sets={'react-broad':{0:{done:true,value:2}}};assert.equal(x.reactLoggedImpact(r).jump,6);delete r.sets['react-broad'];assert.equal(x.reactLoggedImpact(r).jump,6);assert.equal(x.reactSafety(1,0,r).remaining,29);
+ const partial=good('athletic');partial.reactContacts={'react-broad:0':3};assert.equal(x.reactPlan(1,0,partial).counts.jump,3);assert.deepEqual({...x.reactReservePlan(partial,x.reactPlan(1,0,partial)).reactContacts},{'react-broad:0':3});
+ partial.sets={'react-broad':{0:{done:true,value:4}}};assert.equal(x.reactLoggedImpact(partial).jump,4);assert.equal(x.reactReservePlan(partial,x.reactPlan(1,0,partial)).reactImpactStop,true);assert.equal(x.reactSafety(1,0,partial).canMove,false);
+});
+test('atomic client safety reconciliation preserves remote STOP and max per-row reservation amid stale in-flight positive edits',()=>{
+ const ctx=vm.createContext({Date});vm.runInContext(readFileSync(new URL('../production-source/web/program-react.js',import.meta.url),'utf8')+';globalThis.merge=reactMergeSafetyRecord;globalThis.recheck=reactRecheckAllowed;',ctx);
+ const stopped={reactEvidence:{...evidence,qualityDeclined:true},reactContacts:{'react-broad:0':3}};const stale={reactEvidence:{...evidence,checkedAt:'2026-12-24T05:01:00.000Z'},reactContacts:{'react-broad:0':1},sets:{'react-broad':{0:{done:false,value:0}}}};
+ const merged=ctx.merge(stopped,stale,stale);assert.equal(merged.reactEvidence.qualityDeclined,true);assert.equal(merged.reactImpactStop,true);assert.equal(merged.reactContacts['react-broad:0'],3);assert.equal(ctx.recheck(merged,Date.parse(stamp)+3600000),false);const pendingMeasurement={...stale,reactAssessment:{method:'manual',recordedAt:stamp,broadCm:180}};assert.equal(ctx.merge(stopped,pendingMeasurement,pendingMeasurement).reactAssessment,undefined);
+ const remote={reactEvidence:evidence,reactContacts:{'react-broad:0':3}},local={reactEvidence:evidence,reactContacts:{'react-broad:1':3}};const union=ctx.merge(remote,local,{});assert.equal(union.reactContacts['react-broad:0'],3);assert.equal(union.reactContacts['react-broad:1'],3);
+ const unstarted={reactEvidence:evidence,preFlight:{timestamp:stamp}};assert.equal(ctx.recheck(unstarted,Date.parse(stamp)+31*60000),true);assert.equal(ctx.recheck(unstarted,Date.parse(stamp)+60000),false);assert.equal(ctx.recheck({...unstarted,workoutElapsedMs:0},Date.parse(stamp)+3600000),false);assert.equal(ctx.recheck({...unstarted,reactContacts:{'react-broad:0':3}},Date.parse(stamp)+3600000),false);
+});
+
+test('server acknowledges reservation before impact, preserves max ledger, rejects nested deletion/reset and held/no-attempt assessment',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE training_logs(user_id TEXT PRIMARY KEY,data TEXT NOT NULL)');const ctx=vm.createContext({Date,Response,TextDecoder});const start=workerSrc.indexOf('async function journal('),end=workerSrc.indexOf('// --- Achievements',start);vm.runInContext(workerSrc.slice(0,workerSrc.indexOf('// --- PIN gate'))+'\n'+workerSrc.slice(start,end)+';globalThis.journal=journal;',ctx);
+ let race=false;
+ const env={DB:{prepare(sql){return {bind(...v){return {first:async()=>{
+   if(race&&sql.startsWith('UPDATE training_logs SET data')){race=false;const old=JSON.parse(db.prepare('SELECT data FROM training_logs WHERE user_id=?').get(v[0]).data);old.sessions['0-0'].reactEvidence.qualityDeclined=true;db.prepare('UPDATE training_logs SET data=? WHERE user_id=?').run(JSON.stringify(old),v[0]);}
+   return db.prepare(sql).get(...v);
+ }}}};}}};
+ const url=new URL('https://example.test/api/journal'),id='react-synthetic';const patch=(record,program='react',slot='0-0')=>ctx.journal(new Request(url,{method:'PATCH',headers:{Origin:url.origin,'Content-Type':'application/json'},body:JSON.stringify({sessions:{[slot]:record}})}),env,id,url,program);const get=async()=> (await (await ctx.journal(new Request(url),env,id,url,'react')).json()).sessions['0-0'];
+ const reservation='12345678-1234-1234-1234-123456789abc',other='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',assessment={method:'manual',recordedAt:stamp,broadCm:180};
+ assert.equal((await patch({reactEvidence:evidence})).status,200);assert.equal((await patch({reactAssessment:assessment})).status,400);assert.equal((await patch({sets:{'react-broad':{0:{done:true,value:3}}}})).status,400);
+ assert.equal((await patch({reactReservationId:reservation,reactContacts:{'react-broad:0':3,'react-broad:1':3}})).status,200);assert.equal((await get()).reactReservationId,reservation);
+ assert.equal((await patch({reactReservationId:other,reactContacts:{'react-broad:0':1}})).status,200);assert.equal((await get()).reactReservationId,reservation);assert.equal((await get()).reactContacts['react-broad:0'],3);
+ assert.equal((await patch({sets:{'react-broad':{0:{done:true,value:2,rpe:3}}}})).status,200);assert.equal((await get()).reactContacts['react-broad:0'],3);
+ for(const mutation of [{sets:null},{sets:{'react-broad':null}},{sets:{'react-broad':{0:null}}},{sets:{'react-broad':{0:{done:false}}}},{sets:{'react-broad':{0:{value:0}}}}])assert.equal((await patch(mutation)).status,400);
+ assert.equal((await patch({reactAssessment:{...assessment,verticalCm:50}})).status,400);assert.equal((await patch({reactAssessment:assessment})).status,200);
+ assert.equal((await patch({sets:{'react-broad':{0:{done:true,value:1}}}})).status,200);assert.equal((await get()).reactContacts['react-broad:0'],3);
+ race=true;assert.equal((await patch({reactEvidence:{...evidence,checkedAt:'2026-12-24T06:00:00.000Z'}})).status,200);assert.equal((await get()).reactEvidence.qualityDeclined,true);assert.equal((await get()).reactImpactStop,true);assert.equal((await get()).sets['react-broad'][0].value,1);db.close();
+});
+test('client impact display requires remote exact ledger ACK and matching browser reservation owner, remote STOP holds',()=>{
+ const source=readFileSync(new URL('../production-source/web/app.js',import.meta.url),'utf8');const start=source.indexOf('function cgaReactCanDisplayImpact('),end=source.indexOf('function cgaReactImpactReady',start);const local={reactReservationId:'owner',reactContacts:{'react-broad:0':3}};const ctx=vm.createContext({reactProgram:true,currentRecord:()=>local,keyFor:()=> '0-0',state:{week:0,day:0},reactLocalReservations:new Map([['0-0','owner']]),journalBase:{sessions:{}},reactEvidenceStopped:e=>e?.qualityDeclined===true});vm.runInContext(source.slice(start,end)+';globalThis.can=cgaReactCanDisplayImpact;',ctx);const e={id:'react-broad',sets:1};assert.equal(ctx.can(local,e),false);ctx.journalBase.sessions['0-0']={reactReservationId:'other',reactContacts:{'react-broad:0':3}};assert.equal(ctx.can(local,e),false);ctx.journalBase.sessions['0-0'].reactReservationId='owner';assert.equal(ctx.can(local,e),true);ctx.journalBase.sessions['0-0'].reactEvidence={qualityDeclined:true};assert.equal(ctx.can(local,e),false);ctx.journalBase.sessions['0-0'].reactEvidence={qualityDeclined:false};ctx.reactLocalReservations.clear();assert.equal(ctx.can(local,e),false);
+});

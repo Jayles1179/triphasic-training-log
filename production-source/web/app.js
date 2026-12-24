@@ -53,6 +53,7 @@ const tutProgram = typeof programMeta !== "undefined" && programMeta.program ===
 const ignitionProgram = typeof programMeta !== "undefined" && programMeta.program === "ignition";
 const cobaltProgram = typeof programMeta !== "undefined" && programMeta.program === "cobalt";
 const reactProgram = typeof programMeta !== "undefined" && programMeta.program === "react";
+const reactLocalReservations=new Map(); // browser-only; reload/another device must reschedule rather than duplicate impact
 const templateProgram = reactProgram || cobaltProgram || ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
 // The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
@@ -255,7 +256,8 @@ function cgaPreflightPillHTML(record) {
 }
 function cgaStartWorkout() {
   cgaReactCancelMode();
-    if (reactProgram && !cgaReactMayTrain()) return notify("REACT safety check incomplete or expired. Rest or reassess.");
+    if (reactProgram && !cgaReactMayTrain()) {cgaReactPersistStop();return notify("REACT safety check incomplete or expired. Rest or reschedule.");}
+    if(reactProgram&&!cgaReactReserve(mutateCurrent()))return;
     cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaEndStage=null;
     if (furnaceProgram) {
       persist(); render();
@@ -707,7 +709,7 @@ function pauseWorkout(record,now=Date.now()) {
   return true;
 }
 function resumeWorkout(record,now=Date.now()) {
-  if (reactProgram && !cgaReactMayTrain(record)) return false;
+  if (reactProgram && (!cgaReactMayTrain(record)||!cgaReactImpactReady(record))) {cgaReactPersistStop(record);return false;}
   if (!record || record.finished || record.workoutStartedAt != null) return false;
   if (record.workoutAutoStopped) {
     // Member explicitly continues past the cap: re-plan from the
@@ -1360,7 +1362,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${reactProgram&&!confirmed&&!skipped&&!alreadyLogged&&!currentRecord().finished?'<div aria-label="REACT safety stop"><button type="button" class="button" data-react-stop="pain">Stop for pain / symptoms</button><button type="button" class="button" data-react-stop="quality">Stop for movement quality</button></div>':""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
     ${skipped ? `<div class="set-summary cga-skip-summary"><span>Set ${index+1} skipped — not counted as done</span>${currentRecord().finished ? "" : `<button type="button" class="button set-edit" data-unskip-set>Log it instead</button>`}</div>` : ""}
-    ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${exercise.weighted ? " · " + (validNumber(values.load) ? escapeHTML(String(values.load)) + " lb" : "weight Not recorded") : ""} · ${validNumber(values.value) ? escapeHTML(String(displayResult(exercise,values.value))) + " " + escapeHTML(valueLabel[exercise.unit] ?? "") : "result Not recorded"} · ${validNumber(values.rpe) ? "RPE " + escapeHTML(String(values.rpe)) : "RPE Not recorded"}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
+    ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${exercise.weighted ? " · " + (validNumber(values.load) ? escapeHTML(String(values.load)) + " lb" : "weight Not recorded") : ""} · ${validNumber(values.value) ? escapeHTML(String(displayResult(exercise,values.value))) + " " + escapeHTML(valueLabel[exercise.unit] ?? "") : "result Not recorded"} · ${validNumber(values.rpe) ? "RPE " + escapeHTML(String(values.rpe)) : "RPE Not recorded"}</span>${reactProgram&&reactContactLimit(`${exerciseLogKey(exercise)}:${index}`)!==null?'<span class="muted">Impact attempt retained</span>':'<button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button>'}</div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
     <div class="set-footer">
       ${values.tutSeconds ? `<span class="muted">TUT ${values.tutSeconds}s logged</span>` : ""}
       ${rest ? `<span class="muted">Rest ${rest.text}</span>` : ""}
@@ -2157,6 +2159,32 @@ function cgaReactOpenMode(button){
   const p=reactSafety(cgaBaseWeek(state.week,currentRecord()),state.day,currentRecord());
   CGAReactMode.mount(root,{durationSeconds:exercise.target,maxDifficulty:p.pathway,allowBackward:false,isEligible:eligible});
 }
+function cgaReactCanDisplayImpact(record,exercise){
+  if(!reactProgram||!record||record!==currentRecord()||record.reactImpactStop===true)return false;
+  const key=keyFor(state.week,state.day),id=reactLocalReservations.get(key),remote=journalBase.sessions?.[key];
+  if(!id||record.reactReservationId!==id||remote?.reactReservationId!==id||remote.reactImpactStop===true||reactEvidenceStopped(remote.reactEvidence))return false;
+  return Number.isInteger(exercise?.sets)&&Array.from({length:exercise.sets},(_,i)=>`${exercise.id}:${i}`).every(k=>Number.isInteger(record.reactContacts?.[k])&&remote.reactContacts?.[k]===record.reactContacts[k]);
+}
+function cgaReactImpactReady(record=currentRecord()){
+  const plan=reactPlan(cgaBaseWeek(state.week,record),state.day,record),impact=plan.exercises.filter(e=>e.reactEventsPerSet);
+  return impact.length===0||impact.every(e=>cgaReactCanDisplayImpact(record,e));
+}
+function cgaReactReserve(record=currentRecord()){
+  const plan=reactPlan(cgaBaseWeek(state.week,record),state.day,record);
+  if(!plan.exercises.some(e=>e.reactEventsPerSet))return true;
+  if(cgaReactImpactReady(record))return true;
+  const key=keyFor(state.week,state.day);
+  if(!record.reactReservationId&&!Object.keys(reactLoggedImpact(record).contacts).length&&typeof globalThis.crypto?.randomUUID==="function"){
+    const reservation=reactReservePlan(record,plan);
+    if(reservation.reactImpactStop){record.reactImpactStop=true;persist();return false;}
+    const id=globalThis.crypto.randomUUID();reactLocalReservations.set(key,id);record.reactReservationId=id;record.reactContacts=reservation.reactContacts;persist();scheduleJournalSync(0);render();
+  }
+  notify("Impact work is held until this browser receives the reservation. If it does not arrive, reschedule; do not repeat attempts on another device.");return false;
+}
+function cgaReactPersistStop(record=currentRecord()){
+  const spent=reactLoggedImpact(record),safe=reactSafety(cgaBaseWeek(state.week,record),state.day,record);
+  if((spent.invalid||((spent.jump+spent.brake)>0&&!safe.canMove))&&record.reactImpactStop!==true){record.reactImpactStop=true;pauseWorkout(record);persist();}
+}
 function cgaReactMayTrain(record=currentRecord()) {
   if (!reactProgram) return true;
   if (cgaPreflightBlocked(record) || record?.occupationalDate!==occupationalDay() || ![1,2,3].includes(record?.occupationalTier) || record?.checkin?.illness) return false;
@@ -2164,24 +2192,25 @@ function cgaReactMayTrain(record=currentRecord()) {
 }
 function cgaReactAssessmentHTML(record=currentRecord()){
   if(!reactProgram||!reactAssessmentSlot(state.week,state.day))return "";
-  const opts=reactAssessmentOptions(state.week,state.day,record), saved=record.reactAssessment;
-  const fields=opts.map(o=>`<label>${escapeHTML(o.label)} ${saved&&Object.hasOwn(saved,o.id)?`<strong>${saved[o.id]}</strong>`:o.available&&!saved?`<input name="${o.id}" type="number" min="${o.id==="choiceCorrect"?0:0.1}" max="${o.max}" step="${o.id==="shuttleSec"?0.1:1}" placeholder="Unavailable">`:'<small>Unavailable</small>'}</label>`).join("");
-  return `<section class="panel"><h3>Optional manual assessment</h3><p>Only report measurements from the scheduled attempts you already completed; never add attempts to obtain a result.</p>${saved?fields+`<p>Landing control: ${escapeHTML(saved.landing??"Unavailable")} · Manual measurement</p>`:`<form id="react-assessment-form">${fields}${opts.some(o=>o.available)?'<label>Self-reported landing control<select name="landing"><option value="">Unavailable</option><option value="controlled">Controlled</option><option value="needs_work">Needs work</option></select></label><button type="submit" class="button">Save optional measurement</button>':'<p>No eligible completed test with approved demonstration; unavailable.</p>'}</form>`}</section>`;
+  const ack=journalBase.sessions?.[keyFor(state.week,state.day)];
+  const opts=reactAssessmentOptions(state.week,state.day,record).map(o=>({...o,available:o.available&&(!!record.reactAssessment||reactAssessmentOptions(state.week,state.day,ack).some(a=>a.id===o.id&&a.available))})), saved=record.reactAssessment;
+  const fields=opts.map(o=>`<label>${escapeHTML(o.label)} ${o.available&&saved&&Object.hasOwn(saved,o.id)?`<strong>${saved[o.id]}</strong>`:o.available&&!saved?`<input name="${o.id}" type="number" min="${o.id==="choiceCorrect"?0:0.1}" max="${o.max}" step="${o.id==="shuttleSec"?0.1:1}" placeholder="Unavailable">`:'<small>Unavailable</small>'}</label>`).join("");
+  return `<section class="panel"><h3>Optional manual assessment</h3><p>Only report measurements from the scheduled attempts you already completed; never add attempts to obtain a result.</p>${saved?fields+`<p>Landing control: ${escapeHTML(opts.some(o=>o.available)?saved.landing??"Unavailable":"Unavailable")} · Manual measurement</p>`:`<form id="react-assessment-form">${fields}${opts.some(o=>o.available)?'<label>Self-reported landing control<select name="landing"><option value="">Unavailable</option><option value="controlled">Controlled</option><option value="needs_work">Needs work</option></select></label><button type="submit" class="button">Save optional measurement</button>':'<p>No eligible completed test with approved demonstration; unavailable.</p>'}</form>`}</section>`;
 }
 function cgaReactProgressHTML(){
   const done=Object.entries(state.sessions??{}).filter(([key,r])=>r?.finished&&/^\d+-[01]$/.test(key));
   const rows=Object.entries(state.sessions??{}).filter(([key])=>{const [w,d]=key.split("-").map(Number);return reactAssessmentSlot(w,d);}).map(([key,r])=>{
     const [week,day]=key.split("-").map(Number),p=r.reactAssessment,opts=reactAssessmentOptions(week,day,r);
-    return `<li><strong>${escapeHTML(cgaWeekLabel(week))} · ${day===0?"LAUNCH":"SHIFT"}</strong> ${opts.map(o=>`${escapeHTML(o.label)}: ${p&&Object.hasOwn(p,o.id)?p[o.id]:"Unavailable"}`).join(" · ")} · Landing control: ${escapeHTML(p?.landing??"Unavailable")}</li>`;
+    return `<li><strong>${escapeHTML(cgaWeekLabel(week))} · ${day===0?"LAUNCH":"SHIFT"}</strong> ${opts.map(o=>`${escapeHTML(o.label)}: ${o.available&&p&&Object.hasOwn(p,o.id)?p[o.id]:"Unavailable"}`).join(" · ")} · Landing control: ${escapeHTML(opts.some(o=>o.available)?p?.landing??"Unavailable":"Unavailable")}</li>`;
   });
   return `<section class="panel"><h2>REACT progress</h2><p>${done.length} primary sessions finished. Optional manual measurements are not inferred from RPE or exercise time.</p>${rows.length?`<ul>${rows.join("")}</ul>`:"<p>No assessment recorded yet.</p>"}<p>Measurements are manual and may not be comparable across surfaces or cue modes. No unmeasured results are treated as zero.</p>${exerciseLogHTML()}<button type="button" class="button" id="export">Export journal CSV</button></section>`;
 }
 function cgaReactPanelHTML() {
   const record=currentRecord(), e=record.reactEvidence;
   if (record.finished) return "";
-  if (reactEvidenceComplete(e)) {
+  if (reactEvidenceComplete(e)&&!reactRecheckAllowed(record)) {
     const p=reactSafety(cgaBaseWeek(state.week,record),state.day,record);
-    return `<section class="panel" aria-label="REACT safety"><h3>Today's safety check</h3><p>${escapeHTML(p.reason)}</p><p>Stop at pain, instability, worsening symptoms, uncontrolled landing or repeated missed cues. Never chase contacts.</p><button type="button" class="button" data-react-stop="pain">Stop: pain or symptoms</button><button type="button" class="button" data-react-stop="quality">Stop: movement quality declined</button></section>`;
+    return `<section class="panel" aria-label="REACT safety"><h3>Today's safety check</h3><p>${escapeHTML(p.reason)}</p><p>Stop at pain, instability, worsening symptoms, uncontrolled landing or repeated missed cues. Never chase contacts. If safety evidence expires after starting or reserving impact, reschedule instead of repeating this slot.</p><button type="button" class="button" data-react-stop="pain">Stop: pain or symptoms</button><button type="button" class="button" data-react-stop="quality">Stop: movement quality declined</button></section>`;
   }
   if (screeningState?.status!=="cleared" || !Number.isInteger(screeningState?.birthYear)) return '<section class="panel"><h3>REACT is on hold</h3><p>Complete the existing screening and clearance before training.</p></section>';
   const yn=(name,label)=>`<label>${label}<select name="${name}" required><option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option></select></label>`;
@@ -2716,8 +2745,8 @@ function cgaEndSummaryMetrics(record) {
   const metrics=reactProgram?[
     ["Duration",duration,"blue"],
     ["Sets logged",summary?String(summary.completedSets):"Unavailable","blue"],
-    ["Landing control",record.reactAssessment?.landing??"Unavailable","green"],
-    ["Manual broad jump",record.reactAssessment?.broadCm!=null?`${record.reactAssessment.broadCm} cm`:"Unavailable","blue"]
+    ["Landing control",reactAssessmentOptions(state.week,state.day,record).some(o=>o.available)?record.reactAssessment?.landing??"Unavailable":"Unavailable","green"],
+    ["Manual broad jump",reactAssessmentOptions(state.week,state.day,record).some(o=>o.id==="broadCm"&&o.available)&&record.reactAssessment?.broadCm!=null?`${record.reactAssessment.broadCm} cm`:"Unavailable","blue"]
   ]:[
     ["Duration",duration,"blue"],
     ["Avg RPE",avg===null ? "—" : avg.toFixed(1),"green"],
@@ -3494,7 +3523,14 @@ function syncWorkoutClock() {
   const display = document.querySelector("#workout-clock");
   if (!display) return;
   const record = currentRecord();
+  let reactCheckedAt=0;
   const update = () => {
+    // Reuse the existing workout clock; a stale safety window cannot leave
+    // a previously visible impact card active while the member waits.
+    if(reactProgram&&record.workoutStartedAt&&Date.now()-reactCheckedAt>=1000){
+      reactCheckedAt=Date.now();
+      if(!cgaReactMayTrain(record)||!cgaReactImpactReady(record)){cgaReactCancelMode();cgaReactPersistStop(record);pauseWorkout(record);clearInterval(workoutTick);persist();render();notify("REACT safety check ended; reschedule rather than repeating impact.");return;}
+    }
     // REC-TIMER-002 live cap: stop and reset at planned + 60 grace.
     if (autoStopWorkout(record)) {
       clearInterval(workoutTick);
@@ -3672,6 +3708,7 @@ function writeSetField(record,field) {
   const {exercise,set,field:property} = field.dataset;
   record.sets[exercise] ??= {};
   const row = record.sets[exercise][set] ??= {};
+  if(reactProgram&&row.done===true&&reactContactLimit(`${exercise}:${set}`)!==null)return row;
   const value = exercise==="broad-jump" && property==="value" && field.value!=="" ?
     Number((Number(field.value)*12).toFixed(2)) : field.value;
   if (row[property]!==value) row.done = false;
@@ -3746,8 +3783,9 @@ view.addEventListener("input",event=>{
 });
 function advanceSet(button) {
   cgaReactCancelMode();
-  if (reactProgram && (!cgaReactMayTrain() || !currentRecord().workoutStartedAt)) return notify("Safety check expired, paused, or movement quality declined. Stop and reassess.");
+  if (reactProgram && (!cgaReactMayTrain() || !currentRecord().workoutStartedAt)) {cgaReactPersistStop();return notify("Safety check expired, paused, or movement quality declined. Stop and reassess.");}
   const card = button.closest(".set-card");
+  if(reactProgram&&reactContactLimit(`${card?.dataset.rowLogKey}:${card?.dataset.rowSet}`)!==null){const e=reactPlan(cgaBaseWeek(state.week,currentRecord()),state.day,currentRecord()).exercises.find(x=>x.id===card.dataset.rowLogKey);if(!cgaReactCanDisplayImpact(currentRecord(),e))return notify("Impact reservation not acknowledged for this browser. Do not repeat attempts.");}
   const fields = [...card.querySelectorAll("input[data-field]")];
   if (currentRecord().finished || !fields.length) return;
   const missing = fields.find(field=>!field.validity.valid || field.value==="");
@@ -3765,7 +3803,7 @@ function advanceSet(button) {
   }
   record.sets[card.dataset.rowLogKey][card.dataset.rowSet].done = true;
   delete record.sets[card.dataset.rowLogKey][card.dataset.rowSet].skipped;
-  if(reactProgram&&!cgaReactMayTrain(record)){pauseWorkout(record);persist();render();notify("Impact or safety limit reached. Your actual result is saved; stop and recover.");return;}
+  if(reactProgram){const spent=reactLoggedImpact(record);if(Object.keys(spent.contacts).length)record.reactContacts=spent.contacts;if(spent.invalid||!cgaReactMayTrain(record)){record.reactImpactStop=true;pauseWorkout(record);persist();render();notify("Impact or safety limit reached. Your actual result is saved; stop and recover.");return;}}
   card.classList.remove("cga-skipped");
   const saved = persist();
   refreshAvgRpe();
@@ -4753,18 +4791,23 @@ view.addEventListener("input",event=>{
 view.addEventListener("submit",event=>{
   if (reactProgram && event.target.id==="react-assessment-form") {
     event.preventDefault(); cgaReactCancelMode();
-    const assessment=reactAssessmentCapture(state.week,state.day,currentRecord(),Object.fromEntries(new FormData(event.target)));
+    const acknowledged=journalBase.sessions?.[keyFor(state.week,state.day)];
+    const assessment=reactAssessmentCapture(state.week,state.day,acknowledged,Object.fromEntries(new FormData(event.target)));
     if(!assessment)return notify("No eligible measurement to save. Do not add practice attempts.");
     mutateCurrent().reactAssessment=assessment; persist(); render(); return;
   }
   if (reactProgram && event.target.id==="react-safety-form") {
     event.preventDefault(); const r=currentRecord();
-    if (r.finished || reactEvidenceComplete(r.reactEvidence) || r.workoutStartedAt || Object.keys(r.sets??{}).length || screeningState?.status!=="cleared") return;
+    if (!reactRecheckAllowed(r) || screeningState?.status!=="cleared") return;
     const f=Object.fromEntries(new FormData(event.target)), yn=k=>f[k]==="yes";
     if (!["painFree","symptoms","safeSpace","competency","nextDaySymptoms","externalLoadEligible"].every(k=>["yes","no"].includes(f[k])) || f.hoursSinceDemanding==="" || f.externalEvents==="") return;
     const e={checkedAt:new Date().toISOString(),pathway:f.pathway,painFree:yn("painFree"),symptoms:yn("symptoms"),safeSpace:yn("safeSpace"),competency:yn("competency"),nextDaySymptoms:yn("nextDaySymptoms"),externalLoadEligible:yn("externalLoadEligible"),hoursSinceDemanding:Number(f.hoursSinceDemanding),externalEvents:Number(f.externalEvents),qualityDeclined:false,repeatedWrongCue:false,performanceDecline:false};
     if (!reactEvidenceComplete(e)) return;
-    mutateCurrent().reactEvidence=e; persist(); render(); return;
+    const next=mutateCurrent(); next.reactEvidence=e;
+    // Expired positive, unstarted only. Preserve STOP/contacts by guard above;
+    // force the existing detailed check-in to provide a fresh readiness score.
+    for(const k of ["preFlight","band","checkin","computedScore","computedBand","readinessScore","occupationalDate","occupationalTier","occupationalScore","occupationalHold","occupationalCheckin"])delete next[k];
+    persist(); render(); return;
   }
   if (event.target.id!=="conditioning-form") return;
   event.preventDefault();

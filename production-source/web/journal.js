@@ -52,7 +52,7 @@ function journalDelta(before, after) {
   }
   for (const [key,value] of Object.entries(after)) {
     const prior = Object.hasOwn(before,key) ? before[key] : undefined;
-    if ((key === "preFlight" || (["reactEvidence","reactAssessment"].includes(key) && typeof programMeta !== "undefined" && programMeta.program === "react")) && journalObject(value)) {
+    if ((key === "preFlight" || (["reactEvidence","reactAssessment","reactContacts"].includes(key) && typeof programMeta !== "undefined" && programMeta.program === "react")) && journalObject(value)) {
       // Atomic value: skipped readiness nulls and REACT safety snapshots must
       // never be merged field-by-field across devices or stale drafts.
       if (JSON.stringify(value)!==JSON.stringify(prior)) patch[key]=value;
@@ -74,7 +74,7 @@ function mergeJournal(base, patch) {
   for (const [key,value] of Object.entries(patch)) {
     if (["__proto__","constructor","prototype"].includes(key)) continue;
     if (value === null) delete merged[key];
-    else if (key === "preFlight" && journalObject(value)) merged[key] = structuredClone(value);
+    else if ((key === "preFlight" || (["reactEvidence","reactAssessment","reactContacts"].includes(key)&&typeof programMeta!=="undefined"&&programMeta.program==="react")) && journalObject(value)) merged[key] = structuredClone(value);
     else if (journalObject(value)) merged[key] = mergeJournal(journalObject(merged[key]) ? merged[key] : {}, value);
     else merged[key] = value;
   }
@@ -88,6 +88,7 @@ let journalReady = false;
 // the deletion, even across reloads or a slower, older server snapshot.
 let pendingJournalResets = {...(journalCache.pendingJournalResets ?? {})};
 function queueJournalReset(key) {
+  if(typeof programMeta!=="undefined"&&programMeta.program==="react")return;
   if (!previewMode) pendingJournalResets[key] = (pendingJournalResets[key] ?? 0)+1;
 }
 let syncTimer;
@@ -137,6 +138,8 @@ async function synchronizeJournal() {
   try {
     const sent = structuredClone(journalData(state));
     const patch = journalDelta(journalBase,sent);
+    const reactSync=typeof programMeta!=="undefined"&&programMeta.program==="react";
+    if(reactSync)pendingJournalResets={};
     const sentResets = {...pendingJournalResets};
     // Delete first; a workout started again after the reset syncs on the next pass.
     for (const key of Object.keys(sentResets)) (patch.sessions ??= {})[key] = null;
@@ -167,7 +170,15 @@ async function synchronizeJournal() {
     clearTimeout(requestTimer);
     const pending = journalDelta(sent,journalData(state));
     const combined = mergeJournal(remote,pending);
+    const reservationChanged=reactSync&&Object.entries(remote.sessions??{}).some(([key,r])=>r?.reactReservationId!==journalBase.sessions?.[key]?.reactReservationId||JSON.stringify(r?.reactContacts)!==JSON.stringify(journalBase.sessions?.[key]?.reactContacts));
     combined.sessions = {...combined.sessions};
+    if(reactSync){
+      for(const key of new Set([...Object.keys(remote.sessions??{}),...Object.keys((state.sessions??{})),...Object.keys(combined.sessions)])){
+        const r=reactMergeSafetyRecord(remote.sessions?.[key],state.sessions?.[key],combined.sessions[key]);
+        if(r.reactImpactStop===true&&r.workoutStartedAt!=null){if(typeof pauseWorkout==="function")pauseWorkout(r);else delete r.workoutStartedAt;}
+        combined.sessions[key]=r;
+      }
+    }
     // An unacknowledged reset wins over an older server snapshot. A workout
     // started again after the reset is kept and syncs once the deletion lands.
     for (const [key,version] of Object.entries(pendingJournalResets)) {
@@ -176,7 +187,7 @@ async function synchronizeJournal() {
       if (sentResets[key]===version && !Object.hasOwn(remote.sessions ?? {},key)) delete pendingJournalResets[key];
     }
     const more = Object.keys(pendingJournalResets).length>0 || Object.keys(journalDelta(remote,combined)).length>0;
-    renderSyncedJournal ||= !journalReady || Object.keys(journalDelta(journalData(state),combined)).length > 0;
+    renderSyncedJournal ||= reservationChanged || !journalReady || Object.keys(journalDelta(journalData(state),combined)).length > 0;
     state = {...state,...combined};
     // journalBase must stay a private snapshot of the server journal. If it
     // shared objects with the live state, in-place edits would change the
