@@ -24,13 +24,39 @@ function rpeCheckinResult(c){const score=rpeCheckinScore(c);return {score,band:s
 // Explicit safety evidence is required for all active work. An absent input is
 // never interpreted as clearance. Input is user-reported; it does not attest
 // clinical fitness. Generic records/low RPE are not promotion authority.
+// Browser operation never trusts persisted or user-entered age, clearance,
+// effort cap or prior-session count. Those are derived from existing
+// authenticated screening and this program's own finished journal.
+const reactEvidenceKeys=["checkedAt","pathway","painFree","symptoms","qualityDeclined","repeatedWrongCue","performanceDecline","safeSpace","competency","nextDaySymptoms","hoursSinceDemanding","externalEvents","externalLoadEligible"];
+function reactEvidenceComplete(e){
+  if(!e||Object.keys(e).length!==reactEvidenceKeys.length||!reactEvidenceKeys.every(k=>Object.hasOwn(e,k)))return false;
+  return reactLevels.includes(e.pathway)&&typeof e.checkedAt==="string"&&Number.isFinite(Date.parse(e.checkedAt))&&
+    ["painFree","symptoms","qualityDeclined","repeatedWrongCue","performanceDecline","safeSpace","competency","nextDaySymptoms","externalLoadEligible"].every(k=>typeof e[k]==="boolean")&&
+    Number.isInteger(e.hoursSinceDemanding)&&e.hoursSinceDemanding>=0&&e.hoursSinceDemanding<=168&&Number.isInteger(e.externalEvents)&&e.externalEvents>=0&&e.externalEvents<=1000;
+}
+function reactAuthoritativeRecord(record,screening,sessions,now=Date.now()){
+  const e=record?.reactEvidence, pre=record?.preFlight;
+  const age=Number.isInteger(screening?.birthYear)?new Date(now).getFullYear()-screening.birthYear:null;
+  const checked=Date.parse(e?.checkedAt), preAt=Date.parse(pre?.timestamp), maxAge=record?.workoutStartedAt?60*60e3:30*60e3;
+  if(!reactEvidenceComplete(e)||!Number.isFinite(preAt)||checked>now||preAt>now||now-checked>maxAge||now-preAt>maxAge||Math.abs(checked-preAt)>30*60e3||age===null||age<18||screening?.status!=="cleared")return {...record,reactSafety:null};
+  const prior=Object.values(sessions??{}).filter(r=>r!==record&&r?.finished&&Date.parse(r.finished)<now&&reactEvidenceComplete(r.reactEvidence)&&r.reactEvidence.painFree===true&&r.reactEvidence.symptoms===false&&r.reactEvidence.qualityDeclined===false&&r.reactEvidence.repeatedWrongCue===false&&r.reactEvidence.performanceDecline===false&&Object.values(r.sets??{}).some(rows=>Object.values(rows??{}).some(x=>x?.done===true)));
+  const recent=Object.values(sessions??{}).filter(r=>r!==record).flatMap(r=>[Date.parse(r?.finished),r?.workoutStartedAt,r?.workoutLastActiveAt]).filter(t=>Number.isFinite(t)&&t<=now);
+  const latest=recent.length?Math.max(...recent):null;
+  // Self-reported external recovery cannot override a newer known workout.
+  const hours=latest===null?e.hoursSinceDemanding:Math.min(e.hoursSinceDemanding,Math.floor((now-latest)/3600000));
+  return {...record,reactSafety:{...e,age,screening:screening.status,coachCleared:screening.coachCleared===true,rpeCap:7,qualitySessions:prior.length,hoursSinceDemanding:hours}};
+}
 function reactSafety(week,day,record){
+  if(typeof screeningState!=="undefined"){
+    let sessions={};try{if(typeof state!=="undefined")sessions=state.sessions;}catch{}
+    record=reactAuthoritativeRecord(record,screeningState,sessions);
+  }
   const s=record?.reactSafety??{}, c=record?.checkin??{}, p=record?.preFlight??{};
   const ready=p.skipped===false&&Number.isInteger(p.readiness_score)&&p.readiness_score>=1&&p.readiness_score<=10?p.readiness_score:null;
   const validWeek=Number.isInteger(week)&&week>=0&&week<9, validDay=Number.isInteger(day)&&day>=0&&day<3;
   const request=reactLevels.includes(s.pathway)?s.pathway:"foundation";
   const base={pathway:"foundation",cap:0,canMove:false,reason:"Missing safety evidence — rest or reassess.",readiness:ready};
-  if(!validWeek||!validDay)return base;
+  if(!validWeek||!validDay||record?.occupationalHold===true||record?.occupationalTier===4||record?.checkin?.illness)return base;
   if(!Number.isInteger(s.age)||s.age<18||s.screening!=="cleared"||!Number.isInteger(s.rpeCap)||s.rpeCap<1||s.rpeCap>10||s.painFree!==true||s.symptoms!==false||c.fatigue?.some?.(x=>x?.kind==="pain"))return {...base,reason:"Screening, age or pain/symptoms gate — rest and reassess."};
   if(s.qualityDeclined===true||s.repeatedWrongCue===true||s.performanceDecline===true)return {...base,reason:"Movement quality declined — stop, recover and reassess."};
   if(ready===null||ready<=3||rpeCheckinScore(c)===null||s.safeSpace!==true||s.qualityDeclined!==false||s.repeatedWrongCue!==false||s.performanceDecline!==false)return base;
@@ -46,7 +72,7 @@ function reactSafety(week,day,record){
   let cap=reactCaps[pathway][week];
   if(ready<=7||record.band!=="high"||c.workdayRpe>=6||c.soreness>=6||c.energy<=5||record.occupationalTier===2)cap=Math.floor(cap/2);
   cap=Math.max(0,cap-s.externalEvents);
-  return {...low,pathway,cap,reason:cap?"Screened, competent, recovered; event ceiling is not a target.":"No impact budget after recovery/external workload."};
+  return {...low,pathway,cap,impactEffortCap:Math.min(7,s.rpeCap),reason:cap?"Screened, competent, recovered; event ceiling is not a target.":"No impact budget after recovery/external workload."};
 }
 // Exact existing approved first-party media keys or explicitly held keys. The
 // missing list is not a claim of review; release requires verified exact demos.
@@ -65,7 +91,7 @@ function reactExercise(key,sets,target,unit,extras={}){
 function reactPlan(week,day,record){
   const safety=reactSafety(week,day,record), exercises=[], missing=new Set(), counts={jump:0,brake:0};
   const push=(key,sets,target,unit,extras={})=>{const e=reactExercise(key,sets,target,unit,{cap:safety.effortCap,...extras});if(!e.reactApprovedMedia){missing.add(e.name);return false;}exercises.push(e);return true;};
-  const impact=(key,perSet,desiredSets)=>{const m=reactMoves[key];if(!m.media){missing.add(m.name);return;}const left=safety.cap-counts.jump-counts.brake;const n=Math.min(desiredSets,Math.floor(left/perSet));if(n<=0)return; if(push(key,n,perSet,"reps",{reactEventsPerSet:perSet,reactSideRule:key==="bound"?"Three alternating contacts per side; six total.":"One landing per repetition.",cap:Math.min(7,record.reactSafety.rpeCap)}))counts[m.category]+=n*perSet;};
+  const impact=(key,perSet,desiredSets)=>{const m=reactMoves[key];if(!m.media){missing.add(m.name);return;}const left=safety.cap-counts.jump-counts.brake;const n=Math.min(desiredSets,Math.floor(left/perSet));if(n<=0)return; if(push(key,n,perSet,"reps",{reactEventsPerSet:perSet,reactSideRule:key==="bound"?"Three alternating contacts per side; six total.":"One landing per repetition.",cap:safety.impactEffortCap}))counts[m.category]+=n*perSet;};
   const assessment=[0,4,7].includes(week)&&day!==2;
   if(safety.canMove){
     push("bridge",1,5,"reps");push("calf",1,5,"reps");

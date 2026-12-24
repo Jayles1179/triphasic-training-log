@@ -52,7 +52,8 @@ const alloyProgram = typeof programMeta !== "undefined" && programMeta.program =
 const tutProgram = typeof programMeta !== "undefined" && programMeta.program === "tut";
 const ignitionProgram = typeof programMeta !== "undefined" && programMeta.program === "ignition";
 const cobaltProgram = typeof programMeta !== "undefined" && programMeta.program === "cobalt";
-const templateProgram = cobaltProgram || ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
+const reactProgram = typeof programMeta !== "undefined" && programMeta.program === "react";
+const templateProgram = reactProgram || cobaltProgram || ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
 // The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 // PWA update safety (Issue #122): pwa-update.js reads this before it may
@@ -185,7 +186,7 @@ function cgaPreflightHTML() {
   const z=cgaPreflightZone(draft.score);
   // Known safety holds are never bypassed by either quick action.
   const detailed=rpeCheckinDraft;
-  const safetyHold=cgaPreflightBlocked(currentRecord()) || detailed?.illness==="below" ||
+  const safetyHold=reactProgram || cgaPreflightBlocked(currentRecord()) || detailed?.illness==="below" ||
     detailed?.illness==="above" || Object.values(detailed?.fatigue ?? {}).includes("pain");
   return `<dialog class="cga-preflight" id="cga-preflight" aria-labelledby="cga-preflight-title" aria-describedby="cga-preflight-sub">
     <div class="cga-preflight-inner">
@@ -208,7 +209,7 @@ function cgaPreflightHTML() {
       ${safetyHold ? '<p class="cga-preflight-hold" role="alert">Your safety details call for caution. Rest or complete the detailed check below; quick start and skip are unavailable.</p>' : ""}
       <button type="button" class="cga-preflight-start" data-preflight-start ${safetyHold?"disabled":""}>Start Session</button>
       <button type="button" class="cga-preflight-skip" data-preflight-skip ${safetyHold?"disabled":""}>Skip for today</button>
-      ${templateProgram ? `<details class="cga-preflight-details" ${draft.detailed?"open":""}><summary>Detailed safety check (optional)</summary>${rpeCheckinHTML(getSession(state.week,state.day,currentRecord()))}</details>` : '<p class="cga-preflight-safety">If you feel sick or have new pain, rest instead of training.</p>'}
+      ${templateProgram ? `<details class="cga-preflight-details" ${draft.detailed?"open":""}><summary>Detailed safety check${reactProgram ? " (required)" : " (optional)"}</summary>${rpeCheckinHTML(getSession(state.week,state.day,currentRecord()))}</details>` : '<p class="cga-preflight-safety">If you feel sick or have new pain, rest instead of training.</p>'}
     </div></dialog>`;
 }
 function cgaPaintPreflightSlider(input) {
@@ -253,6 +254,7 @@ function cgaPreflightPillHTML(record) {
   return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
 }
 function cgaStartWorkout() {
+    if (reactProgram && !cgaReactMayTrain()) return notify("REACT safety check incomplete or expired. Rest or reassess.");
     cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaEndStage=null;
     if (furnaceProgram) {
       persist(); render();
@@ -284,6 +286,7 @@ function cgaStartWorkout() {
     }
 }
 function cgaStampTemplateDay(session,record) {
+  if (reactProgram) return; // no unrelated strength anchor/block fields
   if (furnaceProgram) {
     if (session.furnaceCircuit) Object.assign(record,{circuit:session.furnaceCircuit.id,format:session.furnaceCircuit.format});
   } else if (conjugateProgram) {
@@ -296,6 +299,7 @@ function cgaStampTemplateDay(session,record) {
   }
 }
 function cgaCommitPreflight(skipped) {
+  if (reactProgram) return notify("REACT needs the detailed safety check before training.");
   const draft=cgaPreflightDraft;
   if (!draft || draft.key!==keyFor(state.week,state.day) || !cgaPreflightNeeded(currentRecord()) ||
       cgaPreflightBlocked(currentRecord()) || ["above","below"].includes(rpeCheckinDraft?.illness) ||
@@ -702,6 +706,7 @@ function pauseWorkout(record,now=Date.now()) {
   return true;
 }
 function resumeWorkout(record,now=Date.now()) {
+  if (reactProgram && !cgaReactMayTrain(record)) return false;
   if (!record || record.finished || record.workoutStartedAt != null) return false;
   if (record.workoutAutoStopped) {
     // Member explicitly continues past the cap: re-plan from the
@@ -2130,12 +2135,29 @@ function furnaceSessionHTML(session,saved) {
     ${workoutProgressHTML(saved)}
     </section></div>`;
 }
+function cgaReactMayTrain(record=currentRecord()) {
+  if (!reactProgram) return true;
+  if (cgaPreflightBlocked(record) || record?.occupationalDate!==occupationalDay() || ![1,2,3].includes(record?.occupationalTier) || record?.checkin?.illness) return false;
+  return reactSafety(cgaBaseWeek(state.week,record),state.day,record).canMove===true;
+}
+function cgaReactPanelHTML() {
+  const record=currentRecord(), e=record.reactEvidence;
+  if (record.finished) return "";
+  if (reactEvidenceComplete(e)) {
+    const p=reactSafety(cgaBaseWeek(state.week,record),state.day,record);
+    return `<section class="panel" aria-label="REACT safety"><h3>Today's safety check</h3><p>${escapeHTML(p.reason)}</p><p>Stop at pain, instability, worsening symptoms, uncontrolled landing or repeated missed cues. Never chase contacts.</p><button type="button" class="button" data-react-stop="pain">Stop: pain or symptoms</button><button type="button" class="button" data-react-stop="quality">Stop: movement quality declined</button></section>`;
+  }
+  if (screeningState?.status!=="cleared" || !Number.isInteger(screeningState?.birthYear)) return '<section class="panel"><h3>REACT is on hold</h3><p>Complete the existing screening and clearance before training.</p></section>';
+  const yn=(name,label)=>`<label>${label}<select name="${name}" required><option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option></select></label>`;
+  return `<section class="panel"><h3>REACT safety details</h3><form id="react-safety-form"><label>Pathway<select name="pathway" required><option value="">Choose</option><option value="foundation">Foundation</option><option value="athletic">Athletic</option><option value="performance">Performance</option></select></label>${yn("painFree","No new or worsening joint/tendon pain?")}${yn("symptoms","Any swelling, dizziness, instability, altered gait or illness?")}${yn("safeSpace","Safe clear space and suitable surface?")}${yn("competency","Can you perform these landings and directional steps under control?")}${yn("nextDaySymptoms","Did the last session cause next-day symptoms?")}${yn("externalLoadEligible","Recovered from your outside sport/work/training load?")}<label>Hours since last demanding effort (168 if one week or more)<input name="hoursSinceDemanding" type="number" required min="0" max="168" step="1"></label><label>Known recent outside jump/rapid braking events (leave blank if unknown)<input name="externalEvents" type="number" min="0" max="1000" step="1" required></label><p>Unknown recovery or load? Rest and reassess; do not guess.</p><button type="submit" class="button primary">Save safety details</button></form></section>`;
+}
 function renderSession() {
+  const reactPanel=reactProgram ? cgaReactPanelHTML() : "";
   const session = getSession(state.week,state.day,currentRecord());
   const saved = currentRecord();
   session.exercises = activeExercises(session,saved);
   const action = workoutAction(sessionStatus(saved));
-  if (templateProgram && session.rpePicker) return `<div class="workout-layout">${rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
+  if (templateProgram && session.rpePicker) return `<div class="workout-layout">${reactPanel}${reactProgram?"":rpeSetupPanelHTML()}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge">${session.rpeCircuit ? (session.pickerRange ?? "12–20") : session.rpeAnchor==="conditioning" ? "20–30" : (session.pickerRange ?? "27–57")} min</span></div>
     ${session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}
@@ -2145,7 +2167,7 @@ function renderSession() {
     ${cgaRecoveryHTML(saved)}
     </section></div>`;
   if (furnaceProgram && session.furnaceCircuit) return furnaceSessionHTML(session,saved);
-  return `<div class="workout-layout">${templateProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
+  return `<div class="workout-layout">${reactPanel}${templateProgram && !reactProgram ? rpeSetupPanelHTML() : ""}${weekPlanHTML()}<section class="panel workout-panel">
     <div class="session-head"><div><p class="eyebrow">${session.when.toUpperCase()}${session.optional ? " · OPTIONAL" : ""}</p><h2>${session.name}</h2></div>
     <span class="badge ${saved.finished ? "done" : ""}">${saved.finished ? "Finished · " : ""}~${session.duration} min</span></div>
     <p class="intro">${session.focus}${((typeof cgaTemplateUnload==="function" ? cgaTemplateUnload(state.week,currentRecord()) : state.week===unloadWeek) || legacyUnload(state.week,currentRecord())) && state.day<3 ? " Keep accessory sets easy and stop with at least 3 reps in reserve on weighted movements." : ""}</p>
@@ -2926,12 +2948,16 @@ function cgaEndClose() {
   window.scrollTo?.(0,0);
 }
 function cgaRestartable(record) {
+  // A REACT safety snapshot (including STOP) must survive an attempted
+  // reset. The new program does not allow destructive restarts.
+  if (reactProgram) return false;
   return !!record && !record.finished && (!!record.workoutStartedAt || record.workoutElapsedMs != null ||
     !!record.circuitStartedAt || record.circuitElapsedMs != null ||
     validNumber(record.scoreRounds) || validNumber(record.scoreReps) || validNumber(record.scoreSeconds) ||
     Object.values(record.sets ?? {}).some(rows=>Object.values(rows ?? {}).some(row=>validNumber(row?.value) || validNumber(row?.load) || row?.done)));
 }
 function cgaRestartDay() {
+  if (reactProgram) return notify("REACT keeps the safety check and logged impact. Reset is unavailable; pause or finish this session instead.");
   const key=keyFor(state.week,state.day);
   if (!cgaRestartable(state.sessions[key])) return;
   if (activeRest?.session===key) stopRest();
@@ -2963,6 +2989,7 @@ function cgaRestartDay() {
   window.scrollTo?.(0,0);
 }
 function restartDayHTML(record) {
+  if (reactProgram && record?.reactEvidence && !record.finished) return '<p class="muted">REACT keeps your safety check and logged impact. Reset is unavailable; pause or finish this session instead.</p>';
   if (!cgaRestartable(record)) return "";
   const armed=cgaRestartArmed===keyFor(state.week,state.day);
   return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to reset this workout" : "Reset workout"}</button>
@@ -3281,12 +3308,16 @@ function mountTempoBars() {
   }
 }
 function render() {
+  if (reactProgram) {
+    if (!Number.isInteger(state.week)||state.week<0||state.week>=CGA_TOTAL_WEEKS) state.week=0;
+    if (!Number.isInteger(state.day)||state.day<0||state.day>=days.length) state.day=0;
+  }
   if (typeof cgaCloseVoiceReview === "function") cgaCloseVoiceReview();
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
   const count = completed().filter(([key])=>cgaCycleOf(Number(key.split("-")[0]))===viewedCycle &&
-    (furnaceProgram || (!key.endsWith("-3") && !(rpeProgram && key.endsWith("-4"))))).length;
-  const heroTotal = CGA_CYCLE_WEEKS * (furnaceProgram ? days.length : 3);
+    (!reactProgram || !key.endsWith("-2")) && (furnaceProgram || (!key.endsWith("-3") && !(rpeProgram && key.endsWith("-4"))))).length;
+  const heroTotal = CGA_CYCLE_WEEKS * (reactProgram ? 2 : furnaceProgram ? days.length : 3);
   document.querySelector("#hero-count").innerHTML = `${count}<span> / ${heroTotal}</span>`;
   const blockProgress = document.querySelector("#block-progress");
   blockProgress.max = heroTotal;
@@ -3665,6 +3696,7 @@ view.addEventListener("input",event=>{
   }
 });
 function advanceSet(button) {
+  if (reactProgram && (!cgaReactMayTrain() || !currentRecord().workoutStartedAt)) return notify("Safety check expired, paused, or movement quality declined. Stop and reassess.");
   const card = button.closest(".set-card");
   const fields = [...card.querySelectorAll("input[data-field]")];
   if (currentRecord().finished || !fields.length) return;
@@ -3858,6 +3890,11 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (reactProgram && button.dataset.reactStop) {
+    const r=mutateCurrent(); if (!reactEvidenceComplete(r.reactEvidence)) return;
+    r.reactEvidence={...r.reactEvidence,...(button.dataset.reactStop==="pain"?{painFree:false,symptoms:true}:{qualityDeclined:true})};
+    pauseWorkout(r); persist(); render(); return;
+  }
   if (button.hasAttribute("data-preflight-cancel")) { cgaClosePreflight(); return; }
   if (button.hasAttribute("data-preflight-start") || button.hasAttribute("data-preflight-skip")) {
     cgaCommitPreflight(button.hasAttribute("data-preflight-skip")); return;
@@ -4132,7 +4169,9 @@ view.addEventListener("click",event=>{
       if (furnaceProgram) Object.assign(record, { occupationalTier: readinessV2.tier, occupationalScore: readinessV2.total, occupationalHold: false, occupationalDate: readinessInput.date });
       cgaReadinessSave(state.week, state.day, readinessInput);
     }
-    if (furnaceProgram) {
+    if (reactProgram) {
+      // REACT records only its own safety snapshot, not legacy strength stamps.
+    } else if (furnaceProgram) {
       // Furnace stamps the circuit and its format instead of an anchor
       // and a block — the deployed session never changes its circuit.
       if (session.furnaceCircuit) {
@@ -4334,6 +4373,7 @@ view.addEventListener("click",event=>{
     const selector = view.querySelector("#training-phases");
     if (selector) selector.open = false;
     landingTouched = true;
+    if (reactProgram && (!Number.isInteger(Number(week)) || Number(week)<0 || Number(week)>=CGA_TOTAL_WEEKS)) return;
     state.week = Number(week);
     persist();
     render();
@@ -4345,6 +4385,7 @@ view.addEventListener("click",event=>{
     render();
     view.querySelector(`[data-day="${day}"]`).focus({preventScroll:true});
   } else if (button.id==="start-workout") {
+    if (reactProgram && !reactEvidenceComplete(currentRecord().reactEvidence)) return notify("Complete the REACT safety details first.");
     if (cgaPreflightNeeded(currentRecord())) cgaOpenPreflight();
     else cgaStartWorkout();
   } else if (button.hasAttribute("data-rpe-start-now")) {
@@ -4608,7 +4649,7 @@ view.addEventListener("change",event=>{
     if (input.id!=="swap-exercise") {
       landingTouched = true;
       if (input.id==="swap-day") state.day = Number(input.value);
-      else state.week = Number(input.value);
+      else if (!reactProgram || (Number.isInteger(Number(input.value)) && Number(input.value)>=0 && Number(input.value)<CGA_TOTAL_WEEKS)) state.week = Number(input.value);
       selectedSwapExercise = "";
       persist();
     } else selectedSwapExercise = input.value;
@@ -4653,6 +4694,15 @@ view.addEventListener("input",event=>{
   saveConditioning({[field.name]:field.value});
 });
 view.addEventListener("submit",event=>{
+  if (reactProgram && event.target.id==="react-safety-form") {
+    event.preventDefault(); const r=currentRecord();
+    if (r.finished || reactEvidenceComplete(r.reactEvidence) || r.workoutStartedAt || Object.keys(r.sets??{}).length || screeningState?.status!=="cleared") return;
+    const f=Object.fromEntries(new FormData(event.target)), yn=k=>f[k]==="yes";
+    if (!["painFree","symptoms","safeSpace","competency","nextDaySymptoms","externalLoadEligible"].every(k=>["yes","no"].includes(f[k])) || f.hoursSinceDemanding==="" || f.externalEvents==="") return;
+    const e={checkedAt:new Date().toISOString(),pathway:f.pathway,painFree:yn("painFree"),symptoms:yn("symptoms"),safeSpace:yn("safeSpace"),competency:yn("competency"),nextDaySymptoms:yn("nextDaySymptoms"),externalLoadEligible:yn("externalLoadEligible"),hoursSinceDemanding:Number(f.hoursSinceDemanding),externalEvents:Number(f.externalEvents),qualityDeclined:false,repeatedWrongCue:false,performanceDecline:false};
+    if (!reactEvidenceComplete(e)) return;
+    mutateCurrent().reactEvidence=e; persist(); render(); return;
+  }
   if (event.target.id!=="conditioning-form") return;
   event.preventDefault();
   const saved = saveConditioning({

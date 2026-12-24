@@ -42,16 +42,43 @@ const validPreFlight = value => {
 // Groups keep the SQLite function argument count below 100 even on offline sync.
 function journalPatchExpression(base,patch) {
   let expression=`json_patch(${base}, ?2)`;
-  const paths=Object.entries(patch.sessions ?? {}).filter(([,record])=>record?.preFlight)
-    .map(([key])=>`$.sessions."${key}".preFlight`);
+  const paths=Object.entries(patch.sessions ?? {}).flatMap(([key,record])=>
+    ["preFlight","reactEvidence"].filter(field=>record?.[field]).map(field=>`$.sessions."${key}".${field}`));
   for(let i=0;i<paths.length;i+=40){
-    const args=paths.slice(i,i+40).map(path=>`'${path}', json_extract(?2, '${path}')`);
+    const args=paths.slice(i,i+40).map(path=>{
+      const incoming=`json_extract(?2, '${path}')`;
+      if (!path.endsWith(".reactEvidence")) return `'${path}', ${incoming}`;
+      const prior=`json_extract(${base}, '${path}')`;
+      const stopped=(source)=>`(json_extract(${source}, '$.painFree')=0 OR json_extract(${source}, '$.symptoms')=1 OR json_extract(${source}, '$.qualityDeclined')=1 OR json_extract(${source}, '$.repeatedWrongCue')=1 OR json_extract(${source}, '$.performanceDecline')=1)`;
+      // Once a stop has been saved, an offline device cannot replace it with
+      // a positive snapshot for that same session. Earlier positive check-ins
+      // also cannot roll back a more recent one. A stop always wins.
+      const chosen=`CASE WHEN ${stopped(prior)} THEN ${prior} WHEN ${stopped(incoming)} THEN ${incoming} WHEN julianday(json_extract(${prior}, '$.checkedAt'))>julianday(json_extract(${incoming}, '$.checkedAt')) THEN ${prior} ELSE ${incoming} END`;
+      return `'${path}', json(${chosen})`;
+    });
     expression=`json_set(${expression}, ${args.join(", ")})`;
   }
   return expression;
 }
-const session = value => safeRecord(value, {
+// REACT safety evidence is a closed, self-reported snapshot, NOT the
+// authoritative account screening/coach decision. No identity or free text.
+const reactEvidenceFields = {
+  checkedAt:value => date(value)&&Number.isFinite(Date.parse(value)),
+  pathway:value => ["foundation","athletic","performance"].includes(value),
+  painFree:value => typeof value === "boolean", symptoms:value => typeof value === "boolean",
+  qualityDeclined:value => typeof value === "boolean", repeatedWrongCue:value => typeof value === "boolean",
+  performanceDecline:value => typeof value === "boolean", safeSpace:value => typeof value === "boolean",
+  competency:value => typeof value === "boolean", nextDaySymptoms:value => typeof value === "boolean",
+  hoursSinceDemanding:value => Number.isInteger(value)&&value>=0&&value<=168,
+  externalEvents:value => Number.isInteger(value)&&value>=0&&value<=1000,
+  externalLoadEligible:value => typeof value === "boolean"
+};
+const validReactEvidence = value => object(value)&&Object.keys(value).length===Object.keys(reactEvidenceFields).length&&
+  Object.entries(reactEvidenceFields).every(([key,check])=>Object.hasOwn(value,key)&&check(value[key]));
+const reactSessionKeys = /^(?:[0-9]|[1-3][0-9]|4[0-4])-[0-2]$/;
+const session = (value,program) => safeRecord(value, {
   preFlight:validPreFlight,
+  ...(program === "react" ? {reactEvidence:validReactEvidence} : {}),
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
@@ -177,15 +204,18 @@ const conditioning = value => safeRecord(value, {
   plan:text, activity:text, minutes:metric, miles:metric, rpe:metric, note:text, finished:date,
   week:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) < 48
 });
-const validPatch = value => members(value, (key, entry) =>
-  key === "sessions" ? dictionary(entry, sessionKeys, session) :
+const validPatch = (value,program) => members(value, (key, entry) =>
+  key === "sessions" ? (program === "react"
+    ? members(entry,(slot,record)=>reactSessionKeys.test(slot)&&object(record)&&record.reactEvidence!==null&&session(record,program))
+    : dictionary(entry, sessionKeys, record=>session(record,program))) :
   key === "conditioning" ? dictionary(entry, dateKeys, conditioning) :
   // Optional program stamps (v23): journal.js stamps the saved document
   // with the loaded program module's name and version so the backend
   // record says which program produced it. Strings only, still closed
   // to every other root field.
   (key === "program" || key === "programVersion") &&
-    typeof entry === "string" && entry.length > 0 && entry.length <= 64);
+    typeof entry === "string" && entry.length > 0 && entry.length <= 64 &&
+    (key!=="program" || (entry!=="react" || program==="react")));
 
 const responseHeaders = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const json = (body, status = 200) => Response.json(body, {status, headers:responseHeaders});
@@ -880,7 +910,7 @@ async function programsRoute(request, env, account, url) {
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
-async function journal(request, env, userId, url) {
+async function journal(request, env, userId, url, program) {
   if (request.method === "GET") {
     const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
     return json(row ? JSON.parse(row.data) : {sessions:{}, conditioning:{}});
@@ -911,7 +941,7 @@ async function journal(request, env, userId, url) {
   } catch {
     return json({error:"Invalid JSON"}, 400);
   }
-  if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
+  if (!validPatch(patch,program)) return json({error:"Invalid journal fields"}, 400);
   const row = await env.DB.prepare(`
     INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
     ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}
@@ -2241,13 +2271,14 @@ const worker = {
         // account id; each further program has its own). No resolved
         // program — none granted, or a choice still to make — means
         // no journal access at all.
-        let userId = account.id;
+        let userId = account.id, program = account.program;
         if (account.member) {
           const resolved = await resolveMemberProgram(request, env, account);
           if (resolved.kind !== "one") return json({error:"Program not available"}, 403);
           userId = journalIdFor(account, resolved.program);
+          program = resolved.program;
         }
-        return await journal(request, env, userId, url);
+        return await journal(request, env, userId, url, program);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }

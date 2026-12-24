@@ -52,8 +52,9 @@ function journalDelta(before, after) {
   }
   for (const [key,value] of Object.entries(after)) {
     const prior = Object.hasOwn(before,key) ? before[key] : undefined;
-    if (key === "preFlight" && journalObject(value)) {
-      // Atomic value: JSON null on a skipped readiness is data, not deletion.
+    if ((key === "preFlight" || (key === "reactEvidence" && typeof programMeta !== "undefined" && programMeta.program === "react")) && journalObject(value)) {
+      // Atomic value: skipped readiness nulls and REACT safety snapshots must
+      // never be merged field-by-field across devices or stale drafts.
       if (JSON.stringify(value)!==JSON.stringify(prior)) patch[key]=value;
     } else if (journalObject(value) && journalObject(prior)) {
       const nested = journalDelta(prior,value);
