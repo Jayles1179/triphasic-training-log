@@ -426,9 +426,18 @@ function cgaPreflightPillHTML(record) {
   if (!z) return "";
   return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
 }
+function cgaRecoveryNotice(){
+  const meta=name=>document.querySelector(`meta[name="${name}"]`)?.content??"";
+  const name=meta("workout-recovery-name"),week=Number(meta("workout-recovery-week")),day=Number(meta("workout-recovery-day")),href=meta("workout-recovery-link");
+  statusLine.textContent="";
+  if(name&&Number.isInteger(week)&&Number.isInteger(day)){
+    statusLine.append(`Finish or reset ${name} Week ${week+1}, Day ${day+1} before starting a new workout. `);
+    if(href){const link=document.createElement("a");link.href=href;link.textContent=`Open ${name} Week ${week+1}, Day ${day+1} to finish or reset it`;statusLine.append(link);}
+  }else statusLine.textContent="Finish or reset an existing unfinished workout in My programs before starting a new one.";
+}
 function cgaRecoveryStartAllowed(record=currentRecord()){
   if(!document.querySelector('meta[name="workout-recovery-only"]')||sessionStatus(record)!=="Ready")return true;
-  notify("Finish or reset an existing unfinished workout in My programs before starting a new one.");return false;
+  cgaRecoveryNotice();return false;
 }
 function cgaStartWorkout() {
   if(!cgaRecoveryStartAllowed())return;
@@ -5039,8 +5048,17 @@ try {
     document.querySelector(".top-inner")?.append(controlLink);
   }
 } catch { /* journal.js not loaded (harness) */ }
+function applyDirectWorkout(){
+  const params=new URLSearchParams(location.search);
+  if(!params.has("week")||!params.has("day"))return;
+  const week=Number(params.get("week")),day=Number(params.get("day"));
+  const totalWeeks=typeof CGA_TOTAL_WEEKS!=="undefined"?CGA_TOTAL_WEEKS:weeks.length;
+  if(!Number.isInteger(week)||!Number.isInteger(day)||week<0||week>=totalWeeks||day<0||day>=days.length)return;
+  state.week=week;state.day=day;landingTouched=true;
+}
 settleStaleWorkouts();
 applyLanding();
+applyDirectWorkout();
 bootWeek = state.week;
 bootDay = state.day;
 renderWorkoutView();

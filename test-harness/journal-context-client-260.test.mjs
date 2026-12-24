@@ -375,3 +375,134 @@ test("F2 storage failure during conflict does not claim retention or expose choi
   assert.equal(JSON.stringify(dbData(m.id)),server);
  }finally{a.close();b.close();}
 });
+
+test("R1 request never arrives then lost reply syncs all sets and stays synced after two reloads",async()=>{
+ const m=await member("Synthetic R1 offline then lost",false),p=await page(m.cookie);let retained;
+ try{
+  await settle(p);p.t.set(0);await settle(p);
+  assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,1);
+  p.t.set(1);p.offline(true);await p.t.sync();
+  assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,1,"never-arrived request leaves server unchanged");
+  p.offline(false);p.t.set(2);p.loseACK();await p.t.sync();
+  await p.t.sync();
+  assert.equal(p.t.status(),"Log synced");assert.equal(p.t.held(),false);assert.equal(p.t.pending().dirty,false);
+  assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,3,"all sets reach the server");
+  retained=p.t.cache();
+ }finally{p.close();}
+ let cache=retained;
+ for(let reload=1;reload<=2;reload++){
+  const r=await page(m.cookie,cache);
+  try{
+   await settle(r);
+   assert.equal(r.t.held(),false,`reload ${reload} must not hold`);
+   assert.equal(r.t.status(),"Log synced");
+   assert.equal(r.t.pending().dirty,false);
+   assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,3);
+   cache=r.t.cache();
+  }finally{r.close();}
+ }
+});
+
+test("R1 two requests never arrive then lost reply syncs all sets and stays synced after two reloads",async()=>{
+ const m=await member("Synthetic R1 two offline then lost",false),p=await page(m.cookie);let retained;
+ try{
+  await settle(p);p.t.set(0);await settle(p);
+  p.t.set(1);p.offline(true);await p.t.sync();
+  p.t.set(2);p.offline(true);await p.t.sync();
+  assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,1,"both never-arrived requests leave server unchanged");
+  p.offline(false);p.t.set(3);p.loseACK();await p.t.sync();
+  await p.t.sync();
+  assert.equal(p.t.status(),"Log synced");assert.equal(p.t.held(),false);assert.equal(p.t.pending().dirty,false);
+  assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,4,"all sets reach the server");
+  retained=p.t.cache();
+ }finally{p.close();}
+ let cache=retained;
+ for(let reload=1;reload<=2;reload++){
+  const r=await page(m.cookie,cache);
+  try{
+   await settle(r);
+   assert.equal(r.t.held(),false,`reload ${reload} must not hold`);
+   assert.equal(r.t.status(),"Log synced");
+   assert.equal(r.t.pending().dirty,false);
+   assert.equal(Object.keys(dbData(m.id).sessions["0-0"].sets.squat).length,4);
+   cache=r.t.cache();
+  }finally{r.close();}
+ }
+});
+
+test("R3 conflict screen shows plain summaries and what each choice drops",async()=>{
+ const m=await member("Synthetic R3 conflict summary",false),a=await page(m.cookie),b=await page(await signIn(m.pin));let retained;
+ try{
+  await settle(a);await settle(b);
+  a.t.note("server version");a.t.set(0);await settle(a);
+  b.t.note("device version");b.t.set(1);await b.t.sync();await awaitAutomatic(()=>b.t.held());retained=b.t.cache();
+ }finally{a.close();b.close();}
+ const reopened=await page(m.cookie,retained);
+ try{
+  await reopened.t.sync();await awaitAutomatic(()=>!!reopened.w.document.querySelector('[aria-label="Resolve saved workout conflicts"]'));
+  const group=reopened.w.document.querySelector('[aria-label="Resolve saved workout conflicts"]');
+  const text=group.textContent;
+  assert.match(text,/Program: RPE Training/);
+  assert.match(text,/Week 1, Day 1/);
+  assert.match(text,/Exercises: 1/);
+  assert.match(text,/Sets: 1/);
+  assert.match(text,/weight 20/);assert.match(text,/reps 5/);
+  assert.match(text,/Last saved:/);
+  assert.match(text,/Keep server version uses the server version above and drops this device's version/);
+  assert.match(text,/Keep device version uses this device's version above and drops the server version/);
+  assert.doesNotMatch(text,/\{"|\":\s*\{/,"no raw JSON code blocks in the conflict screen");
+  assert.equal(group.querySelector("pre"),null,"conflict versions are not raw preformatted data");
+  assert.ok([...group.querySelectorAll("button")].some(button=>button.textContent==="Keep server version"));
+  assert.ok([...group.querySelectorAll("button")].some(button=>button.textContent==="Keep device version"));
+ }finally{reopened.close();}
+});
+
+test("R2 unfinished workout in another program is named on the picker and in the blocked-start message with a direct link that opens it",async()=>{
+ const m=await member("Synthetic R2 named recovery",true),cookie=await setupSelection(m.cookie,"rpe");
+ const openId=m.id+":ignition",openData={sessions:{"1-2":{workoutStartedAt:Date.now()-120000,workoutPausedAt:Date.now()-60000,workoutElapsedMs:60000,sets:{squat:{"0":{load:100,value:5,rpe:5,done:true}}}}}};
+ db.prepare("INSERT INTO training_logs(user_id,data) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data").run(openId,JSON.stringify(openData));
+ try{
+  const picker=await (await send("/programs",{cookie})).text();
+  assert.match(picker,/Unfinished workout: Week 2, Day 3/);
+  assert.ok(picker.includes('/programs?p=ignition&week=1&day=2'),"picker carries the direct link to the unfinished workout");
+  const shell=await (await send("/",{cookie})).text();
+  assert.equal(field(shell,"workout-recovery-only"),"true");
+  assert.equal(field(shell,"workout-recovery-name"),"IGNITION");
+  assert.equal(field(shell,"workout-recovery-week"),"1");
+  assert.equal(field(shell,"workout-recovery-day"),"2");
+  assert.equal(field(shell,"workout-recovery-link"),"/programs?p=ignition&week=1&day=2");
+  const dom=new JSDOM(shell,{url:origin+"/",runScripts:"outside-only",pretendToBeVisual:true}),w=dom.window;
+  try{
+   w.structuredClone=structuredClone;w.CSS??={};w.CSS.escape??=s=>String(s);w.Element.prototype.scrollIntoView=()=>{};
+   w.fetch=async(input,init={})=>{
+    const headers=new Headers(init.headers);headers.set("Cookie",cookie);headers.set("Origin",origin);
+    return worker.fetch(new Request(new URL(typeof input==="string"?input:input.url,origin),{...init,headers}),env);
+   };
+   const scripts=[];
+   for(const script of w.document.querySelectorAll("script[src]")){
+    const url=new URL(script.src,origin);if(url.origin!==origin)continue;
+    const response=await send(url.pathname+url.search,{cookie});assert.equal(response.status,200,url.pathname);
+    scripts.push(await response.text());
+   }
+   w.eval(scripts.join("\n;\n"));
+   const start=w.document.querySelector("#start-workout");assert.ok(start,"served app renders a Start button");
+   start.click();
+   const notice=w.document.querySelector("#status");
+   assert.match(notice.textContent,/IGNITION Week 2, Day 3/);
+   assert.match(notice.textContent,/Finish or reset/);
+   const link=notice.querySelector('a[href="/programs?p=ignition&week=1&day=2"]');assert.ok(link,"blocked-start message links directly to the unfinished workout");
+   assert.ok(!dbData(openId).sessions["1-2"].finished,"blocking does not delete or finish history");
+  }finally{w.close();}
+  const confirmation=await send("/programs?p=ignition&week=1&day=2",{cookie});assert.equal(confirmation.status,200);
+  const chtml=await confirmation.text();assert.match(chtml,/Open IGNITION · Week 2, Day 3/);
+  const cdom=new JSDOM(chtml,{url:origin+"/programs?p=ignition&week=1&day=2"});
+  let entries;try{const form=cdom.window.document.querySelector("form#confirm-program");assert.ok(form);entries=[...new cdom.window.FormData(form).entries()];}finally{cdom.window.close();}
+  assert.ok(entries.some(([key,value])=>key==="week"&&value==="1"));assert.ok(entries.some(([key,value])=>key==="day"&&value==="2"));
+  const chosen=await send("/programs",{cookie,method:"POST",form:entries});
+  assert.equal(chosen.status,303);assert.equal(chosen.headers.get("location"),"/?week=1&day=2");
+  const ignitionCookie=updateCookie(cookie,chosen);assert.equal(await selected(ignitionCookie),"ignition");
+  assert.deepEqual(JSON.parse(db.prepare("SELECT data FROM training_logs WHERE user_id=?").get(openId).data),openData,"direct link preserves the unfinished history");
+ }finally{
+  db.prepare("DELETE FROM training_logs WHERE user_id=?").run(openId);
+ }
+});

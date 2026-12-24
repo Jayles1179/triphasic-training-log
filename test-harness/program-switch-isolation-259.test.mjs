@@ -641,3 +641,38 @@ test("F3 inaccessible historical unfinished program never blocks legitimate gran
  assert.equal(await confirmedForm(m.cookie,"ignition"),null);
  assert.equal(await selected(updateCookie(m.cookie,invalid)),"rpe");
 });
+
+test("unknown program grant is ignored and does not mark the account as having an unfinished workout",async()=>{
+ const m=await member("Synthetic retired grant",false),staleId=m.id+":retired-program",staleData=JSON.stringify(pausedFixture());
+ db.prepare("INSERT OR IGNORE INTO entitlements(user_id,program,granted_at) VALUES(?,?,?)").run(m.id,"retired-program",new Date().toISOString());
+ db.prepare("INSERT INTO training_logs(user_id,data) VALUES(?,?)").run(staleId,staleData);
+ try{
+  const cookie=await setupSelection(m.cookie,"rpe");
+  const shell=await (await send("/",{cookie})).text();
+  assert.equal(field(shell,"program-id"),"rpe");
+  assert.equal(field(shell,"workout-recovery-only"),null,"unknown grant must not set recovery-only");
+  const proof=await contextFor(cookie,"rpe"),journal=await boundJournal(cookie,proof);
+  const start=await send("/api/journal",{cookie,context:proof,revision:journal.revision,method:"PATCH",body:{program:"rpe",sessions:{"0-1":pausedFixture().sessions["0-0"]}}});
+  assert.equal(start.status,200,"unknown grant must not block a new workout");
+  assert.equal(db.prepare("SELECT data FROM training_logs WHERE user_id=?").get(staleId).data,staleData,"unrelated history is untouched");
+ }finally{
+  db.prepare("DELETE FROM entitlements WHERE user_id=? AND program='retired-program'").run(m.id);
+  db.prepare("DELETE FROM training_logs WHERE user_id=?").run(staleId);
+ }
+});
+
+test("R2 blocked start response names the unfinished program week and day with a direct link",async()=>{
+ seed();
+ const open={sessions:{"2-1":pausedFixture().sessions["0-0"]}};
+ db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run(JSON.stringify(open),A.id+":ignition");
+ const before=snapshot(),proof=await contextFor(first,"rpe"),journal=await boundJournal(first,proof);
+ const response=await send("/api/journal",{cookie:first,context:proof,revision:journal.revision,method:"PATCH",body:{program:"rpe",sessions:{"0-1":pausedFixture().sessions["0-0"]}}});
+ assert.equal(response.status,409);
+ const failure=await response.json();
+ assert.equal(failure.code,"WORKOUT_RECOVERY_REQUIRED");
+ assert.match(failure.error,/IGNITION Week 3, Day 2/);
+ assert.equal(failure.recovery.program,"ignition");
+ assert.equal(failure.recovery.week,2);assert.equal(failure.recovery.day,1);
+ assert.equal(failure.recovery.href,"/programs?p=ignition&week=2&day=1");
+ assert.deepEqual(snapshot(),before,"blocked start preserves every journal");
+});
