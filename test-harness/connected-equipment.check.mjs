@@ -1,3 +1,4 @@
+import {secondaryFixture} from "./secondary-context-fixture.mjs";
 // Connected equipment, Phase 1 (2026-12-20): page, per-source flags, quick
 // log, de-duplication, member isolation, write guards, and the Strava webhook
 // staying off until configured. Cross-tracker matching, priority, imports and
@@ -26,7 +27,8 @@ const env = { APP_PIN: "owner-pin", SESSION_SECRET: "connected-secret", DB: d1 }
 const origin = "https://app.example";
 const send = (path, options = {}, e = env) => worker.fetch(new Request(origin + path, { redirect: "manual", ...options }), e);
 const cookieOf = response => response.headers.getSetCookie().map(v => v.split(";")[0]).join("; ");
-const form = (path, fields, Cookie = "", extra = {}) => send(path, { method: "POST",
+const fixture=secondaryFixture(send,origin);
+const form = (path, fields, Cookie = "", extra = {}) => (path==="/connected" ? fixture.form : send)(path, { method: "POST",
   headers: { Cookie, Origin: origin, "Content-Type": "application/x-www-form-urlencoded", ...extra }, body: new URLSearchParams(fields) });
 const owner = cookieOf(await form("/signin", { pin: "owner-pin" }));
 const newMember = async name => {
@@ -52,7 +54,7 @@ check("the conditioning tab links to the page", (await readFile(new URL("web/con
 // Flags.
 let r = await form("/connected", { action: "flag", source: "echelon", enabled: "1" }, alex);
 check("'I use this' saves (303 back to the page)", r.status === 303 && r.headers.get("location") === "/connected?done=flag");
-let api = await (await send("/api/connected", { headers: { Cookie: alex } })).json();
+let api = await (await fixture.authorized("/api/connected", { headers: { Cookie: alex } })).json();
 check("the API reports the flag and each method's status", api.sources.find(s => s.id === "echelon").enabled === true &&
   api.sources.find(s => s.id === "peloton").enabled === false &&
   JSON.stringify(api.sources[0].methods) === '[{"id":"healthkit","status":"soon"},{"id":"strava","status":"soon"},{"id":"manual","status":"ready"}]');
@@ -72,7 +74,7 @@ check("a second, different session the same day is stored", r.headers.get("locat
 check("recent workouts show on the page", (await (await send("/connected", { headers: { Cookie: alex } })).text()).includes("Ride (bike)</strong> · Echelon"));
 
 // The JSON form of the quick log.
-const fakeImport = async (userCookie, body) => send("/api/connected/import", { method: "POST",
+const fakeImport = async (userCookie, body) => fixture.authorized("/api/connected/import", { method: "POST",
   headers: { Cookie: userCookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const j = await (await fakeImport(alex, { externalId: "json-run-000001", source: "peloton", activity: "run", date: today, minutes: 30 })).json();
 check("the JSON import path stores a workout", j.status === "imported" && rows(idOf("Alex Rider")).length === 3);
@@ -82,7 +84,7 @@ check("the quick log refuses future dates, bad minutes and unknown sources", (aw
 check("an invalid quick log is refused with a message (400)", (await form("/connected", { ...ride, nonce: "nonce-bad-0001", minutes: "0" }, alex)).status === 400);
 
 // Isolation and guards.
-api = await (await send("/api/connected", { headers: { Cookie: blair } })).json();
+api = await (await fixture.authorized("/api/connected", { headers: { Cookie: blair } })).json();
 check("members never see each other's workouts or flags", api.recent.length === 0 && api.sources.every(s => s.enabled === false));
 check("a cross-site form post is refused (403)", (await form("/connected", { ...ride, nonce: "nonce-csrf-0001" }, alex, { Origin: "https://evil.example" })).status === 403 && rows(idOf("Alex Rider")).length === 3);
 check("a control-room preview cannot write (403)", (await form("/connected", { ...ride, nonce: "nonce-prev-0001" }, owner, { Referer: origin + "/control/preview/rpe" })).status === 403);
@@ -103,12 +105,12 @@ check("configured: an event for another subscription is refused (403)", (await p
 check("configured: an activity event is recorded once", (await post(event)).status === 200 && (await post(event)).status === 200 &&
   database.prepare("SELECT COUNT(*) AS n FROM tracker_webhook_events").get().n === 1);
 check("Phase 1: page shows Strava as ready only when configured", (await (await send("/connected", { headers: { Cookie: alex } }, strava)).text()).includes("Connect your Strava account") === false &&
-  (await (await send("/api/connected", { headers: { Cookie: alex } }, strava)).json()).sources[0].methods[1].status === "ready");
+  (await (await secondaryFixture((path,init)=>send(path,init,strava),origin).authorized("/api/connected", { headers: { Cookie: alex } })).json()).sources[0].methods[1].status === "ready");
 
 // The deploy's live GPX check, run here against the built Worker first.
 const {checkGpxImportLive} = await import("./tracker-live-fixture.mjs");
 const casey = await newMember("Casey Import");
-const liveGpx = await checkGpxImportLive({ origin, headers: { Cookie: casey }, request: (url, options = {}) => send(url.slice(origin.length), options) }).then(() => "", error => error.message);
+const liveGpx = await checkGpxImportLive({ origin, headers: { Cookie: casey }, request: (url, options = {}) => { const path=url.slice(origin.length); return path==="/connected"&&options.method==="POST" ? fixture.form(path,options) : path.startsWith("/api/") ? fixture.authorized(path,options) : send(path,options); } }).then(() => "", error => error.message);
 check("live GPX check: imports once, matches across trackers and cleans up", liveGpx === "", liveGpx);
 check("live GPX check: leaves no file import behind", rows(idOf("Casey Import")).every(row => row.source === "manual"));
 

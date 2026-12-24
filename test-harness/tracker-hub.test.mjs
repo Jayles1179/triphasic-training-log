@@ -1,3 +1,4 @@
+import {secondaryFixture} from "./secondary-context-fixture.mjs";
 // Tracker hub (2026-12-21): dedupe key, source priority, GPX/TCX/CSV parsing,
 // the phone health adapter, imports, the AI/readiness isolation guard and
 // Strava OAuth, webhook, expiry and revocation against the built Worker.
@@ -229,15 +230,17 @@ async function start({ secrets = {}, before = () => {} } = {}) {
     return response;
   };
   const cookieOf = r => r.headers.getSetCookie().map(v => v.split(";")[0]).join("; ");
-  const form = (path, fields, Cookie, headers = {}) => send(path, { method: "POST", headers: { Cookie, Origin: origin, "Content-Type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(fields) });
+  const fixture=secondaryFixture(send,origin);
+  const form = (path, fields, Cookie, headers = {}) => (path==="/connected" ? fixture.form : send)(path, { method: "POST", headers: { Cookie, Origin: origin, "Content-Type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(fields) });
   const owner = cookieOf(await form("/signin", { pin: "owner-pin" }, ""));
+  await fixture.proof(owner); // actual shell proof before tracker query measurement begins
   const member = async name => {
     const page = await (await form("/members", { action: "create", name, program: "rpe", all: "1" }, owner)).text();
     const cookie = cookieOf(await form("/signin", { pin: page.match(/<strong>(\d{6})<\/strong>/)[1] }, ""));
     return { cookie, id: db.prepare("SELECT user_id FROM accounts WHERE display_name = ?").get(name).user_id };
   };
-  const post = (path, body, cookie, headers = {}) => send(path, { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
-  const state = async cookie => (await send("/api/connected", { headers: { Cookie: cookie } })).json();
+  const post = (path, body, cookie, headers = {}) => fixture.authorized(path, { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  const state = async cookie => (await fixture.authorized("/api/connected", { headers: { Cookie: cookie } })).json();
   return { worker, db, env, send, form, member, post, state, counter, owner };
 }
 beforeEach(() => { globalThis.fetch = async target => { throw new Error("unexpected network call: " + target); }; });

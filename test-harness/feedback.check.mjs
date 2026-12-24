@@ -1,3 +1,5 @@
+import {httpFixture} from "./member-context-fixture.mjs";
+import {accountProof} from "./secondary-context-fixture.mjs";
 // Feedback (client survey) + rest-prescription checks for v28.
 //
 // Part A (real built worker, in-memory D1): POST /api/feedback —
@@ -86,11 +88,10 @@ async function signin(pin) {
   });
   return (response.headers.get("set-cookie") ?? "").split(";")[0];
 }
-const postFeedback = (cookie, body, headers = {}) => fetch(origin + "/api/feedback", {
-  method: "POST",
-  headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie, ...headers },
-  body: typeof body === "string" ? body : JSON.stringify(body)
-});
+const postFeedback = (cookie, body, headers = {}) => {
+  const init={method:"POST",headers:{Origin:origin,"Content-Type":"application/json",Cookie:cookie,...headers},body:typeof body==="string"?body:JSON.stringify(body)};
+  return cookie&&(!headers.Origin||headers.Origin===origin) ? httpFixture(origin).authorized(cookie,"/api/feedback",init,"account") : fetch(origin+"/api/feedback",init);
+};
 const storedRows = () => database.prepare("SELECT user_id, answers, opinion FROM feedback ORDER BY id").all();
 
 try {
@@ -259,7 +260,12 @@ function fbSeedSession(member, sessionKey = "0-0", { finishedAt, complete = true
   else db2.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?)").run(member.userId, JSON.stringify(data));
   return { sessionKey, finishedAt: ts };
 }
-const fbPost = (cookie, body, opts = {}) => wcall("/api/product-feedback", { method: "POST", cookie, origin: APP, body, ...opts });
+const fbProofs=new Map();
+const fbPost = async (cookie, body, opts = {}) => {
+  if(!cookie||(opts.origin&&opts.origin!==APP)||(opts.headers?.Referer??"").includes("/control/preview/"))return wcall("/api/product-feedback",{method:"POST",cookie,origin:APP,body,...opts});
+  if(!fbProofs.has(cookie)){const page=await wcall("/programs/find",{cookie});if(page.status!==200)throw Error("Cannot obtain real finder proof");fbProofs.set(cookie,accountProof(page.text,"form"));}
+  return wcall("/api/product-feedback",{method:"POST",cookie,origin:APP,body,...opts,headers:{...opts.headers,"X-CGA-Account-Context":fbProofs.get(cookie)}});
+};
 const fbInvite = (cookie, session) => fbPost(cookie, { action: "invite", ...session });
 const fbAnswer = (cookie, session, answer) => fbPost(cookie, { action: "answer", ...session, answer });
 const fbDismiss = (cookie, session) => fbPost(cookie, { action: "dismiss", ...session });
@@ -648,11 +654,17 @@ check("deploy smoke checks stable written-feedback markers, not exact button HTM
 {
   const dom = new JSDOM('<!doctype html><html><body><div id="screen"><div class="cga-fb" data-cga-fb hidden></div></div></body></html>', { runScripts: "outside-only", url: "https://app.cgaathletics.fit/" });
   const calls = [];
+  const servedRuntime=await wcall("/",{cookie:JASON});
+  const runtimeProof=accountProof(servedRuntime.text);
+  const meta=dom.window.document.createElement("meta");meta.name="account-context";meta.content=runtimeProof;dom.window.document.head.append(meta);
+  const journalSource=readFileSync(new URL("../production-source/web/journal.js",import.meta.url),"utf8");
+  const accountHeaderSrc=journalSource.slice(journalSource.indexOf("const accountPageContext="),journalSource.indexOf("const journalKey"));
   let commentMode = "ok";
   dom.window.previewActive = () => false;
   dom.window.fetch = async (url, options = {}) => {
     const payload = options.body ? JSON.parse(options.body) : null;
     calls.push({ url, payload });
+    if(options.headers?.["X-CGA-Account-Context"]!==runtimeProof)throw Error("runtime feedback did not carry the served account proof");
     if (payload?.action === "invite") return { ok: true, status: 200, json: async () => ({ show: true, question: { id: "v1-usability", version: 1, text: "Was this workout easy to follow?", up: "Easy to follow", down: "Hard to follow" } }) };
     if (payload?.action === "answer") return { ok: true, status: 200, json: async () => ({ ok: true, recorded: true }) };
     if (payload?.action === "dismiss") return { ok: true, status: 200, json: async () => ({ ok: true }) };
@@ -663,7 +675,7 @@ check("deploy smoke checks stable written-feedback markers, not exact button HTM
     return { ok: false, status: 400, json: async () => ({}) };
   };
   const escapeSrc = fbApp.slice(fbApp.indexOf("function escapeHTML"), fbApp.indexOf("const keyFor ="));
-  dom.window.eval("let cgaFeedbackDismissed=null;\n" + escapeSrc + "\n" + fbFunction);
+  dom.window.eval("let cgaFeedbackDismissed=null;\n" + accountHeaderSrc + "\n" + escapeSrc + "\n" + fbFunction);
   const screen = dom.window.document.getElementById("screen");
   dom.window.cgaFeedbackOffer(screen, "0-0", { finished: "2026-12-24T10:00:00.000Z" });
   await new Promise(resolve => setTimeout(resolve, 15));

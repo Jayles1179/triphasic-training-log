@@ -205,11 +205,11 @@ try {
   check("(g) re-enabling restores sign-in", (await signin(samPin2)).status === 303);
 
   const sam3 = await signin(samPin2);
-  await fetch(origin + "/api/feedback", {
+  await fixture.authorized(sam3.cookie,"/api/feedback", {
     method: "POST",
     headers: { Origin: origin, "Content-Type": "application/json", Cookie: sam3.cookie },
     body: JSON.stringify({ answers: { feel: "Smooth", rest: "Too long" }, opinion: "Rest felt long on squats" })
-  });
+  },"account");
   const stationAfter = await (await getMembers(jason.cookie)).text();
   check("(h) the member's survey answer shows on the station under the member's id",
     stationAfter.includes(idOf("Sam Carter")) && stationAfter.includes("Rest felt long on squats") &&
