@@ -138,9 +138,18 @@ test("actual contextual settings and Coach keyboard/focus exit, nested feedback 
     const coach=d.querySelector(".cga-workout-coach,.pulse-pt-bubble");assert.ok(coach,"actual Coach trigger");
     coach.focus();coach.click();assert.ok(d.body.classList.contains("cga-coach-sheet"),"coach sheet open");
     const sheet=d.querySelector(".set-card.up-next .cga-set-coach");assert.ok(sheet?.open);
+    // A legitimate native child created above this sheet owns its
+    // dismissal: neither click nor Escape may close the Coach parent.
+    const child=d.createElement("dialog");child.innerHTML="<button>Close child</button>";d.body.append(child);child.showModal();
+    child.querySelector("button").addEventListener("click",()=>child.close());
+    const childClose=child.querySelector("button");childClose.focus();childClose.click();
+    assert.equal(child.open,false);assert.ok(d.body.classList.contains("cga-coach-sheet"));
+    child.showModal();
+    childClose.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+    assert.ok(d.body.classList.contains("cga-coach-sheet"));child.close();child.remove();
     sheet.querySelector("[data-cga-coach-close]").focus();sheet.querySelector("[data-cga-coach-close]").click();
     assert.ok(!d.body.classList.contains("cga-coach-sheet"));
-    const coachRestore=d.activeElement===coach||d.activeElement.matches(".cga-workout-coach,.pulse-pt-bubble");
+    const coachRestore=d.activeElement===coach||d.activeElement.matches(".cga-workout-coach,.pulse-pt-bubble");assert.equal(coach.getAttribute("aria-expanded"),"false");
     coach.click();assert.ok(d.body.classList.contains("cga-coach-sheet"));
     sheet.querySelector("summary").dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
     const coachEscape=!d.body.classList.contains("cga-coach-sheet");

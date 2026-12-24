@@ -402,19 +402,41 @@ function notify(message) {
 // The floating CGA Coach bubble (master mandate §13): during an active set it
 // opens that set's contextual help as a sheet instead of leaving the workout.
 // Anywhere else it is the ordinary link to the full CGA Coach page.
+let cgaCoachSheetOpener=null;
+function cgaCloseCoachSheet(restore=true) {
+  if(!document.body.classList.contains("cga-coach-sheet"))return;
+  const opener=cgaCoachSheetOpener;
+  cgaCoachSheetOpener=null;
+  if(opener?.isConnected)opener.setAttribute("aria-expanded","false");
+  document.body.classList.remove("cga-coach-sheet");
+  const help=document.querySelector(".workout-panel .set-card.up-next .cga-set-coach");
+  if(help)help.open=false;
+  if(restore){
+    const target=opener?.isConnected&&!opener.closest("[hidden]")?opener:document.querySelector(".workout-panel .cga-workout-coach,.pulse-pt-bubble");
+    target?.focus({preventScroll:true});
+  }
+}
 document.addEventListener("click",event=>{
   const bubble=event.target.closest?.(".pulse-pt-bubble, .cga-workout-coach");
   if (!bubble) {
-    if (document.body.classList.contains("cga-coach-sheet") && (!event.target.closest?.(".cga-set-coach") || event.target.closest?.("[data-cga-coach-close]"))) document.body.classList.remove("cga-coach-sheet");
+    if (document.body.classList.contains("cga-coach-sheet")) {
+      // A native explanation/demo/voice or written-feedback child owns
+      // its own clicks. Its dismissal must not also dismiss this sheet.
+      if(event.target.closest?.("dialog,[data-cga-fb-modal]")||document.querySelector("dialog[open],[data-cga-fb-modal]:not([hidden])"))return;
+      if(event.target.closest?.("[data-cga-coach-close],.cga-set-coach>summary")){
+        event.preventDefault();cgaCloseCoachSheet(true);
+      } else if(!event.target.closest?.(".cga-set-coach"))cgaCloseCoachSheet(false);
+    }
     return;
   }
   const help=document.querySelector("body.cga-takeover .workout-panel .set-card.up-next .cga-set-coach");
   if (!help) return;
   event.preventDefault();
-  const open=!document.body.classList.contains("cga-coach-sheet");
-  document.body.classList.toggle("cga-coach-sheet",open);
-  help.open=open;
-  if (open) help.querySelector("summary")?.focus({preventScroll:true});
+  if(document.body.classList.contains("cga-coach-sheet")){cgaCloseCoachSheet(true);return;}
+  cgaCoachSheetOpener=bubble;bubble.setAttribute("aria-expanded","true");
+  document.body.classList.add("cga-coach-sheet");
+  help.open=true;
+  help.querySelector("summary")?.focus({preventScroll:true});
 },true);
 const cgaHealthPrefKey = () => "cga-apple-health:" + (typeof journalAccount !== "undefined" ? journalAccount : "default");
 function cgaNativeHealth() {
@@ -1251,6 +1273,7 @@ function cgaSetEducationHTML(exercise,index,confirmed) {
   return `<div class="cga-set-education">
     ${first ? `<div class="cga-learn-note"><strong>Learn this movement</strong><p>Watch the demonstration above and review Technique &amp; coaching before beginning.</p><p>Practice controlled, pain-free repetitions within the prescribed effort limit.</p></div>` : ""}
     <details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small></summary>
+      <div class="cga-info-head"><span>Help with this set</span><button type="button" class="button cga-info-close" data-cga-coach-close aria-label="Close CGA Coach">×</button></div>
       <div class="cga-coach-choices">
         <button type="button" class="button" data-cga-coach-action="load">${exercise.weighted?"Choose my weight":"How hard should I work?"}</button>
         <button type="button" class="button" data-cga-coach-action="demo">Show me the movement</button>
@@ -2655,6 +2678,11 @@ let cgaRestartArmed=null;
 let cgaFinishMenu=false;
 let cgaAnnouncedKey=null; // the set card most recently announced by spoken cues
 let cgaSettingsOpen=false;
+function cgaSetSettingsOpen(open) {
+  cgaSettingsOpen=!!open;cgaFinishMenu=false;
+  cgaApplyWorkoutFocus(false);
+  view.querySelector(cgaSettingsOpen?".cga-settings-menu [data-cga-settings]":".cga-settings-btn")?.focus({preventScroll:true});
+}
 let cgaFinishedAt=0;
 function cgaBarMenusHTML(record) {
   const finishMenu=cgaFinishMenu ? `<div class="cga-finish-menu" role="group" aria-label="Finish options">
@@ -2664,7 +2692,7 @@ function cgaBarMenusHTML(record) {
       <button type="button" class="button" data-cga-menu-continue>Continue training</button>
     </div>` : "";
   const settings=cgaSettingsOpen ? `<div class="cga-settings-menu" role="group" aria-label="Workout settings">
-      <p class="cga-menu-title">Workout settings</p>
+      <div class="cga-info-head"><p class="cga-menu-title">Workout settings</p><button type="button" class="button cga-info-close" data-cga-settings aria-label="Close workout settings">×</button></div>
       <p class="cga-menu-label">Guidance on screen</p>${cgaDensityHTML()}
       ${typeof cgaVoicePrefsHTML==="function" ? cgaVoicePrefsHTML() : ""}
       ${cgaRecoveryHTML(record)}
@@ -4037,8 +4065,7 @@ view.addEventListener("click",event=>{
     return;
   }
   if (button.hasAttribute("data-cga-settings")) {
-    cgaSettingsOpen=!cgaSettingsOpen; cgaFinishMenu=false;
-    cgaApplyWorkoutFocus(false);
+    cgaSetSettingsOpen(!cgaSettingsOpen);
     return;
   }
   if (button.hasAttribute("data-cga-menu-continue")) {
@@ -4718,12 +4745,15 @@ view.addEventListener("submit",event=>{
 document.addEventListener("keydown",event=>{
   if(event.key!=="Escape"||event.defaultPrevented)return;
   if(cgaInfoDialog){event.preventDefault();cgaCloseInfoTip();return;}
-  if(!cgaEndStage||activeTab()!=="workouts")return;
+  if(activeTab()!=="workouts")return;
   // The innermost modal owns Escape, even when an earlier listener removed
-  // its root during this same event. Never unwind the saved summary too.
+  // its root during this same event. Never unwind the saved summary or
+  // underlying contextual menu while a native/written feedback child owns it.
   if(event.target?.closest?.('dialog,[data-cga-fb-modal]')||
       document.querySelector('dialog[open],[data-cga-fb-modal]:not([hidden])'))return;
-  if (cgaEndStage==="notes") cgaEndBack(); else cgaEndClose();
+  if(cgaEndStage){event.preventDefault();if(cgaEndStage==="notes")cgaEndBack();else cgaEndClose();return;}
+  if(document.body.classList.contains("cga-coach-sheet")){event.preventDefault();cgaCloseCoachSheet(true);return;}
+  if(cgaSettingsOpen){event.preventDefault();cgaSetSettingsOpen(false);}
 });
 trainerBind(view);
 document.addEventListener("visibilitychange",()=>{
