@@ -66,3 +66,9 @@ test('CLI returns only compact decision and rejects oversized or malformed input
   assert.equal(bad.status,1); assert.equal(bad.stdout,''); assert.equal(bad.stderr,'capacity-triage: invalid or oversized input\n');
  }
 });
+
+test('newer exact-head unverified FAIL holds, malformed evidence fails closed',()=>{
+ const x=fixtures(245);const pass=review(x,'PASS',b);
+ assert.equal(triage({...x,reviews:[pass,{...review(x,'FAIL',c),verified:false}]}).status,'audit_failed');
+ for(const field of ['failures','recoveries','reviews']) assert.equal(triage({...x,[field]:[null]}).status,'unknown');
+});

@@ -26,10 +26,11 @@ export function triage({now, claim, pr, failures=[], recoveries=[], reviews=[], 
   const scope = scopeKey(claim), agent = claim?.agent, reviewer = claim?.reviewer;
   const result = (status, recommendation) => ({status, key:createHash('sha256').update(key(scope,actorParts(agent)??null,status)).digest('hex'), recommendation});
   const hold = result;
+  const validRecords = rows => Array.isArray(rows) && rows.every(r => r !== null && typeof r === 'object' && !Array.isArray(r));
   const fresh = (value, maxAge=24*3600_000) => Number.isFinite(date(now)) && date(value) <= date(now) && date(now)-date(value) <= maxAge;
   const sinceAck = value => fresh(value) && date(value) >= date(claim.ackAt);
   if (!scope || !distinct(agent,reviewer) || claim.active !== true || claim.ack !== true || !fresh(claim.ackAt)
-      || !Array.isArray(otherClaims) || ![failures,recoveries,reviews].every(Array.isArray) || pr?.open !== true || scopeKey(pr) !== scope)
+      || !Array.isArray(otherClaims) || ![failures,recoveries,reviews].every(validRecords) || pr?.open !== true || scopeKey(pr) !== scope)
     return hold('unknown','hold_for_verified_claim_and_exact_head');
   if (otherClaims.some(c => c?.active !== false && (!validPaths(c?.paths) || c?.issue === claim.issue || c.paths.some(p=>claim.paths.some(q=>overlaps(p,q))))))
     return hold('conflicting_claim','hold_for_one_confirmed_nonoverlapping_owner');
@@ -38,6 +39,11 @@ export function triage({now, claim, pr, failures=[], recoveries=[], reviews=[], 
   const latest = Math.max(...verdicts.map(r=>date(r.at)));
   const latestReviews = verdicts.filter(r=>date(r.at)===latest);
   if (latestReviews.some(r=>r.verdict==='FAIL')) return hold('audit_failed','return_findings_to_current_owner');
+  // The trusted guard counts exact-head FAILs even if the claimed reviewer
+  // is unverified. A later ambiguous FAIL cannot turn into a ready decision.
+  if (reviews.some(r=>r.verdict==='FAIL' && r.head===claim.head &&
+      (!Number.isFinite(date(r.at)) || date(r.at)>=latest)))
+    return hold('audit_failed','hold_for_newer_verified_independent_review');
   if (latestReviews.some(r=>r.verdict==='PASS')) return result('independently_reviewed','record_exact_pass_leave_protected_gates_and_channel_blockers_in_place');
   const evidenced = f => ['builder','auditor'].includes(f?.role) && f.agent === (f.role === 'builder' ? agent : reviewer) && scopeKey(f) === scope && present(f.source) && sinceAck(f.at);
   const uncertainEvidence = failures.some(f => f?.agent === (f.role==='builder' ? agent : reviewer)
