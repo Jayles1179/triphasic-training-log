@@ -1,14 +1,23 @@
 {
   "fixture": true,
-  "scope": "synthetic-only-no-agent-or-production-dispatch",
-  "revision": 2,
-  "owner": "synthetic-successor",
-  "pendingAck": false,
-  "resumeFrom": {
-    "owner": "synthetic-source",
-    "ref": "fixture-checkpoint-1",
-    "head": "a759240e3432dc59388c9b310956fcbdc493f4d4",
-    "version": 1
+  "scope": "synthetic-only-no-real-agent-assignment",
+  "revision": 3,
+  "state": "ready-for-simulated-quota-handoff",
+  "source": "synthetic source agent, confirmed 429 in unit fixture",
+  "successor": "internal-demo-worker",
+  "checkpoint": {
+    "repository": "Jayles1179/triphasic-training-log",
+    "pr": 249,
+    "branch": "ops/issue-219-capacity-checkpoints",
+    "head": "67a0377ddaedba9d27a802a2ff5ed1738dcf1f77",
+    "version": 1,
+    "tests": "21/21 local tests",
+    "nextAction": "Read exact source and run only the capacity-triage, capacity-checkpoints and workflow-metrics test suites; return exact head and result"
   },
-  "ack": "synthetic-ack-of-fixture-checkpoint-1"
+  "priorConsent": "synthetic recorded explicit release for exact durable checkpoint; no actual developer capacity claimed",
+  "priorCASProof": {
+    "rev1": "0296aca8436d789ba5f8122e52c51a75ea9ff98f",
+    "rev2": "c79d67623da7bf0a004a69614cf81423ab73e8af"
+  },
+  "dispatchPermit": "internal-read-only-demo-only"
 }
