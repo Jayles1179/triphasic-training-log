@@ -183,6 +183,35 @@ test("returning to an unfinished target remains blocked if another program is al
   assert.deepEqual(snapshot(),before);
  }finally{db.prepare("DELETE FROM training_logs WHERE user_id=?").run(extraId);}
 });
+// Confirmation's same-browser advisory must recheck on submit: an
+// offline tab can begin an unsent workout while this document is open.
+async function confirmationDOM(){
+ const response=await send("/programs?p=ignition",{cookie:first});
+ assert.equal(response.status,200);
+ return new JSDOM(await response.text(),{url:origin+"/programs?p=ignition",runScripts:"dangerously"});
+}
+const cachedWorkout=()=>JSON.stringify({state:pausedFixture(),base:{sessions:{}},pendingJournalResets:{}});
+function submitConfirmation(dom){
+ const w=dom.window,form=w.document.querySelector('form[method="post"]');
+ assert.ok(form);
+ const event=new w.Event("submit",{bubbles:true,cancelable:true});
+ return {proceeds:form.dispatchEvent(event)&&!event.defaultPrevented,form};
+}
+test("confirmation rechecks newly saved unsent workout in another same-account browser tab",async()=>{
+ seed();const dom=await confirmationDOM(),w=dom.window;
+ try{
+  w.localStorage.setItem("triphasic-training-journal-v2:"+A.id,cachedWorkout());
+  assert.equal(submitConfirmation(dom).proceeds,false,"unsent current-owner workout must prevent accidental switch");
+ }finally{dom.window.close();}
+});
+test("confirmation advisory ignores unrelated account and selected recovery target's local cache",async()=>{
+ seed();const dom=await confirmationDOM(),w=dom.window;
+ try{
+  w.localStorage.setItem("triphasic-training-journal-v2:"+B.id,cachedWorkout());
+  w.localStorage.setItem("triphasic-training-journal-v2:"+A.id+":ignition",cachedWorkout());
+  assert.equal(submitConfirmation(dom).proceeds,true,"unrelated account or exact recovery target may not strand the member");
+ }finally{dom.window.close();}
+});
 for(const [label,cookie] of [["different program",second],["different signed-in account",other]]){
  for(const [route,method,body] of [
   ["/api/journal","GET",undefined],
