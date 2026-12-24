@@ -333,3 +333,45 @@ test("F2 same-record conflict preserves both and deliberate in-app choice archiv
   assert.equal(Object.hasOwn(dbData(m.id),"resolution"),false);
  }finally{reopened.close();}
 });
+
+test("F2 unresolved original conflict pair survives reload and later remote edit before deliberate choice",async()=>{
+ const m=await member("Synthetic original conflict",false),a=await page(m.cookie),b=await page(await signIn(m.pin));let retained;
+ try{await settle(a);await settle(b);
+  a.t.note("original server");await settle(a);b.t.note("original device");await b.t.sync();
+  await awaitAutomatic(()=>b.t.held());retained=b.t.cache();
+  const pair=retained.unresolved.find(c=>c.key==="0-0");
+  assert.equal(pair.local.note,"original device");assert.equal(pair.remote.note,"original server");
+  a.t.note("later server");await settle(a);
+ }finally{a.close();b.close();}
+ const reopened=await page(m.cookie,retained);
+ try{await reopened.t.sync();await awaitAutomatic(()=>!!reopened.w.document.querySelector('[aria-label="Resolve saved workout conflicts"]'));
+  const doc=reopened.w.document,group=doc.querySelector('[aria-label="Resolve saved workout conflicts"]');
+  assert.match(group.textContent,/original server/);assert.match(group.textContent,/later server/);assert.match(group.textContent,/original device/);
+  const pair=reopened.t.cache().unresolved.find(c=>c.key==="0-0");
+  assert.equal(pair.remote.note,"original server");assert.equal(pair.local.note,"original device");
+  const apply=[...group.querySelectorAll("button")].find(b=>b.textContent==="Apply selected versions");
+  const keep=[...group.querySelectorAll("button")].find(b=>b.textContent==="Keep device version");
+  assert.ok(apply?.disabled&&keep);keep.click();apply.click();
+  await awaitAutomatic(()=>dbData(m.id).sessions["0-0"]?.note==="original device"&&!reopened.t.pending().dirty);
+  const copy=reopened.t.cache().resolution.records.find(c=>c.key==="0-0");
+  assert.equal(copy.local.note,"original device");assert.equal(copy.remote.note,"later server");
+  assert.equal(copy.original.local.note,"original device");assert.equal(copy.original.remote.note,"original server");
+  assert.equal(reopened.t.cache().unresolved.length,0);
+  assert.equal(Object.hasOwn(dbData(m.id),"resolution"),false);assert.equal(Object.hasOwn(dbData(m.id),"unresolved"),false);
+ }finally{reopened.close();}
+});
+test("F2 storage failure during conflict does not claim retention or expose choice or mutate server",async()=>{
+ const m=await member("Synthetic conflict storage",false),a=await page(m.cookie),b=await page(await signIn(m.pin));
+ try{await settle(a);await settle(b);
+  a.t.note("server survives");await settle(a);b.t.note("device survives");
+  const prior=b.w.localStorage.getItem(b.key),server=JSON.stringify(dbData(m.id));
+  const original=b.w.Storage.prototype.setItem;
+  b.w.Storage.prototype.setItem=function(k,v){if(k===b.key)throw new Error("synthetic storage full");return original.call(this,k,v);};
+  await b.t.sync();await awaitAutomatic(()=>b.t.held());
+  assert.match(b.t.status(),/could not be saved|not saved|keep this tab open/i);
+  assert.doesNotMatch(b.t.status(),/original local and server versions are retained/i);
+  assert.equal(b.w.document.querySelector('[aria-label="Resolve saved workout conflicts"]'),null);
+  assert.equal(b.w.localStorage.getItem(b.key),prior);
+  assert.equal(JSON.stringify(dbData(m.id)),server);
+ }finally{a.close();b.close();}
+});
