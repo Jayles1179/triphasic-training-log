@@ -71,13 +71,17 @@ assert.equal((await post(endpoint,"POST",input(),rpe,{Referer:origin + "/control
 assert.equal((await post(endpoint,"POST",input({program:"furnace"}),rpe)).status,409);
 console.log("PASS  gate, closed input, identity and program are validated");
 
+await form("/members",{action:"screenclear",user_id:member.id},owner);
+const savedProfile = await post("/api/profile","PUT",{profile:{units:"imperial",birthYear:1990,experience:"intermediate",
+  goals:["strength"],jobTier:2,daysPerWeek:3,equipment:"full_gym",minutes:45,limitations:["none"]}},rpe);
+assert.equal(savedProfile.status,200);
 const first = input();
 for (let attempt = 0; attempt < 2; attempt++) {
   const response = await post(endpoint,"POST",first,rpe);
   assert.equal(response.status,200);
   const record = await response.json();
   assert.equal(record.checkins.length,1);
-  assert.equal(record.checkins[0].plan.alternative.program,"furnace");
+  assert.equal(record.checkins[0].plan.alternative.program,"essentials");
   assert.match(record.checkins[0].plan.evidence,/averaged 50 min.*150 lb/);
   assert.equal(record.checkins[0].plan.tone,"plan");
   assert.equal(record.checkins[0].plan.steps.length,2);
@@ -87,6 +91,14 @@ for (let attempt = 0; attempt < 2; attempt++) {
   assert.equal(record.workouts[1].minutes,21);
 }
 console.log("PASS  individualized recommendation uses time and logged movement, and saves once on retry");
+
+const strength = input({program:"furnace",sessionKey:"9-0",fit:"pivot",barrier:"none",focus:"none",
+  goal:"strength",minutes:45,exerciseKey:"",exercise:""});
+const strengthRecord = await (await post(endpoint,"POST",strength,furnace)).json();
+const strengthPlan = strengthRecord.checkins.find(entry => entry.id === strength.id).plan;
+assert.equal(strengthPlan.alternative.program,"rpe");
+assert.match(strengthPlan.alternative.why,/main lift/i);
+console.log("PASS  About You and screening context produce individual alternatives, not only Foundry");
 
 const swap = input({exerciseKey:"squat:goblet-squat", exercise:"Goblet squat", barrier:"equipment"});
 const swapRecord = await (await post(endpoint,"POST",swap,rpe)).json();
@@ -106,7 +118,7 @@ assert.equal(held.sessionKey,"15-2");
 
 await form("/members",{action:"revoke",user_id:member.id,program:"rpe"},owner);
 const retained = await (await send(endpoint,withCookie(furnace))).json();
-assert.equal(retained.checkins.length,3);
+assert.equal(retained.checkins.length,4);
 assert.equal(retained.workouts.length,4);
 assert.deepEqual(retained.entitlements,["furnace"]);
 const privateData = await (await send(endpoint,withCookie(other.cookie))).json();
@@ -120,6 +132,25 @@ assert.match(coach,/Week 16/);
 assert.match(coach,/&lt;script&gt;this is only a note&lt;\/script&gt;/);
 assert.doesNotMatch(coach,/<script>this is only a note<\/script>/);
 console.log("PASS  history spans blocks and revoked programs, with member isolation and escaped coach records");
+
+const illnessBase = {program:"furnace",sessionKey:"16-0",fit:"pivot",goal:"maintain",focus:"none",minutes:0,exerciseKey:"",exercise:""};
+const heldIllness = await (await post(endpoint,"POST",input({...illnessBase,barrier:"illness",illness:"none"}),furnace)).json();
+const heldPlan = heldIllness.checkins[0].plan;
+assert.equal(heldPlan.tone,"stop");
+assert.match(heldPlan.action,/Rest and recover/);
+assert.equal(heldPlan.alternative,null);
+const missingIllness = await (await post(endpoint,"POST",input({...illnessBase,barrier:"illness"}),furnace)).json();
+assert.equal(missingIllness.checkins[0].plan.tone,"stop");
+assert.match(missingIllness.checkins[0].plan.action,/Rest and recover/);
+assert.equal(missingIllness.checkins[0].plan.alternative,null);
+const coldIllness = await (await post(endpoint,"POST",input({...illnessBase,barrier:"illness",illness:"above"}),furnace)).json();
+assert.equal(coldIllness.checkins[0].plan.tone,"recovery");
+assert.match(coldIllness.checkins[0].plan.action,/easy/);
+assert.equal(coldIllness.checkins[0].plan.alternative,null);
+const lowEnergy = await (await post(endpoint,"POST",input({...illnessBase,barrier:"recovery",illness:"none"}),furnace)).json();
+assert.equal(lowEnergy.checkins[0].plan.tone,"recovery");
+assert.doesNotMatch(lowEnergy.checkins[0].plan.action,/Rest and recover|Stop the movement/);
+console.log("PASS  illness is recorded from the neck-check answer, unknown/missing illness is held, and low energy is never treated as illness");
 
 for (const cookie of [owner,tone,furnace,other.cookie]) {
   const shell = await (await send("/",withCookie(cookie))).text();

@@ -47,33 +47,52 @@ check("(a) every template states level, weekly shape, length and equipment",
   MEMBER_IDS.every(id => ["level", "week", "minutes", "equipment"].every(field => typeof M.DETAILS[id]?.[field] === "string" && M.DETAILS[id][field])));
 check("(a) categories are goal-based and named plainly",
   M.CATEGORIES.map(category => category.name).join("|") === "Start Here|Strength & Muscle|Speed, Power & Sport|Conditioning & Fat Loss|Move Better");
-const q = answers => M.quickMatch(answers);
+const knownMember = {birthYear:new Date().getFullYear()-30, screening:{status:"cleared",coachCleared:false}, limitations:["none"]};
+const q = answers => M.quickMatch(answers, knownMember);
 check("the tempo program has one distinct customer name, with its internal id kept",
   M.PROGRAMS.tut.name === "PULSE" && M.GLOSSARY.some(term => term[0] === "PULSE") && M.GLOSSARY.some(term => term[0] === "CGA Coach"));
 
 const speedGym = q({ goal: "speed", experience: "intermediate", equipment: "gym", time: "standard" });
 check("(b) speed & agility with a gym and experience → IGNITION, then Athlete", speedGym.ok && speedGym.program === "ignition" && speedGym.alternatives.includes("athlete"), JSON.stringify(speedGym.alternatives));
 const speedHome = q({ goal: "speed", experience: "intermediate", equipment: "dumbbells", time: "standard" });
-check("(b) speed & agility without a barbell → Functional Performance, IGNITION next", speedHome.program === "functional" && speedHome.alternatives.includes("ignition"));
+check("(b) speed & agility without a barbell → Functional Performance, no gym-only alternative",
+  speedHome.program === "functional" && speedHome.alternatives.join() === "essentials", speedHome.alternatives.join());
 const speedNew = q({ goal: "speed", experience: "new", equipment: "gym", time: "standard" });
-check("(b) a new lifter who wants speed starts on Foundry Strength with the speed programs next",
-  speedNew.program === "essentials" && speedNew.alternatives.join() === "functional,ignition", speedNew.alternatives.join());
+check("(b) a new lifter who wants speed starts on Foundry Strength with all-level alternatives only",
+  speedNew.program === "essentials" && speedNew.alternatives.join() === "functional,tut", speedNew.alternatives.join());
 check("(b) experienced strength, 4+ days in a gym → Tempered", q({ goal: "strength", experience: "advanced", equipment: "gym", time: "more" }).program === "conjugate");
 check("(b) conditioning in short sessions → FURNACE", q({ goal: "conditioning", experience: "intermediate", equipment: "gym", time: "short" }).program === "furnace");
 check("(b) build muscle with a gym → COBALT, PULSE next", (r => r.program === "cobalt" && r.alternatives[0] === "tut")(q({ goal: "muscle", experience: "intermediate", equipment: "gym", time: "standard" })));
-check("(b) build muscle without a barbell → PULSE, COBALT next", (r => r.program === "tut" && r.alternatives.includes("cobalt"))(q({ goal: "muscle", experience: "intermediate", equipment: "dumbbells", time: "standard" })));
+check("(b) build muscle without a barbell → PULSE, no full-gym COBALT alternative", (r => r.program === "tut" && r.alternatives.join() === "functional")(q({ goal: "muscle", experience: "intermediate", equipment: "dumbbells", time: "standard" })));
 check("(b) achy joints → PULSE", q({ goal: "joints", experience: "intermediate", equipment: "gym", time: "standard" }).program === "tut");
-check("(b) every answer set returns one best fit and two different alternatives",
+check("(b) every answer set returns one best fit and at most two eligible alternatives, never padded",
   M.FINDER.goal.every(([goal]) => M.FINDER.experience.every(([experience]) => M.FINDER.equipment.every(([equipment]) => M.FINDER.time.every(([time]) => {
     const r = q({ goal, experience, equipment, time });
-    return r.ok && MEMBER_IDS.includes(r.program) && r.alternatives.length === 2 && !r.alternatives.includes(r.program) && r.alternatives.every(id => MEMBER_IDS.includes(id));
+    return r.ok && MEMBER_IDS.includes(r.program) && r.alternatives.length <= 2 && !r.alternatives.includes(r.program) && r.alternatives.every(id => MEMBER_IDS.includes(id) && M.eligibility(id, {goal, experience, equipment, time, ...knownMember}).ok);
   })))));
+check("(b) beginner and no-gym alternatives never offer an ineligible program",
+  [q({goal:"speed",experience:"new",equipment:"gym",time:"standard"}), q({goal:"muscle",experience:"new",equipment:"dumbbells",time:"standard"})]
+    .every(r => r.ok && r.alternatives.every(id => ["essentials","functional","tut","furnace"].includes(id))) &&
+  q({goal:"speed",experience:"new",equipment:"gym",time:"standard"}).alternatives.join() === "functional,tut" &&
+  q({goal:"muscle",experience:"new",equipment:"dumbbells",time:"standard"}).program === "essentials");
+const seniorPending = M.quickMatch({goal:"speed",experience:"advanced",equipment:"gym",time:"more"},
+  {birthYear:new Date().getFullYear()-70, screening:{status:"pending_clearance",coachCleared:false}});
+check("(b) 70+ with pending clearance never gets a high-demand primary or alternative",
+  seniorPending.ok && ["essentials","functional","tut","furnace"].includes(seniorPending.program) &&
+  seniorPending.alternatives.every(id => ["essentials","functional","tut","furnace"].includes(id)), JSON.stringify(seniorPending));
+const minor = M.quickMatch({goal:"speed",experience:"intermediate",equipment:"gym",time:"standard"},
+  {birthYear:new Date().getFullYear()-16, screening:{status:"cleared"}, limitations:["none"]});
+check("(b) a known under-18 age is refused instead of returning a program", minor.ok === false && minor.program === null && minor.alternatives.length === 0);
 check("(b) unanswered questions are refused", q({ goal: "speed" }).ok === false && q({ goal: "flying", experience: "new", equipment: "gym", time: "short" }).ok === false);
 const base = { birthYear: 1990, experience: "intermediate", goals: ["speed"], equipment: "full_gym", daysPerWeek: 3, minutes: 45,
   limitations: ["none"], jobTier: 2, sleepHours: 7, stress: "moderate", readiness: 7 };
 check("(b) the onboarding assessment accepts the speed goal", M.validate(base).ok);
-const rec = M.recommend(base, 2026);
-check("(b) the assessment sends speed goals to IGNITION and offers two alternatives", rec.program === "ignition" && rec.alternatives.length === 2);
+const rec = M.recommend(base, 2026, {screening:{status:"cleared",coachCleared:false}});
+check("(b) the assessment sends cleared speed goals to IGNITION and offers eligible alternatives",
+  rec.program === "ignition" && rec.alternatives.join() === "athlete,functional", rec.alternatives.join());
+const limitedRec = M.recommend({...base, limitations:["knee"]}, 2026, {screening:{status:"cleared",coachCleared:false}});
+check("(b) a limitation keeps both primary and alternatives on all-level programs",
+  limitedRec.program === "functional" && limitedRec.alternatives.every(id => ["essentials","functional","tut","furnace"].includes(id)), limitedRec.program + " " + limitedRec.alternatives.join());
 check("(b) the adults-only rule is unchanged", M.recommend({ ...base, birthYear: 2012 }, 2026).underage === true);
 
 // ---------- (c)/(d) the real worker ----------
@@ -158,6 +177,16 @@ try {
   const finderForm = await (await get("/programs/find", sam)).text();
   check("(d) the finder asks four plain questions", ["What’s your main goal?", "How much lifting have you done?", "Where will you train?", "How much time do you have?"].every(text => finderForm.includes(text)) &&
     finderForm.includes('value="speed"'));
+  // Personalized intake: actual routing, private POST, account-scoped save, no grants.
+  const fields = {units:"imperial",birthYear:"2003",heightFt:"6",heightIn:"1",weightLb:"200",pathway:"sport",sport:"football",goals:"sport",experience:"intermediate",jobTier:"1",equipment:"full_gym",daysPerWeek:"3",minutes:"60",limitations:"none"};
+  const postProfile = (cookie, answers, requestOrigin=origin, referer) => fetch(origin+"/programs/profile-match",{method:"POST",headers:{Cookie:cookie,Origin:requestOrigin,"Content-Type":"application/x-www-form-urlencoded",...(referer ? {Referer:referer} : {})},body:new URLSearchParams(answers),redirect:"manual"});
+  const unscreenedFinder = await (await get("/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard", sam)).text();
+  check("(d) an unscreened member's finder result stays on all-level programs",
+    unscreenedFinder.includes("Your best fit") && !unscreenedFinder.includes('href="/programs?p=ignition"') && !unscreenedFinder.includes('href="/programs?p=athlete"') &&
+    (unscreenedFinder.includes("Functional Performance") || unscreenedFinder.includes("Foundry Strength")));
+  await postMembers(jason, { action: "screenclear", user_id: idOf("Sam Sprint") });
+  const profileSaved = await (await postProfile(sam,fields)).text();
+  check("(d) a cleared member with known limitations gets their individual match", profileSaved.includes("Your best fit") && profileSaved.includes('href="/programs?p=athlete"'));
   const finderResult = await (await get("/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard", sam)).text();
   check("(d) the finder answer links straight into the programs the member holds",
     finderResult.includes("Your best fit") && finderResult.includes('href="/programs?p=ignition"') && finderResult.includes('href="/programs?p=athlete"'));
@@ -168,14 +197,11 @@ try {
   check("(d) a coach account can preview the finder (cards read not switched on)", coachFinder.includes("Foundry Strength") && coachFinder.includes("Not switched on"));
   check("(d) signed-out visitors are sent to sign in", (await fetch(origin + "/programs/find", { redirect: "manual" })).status === 302);
 
-  // Personalized intake: actual routing, private POST, account-scoped save, no grants.
-  const fields = {units:"imperial",birthYear:"2003",heightFt:"6",heightIn:"1",weightLb:"200",pathway:"sport",sport:"football",goals:"sport",experience:"intermediate",jobTier:"1",equipment:"full_gym",daysPerWeek:"3",minutes:"60"};
-  const postProfile = (cookie, answers, requestOrigin=origin, referer) => fetch(origin+"/programs/profile-match",{method:"POST",headers:{Cookie:cookie,Origin:requestOrigin,"Content-Type":"application/x-www-form-urlencoded",...(referer ? {Referer:referer} : {})},body:new URLSearchParams(answers),redirect:"manual"});
-  check("intake has private POST and demographic fields", finderForm.includes('action="/programs/profile-match"') && ["birthYear","heightFt","weightLb","pathway","sport","minutes","jobTier"].every(name=>finderForm.includes('name="'+name+'"')));
+  check("intake has private POST and demographic fields", finderForm.includes('action="/programs/profile-match"') && ["birthYear","heightFt","weightLb","pathway","sport","minutes","jobTier","limitations"].every(name=>finderForm.includes('name="'+name+'"')));
   const athleteCard=await (await postProfile(sam,fields)).text();
   check("college football profile leads to existing Athlete template", athleteCard.includes("Your best fit")&&athleteCard.includes('href="/programs?p=athlete"'));
   const saved = JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='" + idOf("Sam Sprint") + "'").get().profile);
-  check("intake saves metric context on the signed-in profile, not entitlements",saved.pathway==="sport"&&saved.sport==="football"&&saved.weightKg===90.7&&saved.heightCm===185.4&&grantsOf(idOf("Sam Sprint")).join()===before);
+  check("intake saves metric context and limitations on the signed-in profile, not entitlements",saved.pathway==="sport"&&saved.sport==="football"&&saved.weightKg===90.7&&saved.heightCm===185.4&&Array.isArray(saved.limitations)&&saved.limitations.includes("none")&&grantsOf(idOf("Sam Sprint")).join()===before);
   const updatedPicker=await (await get("/programs",sam)).text();
   check("program picker reflects the saved profile recommendation without switching the member", /href="\/programs\?p=athlete"><span class="badge">RECOMMENDED FOR YOU/.test(updatedPicker));
   const personal = await (await get("/programs/find?personal=1",sam)).text();

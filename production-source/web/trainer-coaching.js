@@ -2,8 +2,21 @@
 const trainerFit = {fits:"Fits my life",tight:"I can make it work",pivot:"I need a change"};
 const trainerBarrier = {
   none:"No specific barrier", time:"Time or schedule", recovery:"Energy or recovery",
-  equipment:"Equipment", movement:"An exercise or muscle group", pain:"Pain with a movement"
+  equipment:"Equipment", movement:"An exercise or muscle group", pain:"Pain with a movement",
+  illness:"Illness or feeling unwell"
 };
+const trainerIllness = {none:"No", above:"Head cold only", below:"Fever, chest, stomach or body aches"};
+// Illness is recorded only from the member's own neck-check answer. Low energy
+// or a recovery barrier never implies illness. Selecting illness with no valid
+// answer (none/missing/unknown) is held as unknown until resolved.
+function trainerIllnessState(profile) {
+  const value = profile?.illness;
+  const reason = profile?.barrier === "illness";
+  if (value === "below") return "below";
+  if (value === "above") return "above";
+  if (value === "unknown" || (reason && (!value || value === "none"))) return "unknown";
+  return null;
+}
 const trainerFocus = {
   none:"No specific focus", lower:"Lower body", upper:"Upper body", trunk:"Core and stability",
   mobility:"Mobility", conditioning:"Conditioning"
@@ -35,35 +48,37 @@ const trainerFocusGuide = {
   mobility:"Compare the same pain-free range and keep the movement controlled.",
   conditioning:"Repeat a comparable session and note pace, duration, and how it felt."
 };
-function trainerAlternative(profile, program) {
-  if (profile.barrier === "pain") return null;
+function trainerAlternative(profile, program, context = {}) {
+  if (profile.barrier === "pain" || trainerIllnessState(profile)) return null;
   const short = profile.barrier === "time" || profile.goal === "time";
   if (profile.fit !== "pivot" && !(profile.fit === "tight" && short)) return null;
-  let choice;
-  if (short) {
-    if (["basics","strength","muscle"].includes(profile.goal) || program === "furnace") {
-      choice = ["essentials","Foundry gives you two short strength days with an optional third, so you can keep practicing the basics."];
-    } else if (profile.minutes > 0 && profile.minutes <= 20) {
-      choice = ["furnace","FURNACE offers 10–20 minute circuits by readiness. It suits a conditioning goal if the circuit format and movements fit you."];
-    } else {
-      choice = ["essentials","Foundry gives you two short, full-body strength sessions per week and a third only if it fits."];
-    }
-  } else if (profile.barrier === "recovery") {
-    choice = ["rpe","Readiness Training adjusts the day’s work to your energy, soreness, and physical workload while keeping your place in the plan."];
-  } else if (profile.barrier === "equipment" || profile.goal === "basics") {
-    choice = ["essentials","Foundry is built around dumbbells and a stable bench and provides bodyweight alternatives."];
-  } else if (profile.goal === "mobility" || profile.focus === "mobility") {
-    choice = ["functional","Functional Performance emphasizes movement quality, single-leg stability, and low-impact alternatives."];
-  } else if (profile.goal === "endurance") {
-    choice = ["alloy","ALLOY pairs structured lifting with conditioning, including an optional engine day."];
-  } else if (profile.goal === "strength" || profile.goal === "muscle") {
-    choice = ["rpe","Readiness Training repeats familiar lifts and uses logged effort to guide load, which gives you a baseline before progressing."];
-  }
-  if (!choice) choice = ["rpe","Readiness Training uses the same recurring movement patterns and adapts the session to changes in your schedule and energy."];
-  if (choice[0] === program && profile.fit === "pivot" && !short) {
-    choice = ["essentials","Foundry gives you two shorter full-body sessions and an optional third. It’s a place to rebuild a repeatable training week."];
-  }
-  return choice[0] !== program ? {program:choice[0], why:choice[1]} : null;
+  if (typeof cgaProgramMatch === "undefined" || typeof cgaProgramMatch.recommendFromContext !== "function") return null;
+  const about = context?.profile && typeof context.profile === "object" ? context.profile : {};
+  const goals = ({ strength:["strength"], muscle:["muscle"], mobility:["joints"], weight:["fat_loss"],
+    endurance:["conditioning"], basics:["everyday"], maintain:["everyday"], time:["everyday"] })[profile.goal] ??
+    (Array.isArray(about.goals) && about.goals.length ? about.goals : ["everyday"]);
+  const minutes = Number(profile.minutes) > 0 ? Number(profile.minutes) :
+    (Number(context?.minutes) > 0 ? Number(context.minutes) : (Number(about.minutes) > 0 ? Number(about.minutes) : 30));
+  const daysPerWeek = Number.isInteger(context?.daysPerWeek) ? context.daysPerWeek :
+    (Number.isInteger(about.daysPerWeek) ? about.daysPerWeek : (minutes <= 20 ? 2 : 3));
+  const limitations = Array.isArray(context?.limitations) ? context.limitations :
+    (Array.isArray(about.limitations) ? about.limitations : (Array.isArray(profile.limitations) ? profile.limitations : null));
+  const raw = {goals, minutes, daysPerWeek, limitations,
+    experience: context?.experience ?? about.experience ?? profile.experience ?? null,
+    equipment: context?.equipment ?? about.equipment ?? profile.equipment ?? null,
+    age: context?.age ?? about.age ?? profile.age ?? null,
+    birthYear: context?.birthYear ?? about.birthYear ?? profile.birthYear ?? null,
+    underage: context?.underage ?? about.underage ?? profile.underage,
+    screening: context?.screening ?? about.screening ?? profile.screening ?? null};
+  const result = cgaProgramMatch.recommendFromContext(raw, raw);
+  if (!result?.ok || !result.program) return null;
+  const pick = result.program !== program ? result.program :
+    (result.alternatives ?? []).find(id => id !== program && cgaProgramMatch.PROGRAMS?.[id]);
+  if (!pick) return null;
+  const name = cgaProgramMatch.PROGRAMS?.[pick]?.name ?? pick;
+  const why = pick === result.program && result.reasons?.[0]
+    ? result.reasons[0] : `${name} fits your goal, experience, equipment and schedule from the same program matcher CGA Coach uses.`;
+  return {program:pick, why};
 }
 // Coaching guidance only; the training engine retains all prescriptions and caps.
 const trainerProgramPriority = {
@@ -91,7 +106,7 @@ function trainerRecentSignals(recent) {
   const lowReadiness = window.filter(w => w.band === "low").length;
   return {highEffort, lowReadiness, count:window.length, caution:highEffort >= 2 || lowReadiness >= 2};
 }
-function trainerPlan(profile, program, workouts) {
+function trainerPlan(profile, program, workouts, context = {}) {
   const [goalAction, goalWhy] = trainerGoalGuide[profile.goal];
   const recent = workouts.filter(workout => workout.program === program && workout.kind === "workout").slice(0, 6);
   const timed = recent.filter(workout => workout.minutes > 0);
@@ -114,9 +129,14 @@ function trainerPlan(profile, program, workouts) {
     signals.lowReadiness >= 2 ? signals.lowReadiness + " of your last " + signals.count + " sessions used the LOW readiness tier." : ""
   ].filter(Boolean).join(" ");
   const evidence = [durationNote, movementNote, signalNote].filter(Boolean).join(" ");
+  const illness = trainerIllnessState(profile);
   let today;
   if (profile.barrier === "pain") {
     today = ["Stop the movement that causes pain.", "Changing load or swapping an exercise can carry the same irritation into another movement. Pause that work and ask your coach or a qualified clinician what to resume if pain persists or worsens."];
+  } else if (illness === "below" || illness === "unknown") {
+    today = ["Rest and recover today.", "Fever, chest, stomach or whole-body symptoms mean rest. If you are unsure or symptoms persist, check with a qualified clinician before returning to training."];
+  } else if (illness === "above") {
+    today = ["Keep today’s work easy while you recover.", "A head cold can make training harder on your body. Do not add work or switch programs until you feel well."];
   } else if (profile.barrier === "recovery" || signals.caution) {
     today = ["Review today’s readiness before adding work.", "Your plan’s easier option or a rest day lets you respond to how you feel today. Keep the session’s stated effort cap and check in again next time."];
   } else if (profile.barrier === "time" || (profile.minutes && typical > profile.minutes)) {
@@ -127,20 +147,23 @@ function trainerPlan(profile, program, workouts) {
     today = [goalAction, goalWhy];
   }
   const focus = trainerFocusGuide[profile.focus] ?? "";
-  const stop = profile.barrier === "pain";
-  const recovery = profile.barrier === "recovery" || signals.caution;
+  const stop = profile.barrier === "pain" || illness === "below" || illness === "unknown";
+  const recovery = !stop && (profile.barrier === "recovery" || signals.caution || illness === "above");
   const tone = stop ? "stop" : recovery ? "recovery" : "plan";
-  const steps = stop ? ["Pause the painful work; do not use the swap list to train through pain.", "Seek appropriate guidance if pain persists or worsens."] :
+  const steps = profile.barrier === "pain" ? ["Pause the painful work; do not use the swap list to train through pain.", "Seek appropriate guidance if pain persists or worsens."] :
+    stop ? ["Rest and monitor your symptoms; do not add sets or increase load.", "Seek appropriate guidance if symptoms persist or worsen."] :
+    illness === "above" ? ["Keep the session easy and stop if symptoms get worse.", "Do not add sets, increase load or switch programs until you feel well."] :
     recovery ? ["Recheck readiness and consider the existing easier option or rest.", "Follow the prescribed cap; do not add sets or increase load to compensate."] :
     profile.barrier === "time" || (profile.minutes && typical > profile.minutes) ? ["Keep warm-up and prescribed rest periods.", "Defer optional work first; reschedule if priority work will not fit."] :
     ["Follow the assigned session and its effort limits.", "Record reps, effort and any changes so the next recommendation has a reliable baseline."];
   return {
     action:today[0], why:today[1], evidence, tone, steps,
-    programPriority:stop ? "" : (trainerProgramPriority[program] ?? ""),
-    next:stop ? "Reassess before returning to the painful movement." :
+    programPriority:stop || illness ? "" : (trainerProgramPriority[program] ?? ""),
+    next:stop ? (profile.barrier === "pain" ? "Reassess before returning to the painful movement." : "Rest until your symptoms settle before returning to training.") :
+      illness === "above" ? "Check symptoms again next session before considering progression." :
       recovery ? "Check readiness again next session before considering progression." :
       today[0] === goalAction ? focus : [goalAction, focus].filter(Boolean).join(" "),
-    alternative:stop || signals.caution ? null : trainerAlternative(profile, program)
+    alternative:stop || illness || signals.caution ? null : trainerAlternative(profile, program, context)
   };
 }
 
@@ -161,7 +184,7 @@ function trainerHistoryHTML({checkins, workouts}, escape, limit = 6) {
       const {profile, plan} = entry;
       return `<details class="trainer-entry"><summary>${date} · ${name(entry.program)} · Trainer check-in</summary>
         <p>${trainerSessionLabel(entry.sessionKey)} · ${escape(trainerFit[profile.fit])} · ${escape(trainerGoals[profile.goal])}</p>
-        <p>${escape([trainerBarrier[profile.barrier], trainerFocus[profile.focus], profile.exercise,
+        <p>${escape([trainerBarrier[profile.barrier], profile.illness && profile.illness !== "none" ? `Illness: ${trainerIllness[profile.illness] ?? profile.illness}` : "", trainerFocus[profile.focus], profile.exercise,
           profile.minutes ? `${profile.minutes} min available` : ""].filter(Boolean).join(" · "))}</p>
         ${profile.change ? `<p><strong>What to change</strong> ${escape(profile.change)}</p>` : ""}
         ${profile.direction ? `<p><strong>Future programming</strong> ${escape(profile.direction)}</p>` : ""}

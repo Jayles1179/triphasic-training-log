@@ -140,7 +140,10 @@ check("a retaken assessment replaces the recommendation, and membership includes
   database.prepare("SELECT program FROM entitlements WHERE user_id = ? ORDER BY program").all(A.account.id).map(r => r.program).join() ===
     ["alloy", "athlete", "cobalt", "conjugate", "essentials", "functional", "furnace", "ignition", "rpe", "tut"].join() &&
   database.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").get(A.account.id).program === "functional");
-check("the assessment offers two alternatives", Array.isArray(assess.data.alternatives) && assess.data.alternatives.length === 2);
+check("the assessment offers only eligible alternatives (fewer than two is allowed)",
+  Array.isArray(assess.data.alternatives) && assess.data.alternatives.length <= 2 &&
+  assess.data.alternatives.every(id => ["essentials", "functional", "tut", "furnace"].includes(id)) &&
+  assess.data.alternatives.join() === "essentials");
 const ent = database.prepare("SELECT program FROM entitlements WHERE user_id = ?").all(A.account.id).map(r => r.program);
 check("assessment assigns the program (home program set once, entitlement current)", ent.includes("functional") &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(A.account.id).program === "essentials");

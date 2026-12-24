@@ -63,7 +63,88 @@ const cgaProgramMatch = (() => {
   const EXPERIENCE = ["new", "returning", "intermediate", "advanced"];
   const GOALS = ["strength", "health", "everyday", "fat_loss", "muscle", "conditioning", "sport", "speed"];
   const EQUIPMENT = ["full_gym", "home_gym", "dumbbells", "minimal"];
-  const LIMITS = ["none", "lower_back", "knee", "shoulder", "hip", "other"];
+  const LIMITS = ["none", "lower_back", "knee", "shoulder", "hip", "other", "unknown"];
+  // One eligibility table drives every path that can name a program
+  // (the coach switcher, Find My Program, onboarding, profile match and
+  // coach alternatives). Missing data lowers the choice, never raises it.
+  const PROGRAM_RULES = {
+    essentials: { rank: 0, equip: 0, days: 2, minutes: 15, foundational: true },
+    functional: { rank: 0, equip: 1, days: 2, minutes: 30, foundational: true },
+    tut: { rank: 0, equip: 1, days: 2, minutes: 30, foundational: true },
+    furnace: { rank: 0, equip: 1, days: 2, minutes: 10, foundational: true },
+    rpe: { rank: 0, equip: 3, days: 3, minutes: 45, foundational: false },
+    alloy: { rank: 2, equip: 3, days: 3, minutes: 45, foundational: false },
+    athlete: { rank: 2, equip: 2, days: 3, minutes: 45, foundational: false },
+    conjugate: { rank: 3, equip: 3, days: 4, minutes: 60, foundational: false },
+    ignition: { rank: 2, equip: 3, days: 3, minutes: 45, foundational: false },
+    cobalt: { rank: 2, equip: 3, days: 3, minutes: 40, foundational: false },
+    triphasic: { rank: 2, equip: 3, days: 3, minutes: 45, foundational: false },
+    megan: { rank: 0, equip: 1, days: 2, minutes: 20, foundational: true }
+  };
+  const EXPERIENCE_RANK = { new: 0, returning: 1, intermediate: 2, advanced: 3 };
+  const EQUIPMENT_RANK = { minimal: 0, dumbbells: 1, home_gym: 2, full_gym: 3, gym: 3 };
+  const TIME_CONTEXT = { short: { daysPerWeek: 2, minutes: 30 }, standard: { daysPerWeek: 3, minutes: 45 }, more: { daysPerWeek: 4, minutes: 60 } };
+  const GOAL_TO_FINDER = { strength: "strength", muscle: "muscle", speed: "speed", sport: "sport", conditioning: "conditioning", fat_loss: "conditioning", everyday: "everyday", health: "everyday", joints: "joints" };
+  const FOUNDATIONAL = Object.keys(PROGRAM_RULES).filter(id => PROGRAM_RULES[id].foundational);
+  function eligibilityContext(source = {}, extra = {}) {
+    const year = extra.currentYear ?? new Date().getFullYear();
+    const rawScreening = extra.screening !== undefined ? extra.screening : source.screening;
+    const screening = rawScreening && typeof rawScreening === "object" ? {
+      status: rawScreening.status ?? "unscreened", coachCleared: !!rawScreening.coachCleared,
+      birthYear: rawScreening.birthYear ?? null, over45: rawScreening.over45 ?? null,
+      underage: !!rawScreening.underage
+    } : null;
+    const birthYear = source.birthYear ?? extra.birthYear ?? screening?.birthYear ?? null;
+    const age = extra.age ?? source.age ?? (Number.isInteger(birthYear) ? year - birthYear : null);
+    const time = source.time && TIME_CONTEXT[source.time] ? TIME_CONTEXT[source.time] : null;
+    const singleGoal = source.goal ?? extra.goal;
+    const goals = Array.isArray(source.goals) ? source.goals :
+      (Array.isArray(extra.goals) ? extra.goals : (singleGoal ? [singleGoal] : null));
+    const limitations = Array.isArray(source.limitations) ? source.limitations :
+      (Array.isArray(extra.limitations) ? extra.limitations : null);
+    const sourceMinutes = Number(source.minutes), extraMinutes = Number(extra.minutes);
+    return {
+      age,
+      over45: extra.over45 ?? source.over45 ?? screening?.over45 ?? (age != null ? age >= 45 : null),
+      screening, underage: !!(extra.underage ?? source.underage ?? screening?.underage),
+      experience: source.experience ?? extra.experience ?? null,
+      equipment: source.equipment ?? extra.equipment ?? null,
+      goals,
+      daysPerWeek: Number.isInteger(source.daysPerWeek) ? source.daysPerWeek :
+        (Number.isInteger(extra.daysPerWeek) ? extra.daysPerWeek : (time ? time.daysPerWeek : null)),
+      minutes: Number.isFinite(sourceMinutes) && sourceMinutes > 0 ? sourceMinutes :
+        (Number.isFinite(extraMinutes) && extraMinutes > 0 ? extraMinutes : (time ? time.minutes : null)),
+      limitations
+    };
+  }
+  function eligibility(program, raw = {}) {
+    const rule = PROGRAM_RULES[program];
+    if (!rule) return {ok:false, reasons:["Unknown program."]};
+    const ctx = eligibilityContext(raw, raw);
+    const reasons = [];
+    if (ctx.underage || (ctx.age != null && ctx.age < 18)) reasons.push("CGA Athletics programs are for adults 18 and over.");
+    const rank = EXPERIENCE_RANK[ctx.experience] ?? 0;
+    if (rank < rule.rank) reasons.push(rule.rank >= 3 ? "Built for experienced barbell lifters." : "Built for people training consistently for a year or more.");
+    const equip = EQUIPMENT_RANK[ctx.equipment] ?? 0;
+    if (equip < rule.equip) reasons.push(rule.equip >= 3 ? "Needs a full gym." : rule.equip >= 2 ? "Needs a barbell and rack or a full gym." : "Needs dumbbells or kettlebells.");
+    const days = ctx.daysPerWeek ?? 2;
+    const minutes = ctx.minutes ?? 20;
+    if (days < rule.days) reasons.push(`Needs ${rule.days} training days a week.`);
+    if (minutes < rule.minutes) reasons.push(`Needs about ${rule.minutes} minutes a session.`);
+    const limitationsKnown = Array.isArray(ctx.limitations) && ctx.limitations.length > 0 && !ctx.limitations.includes("unknown");
+    const limited = limitationsKnown ? ctx.limitations.some(limit => limit !== "none") : true;
+    if (limited && !rule.foundational) reasons.push("Higher-demand movements need an all-level program with listed alternatives until limitations are known.");
+    const screening = ctx.screening;
+    const screeningRestricted = !screening || (!screening.coachCleared && screening.status !== "cleared") || !!screening.underage;
+    if (screeningRestricted && !rule.foundational) reasons.push("Screening clearance is needed before this program.");
+    if (ctx.age != null && ctx.age >= 65 && !rule.foundational) reasons.push("For ages 65 and over, start with an all-level program.");
+    const over45Restricted = ctx.over45 !== false && !screening?.coachCleared;
+    if (over45Restricted && rule.rank >= 2) reasons.push("Over 45 without coach clearance, stay with an all-level program.");
+    return {ok: reasons.length === 0, reasons};
+  }
+  function firstEligible(list, ctx, exclude = "") {
+    return [...new Set(list)].find(id => id && id !== exclude && Object.hasOwn(PROGRAM_RULES, id) && eligibility(id, ctx).ok) ?? null;
+  }
   // Lifestyle and sport are routes into existing templates, not new programs.
   const PATHWAYS = [["sport","Athletic performance"],["work","Strength for work"],["busy","Fitness for a busy life"],["strength","Build strength and confidence"],["active","Active for life"],["adaptive","Adaptive fitness"]];
   const SPORTS = [["none","No specific sport"],["football","Football"],["basketball","Basketball"],["baseball","Baseball / softball"],["volleyball","Volleyball"],["soccer","Soccer"],["hockey","Hockey / field hockey"],["lacrosse","Lacrosse"],["track","Track & field"],["endurance","Cross country / distance running / cycling"],["swimming","Swimming"],["tennis","Tennis / racket sports"],["wrestling","Wrestling / combat sports"],["other","Other / all-around athlete"]];
@@ -95,17 +176,19 @@ const cgaProgramMatch = (() => {
     if (!Number.isInteger(a.readiness) || a.readiness < 1 || a.readiness > 10) return {ok:false, error:"Rate how you feel today."};
     return validContext(a);
   }
-  function recommend(a, currentYear) {
+  function recommend(a, currentYear, extra = {}) {
     const age = currentYear - a.birthYear;
     if (age < 18) {
-      return {underage:true, program:null, reasons:["CGA Athletics programs are for adults 18 and over. Your account is on hold — no charge applies to a program you can’t use, and you can delete the account in Profile."]};
+      return {underage:true, program:null, alternatives:[], reasons:["CGA Athletics programs are for adults 18 and over. Your account is on hold — no charge applies to a program you can’t use, and you can delete the account in Profile."]};
     }
+    const eligibleCtx = eligibilityContext({...a, birthYear:a.birthYear}, {...extra, currentYear});
     const goals = new Set(a.goals);
-    const limited = !a.limitations.includes("none");
+    const limitationsKnown = Array.isArray(a.limitations) && a.limitations.length > 0 && !a.limitations.includes("unknown");
+    const limited = limitationsKnown ? a.limitations.some(limit => limit !== "none") : true;
     const beginner = a.experience === "new" || a.experience === "returning";
     const advanced = a.experience === "advanced";
     const barbellAccess = a.equipment === "full_gym" || a.equipment === "home_gym";
-    const lowRecovery = a.sleepHours < 6 || a.stress === "high" || a.jobTier === 3;
+    const lowRecovery = (Number.isFinite(a.sleepHours) && a.sleepHours < 6) || a.stress === "high" || a.jobTier === 3;
     const reasons = [];
     let program;
     const context = a.pathway != null;
@@ -174,26 +257,49 @@ const cgaProgramMatch = (() => {
       reasons.push("Height and bodyweight give coaching context only. Effort is governed by screening, readiness and logged RPE, not body size.");
     } else reasons.push(`It fits ${a.daysPerWeek} day${a.daysPerWeek === 1 ? "" : "s"} a week and about ${a.minutes} minutes a session.`);
     if (!barbellAccess) reasons.push("Exercises that need equipment you don’t have use their listed alternatives.");
+    if (!eligibility(program, eligibleCtx).ok) {
+      const fallback = firstEligible([...ALTERNATES[program], ...FOUNDATIONAL], eligibleCtx, program);
+      if (fallback) {
+        program = fallback;
+        reasons.push("The first match does not fit your current safety, experience, equipment or time limits, so CGA Coach suggests " + PROGRAMS[program].name + " first.");
+      }
+    }
+    const alternatives = [...new Set(ALTERNATES[program] ?? [])]
+      .filter(id => id !== program && PROGRAMS[id] && eligibility(id, eligibleCtx).ok).slice(0, 2);
     if (lowRecovery) reasons.push("Your sleep, stress or work load is high, so the daily readiness check-in will scale sessions down on harder days.");
-    if (a.readiness <= 4) reasons.push("You’re feeling run down today — your first session starts at the lighter readiness tier.");
+    if (Number.isFinite(a.readiness) && a.readiness <= 4) reasons.push("You’re feeling run down today — your first session starts at the lighter readiness tier.");
     if (age >= 45) reasons.push("Over 45, the safety screening keeps effort capped until you’re cleared.");
     if (limited) reasons.push("You noted a limitation: swap any exercise that hurts for its listed alternative, and talk to a medical professional about pain.");
     return {underage:false, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons,
-      alternatives:ALTERNATES[program].slice(0, 2)};
+      alternatives};
   }
   // Read-only match from the web member profile: no invented medical answers,
   // no load prescription, and no entitlement or screening changes.
-  function profileMatch(p, currentYear = new Date().getFullYear()) {
+  function profileMatch(p, currentYear = new Date().getFullYear(), extra = {}) {
     if (!p || typeof p !== "object") return {ok:false,error:"Complete your profile."};
     const ctx = validContext(p);
     if (!ctx.ok) return ctx;
+    const limitations = Array.isArray(p.limitations) && p.limitations.length ? p.limitations : ["unknown"];
     const a = {...p, minutes:p.minutes ?? (p.daysPerWeek <= 2 ? 30 : 45),
-      daysPerWeek:Math.max(2,Math.min(6,p.daysPerWeek)), limitations:["none"],
-      sleepHours:7, stress:"moderate", readiness:7};
-    const checked = validate(a);
+      daysPerWeek:Math.max(2,Math.min(6,p.daysPerWeek)), limitations};
+    // Validate the profile shape with placeholders, but never feed invented
+    // sleep, stress or readiness answers into the recommendation.
+    const checked = validate({...a, sleepHours:7, stress:"moderate", readiness:7});
     if (!checked.ok) return checked;
-    const result = recommend({...a,daysPerWeek:p.daysPerWeek},currentYear);
-    return {...result,ok:!result.underage,error:result.underage ? "CGA Athletics programs are for adults 18 and over." : undefined};
+    const result = recommend({...a, sleepHours:p.sleepHours, stress:p.stress, readiness:p.readiness,
+      daysPerWeek:p.daysPerWeek}, currentYear, extra);
+    return {...result, ok:!result.underage, error:result.underage ? "CGA Athletics programs are for adults 18 and over." : undefined,
+      limitationsKnown:Array.isArray(p.limitations) && p.limitations.length > 0 && !p.limitations.includes("unknown")};
+  }
+  function recommendFromContext(raw = {}, extra = {}) {
+    const ctx = eligibilityContext(raw, extra);
+    const goal = (Array.isArray(ctx.goals) ? ctx.goals.map(value => GOAL_TO_FINDER[value]).find(Boolean) : null) ?? "everyday";
+    const experience = ctx.experience ?? "new";
+    const equipment = {full_gym:"gym", home_gym:"gym", dumbbells:"dumbbells", minimal:"minimal", gym:"gym"}[ctx.equipment] ?? "minimal";
+    const time = (ctx.daysPerWeek ?? 2) <= 2 || (ctx.minutes ?? 20) <= 30 ? "short" : (ctx.daysPerWeek ?? 3) >= 4 ? "more" : "standard";
+    const memberContext = {...raw, age:ctx.age, birthYear:raw.birthYear ?? extra.birthYear ?? ctx.screening?.birthYear ?? null,
+      screening:ctx.screening, limitations:ctx.limitations, experience:ctx.experience, equipment:ctx.equipment, goals:ctx.goals, underage:ctx.underage};
+    return quickMatch({goal, experience, equipment, time}, memberContext);
   }
   // Two "also a good fit" programs for each recommendation: the next
   // closest goals, so a member who has every program can see where to
@@ -217,11 +323,20 @@ const cgaProgramMatch = (() => {
     equipment:[["gym", "A gym with barbells"], ["dumbbells", "Dumbbells or kettlebells"], ["minimal", "Bands & bodyweight"]],
     time:[["short", "2 days, or 30 minutes or less"], ["standard", "3 days, 45–60 minutes"], ["more", "4+ days, an hour"]]
   };
-  function quickMatch(answers) {
+  function quickMatch(answers, memberContext = {}) {
     const pick = (key, value) => FINDER[key].some(([id]) => id === value) ? value : null;
     const goal = pick("goal", answers?.goal), experience = pick("experience", answers?.experience);
     const equipment = pick("equipment", answers?.equipment), time = pick("time", answers?.time);
     if (!goal || !experience || !equipment || !time) return {ok:false, error:"Answer all four questions."};
+    const mc = memberContext?.profile ? {...memberContext.profile, ...memberContext} : (memberContext ?? {});
+    const timeCtx = TIME_CONTEXT[time];
+    const rawCtx = {...mc, goal, experience, equipment, time,
+      daysPerWeek:timeCtx.daysPerWeek, minutes:timeCtx.minutes,
+      limitations:mc.limitations ?? null, birthYear:mc.birthYear ?? null};
+    const ctx = eligibilityContext(rawCtx, rawCtx);
+    if (ctx.underage || (ctx.age != null && ctx.age < 18)) {
+      return {ok:false, underage:true, program:null, alternatives:[], error:"CGA Athletics programs are for adults 18 and over."};
+    }
     const beginner = experience === "new" || experience === "returning";
     const gym = equipment === "gym";
     const reasons = [];
@@ -269,9 +384,21 @@ const cgaProgramMatch = (() => {
     // wants speed still sees the speed programs as where to go next.
     const goalPrograms = {strength:["rpe", "tut"], muscle:["cobalt", "tut"], speed:["functional", "ignition"], sport:["functional", "athlete"],
       conditioning:["furnace", "alloy"], everyday:["functional", "essentials"], joints:["tut", "functional"]}[goal];
-    const alternatives = [...goalPrograms, ...ALTERNATES[program]].filter((id, index, list) => id !== program && list.indexOf(id) === index).slice(0, 2);
+    const originalProgram = program;
+    if (!eligibility(program, ctx).ok) {
+      const fallback = firstEligible([...goalPrograms, ...ALTERNATES[program], ...FOUNDATIONAL], ctx, program);
+      if (fallback) {
+        program = fallback;
+        reasons.push("The first match does not fit your current safety, experience, equipment or time limits, so CGA Coach suggests " + PROGRAMS[program].name + " first.");
+      } else {
+        return {ok:false, program:null, alternatives:[], error:"No program fits your current safety, experience, equipment or time limits. Talk to your coach."};
+      }
+    }
+    const alternatives = [...new Set([...goalPrograms, ...(ALTERNATES[originalProgram] ?? []), ...(ALTERNATES[program] ?? [])])]
+      .filter(id => id !== program && PROGRAMS[id] && eligibility(id, ctx).ok).slice(0, 2);
     return {ok:true, program, name:PROGRAMS[program].name, summary:PROGRAMS[program].summary, reasons, alternatives};
   }
-  return {PROGRAMS, CATEGORIES, DETAILS, FINDER, GLOSSARY, PATHWAYS, SPORTS, categoryOf, validate, recommend, quickMatch, profileMatch};
+  return {PROGRAMS, CATEGORIES, DETAILS, FINDER, GLOSSARY, PATHWAYS, SPORTS, LIMITS, categoryOf, validate, recommend,
+    quickMatch, profileMatch, eligibility, eligibilityContext, recommendFromContext, PROGRAM_RULES, FOUNDATIONAL};
 })();
 if (typeof module !== "undefined") module.exports = cgaProgramMatch;

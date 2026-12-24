@@ -122,6 +122,7 @@ function renderAboutYou() {
       <fieldset><legend>How physical is your work?</legend><div class="cga-about-choices">${[1, 2, 3].map(v => cgaAboutChoice("jobTier", v, L.jobTier[v], d.jobTier === v)).join("")}</div></fieldset>
       <fieldset><legend>Days a week you usually train</legend><div class="cga-about-days">${[1, 2, 3, 4, 5, 6, 7].map(v => cgaAboutChoice("daysPerWeek", v, String(v), d.daysPerWeek === v)).join("")}</div></fieldset>
       <fieldset><legend>Equipment you can use</legend><div class="cga-about-choices">${R.EQUIPMENT.map(v => cgaAboutChoice("equipment", v, L.equipment[v], d.equipment === v)).join("")}</div></fieldset>
+      <fieldset><legend>Any areas to work around? <small>(optional; choose any, or none)</small></legend><div class="cga-about-choices">${["none","lower_back","knee","shoulder","hip","other"].map(v => cgaAboutChoice("limitations", v, L.limitations[v], Array.isArray(d.limitations) && d.limitations.includes(v), "checkbox")).join("")}</div></fieldset>
       <details class="cga-about-why"><summary>How CGA uses this</summary><ul>${R.profileUses.map(([k, v]) => `<li><strong>${escapeHTML(k)}.</strong> ${escapeHTML(v)}</li>`).join("")}</ul>
         <p>Your profile is private to your account, is never shown to other members, and is deleted with your account. Screening, age limits, coach clearance and effort limits always still apply.</p></details>
       <p class="cga-about-error" role="alert">${escapeHTML(cgaAboutState.error)}</p>
@@ -145,7 +146,8 @@ function cgaAboutRead(form) {
     experience: data.get("experience") ?? undefined, goals: data.getAll("goals"),
     jobTier: num("jobTier"), daysPerWeek: num("daysPerWeek"), equipment: data.get("equipment") ?? undefined,
     ...(data.get("pathway") ? {pathway:data.get("pathway"),sport:data.get("sport") || "none"} : {}),
-    ...(num("minutes") != null ? {minutes:num("minutes")} : {})
+    ...(num("minutes") != null ? {minutes:num("minutes")} : {}),
+    ...(data.getAll("limitations").filter(v => R.LIMITS.includes(v)).length ? {limitations:data.getAll("limitations").filter(v => R.LIMITS.includes(v))} : {})
   };
 }
 document.addEventListener("change", event => {
