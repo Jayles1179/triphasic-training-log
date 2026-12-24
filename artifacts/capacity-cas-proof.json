@@ -1,0 +1,13 @@
+{
+  "fixture": true,
+  "scope": "synthetic-only-no-agent-or-production-dispatch",
+  "revision": 1,
+  "owner": "synthetic-successor",
+  "pendingAck": true,
+  "resumeFrom": {
+    "owner": "synthetic-source",
+    "ref": "fixture-checkpoint-1",
+    "head": "a759240e3432dc59388c9b310956fcbdc493f4d4",
+    "version": 1
+  }
+}
