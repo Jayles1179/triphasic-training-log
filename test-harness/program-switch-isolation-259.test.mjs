@@ -156,6 +156,33 @@ test("an active workout blocks confirmed program selection",async()=>{
  assert.equal(await selected(updateCookie(first,response)),"rpe");
  assert.deepEqual(snapshot(),before);
 });
+// A persisted unfinished workout elsewhere must prevent abandoning it,
+// not trap recovery of the sole exact target that owns that workout.
+const pausedFixture=()=>({sessions:{"0-0":{workoutStartedAt:Date.now()-120000,workoutPausedAt:Date.now()-60000,workoutElapsedMs:60000,sets:{squat:{"0":{load:100,value:5,rpe:5,done:true}}}}}});
+test("a member with no unfinished current workout can return to the sole unfinished target and recover it intact",async()=>{
+ seed();const target=pausedFixture(),id=A.id+":ignition";
+ db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run(JSON.stringify(target),id);
+ const before=snapshot(),form=await confirmedForm(first,"ignition");
+ assert.ok(form);
+ const response=await send(form.path,{cookie:first,method:"POST",form:form.form});
+ assert.deepEqual(snapshot(),before,"return must preserve workout and history");
+ assert.equal(response.status,303,"sole unfinished target must remain reachable");
+ const cookie=updateCookie(first,response);assert.equal(await selected(cookie),"ignition");
+ const proof=await contextFor(cookie,"ignition"),read=await boundJournal(cookie,proof);
+ assert.deepEqual(read.data.sessions["0-0"],target.sessions["0-0"]);
+});
+test("returning to an unfinished target remains blocked if another program is also unfinished",async()=>{
+ seed();const extraId=A.id+":cobalt";
+ db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run(JSON.stringify(pausedFixture()),A.id+":ignition");
+ db.prepare("INSERT INTO training_logs(user_id,data) VALUES(?,?)").run(extraId,JSON.stringify(pausedFixture()));
+ try{
+  const before=snapshot(),form=await confirmedForm(first,"ignition");assert.ok(form);
+  const response=await send(form.path,{cookie:first,method:"POST",form:form.form});
+  assert.ok(denied(response.status));
+  assert.equal(await selected(updateCookie(first,response)),"rpe");
+  assert.deepEqual(snapshot(),before);
+ }finally{db.prepare("DELETE FROM training_logs WHERE user_id=?").run(extraId);}
+});
 for(const [label,cookie] of [["different program",second],["different signed-in account",other]]){
  for(const [route,method,body] of [
   ["/api/journal","GET",undefined],
