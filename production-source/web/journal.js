@@ -23,7 +23,7 @@ function readJournalCache() {
   }
 }
 function readLegacyJournal() {
-  if (previewMode) return null;
+  if (previewMode||journalPageContext) return null;
   try {
     const previous = JSON.parse(localStorage.getItem(legacyJournalKey));
     if (Object.keys(previous?.sessions ?? {}).length || Object.keys(previous?.conditioning ?? {}).length) {
@@ -92,8 +92,8 @@ let journalContextHeld=false;
 function journalHold(message,conflict=false){
  journalContextHeld=true;
  if(conflict)journalConflict=true;
- saveJournalCache();
- journalStatus.textContent=message+" ";
+ const stored=saveJournalCache();
+ journalStatus.textContent=stored?message+" ":"Sync paused. Keep this tab open; edits could not be saved to device storage. ";
  const support=document.createElement("a");support.href="https://cgaathletics.fit/support";support.textContent="Get help with saved edits.";
  journalStatus.append(support);
 }
