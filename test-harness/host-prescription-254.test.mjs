@@ -92,7 +92,7 @@ async function loadApp(cookie) {
 
 
 test("actual authenticated shell effective tempo cap and RPE circuit order/rest",async()=>{
-  let jay,rpe;
+  let jay,rpe,tempered;
   try {
     jay=await loadApp(await signin(JASON_PIN));
     assert.ok(jay.window.document.querySelector(".exercise"),"actual workout DOM");
@@ -142,5 +142,77 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
         assert.deepEqual(cards.map(c=>Number(c.dataset.restSeconds)),[...Array(stations-1).fill(20),60]);
       }
     }
-  } finally {jay?.window.close();rpe?.window.close();await new Promise(resolve=>server.close(resolve));database.close();}
+    // Normal LOW anchor workouts: only the three main stations cycle.
+    // The optional extra and mobility retain their authored positions.
+    for(const [day,anchor] of [[0,"squat"],[1,"press"],[2,"hinge"]]){
+      v.__day=day;v.__anchor=anchor;
+      holder.innerHTML=v.eval('state.week=0;state.day=window.__day;state.sessions[keyFor(0,state.day)]={sets:{},band:"low",anchor:window.__anchor};renderSession()');
+      const blocks=Array.from(holder.querySelectorAll("[data-rpe-circuit-round]"));
+      assert.equal(blocks.length,3,anchor);
+      const expected=JSON.parse(v.eval('JSON.stringify(getSession(0,state.day,currentRecord()).exercises.filter(e=>e.group==="A"&&!e.optional).map(e=>e.id))'));
+      assert.equal(expected.length,3);
+      for(let i=0;i<blocks.length;i++){
+        const cards=Array.from(blocks[i].querySelectorAll(".set-card"));
+        assert.deepEqual(cards.map(c=>c.dataset.rowExercise),expected);
+        assert.deepEqual(cards.map(c=>Number(c.dataset.rowSet)),[i,i,i]);
+        assert.deepEqual(cards.map(c=>Number(c.dataset.restSeconds)),[20,20,60]);
+      }
+      const remaining=Array.from(holder.querySelectorAll(".set-card")).filter(c=>!c.closest("[data-rpe-circuit-round]"));
+      assert.equal(remaining.length,3);
+      assert.equal(remaining.at(-1).dataset.rowExercise,"rpe-mobility");
+      assert.equal(remaining[0].dataset.rowExercise,remaining[1].dataset.rowExercise);
+      assert.ok(!expected.includes(remaining[0].dataset.rowExercise));
+      // Real timer start in the normal anchor workout, not merely metadata.
+      v.eval("renderWorkoutView()");
+      const actualLow=v.document.querySelector("[data-rpe-circuit-round]");
+      const lowCards=Array.from(actualLow.querySelectorAll(".set-card"));
+      v.__card=lowCards[0];v.eval("startSetRest(window.__card)");
+      assert.ok(v.eval("activeRest.end-Date.now()")>19000 && v.eval("activeRest.end-Date.now()")<=20000);
+      v.__card=lowCards.at(-1);v.eval("startSetRest(window.__card)");
+      assert.ok(v.eval("activeRest.end-Date.now()")>59000 && v.eval("activeRest.end-Date.now()")<=60000);
+      v.eval("stopRest()");
+      for(const week of [0,2]){
+        v.__week=week;
+        holder.innerHTML=v.eval('state.week=window.__week;state.sessions[keyFor(state.week,state.day)]={sets:{},band:"mid",anchor:window.__anchor};renderSession()');
+        const midPlan=JSON.parse(v.eval('JSON.stringify(getSession(state.week,state.day,currentRecord()).exercises)'));
+        const midStations=midPlan.filter(e=>e.group==="A"&&!e.optional);
+        const midMain=midPlan.filter(e=>!midStations.some(x=>x.id===e.id));
+        const midRounds=Array.from(holder.querySelectorAll("[data-rpe-circuit-round]"));
+        assert.equal(midMain.length,1);assert.equal(midStations.length,4);
+        assert.equal(midRounds.length,Math.max(...midStations.map(e=>e.sets)));
+        const midCards=Array.from(holder.querySelectorAll(".set-card"));
+        assert.ok(midCards.slice(0,midMain[0].sets).every(c=>c.dataset.rowExercise===midMain[0].id&&!c.closest("[data-rpe-circuit-round]")));
+        assert.equal(midCards[midMain[0].sets].closest("[data-rpe-circuit-round]"),midRounds[0]);
+        for(let i=0;i<midRounds.length;i++){
+          const cards=Array.from(midRounds[i].querySelectorAll(".set-card")),plan=midStations.filter(e=>e.sets>i);
+          assert.deepEqual(cards.map(c=>c.dataset.rowExercise),plan.map(e=>e.id));
+          assert.deepEqual(cards.map(c=>Number(c.dataset.rowSet)),Array(plan.length).fill(i));
+          assert.deepEqual(cards.map(c=>Number(c.dataset.restSeconds)),[...Array(plan.length-1).fill(20),60]);
+        }
+      }
+      holder.innerHTML=v.eval('state.week=0;state.sessions[keyFor(0,state.day)]={sets:{},band:"high",anchor:window.__anchor};renderSession()');
+      assert.equal(holder.querySelectorAll("[data-rpe-circuit-round]").length,0,"HIGH anchor stays existing straight and paired rules");
+      const highPlan=JSON.parse(v.eval('JSON.stringify(getSession(0,state.day,currentRecord()).exercises)'));
+      const highCards=Array.from(holder.querySelectorAll(".set-card"));
+      assert.equal(highCards.length,highPlan.reduce((sum,e)=>sum+e.sets,0));
+      assert.ok(highCards.slice(0,highPlan[0].sets).every(c=>c.dataset.rowExercise===highPlan[0].id));
+    }
+    const owner=await signin(JASON_PIN);
+    const created=await (await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create",name:"Synthetic Tempered",program:"conjugate"}),redirect:"manual"})).text();
+    const pin=created.match(/<strong>(\d{6})<\/strong>/)?.[1];assert.ok(pin);
+    const cookie=await signin(pin);
+    const screened=await(await fetch(origin+"/api/screening",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie,Origin:origin},body:JSON.stringify({birthYear:1990,underage:false,answers:[false,false,false,false,false,false,false],attested:true})})).json();
+    assert.equal(screened.status,"cleared");
+    tempered=await loadApp(cookie);
+    const t=tempered.window;
+    t.eval('state.week=0;state.day=0;state.sessions[keyFor(0,0)]={sets:{},band:"high"};renderWorkoutView()');
+    const tip=t.document.querySelector('[data-info-tip="conj-topset"]');
+    assert.ok(tip,"authored ME Top set button is real DOM");
+    tip.click();
+    assert.ok(await until(()=>t.document.querySelector("#view").textContent.includes("Your heaviest clean set of the day")));
+    // Deliberately hostile arbitrary markup must remain text.
+    t.__unsafe={detail:'<img src=x onerror="alert(1)"> RPE cap 8',cap:5,readinessCapFrom:8};
+    const unsafe=t.document.createElement("div");unsafe.innerHTML=t.eval("cgaEffectiveDetailHTML(window.__unsafe)");
+    assert.equal(unsafe.querySelector("img"),null);assert.match(unsafe.textContent,/RPE cap 5/);
+  } finally {jay?.window.close();rpe?.window.close();tempered?.window.close();await new Promise(resolve=>server.close(resolve));database.close();}
 });

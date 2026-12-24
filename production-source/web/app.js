@@ -493,6 +493,17 @@ function cgaEffectiveDetail(exercise) {
   const cap=Number(exercise.cap);
   return detail.replace(/\bRPE\s*(?:cap\s*|[≤<]\s*)?(\d+(?:\.\d+)?)(?:\s*[–-]\s*(\d+(?:\.\d+)?))?(?:\s+or less)?/gi,(m,lo,hi)=>Number(hi??lo)>cap?"RPE cap "+cap:m);
 }
+// The only authored HTML in exercise detail is the shell-generated info
+// button. Escape all text and re-emit only exact known static tip buttons;
+// arbitrary markup, unknown tip keys and modified attributes stay text.
+function cgaEffectiveDetailHTML(exercise) {
+  const detail=cgaEffectiveDetail(exercise);
+  const buttonPattern=/(<button type="button" class="info-tip-button" data-info-tip="[a-z0-9-]+" aria-expanded="(?:true|false)" aria-label="What does this mean\?">i<\/button>)/g;
+  return detail.split(buttonPattern).map(part=>{
+    const key=part.match(/^<button type="button" class="info-tip-button" data-info-tip="([a-z0-9-]+)" aria-expanded="(?:true|false)" aria-label="What does this mean\?">i<\/button>$/)?.[1];
+    return key && Object.hasOwn(infoTips,key) ? infoButtonHTML(key) : escapeHTML(part);
+  }).join("");
+}
 function cgaEffectiveTempoGuidance(exercise) {
   if(!exercise.tempoGuidance)return "";
   if(!exercise.weighted)return "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.";
@@ -1052,7 +1063,7 @@ function setRecorded(exercise,row) {
   return exercise.medBall === true && row.done === true;
 }
 function prescription(exercise) {
-  return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${escapeHTML(cgaEffectiveDetail(exercise))}</p>`;
+  return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${cgaEffectiveDetailHTML(exercise)}</p>`;
 }
 // The RPE strip is a preview as you type and a bright, single-zone
 // confirmation after Complete Set. The number stays exactly as entered in
@@ -1371,7 +1382,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
     ${alreadyLogged || confirmed || skipped || currentRecord().finished ? "" : cgaRpePickerHTML(exercise,index,values.rpe)}
-    <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(cgaEffectiveDetail(exercise))}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(cgaEffectiveTempoGuidance(exercise))}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
+    <details class="technique"><summary>Technique &amp; coaching</summary><p>${cgaEffectiveDetailHTML(exercise)}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(cgaEffectiveTempoGuidance(exercise))}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished && typeof cgaVoiceRecognition !== "undefined" && cgaVoiceRecognition ? `<button type="button" class="button cga-voice-button" data-cga-voice-set>Log by voice</button>` : ""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
@@ -1567,11 +1578,19 @@ function pairedAccessoriesHTML(accessories, advice, originals) {
     exerciseHTML(block[0],advice[block[0].id],originals.get(block[0].id))).join("");
 }
 function rpeCircuitRowsHTML(session,advice,originals) {
-  const stations=session.exercises.filter(e=>!e.id.startsWith("rpe-cond-"));
-  const finishers=session.exercises.filter(e=>e.id.startsWith("rpe-cond-"));
-  if(!stations.length)return finishers.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
+  // The optional conditioning circuit includes all movement stations.
+  // Normal LOW anchor days have an authored group-A main circuit, then
+  // a separate optional extra and mobility flow. Normal MID days keep their
+  // straight-set anchor before the group-A accessory circuit. Never pull
+  // separate extras into rounds; honor adaptations/removals and set counts.
+  const isStation=e=>session.rpeCircuit ? !e.id.startsWith("rpe-cond-") : e.group==="A"&&!e.optional&&e.id!=="rpe-mobility";
+  const stations=session.exercises.filter(isStation);
+  const straight=session.exercises.filter(e=>!isStation(e));
+  if(!stations.length)return straight.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
+  const prefix=session.rpeCircuit||session.rpeBand!=="mid"?[]:straight;
+  const finishers=prefix.length?[]:straight;
   const rounds=Math.max(...stations.map(e=>e.sets));
-  let html="";
+  let html=prefix.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
   for(let index=0;index<rounds;index++){
     const active=stations.filter(e=>index<e.sets);
     html+=`<section class="exercise" data-rpe-circuit-round="${index+1}"><h3>Round ${index+1} of ${rounds}</h3><p class="superset-note">One set at each station, in order. Take about 20 seconds between stations and 60 seconds after the round.</p>`;
@@ -1592,7 +1611,7 @@ function sessionExercises(session) {
   const groupIds = session.contrast ? ["squat","cmj","db-jump","assisted"] : session.practice ? ["p-cmj","p-db","p-pogos"] : [];
   const advice = Object.fromEntries(session.exercises.map(item =>
     [item.id,recommendLift(state.sessions,state.week,state.day,item)]));
-  if (rpeProgram && session.rpeCircuit) return rpeCircuitRowsHTML(session,advice,originals);
+  if (rpeProgram && (session.rpeCircuit || (["low","mid"].includes(session.rpeBand) && session.rpeAnchor!=="conditioning"))) return rpeCircuitRowsHTML(session,advice,originals);
   if (ignitionProgram) {
     const strength = session.exercises.find(e => e.contrastRole === "strength");
     const power = session.exercises.find(e => e.contrastRole === "power");
@@ -2110,7 +2129,7 @@ function furnaceMovementsHTML(session) {
       <h3><span class="circuit-move-name">${swapLink(exercise)}</span></h3>
       <p class="prescription"><strong>${dose(exercise)}</strong> ${doseLabel}</p>
       ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : ""}
-      ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}<details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(cgaEffectiveDetail(exercise))}</p>${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}</details>
+      ${exercise.brief ? `<p class="circuit-brief">${escapeHTML(exercise.brief)}</p>` : ""}<details class="technique"><summary>Technique &amp; coaching</summary><p>${cgaEffectiveDetailHTML(exercise)}</p>${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}</details>
       ${inlineSwapsHTML(exercise,original)}
     </section>`;
   }).join("")}</div>`;
