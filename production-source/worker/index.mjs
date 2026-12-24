@@ -969,6 +969,11 @@ function confirmProgramPage(account,program,context,entitlements){
  })();
  </script></main></body></html>`);
 }
+function programSwitchHeld(request){
+ const message="Finish or reset the unfinished workout before switching programs.";
+ if(request.headers.get("Accept")?.includes("application/json")&&!request.headers.get("Accept")?.includes("text/html"))return json({error:message},409);
+ return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workout in progress · CGA Athletics</title><style>${pickerStyle}</style></head><body><main><h1>Workout in progress</h1><p>${message} Your program and saved history have not changed.</p><a class="finder-link" href="/">Return to workout</a><a class="finder-link" href="/programs">Back to programs</a><a class="finder-link" href="https://cgaathletics.fit/support">Contact CGA Support</a></main></body></html>`,{status:409,headers:{...responseHeaders,"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+}
 async function programsRoute(request,env,account,url){
  if(!["GET","POST"].includes(request.method))return json({error:"Method not allowed"},405);
  if(!account.member)return Response.redirect(new URL("/",url));
@@ -984,7 +989,7 @@ async function programsRoute(request,env,account,url){
   if(typeof wanted!=="string"||!memberProgram(wanted)||!entitlements.includes(wanted))return json({error:"Program not available"},403);
   if(typeof proof!=="string"||proof.length!==43||!constantTimeEqual(proof,await switchProof(wanted)))return journalContextError();
   if((resolved.kind!=="one"||resolved.program!==wanted)&&await accountWorkoutOpen(env,account,wanted))
-   return json({error:"Finish or reset the unfinished workout before switching programs."},409);
+   return programSwitchHeld(request);
   const cookie=PROGRAM_COOKIE+"="+wanted+"."+await sessionCookieValue(env.SESSION_SECRET,`program:${account.id}:${wanted}`)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age="+SESSION_MAX_AGE;
   return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/","Set-Cookie":cookie}});
  }
