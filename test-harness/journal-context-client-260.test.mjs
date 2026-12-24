@@ -116,12 +116,13 @@ async function page(cookie,cache){
  const dom=new JSDOM(html,{url:origin+"/",runScripts:"outside-only"}),w=dom.window;
  const key="triphasic-training-journal-v2:"+namespace;
  if(cache)w.localStorage.setItem(key,JSON.stringify(cache));
- let currentCookie=cookie,offline=false,loseACK=false,requests=[];
+ let currentCookie=cookie,offline=false,loseACK=false,readGate=null,requests=[];
  w.fetch=async(path,init={})=>{
   const url=new URL(path,origin);const headers=new Headers(init.headers??{});
   headers.set("Cookie",currentCookie);headers.set("Origin",origin);
   const method=init.method??"GET";requests.push({method,path:url.pathname,context:headers.has("X-CGA-Journal-Context"),revision:headers.has("X-CGA-Journal-Revision")});
   if(offline)throw Error("Synthetic network unavailable");
+  if(method==="GET"&&readGate){const gate=readGate;readGate=null;await gate;}
   const res=await worker.fetch(new Request(url,{method,headers,...(init.body===undefined?{}:{body:init.body})}),env);
   if(loseACK&&method==="PATCH"){loseACK=false;throw Error("Synthetic lost acknowledgement");}
   return res;
@@ -137,7 +138,7 @@ async function page(cookie,cache){
   const activeTab=()=>"workout";
   window.test={
    sync:synchronizeJournal,
-   note:(note)=>{state.sessions["0-0"]={...state.sessions["0-0"],note,finished:"2026-01-01T00:00:00Z"};saveJournalCache();},
+   note:(note,key="0-0")=>{state.sessions[key]={...state.sessions[key],note,finished:"2026-01-01T00:00:00Z"};saveJournalCache();},
    pause:()=>{state.sessions["0-1"]={workoutStartedAt:Date.now()};saveJournalCache();},
    reset:()=>{delete state.sessions["0-0"];queueJournalReset("0-0");saveJournalCache();},
    status:()=>journalStatus.textContent,
@@ -149,7 +150,7 @@ async function page(cookie,cache){
    schedule:scheduleJournalSync
   };
  `);
- return {w,t:w.test,requests,key,setCookie:c=>{currentCookie=c;},offline:v=>offline=v,loseACK:()=>loseACK=true,close:()=>w.close()};
+ return {w,t:w.test,requests,key,setCookie:c=>{currentCookie=c;},offline:v=>offline=v,loseACK:()=>loseACK=true,holdNextRead:()=>{let release;readGate=new Promise(r=>release=r);return release;},close:()=>w.close()};
 }
 const settle=async p=>{await p.t.sync();await p.t.sync();};
 const nextTick=()=>new Promise(r=>setTimeout(r,15));
@@ -216,4 +217,39 @@ test("dirty or active local workout prevents direct My programs click",async()=>
   assert.equal(event.defaultPrevented,true);
   assert.match(p.t.status(),/finish or reset/i);
  }finally{p.close();}
+});
+
+test("fresh journal bootstrap persists actual raw program/version and safely merges disjoint new session after first read stalls",async()=>{
+ const m=await member("Synthetic bootstrap",false),cookie=m.cookie,writer=await page(cookie);
+ try{await settle(writer);assert.equal(dbData(m.id).program,"rpe");assert.equal(dbData(m.id).programVersion,"fixture");
+  writer.t.note("existing authoritative");await writer.t.sync();
+ }finally{writer.close();}
+ const fresh=await page(cookie);
+ try{const release=fresh.holdNextRead(),pending=fresh.t.sync();fresh.t.note("new disjoint session","0-1");release();await pending;await settle(fresh);
+  const saved=dbData(m.id);assert.equal(saved.sessions["0-0"].note,"existing authoritative");assert.equal(saved.sessions["0-1"].note,"new disjoint session");assert.equal(fresh.t.pending().dirty,false);
+ }finally{fresh.close();}
+ const overlap=await page(cookie);
+ try{const release=overlap.holdNextRead(),pending=overlap.t.sync();overlap.t.note("overlapping local");release();await pending;
+  assert.equal(overlap.t.held(),true);assert.equal(dbData(m.id).sessions["0-0"].note,"existing authoritative");assert.equal(overlap.t.cache().state.sessions["0-0"].note,"overlapping local");
+  assert.equal(overlap.requests.filter(r=>r.method==="PATCH").length,0);
+ }finally{overlap.close();}
+});
+test("concurrent existing session change during a current-revision GET holds newly queued local draft",async()=>{
+ const m=await member("Synthetic concurrent read",false),p=await page(m.cookie),writer=await page(m.cookie);
+ try{await settle(p);await settle(writer);const release=p.holdNextRead(),pending=p.t.sync();
+  p.t.note("local while loading");writer.t.note("other authoritative");await writer.t.sync();release();await pending;
+  assert.equal(p.t.held(),true);assert.equal(dbData(m.id).sessions["0-0"].note,"other authoritative");assert.equal(p.t.cache().state.sessions["0-0"].note,"local while loading");
+ }finally{p.close();writer.close();}
+});
+test("confirmation malformed exact same-account cache holds safely and clean state re-enables choice",async()=>{
+ const m=await member("Synthetic local unknown"),cookie=await setupSelection(m.cookie,"rpe");
+ const response=await send("/programs?p=ignition",{cookie}),html=await response.text(),key="triphasic-training-journal-v2:"+m.id;
+ const dom=new JSDOM(html,{url:origin+"/programs?p=ignition",runScripts:"dangerously",beforeParse:w=>w.localStorage.setItem(key,"{malformed")});
+ try{const w=dom.window,form=w.document.querySelector("#confirm-program"),button=form.querySelector("button"),status=w.document.querySelector("#program-local-status");
+  assert.equal(button.disabled,true);assert.match(status.textContent,/could not be checked/i);
+  const blocked=new w.Event("submit",{bubbles:true,cancelable:true});form.dispatchEvent(blocked);assert.equal(blocked.defaultPrevented,true);
+  assert.equal(w.localStorage.getItem(key),"{malformed");
+  w.localStorage.removeItem(key);w.dispatchEvent(new w.StorageEvent("storage",{key}));assert.equal(button.disabled,false);
+  const allowed=new w.Event("submit",{bubbles:true,cancelable:true});form.dispatchEvent(allowed);assert.equal(allowed.defaultPrevented,false);
+ }finally{dom.window.close();}
 });

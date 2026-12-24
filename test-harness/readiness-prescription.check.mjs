@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Readiness-based prescriptions in the browser (queue task 36; Rubric v2
 // from the Dec 9 Roundtable Packet v2, settled in task 33, wired into the
@@ -153,7 +154,7 @@ async function newMember(jason, program, name) {
 }
 async function savedDay(cookie, test) {
   for (let n = 0; n < 40; n++) {
-    const sessions = (await (await fetch(origin + "/api/journal", { headers: { Cookie: cookie } })).json()).sessions ?? {};
+    const sessions = (await (await httpFixture(origin).journal(cookie)).json()).sessions ?? {};
     const hit = Object.values(sessions).find(test);
     if (hit) return hit;
     await sleepMs(200);

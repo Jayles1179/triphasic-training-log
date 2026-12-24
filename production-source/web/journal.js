@@ -36,14 +36,14 @@ function readLegacyJournal() {
   }
   return null;
 }
-function journalData(value) {
+function journalData(value,stamp=true) {
   const data = {sessions:value.sessions ?? {}, conditioning:value.conditioning ?? {}};
   // Program stamps (v23): the saved journal carries the loaded program
   // module's name and version, so the backend record always says which
   // program produced it. The stamps ride the normal sync delta — a
   // journal stored before stamping gains them on its next sync — and the
   // worker validator accepts exactly these two optional string fields.
-  const meta = typeof programMeta !== "undefined" ? programMeta : null;
+  const meta=stamp&&typeof programMeta!=="undefined"?programMeta:null;
   const program = meta?.program ?? value.program;
   const programVersion = meta?.version ?? value.programVersion;
   if (typeof program === "string" && program) data.program = program;
@@ -85,6 +85,17 @@ function mergeJournal(base, patch) {
   return merged;
 }
 const journalCache = readJournalCache();
+// A genuinely fresh page may create a workout while the first GET stalls.
+// Never treat a persisted unversioned dirty cache as a fresh page.
+let freshJournalBootstrap=!Object.hasOwn(journalCache,"state")&&!Object.hasOwn(journalCache,"base")&&!Object.hasOwn(journalCache,"revision");
+const journalRecords=value=>({sessions:value.sessions??{},conditioning:value.conditioning??{}});
+const journalRecordsEqual=(base,remote)=>Object.keys(journalDelta(journalRecords(base),journalRecords(remote))).length===0;
+function journalTouchedUnchanged(base,remote,delta){
+ return ["sessions","conditioning"].every(field=>Object.keys(delta[field]??{}).every(key=>{
+  const prior=base[field]?.[key],next=remote[field]?.[key];
+  return JSON.stringify(prior)===JSON.stringify(next);
+ }));
+}
 let journalBase = journalCache.base ?? emptyJournal();
 let legacyImported = !!journalCache.legacyImported;
 let journalReady = false;
@@ -191,24 +202,37 @@ async function synchronizeJournal() {
       }
       const revision=response.headers?.get?.("X-CGA-Journal-Revision")??null;
       if(journalPageContext&&!/^[A-Za-z0-9_-]{43}$/.test(revision??""))throw new Error("Missing journal revision");
-      return {data:journalData(await response.json()),revision};
+      // Preserve actual persisted root stamps; the desired loaded program
+      // metadata is added only when computing the next outgoing delta.
+      return {data:journalData(await response.json(),false),revision};
     })();
     const response=await Promise.race([request,deadline]),remote=response.data;
     clearTimeout(requestTimer);
+    const pending=journalDelta(sent,journalData(state));
     if(needsBase){
-      const queued=Object.keys(sentResets).length>0||Object.keys(patch.sessions??{}).length>0||Object.keys(patch.conditioning??{}).length>0;
-      // A fresh authenticated same-scope shell + exact unchanged prior
-      // base is safe to resume. If the log changed, retain original draft.
+      // Include edits made DURING the first GET, not merely those present
+      // when it began. Existing dirty cache needs exact records agreement.
+      const latest=journalDelta(journalBase,journalData(state));
+      const resets=Object.keys(pendingJournalResets);
+      const queued=resets.length>0||Object.keys(latest.sessions??{}).length>0||Object.keys(latest.conditioning??{}).length>0;
       if(queued||journalConflict){
-        const sameBase=Object.keys(journalDelta(journalData(journalBase),remote)).length===0;
-        if(!sameBase){journalHold("Sync paused: saved log changed. Local edits are retained on this device.",true);return;}
-        journalRevisionToken=response.revision;journalConflict=false;
+        const sameBase=journalRecordsEqual(journalBase,remote);
+        const freshSafe=freshJournalBootstrap&&!journalConflict&&resets.length===0&&
+          Object.values(latest.sessions??{}).every(v=>v!==null)&&Object.values(latest.conditioning??{}).every(v=>v!==null)&&
+          journalTouchedUnchanged(journalBase,remote,latest);
+        if(!sameBase&&!freshSafe){journalHold("Sync paused: saved log changed. Local edits are retained on this device.",true);return;}
+        if(!sameBase)state={...state,...mergeJournal(remote,latest)};
+        journalBase=structuredClone(remote);
+        journalRevisionToken=response.revision;journalConflict=false;freshJournalBootstrap=false;
         journalReady=true;saveJournalCache();
         scheduleJournalSync(0);return;
       }
+    }else if(journalPageContext&&!write&&!journalTouchedUnchanged(journalBase,remote,pending)){
+      // A concurrent change to a record edited while a read was pending
+      // cannot be auto-rebased onto the newer authoritative record.
+      journalHold("Sync paused: saved log changed. Local edits are retained on this device.",true);return;
     }
-    journalRevisionToken=response.revision;journalConflict=false;
-    const pending = journalDelta(sent,journalData(state));
+    journalRevisionToken=response.revision;journalConflict=false;freshJournalBootstrap=false;
     const combined = mergeJournal(remote,pending);
     combined.sessions = {...combined.sessions};
     // An unacknowledged reset wins over an older server snapshot. A workout
@@ -218,7 +242,7 @@ async function synchronizeJournal() {
       else delete combined.sessions[key];
       if (write&&sentResets[key]===version&&!Object.hasOwn(remote.sessions??{},key))delete pendingJournalResets[key];
     }
-    const more = Object.keys(pendingJournalResets).length>0 || Object.keys(journalDelta(remote,combined)).length>0;
+    const more=Object.keys(pendingJournalResets).length>0||Object.keys(journalDelta(remote,journalData(combined))).length>0;
     renderSyncedJournal ||= !journalReady || Object.keys(journalDelta(journalData(state),combined)).length > 0;
     state = {...state,...combined};
     // journalBase must stay a private snapshot of the server journal. If it

@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // Batch 4 (2026-12-21): name-based member IDs move to random m- IDs in
 // every table, sessions keep working, and the device cache follows.
 import test from "node:test";
@@ -77,11 +78,13 @@ test("the member signs in with the same PIN, and the first request migrates them
   cookie = response.headers.get("set-cookie").split(";")[0];
   // The sign-in route itself does not run account setup; the next request does.
   queries = 0;
-  const journal = await (await app("/api/journal", { headers: { Cookie: cookie } })).json();
-  assert.equal(journal.sessions["0-0"].note, "kept");
-  // Workers Free allows 50 D1 queries per invocation; the first request
-  // after a deploy runs account setup AND the move, and must fit.
-  assert.ok(queries < 40, `first request used ${queries} D1 queries`);
+  const fixture=memberFixture(app,"https://app.cgaathletics.fit");
+  const context=await fixture.context(cookie);
+  assert.ok(context,"first rendered page supplies member context");
+  // The served first request now performs migration; measure it separately from the journal GET.
+  assert.ok(queries < 40,`first request used ${queries} D1 queries`);
+  const journal=await (await app("/api/journal",{headers:{Cookie:cookie,"X-CGA-Journal-Context":context}})).json();
+  assert.equal(journal.sessions["0-0"].note,"kept");
 });
 
 test("every table now carries the random ID and none carries the name", () => {
@@ -157,6 +160,7 @@ test("a failing migration never breaks the request", async () => {
     headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pin: "135799" }) }), broken);
   assert.equal(response.status, 303);
   const lee = response.headers.get("set-cookie").split(";")[0];
-  const journal = await fresh.fetch(new Request("https://app.cgaathletics.fit/api/journal", { headers: { Cookie: lee } }), broken);
+  const fixture=memberFixture((path,init)=>fresh.fetch(new Request("https://app.cgaathletics.fit"+path,init),broken),"https://app.cgaathletics.fit");
+  const journal=await fixture.journal(lee);
   assert.equal(journal.status, 200);
 });

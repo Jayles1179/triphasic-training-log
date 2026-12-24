@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // First-client survey fix bundle checks (shipped as RPE v7 / triphasic
 // v32 / megan v5 / athlete v3; section (g) added with the v33 fix build).
@@ -105,7 +106,7 @@ async function signin(origin, pin) {
   return { status: response.status, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] };
 }
 const getJournal = (origin, cookie) =>
-  fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
+  httpFixture(origin).journal(cookie).then(r=>r.json());
 
 async function loadApp(origin, cookie, readySelector) {
   const nodeFetch = globalThis.fetch;
