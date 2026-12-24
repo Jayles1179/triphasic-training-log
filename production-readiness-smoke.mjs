@@ -418,17 +418,21 @@ assert.ok(liveStyle.includes('.cga-end-screen{position:fixed'),'Live CSS is miss
 assert.ok(liveStyle.includes('.cga-end-close{position:fixed'),'Live CSS summary X is not fixed');
 assert.ok(liveStyle.includes('.cga-end-summary .cga-end-head{padding-right:64px}'),'Live CSS summary heading does not clear the close X');
 const livePrivacy=await (await request('https://cgaathletics.fit/privacy',{headers:{'Cache-Control':'no-cache'}})).text();
-assert.ok(livePrivacy.includes('Last updated December 23, 2026')&&livePrivacy.includes('CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions.')&&livePrivacy.includes('not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland.')&&livePrivacy.includes('Campaign conversion counts kept with that record are no longer linked to your account.'),'Live privacy page is missing the approved campaign-cookie wording');
+assert.ok(livePrivacy.includes('Last updated December 24, 2026')&&livePrivacy.includes('optional anonymous thumbs up/down and private written feedback on the finished-workout summary')&&livePrivacy.includes('kept for no more than 90 days')&&livePrivacy.includes('never published, used for advertising, or sent to external AI tools')&&livePrivacy.includes('CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions.')&&livePrivacy.includes('not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland.')&&livePrivacy.includes('Campaign conversion counts kept with that record are no longer linked to your account.'),'Live privacy page is missing the approved campaign-cookie wording');
 assert.ok(!livePrivacy.includes('do not establish a trial or paid conversion')&&!livePrivacy.includes('do not collect a unique visitor identifier'),'Live privacy page still has the old attribution sentences');
 console.log('LIVE PRIVACY: approved campaign-cookie wording and deletion note served');
 console.log('LIVE WORKOUT POLISH: new-member Start today\'s workout, equipment-list hint and the fixed summary close X verified');
 console.log('LIVE END-OF-WORKOUT: last set -> full-screen session notes, Finish -> summary, X closes');
-for(const marker of ['data-cga-fb','cgaFeedbackOffer','/api/product-feedback','data-cga-fb-dismiss'])
-  assert.ok(liveApp.includes(marker),'Live app.js is missing one-tap feedback marker '+marker);
-assert.ok(liveStyle.includes('.cga-fb-btn{min-width:64px;min-height:52px')&&liveStyle.includes('.cga-fb-dismiss{min-width:44px;min-height:44px'),'Live CSS is missing the one-tap feedback controls');
+for(const marker of ['data-cga-fb','cgaFeedbackOffer','/api/product-feedback','data-cga-fb-dismiss','data-cga-fb-write>Write a comment','data-cga-fb-modal','Share your feedback','What worked well, or what could we improve?','maxlength="500"','Send feedback','data-cga-fb-cancel','action:"comment"','Thanks for your feedback.'])
+  assert.ok(liveApp.includes(marker),'Live app.js is missing feedback marker '+marker);
+assert.ok(liveStyle.includes('.cga-fb-btn{min-width:64px;min-height:52px')&&liveStyle.includes('.cga-fb-dismiss{min-width:44px;min-height:44px')&&liveStyle.includes('.cga-fb-modal{position:fixed;inset:0;z-index:200')&&liveStyle.includes('.cga-fb-backdrop{position:absolute;inset:0;background:rgba(6,12,20,.74)}')&&liveStyle.includes('.cga-fb-write{justify-self:center;min-height:44px')&&liveStyle.includes('.cga-fb-dialog{position:relative;width:min(480px,100%)'),'Live CSS is missing the feedback controls or private dialog styles');
 const fbSignedOut=await request(origin+'/api/product-feedback',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({action:'invite',sessionKey:'0-0',finishedAt:'deployment-check'})});
 assert.equal(fbSignedOut.status,401,'Signed-out /api/product-feedback must be 401');
-console.log('LIVE ONE-TAP FEEDBACK: summary control, explicit Not now dismissal and authenticated product-feedback route verified');
+const fbCommentSignedOut=await request(origin+'/api/product-feedback',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({action:'comment',sessionKey:'0-0',finishedAt:'deployment-check',comment:'deployment-check'})});
+assert.equal(fbCommentSignedOut.status,401,'Signed-out written feedback must be 401');
+assert.equal((await request(origin+'/control/feedback-review',{headers})).status,404,'Non-owner feedback review queue must be 404');
+assert.equal((await request(origin+'/control/feedback-review')).status,302,'Signed-out feedback review queue must redirect to sign-in');
+console.log('LIVE ONE-TAP AND PRIVATE WRITTEN FEEDBACK: summary controls, accessible dialog, authenticated routes and owner-only review gate verified');
 console.log('LIVE WORKOUT CONTROLS: Finish menu (pause / finish / continue), Reset only in Workout settings, RPE required, Coach help in the bubble');
 // Master mandate §8, §10, §12: A/B pair colours, the independent set timer
 // (served byte-identical, executed live against a stub card) and opt-in cues.
