@@ -511,15 +511,18 @@ function notify(message) {
 // The floating CGA Coach bubble (master mandate §13): during an active set it
 // opens that set's contextual help as a sheet instead of leaving the workout.
 // Anywhere else it is the ordinary link to the full CGA Coach page.
+let cgaCoachOpener=null;
 function cgaCloseCoachSheet(restoreFocus=false){
   const sheet=document.querySelector("body.cga-takeover .workout-panel .set-card.up-next .cga-set-coach");
   document.body.classList.remove("cga-coach-sheet");
-  if (!sheet) return;
-  const summary=sheet.querySelector(":scope > summary");
-  const wasOpen=sheet.open;
-  sheet.open=false;
-  if (restoreFocus && wasOpen && summary && typeof summary.focus==="function") {
-    try { summary.focus({ preventScroll:true }); } catch { summary.focus(); }
+  if (sheet) sheet.open=false;
+  const opener=cgaCoachOpener;
+  cgaCoachOpener=null;
+  if (!restoreFocus) return;
+  const target=document.querySelector("body.cga-takeover .workout-panel .cga-workout-coach")
+    || (opener && opener.isConnected ? opener : document.querySelector(".pulse-pt-bubble"));
+  if (target && typeof target.focus==="function") {
+    try { target.focus({ preventScroll:true }); } catch { target.focus(); }
   }
 }
 document.addEventListener("click",event=>{
@@ -537,7 +540,8 @@ document.addEventListener("click",event=>{
   const open=!document.body.classList.contains("cga-coach-sheet");
   document.body.classList.toggle("cga-coach-sheet",open);
   help.open=open;
-  if (open) help.querySelector("summary")?.focus({preventScroll:true});
+  if (open) { cgaCoachOpener=bubble; help.querySelector("summary")?.focus({preventScroll:true}); }
+  else cgaCoachOpener=null;
 },true);
 document.addEventListener("keydown",event=>{
   if (event.key==="Escape" && document.body.classList.contains("cga-coach-sheet")) {
@@ -2857,15 +2861,35 @@ function cgaBarMenusHTML(record) {
       <button type="button" class="button primary" data-cga-menu-finish>Finish workout<small>Review today's sets, then confirm to log the session.</small></button>
       <button type="button" class="button" data-cga-menu-continue>Continue training</button>
     </div>` : "";
-  const settings=cgaSettingsOpen ? `<div class="cga-settings-menu" role="group" aria-label="Workout settings">
-      <p class="cga-menu-title">Workout settings</p>
-      <p class="cga-menu-label">Guidance on screen</p>${cgaDensityHTML()}
-      ${typeof cgaVoicePrefsHTML==="function" ? cgaVoicePrefsHTML() : ""}
-      ${cgaRecoveryHTML(record)}
-      ${restartDayHTML(record)}
-      <button type="button" class="button" data-cga-settings>Close settings</button>
-    </div>` : "";
+  const settings=cgaSettingsOpen ? `<dialog class="cga-modal cga-settings-dialog" id="cga-settings-modal" aria-labelledby="cga-settings-title" aria-modal="true" tabindex="-1">
+    <div class="cga-modal-shell">
+      <div class="cga-modal-head"><h2 id="cga-settings-title">Workout settings</h2>
+        <button type="button" class="cga-modal-x" data-cga-settings-close data-cga-modal-close aria-label="Close workout settings"><span aria-hidden="true">✕</span></button></div>
+      <div class="cga-modal-body cga-settings-menu" role="group" aria-label="Workout settings">
+        <p class="cga-menu-label">Guidance on screen</p>${cgaDensityHTML()}
+        ${typeof cgaVoicePrefsHTML==="function" ? cgaVoicePrefsHTML() : ""}
+        ${cgaRecoveryHTML(record)}
+        ${restartDayHTML(record)}
+      </div>
+      <div class="cga-modal-foot"><button type="button" class="button" data-cga-settings-close data-cga-modal-close>Close settings</button></div>
+    </div>
+  </dialog>` : "";
   return finishMenu+settings;
+}
+function cgaOpenSettingsModal(returnFocus){
+  const dialog=document.getElementById("cga-settings-modal");
+  if (!dialog) return;
+  const gear=returnFocus || document.querySelector("#cga-work-bar [data-cga-settings]");
+  cgaModalOpen(dialog, { returnFocus: gear, onDismiss: () => cgaCloseSettingsModal(true) });
+}
+function cgaCloseSettingsModal(restoreFocus=true){
+  cgaSettingsOpen=false;
+  const dialog=document.getElementById("cga-settings-modal");
+  if (!dialog) return;
+  cgaModalClose(dialog, { restoreFocus });
+  dialog.remove();
+  const gear=document.querySelector("#cga-work-bar [data-cga-settings]");
+  if (gear) gear.setAttribute("aria-expanded","false");
 }
 function cgaBarRowHTML() {
   return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button><button type="button" class="button" data-cga-finish aria-expanded="${cgaFinishMenu}">Finish</button></div>`;
@@ -3093,6 +3117,7 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
         if (dialogStatus) dialogStatus.textContent="";
         if (countLabel) countLabel.textContent=`${(textField?.value??"").length} / 500`;
         modalKeyHandler=event=>{
+          if (event.key==="Escape") event.stopPropagation();
           if (event.key==="Escape") { event.preventDefault(); closeDialog(); return; }
           if (event.key!=="Tab") return;
           const list=[...modal.querySelectorAll('button:not([disabled]),textarea')].filter(el=>!el.closest('[hidden]'));
@@ -3205,7 +3230,7 @@ function cgaRestartDay() {
   // A deletion intent survives reloads, so a stale server snapshot can't revive the workout.
   if (typeof queueJournalReset==="function") queueJournalReset(key);
   delete state.sessions[key];
-  cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false; cgaEndStage=null;
+  cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false; cgaEndStage=null; cgaSettingsOpen=false;
   persist();
   if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
   render();
@@ -3532,9 +3557,13 @@ function mountTempoBars() {
 }
 function render() {
   if (typeof cgaCloseVoiceReview === "function") cgaCloseVoiceReview();
-  // A full re-render replaces #view; dismiss any open info modal cleanly
-  // (the normal X / Got it / backdrop path never calls render()).
+  // A full re-render replaces #view; dismiss any open info or workout-settings
+  // modal cleanly (the normal X / Got it / backdrop path never calls render()).
   if (openInfoTip) cgaCloseInfoTip({ restoreFocus: false });
+  if (cgaSettingsOpen) {
+    const settingsDialog=document.getElementById("cga-settings-modal");
+    if (settingsDialog) cgaModalClose(settingsDialog, { restoreFocus: false });
+  }
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
   const count = completed().filter(([key])=>cgaCycleOf(Number(key.split("-")[0]))===viewedCycle &&
@@ -3581,6 +3610,11 @@ function render() {
   cgaApplyWorkoutFocus(cgaResumePending);
   cgaResumePending=false;
   cgaMountPreflight(preflightFocus);
+  if (cgaSettingsOpen) {
+    if (tab==="workouts" && document.getElementById("cga-settings-modal"))
+      cgaOpenSettingsModal(view.querySelector("#cga-work-bar [data-cga-settings]"));
+    else cgaSettingsOpen=false;
+  }
 }
 // The journal must start even if the view fails to boot. A render error
 // must not turn an otherwise successful journal sync into a sync error.
@@ -4231,8 +4265,10 @@ view.addEventListener("click",event=>{
     return;
   }
   if (button.hasAttribute("data-cga-settings")) {
-    cgaSettingsOpen=!cgaSettingsOpen; cgaFinishMenu=false;
+    if (cgaSettingsOpen) { cgaCloseSettingsModal(true); return; }
+    cgaSettingsOpen=true; cgaFinishMenu=false;
     cgaApplyWorkoutFocus(false);
+    cgaOpenSettingsModal(view.querySelector("#cga-work-bar [data-cga-settings]") || button);
     return;
   }
   if (button.hasAttribute("data-cga-menu-continue")) {
@@ -4919,6 +4955,9 @@ view.addEventListener("submit",event=>{
 });
 document.addEventListener("keydown",event=>{
   if (event.key!=="Escape" || !cgaEndStage || activeTab()!=="workouts") return;
+  // A feedback dialog or shared modal owns Escape; it closes only itself and
+  // must never dismiss the workout summary underneath.
+  if (document.querySelector("[data-cga-fb-modal]:not([hidden]), dialog[open]")) return;
   if (cgaEndStage==="notes") cgaEndBack(); else cgaEndClose();
 });
 trainerBind(view);

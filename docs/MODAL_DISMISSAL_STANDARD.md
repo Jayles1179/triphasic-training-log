@@ -125,12 +125,13 @@ not implemented on `main`; standard applies when built.
 | Inline exercise instructions/demos | `exercise-videos.js` inline detail rows / `details` disclosures | **Native.** Existing inline disclosure stays openable/closable in place; does not trap navigation and requires no modal dismissal. |
 | Pre-Flight readiness gate | `app.js` `#cga-preflight` | **Shared.** Fixed head + X/cancel, scrollable `.cga-preflight-body` (details and safety copy), fixed footer Start/Skip. Cancel returns to the pre-start screen; `onDismiss` closes safely. |
 | Workout completion — session notes | `app.js` `.cga-end-notes` | **Shared screen.** Full-screen fixed layout with fixed header/X (`.cga-end-close[data-cga-end-back]`), only `.cga-end-scroll` scrolls, sticky Finish actions reserve safe-area space; Back returns to the workout with notes preserved. |
-| Workout completion — summary | `app.js` `.cga-end-summary` | **Shared screen.** Fixed header and 52px X (`aria-label="Close summary and return to programs"`), `.cga-end-scroll` body, feedback prompt inside the scroll body, fixed safe-area layout. |
-| Feedback / review dialog | `app.js` `.cga-fb-modal` / `style.css` | **Existing dialog hardened.** Dimmed backdrop, fixed `.cga-fb-dialog-head` with X, scrollable `.cga-fb-dialog-body`, fixed `.cga-fb-actions` Cancel/Send with safe-area bottom; X/Cancel/Escape/backdrop close and restore focus; comment text preserved on failure. |
+| Workout completion — summary | `app.js` `.cga-end-summary` | **Shared screen.** Fixed header and 52px X (`aria-label="Close summary and return to programs"`), `.cga-end-scroll` body, feedback prompt inside the scroll body, fixed safe-area layout. Escape closes only the feedback dialog when it is open; otherwise it closes the summary. |
+| Feedback / review dialog | `app.js` `.cga-fb-modal` / `style.css` | **Existing dialog hardened.** Dimmed backdrop, fixed `.cga-fb-dialog-head` with X, scrollable `.cga-fb-dialog-body`, fixed `.cga-fb-actions` Cancel/Send with safe-area bottom; X/Cancel/Escape/backdrop close and restore focus; comment text preserved on failure. Escape closes only the feedback dialog, keeps the typed draft and never dismisses the workout summary underneath; the summary Escape handler ignores an open feedback dialog or shared modal. |
 | Voice set review dialog | `voice-set.js` `.cga-voice-review` | **Shared.** `<dialog class="cga-voice-review cga-modal">` with fixed head/X (`data-voice-close`), scrollable body, fixed Cancel/Confirm footer; dismissal leaves journal unchanged. |
-| Contextual CGA Coach sheet | `app.js` `details.cga-set-coach` | **Shared.** X button (`.cga-coach-x[data-cga-coach-close]`) sits outside `.cga-coach-body` in the pinned header; body scrolls independently. |
+| Contextual CGA Coach sheet | `app.js` `details.cga-set-coach` | **Shared.** X button (`.cga-coach-x[data-cga-coach-close]`) sits outside `.cga-coach-body` in the pinned header; body scrolls independently with a viewport-safe max height. X and Escape close the sheet and return focus to the visible Coach button (`.cga-workout-coach`, with the floating bubble as fallback). |
 | Custom training detail / editor | `custom-training.js`, `custom-training.html` | **Shared contract (inline CSS copy).** Detail uses shared shell/head/X/body/footer with Got it; editor uses shared shell with save footer; safe-area safe. |
-| Settings / workout menus, lookback, "Back to my set" | `app.js` workout bar/settings panels and lookback view | **Native.** Inline controls with explicit close/return controls; no overlay trap, no dead end. Reviewed with the shared test suites. |
+| Workout settings (gear) | `app.js` `#cga-settings-modal` | **Shared.** Gear opens a `<dialog class="cga-modal cga-settings-dialog">` with a persistent visible 44px header X, sticky header, independently scrollable `.cga-modal-body.cga-settings-menu`, fixed Close settings footer, and safe-area padding. X, Close settings, Escape (native `cancel`) and backdrop dismiss it and return focus to the gear; reset re-renders keep it open until the reset completes. Geometry covered at 320×568 and 844×390. |
+| Finish menu, lookback, "Back to my set" | `app.js` workout bar menus and lookback view | **Native.** Inline controls with explicit close/return controls; no overlay trap, no dead end. Reviewed with the shared test suites. |
 | Tempo / focus workout overlay | `app.js` `.tb-focus` | **Native.** Full-screen focus mode keeps its visible **Exit** control and top/bottom safe-area padding; it is a workout mode, not an informational modal, and has no dead end. |
 | During-workout info bar / shadow boxes / banners | `app.js` `cga-info-bar` and session banners | **Native.** Non-blocking inline status with dismiss/continue controls; does not cover the workout; no modal dismissal needed. |
 | PWA update deferral banner | `pwa-update.js` (owned by open PR #235) | **Native / non-blocking.** Reviewed: it is a non-modal deferral banner with its own dismiss/update action; not patched here to avoid competing edits with #235. Must keep at least one visible dismissal path and safe-area spacing. |
@@ -152,12 +153,13 @@ not implemented on `main`; standard applies when built.
   `test-harness/conjugate-ui.check.mjs`, `test-harness/legacy-safari.check.mjs`
   and the full `test-harness/run-all.mjs` suite on the exact head.
 - Real browser/mobile geometry checks (`test-harness/modal-geometry.test.mjs`
-  for the shared modal at 390×844 and 320×568 in dark and light themes,
-  `test-harness/mobile-workout-dock.test.mjs`,
+  for the shared modal at 390×844 and 320×568 in dark and light themes, the
+  Workout settings modal at 320×568 and 844×390, and the Coach sheet at
+  320×568, 390×844 and 844×390 including X/Escape focus return to the Coach
+  button; `test-harness/mobile-workout-dock.test.mjs`,
   `test-harness/session-notes-clearance.test.mjs`, plus the template route audit)
-  run in CI on the ubuntu Chrome image. Local Freebuff workspace has no
-  Chrome/Chromium binary; real iPhone/Safari device verification remains a
-  Claude/Dot release gate before production.
+  run in CI on the ubuntu Chrome image; real iPhone/Safari device verification
+  remains a Claude/Dot release gate before production.
 - Verify at supported screen sizes (390×844, 320px, tablet, desktop) and both
   themes (dark and light). No new paid dependencies or services; all additions
   remain $0.

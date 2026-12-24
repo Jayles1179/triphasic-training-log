@@ -100,6 +100,18 @@ check("contextual CGA Coach sheet pins its header and scrolls its body under an 
   app.includes('class="cga-coach-x" data-cga-coach-close') && app.includes('class="cga-coach-body"') &&
   app.includes("function cgaCloseCoachSheet(") &&
   css.includes("body.cga-coach-sheet .cga-coach-body{flex:1 1 auto;min-height:0;overflow-y:auto"));
+check("Coach sheet dismissal returns focus to the Coach button",
+  app.includes('const target=document.querySelector("body.cga-takeover .workout-panel .cga-workout-coach")') &&
+  app.includes('const opener=cgaCoachOpener;') && app.includes("cgaCoachOpener=bubble;"));
+check("workout settings uses the shared modal shell with a persistent 44px X, scrollable body and Close footer",
+  app.includes('<dialog class="cga-modal cga-settings-dialog" id="cga-settings-modal"') &&
+  app.includes('class="cga-modal-x" data-cga-settings-close data-cga-modal-close aria-label="Close workout settings"') &&
+  app.includes('class="cga-modal-body cga-settings-menu"') &&
+  app.includes('class="cga-modal-foot"><button type="button" class="button" data-cga-settings-close data-cga-modal-close>Close settings</button>') &&
+  app.includes('cgaModalOpen(dialog, { returnFocus: gear, onDismiss: () => cgaCloseSettingsModal(true) })'));
+check("workout-summary Escape ignores an open feedback dialog or shared modal",
+  app.includes('if (document.querySelector("[data-cga-fb-modal]:not([hidden]), dialog[open]")) return;') &&
+  app.includes('if (event.key==="Escape") event.stopPropagation();'));
 check("custom training editor and details use the same shell with X and Got it",
   customJs.includes("cga-modal-shell") && customJs.includes("cga-modal-head") &&
   customJs.includes("cga-modal-body") && customJs.includes("cga-modal-foot") &&
@@ -272,6 +284,114 @@ try {
       bandModal.querySelector(".cga-modal-head h2")?.textContent.includes("HIGH, MID and LOW"));
     click(window, bandModal.querySelector(".cga-modal-x"));
   }
+
+  // --- Regression #255 item 3: Workout settings modal (gear) -----------------
+  const gear = () => document.querySelector("#cga-work-bar [data-cga-settings]");
+  click(window, gear());
+  const settings = await until(() => document.getElementById("cga-settings-modal"), 2000);
+  const settingsDialog = document.getElementById("cga-settings-modal");
+  check("gear opens Workout settings in the shared modal shell",
+    settings && settingsDialog?.tagName === "DIALOG" && (settingsDialog.open === true || settingsDialog.hasAttribute("open")) &&
+    settingsDialog.classList.contains("cga-modal") && settingsDialog.classList.contains("cga-settings-dialog") &&
+    settingsDialog.querySelector(".cga-modal-head h2")?.textContent === "Workout settings" &&
+    settingsDialog.querySelector(".cga-modal-body.cga-settings-menu [data-cga-density=guided]") !== null &&
+    gear()?.getAttribute("aria-expanded") === "true");
+  check("Workout settings has a visible 44px class X, Close footer and initial focus",
+    settingsDialog?.querySelector(".cga-modal-x[data-cga-settings-close][data-cga-modal-close]")?.getAttribute("aria-label") === "Close workout settings" &&
+    settingsDialog?.querySelector(".cga-modal-foot [data-cga-modal-close]")?.textContent === "Close settings" &&
+    document.activeElement === settingsDialog?.querySelector(".cga-modal-x") &&
+    document.body.classList.contains("cga-modal-open"));
+  settingsDialog?.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+  await sleep(30);
+  check("Escape closes Workout settings and returns focus to the gear",
+    !document.getElementById("cga-settings-modal") && !document.body.classList.contains("cga-modal-open") &&
+    document.activeElement === gear() && gear()?.getAttribute("aria-expanded") === "false");
+  click(window, gear());
+  await until(() => document.getElementById("cga-settings-modal"), 2000);
+  click(window, document.getElementById("cga-settings-modal"));
+  await sleep(30);
+  check("a backdrop tap closes Workout settings and returns focus to the gear",
+    !document.getElementById("cga-settings-modal") && document.activeElement === gear() &&
+    !document.body.classList.contains("cga-modal-open"));
+  click(window, gear());
+  await until(() => document.getElementById("cga-settings-modal"), 2000);
+  click(window, document.querySelector("#cga-settings-modal .cga-modal-x"));
+  await sleep(30);
+  check("the header X closes Workout settings and returns focus to the gear",
+    !document.getElementById("cga-settings-modal") && document.activeElement === gear() &&
+    !document.body.classList.contains("cga-modal-open"));
+  click(window, gear());
+  await until(() => document.getElementById("cga-settings-modal"), 2000);
+  click(window, document.querySelector("#cga-settings-modal .cga-modal-foot [data-cga-modal-close]"));
+  await sleep(30);
+  check("Close settings closes the modal and returns focus to the gear without changing the workout",
+    !document.getElementById("cga-settings-modal") && document.activeElement === gear() &&
+    document.body.classList.contains("cga-takeover") && !!document.querySelector(".set-card.up-next"));
+
+  // --- Regression #255 item 4: Coach sheet focus return ----------------------
+  const coachBubble = document.querySelector("body.cga-takeover .workout-panel .cga-workout-coach") || document.querySelector(".pulse-pt-bubble");
+  const coachSheet = () => document.querySelector(".workout-panel .set-card.up-next .cga-set-coach");
+  check("fixture exposes the CGA Coach button and contextual help",
+    !!coachBubble && !!coachSheet());
+  if (coachBubble && coachSheet()) {
+    click(window, coachBubble);
+    await sleep(20);
+    check("Coach button opens the Coach sheet and moves focus into it",
+      document.body.classList.contains("cga-coach-sheet") && coachSheet()?.open === true &&
+      document.activeElement === coachSheet()?.querySelector("summary"));
+    document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await sleep(20);
+    check("Escape closes the Coach sheet and returns focus to the Coach button",
+      !document.body.classList.contains("cga-coach-sheet") && coachSheet()?.open === false &&
+      document.activeElement === coachBubble,
+      `sheet=${document.body.classList.contains("cga-coach-sheet")} open=${coachSheet()?.open} active=${document.activeElement?.className || document.activeElement?.tagName}`);
+    click(window, coachBubble);
+    await sleep(20);
+    click(window, coachSheet()?.querySelector(".cga-coach-x[data-cga-coach-close]"));
+    await sleep(20);
+    check("the Coach sheet X closes it and returns focus to the Coach button",
+      !document.body.classList.contains("cga-coach-sheet") && coachSheet()?.open === false &&
+      document.activeElement === coachBubble,
+      `sheet=${document.body.classList.contains("cga-coach-sheet")} open=${coachSheet()?.open} active=${document.activeElement?.className || document.activeElement?.tagName}`);
+  }
+
+  // --- Regression #255 item 2: feedback Escape keeps the summary and draft ---
+  const priorFetch = window.fetch;
+  window.fetch = (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url, origin + "/");
+    if (url.pathname === "/api/product-feedback") {
+      const payload = init.body ? JSON.parse(init.body) : null;
+      const data = payload?.action === "invite"
+        ? { show: true, question: { id: "v1-usability", version: 1, text: "Was this workout easy to follow?", up: "Easy to follow", down: "Hard to follow" } }
+        : { ok: true, recorded: true };
+      return Promise.resolve({ ok: true, status: 200, json: async () => data });
+    }
+    return priorFetch(input, init);
+  };
+  window.eval(`
+    const rec = currentRecord();
+    rec.finished = new Date().toISOString();
+    rec.workoutElapsedMs = 120000;
+    cgaEndStage = "summary";
+    cgaEndSession = keyFor(state.week, state.day);
+    render();
+  `);
+  const summaryReady = await until(() => document.querySelector("#cga-end-screen.cga-end-summary [data-cga-fb-write]"), 3000);
+  const fbWrite = document.querySelector("[data-cga-fb-write]");
+  click(window, fbWrite);
+  const fbModal = document.querySelector("[data-cga-fb-modal]");
+  const fbText = document.querySelector("[data-cga-fb-text]");
+  type(window, fbText, "Great summary");
+  const fbOpen = fbModal && !fbModal.hidden;
+  fbText.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  await sleep(30);
+  check("Escape in the feedback dialog keeps the workout summary and typed draft and restores focus",
+    summaryReady && fbOpen && fbModal.hidden === true &&
+    document.body.classList.contains("cga-end-summary") &&
+    !!document.querySelector("#cga-end-screen.cga-end-summary") &&
+    window.eval("cgaEndStage") === "summary" &&
+    document.querySelector("[data-cga-fb-text]")?.value === "Great summary" &&
+    document.activeElement === document.querySelector("[data-cga-fb-write]"));
 
   check("the shell loads the versioned shared modal build without adding a paid dependency",
     indexHtml.includes("app.js?v=20261224-modal") && indexHtml.includes("style.css?v=20261224-modal") &&

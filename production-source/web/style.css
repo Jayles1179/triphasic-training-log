@@ -1243,7 +1243,10 @@ body.cga-takeover:not(.cga-circuit) .workout-panel .exercise:has(>.set-card)>.pr
 body.cga-takeover .workout-panel .set-card .set-kind{display:none}
 body.cga-takeover .workout-panel{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))}
 .cga-work-row .cga-settings-btn{min-width:44px;padding:4px 10px;font-size:1.1rem}
-.cga-finish-menu,.cga-settings-menu{display:grid;gap:8px;margin:8px 0 6px;padding:12px;border:1px solid var(--cga-line,#45607A);border-radius:14px;background:var(--cga-surface,#14263B)}
+.cga-finish-menu{display:grid;gap:8px;margin:8px 0 6px;padding:12px;border:1px solid var(--cga-line,#45607A);border-radius:14px;background:var(--cga-surface,#14263B)}
+.cga-settings-dialog .cga-modal-body{display:grid;gap:8px;align-content:start}
+.cga-settings-dialog .cga-menu-label,.cga-settings-dialog .cga-menu-title{margin:0}
+.cga-settings-dialog .cga-modal-foot .button{min-height:48px}
 .cga-menu-title{margin:0 0 2px;font-weight:800}
 .cga-finish-menu .button{min-height:52px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:2px}
 .cga-finish-menu .button small{font-weight:500;font-size:.78rem;opacity:.85}
@@ -1883,6 +1886,7 @@ body.cga-modal-open{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 /* Contextual CGA Coach sheet: fixed summary header with visible X, scrollable help body. */
 body.cga-coach-sheet .workout-panel .set-card.up-next .cga-set-coach{display:flex;flex-direction:column;overflow:hidden;padding:0;max-height:min(60vh,calc(100dvh - 120px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
 body.cga-coach-sheet .workout-panel .set-card.up-next .cga-set-coach>summary{flex:0 0 auto;position:sticky;top:0;z-index:2;padding:4px 56px 4px 14px;background:var(--cga-surface,#14263B);border-bottom:1px solid var(--line,#45607A)}
-body.cga-coach-sheet .cga-coach-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px calc(14px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px))}
+body.cga-coach-sheet .cga-coach-body{flex:1 1 auto;min-height:0;overflow-y:auto;max-height:calc(min(60vh,100dvh - 120px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) - 52px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px calc(14px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px))}
 .cga-coach-x{position:absolute;top:8px;right:10px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--line,#45607A);background:transparent;color:inherit;font:inherit;font-size:1.1rem;font-weight:800;cursor:pointer;z-index:3}
 .cga-coach-x:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:2px}
+body.cga-coach-sheet .pulse-pt-bubble:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:3px}

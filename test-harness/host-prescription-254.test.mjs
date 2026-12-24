@@ -225,7 +225,8 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
     const tip=t.document.querySelector('[data-info-tip="conj-topset"]');
     assert.ok(tip,"authored ME Top set button is real DOM");
     tip.click();
-    assert.ok(await until(()=>t.document.querySelector("#view").textContent.includes("Your heaviest clean set of the day")));
+    assert.ok(await until(()=>t.document.querySelector("#cga-info-modal")?.textContent.includes("Your heaviest clean set of the day")));
+    t.document.querySelector("#cga-info-modal [data-cga-modal-close]")?.click();
     // Deliberately hostile arbitrary markup must remain text.
     t.__unsafe={detail:'<img src=x onerror="alert(1)"> RPE cap 8',cap:5,readinessCapFrom:8};
     const unsafe=t.document.createElement("div");unsafe.innerHTML=t.eval("cgaEffectiveDetailHTML(window.__unsafe)");
