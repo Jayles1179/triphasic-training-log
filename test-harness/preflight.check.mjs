@@ -190,38 +190,60 @@ try {
   check("default 6 launches the authored readiness template and saves Steady", match(comparable(dynamicSaved?.preFlight),payload(6,"Steady",[],false)) && prescription(dynamic)===dynamicPlan && rd.querySelector(".set-card.up-next"));
   check("no invented legacy occupational inputs",!dynamicSaved?.checkin && !dynamicSaved?.readinessScore);
   dynamic.window.close();
-  // Reproduce the mobile report: an existing journal and a stalled
-  // journal response. The workout must render, unlock, and sync later.
-  let journalAttempts=0, expired=false;
-  const held=await loadApp(origin,rpe.cookie,"#start-workout",{
-    withoutSync:true,
-    prepare(w) {
-      w.Request=globalThis.Request;
-      w.AbortController=globalThis.AbortController;
-      const delay=w.setTimeout.bind(w);
-      w.setTimeout=(fn,ms,...args)=>delay(fn,ms===8000 ? 1250 : ms===5000 ? 350 : ms,...args);
-    },
-    async fetch(url,init) {
-      if(url.pathname==="/api/journal" && ++journalAttempts===1) {
-        return new Promise((_,reject)=> {
-          init.signal?.addEventListener("abort",()=>{expired=true;reject(init.signal.reason);},{once:true});
-        });
+  // Reproduce the mobile report on a fresh device with an existing,
+  // disjoint server history; no unobserved same-session record is overwritten.
+  const retryCreated=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:jason.cookie},body:new URLSearchParams({action:"create",name:"PF stalled retry",program:"rpe"})})).text();
+  const retryPin=retryCreated.match(/<strong>(\d{6})<\/strong>/)?.[1];
+  check("stalled retry fixture member exists",!!retryPin);
+  const retry=(await signin(origin,retryPin)).cookie;
+  const prior=await httpFixture(origin).journal(retry,{method:"PATCH",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify({sessions:{"1-0":{note:"Retain existing history"}}})});
+  check("stalled retry fixture contains disjoint existing history",prior.status===200 && (await getJournal(origin,retry)).sessions?.["1-0"]?.note==="Retain existing history");
+  async function stalledLaunch(cookie) {
+    let journalAttempts=0, expired=false;
+    const dom=await loadApp(origin,cookie,"#start-workout",{
+      withoutSync:true,
+      prepare(w) {
+        w.Request=globalThis.Request;
+        w.AbortController=globalThis.AbortController;
+        const delay=w.setTimeout.bind(w);
+        w.setTimeout=(fn,ms,...args)=>delay(fn,ms===8000 ? 1250 : ms===5000 ? 350 : ms,...args);
+      },
+      async fetch(url,init) {
+        if(url.pathname==="/api/journal" && ++journalAttempts===1) {
+          return new Promise((_,reject)=> {
+            init.signal?.addEventListener("abort",()=>{expired=true;reject(init.signal.reason);},{once:true});
+          });
+        }
+        return fetch(url,init);
       }
-      return fetch(url,init);
-    }
-  });
-  const hd=held.window.document;
-  check("workout renders without waiting on the journal", journalAttempts===1 && !expired && !hd.querySelector("[data-workout-loading]"));
+    });
+    return {dom, attempts:()=>journalAttempts, expired:()=>expired};
+  }
+  const held=await stalledLaunch(retry);
+  const hd=held.dom.window.document;
+  check("workout renders without waiting on the journal", held.attempts()===1 && !held.expired() && !hd.querySelector("[data-workout-loading]"));
   hd.querySelector("#start-workout").click();
   hd.querySelector("[data-preflight-start]").click();
   check("workout can open its first exercise while sync is stalled", !!hd.querySelector(".set-card.up-next"));
   const timedOut=await until(()=>hd.querySelector("#journal-status")?.textContent.startsWith("Sync paused"),4000);
-  check("stalled journal request times out without blanking the app", expired && timedOut && !!hd.querySelector(".set-card.up-next"));
+  check("stalled journal request times out without blanking the app", held.expired() && timedOut && !!hd.querySelector(".set-card.up-next"));
   const recovered=await until(()=>hd.querySelector("#journal-status")?.textContent==="Log synced",5000);
-  const recoveryLog=await getJournal(origin,rpe.cookie);
-  check("journal retries and retains the workout and preflight", recovered && journalAttempts>=2 &&
+  const recoveryLog=await getJournal(origin,retry);
+  check("journal retries and retains the workout and preflight", recovered && held.attempts()>=2 &&
     !!recoveryLog.sessions?.["0-0"]?.preFlight && !!recoveryLog.sessions?.["0-0"]?.workoutStartedAt);
-  held.window.close();
+  check("disjoint previous server history survives stalled retry",recoveryLog.sessions?.["1-0"]?.note==="Retain existing history");
+  held.dom.window.close();
+  // The old setup re-launched the exact same existing 0-0 from a fresh
+  // device before reading its journal. This is a genuine conflict: hold
+  // the local draft untouched, and leave the authoritative workout intact.
+  const overlapBefore=await getJournal(origin,rpe.cookie);
+  const overlap=await stalledLaunch(rpe.cookie),od=overlap.dom.window.document;
+  od.querySelector("#start-workout").click();od.querySelector("[data-preflight-start]").click();
+  const conflictHeld=await until(()=>od.querySelector("#journal-status")?.textContent.includes("saved log changed"),7000);
+  const overlapAfter=await getJournal(origin,rpe.cookie);
+  check("stalled overlapping workout must hold instead of overwriting server",conflictHeld && overlap.expired() && overlap.attempts()>=2 && match(overlapBefore,overlapAfter));
+  check("held overlapping workout retains its local preflight and start",!!overlap.dom.window.eval("state.sessions['0-0']?.preFlight && state.sessions['0-0']?.workoutStartedAt") && !!od.querySelector(".set-card.up-next"));
+  overlap.dom.window.close();
 
   const invalid=(value)=>httpFixture(origin).journal(rpe.cookie,{method:"PATCH",headers:{"Content-Type":"application/json",Origin:origin,Cookie:rpe.cookie},body:JSON.stringify({sessions:{"5-1":{preFlight:value}}})});
   const now=new Date().toISOString();

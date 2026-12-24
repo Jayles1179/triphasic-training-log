@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Exercise demo videos — Jason's STANDING RULE (2026-12-14): every exercise
 // on every template, current and future, opens a demonstration video when
@@ -433,10 +434,10 @@ try {
     const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
     if (!pin) { check(`(c) ${program.id}: member created`, false); continue; }
     const cookie = await signin(pin);
-    await fetch(origin + "/api/screening", {
+    await httpFixture(origin).authorized(cookie,"/api/screening", {
       method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
       body: JSON.stringify({ birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true })
-    });
+    },"account");
     await auditTemplate(`${program.id} template`, cookie);
   }
 } finally {

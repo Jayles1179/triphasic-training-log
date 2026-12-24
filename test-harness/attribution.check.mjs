@@ -163,12 +163,16 @@ check("replaying a used token to another account does not move or duplicate the 
 const forged = await signInWithToken("bri@example.com", "a".repeat(43));
 check("a forged token binds nothing and is cleared", forged.status === 303 && clearedCookie(forged) && tokens().filter(r => r.user_id === B.account.id).length === 0);
 const C = await register("cam@example.com", "Cam");
+// Obtain account proof from the real served finder form before the campaign cookie is attached.
+const finderC = await call("/programs/find", { cookie: "triphasic_session=" + C.token });
+const proofC = finderC.text.match(/name="accountContext" value="([A-Za-z0-9_-]{43})"/)?.[1];
+check("already-signed-in fixture obtains real account proof", finderC.status === 200 && !!proofC);
 const tokenC = await landingToken();
-const signedInC = await call("/api/profile", { cookie: "triphasic_session=" + C.token + "; cga_attr=" + tokenC });
+const signedInC = await call("/api/profile", { cookie: "triphasic_session=" + C.token + "; cga_attr=" + tokenC, headers:{"X-CGA-Account-Context":proofC} });
 check("an already signed-in account binds its token on the next web request and clears the cookie", signedInC.status === 200 && tokens().filter(r => r.user_id === C.account.id).length === 1 && clearedCookie(signedInC));
 const counter = { queries: 0 };
 const countedEnv = makeEnv(counter);
-const secondC = await call("/api/profile", { cookie: "triphasic_session=" + C.token, e: countedEnv });
+const secondC = await call("/api/profile", { cookie: "triphasic_session=" + C.token, headers:{"X-CGA-Account-Context":proofC}, e: countedEnv });
 check("a later signed-in request with no attribution cookie makes no attribution database queries", secondC.status === 200 && counter.queries === 0, String(counter.queries));
 
 // ---- Verified conversions only ----
