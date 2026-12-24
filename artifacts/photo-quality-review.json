@@ -522,6 +522,102 @@
       "bytes": 62148,
       "note": "Claude intake pre-review PASS (app 1236702) at 2026-12-23T05:47:30Z: a single cable runs from the low pulley behind the near leg, between the legs, to one two-handed D-handle; hinge with hips back, soft knees and flat back facing away from the stack; stand with hips extended and the handle at the hips. Owner standard: generic made-up face, already cleared at intake before the faceless rule; no identifiable face.",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-7981231580"
+    },
+    {
+      "exercise": "Chin-up",
+      "slug": "chin-up-6eb2d1ea",
+      "sha256": "5041b399edbd935bf996a9601da1e6028f98629041b9dbf7dfc91efd4d0e13f8",
+      "bytes": 28430,
+      "note": "Claude independent intake PASS exact key Chin-up",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "DB overhead press",
+      "slug": "db-overhead-press-b4109852",
+      "sha256": "dacaf46869d08956ea09c0c9a5b71afa97bf209372ce2bd01c76c668dc937e27",
+      "bytes": 25346,
+      "note": "Claude independent intake PASS exact key DB overhead press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Dumbbell overhead press",
+      "slug": "dumbbell-overhead-press-1b3b23d2",
+      "sha256": "dacaf46869d08956ea09c0c9a5b71afa97bf209372ce2bd01c76c668dc937e27",
+      "bytes": 25346,
+      "note": "Claude independent intake PASS exact key Dumbbell overhead press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Dumbbell floor press",
+      "slug": "dumbbell-floor-press-99504ce2",
+      "sha256": "69e454dd909481f812a27adc242bf126aa835082e88ed5ceffb395a7508f8299",
+      "bytes": 36240,
+      "note": "Claude independent intake PASS exact key Dumbbell floor press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Half-kneeling single-arm DB press",
+      "slug": "half-kneeling-single-arm-db-press-0f44dab1",
+      "sha256": "c6907aecda18f76adfb088616bb9f336b5f8c19a80d7ad22d07d4568341d6f45",
+      "bytes": 36766,
+      "note": "Claude independent intake PASS exact key Half-kneeling single-arm DB press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Half-kneeling single-arm dumbbell press",
+      "slug": "half-kneeling-single-arm-dumbbell-press-f3ae1c9e",
+      "sha256": "c6907aecda18f76adfb088616bb9f336b5f8c19a80d7ad22d07d4568341d6f45",
+      "bytes": 36766,
+      "note": "Claude independent intake PASS exact key Half-kneeling single-arm dumbbell press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Med-ball chest throw",
+      "slug": "med-ball-chest-throw-c5288546",
+      "sha256": "94b31540d2921b7ae39695fdd11fe11c1b388459fffdbcb9cd70c07d1937aa8c",
+      "bytes": 31736,
+      "note": "Claude independent intake PASS exact key Med-ball chest throw",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Medicine-ball chest pass",
+      "slug": "medicine-ball-chest-pass-6b3fd74c",
+      "sha256": "94b31540d2921b7ae39695fdd11fe11c1b388459fffdbcb9cd70c07d1937aa8c",
+      "bytes": 31736,
+      "note": "Claude independent intake PASS exact key Medicine-ball chest pass",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Wall push-up",
+      "slug": "wall-push-up-a00f0ec1",
+      "sha256": "4b1d902a54d87014e8223f3bea69ab95c7a52e91d243683f820880113d4605fa",
+      "bytes": 19660,
+      "note": "Claude independent intake PASS exact key Wall push-up",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+    },
+    {
+      "exercise": "Double dumbbell front-rack carry",
+      "slug": "double-dumbbell-front-rack-carry-ecd110c6",
+      "sha256": "4d1826d27d08fdd44caa258da2df1b7cb0e562e20e809c35068bd3ead84df3eb",
+      "bytes": 31400,
+      "note": "Claude independent intake PASS exact key Double dumbbell front-rack carry",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+    },
+    {
+      "exercise": "Heel-dig bridge",
+      "slug": "heel-dig-bridge-3f9fe043",
+      "sha256": "e5d8e0bbbf575b4c811a337e106abc5af7bba075fbb15ea68d235219f6e5020f",
+      "bytes": 17556,
+      "note": "Claude independent intake PASS exact key Heel-dig bridge",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+    },
+    {
+      "exercise": "Landmine press",
+      "slug": "landmine-press-addf8fd2",
+      "sha256": "b7d0be7a735fc73ca5e00285d3d0f601d0cd937544427b805832cfc4b4d52697",
+      "bytes": 16932,
+      "note": "Claude independent intake PASS exact key Landmine press",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
     }
   ],
   "rejected": [
@@ -800,10 +896,6 @@
       "slug": "chest-supported-dumbbell-reverse-fly-a9301a7f"
     },
     {
-      "exercise": "Chin-up",
-      "slug": "chin-up-6eb2d1ea"
-    },
-    {
       "exercise": "Close-grip bench press",
       "slug": "close-grip-bench-press-2d6cd57b"
     },
@@ -822,10 +914,6 @@
     {
       "exercise": "Counter push-up",
       "slug": "counter-push-up-76fb5155"
-    },
-    {
-      "exercise": "DB overhead press",
-      "slug": "db-overhead-press-b4109852"
     },
     {
       "exercise": "DB reverse lunge",
@@ -848,20 +936,12 @@
       "slug": "double-dumbbell-front-squat-0f67d183"
     },
     {
-      "exercise": "Double dumbbell front-rack carry",
-      "slug": "double-dumbbell-front-rack-carry-ecd110c6"
-    },
-    {
       "exercise": "Dumbbell box squat",
       "slug": "dumbbell-box-squat-063d98e7"
     },
     {
       "exercise": "Dumbbell floor extension",
       "slug": "dumbbell-floor-extension-ed4174ea"
-    },
-    {
-      "exercise": "Dumbbell floor press",
-      "slug": "dumbbell-floor-press-99504ce2"
     },
     {
       "exercise": "Dumbbell front squat",
@@ -882,10 +962,6 @@
     {
       "exercise": "Dumbbell lateral step-up",
       "slug": "dumbbell-lateral-step-up-561b5b3c"
-    },
-    {
-      "exercise": "Dumbbell overhead press",
-      "slug": "dumbbell-overhead-press-1b3b23d2"
     },
     {
       "exercise": "Dumbbell pullover",
@@ -1072,14 +1148,6 @@
       "slug": "half-kneeling-single-arm-cable-press-c87b2f5c"
     },
     {
-      "exercise": "Half-kneeling single-arm DB press",
-      "slug": "half-kneeling-single-arm-db-press-0f44dab1"
-    },
-    {
-      "exercise": "Half-kneeling single-arm dumbbell press",
-      "slug": "half-kneeling-single-arm-dumbbell-press-f3ae1c9e"
-    },
-    {
       "exercise": "Hand-release push-up",
       "slug": "hand-release-push-up-52532644"
     },
@@ -1106,10 +1174,6 @@
     {
       "exercise": "Heel walk",
       "slug": "heel-walk-4903779c"
-    },
-    {
-      "exercise": "Heel-dig bridge",
-      "slug": "heel-dig-bridge-3f9fe043"
     },
     {
       "exercise": "High-bar back squat",
@@ -1150,10 +1214,6 @@
     {
       "exercise": "Kickstand dumbbell RDL",
       "slug": "kickstand-dumbbell-rdl-6ac3f518"
-    },
-    {
-      "exercise": "Landmine press",
-      "slug": "landmine-press-addf8fd2"
     },
     {
       "exercise": "Lat pulldown",
@@ -1210,14 +1270,6 @@
     {
       "exercise": "March in place",
       "slug": "march-in-place-9bb31277"
-    },
-    {
-      "exercise": "Med-ball chest throw",
-      "slug": "med-ball-chest-throw-c5288546"
-    },
-    {
-      "exercise": "Medicine-ball chest pass",
-      "slug": "medicine-ball-chest-pass-6b3fd74c"
     },
     {
       "exercise": "Medicine-ball overhead throw",
@@ -1810,10 +1862,6 @@
     {
       "exercise": "Wall balls + row",
       "slug": "wall-balls-row-7c6c5bf7"
-    },
-    {
-      "exercise": "Wall push-up",
-      "slug": "wall-push-up-a00f0ec1"
     },
     {
       "exercise": "Wall-supported shin raise",

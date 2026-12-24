@@ -1858,17 +1858,23 @@
       ],
       "slug": "chin-up-6eb2d1ea",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-chin-up-6eb2d1ea.webp",
-      "sha256": "c6ced9c3fb08a34f331a7199a74ab8c1898556e6d7951993be482252c9e80e63",
-      "bytes": 10426,
-      "width": 960,
-      "height": 640,
+      "sha256": "5041b399edbd935bf996a9601da1e6028f98629041b9dbf7dfc91efd4d0e13f8",
+      "bytes": 28430,
+      "width": 1200,
+      "height": 600,
       "left": "Hang",
       "right": "Pull chin above bar",
       "cue": "Pull elbows down, then lower to a controlled hang.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Chin-up",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 84,
@@ -2039,17 +2045,23 @@
       ],
       "slug": "db-overhead-press-b4109852",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-db-overhead-press-b4109852.webp",
-      "sha256": "9ec82e41e25d695d95e4008c81f13fdd618409f77bd9726183da086c3974451b",
-      "bytes": 8062,
-      "width": 960,
-      "height": 640,
+      "sha256": "dacaf46869d08956ea09c0c9a5b71afa97bf209372ce2bd01c76c668dc937e27",
+      "bytes": 25346,
+      "width": 1200,
+      "height": 600,
       "left": "Load at shoulder",
       "right": "Press overhead",
       "cue": "Brace your trunk and finish with the load controlled above you.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key DB overhead press",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 92,
@@ -2270,17 +2282,23 @@
       ],
       "slug": "double-dumbbell-front-rack-carry-ecd110c6",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-double-dumbbell-front-rack-carry-ecd110c6.webp",
-      "sha256": "ef3eb8f04d09307ffe5961104ab4ed015940b014a387b18342adcfed2b7f82e0",
-      "bytes": 9990,
-      "width": 960,
-      "height": 640,
+      "sha256": "4d1826d27d08fdd44caa258da2df1b7cb0e562e20e809c35068bd3ead84df3eb",
+      "bytes": 31400,
+      "width": 1200,
+      "height": 600,
       "left": "Set posture",
       "right": "Walk tall",
       "cue": "Keep your trunk tall and level and avoid leaning toward the load.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Double dumbbell front-rack carry",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+      }
     },
     {
       "id": 102,
@@ -2387,17 +2405,23 @@
       ],
       "slug": "dumbbell-floor-press-99504ce2",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-floor-press-99504ce2.webp",
-      "sha256": "f625f069acb44a5560f0bfe531e50c7f68ed785120a4b999421f5655ee5288ce",
-      "bytes": 12204,
-      "width": 960,
-      "height": 640,
+      "sha256": "69e454dd909481f812a27adc242bf126aa835082e88ed5ceffb395a7508f8299",
+      "bytes": 36240,
+      "width": 1200,
+      "height": 600,
       "left": "Lower to chest",
       "right": "Press up",
       "cue": "Lower the load with control and press above your chest without bouncing.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Dumbbell floor press",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 107,
@@ -2566,17 +2590,23 @@
       ],
       "slug": "dumbbell-overhead-press-1b3b23d2",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-overhead-press-1b3b23d2.webp",
-      "sha256": "9ec82e41e25d695d95e4008c81f13fdd618409f77bd9726183da086c3974451b",
-      "bytes": 8062,
-      "width": 960,
-      "height": 640,
+      "sha256": "dacaf46869d08956ea09c0c9a5b71afa97bf209372ce2bd01c76c668dc937e27",
+      "bytes": 25346,
+      "width": 1200,
+      "height": 600,
       "left": "Load at shoulder",
       "right": "Press overhead",
       "cue": "Brace your trunk and finish with the load controlled above you.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Dumbbell overhead press",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 115,
@@ -3853,17 +3883,23 @@
       ],
       "slug": "half-kneeling-single-arm-db-press-0f44dab1",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 7,
       "asset": "production-source/media/cga-photo-half-kneeling-single-arm-db-press-0f44dab1.webp",
-      "sha256": "ee6fb2ee0ef4a679f56b165526f6c5011134e85fa419a6b9da45ed9a36973d57",
-      "bytes": 7982,
-      "width": 960,
-      "height": 640,
+      "sha256": "c6907aecda18f76adfb088616bb9f336b5f8c19a80d7ad22d07d4568341d6f45",
+      "bytes": 36766,
+      "width": 1200,
+      "height": 600,
       "left": "Load at shoulder",
       "right": "Press overhead",
       "cue": "Brace your trunk and finish with the load controlled above you.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Half-kneeling single-arm DB press",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 173,
@@ -3874,17 +3910,23 @@
       ],
       "slug": "half-kneeling-single-arm-dumbbell-press-f3ae1c9e",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 7,
       "asset": "production-source/media/cga-photo-half-kneeling-single-arm-dumbbell-press-f3ae1c9e.webp",
-      "sha256": "ee6fb2ee0ef4a679f56b165526f6c5011134e85fa419a6b9da45ed9a36973d57",
-      "bytes": 7982,
-      "width": 960,
-      "height": 640,
+      "sha256": "c6907aecda18f76adfb088616bb9f336b5f8c19a80d7ad22d07d4568341d6f45",
+      "bytes": 36766,
+      "width": 1200,
+      "height": 600,
       "left": "Load at shoulder",
       "right": "Press overhead",
       "cue": "Brace your trunk and finish with the load controlled above you.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Half-kneeling single-arm dumbbell press",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 174,
@@ -4094,17 +4136,23 @@
       ],
       "slug": "heel-dig-bridge-3f9fe043",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-heel-dig-bridge-3f9fe043.webp",
-      "sha256": "521d37d741d91bae1c1a805800409e788800d52e04d136d89d9d1109e021347b",
-      "bytes": 11572,
-      "width": 960,
-      "height": 640,
+      "sha256": "e5d8e0bbbf575b4c811a337e106abc5af7bba075fbb15ea68d235219f6e5020f",
+      "bytes": 17556,
+      "width": 1200,
+      "height": 600,
       "left": "Hips down",
       "right": "Lift hips",
       "cue": "Press into your feet and raise your hips without overextending the lower back.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Heel-dig bridge",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+      }
     },
     {
       "id": 184,
@@ -4564,17 +4612,23 @@
       ],
       "slug": "landmine-press-addf8fd2",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-landmine-press-addf8fd2.webp",
-      "sha256": "101440443bf61fbfb3b6b59764eb8dbadc7ab0b1a6c68e065433d4b71ea8abc9",
-      "bytes": 9618,
-      "width": 960,
-      "height": 640,
+      "sha256": "b7d0be7a735fc73ca5e00285d3d0f601d0cd937544427b805832cfc4b4d52697",
+      "bytes": 16932,
+      "width": 1200,
+      "height": 600,
       "left": "Load at shoulder",
       "right": "Press overhead",
       "cue": "Brace your trunk and finish with the load controlled above you.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Landmine press",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8007888615"
+      }
     },
     {
       "id": 204,
@@ -4932,17 +4986,23 @@
       ],
       "slug": "med-ball-chest-throw-c5288546",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-med-ball-chest-throw-c5288546.webp",
-      "sha256": "466c7256fe83fe5389a4a312692c16cc9bc7feebd192579241814ae8b413d8d2",
-      "bytes": 8688,
-      "width": 960,
-      "height": 640,
+      "sha256": "94b31540d2921b7ae39695fdd11fe11c1b388459fffdbcb9cd70c07d1937aa8c",
+      "bytes": 31736,
+      "width": 1200,
+      "height": 600,
       "left": "Ball at chest",
       "right": "Pass forward",
       "cue": "Use a controlled loading position and make the prescribed throw into a safe, clear space.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Med-ball chest throw",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 221,
@@ -4953,17 +5013,23 @@
       ],
       "slug": "medicine-ball-chest-pass-6b3fd74c",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-medicine-ball-chest-pass-6b3fd74c.webp",
-      "sha256": "466c7256fe83fe5389a4a312692c16cc9bc7feebd192579241814ae8b413d8d2",
-      "bytes": 8688,
-      "width": 960,
-      "height": 640,
+      "sha256": "94b31540d2921b7ae39695fdd11fe11c1b388459fffdbcb9cd70c07d1937aa8c",
+      "bytes": 31736,
+      "width": 1200,
+      "height": 600,
       "left": "Ball at chest",
       "right": "Pass forward",
       "cue": "Use a controlled loading position and make the prescribed throw into a safe, clear space.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Medicine-ball chest pass",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 222,
@@ -8575,17 +8641,23 @@
       ],
       "slug": "wall-push-up-a00f0ec1",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 16,
       "asset": "production-source/media/cga-photo-wall-push-up-a00f0ec1.webp",
-      "sha256": "2f001c55b2c31c37820f7e644f57ccb898042e556df49ac403325b1ab7fc4ff3",
-      "bytes": 12070,
-      "width": 960,
-      "height": 640,
+      "sha256": "4b1d902a54d87014e8223f3bea69ab95c7a52e91d243683f820880113d4605fa",
+      "bytes": 19660,
+      "width": 1200,
+      "height": 600,
       "left": "Arms straight",
       "right": "Lower chest",
       "cue": "Keep your trunk braced as a unit and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-23",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude independent intake PASS exact key Wall push-up",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8015367443"
+      }
     },
     {
       "id": 389,
