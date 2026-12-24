@@ -153,7 +153,7 @@ function showJournalResolution(conflicts,remote,revision){
   if(resolved.conflicts.length!==conflicts.length||resolved.conflicts.some(c=>!conflicts.some(v=>v.field===c.field&&v.key===c.key))){journalContextHeld=false;journalConflict=true;scheduleJournalSync(0);return;}
   // Keep both versions locally, scoped and bounded by the existing cache limit; never transmit this recovery copy.
   const savedCopies=journalResolution?.records??[];
-  if(savedCopies.some(old=>conflicts.some(c=>c.field===old.field&&c.key===old.key))){
+  if(savedCopies.length&&(savedCopies.some(old=>conflicts.some(c=>c.field===old.field&&c.key===old.key))||JSON.stringify([...savedCopies,...conflicts]).length>1024*1024)){
    journalStatus.textContent="An earlier copy of this workout is retained. Save that copy before resolving this newer conflict.";
    const download=document.createElement("button");download.type="button";download.textContent="Save earlier conflict copy";
    download.addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(journalResolution,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="CGA-saved-workout-recovery.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);const confirm=document.createElement("button");confirm.type="button";confirm.textContent="I saved the copy; continue review";confirm.addEventListener("click",()=>{journalResolution=null;if(saveJournalCache()){journalContextHeld=false;journalConflict=true;scheduleJournalSync(0);}});journalStatus.append(confirm);},{once:true});journalStatus.append(download);return;
