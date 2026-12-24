@@ -171,16 +171,23 @@ test("a member with no unfinished current workout can return to the sole unfinis
  const proof=await contextFor(cookie,"ignition"),read=await boundJournal(cookie,proof);
  assert.deepEqual(read.data.sessions["0-0"],target.sessions["0-0"]);
 });
-test("returning to an unfinished target remains blocked if another program is also unfinished",async()=>{
+test("F3 returning to either existing unfinished target preserves history, even with multiple unfinished workouts",async()=>{
  seed();const extraId=A.id+":cobalt";
  db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run(JSON.stringify(pausedFixture()),A.id+":ignition");
  db.prepare("INSERT INTO training_logs(user_id,data) VALUES(?,?)").run(extraId,JSON.stringify(pausedFixture()));
  try{
   const before=snapshot(),form=await confirmedForm(first,"ignition");assert.ok(form);
   const response=await send(form.path,{cookie:first,method:"POST",form:form.form});
-  assert.ok(denied(response.status));
-  assert.equal(await selected(updateCookie(first,response)),"rpe");
+  assert.equal(response.status,303);
+  assert.equal(await selected(updateCookie(first,response)),"ignition");
   assert.deepEqual(snapshot(),before);
+  for(const target of ["ignition","cobalt","rpe"]){
+   const fresh=await signIn(A.pin),choice=await confirmedForm(fresh,target);assert.ok(choice);
+   const chosen=await send(choice.path,{cookie:fresh,method:"POST",form:choice.form});
+   assert.equal(chosen.status,303,"first choice must be accessible");
+   assert.equal(await selected(updateCookie(fresh,chosen)),target);
+   assert.deepEqual(snapshot(),before);
+  }
  }finally{db.prepare("DELETE FROM training_logs WHERE user_id=?").run(extraId);}
 });
 // Confirmation's same-browser advisory must recheck on submit: an
@@ -588,4 +595,31 @@ test("previously established age hold cannot be self-cleared by a later member a
  assert.ok(denied(response.status)||(await response.json()).status==="underage");
  const blocked=await send("/",{cookie:minor.cookie});assert.match(await blocked.text(),/Adults only/);
  const journal=await send("/api/journal",{cookie:minor.cookie});assert.ok(denied(journal.status));
+});
+
+test("F5 About You underage year establishes durable age safety hold",async()=>{
+ const m=await member("Synthetic age profile",false),proof=await accountContextFor(m.cookie,"rpe");
+ const year=new Date().getUTCFullYear()-15;
+ const result=await profilePut(m.cookie,proof,profileFixture({birthYear:year}));
+ assert.equal(result.status,200);
+ assert.equal(ageRow(m).underage,1);
+ assert.equal(ageRow(m).birth_year,year);
+});
+test("F5 birth year turning eighteen is not auto-cleared without age result",async()=>{
+ const m=await member("Synthetic birthday unknown",false),year=new Date().getUTCFullYear()-18;
+ const result=await screen(m,year,undefined);
+ assert.equal(result.status,200);
+ assert.notEqual((await result.json()).status,"cleared");
+});
+test("F3 new device first choice may open an idle program, but cannot start a new conflicting workout",async()=>{
+ seed();const m=await member("Synthetic historical workouts"),id=m.id+":ignition";
+ db.prepare("INSERT INTO training_logs(user_id,data) VALUES(?,?)").run(id,JSON.stringify(pausedFixture()));
+ const fresh=await signIn(m.pin),form=await confirmedForm(fresh,"rpe");assert.ok(form);
+ const before=snapshot(),choice=await send(form.path,{cookie:fresh,method:"POST",form:form.form});
+ assert.equal(choice.status,303);const cookie=updateCookie(fresh,choice);assert.equal(await selected(cookie),"rpe");
+ assert.deepEqual(snapshot(),before);
+ const proof=await contextFor(cookie,"rpe"),journal=await boundJournal(cookie,proof);
+ const prior=snapshot(),response=await send("/api/journal",{cookie,context:proof,revision:journal.revision,method:"PATCH",body:{program:"rpe",sessions:{"0-1":pausedFixture().sessions["0-0"]}}});
+ assert.ok(denied(response.status),"new conflicting workout must not begin");
+ assert.deepEqual(snapshot(),prior);
 });
