@@ -46,6 +46,14 @@ function reactAuthoritativeRecord(record,screening,sessions,now=Date.now()){
   const hours=latest===null?e.hoursSinceDemanding:Math.min(e.hoursSinceDemanding,Math.floor((now-latest)/3600000));
   return {...record,reactSafety:{...e,age,screening:screening.status,coachCleared:screening.coachCleared===true,rpeCap:7,qualitySessions:prior.length,hoursSinceDemanding:hours}};
 }
+function reactLoggedImpact(record){
+  let jump=0,brake=0,invalid=false;
+  for(const [id,rows] of Object.entries(record?.sets??{})){
+    const limit={"react-broad":3,"react-bound":6,"react-vertical":3,"react-shuttle":3}[id];if(limit===undefined)continue;
+    for(const row of Object.values(rows??{}))if(row?.done){const n=Number(row.value);if(!Number.isInteger(n)||n<0||n>limit)invalid=true;if(Number.isFinite(n)&&n>=0){if(id==="react-shuttle")brake+=n;else jump+=n;}}
+  }
+  return {jump,brake,invalid};
+}
 function reactSafety(week,day,record){
   if(typeof screeningState!=="undefined"){
     let sessions={};try{if(typeof state!=="undefined")sessions=state.sessions;}catch{}
@@ -72,6 +80,7 @@ function reactSafety(week,day,record){
   let cap=reactCaps[pathway][week];
   if(ready<=7||record.band!=="high"||c.workdayRpe>=6||c.soreness>=6||c.energy<=5||record.occupationalTier===2)cap=Math.floor(cap/2);
   cap=Math.max(0,cap-s.externalEvents);
+  const actual=reactLoggedImpact(record);if(actual.invalid||actual.jump+actual.brake>cap)return {...base,reason:"Logged impact exceeds the allowed dose. Stop and recover; actual history is retained."};
   return {...low,pathway,cap,impactEffortCap:Math.min(7,s.rpeCap),reason:cap?"Screened, competent, recovered; event ceiling is not a target.":"No impact budget after recovery/external workload."};
 }
 // Exact existing approved first-party media keys or explicitly held keys. The
@@ -110,6 +119,33 @@ function reactPlan(week,day,record){
     push("bird",1,5,"reps");
   }
   return {safety,exercises,counts,assessment,missingDemos:[...missing],assessmentStatus:assessment?"unavailable — manual measurement / exact demo and UI integration pending":"not scheduled",releaseReady:false};
+}
+// Optional manually observed assessment. No test is added to the day's
+// exercise dose. A is distance/jump, B is directional assessment; absent
+// equipment/media/measurement or a skipped/unsafe attempt is unavailable.
+const reactAssessmentFields={broadCm:{day:0,key:"react-broad",max:500,label:"Standing broad jump (cm)"},verticalCm:{day:0,key:"react-vertical",max:180,label:"Vertical jump (cm)"},shuttleSec:{day:1,key:"react-shuttle",max:120,label:"5-10-5 shuttle (seconds)"},choiceCorrect:{day:1,key:"react-response",max:3,label:"Correct directional cues"},choiceTotal:{day:1,key:"react-response",max:3,label:"Directional cues attempted"}};
+function reactAssessmentSlot(week,day){return Number.isInteger(week)&&week>=0&&week<45&&[0,4,7].includes(week%9)&&(day===0||day===1);}
+function reactAssessmentOptions(week,day,record){
+  if(!reactAssessmentSlot(week,day))return [];
+  const safe=record?.reactEvidence&&record.reactEvidence.painFree===true&&!record.reactEvidence.symptoms&&!record.reactEvidence.qualityDeclined&&!record.reactEvidence.repeatedWrongCue&&!record.reactEvidence.performanceDecline;
+  return Object.entries(reactAssessmentFields).filter(([,f])=>f.day===day).map(([id,f])=>({id,...f,available:!!safe&&reactMoves[f.key.slice(6)]?.media===true&&Object.values(record?.sets?.[f.key]??{}).some(row=>row?.done===true&&Number(row.value)>0)}));
+}
+function reactAssessmentCapture(week,day,record,values,now=new Date()){
+  if(!reactAssessmentSlot(week,day)||record?.reactAssessment||!values||typeof values!=="object")return null;
+  const out={method:"manual",recordedAt:now.toISOString()};
+  const opts=reactAssessmentOptions(week,day,record);
+  for(const [key,value] of Object.entries(values)){
+    if(value===""||value==null)continue;
+    if(key==="landing"){
+      if(!opts.some(o=>o.available)||!["controlled","needs_work"].includes(value))return null;
+      out.landing=value;continue;
+    }
+    const opt=opts.find(o=>o.id===key&&o.available);if(!opt)return null;
+    const n=Number(value);if(!Number.isFinite(n)||n>opt.max||(key==="choiceCorrect"?n<0:n<=0)||((key.startsWith("choice")||key.endsWith("Cm"))&&!Number.isInteger(n)))return null;
+    out[key]=n;
+  }
+  if(Object.hasOwn(out,"choiceCorrect")!==Object.hasOwn(out,"choiceTotal")||out.choiceCorrect>out.choiceTotal||Object.keys(out).length<=2)return null;
+  return out;
 }
 function rpeDeployPlan(week,day,record){const p=reactPlan(week,day,record);return {adaptations:[],whyLine:p.safety.reason,score:rpeCheckinScore(record?.checkin),capsFired:[],react:p};}
 function getSession(week,day,record){if(!weeks[week]||!days[day])return null;const p=reactPlan(week,day,record);return {...days[day],rpeAnchor:["launch","shift","respond"][day],rpePicker:!record?.band,rpeBand:record?.band??"low",rpeBlock:week<4?1:2,rpeBlockWeek:week+1,rpeDeload:week===8,pickerRange:"20–30",optional:day===2,focus:p.safety.reason,warmup:"Five minutes easy movement and controlled preparation.",duration:p.safety.canMove?25:0,exercises:p.exercises,react:p};}

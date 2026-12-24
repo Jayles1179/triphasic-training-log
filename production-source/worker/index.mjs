@@ -43,7 +43,7 @@ const validPreFlight = value => {
 function journalPatchExpression(base,patch) {
   let expression=`json_patch(${base}, ?2)`;
   const paths=Object.entries(patch.sessions ?? {}).flatMap(([key,record])=>
-    ["preFlight","reactEvidence"].filter(field=>record?.[field]).map(field=>`$.sessions."${key}".${field}`));
+    ["preFlight","reactEvidence","reactAssessment"].filter(field=>record?.[field]).map(field=>`$.sessions."${key}".${field}`));
   for(let i=0;i<paths.length;i+=40){
     const args=paths.slice(i,i+40).map(path=>{
       const incoming=`json_extract(?2, '${path}')`;
@@ -75,10 +75,27 @@ const reactEvidenceFields = {
 };
 const validReactEvidence = value => object(value)&&Object.keys(value).length===Object.keys(reactEvidenceFields).length&&
   Object.entries(reactEvidenceFields).every(([key,check])=>Object.hasOwn(value,key)&&check(value[key]));
+const reactAssessmentFields = {
+  method:value=>value==="manual",recordedAt:value=>date(value)&&Number.isFinite(Date.parse(value)),
+  broadCm:value=>Number.isInteger(value)&&value>0&&value<=500,
+  verticalCm:value=>Number.isInteger(value)&&value>0&&value<=180,
+  shuttleSec:value=>typeof value==="number"&&Number.isFinite(value)&&value>0&&value<=120,
+  choiceCorrect:value=>Number.isInteger(value)&&value>=0&&value<=3,
+  choiceTotal:value=>Number.isInteger(value)&&value>=1&&value<=3,
+  landing:value=>["controlled","needs_work"].includes(value)
+};
+function validReactAssessment(value,slot){
+  const [week,day]=slot.split("-").map(Number);
+  if(![0,4,7].includes(week%9)||day>1||!object(value)||value.method!=="manual"||!Object.hasOwn(value,"recordedAt")||Object.keys(value).length<=2)return false;
+  if(!Object.entries(value).every(([key,v])=>Object.hasOwn(reactAssessmentFields,key)&&reactAssessmentFields[key](v)))return false;
+  if(day===0&&["shuttleSec","choiceCorrect","choiceTotal"].some(k=>Object.hasOwn(value,k)))return false;
+  if(day===1&&["broadCm","verticalCm"].some(k=>Object.hasOwn(value,k)))return false;
+  return Object.hasOwn(value,"choiceCorrect")===Object.hasOwn(value,"choiceTotal")&&!(value.choiceCorrect>value.choiceTotal);
+}
 const reactSessionKeys = /^(?:[0-9]|[1-3][0-9]|4[0-4])-[0-2]$/;
-const session = (value,program) => safeRecord(value, {
+const session = (value,program,slot) => safeRecord(value, {
   preFlight:validPreFlight,
-  ...(program === "react" ? {reactEvidence:validReactEvidence} : {}),
+  ...(program === "react" ? {reactEvidence:validReactEvidence,reactAssessment:value=>validReactAssessment(value,slot)} : {}),
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
@@ -206,7 +223,7 @@ const conditioning = value => safeRecord(value, {
 });
 const validPatch = (value,program) => members(value, (key, entry) =>
   key === "sessions" ? (program === "react"
-    ? members(entry,(slot,record)=>reactSessionKeys.test(slot)&&object(record)&&record.reactEvidence!==null&&session(record,program))
+    ? members(entry,(slot,record)=>reactSessionKeys.test(slot)&&object(record)&&record.reactEvidence!==null&&record.reactAssessment!==null&&session(record,program,slot))
     : dictionary(entry, sessionKeys, record=>session(record,program))) :
   key === "conditioning" ? dictionary(entry, dateKeys, conditioning) :
   // Optional program stamps (v23): journal.js stamps the saved document
@@ -249,6 +266,7 @@ const ACCOUNTS = [
 // pre-multi-account page byte for byte until v30, when Jason's program
 // was renamed Forged in these fills (title, brand, brand label, blurb).
 const PROGRAM_PAGES = {
+  ...(typeof CGA_REACT_RELEASE_READY!=="undefined"&&CGA_REACT_RELEASE_READY?{react:{script:"program-react.js",title:"REACT — Athletic Performance",description:"Nine weeks of screened, quality-first agility and power training.",eyebrow:"REACT · ATHLETIC PERFORMANCE",heading:"Move Faster. Land Stronger. React Sharper.",blurb:"Two short sessions per week, recovery between demanding sessions, and an optional low-impact response session for qualified participants.",brand:'REACT<span class="brand-light"> ATHLETIC PERFORMANCE</span>',brandLabel:"REACT workouts",themeColor:"#0C1828",attrs:""}}:{}),
   triphasic:{script:"program.js", title:"Forged Training Log",
     description:"Log and progress your 8-week strength and power cycles.",
     eyebrow:"8-WEEK TRAINING CYCLES", heading:"Strength &amp; Power",
@@ -339,7 +357,8 @@ const MEMBER_PROGRAMS = [
   {id:"alloy", name:"ALLOY", station:"ALLOY — hybrid strength + engine (8 weeks)"},
   {id:"ignition", name:"IGNITION", station:"IGNITION — strength + explosive power (8 weeks)"},
   {id:"cobalt", name:"COBALT", station:"COBALT — stretch-focused muscle building (8 weeks)"},
-  {id:"tut", name:"PULSE", station:"PULSE — eight-week controlled strength training with the Tempo Line"}
+  {id:"tut", name:"PULSE", station:"PULSE — eight-week controlled strength training with the Tempo Line"},
+  ...(typeof CGA_REACT_RELEASE_READY!=="undefined"&&CGA_REACT_RELEASE_READY?[{id:"react",name:"REACT — Athletic Performance",station:"REACT — agility and power (8 weeks + unload)"}]:[]),
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
 const SESSION_COOKIE = "triphasic_session";
@@ -417,6 +436,7 @@ function shellFor(account, fill = {}) {
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
     .replace("__PROGRAM_SCRIPT__", page.script)
+    .replace("__REACT_MODE_SCRIPT__", page.script==="program-react.js" ? '<script src="react-mode.js?v=20261224-252" defer></script>' : "")
     .replace("__THEME_COLOR__", page.themeColor)
     .replace("__HTML_ATTRS__", page.attrs)
     .replace("__BRAND_LABEL__", page.brandLabel)
@@ -1281,7 +1301,7 @@ async function memberEntitlements(env, userId) {
     .bind(userId).all();
   const granted = rows.results.map(row => row.program);
   return [...MEMBER_PROGRAMS.map(program => program.id).filter(id => granted.includes(id)),
-    ...granted.filter(id => !memberProgram(id))];
+    ...granted.filter(id => !memberProgram(id) && id!=="react")]; // REACT hold never admits stale grants
 }
 // The training_logs key for one (member, program): the home program
 // keeps the bare account id — the row the member has always had, byte
@@ -1608,7 +1628,7 @@ async function membersStation(request, env) {
   }
   for (const [userId, held] of entitlements) {
     entitlements.set(userId, [...MEMBER_PROGRAMS.map(program => program.id).filter(id => held.includes(id)),
-      ...held.filter(id => !memberProgram(id))]);
+      ...held.filter(id => !memberProgram(id) && id!=="react")]);
   }
   const survey = await env.DB.prepare(
     "SELECT user_id, created_at, answers, opinion FROM feedback ORDER BY id DESC LIMIT 20").all();
@@ -1676,7 +1696,7 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
 // Megan's program. "template" marks the readiness-check-in programs,
 // whose previews deploy at a chosen band; the week counts are the
 // program modules' own shapes, stated once here for the seed builder.
-const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8, ignition:8, cobalt:8, tut:8};
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8, ignition:8, cobalt:8, tut:8, react:9};
 const CONTROL_PROGRAMS = [
   {id:"triphasic", name:"Forged", template:false},
   ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
@@ -1735,7 +1755,7 @@ function previewBootScript(entry, band) {
   };
   const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
     furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:", ignition:"triphasic-ignition-settings:", cobalt:"triphasic-cobalt-settings:", tut:"triphasic-tut-settings:"};
-  const settings = entry.template
+  const settings = entry.template && entry.id!=="react"
     ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
         gear:gear[entry.id], conditioningModality:"treadmill",
         ...(entry.id === "rpe" ? {appleHealth:false} : {}),
@@ -1747,7 +1767,7 @@ function previewBootScript(entry, band) {
           weakPoints:{squat:"halfway", bench:"lockout", deadlift:"floor"}} : {})}}
     : null;
   const config = {
-    template:entry.template, weeks:entry.weeks, band:band ?? null,
+    template:entry.template && entry.id!=="react", weeks:entry.weeks, band:band ?? null,
     anchorOrder:anchorOrders[entry.id] ?? null,
     circuits:entry.id === "furnace" ? circuits : null,
     checkin:band ? checkins[band] : null,

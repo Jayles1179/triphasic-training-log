@@ -6,6 +6,10 @@
 // It never overrides the existing safety rules: the PAR-Q+ screening,
 // the adults-only age gate and the RPE caps in screening.js still apply
 // inside the program exactly as for every other member.
+// Deliberate build-time hold. Release requires independently approved exact
+// exercise demos, actual signed-in UI/assessment/cue verification and protected
+// audit/deploy; never a URL, environment or account-controlled bypass.
+const CGA_REACT_RELEASE_READY = false;
 const cgaProgramMatch = (() => {
   const PROGRAMS = {
     essentials:{name:"Foundry Strength", summary:"Full-body strength in two or three 15–30 minute sessions a week."},
@@ -17,7 +21,8 @@ const cgaProgramMatch = (() => {
     athlete:{name:"Athlete", summary:"Power and strength for sport: fast lifts like cleans, jumps and a main lift that changes each day."},
     conjugate:{name:"Tempered", summary:"Heavy days and speed days each week for experienced barbell lifters."},
     ignition:{name:"IGNITION", summary:"Speed and explosiveness: each heavy strength set is paired with a fast jump, throw or sprint drill."},
-    cobalt:{name:"COBALT", summary:"Build muscle: three full-body sessions where every exercise works the muscle in its stretched position."}
+    cobalt:{name:"COBALT", summary:"Build muscle: three full-body sessions where every exercise works the muscle in its stretched position."},
+    ...(CGA_REACT_RELEASE_READY?{react:{name:"REACT — Athletic Performance",summary:"Two short agility and explosive power sessions, plus optional low-impact response practice when eligible."}}:{})
   };
   // The program library's organization (Jason, 2026-12-18): every member
   // template sits in exactly ONE goal-based category, with its level,
@@ -27,7 +32,7 @@ const cgaProgramMatch = (() => {
   const CATEGORIES = [
     {id:"start", name:"Start Here", blurb:"New to lifting, coming back, or short on time.", programs:["essentials"]},
     {id:"strength", name:"Strength & Muscle", blurb:"Get stronger and build muscle on the big lifts.", programs:["rpe", "cobalt", "tut", "conjugate"]},
-    {id:"speed", name:"Speed, Power & Sport", blurb:"Run faster, jump higher, move quicker for your sport.", programs:["ignition", "athlete"]},
+    {id:"speed", name:"Speed, Power & Sport", blurb:"Run faster, jump higher, move quicker for your sport.", programs:["ignition", "athlete", ...(CGA_REACT_RELEASE_READY?["react"]:[])]},
     {id:"conditioning", name:"Conditioning & Fat Loss", blurb:"Build your engine and burn more in less time.", programs:["furnace", "alloy"]},
     {id:"move", name:"Move Better", blurb:"Balance, single-leg strength and a strong trunk for life and sport.", programs:["functional"]}
   ];
@@ -41,7 +46,8 @@ const cgaProgramMatch = (() => {
     furnace:{level:"All levels", week:"Up to 4 circuit days", minutes:"10–20 min circuits", equipment:"Dumbbells & kettlebells"},
     alloy:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"45–60 min", equipment:"Full gym"},
     cobalt:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"40–55 min", equipment:"Full gym"},
-    functional:{level:"All levels", week:"3 days + optional", minutes:"45 min", equipment:"Dumbbells or a full gym"}
+    functional:{level:"All levels", week:"3 days + optional", minutes:"45 min", equipment:"Dumbbells or a full gym"},
+    ...(CGA_REACT_RELEASE_READY?{react:{level:"Screened adults; readiness and competency gates",week:"2 days + qualified optional response",minutes:"20–30 min",equipment:"Safe clear space"}}:{})
   };
   // Plain-English guide to the words members see in the app (Jason,
   // 2026-12-18: clean up jargon for novices and experienced lifters).
@@ -113,7 +119,9 @@ const cgaProgramMatch = (() => {
     const circuitFit = context && !beginner && !limited && age < 65 &&
       a.equipment !== "minimal" && tight &&
       (a.pathway === "work" || a.pathway === "busy" || a.jobTier === 3 || goals.has("conditioning"));
-    if (circuitFit) {
+    if (CGA_REACT_RELEASE_READY && !beginner && !limited && !lowRecovery && age<65 && a.minutes>=20 && a.minutes<=30 && goals.has("speed")) {
+      program="react"; reasons.push("You want shorter sessions focused on agility and explosive power. Impact is available only with safety clearance, competence and recovery.");
+    } else if (circuitFit) {
       program = "furnace";
       reasons.push("You have limited time, so FURNACE uses short total-body circuits and adjusts the day's effort to your readiness.");
     } else if (beginner || a.daysPerWeek <= 2 || a.minutes <= 20 || age >= 65 || tight) {
@@ -202,7 +210,7 @@ const cgaProgramMatch = (() => {
     essentials:["functional", "tut"], functional:["ignition", "essentials"], rpe:["tut", "alloy"],
     tut:["rpe", "functional"], furnace:["alloy", "functional"], alloy:["furnace", "rpe"],
     athlete:["ignition", "functional"], conjugate:["rpe", "athlete"], ignition:["athlete", "functional"],
-    cobalt:["tut", "rpe"]
+    cobalt:["tut", "rpe"], ...(CGA_REACT_RELEASE_READY?{react:["functional","ignition"]}:{})
   };
   // The program finder (Jason, 2026-12-18): four quick questions inside
   // the member area, pointing to ONE best fit plus two alternatives. It
@@ -230,6 +238,8 @@ const cgaProgramMatch = (() => {
       program = "essentials";
       reasons.push(experience === "new" ? "You’re new to lifting: four basic movements — squat, hinge, push and pull — build your base safely." : "You’re getting back into it: rebuild your base first, then move up.");
       if (goal !== "everyday") reasons.push("Once your base is solid (usually after the first 8 weeks), move up to the programs below for your goal.");
+    } else if (CGA_REACT_RELEASE_READY && time === "short" && goal === "speed") {
+      program="react"; reasons.push("Two short agility and explosive power sessions, with readiness and competency controls. No gym required; use a safe clear space.");
     } else if (time === "short" && goal !== "conditioning") {
       program = "essentials";
       reasons.push("Your time is tight: two short full-body sessions a week still build real strength.");
@@ -261,10 +271,10 @@ const cgaProgramMatch = (() => {
     }
     if (!gym && ["rpe", "conjugate", "athlete", "alloy", "ignition", "cobalt"].includes(program)) {
       reasons.push("Exercises that need equipment you don’t have use their listed alternatives.");
-    } else if (!gym) {
+    } else if (!gym && program!=="react") {
       reasons.push("Every exercise has a listed alternative for the equipment you have.");
     }
-    reasons.push("Your daily readiness check-in scales each session up or down, and your logged effort (RPE) sets your next weights.");
+    reasons.push(program==="react"?"Your daily readiness and safety details can reduce or hold the impact dose; low RPE never increases it.":"Your daily readiness check-in scales each session up or down, and your logged effort (RPE) sets your next weights.");
     // The alternates follow the goal, not just the pick: a beginner who
     // wants speed still sees the speed programs as where to go next.
     const goalPrograms = {strength:["rpe", "tut"], muscle:["cobalt", "tut"], speed:["functional", "ignition"], sport:["functional", "athlete"],

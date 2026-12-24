@@ -254,6 +254,7 @@ function cgaPreflightPillHTML(record) {
   return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
 }
 function cgaStartWorkout() {
+  cgaReactCancelMode();
     if (reactProgram && !cgaReactMayTrain()) return notify("REACT safety check incomplete or expired. Rest or reassess.");
     cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaEndStage=null;
     if (furnaceProgram) {
@@ -1298,6 +1299,7 @@ function cgaInitialLoadNumber(exercise) {
   return match ? Number(match[1]) : null;
 }
 function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pairSide=null) {
+  const reactModeEligible=reactProgram && cgaReactModeDrill(exercise);
   const values = currentRecord().sets[exerciseLogKey(exercise)]?.[index] ?? {};
   const recorded = setRecorded(exercise,values);
   const confirmed = recorded && (values.done || currentRecord().finished);
@@ -1342,7 +1344,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     ${alreadyLogged || confirmed || skipped || currentRecord().finished ? "" :
       cgaLiveCoachingHTML(exercise,index,within,advice,suggestion,recommended,initialLoad)}
     ${alreadyLogged ? "" : workoutTempoBanner(exercise)}
-    ${!alreadyLogged && !confirmed && !currentRecord().finished && typeof cgaSetTimerHTML==="function" ? cgaSetTimerHTML(exercise,restKey) : ""}
+    ${!alreadyLogged && !confirmed && !skipped && !currentRecord().finished && reactModeEligible ? '<div data-react-mode-root><button type="button" class="button" data-react-open>Open REACT cues</button></div>' : !alreadyLogged && !confirmed && !currentRecord().finished && typeof cgaSetTimerHTML==="function" ? cgaSetTimerHTML(exercise,restKey) : ""}
     ${typeof exerciseInlineDemoHTML === "function" ? exerciseInlineDemoHTML(exercise.name) : howToHTML(exercise,true)}
     <div class="log-row ${exercise.weighted ? "" : "loadless"}">
     ${exercise.weighted ? cgaMarkPrefill(logField(exercise,index,"load","Weight",validNumber(values.load) ? values.load : prefill ?? values.load,2000,0.25,loadPlaceholder),prefill) : `<div class="log-tile" aria-label="Weight: bodyweight"><span class="field-label">Weight</span><span class="log-tile-value">BW</span></div>`}
@@ -1355,6 +1357,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <details class="technique"><summary>Technique &amp; coaching</summary><p>${escapeHTML(exercise.detail ?? "")}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(exercise.weighted ? exercise.tempoGuidance : "Choose a variation that lets you keep the full tempo. Log reps that met the tempo.")}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished && typeof cgaVoiceRecognition !== "undefined" && cgaVoiceRecognition ? `<button type="button" class="button cga-voice-button" data-cga-voice-set>Log by voice</button>` : ""}
+    ${reactProgram&&!confirmed&&!skipped&&!alreadyLogged&&!currentRecord().finished?'<div aria-label="REACT safety stop"><button type="button" class="button" data-react-stop="pain">Stop for pain / symptoms</button><button type="button" class="button" data-react-stop="quality">Stop for movement quality</button></div>':""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
     ${skipped ? `<div class="set-summary cga-skip-summary"><span>Set ${index+1} skipped — not counted as done</span>${currentRecord().finished ? "" : `<button type="button" class="button set-edit" data-unskip-set>Log it instead</button>`}</div>` : ""}
     ${confirmed ? `<div class="set-summary"><span>Set ${index+1} logged${exercise.weighted ? " · " + (validNumber(values.load) ? escapeHTML(String(values.load)) + " lb" : "weight Not recorded") : ""} · ${validNumber(values.value) ? escapeHTML(String(displayResult(exercise,values.value))) + " " + escapeHTML(valueLabel[exercise.unit] ?? "") : "result Not recorded"} · ${validNumber(values.rpe) ? "RPE " + escapeHTML(String(values.rpe)) : "RPE Not recorded"}</span><button type="button" class="button set-edit" data-edit-set aria-expanded="false">Review / edit</button></div>` : ""}${exercise.tempo && !currentRecord().finished ? `<div class="tempo-bar" data-tempo-bar data-tempo="${exercise.tempo}" data-target-reps="${exercise.unit === "sec" ? Math.max(1, Math.round(exercise.target / 10)) : exercise.target}" data-log-key="${exerciseLogKey(exercise)}" data-set-index="${index}"></div>` : ""}
@@ -2135,10 +2138,43 @@ function furnaceSessionHTML(session,saved) {
     ${workoutProgressHTML(saved)}
     </section></div>`;
 }
+function cgaReactCancelMode(){if(reactProgram&&typeof CGAReactMode!=="undefined") CGAReactMode.cancelActive();}
+function cgaReactModeDrill(e){return !!e&&e.reactCategory==="choice"&&e.reactApprovedMedia===true&&e.reactModeEligible===true&&e.unit==="sec"&&Number.isInteger(e.target)&&e.target>=5&&e.target<=10;}
+function cgaReactModeEligible(root,exercise,slot,key){
+  if(!reactProgram||!root?.isConnected||!cgaReactModeDrill(exercise)||activeTab()!=="workouts"||document.visibilityState!=="visible"||key!==keyFor(state.week,state.day)||!currentRecord().workoutStartedAt||!cgaReactMayTrain()||cgaFullWorkout||cgaLookBack||cgaFinishing||cgaEndStage||activeRest&& !activeRest.finished||typeof cgaVoiceReview!=="undefined"&&cgaVoiceReview)return false;
+  const card=root.closest(".set-card");
+  if(!card?.classList.contains("up-next")||card.hidden||card.classList.contains("recorded")||card.dataset.rowSet!==slot)return false;
+  // The controller owns its speech while mounted. Never start alongside an
+  // ordinary timer; recheck on each tick and cancel before other timer actions.
+  return ![...document.querySelectorAll(".cga-set-timer[data-set-timer]")].some(box=>typeof cgaSetTimerLoad!=="function"||cgaSetTimerLoad(box.dataset.setTimer)?.startedAt);
+}
+function cgaReactOpenMode(button){
+  if(!reactProgram||typeof CGAReactMode==="undefined"||window.speechSynthesis?.speaking||window.speechSynthesis?.pending)return;
+  const root=button.closest("[data-react-mode-root]"),card=root?.closest(".set-card"),key=keyFor(state.week,state.day),slot=card?.dataset.rowSet;
+  const exercise=getSession(state.week,state.day,currentRecord())?.exercises.find(e=>e.id===card?.dataset.rowExercise);
+  const eligible=()=>cgaReactModeEligible(root,exercise,slot,key);
+  if(!eligible())return notify("REACT cues are unavailable while resting, paused or outside an eligible drill.");
+  const p=reactSafety(cgaBaseWeek(state.week,currentRecord()),state.day,currentRecord());
+  CGAReactMode.mount(root,{durationSeconds:exercise.target,maxDifficulty:p.pathway,allowBackward:false,isEligible:eligible});
+}
 function cgaReactMayTrain(record=currentRecord()) {
   if (!reactProgram) return true;
   if (cgaPreflightBlocked(record) || record?.occupationalDate!==occupationalDay() || ![1,2,3].includes(record?.occupationalTier) || record?.checkin?.illness) return false;
   return reactSafety(cgaBaseWeek(state.week,record),state.day,record).canMove===true;
+}
+function cgaReactAssessmentHTML(record=currentRecord()){
+  if(!reactProgram||!reactAssessmentSlot(state.week,state.day))return "";
+  const opts=reactAssessmentOptions(state.week,state.day,record), saved=record.reactAssessment;
+  const fields=opts.map(o=>`<label>${escapeHTML(o.label)} ${saved&&Object.hasOwn(saved,o.id)?`<strong>${saved[o.id]}</strong>`:o.available&&!saved?`<input name="${o.id}" type="number" min="${o.id==="choiceCorrect"?0:0.1}" max="${o.max}" step="${o.id==="shuttleSec"?0.1:1}" placeholder="Unavailable">`:'<small>Unavailable</small>'}</label>`).join("");
+  return `<section class="panel"><h3>Optional manual assessment</h3><p>Only report measurements from the scheduled attempts you already completed; never add attempts to obtain a result.</p>${saved?fields+`<p>Landing control: ${escapeHTML(saved.landing??"Unavailable")} · Manual measurement</p>`:`<form id="react-assessment-form">${fields}${opts.some(o=>o.available)?'<label>Self-reported landing control<select name="landing"><option value="">Unavailable</option><option value="controlled">Controlled</option><option value="needs_work">Needs work</option></select></label><button type="submit" class="button">Save optional measurement</button>':'<p>No eligible completed test with approved demonstration; unavailable.</p>'}</form>`}</section>`;
+}
+function cgaReactProgressHTML(){
+  const done=Object.entries(state.sessions??{}).filter(([key,r])=>r?.finished&&/^\d+-[01]$/.test(key));
+  const rows=Object.entries(state.sessions??{}).filter(([key])=>{const [w,d]=key.split("-").map(Number);return reactAssessmentSlot(w,d);}).map(([key,r])=>{
+    const [week,day]=key.split("-").map(Number),p=r.reactAssessment,opts=reactAssessmentOptions(week,day,r);
+    return `<li><strong>${escapeHTML(cgaWeekLabel(week))} · ${day===0?"LAUNCH":"SHIFT"}</strong> ${opts.map(o=>`${escapeHTML(o.label)}: ${p&&Object.hasOwn(p,o.id)?p[o.id]:"Unavailable"}`).join(" · ")} · Landing control: ${escapeHTML(p?.landing??"Unavailable")}</li>`;
+  });
+  return `<section class="panel"><h2>REACT progress</h2><p>${done.length} primary sessions finished. Optional manual measurements are not inferred from RPE or exercise time.</p>${rows.length?`<ul>${rows.join("")}</ul>`:"<p>No assessment recorded yet.</p>"}<p>Measurements are manual and may not be comparable across surfaces or cue modes. No unmeasured results are treated as zero.</p>${exerciseLogHTML()}<button type="button" class="button" id="export">Export journal CSV</button></section>`;
 }
 function cgaReactPanelHTML() {
   const record=currentRecord(), e=record.reactEvidence;
@@ -2177,13 +2213,14 @@ function renderSession() {
     ${workoutClockHTML(saved)}
     ${cgaRecoveryHTML(saved)}
     ${cgaRestartable(saved) ? `<details class="cga-workout-settings"><summary>Workout settings</summary>${restartDayHTML(saved)}</details>` : ""}
-    <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap COMPLETE SET to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
+    <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap COMPLETE SET to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram && !reactProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
     ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
     ${templateProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}${session.conjNotice ? `<div class="notice">${escapeHTML(session.conjNotice)}</div>` : ""}
     <div class="cga-preview-tools"><button class="button" type="button" data-cga-preview aria-expanded="false">Review all sets</button></div>
     ${sessionExercises(session)}
+    ${reactProgram?cgaReactAssessmentHTML(saved):""}
     <label class="field">Session notes<textarea rows="2" id="notes" ${saved.finished ? "readonly" : ""} placeholder="Tempo, jump quality or adjustments">${escapeHTML(saved.note)}</textarea></label>
     ${finishBoxesHTML(saved)}
     ${typeof sessionRecapHTML === "function" ? sessionRecapHTML(saved) : ""}
@@ -2386,6 +2423,7 @@ function cgaProgressHubSlot() {
   return '<section class="hub hub-loading" aria-busy="true"><p>Loading your progress dashboard…</p></section>';
 }
 function renderProgress() {
+  if(reactProgram)return cgaReactProgressHTML();
   const initial = bestJump(0,0);
   // 8-week cycles: each cycle's week 8 is Forged's unload + retest; the
   // latest one with a jump wins, then the old plan's week 9 and week 8.
@@ -2661,6 +2699,7 @@ function cgaEndAllRecorded(panel) {
   return cards.length>0 && cards.every(card=>card.classList.contains("recorded"));
 }
 function cgaOpenEndNotes() {
+  cgaReactCancelMode();
   cgaEndStage="notes";
   cgaEndSession=keyFor(state.week,state.day);
   cgaEndFocusPending=true;
@@ -2674,7 +2713,12 @@ function cgaEndSummaryMetrics(record) {
   const duration=validNumber(record.duration) ? `${record.duration} min`
     : record.workoutElapsedMs != null ? elapsedText(record)
     : record.circuitElapsedMs != null ? clockText(Math.floor(record.circuitElapsedMs/1000)) : "—";
-  const metrics=[
+  const metrics=reactProgram?[
+    ["Duration",duration,"blue"],
+    ["Sets logged",summary?String(summary.completedSets):"Unavailable","blue"],
+    ["Landing control",record.reactAssessment?.landing??"Unavailable","green"],
+    ["Manual broad jump",record.reactAssessment?.broadCm!=null?`${record.reactAssessment.broadCm} cm`:"Unavailable","blue"]
+  ]:[
     ["Duration",duration,"blue"],
     ["Avg RPE",avg===null ? "—" : avg.toFixed(1),"green"],
     ["Volume",summary?.tonnage>0 ? dashLb(summary.tonnage) : "—","orange"],
@@ -2957,6 +3001,7 @@ function cgaRestartable(record) {
     Object.values(record.sets ?? {}).some(rows=>Object.values(rows ?? {}).some(row=>validNumber(row?.value) || validNumber(row?.load) || row?.done)));
 }
 function cgaRestartDay() {
+  cgaReactCancelMode();
   if (reactProgram) return notify("REACT keeps the safety check and logged impact. Reset is unavailable; pause or finish this session instead.");
   const key=keyFor(state.week,state.day);
   if (!cgaRestartable(state.sessions[key])) return;
@@ -3017,6 +3062,7 @@ function cgaClearOldPlanStarts() {
   return cleared;
 }
 function cgaPauseToggle() {
+  cgaReactCancelMode();
   if (currentRecord().finished) return;
   const record=mutateCurrent();
   if (record.workoutStartedAt) {
@@ -3103,6 +3149,7 @@ function cgaApplyCircuitFocus(panel) {
   cgaPaintEndFlow(panel);
 }
 function cgaApplyWorkoutFocus(scroll=false) {
+  cgaReactCancelMode();
   const panel=view.querySelector(".workout-panel");
   document.body.classList.remove("cga-takeover","cga-lookback","cga-circuit","cga-coach-sheet","cga-end-notes","cga-end-summary");
   if (!panel || activeTab()!=="workouts") return;
@@ -3308,6 +3355,7 @@ function mountTempoBars() {
   }
 }
 function render() {
+  cgaReactCancelMode();
   if (reactProgram) {
     if (!Number.isInteger(state.week)||state.week<0||state.week>=CGA_TOTAL_WEEKS) state.week=0;
     if (!Number.isInteger(state.day)||state.day<0||state.day>=days.length) state.day=0;
@@ -3537,6 +3585,7 @@ function readyRest() {
   if (next) next.scrollIntoView({block:"start", behavior:"instant"});
 }
 function startSetRest(card) {
+  cgaReactCancelMode();
   const {restKey,restSeconds,restLabel} = card.dataset;
   // A finished rest clears when the next set is logged (v35), even when
   // that set starts no rest of its own; a new rest below replaces it
@@ -3696,6 +3745,7 @@ view.addEventListener("input",event=>{
   }
 });
 function advanceSet(button) {
+  cgaReactCancelMode();
   if (reactProgram && (!cgaReactMayTrain() || !currentRecord().workoutStartedAt)) return notify("Safety check expired, paused, or movement quality declined. Stop and reassess.");
   const card = button.closest(".set-card");
   const fields = [...card.querySelectorAll("input[data-field]")];
@@ -3715,6 +3765,7 @@ function advanceSet(button) {
   }
   record.sets[card.dataset.rowLogKey][card.dataset.rowSet].done = true;
   delete record.sets[card.dataset.rowLogKey][card.dataset.rowSet].skipped;
+  if(reactProgram&&!cgaReactMayTrain(record)){pauseWorkout(record);persist();render();notify("Impact or safety limit reached. Your actual result is saved; stop and recover.");return;}
   card.classList.remove("cga-skipped");
   const saved = persist();
   refreshAvgRpe();
@@ -3890,7 +3941,9 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (reactProgram && button.hasAttribute("data-react-open")) { cgaReactOpenMode(button); return; }
   if (reactProgram && button.dataset.reactStop) {
+    cgaReactCancelMode();
     const r=mutateCurrent(); if (!reactEvidenceComplete(r.reactEvidence)) return;
     r.reactEvidence={...r.reactEvidence,...(button.dataset.reactStop==="pain"?{painFree:false,symptoms:true}:{qualityDeclined:true})};
     pauseWorkout(r); persist(); render(); return;
@@ -4167,6 +4220,10 @@ view.addEventListener("click",event=>{
       // the clock). Strength templates keep their own level; the tier is the
       // overlay readiness.js applies to the day (caps, extras trimmed).
       if (furnaceProgram) Object.assign(record, { occupationalTier: readinessV2.tier, occupationalScore: readinessV2.total, occupationalHold: false, occupationalDate: readinessInput.date });
+      if (reactProgram) {
+        Object.assign(record,{occupationalTier:readinessV2.jobTierAssumed?Math.max(3,readinessV2.tier):readinessV2.tier,occupationalScore:readinessV2.total,occupationalHold:readinessV2.restRecommended===true,occupationalDate:readinessInput.date});
+        record.band=occupationalBand(record.band,record);
+      }
       cgaReadinessSave(state.week, state.day, readinessInput);
     }
     if (reactProgram) {
@@ -4694,6 +4751,12 @@ view.addEventListener("input",event=>{
   saveConditioning({[field.name]:field.value});
 });
 view.addEventListener("submit",event=>{
+  if (reactProgram && event.target.id==="react-assessment-form") {
+    event.preventDefault(); cgaReactCancelMode();
+    const assessment=reactAssessmentCapture(state.week,state.day,currentRecord(),Object.fromEntries(new FormData(event.target)));
+    if(!assessment)return notify("No eligible measurement to save. Do not add practice attempts.");
+    mutateCurrent().reactAssessment=assessment; persist(); render(); return;
+  }
   if (reactProgram && event.target.id==="react-safety-form") {
     event.preventDefault(); const r=currentRecord();
     if (r.finished || reactEvidenceComplete(r.reactEvidence) || r.workoutStartedAt || Object.keys(r.sets??{}).length || screeningState?.status!=="cleared") return;
@@ -4721,6 +4784,9 @@ document.addEventListener("keydown",event=>{
   if (cgaEndStage==="notes") cgaEndBack(); else cgaEndClose();
 });
 trainerBind(view);
+if(reactProgram) document.addEventListener("click",event=>{
+  if(event.target.closest?.("[data-st], [data-cga-voice-set], [data-next-set], [data-skip-set], [data-cga-menu-finish], [data-cga-menu-pause]")) cgaReactCancelMode();
+},true);
 document.addEventListener("visibilitychange",()=>{
   if (document.visibilityState==="visible" && !cgaFullWorkout &&
       !document.activeElement?.matches("#view input,#view textarea,#view select")) {
