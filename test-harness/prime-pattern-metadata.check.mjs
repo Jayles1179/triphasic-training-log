@@ -14,6 +14,9 @@ assert.deepEqual(result({program:"triphasic",day:0,session:{exercises:[{id:"broa
 assert.equal(result({program:"triphasic",day:0,session:{exercises:[{id:"broad-jump",name:"Standing broad jump"}]}}).complete,false);
 assert.equal(result({program:"triphasic",day:0,session:{exercises:[{id:"squat",name:"Future movement"}]}}).complete,false);
 assert.equal(result({program:"unknown-program",day:0,session:{exercises:[{id:"squat",name:"Back squat"}]}}).complete,false);
+const held={primary:[],secondary:[],complete:false,unknown:[],roleKnown:false};
+assert.deepEqual(result({program:"unknown-program",day:0,session:{rpeAnchor:"conditioning",exercises:[{id:"walk",name:"Easy walk"}]}}),held);
+assert.deepEqual(result({program:"unknown-program",day:0,session:{exercises:[{id:"squat",name:"Back squat"}]},authoredEntries:[{role:"main",anchorEntry:true,ex:{id:"squat"}}]}),held);
 assert.equal(api.patternsFor(" back squat "),null);assert.equal(api.patternsFor("__proto__"),null);
 assert.deepEqual(result({program:"alloy",day:0,session:{rpeAnchor:"squat",exercises:[{id:"opener",name:"Bodyweight squat jump"},{id:"anchor",name:"Dumbbell split squat"},{id:"other",name:"Band row"}]},authoredEntries:[{role:"main",ex:{id:"opener"}},{role:"main",anchorEntry:true,ex:{id:"anchor"}},{role:"accessory",ex:{id:"other"}}]}),{primary:["lunge"],secondary:["landing","pull"],complete:true,unknown:[],roleKnown:true});
 assert.equal(result({program:"alloy",day:0,session:{exercises:[{id:"anchor",name:"Unknown exercise"},{id:"other",name:"Band row"}]},authoredEntries:[{role:"main",anchorEntry:true,ex:{id:"anchor"}}]}).complete,false);
@@ -21,4 +24,4 @@ assert.deepEqual(JSON.parse(JSON.stringify(api.patternsFor("Dumbbell thruster"))
 const trip=programContext("program.js"),rec={sets:{},band:"mid",cycleVersion:1};const planned=trip.getSession(0,0,rec),base=planned.exercises.find(e=>e.id==="squat"),alt=trip.swapChoices(base)[0];assert.ok(alt?.logKey);
 rec.swaps={squat:alt.logKey};const active=trip.activeExercises(planned,rec);assert.ok(active.find(e=>e.id==="squat").name===alt.name);
 assert.deepEqual(result({program:"triphasic",day:0,session:{...planned,exercises:active}}).primary,JSON.parse(JSON.stringify(api.patternsFor(alt.name))).filter(p=>p!=="neutral"));
-console.log(JSON.stringify({stats,unknown:[...unknown],swapUnknown:[...swapUnknown],missingRoles,adversarial:"10 assertions passed",actualSwap:alt.name},null,2));
+console.log(JSON.stringify({stats,unknown:[...unknown],swapUnknown:[...swapUnknown],missingRoles,adversarial:"12 assertions passed",actualSwap:alt.name},null,2));

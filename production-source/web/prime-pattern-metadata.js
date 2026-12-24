@@ -30,7 +30,9 @@ function patternsFor(name){return typeof name==="string"&&Object.hasOwn(exact,na
 // Role evidence is separate from movement. Caller supplies actual authored builder
 // entries for adaptable programs; ids locate roles only, never classify movement.
 const legacyPrimary={triphasic:[["squat"],["bench"],["deadlift"],["run"]],megan:[["goblet-squat","db-rdl","db-bench"],["row","press","split-squat"],["kb-deadlift","push-up","lunge","cable-row"],["treadmill-walk","treadmill-test"]]};
+const supportedPrograms=new Set(["alloy","athlete","cobalt","conjugate","essentials","functional","furnace","ignition","megan","rpe","triphasic","tut"]);
 function resolve({program,day,session,authoredEntries}={}){
+ if(!supportedPrograms.has(program))return {primary:[],secondary:[],complete:false,unknown:[],roleKnown:false};
  const rows=session?.exercises;if(!Array.isArray(rows)||!rows.length)return {primary:[],secondary:[],complete:false,unknown:[],roleKnown:false};
  const patterns=rows.map(row=>patternsFor(row?.name)),unknown=rows.filter((_,i)=>!patterns[i]).map(e=>e?.name??null);
  const all=unique(patterns.flatMap(p=>p??[]));let ids=null;
