@@ -890,8 +890,8 @@ function sessionStatus(record) {
   if (record.finished) return "Finished";
   if (record.workoutStartedAt || record.workoutPausedAt != null || record.workoutElapsedMs != null) return "In progress";
   if (furnaceProgram && furnaceStarted(record)) return "In progress";
-  const hasResults = Object.values(record.sets).some(sets =>
-    Object.values(sets).some(row => validNumber(row.value) || validNumber(row.load)));
+  const hasResults = Object.values(record.sets ?? {}).some(sets =>
+    Object.values(sets ?? {}).some(row => row && (validNumber(row.value) || validNumber(row.load))));
   return hasResults ? "In progress" : "Ready";
 }
 function workoutAction(status) {
@@ -4477,7 +4477,7 @@ view.addEventListener("click",event=>{
       }
     }
     else {
-      const hasSet = Object.values(record.sets).some(sets=>Object.values(sets).some(row=>validNumber(row.value)));
+      const hasSet = Object.values(record.sets ?? {}).some(sets=>Object.values(sets ?? {}).some(row=>row&&validNumber(row.value)));
       if (!hasSet && !record.workoutStartedAt && record.workoutElapsedMs == null &&
           !(furnaceProgram && furnaceStarted(record))) {
         return notify(furnaceProgram ?
