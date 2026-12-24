@@ -158,7 +158,7 @@ test("actual twelve authenticated shared program shells, native info exit, neste
     w.eval('state.week=0;state.day=0;state.sessions[keyFor(0,0)]={sets:{},band:"mid"};renderWorkoutView()');
     if(program==="triphasic")w.eval('state.sessions[keyFor(0,0)].workoutStartedAt=Date.now();renderWorkoutView();startSetRest(view.querySelector(".set-card[data-rest-seconds]"))');
     const opener=d.querySelector(".set-card.up-next [data-info-tip],.set-card [data-info-tip], [data-info-tip]");
-    assert.ok(opener,program+" info opener");
+    assert.ok(opener,program+" info opener");assert.equal(opener.getAttribute("aria-haspopup"),"dialog");
     const before=w.eval("JSON.stringify(state.sessions)"),clock=w.eval("activeRest?.end??null"),viewBefore=d.querySelector("#view").firstElementChild;
     if(program==="triphasic")assert.ok(clock>Date.now(),"active rest actually started");
     opener.click();
@@ -171,18 +171,43 @@ test("actual twelve authenticated shared program shells, native info exit, neste
     assert.equal(w.eval("JSON.stringify(state.sessions)"),before);assert.equal(w.eval("activeRest?.end??null"),clock);
     opener.click();dialog=d.querySelector("#cga-info-dialog");dialog.dispatchEvent(new w.Event("cancel",{cancelable:true}));
     assert.equal(d.querySelector("#cga-info-dialog"),null);assert.equal(d.activeElement,opener);
-    if(program==="triphasic")w.eval("stopRest()");
+    if(program==="triphasic"){
+     const card=opener.closest(".set-card");
+     const rowKey=card?.dataset.rowLogKey,rowSet=card?.dataset.rowSet;
+     opener.click();w.eval("render()");
+     assert.equal(d.querySelector("#cga-info-dialog"),null);
+     assert.equal(d.activeElement.closest(".set-card")?.dataset.rowLogKey,rowKey);
+     assert.equal(d.activeElement.closest(".set-card")?.dataset.rowSet,rowSet);
+     assert.equal(w.eval("activeRest?.end??null"),clock);
+     assert.equal(w.eval("JSON.stringify(state.sessions)"),before);
+     assert.equal(w.eval("cgaPwaSafetyState().endFlow"),false);
+     w.eval("stopRest()");
+    }
     if(program==="rpe"){
      w.eval('state.sessions[keyFor(0,0)]={sets:{}};renderWorkoutView()');
      d.querySelector("#start-workout").click();
      const preflight=d.querySelector("#cga-preflight");assert.ok(preflight?.open);
-     const details=preflight.querySelector("details");if(details)details.open=true;
+     const details=preflight.querySelector("details");if(details){details.open=true;assert.ok(await until(()=>w.eval("cgaPreflightDraft.detailed===true")),"detailed disclosure state settled");}
      const inner=preflight.querySelector("[data-info-tip]");assert.ok(inner,"actual detailed preflight info");
      const safeBefore=w.eval("JSON.stringify(state.sessions)");
      inner.click();assert.ok(d.querySelector("#cga-info-dialog")?.open);assert.ok(preflight.open);
      d.querySelector("[data-info-close]").click();assert.ok(preflight.open);assert.equal(d.activeElement,inner);
      assert.equal(w.eval("JSON.stringify(state.sessions)"),safeBefore);
-     preflight.querySelector("[data-preflight-cancel]").click();assert.equal(d.querySelector("#cga-preflight"),null);
+     // A normal journal-driven view remount must dispose the child
+     // before the new native parent can enter the top layer.
+     preflight.scrollTop=73;const draftBefore=w.eval("JSON.stringify(cgaPreflightDraft)");inner.click();
+     assert.ok(d.querySelector("#cga-info-dialog")?.open);
+     w.eval("render()");
+     const remounted=d.querySelector("#cga-preflight");
+     assert.ok(remounted?.open&&remounted!==preflight,"parent remounted");
+     assert.equal(d.querySelector("#cga-info-dialog"),null,"no stale top-layer child");
+     assert.equal(remounted.scrollTop,73,"parent scroll retained");
+     assert.ok(remounted.querySelector("details").open,"expanded safety details retained");
+     assert.equal(d.activeElement,remounted.querySelector("[data-info-tip]"),"focus returned to recreated opener");
+     assert.equal(w.eval("JSON.stringify(state.sessions)"),safeBefore);
+     assert.equal(w.eval("JSON.stringify(cgaPreflightDraft)"),draftBefore);
+     assert.equal(w.eval("cgaPwaSafetyState().endFlow"),false);assert.equal(w.eval("cgaPwaSafetyState().readinessDraft"),true);
+     remounted.querySelector("[data-preflight-cancel]").click();assert.equal(d.querySelector("#cga-preflight"),null);
      assert.equal(w.eval("JSON.stringify(state.sessions)"),safeBefore);
      w.eval('cgaEndStage="notes"');
      const feedback=d.createElement("div");feedback.setAttribute("data-cga-fb-modal","");feedback.innerHTML="<button>Cancel</button>";d.body.append(feedback);

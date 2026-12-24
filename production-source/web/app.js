@@ -129,7 +129,7 @@ if (cobaltProgram) infoTips.band.body = "HIGH: the main lift and two stretch-foc
 let openInfoTip = null;
 let cgaInfoDialog = null, cgaInfoOpener = null, cgaInfoReturn = null;
 function infoButtonHTML(tip) {
-  return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-haspopup="dialog" aria-expanded="false" aria-label="What does this mean?">i</button>`;
+  return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="false" aria-label="What does this mean?">i</button>`;
 }
 // A native modal can open over a detailed Pre-Flight Check without
 // replacing it. Opening/closing does not rerender, mutate the journal,
@@ -143,7 +143,9 @@ function cgaCloseInfoTip(restore=true) {
   if(typeof dialog.close==="function"&&dialog.open)dialog.close();
   dialog.remove();
   if(opener?.isConnected)opener.setAttribute("aria-expanded","false");
-  if(!restore)return;
+  if(restore)cgaRestoreInfoFocus(tip,opener,returnInfo);
+}
+function cgaRestoreInfoFocus(tip,opener,returnInfo) {
   let target=opener?.isConnected?opener:null;
   if(!target&&returnInfo?.rowKey){
     const card=Array.from(view.querySelectorAll(".set-card")).find(e=>e.dataset.rowLogKey===returnInfo.rowKey&&e.dataset.rowSet===returnInfo.rowSet);
@@ -163,7 +165,7 @@ function cgaOpenInfoTip(tipKey,trigger) {
   dialog.setAttribute("aria-labelledby","cga-info-title");dialog.setAttribute("aria-modal","true");
   dialog.innerHTML=`<div class="cga-info-head"><h2 id="cga-info-title">${escapeHTML(tip.title)}</h2><button type="button" class="button cga-info-close" data-info-close aria-label="Close explanation">×</button></div><div class="info-tip-panel" role="note">${tip.bodyHTML??`<p>${escapeHTML(tip.body)}</p>`}</div>`;
   openInfoTip=tipKey;cgaInfoDialog=dialog;cgaInfoOpener=trigger;
-  cgaInfoReturn={rowKey:card?.dataset.rowLogKey,rowSet:card?.dataset.rowSet,preflight:!!trigger.closest("#cga-preflight")};
+  cgaInfoReturn={rowKey:card?.dataset.rowLogKey,rowSet:card?.dataset.rowSet,preflight:!!trigger.closest("#cga-preflight"),session:keyFor(state.week,state.day)};
   trigger.setAttribute("aria-expanded","true");
   const close=dialog.querySelector("[data-info-close]");
   close.addEventListener("click",()=>cgaCloseInfoTip());
@@ -3329,6 +3331,11 @@ function mountTempoBars() {
   }
 }
 function render() {
+  // A body-mounted info child must not survive destruction/recreation of
+  // its native parent. Restore old invoker before capturing Preflight
+  // focus/scroll, then restore the recreated ordinary workout invoker.
+  const infoFocus=cgaInfoDialog?{tip:openInfoTip,opener:cgaInfoOpener,returnInfo:cgaInfoReturn}:null;
+  if(infoFocus)cgaCloseInfoTip(true);
   if (typeof cgaCloseVoiceReview === "function") cgaCloseVoiceReview();
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
@@ -3359,6 +3366,9 @@ function render() {
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
   view.innerHTML = tab==="about" && typeof renderAboutYou === "function" ? renderAboutYou() : tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession() + cgaPreflightHTML();
+  // Keep the existing exact authored-button shape for the prescription
+  // sanitizer; add the modal affordance only after actual DOM insertion.
+  for(const trigger of view.querySelectorAll("[data-info-tip]"))trigger.setAttribute("aria-haspopup","dialog");
   if (tab!=="workouts" || (cgaPreflightDraft && !view.querySelector("#cga-preflight"))) { cgaPreflightDraft=null; rpeCheckinDraft=null; }
   const phasesPanel = view.querySelector("#training-phases");
   if (phasesPanel && previousPhases?.open) phasesPanel.open = true;
@@ -3375,6 +3385,8 @@ function render() {
   cgaApplyWorkoutFocus(cgaResumePending);
   cgaResumePending=false;
   cgaMountPreflight(preflightFocus);
+  if(infoFocus&&tab==="workouts"&&!infoFocus.returnInfo?.preflight&&infoFocus.returnInfo?.session===keyFor(state.week,state.day)&&!view.querySelector("#cga-preflight"))
+    cgaRestoreInfoFocus(infoFocus.tip,null,infoFocus.returnInfo);
 }
 // The journal must start even if the view fails to boot. A render error
 // must not turn an otherwise successful journal sync into a sync error.
