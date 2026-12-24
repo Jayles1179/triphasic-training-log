@@ -5,6 +5,9 @@ const journalAccount = document.querySelector('meta[name="journal-account"]').co
 // localStorage or /api/journal — so grazing a template can neither show
 // nor change any account's real log.
 const previewMode = document.querySelector('meta[name="preview-mode"]') !== null;
+const journalPageContext=document.querySelector('meta[name="journal-context"]')?.content??null;
+const journalContextHeaders=()=>journalPageContext?{"X-CGA-Journal-Context":journalPageContext}:{};
+
 const journalKey = "triphasic-training-journal-v2:" + journalAccount;
 const legacyJournalKey = "triphasic-training-log-v1";
 const journalStatus = document.querySelector("#journal-status");
@@ -83,6 +86,18 @@ const journalCache = readJournalCache();
 let journalBase = journalCache.base ?? emptyJournal();
 let legacyImported = !!journalCache.legacyImported;
 let journalReady = false;
+let journalRevisionToken=typeof journalCache.revision==="string"?journalCache.revision:null;
+let journalConflict=journalCache.conflict===true;
+let journalContextHeld=false;
+function journalHold(message,conflict=false){
+ journalContextHeld=true;
+ if(conflict)journalConflict=true;
+ saveJournalCache();
+ journalStatus.textContent=message+" ";
+ const support=document.createElement("a");support.href="https://cgaathletics.fit/support";support.textContent="Get help with saved edits.";
+ journalStatus.append(support);
+}
+
 // Reset workout: a discarded day stays discarded until the server confirms
 // the deletion, even across reloads or a slower, older server snapshot.
 let pendingJournalResets = {...(journalCache.pendingJournalResets ?? {})};
@@ -102,7 +117,7 @@ let syncChain = 0;
 function saveJournalCache() {
   if (previewMode) return true;
   try {
-    localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported, pendingJournalResets}));
+    localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported, pendingJournalResets,revision:journalRevisionToken,conflict:journalConflict}));
     storageAvailable = true;
     return true;
   } catch {
@@ -121,7 +136,9 @@ globalThis.cgaJournalSyncState = () => ({
 });
 function scheduleJournalSync(delay = 500) {
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(synchronizeJournal, delay);
+  syncTimer=undefined;
+  if(journalContextHeld)return;
+  syncTimer=setTimeout(()=>{syncTimer=undefined;synchronizeJournal();},delay);
 }
 async function synchronizeJournal() {
   if (previewMode) {
@@ -129,7 +146,8 @@ async function synchronizeJournal() {
     journalStatus.textContent = "Control-room preview — nothing here is saved.";
     return;
   }
-  if (syncInFlight) return;
+  if (syncInFlight||journalContextHeld) return;
+  clearTimeout(syncTimer);syncTimer=undefined;
   syncInFlight = true;
   let responseTimedOut = false;
   let requestTimer;
@@ -140,6 +158,10 @@ async function synchronizeJournal() {
     // Delete first; a workout started again after the reset syncs on the next pass.
     for (const key of Object.keys(sentResets)) (patch.sessions ??= {})[key] = null;
     const changed = Object.keys(patch).length > 0;
+    // Old same-scope offline caches may reconnect only if their saved
+    // base still agrees with the server. Never send unversioned deltas.
+    const needsBase=!!journalPageContext&&(!journalRevisionToken||journalConflict);
+    const write=changed&&!needsBase;
     if (changed || !journalReady) journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";
     // Abort the network request where Fetch's native Request is available.
     // The deadline also covers the response body and older browser shims.
@@ -154,16 +176,36 @@ async function synchronizeJournal() {
     });
     const request = (async () => {
       const response = await fetch("/api/journal", {
-        ...(changed ? {
-          method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify(patch)
-        } : {}),
+        headers:{...journalContextHeaders(),...(write?{"Content-Type":"application/json",...(journalPageContext?{"X-CGA-Journal-Revision":journalRevisionToken}:{})}:{})},
+        ...(write?{method:"PATCH",body:JSON.stringify(patch)}:{}),
         cache:"no-store", ...(controller ? {signal:controller.signal} : {})
       });
-      if (!response.ok) throw new Error(String(response.status));
-      return journalData(await response.json());
+      if(!response.ok){
+        if(response.status===409&&journalPageContext){
+          const failure=await response.json().catch(()=>({}));
+          const error=new Error("409");error.conflict=failure.code==="JOURNAL_REVISION_CHANGED";throw error;
+        }
+        throw new Error(String(response.status));
+      }
+      const revision=response.headers?.get?.("X-CGA-Journal-Revision")??null;
+      if(journalPageContext&&!/^[A-Za-z0-9_-]{43}$/.test(revision??""))throw new Error("Missing journal revision");
+      return {data:journalData(await response.json()),revision};
     })();
-    const remote = await Promise.race([request,deadline]);
+    const response=await Promise.race([request,deadline]),remote=response.data;
     clearTimeout(requestTimer);
+    if(needsBase){
+      const queued=Object.keys(sentResets).length>0||Object.keys(patch.sessions??{}).length>0||Object.keys(patch.conditioning??{}).length>0;
+      // A fresh authenticated same-scope shell + exact unchanged prior
+      // base is safe to resume. If the log changed, retain original draft.
+      if(queued||journalConflict){
+        const sameBase=Object.keys(journalDelta(journalData(journalBase),remote)).length===0;
+        if(!sameBase){journalHold("Sync paused: saved log changed. Local edits are retained on this device.",true);return;}
+        journalRevisionToken=response.revision;journalConflict=false;
+        journalReady=true;saveJournalCache();
+        scheduleJournalSync(0);return;
+      }
+    }
+    journalRevisionToken=response.revision;journalConflict=false;
     const pending = journalDelta(sent,journalData(state));
     const combined = mergeJournal(remote,pending);
     combined.sessions = {...combined.sessions};
@@ -172,7 +214,7 @@ async function synchronizeJournal() {
     for (const [key,version] of Object.entries(pendingJournalResets)) {
       if (Object.hasOwn(state.sessions ?? {},key)) combined.sessions[key]=structuredClone(state.sessions[key]);
       else delete combined.sessions[key];
-      if (sentResets[key]===version && !Object.hasOwn(remote.sessions ?? {},key)) delete pendingJournalResets[key];
+      if (write&&sentResets[key]===version&&!Object.hasOwn(remote.sessions??{},key))delete pendingJournalResets[key];
     }
     const more = Object.keys(pendingJournalResets).length>0 || Object.keys(journalDelta(remote,combined)).length>0;
     renderSyncedJournal ||= !journalReady || Object.keys(journalDelta(journalData(state),combined)).length > 0;
@@ -206,7 +248,16 @@ async function synchronizeJournal() {
     // A 401 means the PIN session is gone (expired or signed out): send the
     // page to the worker's sign-in form. The pathname check keeps this from
     // looping if journal code ever runs on the sign-in page itself.
-    if (error.message === "401" && window.location.pathname !== "/signin") {
+    if(error.message==="409"&&journalPageContext){
+      journalHold(error.conflict?"Sync paused: saved log changed. Local edits are retained on this device.":"Training context changed. Return to the same account and program; local edits are retained on this device.",error.conflict);
+      return;
+    }
+    if(error.message==="401"&&journalPageContext){
+      journalHold("Sign-in expired. Local edits are retained on this device.");
+      const link=document.createElement("a");link.href="/signin";link.textContent=" Sign in again.";journalStatus.append(link);
+      return;
+    }
+    if (error.message === "401" && window.location.pathname !== "/signin" && !journalPageContext) {
       window.location.assign("/signin");
     }
     journalStatus.textContent = error.message === "401" ?
@@ -241,6 +292,17 @@ function importLegacyJournal() {
   notify("Earlier entries imported. Existing synced entries take priority.");
 }
 
+document.addEventListener("click",event=>{
+ const link=event.target?.closest?.('a[href="/programs"]');
+ if(!link||!journalPageContext||previewMode)return;
+ const live=typeof state!=="undefined"&&Object.values(state.sessions??{}).some(r=>r&&!r.finished&&(
+  r.workoutStartedAt!=null||r.workoutPausedAt!=null||r.workoutElapsedMs!=null||r.circuitStartedAt!=null||r.circuitElapsedMs!=null||
+  Object.values(r.sets??{}).some(group=>group&&Object.keys(group).length)));
+ const sync=globalThis.cgaJournalSyncState();
+ if(live||sync.syncing||sync.dirty||sync.pendingResets||sync.storageUnavailable||journalContextHeld){
+  event.preventDefault();journalStatus.textContent="Finish or reset your workout and sync saved edits before switching programs.";
+ }
+});
 window.addEventListener("online", () => scheduleJournalSync(0));
 window.addEventListener("focus", () => scheduleJournalSync(0));
 document.addEventListener("visibilitychange", () => {
