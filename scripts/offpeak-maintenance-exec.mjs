@@ -20,17 +20,19 @@ export function planMaintenance({ metrics242 = {}, stalled244 = {}, now = new Da
     items.push({ id: `stalled:${a.id ?? a.pr ?? "unknown"}`, destructive: false, action: a.action ?? "checkpoint" });
   return { offPeak, easternHour: hour, items: items.map(i => ({ ...i, eligible: offPeak })) };
 }
-export async function executeMaintenance(plan, { authorize = false, rollbackReady = false, executor, maxRetries = 2 } = {}) {
+export async function executeMaintenance(plan, { authorize = false, rollbackReady = false, executor, maxRetries = 2, abortSignal = null } = {}) {
+  const retries = Math.max(0, Math.min(Number.isFinite(maxRetries) ? maxRetries : 0, 2));
   if (!plan.offPeak) return { executed: [], deferred: plan.items.map(i => i.id), reason: "not off-peak America/New_York" };
   if (!authorize) return { executed: [], deferred: plan.items.map(i => i.id), reason: "dry-run: explicit authorization required" };
   if (!rollbackReady) return { executed: [], deferred: plan.items.map(i => i.id), reason: "rollback not ready" };
   const executed = [];
   for (const item of plan.items) {
+    if (abortSignal?.aborted) return { executed, aborted: true, reason: "emergency abort: no further items run" };
     if (item.destructive && !item.authorized) { executed.push({ id: item.id, status: "skipped-destructive-unauthorized" }); continue; }
     let attempt = 0, ok = false;
-    while (attempt <= Math.min(maxRetries, 2) && !ok) {
+    while (attempt <= retries && !ok) {
       attempt++;
-      try { await executor(item); ok = true; } catch { if (attempt > Math.min(maxRetries, 2)) break; }
+      try { await executor(item); ok = true; } catch { if (attempt > retries) break; }
     }
     executed.push({ id: item.id, status: ok ? "done" : "failed", attempts: attempt });
     if (!ok) return { executed, aborted: true, reason: `item ${item.id} failed after bounded retries; sequence aborted, no further items run` };
