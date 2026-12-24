@@ -165,7 +165,11 @@ function cgaPrimeScreened(){
   if(typeof screeningState==="undefined"||!screeningState||screeningState.status!=="cleared"||
     !Number.isInteger(screeningState.birthYear)||new Date().getFullYear()-screeningState.birthYear<18||
     typeof screeningState.over45!=="boolean"||typeof screeningState.coachCleared!=="boolean")return false;
-  return true;
+  const authority=cgaPrimeFreshAuthority();
+  // Shell eligibility and freshly authenticated journal evidence must agree.
+  // A changed coach decision never inherits a cached selection.
+  return !!authority&&!authority.accountBusy&&authority.coachCleared===screeningState.coachCleared&&
+    authority.over45===screeningState.over45;
 }
 function cgaPrimeTimerConflict(){
   if(activeRest&&!activeRest.finished)return true;
@@ -232,13 +236,18 @@ function cgaPrimeContext(safety){
   const patterns=cgaPrimePatterns(session), profile=typeof cgaAboutState!=="undefined"?cgaAboutState.profile:null;
   const conditioning=!!(session.furnaceCircuit||session.rpeAnchor==="conditioning"||state.day===3&&!conjugateProgram&&session.optional);
   const recentHard=[...Object.values(state.sessions??{}),...Object.values(state.conditioning??{})].some(r=>{
-    const at=Date.parse(r?.finished??""),rpe=Number(r.avgRpe??r.rpe);
-    return Number.isFinite(at)&&Date.now()-at<48*60*60*1000&&(!Number.isFinite(rpe)||rpe>=7);
+    if(!r?.finished)return false;
+    const at=Date.parse(r.finished),now=Date.now(),raw=r.avgRpe??r.rpe;
+    if(!Number.isFinite(at)||at>now)return true;
+    if(now-at>=48*60*60*1000)return false;
+    const valid=(typeof raw==="number"||typeof raw==="string"&&raw.trim()!=="")&&Number.isFinite(Number(raw))&&Number(raw)>=1&&Number(raw)<=10;
+    return !valid||Number(raw)>=7;
   });
-  const caps=screeningCapsFor(screeningState);
+  const authority=cgaPrimeFreshAuthority();
+  if(!authority)return null;
   return {
     authorization:{authenticated:journalReady===true,adultEligible:true,screeningStatus:screeningState.status,
-      coachCleared:screeningState.coachCleared,over45:screeningState.over45,rpeCap:caps?.rpeCap??10},
+      coachCleared:authority.coachCleared,over45:authority.over45,rpeCap:authority.rpeCap},
     session:{program:programMeta.program,phase,active:false,completed:false,current:true,week:state.week,day:state.day,
       rpeAnchor:session.rpeAnchor,unload:typeof cgaTemplateUnload==="function"&&cgaTemplateUnload(state.week,record),
       power:phaseStyle==="power",conditioning,upcomingPatterns:patterns,secondaryPatterns:[],
@@ -272,14 +281,11 @@ function cgaCommitPrimeCheck(){
   cgaPreflightDraft=null;rpeCheckinDraft=null;render();
   const trigger=view.querySelector("[data-cga-prime-open]");
   const safety=cgaPrimeSafety, account=journalAccount, program=programMeta.program;
-  let contextCache=null,contextSessions=null,contextConditioning=null;
   const context=()=>{
-    if(cgaPrimeSafety!==safety||Date.now()-safety.confirmedAt>30*60*1000||!cgaPrimeReady()||cgaPrimeHardHold())return null;
-    if(!contextCache||state.sessions!==contextSessions||state.conditioning!==contextConditioning){
-      if(!cgaPrimeReady(false,true))return null;
-      contextCache=cgaPrimeContext(safety);contextSessions=state.sessions;contextConditioning=state.conditioning;
-    }
-    return contextCache;
+    if(cgaPrimeSafety!==safety||Date.now()-safety.confirmedAt>30*60*1000||!cgaPrimeReady(false,true)||cgaPrimeHardHold())return null;
+    // Re-evaluate all authoritative safety/profile inputs, never infer
+    // authority from the identity of cached session maps.
+    return cgaPrimeContext(safety);
   };
   const current=key=>journalAccount===account&&programMeta.program===program&&key===keyFor(state.week,state.day)&&cgaPrimeReady();
   const eligible=plan=>{

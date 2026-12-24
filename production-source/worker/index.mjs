@@ -65,6 +65,45 @@ function primeReadySQL(document) {
     WHERE COALESCE(json_extract(row.value,'$.value'),'') <> '' OR COALESCE(json_extract(row.value,'$.load'),'') <> ''
   ))`;
 }
+// Bounded exact owner keys only. Include known retired/home programs as well
+// as current registry programs so a revoked entitlement cannot hide an active
+// workout. No prefix scan and no examination of another member's records.
+function primeOwnerIds(account,program) {
+  const programs=new Set([...primerPrograms,...MEMBER_PROGRAMS.map(p=>p.id)]);
+  if(!account?.member||!/^([a-z0-9-]{1,100})$/.test(account.id)||!programs.has(account.home)||!programs.has(program))return null;
+  return [...new Set([account.id,...[...programs].map(p=>journalIdFor(account,p))])];
+}
+function primeOwnerBusySQL(document) {
+  const active=["workoutStartedAt","workoutPausedAt","workoutElapsedMs","circuitStartedAt","circuitElapsedMs"]
+    .map(field=>`json_type(owner_session.value,'$.${field}') NOT IN ('null') AND json_type(owner_session.value,'$.${field}') IS NOT NULL`).join(" OR ");
+  // CASE guards JSON functions on corrupt documents and non-object rows.
+  // Missing sessions is valid for an empty legacy journal; malformed state
+  // (including malformed finished timestamps) is not proof of inactivity.
+  return `CASE WHEN NOT json_valid(${document}) THEN 1
+    WHEN json_type(${document})!='object' THEN 1
+    WHEN json_type(${document},'$.sessions') IS NOT NULL AND json_type(${document},'$.sessions')!='object' THEN 1
+    ELSE EXISTS (SELECT 1 FROM json_each(${document},'$.sessions') owner_session
+      WHERE CASE WHEN owner_session.type!='object' THEN 1
+        WHEN json_type(owner_session.value,'$.finished') NOT IN ('null','text') THEN 1
+        WHEN json_type(owner_session.value,'$.finished')='text' AND julianday(json_extract(owner_session.value,'$.finished')) IS NULL THEN 1
+        WHEN json_extract(owner_session.value,'$.finished') IS NULL AND (${active}) THEN 1
+        WHEN json_extract(owner_session.value,'$.finished') IS NULL AND
+          json_type(owner_session.value,'$.sets') IS NOT NULL AND json_type(owner_session.value,'$.sets')!='object' THEN 1
+        WHEN json_extract(owner_session.value,'$.finished') IS NULL AND EXISTS (
+          SELECT 1 FROM json_each(owner_session.value,'$.sets') owner_exercise
+          WHERE CASE WHEN owner_exercise.type!='object' THEN 1
+            ELSE EXISTS (SELECT 1 FROM json_each(owner_exercise.value) owner_set
+              WHERE CASE WHEN owner_set.type!='object' THEN 1
+                WHEN COALESCE(json_extract(owner_set.value,'$.value'),'')<>'' OR COALESCE(json_extract(owner_set.value,'$.load'),'')<>'' THEN 1
+                ELSE 0 END) END) THEN 1
+        ELSE 0 END)
+    END`;
+}
+function primeOwnerClearSQL(ids) {
+  return `NOT EXISTS (SELECT 1 FROM training_logs owner_doc
+      WHERE owner_doc.user_id IN (SELECT value FROM json_each(${ids}))
+      AND (${primeOwnerBusySQL("owner_doc.data")}))`;
+}
 function journalPatchExpression(base,patch) {
   const hasPrimers=Object.hasOwn(patch,"primers");
   let expression=hasPrimers?`json_patch(${base}, json_remove(?2,'$.primers'))`:`json_patch(${base}, ?2)`;
@@ -80,7 +119,13 @@ function journalPatchExpression(base,patch) {
     const eligible=`SELECT json_group_object(candidate.key,json(candidate.value))
       FROM json_each(?2,'$.primers') candidate
       WHERE json_type(${base}, '$.primers."' || candidate.key || '"') IS NULL
-        AND ${primeReadySQL(base)} AND ${primeReadySQL("?2")}`;
+        AND ${primeReadySQL(base)} AND ${primeReadySQL("?2")}
+        AND ${primeOwnerClearSQL("?3")}
+        AND EXISTS (SELECT 1 FROM accounts prime_account WHERE prime_account.user_id=?4
+          AND prime_account.disabled=0 AND prime_account.underage=0 AND prime_account.screen_status='cleared'
+          AND typeof(prime_account.birth_year)='integer'
+          AND prime_account.birth_year<=CAST(strftime('%Y','now') AS INTEGER)-18
+          AND (json_extract(candidate.value,'$.intensity')!='Hard' OR prime_account.coach_cleared=1))`;
     expression=`json_patch(${expression},json_object('primers',json((${eligible}))))`;
   }
   return expression;
@@ -212,6 +257,30 @@ const conditioning = value => safeRecord(value, {
   plan:text, activity:text, minutes:metric, miles:metric, rpe:metric, note:text, finished:date,
   week:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) < 48
 });
+// Mirrors the reviewed planner's exact work/recovery phase families. Early
+// records can skip work but cannot skip mandatory preceding recovery. These
+// are timer feasibility checks, never evidence of physical exercise.
+function primeTimingPossible(value) {
+  const {type,selectedMinutes:n,intensity,workSeconds:w,recoverySeconds:r,elapsedSeconds,status}=value;
+  if(status==="complete"?elapsedSeconds!==n*60:elapsedSeconds>=n*60)return false;
+  function matches(pairs){
+    let work=0,recovery=0;
+    for(const [nextWork,nextRecovery] of pairs){
+      work+=nextWork;
+      if(status==="early"&&w<=work&&r>=recovery&&r<=recovery+nextRecovery)return true;
+      recovery+=nextRecovery;
+    }
+    return status==="complete"&&w===work&&r===recovery;
+  }
+  function visit(middle,pairs,bursts,conservative){
+    if(middle===n-2)return matches([...pairs,[20,40]]);
+    if(visit(middle+1,[...pairs,conservative?[20,40]:[30,30]],bursts,conservative))return true;
+    return type==="IGNITE"&&intensity!=="Low"&&bursts<2&&
+      visit(middle+1,[...pairs,[20,10],[20,10]],bursts+1,conservative);
+  }
+  return visit(0,[[30,30]],0,false)||
+    (type==="FLOW"&&intensity==="Low"&&n===5&&visit(0,[[30,30]],0,true));
+}
 function validPrimer(value) {
   const keys=["type","selectedMinutes","intensity","workSeconds","recoverySeconds","elapsedSeconds","status","readinessBand"];
   return object(value) && Object.keys(value).length===keys.length && keys.every(key=>Object.hasOwn(value,key)) &&
@@ -220,7 +289,7 @@ function validPrimer(value) {
     [value.workSeconds,value.recoverySeconds,value.elapsedSeconds].every(x=>Number.isInteger(x)&&x>=0&&x<=600) &&
     value.workSeconds+value.recoverySeconds===value.elapsedSeconds && value.elapsedSeconds<=value.selectedMinutes*60 &&
     value.workSeconds<=value.selectedMinutes*30+10 && value.recoverySeconds<=value.selectedMinutes*40 &&
-    ["complete","early"].includes(value.status) && (value.status!=="complete"||value.elapsedSeconds===value.selectedMinutes*60) &&
+    ["complete","early"].includes(value.status) && primeTimingPossible(value) &&
     ["unknown","low","mid","high"].includes(value.readinessBand) &&
     (value.readinessBand==="high"||value.intensity==="Low");
 }
@@ -931,10 +1000,32 @@ async function programsRoute(request, env, account, url) {
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
+// PRIME-only ephemeral safety evidence, delivered with ordinary authenticated
+// journal sync; no new route, no raw account keys or training data in headers.
+// A monitoring error must not interrupt ordinary workouts/log synchronization.
+async function primeJournalResponse(env,body,account,program,ownerIds) {
+  const response=json(body);
+  if(!PRIME_RELEASE_ENABLED||!account?.member)return response;
+  let safety={ok:false};
+  try{
+    if(ownerIds&&account.screenStatus==="cleared"&&!account.underage&&Number.isInteger(account.birthYear)&&
+      new Date().getFullYear()-account.birthYear>=18){
+      const row=await env.DB.prepare(`SELECT ${primeOwnerClearSQL("?")} AS clear`).bind(JSON.stringify(ownerIds)).first();
+      if(row?.clear===0||row?.clear===1){
+        const over45=new Date().getFullYear()-account.birthYear>=45;
+        safety={ok:true,accountBusy:row.clear===0,coachCleared:account.coachCleared===true,over45,
+          rpeCap:over45&&!account.coachCleared?7:10};
+      }
+    }
+  }catch{/* unknown safety stays on hold */}
+  response.headers.set("X-CGA-Prime-Safety",JSON.stringify(safety));
+  return response;
+}
 async function journal(request, env, userId, url, account, program) {
+  const ownerIds=PRIME_RELEASE_ENABLED?primeOwnerIds(account,program):null;
   if (request.method === "GET") {
     const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
-    return json(row ? JSON.parse(row.data) : {sessions:{}, conditioning:{}});
+    return primeJournalResponse(env,row ? JSON.parse(row.data) : {sessions:{}, conditioning:{}},account,program,ownerIds);
   }
   if (request.method !== "PATCH") return json({error:"Method not allowed"}, 405);
   if (request.headers.get("Origin") !== url.origin ||
@@ -964,7 +1055,7 @@ async function journal(request, env, userId, url, account, program) {
   }
   if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
   if (Object.hasOwn(patch,"primers")) {
-    if (!PRIME_RELEASE_ENABLED || !account?.member || account.underage || account.screenStatus!=="cleared" ||
+    if (!PRIME_RELEASE_ENABLED || !ownerIds || !account?.member || account.underage || account.screenStatus!=="cleared" ||
       !Number.isInteger(account.birthYear) || new Date().getFullYear()-account.birthYear<18)
       return json({error:"PRIME is not available"},403);
     if (Object.entries(patch.primers).some(([key,record])=>!primeSlotAllowed(program,key) ||
@@ -975,8 +1066,8 @@ async function journal(request, env, userId, url, account, program) {
     INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
     ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}
     RETURNING data
-  `).bind(userId, JSON.stringify(patch)).first();
-  return json(JSON.parse(row.data));
+  `).bind(userId, JSON.stringify(patch),...(Object.hasOwn(patch,"primers")?[JSON.stringify(ownerIds),account.id]:[])).first();
+  return primeJournalResponse(env,JSON.parse(row.data),account,program,ownerIds);
 }
 
 // --- Achievements (trophies, v39) ----------------------------------------

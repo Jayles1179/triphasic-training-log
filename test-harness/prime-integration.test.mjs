@@ -57,6 +57,7 @@ test("normal release closed: no PRIME shell download, forged terminal refused, e
  const f=setup(),m=await member(CLOSED,f,"cobalt","Closed Fixture");
  const html=await(await req(CLOSED,f.env,"/",{cookie:m.session})).text();
  assert.doesNotMatch(html,/prime-(?:planner|session|catalog)\.js|prime\.css|__PRIME_ASSETS__/);
+ assert.equal((await req(CLOSED,f.env,"/api/journal",{cookie:m.session})).headers.get("X-CGA-Prime-Safety"),null);
  const refused=await req(CLOSED,f.env,"/api/journal",{method:"PATCH",cookie:m.session,body:{primers:{"0-0":terminal}}});
  assert.equal(refused.status,403);
  const old=await req(CLOSED,f.env,"/api/journal",{method:"PATCH",cookie:m.session,body:{sessions:{"0-0":{sets:{},note:"existing"}}}});
@@ -188,7 +189,14 @@ test("actual app integration in disposable synthetic host: 390x844 picker, deskt
     tap("[data-prime-start]");assert.ok(!q("[data-prime-guided]").hidden);
     // Deterministic synthetic clock, actual shared set-timer tick. No fake
     // completion call, no workout start, no real production data.
-    w.eval("for(let i=0;i<1200;i++){window.__fixtureClock+=250;cgaSetTimerTick()}");
+    // In accelerated time, explicitly exercise the same existing 30-second
+    // authenticated journal refresh instead of pretending a stale snapshot
+    // is still current after five minutes.
+    for(let block=0;block<10;block++){
+      w.eval("for(let i=0;i<120;i++){window.__fixtureClock+=250;cgaSetTimerTick()}");
+      assert.ok(await until(()=>w.eval("!syncInFlight")));
+      await w.eval("synchronizeJournal()");
+    }
     assert.ok(!q(".cga-prime-dialog"));assert.equal(w.eval("cgaPwaSafetyState().readinessDraft"),false);
     assert.equal(w.eval("!!currentRecord().workoutStartedAt || !!currentRecord().circuitStartedAt"),false);
     assert.equal(w.eval("Object.keys(state.primers??{}).length"),1);
@@ -261,4 +269,227 @@ test("real Chromium layout: native PRIME selection/guided modal fits 390×844 an
   const raw=run.stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];assert.ok(raw&&raw!=="PENDING","browser completed fixture");
   for(const result of JSON.parse(raw))assert.deepEqual(result.errors,[],JSON.stringify(result));
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+// Follow-up independent host review #253. Permanent adversarial regressions
+// exercise actual isolated worker journals and synthetic local app authority.
+test("audit cross-program account activity: active/paused other program blocks primer atomically, other members unaffected",async()=>{
+ const worker=await importWorker(syntheticSource+"\n// audit account activity fixture"),f=setup();
+ try{
+  const a=await member(worker,f,"cobalt","Cross Program A"),b=await member(worker,f,"cobalt","Cross Program B");
+  const grant=await req(worker,f.env,"/members",{method:"POST",cookie:a.owner,form:{action:"grant",user_id:a.id,program:"alloy"}});
+  assert.ok(grant.status===200||grant.status===302);
+  a.session=cookie(await req(worker,f.env,"/signin",{method:"POST",form:{pin:a.pin}}));
+  const select=async program=>{
+   const selected=await req(worker,f.env,"/programs?p="+program,{cookie:a.session});
+   assert.equal(selected.status,303);assert.ok(cookie(selected));
+   return {session:a.session+"; "+cookie(selected)};
+  };
+  const home=await select("cobalt"),other=await select("alloy");
+  const patch=(m,body)=>req(worker,f.env,"/api/journal",{method:"PATCH",cookie:m.session,body});
+  const get=m=>req(worker,f.env,"/api/journal",{cookie:m.session}).then(r=>r.json());
+  for(const [i,activity] of [{workoutStartedAt:Date.now()},{workoutPausedAt:Date.now(),workoutElapsedMs:300}].entries()){
+   const activityKey=i+"-0";
+   assert.equal((await patch(home,{sessions:{[activityKey]:{sets:{},...activity}}})).status,200);
+   // Fresh request to other authorized program cannot accept a terminal
+   // when an exact same-owner different-program row has an active clock.
+   const blocked=await patch(other,{primers:{[activityKey]:terminal}});
+   assert.ok([200,403,409].includes(blocked.status),"defined refusal response");
+   assert.equal((await get(other)).primers?.[activityKey],undefined,"must not persist across program active/paused workout");
+   assert.equal((await patch(home,{sessions:{[activityKey]:null}})).status,200);
+  }
+  // Explicitly clear owner active state; the valid terminal may now be
+  // accepted. A different member's journal was not part of the owner check.
+  assert.equal((await patch(b,{primers:{"0-0":terminal}})).status,200);
+  assert.deepEqual((await get(b)).primers["0-0"],terminal);
+  assert.equal((await patch(other,{primers:{"0-0":terminal}})).status,200);
+  assert.deepEqual((await get(other)).primers["0-0"],terminal);
+ }finally{f.db.close();}
+});
+function doseRecord(workSeconds,recoverySeconds,status="complete",extra={}){
+ return {...terminal,workSeconds,recoverySeconds,elapsedSeconds:workSeconds+recoverySeconds,status,...extra};
+}
+test("audit actual schedule and prefix bounds: impossible complete/early elapsed must be rejected",async()=>{
+ const worker=await importWorker(syntheticSource+"\n// audit terminal schedule fixture"),f=setup();
+ try{
+  const m=await member(worker,f,"cobalt","Schedule Bounds Fixture");
+  const invalid=[
+   doseRecord(100,200), // FLOW 5 Low first 30s + 3× >=20s + last 20s = >=110 work
+   doseRecord(120,180), // frozen FLOW schedule uses uniform conservative or normal middle work
+   doseRecord(130,170,"complete",{type:"ACTIVATE"}),
+   doseRecord(150,150,"complete",{type:"IGNITE"}), // Low has no burst/split
+   doseRecord(31,0,"early"), // no recovery between more than first 30 work
+   doseRecord(60,29,"early"), // next work cannot start before first full recovery
+   doseRecord(61,30,"early"), // at most 2 work intervals after only first recovery
+   doseRecord(140,160,"early"), // full elapsed cannot be early
+   doseRecord(0,201,"early") // exceeds maximum possible recovery
+  ];
+  const results=[];
+  for(let i=0;i<invalid.length;i++){
+   const key=i+"-0",r=await req(worker,f.env,"/api/journal",{method:"PATCH",cookie:m.session,body:{primers:{[key]:invalid[i]}}});
+   results.push({key,status:r.status});
+  }
+  assert.deepEqual(results.map(r=>r.status),invalid.map(()=>400),"all impossible schedule/prefix writes rejected");
+  const after=await(await req(worker,f.env,"/api/journal",{cookie:m.session})).json();
+  assert.ok(!after.primers||Object.keys(after.primers).length===0);
+  const valid=[
+   doseRecord(110,190),doseRecord(140,160),
+   doseRecord(140,160,"complete",{type:"ACTIVATE"}),
+   doseRecord(150,150,"complete",{type:"IGNITE",intensity:"Medium",readinessBand:"high"}),
+   doseRecord(160,140,"complete",{type:"IGNITE",intensity:"Medium",readinessBand:"high"}),
+   doseRecord(0,0,"early"),doseRecord(30,0,"early"),doseRecord(0,30,"early"),
+   doseRecord(50,30,"early"),doseRecord(60,30,"early"),doseRecord(20,31,"early")
+  ];
+  for(let i=0;i<valid.length;i++){
+   const key=(i+10)+"-0",r=await req(worker,f.env,"/api/journal",{method:"PATCH",cookie:m.session,body:{primers:{[key]:valid[i]}}});
+   assert.equal(r.status,200,JSON.stringify(valid[i]));assert.deepEqual((await r.json()).primers[key],valid[i]);
+  }
+ }finally{f.db.close();}
+});
+
+test("audit recent hard workload: blank, unknown, invalid or future RPE records never count as easy",async()=>{
+ const worker=await importWorker(syntheticSource+"\n// audit workload fixture"),f=setup(),local=await startServer(f,worker);
+ try{
+  const m=await member(worker,f,"cobalt","Unknown Workload Fixture");
+  const {dom}=await browserApp(local.base,m.session,390,844);
+  try{
+   const w=dom.window;
+   w.eval("cgaPrimeSafety={key:'0-0',confirmedAt:Date.now(),score:9,tier:1,occupationTier:1,heavyFatigue:false,noExtraHard:true}");
+   const raw=[""," ","abc",0,11,null,undefined,NaN,"4",4,"8",8];
+   const flags=raw.map(value=>{
+    w.__fixtureRpe=value;
+    return w.eval("state.sessions['0-1']={sets:{},finished:new Date(Date.now()).toISOString(),avgRpe:window.__fixtureRpe}; cgaPrimeContext(cgaPrimeSafety).workload.recentHard");
+   });
+   assert.deepEqual(flags,[true,true,true,true,true,true,true,true,false,false,true,true]);
+   assert.equal(w.eval("state.sessions['0-1']={sets:{},finished:new Date(Date.now()+3600000).toISOString(),avgRpe:4};cgaPrimeContext(cgaPrimeSafety).workload.recentHard"),true);
+  }finally{dom.window.close();}
+ }finally{await new Promise(resolve=>local.server.close(resolve));f.db.close();}
+});
+
+// Other program metadata is deliberately synthetic so the actual host
+// authority/cache lifecycle can exercise the real planner's Hard option.
+// Never replace screening/coach authority: the wrapper preserves the
+// actual cgaPrimeContext authorization from the authenticated member.
+function prepareHardFixture(w){
+ w.eval(`{
+   const actual=cgaPrimeContext;
+   cgaPrimeContext=safety=>{
+    const base=actual(safety);if(!base)return null;
+    return {...base,session:{...base.session,program:"cobalt",phase:"Growth",block:"hypertrophy",
+       rpeAnchor:undefined,heavy:false,conditioning:false,power:false,unload:false,upcomingPatterns:["squat","push"],secondaryPatterns:["hinge"]},
+      readiness:{...base.readiness,current:true,score:9,tier:1,occupationTier:1,heavyFatigue:false,balanceStable:true},
+      workload:{known:true,conditioningPlanned:false,recentHard:false,duplicatePreparation:false},
+      experience:"experienced",equipment:["none"]};
+   };
+ }`);
+ const d=w.document,q=s=>d.querySelector(s);
+ q("[data-cga-prime-open]").click();
+ const slider=q("[data-preflight-slider]");slider.value="9";slider.dispatchEvent(new w.Event("input",{bubbles:true}));
+ q("[data-prime-safe-confirm]").click();q("[data-prime-extra-confirm]").click();
+ assert.equal(q("[data-prime-prepare]").disabled,false);q("[data-prime-prepare]").click();
+ assert.ok(q(".cga-prime-dialog")?.open);
+ const intensity=q("[data-prime-intensity]");
+ assert.equal([...intensity.options].find(o=>o.value==="Hard").disabled,false,"actual planner sees cleared synthetic green case");
+ intensity.value="Hard";intensity.dispatchEvent(new w.Event("change",{bubbles:true}));
+ assert.equal(intensity.value,"Hard");assert.equal(q("[data-prime-start]").disabled,false);
+}
+test("audit cached clearance change: current authority mutation cannot start stale Hard selection",async()=>{
+ const worker=await importWorker(syntheticSource+"\n// audit authority mutation fixture"),f=setup(),local=await startServer(f,worker);
+ try{
+  const m=await member(worker,f,"cobalt","Clearance Cache Fixture");
+  f.db.prepare("UPDATE accounts SET coach_cleared=1 WHERE user_id=?").run(m.id);
+  const {dom}=await browserApp(local.base,m.session,390,844);
+  try{
+   const w=dom.window,d=w.document;prepareHardFixture(w);
+   // Current authority changes without changing journal sessions/conditioning
+   // object identity: the old cache retained coach clearance.
+   w.eval("screeningState.coachCleared=false");
+   d.querySelector("[data-prime-start]").click();w.eval("cgaSetTimerTick()");
+   const guided=d.querySelector("[data-prime-guided]");
+   assert.ok(!guided||guided.hidden,"Hard cannot start from stale cached clearance");
+   assert.equal(w.eval("!!currentRecord().workoutStartedAt"),false);
+   assert.equal(w.eval("Object.keys(state.primers??{}).length"),0);
+  }finally{dom.window.close();}
+ }finally{await new Promise(resolve=>local.server.close(resolve));f.db.close();}
+});
+test("audit actual revoked coach clearance from existing journal sync stops running Hard and denies terminal",async()=>{
+ const worker=await importWorker(syntheticSource+"\n// audit server authority fixture"),f=setup(),local=await startServer(f,worker);
+ try{
+  const m=await member(worker,f,"cobalt","Server Revocation Fixture");
+  f.db.prepare("UPDATE accounts SET coach_cleared=1 WHERE user_id=?").run(m.id);
+  const {dom}=await browserApp(local.base,m.session,390,844);
+  try{
+   const w=dom.window,d=w.document;prepareHardFixture(w);
+   d.querySelector("[data-prime-start]").click();assert.ok(!d.querySelector("[data-prime-guided]").hidden);
+   w.eval("window.__fixtureClock+=1000;cgaSetTimerTick()");
+   // Actual account record changes; client uses the existing authenticated
+   // journal refresh, no fake local authority update.
+   f.db.prepare("UPDATE accounts SET coach_cleared=0 WHERE user_id=?").run(m.id);
+   assert.ok(await until(()=>w.eval("!syncInFlight")));
+   await w.eval("synchronizeJournal()");
+   w.eval("window.__fixtureClock+=250;cgaSetTimerTick()");
+   const guided=d.querySelector("[data-prime-guided]");
+   assert.ok(!guided||guided.hidden,"new authoritative snapshot must stop Hard");
+   assert.equal(w.eval("!!currentRecord().workoutStartedAt"),false);
+   const remote=await(await req(worker,f.env,"/api/journal",{cookie:m.session})).json();
+   assert.equal(remote.primers?.["0-0"],undefined);
+  }finally{dom.window.close();}
+ }finally{await new Promise(resolve=>local.server.close(resolve));f.db.close();}
+});
+
+test("audit account safety evidence from normal sync: cross-program paused/running and malformed exact-owner state hold; unrelated members unaffected",async()=>{
+ const worker=await importWorker(syntheticSource+"\n// audit cross-program sync fixture"),f=setup(),local=await startServer(f,worker);
+ try{
+  const m=await member(worker,f,"cobalt","Cross Program Client"),b=await member(worker,f,"cobalt","Unrelated Member");
+  await req(worker,f.env,"/members",{method:"POST",cookie:m.owner,form:{action:"grant",user_id:m.id,program:"alloy"}});
+  m.session=cookie(await req(worker,f.env,"/signin",{method:"POST",form:{pin:m.pin}}));
+  const select=async program=>m.session+"; "+cookie(await req(worker,f.env,"/programs?p="+program,{cookie:m.session}));
+  const home=await select("cobalt"),other=await select("alloy");
+  const get=async(session)=>req(worker,f.env,"/api/journal",{cookie:session});
+  const status=async(session)=>JSON.parse((await get(session)).headers.get("X-CGA-Prime-Safety"));
+  const {dom}=await browserApp(local.base,other,390,844);
+  try{
+   const w=dom.window,d=w.document,q=s=>d.querySelector(s);
+   f.db.prepare("UPDATE accounts SET coach_cleared=0 WHERE user_id=?").run(m.id);
+   assert.deepEqual(await status(other),{ok:true,accountBusy:false,coachCleared:false,over45:false,rpeCap:10});
+   assert.equal((await status(b.session)).accountBusy,false);
+   q("[data-cga-prime-open]").click();q("[data-prime-safe-confirm]").click();q("[data-prime-prepare]").click();q("[data-prime-start]").click();
+   assert.ok(!q("[data-prime-guided]").hidden);
+   const active={sessions:{"0-0":{sets:{},workoutPausedAt:Date.now(),workoutElapsedMs:9000}}};
+   assert.equal((await req(worker,f.env,"/api/journal",{method:"PATCH",cookie:home,body:active})).status,200);
+   assert.equal((await status(other)).accountBusy,true);
+   assert.equal((await status(b.session)).accountBusy,false);
+   assert.ok(await until(()=>w.eval("!syncInFlight")));await w.eval("synchronizeJournal()");
+   w.eval("window.__fixtureClock+=250;cgaSetTimerTick()");
+   assert.ok(!q("[data-prime-guided]")||q("[data-prime-guided]").hidden,"other program activity stops local primer");
+   assert.equal(w.eval("!!currentRecord().workoutStartedAt"),false);
+   assert.equal((await(await get(other)).json()).primers?.["0-0"],undefined);
+   // Invalid JSON or an unknown owner-session shape are not proof of safety,
+   // even when the current journal is healthy. Bound lookup to known exact
+   // IDs, including a previously granted/revoked program.
+   // Actual schema already rejects syntactically invalid JSON. Exercise
+   // structurally malformed but JSON-valid records that it permits.
+   assert.throws(()=>f.db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run("{broken",m.id),/CHECK constraint failed/);
+   for(const bad of [JSON.stringify({sessions:{"0-0":"unknown"}}),JSON.stringify({sessions:null}),JSON.stringify({sessions:{"0-0":{finished:"bad"}}}),
+     JSON.stringify({sessions:{"0-0":{sets:"unknown"}}}),JSON.stringify({sessions:{"0-0":{sets:{squat:"unknown"}}}}),
+     JSON.stringify({sessions:{"0-0":{sets:{squat:{"0":"unknown"}}}}}),JSON.stringify({sessions:{"0-0":{sets:{squat:{"0":{value:5,load:10}}}}}})]){
+    f.db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run(bad,m.id);
+    assert.equal((await status(other)).accountBusy,true);
+    const blocked=await req(worker,f.env,"/api/journal",{method:"PATCH",cookie:other,body:{primers:{"0-0":terminal}}});
+    assert.equal(blocked.status,200);assert.equal((await blocked.json()).primers?.["0-0"],undefined);
+    assert.equal((await status(b.session)).accountBusy,false);
+   }
+   f.db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run(JSON.stringify({sessions:{},conditioning:{}}),m.id);
+   assert.equal((await status(other)).accountBusy,false);
+   // The authority snapshot must expire if ordinary sync is missing; a
+   // future-clock or absent/malformed header cannot launch exercise.
+   assert.ok(await until(()=>w.eval("!syncInFlight")));await w.eval("synchronizeJournal()");
+   assert.equal(w.eval("cgaPrimeFreshAuthority().accountBusy"),false);
+   w.eval("window.__fixtureClock+=45001");
+   assert.equal(w.eval("cgaPrimeReady(false,true)"),false);
+   w.eval("cgaPrimeJournalSafety=null");
+   assert.equal(w.eval("cgaPrimeReady(false,true)"),false);
+   assert.equal(w.eval("cgaPrimeSafetyFrom({headers:{get:()=>'{bad'}})"),null);
+  }finally{dom.window.close();}
+ }finally{await new Promise(resolve=>local.server.close(resolve));f.db.close();}
 });

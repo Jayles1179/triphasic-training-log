@@ -33,6 +33,30 @@ function readLegacyJournal() {
 }
 // PRIME terminals are independent from workout sessions/history and immutable
 // per existing journal slot. No extra storage key, sync endpoint or timer.
+// Mirrors the reviewed planner's exact work/recovery phase families. Early
+// records can skip work but cannot skip mandatory preceding recovery. These
+// are timer feasibility checks, never evidence of physical exercise.
+function cgaPrimeTimingPossible(value) {
+  const {type,selectedMinutes:n,intensity,workSeconds:w,recoverySeconds:r,elapsedSeconds,status}=value;
+  if(status==="complete"?elapsedSeconds!==n*60:elapsedSeconds>=n*60)return false;
+  function matches(pairs){
+    let work=0,recovery=0;
+    for(const [nextWork,nextRecovery] of pairs){
+      work+=nextWork;
+      if(status==="early"&&w<=work&&r>=recovery&&r<=recovery+nextRecovery)return true;
+      recovery+=nextRecovery;
+    }
+    return status==="complete"&&w===work&&r===recovery;
+  }
+  function visit(middle,pairs,bursts,conservative){
+    if(middle===n-2)return matches([...pairs,[20,40]]);
+    if(visit(middle+1,[...pairs,conservative?[20,40]:[30,30]],bursts,conservative))return true;
+    return type==="IGNITE"&&intensity!=="Low"&&bursts<2&&
+      visit(middle+1,[...pairs,[20,10],[20,10]],bursts+1,conservative);
+  }
+  return visit(0,[[30,30]],0,false)||
+    (type==="FLOW"&&intensity==="Low"&&n===5&&visit(0,[[30,30]],0,true));
+}
 function cgaPrimerTerminal(value) {
   return journalObject(value) && Object.keys(value).length===8 &&
     ["FLOW","ACTIVATE","IGNITE"].includes(value.type) &&
@@ -41,7 +65,7 @@ function cgaPrimerTerminal(value) {
     [value.workSeconds,value.recoverySeconds,value.elapsedSeconds].every(x=>Number.isInteger(x)&&x>=0&&x<=600) &&
     value.workSeconds+value.recoverySeconds===value.elapsedSeconds && value.elapsedSeconds<=value.selectedMinutes*60 &&
     value.workSeconds<=value.selectedMinutes*30+10 && value.recoverySeconds<=value.selectedMinutes*40 &&
-    ["complete","early"].includes(value.status)&&(value.status!=="complete"||value.elapsedSeconds===value.selectedMinutes*60) &&
+    ["complete","early"].includes(value.status)&&cgaPrimeTimingPossible(value) &&
     ["unknown","low","mid","high"].includes(value.readinessBand)&&(value.readinessBand==="high"||value.intensity==="Low") &&
     ["type","selectedMinutes","intensity","workSeconds","recoverySeconds","elapsedSeconds","status","readinessBand"].every(k=>Object.hasOwn(value,k));
 }
@@ -50,6 +74,23 @@ function cgaPrimerMap(value) {
   return Object.fromEntries(Object.entries(journalObject(value)?value:{}).filter(([key,record])=>cgaPrimerSlot(key)&&cgaPrimerTerminal(record)));
 }
 const cgaPrimerSyncEnabled=()=>typeof CGAPrimeCatalog!=="undefined"&&CGAPrimeCatalog.releaseReady===true;
+// Never persisted, and every ordinary authenticated journal refresh replaces
+// this snapshot (missing/malformed headers or failed requests clear it).
+let cgaPrimeJournalSafety=null;
+function cgaPrimeSafetyFrom(response){
+  if(!cgaPrimerSyncEnabled())return null;
+  try{
+    const v=JSON.parse(response.headers.get("X-CGA-Prime-Safety"));
+    if(v?.ok!==true||Object.keys(v).length!==5||typeof v.accountBusy!=="boolean"||
+      typeof v.coachCleared!=="boolean"||typeof v.over45!=="boolean"||
+      v.rpeCap!==(v.over45&&!v.coachCleared?7:10))return null;
+    return Object.freeze({...v,seenAt:Date.now()});
+  }catch{return null;}
+}
+function cgaPrimeFreshAuthority() {
+  const s=cgaPrimeJournalSafety;
+  return s&&Date.now()>=s.seenAt&&Date.now()-s.seenAt<=45000?s:null;
+}
 function journalData(value) {
   const data = {sessions:value.sessions ?? {}, conditioning:value.conditioning ?? {}};
   const primers=cgaPrimerMap(value.primers);
@@ -191,9 +232,14 @@ async function synchronizeJournal() {
         cache:"no-store", ...(controller ? {signal:controller.signal} : {})
       });
       if (!response.ok) throw new Error(String(response.status));
-      return journalData(await response.json());
+      return {data:journalData(await response.json()),primeSafety:cgaPrimeSafetyFrom(response)};
     })();
-    const remote = await Promise.race([request,deadline]);
+    const {data:remote,primeSafety}=await Promise.race([request,deadline]);
+    // Refresh the card when safety changes even if journal data did not.
+    const authorityChanged=JSON.stringify(cgaPrimeJournalSafety && {...cgaPrimeJournalSafety,seenAt:0})!==
+      JSON.stringify(primeSafety && {...primeSafety,seenAt:0});
+    cgaPrimeJournalSafety=primeSafety;
+    if(authorityChanged)renderSyncedJournal=true;
     clearTimeout(requestTimer);
     const pending = journalDelta(sent,journalData(state));
     const combined = mergeJournal(remote,pending);
@@ -237,6 +283,7 @@ async function synchronizeJournal() {
     // touched). Awards the server cannot yet see are retried next sync.
     else if (typeof syncAchievements === "function") syncAchievements();
   } catch (error) {
+    cgaPrimeJournalSafety=null;
     // A 401 means the PIN session is gone (expired or signed out): send the
     // page to the worker's sign-in form. The pathname check keeps this from
     // looping if journal code ever runs on the sign-in page itself.
