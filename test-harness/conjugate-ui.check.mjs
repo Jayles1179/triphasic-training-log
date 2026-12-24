@@ -102,10 +102,10 @@ try {
   // would, and the training flow below runs on her cleared status.
   check("the new member's shell carries the unscreened screening state",
     shell.includes('name="screening"') && shell.includes("unscreened"));
-  const screened = await (await fetch(origin + "/api/screening", {
-    method: "POST", headers: { "Content-Type": "application/json", Cookie: memberCookie },
+  const screened = await (await httpFixture(origin).authorized(memberCookie,"/api/screening", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: memberCookie, Origin: origin },
     body: JSON.stringify({ birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true })
-  })).json();
+  },"account")).json();
   check("the member clears screening with all-no answers, so the flow below runs uncapped",
     screened.status === "cleared");
 
