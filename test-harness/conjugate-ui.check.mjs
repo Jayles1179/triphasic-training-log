@@ -144,9 +144,10 @@ try {
   check("the weak point leads: RDL first with the extra set (5 sets)",
     doc.querySelectorAll("input[data-exercise='conj-rdl'][data-field='load']").length === 5);
   doc.querySelector("[data-info-tip='conj-me']").click();
-  await until(() => viewText().includes("Heavy work: you add weight set by set"));
+  await until(() => doc.querySelector("#cga-info-dialog[open] .info-tip-panel")?.textContent.includes("Heavy work: you add weight set by set"));
   check("the Max Effort explainer is the design's verbatim text",
-    viewText().includes("Heavy work: you add weight set by set until you reach the heaviest clean lift you can do today. That's what builds top-end strength."));
+    doc.querySelector("#cga-info-dialog[open] .info-tip-panel")?.textContent.includes("Heavy work: you add weight set by set until you reach the heaviest clean lift you can do today. That's what builds top-end strength."));
+  doc.querySelector("#cga-info-dialog [data-info-close]")?.click();
 
   // --- Log the ramp: clean work to 295 x 3, then two misses at 315 ------------
   const setInput = (key, index, field, value) => {

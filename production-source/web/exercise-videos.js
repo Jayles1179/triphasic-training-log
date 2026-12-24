@@ -1106,17 +1106,56 @@ if (typeof document !== "undefined") {
 }
 
 // ---- The in-app pop-up player ---------------------------------------------
+// The workout can redraw or collapse the opener while a demo is playing.
+function exerciseDemoFocusable(element) {
+  if (!element?.isConnected || typeof element.focus !== "function" || element.disabled) return false;
+  for (let node=element; node; node=node.parentElement) {
+    if (node.hidden || node.inert || node.hasAttribute("inert") || node.getAttribute("aria-hidden")==="true") return false;
+    if (node.matches("details:not([open])") && !node.querySelector(":scope > summary")?.contains(element)) return false;
+    const style=window.getComputedStyle(node);
+    if (style.display==="none" || style.visibility==="hidden" || style.visibility==="collapse") return false;
+  }
+  return true;
+}
+function exerciseDemoCaptureFocus(name,trigger) {
+  const opener=trigger || document.activeElement;
+  const row=opener?.closest?.(".set-card");
+  return { opener,name,role:opener?.className,rowKey:row?.dataset.rowLogKey,rowSet:row?.dataset.rowSet,
+    parent:opener?.closest?.("dialog[open],[role=dialog][aria-modal=true]") };
+}
+function exerciseDemoRestoreFocus(saved) {
+  if (!saved) return;
+  const parent=saved.parent;
+  const scope=parent?.isConnected && exerciseDemoFocusable(parent) ? parent : document;
+  const links=[...scope.querySelectorAll("a[data-exercise-video]")].filter(a=>a.dataset.exerciseVideo===saved.name);
+  const sameRole=links.filter(a=>a.className===saved.role);
+  const sameSet=sameRole.filter(a=>{
+    const row=a.closest(".set-card");
+    return saved.rowKey!=null && row?.dataset.rowLogKey===saved.rowKey && row?.dataset.rowSet===saved.rowSet;
+  });
+  const fallback=scope.querySelectorAll(scope===document
+    ? "#view .set-card.up-next [data-next-set],#view [data-cga-full],#start-workout"
+    : "button:not([disabled]),a[href],input:not([disabled]),[tabindex='0']");
+  for (const target of [saved.opener,...sameSet,...sameRole,...links,...fallback]) {
+    if (scope!==document && !scope.contains(target)) continue;
+    if (!exerciseDemoFocusable(target)) continue;
+    target.focus({preventScroll:true});
+    if (document.activeElement===target) return;
+  }
+}
 function exerciseVideoClose() {
   const dialog = document.getElementById("demo-player");
-  if (!dialog) return;
+  if (!dialog || dialog.hidden || !dialog.hasAttribute("open")) return;
+  const activeModal=document.activeElement?.closest?.("dialog[open],[role=dialog][aria-modal=true]");
+  const saved=exerciseVideoClose.returnFocus;
+  exerciseVideoClose.returnFocus=null;
   const frame = dialog.querySelector(".demo-player-frame");
   exerciseStopDemo(frame);
   if (typeof dialog.close === "function" && dialog.open) dialog.close();
   dialog.removeAttribute("open");
   dialog.hidden = true;
-  const back = exerciseVideoClose.returnFocus;
-  exerciseVideoClose.returnFocus = null;
-  if (back && document.contains(back)) back.focus();
+  // Closing a background demo must not steal focus from a different modal.
+  if (!activeModal || activeModal===dialog || activeModal===saved?.parent) exerciseDemoRestoreFocus(saved);
 }
 
 function exerciseVideoOpen(name, trigger) {
@@ -1133,7 +1172,13 @@ function exerciseVideoOpen(name, trigger) {
     dialog.addEventListener("click", event => {
       if (event.target === dialog || event.target.closest("[data-demo-close]")) exerciseVideoClose();
     });
-    dialog.addEventListener("cancel", event => { event.preventDefault(); exerciseVideoClose(); });
+    dialog.addEventListener("cancel", event => { event.preventDefault(); event.stopPropagation(); exerciseVideoClose(); });
+    dialog.addEventListener("keydown", event => {
+      if (event.key!=="Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      exerciseVideoClose();
+    });
     document.body.appendChild(dialog);
   }
   dialog.querySelector("#demo-player-title").textContent = name;
@@ -1145,7 +1190,7 @@ function exerciseVideoOpen(name, trigger) {
   if (!exerciseMountDemo(frame, name)) {
     frame.textContent = "A verified demonstration is not available for this exercise yet.";
   }
-  exerciseVideoClose.returnFocus = trigger || null;
+  if (!dialog.hasAttribute("open")) exerciseVideoClose.returnFocus = exerciseDemoCaptureFocus(name,trigger);
   dialog.hidden = false;
   if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
   else dialog.setAttribute("open", "");
@@ -1161,7 +1206,5 @@ if (typeof document !== "undefined") {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (exerciseVideoOpen(link.dataset.exerciseVideo, link)) event.preventDefault();
   });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && document.getElementById("demo-player")?.hasAttribute("open")) exerciseVideoClose();
-  });
+
 }

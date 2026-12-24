@@ -1273,8 +1273,8 @@ function cgaSetEducationHTML(exercise,index,confirmed) {
   return `<div class="cga-set-education">
     ${first ? `<div class="cga-learn-note"><strong>Learn this movement</strong><p>Watch the demonstration above and review Technique &amp; coaching before beginning.</p><p>Practice controlled, pain-free repetitions within the prescribed effort limit.</p></div>` : ""}
     <details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small></summary>
-      <div class="cga-info-head"><span>Help with this set</span><button type="button" class="button cga-info-close" data-cga-coach-close aria-label="Close CGA Coach">×</button></div>
-      <div class="cga-coach-choices">
+      <div class="cga-info-head cga-coach-head"><span>Help with this set</span><button type="button" class="button cga-info-close" data-cga-coach-close aria-label="Close CGA Coach">×</button></div>
+      <div class="cga-coach-scroll"><div class="cga-coach-choices">
         <button type="button" class="button" data-cga-coach-action="load">${exercise.weighted?"Choose my weight":"How hard should I work?"}</button>
         <button type="button" class="button" data-cga-coach-action="demo">Show me the movement</button>
         <button type="button" class="button" data-cga-coach-action="equipment">Equipment or alternative</button>
@@ -1283,7 +1283,7 @@ function cgaSetEducationHTML(exercise,index,confirmed) {
         <button type="button" class="button" data-cga-coach-action="pain">Movement hurts</button>
       </div>
       <p class="cga-set-coach-answer" role="status" hidden></p>
-      <p class="cga-coach-more"><a href="#trainer">Open full CGA Coach</a><button type="button" class="button" data-cga-coach-close>Close</button></p>
+      <p class="cga-coach-more"><a href="#trainer">Open full CGA Coach</a><button type="button" class="button" data-cga-coach-close>Close</button></p></div>
     </details></div>`;
 }
 function cgaSetCoachAction(button) {

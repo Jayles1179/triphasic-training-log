@@ -138,6 +138,9 @@ test("actual contextual settings and Coach keyboard/focus exit, nested feedback 
     const coach=d.querySelector(".cga-workout-coach,.pulse-pt-bubble");assert.ok(coach,"actual Coach trigger");
     coach.focus();coach.click();assert.ok(d.body.classList.contains("cga-coach-sheet"),"coach sheet open");
     const sheet=d.querySelector(".set-card.up-next .cga-set-coach");assert.ok(sheet?.open);
+    const topClose=sheet.querySelector(".cga-coach-head [data-cga-coach-close]");
+    assert.ok(topClose&&!topClose.closest(".cga-coach-scroll"),"top X stays outside Coach content scroll");
+    assert.ok(sheet.querySelector(".cga-coach-scroll .cga-coach-choices"));
     // A legitimate native child created above this sheet owns its
     // dismissal: neither click nor Escape may close the Coach parent.
     const child=d.createElement("dialog");child.innerHTML="<button>Close child</button>";d.body.append(child);child.showModal();

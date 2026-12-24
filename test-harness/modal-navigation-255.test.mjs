@@ -183,6 +183,22 @@ test("actual twelve authenticated shared program shells, native info exit, neste
      assert.equal(w.eval("cgaPwaSafetyState().endFlow"),false);
      w.eval("stopRest()");
     }
+    if(program==="conjugate"){
+     // Explicitly exercise the authentic authored Tempered info buttons:
+     // they remain real controls after the #254 bounded detail sanitizer
+     // is integrated, not escaped text or a generic RPE substitute.
+     for(const [tip,title] of [["conj-me","Max Effort"],["conj-topset","Top set"]]){
+      const info=Array.from(d.querySelectorAll('[data-info-tip="'+tip+'"]')).find(button=>!button.closest("[hidden]"));
+      assert.ok(info,"Tempered actual "+tip+" control");
+      assert.equal(info.getAttribute("aria-haspopup"),"dialog");
+      info.focus();info.click();
+      const ownDialog=d.querySelector("#cga-info-dialog");
+      assert.ok(ownDialog?.open);assert.match(ownDialog.querySelector("#cga-info-title").textContent,new RegExp(title,"i"));
+      ownDialog.querySelector("[data-info-close]").click();
+      assert.equal(d.querySelector("#cga-info-dialog"),null);assert.equal(d.activeElement,info);
+      assert.equal(w.eval("JSON.stringify(state.sessions)"),before);
+     }
+    }
     if(program==="rpe"){
      w.eval('state.sessions[keyFor(0,0)]={sets:{}};renderWorkoutView()');
      d.querySelector("#start-workout").click();

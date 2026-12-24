@@ -1879,3 +1879,15 @@ body.cga-end-notes .workout-clock,body.cga-end-summary .workout-clock{display:no
 }
 /* Accessible hit target for every explanation opener, including set rows. */
 .info-tip-button,.workout-panel .set-card .cga-effort-field .info-tip-button{min-width:44px;min-height:44px}
+
+/* #255 Coach uses one independent scroll region below a permanently visible
+   heading/close pair. The timer dock is not modified by this sheet rule. */
+body.cga-coach-sheet .workout-panel .set-card.up-next .cga-set-coach{
+  --cga-coach-space:min(60vh,calc(100vh - var(--cga-modal-top) - var(--cga-modal-bottom) - 84px));
+  max-height:var(--cga-coach-space);width:min(560px,calc(100% - var(--cga-modal-left) - var(--cga-modal-right)));
+  bottom:calc(84px + var(--cga-modal-bottom));overflow:hidden;overscroll-behavior:contain;
+}
+.cga-coach-head{position:relative;top:auto;align-items:center;background:var(--cga-surface,var(--panel));}
+.cga-coach-head .cga-info-close{flex:0 0 auto;min-width:44px;min-height:44px}
+.cga-coach-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;max-height:max(44px,calc(var(--cga-coach-space,60vh) - 116px));scroll-padding-block:8px;}
+@supports(height:100dvh){body.cga-coach-sheet .workout-panel .set-card.up-next .cga-set-coach{--cga-coach-space:min(60dvh,calc(100dvh - var(--cga-modal-top) - var(--cga-modal-bottom) - 84px));}}
