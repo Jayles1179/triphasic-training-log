@@ -1,8 +1,8 @@
 {
   "fixture": true,
   "scope": "synthetic-only-no-real-agent-assignment",
-  "revision": 4,
-  "state": "activation-reserved",
+  "revision": 5,
+  "state": "internal-replacement-ack-and-tests-passed",
   "source": "synthetic source agent, confirmed 429 in unit fixture",
   "successor": "internal-demo-worker",
   "checkpoint": {
@@ -22,5 +22,14 @@
   "dispatchPermit": "internal-read-only-demo-only",
   "eventId": "f4ddb32c-ff50-11f1-83c3-6b94b1172599",
   "worker": "phase3_replacement",
-  "reservedAt": "2026-12-24T04:17:40.658Z"
+  "reservedAt": "2026-12-24T04:17:40.658Z",
+  "ack": {
+    "worker": "phase3_replacement",
+    "reservation": "ecfba707b49177fc46c64a37dd4d53e8a03e7742",
+    "head": "67a0377ddaedba9d27a802a2ff5ed1738dcf1f77",
+    "tests": "21/21",
+    "syntax": "both passed",
+    "workingTree": "clean",
+    "scope": "synthetic source quota; actual internal agent execution; no production writes, independent audit pending"
+  }
 }
