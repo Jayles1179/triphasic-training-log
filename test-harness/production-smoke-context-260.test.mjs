@@ -72,6 +72,11 @@ test("F6 production smoke binds signed-in page context on finder intake, trainer
   assert.match(source,/request\(origin\+'\/programs\/profile-match',\{method:'POST',headers:\{\.\.\.headers,Origin:origin,'Content-Type':'application\/x-www-form-urlencoded'\},body:smokeFinderFields\(finderText,fields,accountHeaders\)\}\)/);
   assert.doesNotMatch(source,/body:new URLSearchParams\(fields\)/);
   assert.doesNotMatch(source,/request\(origin\+'\/programs\/profile-match',\{[^}]*headers:\{\.\.\.accountHeaders/);
+  // The reset check is behavioral: a pending reset survives reload and syncs
+  // with context/revision instead of a brittle journal source-text match.
+  assert.match(source,/import \{checkPendingResetPersistence\} from '\.\/test-harness\/pending-reset-smoke-fixture\.mjs';/);
+  assert.match(source,/await checkPendingResetPersistence\(shellHTML, origin\);/);
+  assert.doesNotMatch(source,/legacyImported, pendingJournalResets/);
   // Trainer reads and writes use the journal proof.
   assert.match(source,/const trainerPost = input => request\(trainer,\{method:'POST',\s*headers:\{\.\.\.journalHeaders,Origin:origin,'Content-Type':'application\/json'\},body:JSON\.stringify\(input\)\}\);/);
   assert.match(source,/const record = await request\(trainer,\{headers:journalHeaders\}\);/);
