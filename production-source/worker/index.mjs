@@ -881,7 +881,7 @@ async function programsRoute(request, env, account, url) {
     {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
 }
 
-async function journal(request, env, userId, url) {
+async function journal(request, env, userId, url, account) {
   if (request.method === "GET") {
     const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
     return json(row ? JSON.parse(row.data) : {sessions:{}, conditioning:{}});
@@ -913,6 +913,8 @@ async function journal(request, env, userId, url) {
     return json({error:"Invalid JSON"}, 400);
   }
   if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
+  const riskGate = await riskAckJournalStartGate(env, account, userId, patch);
+  if (riskGate) return json(riskGate, 403);
   const row = await env.DB.prepare(`
     INSERT INTO training_logs (user_id, data) VALUES (?1, ${journalPatchExpression("'{}'",patch)})
     ON CONFLICT(user_id) DO UPDATE SET data = ${journalPatchExpression("training_logs.data",patch)}
@@ -2255,7 +2257,7 @@ const worker = {
           if (resolved.kind !== "one") return json({error:"Program not available"}, 403);
           userId = journalIdFor(account, resolved.program);
         }
-        return await journal(request, env, userId, url);
+        return await journal(request, env, userId, url, account);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }

@@ -95,10 +95,14 @@ test("worker API records exact versioned acceptance, refuses bypasses and keeps 
     assert.equal((await call("/api/risk-ack", { cookie: jasonCookie })).status, 403);
     const casey = await createMember("Casey Risk", "rpe");
     const drew = await createMember("Drew Risk", "athlete");
-    assert.ok(casey && drew);
+    const inactiveMember = await createMember("Inactive Start", "rpe");
+    assert.ok(casey && drew && inactiveMember);
     assert.deepEqual(await meta(casey), { active: false });
     assert.deepEqual(JSON.parse((await call("/api/risk-ack", { cookie: casey })).text), { active: false });
     assert.equal((await call("/api/risk-ack", { method: "POST", cookie: casey, jsonBody: { acknowledged: true, version: "test-v1", contentSha256: firstConfig.contentSha256 } })).status, 403);
+    const inactiveStart = await call("/api/journal", { method: "PATCH", cookie: inactiveMember,
+      jsonBody: { sessions: { "1-1": { sets: {}, workoutStartedAt: Date.now() } } } });
+    assert.equal(inactiveStart.status, 200, "inactive configuration leaves journal starts unchanged");
 
     env.RISK_ACK_TEST_MODE = "1";
     env.RISK_ACK_TEST_CONFIG = { ...firstConfig, legalCounselReview: "" };
@@ -106,6 +110,17 @@ test("worker API records exact versioned acceptance, refuses bypasses and keeps 
     env.RISK_ACK_TEST_CONFIG = { ...firstConfig, contentSha256: "0".repeat(64) };
     assert.deepEqual(await meta(casey), { active: false }, "hash mismatch fails closed");
     env.RISK_ACK_TEST_CONFIG = firstConfig;
+
+    const blockedStart = await call("/api/journal", { method: "PATCH", cookie: casey,
+      jsonBody: { sessions: { "1-1": { sets: {}, note: "direct bypass", workoutStartedAt: Date.now(), workoutLastActiveAt: Date.now() } } } });
+    assert.equal(blockedStart.status, 403, "server refuses a new workout before acknowledgment");
+    assert.equal(JSON.parse(blockedStart.text).code, "RISK_ACK_REQUIRED");
+    assert.equal(JSON.parse(blockedStart.text).version, "test-v1");
+    const afterBlocked = JSON.parse((await call("/api/journal", { cookie: casey })).text);
+    assert.equal(Object.keys(afterBlocked.sessions ?? {}).length, 0, "blocked start writes nothing to the journal");
+    const jasonStart = await call("/api/journal", { method: "PATCH", cookie: jasonCookie,
+      jsonBody: { sessions: { "1-1": { sets: {}, workoutStartedAt: Date.now() } } } });
+    assert.equal(jasonStart.status, 200, "fixed accounts are outside the member gate");
 
     const initial = JSON.parse((await call("/api/risk-ack", { cookie: casey })).text);
     assert.equal(initial.active, true);
@@ -150,6 +165,14 @@ test("worker API records exact versioned acceptance, refuses bypasses and keeps 
     assert.equal(repeat.acceptedAt, firstAcceptedAt, "retries are idempotent");
     assert.equal(database.prepare("SELECT COUNT(*) AS n FROM risk_acknowledgments").get().n, 1);
     assert.equal((await meta(casey)).required, false);
+    const startedAt = Date.now();
+    const allowedStart = await call("/api/journal", { method: "PATCH", cookie: casey,
+      jsonBody: { sessions: { "1-1": { sets: {}, note: "first start", workoutStartedAt: startedAt } } } });
+    assert.equal(allowedStart.status, 200, "acknowledged member can start a new workout");
+    assert.equal(JSON.parse(allowedStart.text).sessions["1-1"].workoutStartedAt, startedAt);
+    const resumed = await call("/api/journal", { method: "PATCH", cookie: casey,
+      jsonBody: { sessions: { "1-1": { sets: {}, note: "resume", workoutStartedAt: startedAt } } } });
+    assert.equal(resumed.status, 200, "resuming a started workout is allowed without another prompt");
 
     const drewView = JSON.parse((await call("/api/risk-ack", { cookie: drew })).text);
     assert.deepEqual(drewView.records, []);
@@ -170,12 +193,25 @@ test("worker API records exact versioned acceptance, refuses bypasses and keeps 
     assert.deepEqual(revised.records[0].text, firstText);
     assert.equal((await call("/api/risk-ack", { method: "POST", cookie: casey,
       jsonBody: { acknowledged: true, version: "test-v1", contentSha256: firstConfig.contentSha256 } })).status, 400);
+    const existingHistory = await call("/api/journal", { method: "PATCH", cookie: casey,
+      jsonBody: { sessions: { "1-1": { sets: {}, note: "history edit", workoutStartedAt: startedAt } } } });
+    assert.equal(existingHistory.status, 200, "existing started history is not blocked by a new version");
+    const blockedV2 = await call("/api/journal", { method: "PATCH", cookie: casey,
+      jsonBody: { sessions: { "1-2": { sets: {}, note: "new after revision", workoutStartedAt: Date.now() } } } });
+    assert.equal(blockedV2.status, 403, "new version blocks a new workout until accepted");
+    assert.equal(JSON.parse(blockedV2.text).code, "RISK_ACK_REQUIRED");
+    assert.equal(JSON.parse(blockedV2.text).version, "test-v2");
+    const afterV2Block = JSON.parse((await call("/api/journal", { cookie: casey })).text);
+    assert.equal(afterV2Block.sessions["1-2"], undefined, "blocked revised start writes nothing");
     assert.equal((await call("/api/risk-ack", { method: "POST", cookie: casey,
       jsonBody: { acknowledged: true, version: "test-v2", contentSha256: secondConfig.contentSha256 } })).status, 200);
     const revisedRead = JSON.parse((await call("/api/risk-ack", { cookie: casey })).text);
     assert.equal(revisedRead.accepted, true);
     assert.equal(revisedRead.records.length, 2);
     assert.equal(revisedRead.records[0].version, "test-v2");
+    const revisedStart = await call("/api/journal", { method: "PATCH", cookie: casey,
+      jsonBody: { sessions: { "1-2": { sets: {}, note: "new after accept", workoutStartedAt: Date.now() } } } });
+    assert.equal(revisedStart.status, 200, "accepted revised version allows a new workout");
 
     const young = await createMember("Young Risk", "rpe");
     await call("/api/screening", { method: "POST", cookie: young,
@@ -190,23 +226,25 @@ test("client gate requires an unchecked checkbox before starting and starts only
   const script = readFileSync(SOURCE_DIR + "web/risk-ack.js", "utf8");
   const metaConfig = {active: true, required: true, version: "test-v1", contentSha256: firstConfig.contentSha256,
     text: firstText, acceptedVersion: null, acceptedAt: null};
-  const boot = async (content, fetchImpl) => {
-    const dom = new JSDOM("<!doctype html><html><head></head><body><button id=\"start-workout\">Start workout</button><div id=\"view\"></div></body></html>", {
+  const boot = async (content, fetchImpl, options = {}) => {
+    const startMarkup = options.markup ?? '<button id="start-workout">Start workout</button>';
+    const dom = new JSDOM(`<!doctype html><html><head></head><body>${startMarkup}<div id="view"></div></body></html>`, {
       url: "https://app.example/", runScripts: "outside-only", pretendToBeVisual: true
     });
     const meta = dom.window.document.createElement("meta");
     meta.name = "risk-ack"; meta.content = JSON.stringify(content);
     dom.window.document.head.append(meta);
-    let posts = 0, starts = 0, saved = null;
+    let posts = 0, starts = 0, saved = null, failPosts = options.failPosts ?? 0;
     dom.window.fetch = async (url, init) => {
       if (init?.method === "POST") {
         posts += 1; saved = JSON.parse(init.body);
+        if (failPosts > 0) { failPosts -= 1; throw new Error("offline"); }
         return { ok: true, json: async () => ({ ok: true, accepted: true, version: content.version, acceptedAt: "2026-12-23T00:00:00.000Z" }) };
       }
       if (fetchImpl) return fetchImpl(url, init);
       return { ok: true, json: async () => ({ records: [] }) };
     };
-    dom.window.document.getElementById("start-workout").addEventListener("click", () => { starts += 1; });
+    dom.window.document.querySelector("#start-workout, [data-rpe-start-now]").addEventListener("click", () => { starts += 1; });
     dom.window.eval(script);
     return { dom, get posts() { return posts; }, get starts() { return starts; }, get saved() { return saved; } };
   };
@@ -253,6 +291,32 @@ test("client gate requires an unchecked checkbox before starting and starts only
     app.dom.window.document.getElementById("start-workout").click();
     assert.equal(app.starts, 1);
     assert.equal(app.dom.window.cgaRiskAck.active, false);
+    app.dom.window.close();
+  }
+  {
+    const app = await boot(metaConfig, null, { failPosts: 1 });
+    const doc = app.dom.window.document;
+    doc.getElementById("start-workout").click();
+    const checkbox = doc.querySelector("#risk-ack-checkbox");
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new app.dom.window.Event("change", { bubbles: true }));
+    doc.querySelector("#risk-ack-continue").click();
+    for (let i = 0; i < 20 && doc.querySelector(".risk-ack-error").hidden; i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(app.starts, 0, "a failed save does not start the workout");
+    assert.equal(doc.querySelector(".risk-ack-backdrop").hidden, false, "the unapproved dialog stays open");
+    assert.equal(doc.querySelector(".risk-ack-error").hidden, false, "a retry message is shown");
+    doc.querySelector("#risk-ack-continue").click();
+    for (let i = 0; i < 20 && app.starts === 0; i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(app.posts, 2, "retry saves again");
+    assert.equal(app.starts, 1, "start runs after the retry saves");
+    app.dom.window.close();
+  }
+  {
+    const app = await boot(metaConfig, null, { markup: '<button type="button" class="button primary rpe-start-now" data-rpe-start-now>Start today\'s workout</button>' });
+    const doc = app.dom.window.document;
+    doc.querySelector("[data-rpe-start-now]").click();
+    assert.equal(app.starts, 0, "the RPE start-now shortcut is also gated");
+    assert.equal(doc.querySelector(".risk-ack-backdrop").hidden, false);
     app.dom.window.close();
   }
 });

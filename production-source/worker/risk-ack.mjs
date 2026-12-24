@@ -77,6 +77,40 @@ async function riskAckMetaFor(env, account) {
   };
 }
 
+// Server-side gate for a member starting a NEW workout (Issue #216). A
+// journal PATCH that first stamps workoutStartedAt on a session which is not
+// already started in the stored journal is refused until the current approved
+// version is acknowledged. Resuming/editing existing history and inactive
+// configurations are untouched. Returns the refusal body, or null to allow.
+async function riskAckJournalStartGate(env, account, userId, patch) {
+  if (!account?.member) return null;
+  const config = await riskAckApprovedConfig(env);
+  if (!config) return null;
+  const sessions = patch?.sessions;
+  if (!sessions || typeof sessions !== "object" || Array.isArray(sessions)) return null;
+  const started = Object.entries(sessions).filter(([, record]) =>
+    record && typeof record === "object" && !Array.isArray(record) &&
+    typeof record.workoutStartedAt === "number" && Number.isFinite(record.workoutStartedAt));
+  if (!started.length) return null;
+  const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
+  const prior = row ? JSON.parse(row.data) : {};
+  const priorSessions = prior?.sessions ?? {};
+  const needsCurrent = started.some(([key]) => {
+    const previous = priorSessions[key];
+    return !previous || typeof previous !== "object" || Array.isArray(previous) || !previous.workoutStartedAt;
+  });
+  if (!needsCurrent) return null;
+  await ensureRiskAck(env);
+  const accepted = await env.DB.prepare(
+    "SELECT 1 AS ok FROM risk_acknowledgments WHERE user_id = ? AND document_version = ? AND content_sha256 = ?")
+    .bind(account.id, config.version, config.contentSha256).first();
+  if (accepted) return null;
+  return {
+    error: "Health & Exercise Risk Acknowledgment required before starting a workout",
+    code: "RISK_ACK_REQUIRED", version: config.version, contentSha256: config.contentSha256
+  };
+}
+
 async function riskAckRoute(request, env, account, url) {
   if (!account) return json({error: "Sign-in required"}, 401);
   if (!account.member) return json({error: "Risk acknowledgment is for member accounts"}, 403);
