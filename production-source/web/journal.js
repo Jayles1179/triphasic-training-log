@@ -16,11 +16,20 @@ const journalStatus = document.querySelector("#journal-status");
 const emptyJournal = () => ({sessions:{}, conditioning:{}});
 const journalObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
+let journalCacheUnreadable=false;
 function readJournalCache() {
   if (previewMode) return window.__PREVIEW_SEED__ ?? {};
   try {
-    return JSON.parse(localStorage.getItem(journalKey)) ?? {};
+    const raw=localStorage.getItem(journalKey);
+    if(raw===null)return {};
+    const cache=JSON.parse(raw);
+    if(!journalObject(cache)||!journalObject(cache.state)||!journalObject(cache.base)||
+      [cache.state,cache.base].some(record=>["sessions","conditioning"].some(key=>record[key]!==undefined&&!journalObject(record[key])))||
+      (cache.pendingJournalResets!==undefined&&!journalObject(cache.pendingJournalResets)))throw Error("Unreadable saved edits");
+    return cache;
   } catch {
+    // Never overwrite the only copy of a damaged or inaccessible draft.
+    journalCacheUnreadable=true;
     return {};
   }
 }
@@ -87,7 +96,7 @@ function mergeJournal(base, patch) {
 const journalCache = readJournalCache();
 // A genuinely fresh page may create a workout while the first GET stalls.
 // Never treat a persisted unversioned dirty cache as a fresh page.
-let freshJournalBootstrap=!Object.hasOwn(journalCache,"state")&&!Object.hasOwn(journalCache,"base")&&!Object.hasOwn(journalCache,"revision");
+let freshJournalBootstrap=!journalCacheUnreadable&&!Object.hasOwn(journalCache,"state")&&!Object.hasOwn(journalCache,"base")&&!Object.hasOwn(journalCache,"revision");
 const journalRecords=value=>({sessions:value.sessions??{},conditioning:value.conditioning??{}});
 const journalRecordsEqual=(base,remote)=>Object.keys(journalDelta(journalRecords(base),journalRecords(remote))).length===0;
 function journalTouchedUnchanged(base,remote,delta){
@@ -129,6 +138,7 @@ let syncChain = 0;
 
 function saveJournalCache() {
   if (previewMode) return true;
+  if(journalCacheUnreadable){storageAvailable=false;return false;}
   try {
     localStorage.setItem(journalKey, JSON.stringify({state, base:journalBase, legacyImported, pendingJournalResets,revision:journalRevisionToken,conflict:journalConflict}));
     storageAvailable = true;
@@ -145,7 +155,7 @@ globalThis.cgaJournalSyncState = () => ({
   pendingResets: Object.keys(pendingJournalResets).length > 0,
   dirty: typeof state !== "undefined" &&
     Object.keys(journalDelta(journalBase, journalData(state))).length > 0,
-  storageUnavailable: typeof storageAvailable !== "undefined" && !storageAvailable
+  storageUnavailable: journalCacheUnreadable || typeof storageAvailable !== "undefined" && !storageAvailable
 });
 function scheduleJournalSync(delay = 500) {
   clearTimeout(syncTimer);
@@ -161,6 +171,12 @@ async function synchronizeJournal() {
   }
   if (syncInFlight||journalContextHeld) return;
   clearTimeout(syncTimer);syncTimer=undefined;
+  if(journalCacheUnreadable){
+    journalContextHeld=true;storageAvailable=false;
+    journalStatus.textContent="Saved edits could not be checked. Nothing has been overwritten. Keep this tab open and contact CGA Support before training. ";
+    const support=document.createElement("a");support.href="https://cgaathletics.fit/support";support.textContent="Get help with saved edits.";journalStatus.append(support);
+    return;
+  }
   syncInFlight = true;
   let responseTimedOut = false;
   let requestTimer;
