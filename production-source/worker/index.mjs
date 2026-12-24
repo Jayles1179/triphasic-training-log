@@ -897,18 +897,24 @@ async function finderRoute(request, env, account, url) {
 }
 // Persisted unfinished workouts hold selection across the same owner's
 // indexed journal IDs. No switch changes any training history.
-function hasUnfinishedWorkout(data){
- if(!object(data))return true;
- if(data.sessions===undefined)return false;
- if(!object(data.sessions))return true;
- return Object.values(data.sessions).some(record=>!object(record)||!record.finished&&(
+function persistedWorkoutState(data){
+ if(!object(data))return "unknown";
+ if(data.sessions===undefined)return "idle";
+ if(!object(data.sessions)||Object.values(data.sessions).some(record=>!object(record)))return "unknown";
+ return Object.values(data.sessions).some(record=>!record.finished&&(
   record.workoutStartedAt!=null||record.workoutPausedAt!=null||record.workoutElapsedMs!=null||
   record.circuitStartedAt!=null||record.circuitElapsedMs!=null||
-  object(record.sets)&&Object.values(record.sets).some(group=>object(group)&&Object.values(group).some(entry=>object(entry)&&Object.keys(entry).length))));
+  object(record.sets)&&Object.values(record.sets).some(group=>object(group)&&Object.values(group).some(entry=>object(entry)&&Object.keys(entry).length))))?"open":"idle";
 }
-async function accountWorkoutOpen(env,account){
- const {results}=await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?) LIMIT 25").bind(account.id,account.id+":",account.id+";").all();
- return results.length>=25||results.some(row=>{try{return hasUnfinishedWorkout(JSON.parse(row.data));}catch{return true;}});
+async function accountWorkoutOpen(env,account,target){
+ const {results}=await env.DB.prepare("SELECT user_id,data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?) LIMIT 25").bind(account.id,account.id+":",account.id+";").all();
+ const targetId=journalIdFor(account,target);
+ // Returning to the sole unfinished target is a resume, not leaving an
+ // unfinished workout behind. Any OTHER open or ambiguous journal holds.
+ return results.length>=25||results.some(row=>{try{
+  const state=persistedWorkoutState(JSON.parse(row.data));
+  return state==="unknown"||state==="open"&&row.user_id!==targetId;
+ }catch{return true;}});
 }
 function confirmProgramPage(program,context){
  const name=memberProgram(program)?.name??program;
@@ -928,7 +934,7 @@ async function programsRoute(request,env,account,url){
   const wanted=form.get("p"),proof=form.get("context");
   if(typeof wanted!=="string"||!memberProgram(wanted)||!entitlements.includes(wanted))return json({error:"Program not available"},403);
   if(typeof proof!=="string"||proof.length!==43||!constantTimeEqual(proof,await switchProof(wanted)))return journalContextError();
-  if((resolved.kind!=="one"||resolved.program!==wanted)&&await accountWorkoutOpen(env,account))
+  if((resolved.kind!=="one"||resolved.program!==wanted)&&await accountWorkoutOpen(env,account,wanted))
    return json({error:"Finish or reset the unfinished workout before switching programs."},409);
   const cookie=PROGRAM_COOKIE+"="+wanted+"."+await sessionCookieValue(env.SESSION_SECRET,`program:${account.id}:${wanted}`)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age="+SESSION_MAX_AGE;
   return new Response(null,{status:303,headers:{...responseHeaders,"Location":"/","Set-Cookie":cookie}});
