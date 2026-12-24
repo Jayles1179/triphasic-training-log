@@ -62,10 +62,10 @@ function cgaProgramName() {
 function cgaUnloadWeekList() {
   const total = typeof CGA_TOTAL_WEEKS !== "undefined" ? CGA_TOTAL_WEEKS : 8;
   const list = [];
-  for (let week = 0; week < total; week++) if (week % 8 === 3 || week % 8 === 7) list.push(week);
+  for (let week = 0; week < total; week++) if (cgaIsUnloadWeek(week)) list.push(week);
   return list;
 }
-function cgaIsUnloadWeek(week) { const w = Number(week); return Number.isFinite(w) && w >= 0 && (w % 8 === 3 || w % 8 === 7); }
+function cgaIsUnloadWeek(week) { const w = Number(week); return Number.isInteger(w) && w >= 0 && (cgaProgramName() === "react" ? w % 9 === 8 : w % 8 === 3 || w % 8 === 7); }
 // Weeks the template already built as an unload (Forged's unload + retest,
 // Megan's week 8) keep their own reduced volume.
 function cgaBuiltInUnload(week, record) {
@@ -93,6 +93,9 @@ function cgaUnloadSession(session, week, record) {
   // A day already started under the old plan keeps exactly what it had.
   if (typeof cgaLegacyRecord === "function" && cgaLegacyRecord(week, record)) return session;
   const program = cgaProgramName();
+  // The REACT module owns its W9 dose. No extra halving, load suggestions,
+  // generic lifting cue or planned substitutions on this template.
+  if (program === "react") return { ...session, unload:true };
   const halve = !cgaBuiltInUnload(week, record) && program !== "furnace";
   const exercises = session.exercises.map(exercise => {
     if (cgaIsTestExercise(exercise)) return exercise;
@@ -154,6 +157,7 @@ function cgaLastWorkingLoad(sessions, week, day, exercise) {
 const cgaTemplateRecommendLift = recommendLift;
 // eslint-disable-next-line no-global-assign
 recommendLift = function (sessions, week, day, exercise) {
+  if (cgaProgramName() === "react") return null;
   const history = cgaWithoutUnloadSessions(sessions, week);
   if (!cgaIsUnloadWeek(week) || !exercise?.weighted || cgaIsTestExercise(exercise) || cgaProgramName() === "furnace")
     return cgaTemplateRecommendLift(history, week, day, exercise);

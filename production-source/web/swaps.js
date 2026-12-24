@@ -1298,6 +1298,7 @@ const sharedChallengeSources = {
   "conjugate":{"conj-db-rdl":"rpe-db-rdl","conj-split-squat":"rpe-split-squat","conj-db-row":"rpe-db-row","conj-cs-row":"rpe-cs-row","conj-db-press":"rpe-db-press","conj-dead-bug":"rpe-dead-bug"}
 };
 function challengeVariantsFor(exercise) {
+  if (exercise?.reactNoChallenge || (typeof programMeta !== "undefined" && programMeta.program === "react")) return [];
   if (!exercise) return [];
   const program = typeof programMeta === "undefined" ? "rpe" : programMeta.program;
   if (program === "rpe") return rpeChallengeSwaps[exercise.id] ?? [];
@@ -1313,6 +1314,7 @@ function challengeVariantsFor(exercise) {
     }));
 }
 function sharedChallengeAllowed(record, session, original, index, week = 0) {
+  if (original?.reactNoChallenge || (typeof programMeta !== "undefined" && programMeta.program === "react")) return false;
   if (!original || !record || record.finished || record.downgrade ||
       session?.rpePicker || session?.rpeDeload || session?.screeningCaps ||
       session?.rpeAnchor === "conditioning" || session?.furnaceCircuit ||
@@ -1353,6 +1355,9 @@ function sharedChallengeOptions(record, session, original, index, settings = {},
 }
 
 function swapChoices(exercise, style, includeChallenges = false) {
+  // A generic alternative cannot preserve REACT contact counts and quality
+  // eligibility. Safer substitutes must come from the program plan itself.
+  if (exercise?.reactNoChallenge || (typeof programMeta !== "undefined" && programMeta.program === "react")) return [];
   const choices = [...(swaps[exercise.id] ?? []), ...(includeChallenges ? challengeVariantsFor(exercise) : [])].map(option => {
     const logKey = exercise.id + ":" + option.name.toLowerCase().replace(/[^a-z0-9]+/g,"-");
     const rest = exercise.detail.match(/Rest [^.]+\./)?.[0];

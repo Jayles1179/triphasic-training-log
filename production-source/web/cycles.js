@@ -27,8 +27,10 @@
 // progression.js, and before unload.js (which applies the unload weeks on
 // top of these cycles).
 
-const CGA_CYCLE_WEEKS = 8;
-const CGA_MAX_CYCLES = 6;
+// REACT is the only nine-week template. Five cycles keep its journal
+// keys within the existing server envelope (0–47); no schema expansion.
+const CGA_CYCLE_WEEKS = typeof programMeta !== "undefined" && programMeta.program === "react" ? 9 : 8;
+const CGA_MAX_CYCLES = CGA_CYCLE_WEEKS === 9 ? 5 : 6;
 const CGA_TOTAL_WEEKS = CGA_CYCLE_WEEKS * CGA_MAX_CYCLES;
 const cgaForgedCycleMap = [0, 1, 2, 3, 4, 6, 7, 8];
 const cgaTemplateWeekCount = typeof weeks !== "undefined" && Array.isArray(weeks) ? weeks.length : CGA_CYCLE_WEEKS;
@@ -284,6 +286,8 @@ cgaRegisterCoachPicks();
 for (const id of ["rpe-squat", "rpe-bench", "ath-squat", "ath-bench", "tut-goblet", "tut-dbbench", "tut-dbrdl", "tut-csrow", "tut-split", "tut-incline"])
   cgaMainLiftIds.add(id);
 function cgaPivotSession(session, week, record) {
+  // REACT changes only through its own safety-qualified plan; never pivot.
+  if (cgaTemplateName() === "react") return session;
   const step = cgaRotationStep(week);
   if (!session || !Array.isArray(session.exercises) || session.conditioning || cgaLegacyRecord(week, record) || typeof swapChoices !== "function") return session;
   cgaRegisterCoachPicks();
@@ -327,6 +331,7 @@ function cgaTranslated(original, weekArg = 0, recordArg = -1) {
 const cgaTemplateSessionBuilder = getSession;
 // eslint-disable-next-line no-global-assign
 getSession = function (week, day, record) {
+  if (cgaTemplateName() === "react" && (!Number.isInteger(week) || week < 0 || week >= CGA_TOTAL_WEEKS)) return null;
   if (cgaInTemplate) return cgaTemplateSessionBuilder(week, day, record);
   cgaInTemplate++;
   let session;
@@ -342,7 +347,9 @@ if (typeof conjMeRow === "function") conjMeRow = cgaTranslated(conjMeRow, 0);
 if (typeof meganConditioningPlans === "function") meganConditioningPlans = cgaTranslated(meganConditioningPlans, 0);
 if (typeof weekProfile === "function") weekProfile = cgaTranslated(weekProfile, 0);
 if (typeof liftMethod === "function") liftMethod = cgaTranslated(liftMethod, 0);
-if (typeof recommendedConditioning === "function") recommendedConditioning = cgaTranslated(recommendedConditioning, 0);
+if (typeof recommendedConditioning === "function") recommendedConditioning = cgaTemplateName() === "react"
+  ? () => ({plans:[],reason:"REACT prescribes no extra conditioning. Rest between demanding sessions."})
+  : cgaTranslated(recommendedConditioning, 0);
 // The template's own unload week (Forged base week 8, Megan 7, ...).
 function cgaTemplateUnload(week, record) {
   return typeof unloadWeek !== "undefined" && unloadWeek >= 0 && cgaBaseWeek(week, record) === unloadWeek;

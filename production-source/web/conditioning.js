@@ -7,6 +7,7 @@ function localDateKey(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
 }
 function choicesFor(dateKey,week,entries) {
+  if (typeof programMeta !== "undefined" && programMeta.program === "react") return {plans:[],reason:"REACT prescribes no extra conditioning. Rest between demanding sessions."};
   const weekday = new Date(dateKey+"T12:00:00").getDay();
   // Megan's program: her Conditioning tab reads her own treadmill table
   // (program-megan.js) instead of the shared engine's plans.

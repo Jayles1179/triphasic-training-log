@@ -53,6 +53,7 @@ function liftMethod(week,id) {
 }
 
 function recommendLift(sessions, week, day, exercise) {
+  if (typeof programMeta !== "undefined" && programMeta.program === "react") return null;
   // The readiness templates (RPE, Athlete and Conjugate) run their own
   // percentage-table progression (defined in their program modules);
   // every other program takes the stock path below.
@@ -148,6 +149,7 @@ function recommendLift(sessions, week, day, exercise) {
 // increment for anything else, so it is always a positive, loadable weight.
 // No RPE, no suggestion: the app already nudges logging RPE to qualify.
 function nextSetSuggestion(exercise, set) {
+  if (typeof programMeta !== "undefined" && programMeta.program === "react") return null;
   // The readiness templates (RPE, Athlete and Conjugate) run their own
   // percentage-table suggestion (defined in their program modules);
   // every other program takes the stock path below.
