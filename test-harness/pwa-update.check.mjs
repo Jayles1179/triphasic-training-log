@@ -278,8 +278,9 @@ check("live smoke asserts /sw.js build ID matches /version.json no-cache/no-stor
   readFileSync(new URL("../production-readiness-smoke.mjs", import.meta.url), "utf8").includes("LIVE PWA: /sw.js build ID matches /version.json"));
 
 // --- Deferral banner must not cover workout controls (#169) -------------
-check("update banner sits above timer dock (84px + safe-area)",
-  web("pwa-update.js").includes("bottom:calc(84px + env(safe-area-inset-bottom))"));
+check("update banner sits at top below safe-area, clear of bottom dock",
+  web("pwa-update.js").includes("top:calc(12px + env(safe-area-inset-top))") &&
+  !web("pwa-update.js").includes("bottom:calc(84px"));
 check("deferral banner is tap-through when no Update button",
   web("pwa-update.js").includes('banner.style.pointerEvents = canApply ? "auto" : "none"'));
 
