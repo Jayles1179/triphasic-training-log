@@ -950,7 +950,17 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Practice DB squat jump": {slug:"db-squat-jump", left:"Load", right:"Jump", cue:"Keep the weights steady at your sides, land quietly and reset.", alt:"Athlete holds a dumbbell in each hand while loading into a squat and jumping vertically."},
   "Light DB squat jump": {slug:"db-squat-jump", left:"Load", right:"Jump", cue:"Keep the weights steady at your sides, land quietly and reset.", alt:"Athlete holds a dumbbell in each hand while loading into a squat and jumping vertically."}
 });
+// Known wrong movement depiction: keep exact source bytes/provenance for the
+// correction queue, but never present this misleading guide to a member.
+// Remove the hold only after exact replacement independent approval.
+const exerciseDemoHolds = Object.freeze({
+  "Bench-supported dumbbell row": "Chest on an incline bench, feet planted. Hold one dumbbell, row your elbow toward your ribs with chest on the pad, then lower slowly. Choose a familiar alternative or skip if unsure."
+});
+function exerciseDemoHeld(name) {
+  return Object.hasOwn(exerciseDemoHolds,name);
+}
 function exercisePhotoFor(name) {
+  if (exerciseDemoHeld(name)) return null;
   return Object.hasOwn(cgaPhotoDemonstrations,name) ? cgaPhotoDemonstrations[name] : null;
 }
 function exercisePhotoGuideHTML(name, interactive = true) {
@@ -961,6 +971,7 @@ function exercisePhotoGuideHTML(name, interactive = true) {
   return `<figure class="cga-photo-guide" data-photo-exercise="${safe}">${interactive ? `<a class="cga-photo-enlarge" ${exerciseVideoAttrs(name)} aria-label="Enlarge the ${safe} demonstration">${picture}</a>` : picture}<figcaption>${exerciseVideoEscape(p.cue)}</figcaption></figure>`;
 }
 function exerciseVideoPin(name) {
+  if (exerciseDemoHeld(name)) return null;
   const photoreal = exercisePhotorealFor(name);
   if (photoreal) return {id:photoreal,start:0,kind:"photoreal"};
   const photo = exercisePhotoFor(name);
@@ -1026,6 +1037,7 @@ function exerciseVideoLink(name) {
 function exerciseVideoButtonHTML(name, compact = false) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const safe = exerciseVideoEscape(name);
+  if (exerciseDemoHeld(name)) return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="Read technique for ${safe}">Read technique</a></div>`;
   return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="View how to do ${safe}"><span aria-hidden="true">${exercisePhotorealFor(name) ? "▶" : exercisePhotoFor(name) ? "▧" : "▶"}</span> ${exercisePhotorealFor(name) ? "Watch demo" : exercisePhotoFor(name) ? "View poses" : "Watch how"}</a></div>`;
 }
 
@@ -1037,6 +1049,7 @@ function exerciseInlineDemoHTML(name) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
+  if (exerciseDemoHeld(name)) return `<div class="inline-demo cga-demo-placeholder" data-demo-placeholder="${safe}"><span class="cga-demo-note">Visual guide under review — follow the technique below.</span><p>${exerciseVideoEscape(exerciseTechniqueCue(name))}</p></div>`;
   if (pin?.kind === "photoreal") {
     // Poster-first, lazy: only the poster image loads with the card; the
     // video file is fetched when the member opens the demo.
@@ -1049,7 +1062,7 @@ function exerciseInlineDemoHTML(name) {
   return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><span class="inline-demo-poster cga-demo-art" aria-hidden="true"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span></span><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">View demonstration</span><small class="cga-demo-origin">${pin.kind === "local" ? "Original CGA video" : "External video · plays here"}</small></summary><div class="inline-demo-frame"></div></details>`;
 }
 function exerciseTechniqueCue(name) {
-  return exerciseVideoVariantCues[name] || "";
+  return exerciseDemoHeld(name) ? exerciseDemoHolds[name] : exerciseVideoVariantCues[name] || "";
 }
 // One player factory is used by both inline cards and the exercise-name modal.
 function exerciseMountDemo(frame, name) {
@@ -1138,7 +1151,7 @@ function exerciseVideoOpen(name, trigger) {
   }
   dialog.querySelector("#demo-player-title").textContent = name;
   const cue = dialog.querySelector(".demo-player-cue");
-  cue.textContent = exerciseVideoVariantCues[name] || "";
+  cue.textContent = exerciseTechniqueCue(name);
   cue.hidden = !cue.textContent;
   const frame = dialog.querySelector(".demo-player-frame");
   exerciseStopDemo(frame);
