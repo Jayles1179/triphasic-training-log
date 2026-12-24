@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Single-implement load semantics (Refs #230, #231).
 //
 // Covers the shared performed-movement resolver and the rendered app:
@@ -334,10 +335,10 @@ try {
   const tutPin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   check("ui: created a TUT member page for the goblet squat check", !!tutPin && /TUT|PULSE/i.test(station + created), tutPin ? "" : "no pin");
   const tutCookie = await signin(tutPin);
-  await fetch(origin + "/api/screening", {
+  await httpFixture(origin).authorized(tutCookie,"/api/screening", {
     method: "POST", headers: {"Content-Type": "application/json", Cookie: tutCookie, Origin: origin},
     body: JSON.stringify({birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true})
-  });
+  },"account");
   const tut = await loadApp(tutCookie);
   const tutWin = tut.window, tutDoc = tutWin.document;
   tutWin.eval(`state.week=6; state.day=0;
