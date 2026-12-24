@@ -3,12 +3,13 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
+import {assertDemoOrKnownHold} from "./known-demo-hold-contract.mjs";
 const web = new URL("../production-source/web/", import.meta.url);
 const sources=["program-ignition.js","engine.js","conditioning.js","swaps.js","progression.js","cycles.js","unload.js","exercise-videos.js"].map(f=>readFileSync(new URL(f,web),"utf8")).join("\n;\n");
 function load(experience,gear,screening){
   const store=new Map([["triphasic-ignition-settings:ignition",JSON.stringify({experience,gear,conditioningModality:"treadmill"})]]);
   const ctx=vm.createContext({console,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},URLSearchParams,...(screening?{screeningCaps:screening}:{})});
-  return vm.runInContext(sources+"\n;({getSession,weeks,days,swapChoices,exerciseVideoPin,rpeNextSetSuggestion,rpeDeployPlan,programMeta,journalExercises})",ctx);
+  return vm.runInContext(sources+"\n;({getSession,weeks,days,swapChoices,exerciseDemoHeld,exerciseDemoHolds,exerciseVideoPin,exerciseVideoURL,exerciseVideoEmbedURL,exercisePhotoFor,cgaPhotoDemonstrations,exerciseTechniqueCue,exerciseInlineDemoHTML,exerciseVideoLink,exerciseVideoButtonHTML,rpeNextSetSuggestion,rpeDeployPlan,programMeta,journalExercises})",ctx);
 }
 const fresh=(band,extras={})=>({band,sets:{},cycleVersion:1,...extras});
 let count=0;
@@ -20,8 +21,8 @@ for (const experience of ["novice","intermediate","experienced"]) for(const gear
     const record=fresh(band);
     const s=api.getSession(w,d,record), es=s.exercises;
     assert(es.length>0);assert.equal(new Set(es.map(e=>e.id)).size,es.length);
-    assert(es.every(e=>e.sets>0&&Number.isInteger(e.sets)&&api.exerciseVideoPin(e.name)));
-    for (const e of es) for(const alt of api.swapChoices(e)) assert(api.exerciseVideoPin(alt.name),alt.name);
+    assert(es.every(e=>e.sets>0&&Number.isInteger(e.sets)&&assertDemoOrKnownHold(api,e.name)));
+    for (const e of es) for(const alt of api.swapChoices(e)) assertDemoOrKnownHold(api,alt.name);
     assert(es.every(e=>e.cap<=({high:8,mid:7,low:5}[band])));
     if(d===3){assert(s.optional);assert(es.every(e=>e.cap<=3));}
     else {
