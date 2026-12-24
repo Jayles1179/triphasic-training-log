@@ -63,3 +63,28 @@ test("dedicated smoke proves its rendered scope, preserves route denials and use
     assert.deepEqual(await (await send("/api/journal",{headers:journalHeaders})).json(),old,"invalid smoke payload must not mutate the journal");
   }finally{db.close();}
 });
+
+test("F6 production smoke binds signed-in page context on finder intake, trainer, profile and journal",async()=>{
+  const source=await readFile(new URL("../production-readiness-smoke.mjs",import.meta.url),"utf8");
+  assert.match(source,/import \{productionSmokeContexts, smokeFinderFields, smokeJournalRevision\} from '\.\/test-harness\/production-smoke-context-contract\.mjs';/);
+  assert.match(source,/const \{accountHeaders,journalHeaders\}=productionSmokeContexts\(shellHTML,cookie\);/);
+  // Finder intake sends the rendered accountContext and never a bare field payload.
+  assert.match(source,/request\(origin\+'\/programs\/profile-match',\{method:'POST',headers:\{\.\.\.headers,Origin:origin,'Content-Type':'application\/x-www-form-urlencoded'\},body:smokeFinderFields\(finderText,fields,accountHeaders\)\}\)/);
+  assert.doesNotMatch(source,/body:new URLSearchParams\(fields\)/);
+  assert.doesNotMatch(source,/request\(origin\+'\/programs\/profile-match',\{[^}]*headers:\{\.\.\.accountHeaders/);
+  // Trainer reads and writes use the journal proof.
+  assert.match(source,/const trainerPost = input => request\(trainer,\{method:'POST',\s*headers:\{\.\.\.journalHeaders,Origin:origin,'Content-Type':'application\/json'\},body:JSON\.stringify\(input\)\}\);/);
+  assert.match(source,/const record = await request\(trainer,\{headers:journalHeaders\}\);/);
+  assert.match(source,/const afterQuickRecord=await \(await request\(trainer,\{headers:journalHeaders\}\)\)\.json\(\);/);
+  // About You writes and reads use the account proof.
+  assert.match(source,/const jsonHeaders=\{\.\.\.accountHeaders,Origin:origin,'Content-Type':'application\/json'\};/);
+  assert.match(source,/const aboutRead=await \(await request\(origin\+'\/api\/profile',\{headers:accountHeaders\}\)\)\.json\(\);/);
+  // Journal read and the revision-bound invalid write use the journal proof and revision.
+  assert.match(source,/const syncRead=await request\(origin\+'\/api\/journal',\{headers:journalHeaders\}\);/);
+  assert.match(source,/request\(origin\+'\/api\/journal',\{method:'PATCH',headers:\{\.\.\.journalHeaders,Origin:origin,'Content-Type':'application\/json','X-CGA-Journal-Revision':revision\}/);
+  // No target route may fall back to the bare signed-in cookie headers.
+  for(const target of ["/api/journal","/api/trainer","/api/profile"])
+    assert.doesNotMatch(source,new RegExp("request\\((?:origin\\+'"+target.replaceAll("/","\\/")+"'|trainer),\\{headers\\}\\)"));
+  assert.doesNotMatch(source,/request\(endpoint,\{headers\}\)/);
+  assert.doesNotMatch(source,/const post=\(body,source=origin\)=>request\(endpoint,\{method:'POST',headers:\{\.\.\.headers,/);
+});
