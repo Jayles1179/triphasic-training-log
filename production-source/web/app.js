@@ -1686,7 +1686,7 @@ function occupationalResultHTML(record){
 // (pain 3+ days running) is added to the day when it comes back.
 function cgaReadinessSave(week, day, input) {
   if (previewActive() || typeof fetch !== "function") return;
-  fetch("/api/occupational-readiness", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) })
+  fetch("/api/occupational-readiness",{method:"POST",headers:{"Content-Type":"application/json",...accountContextHeaders()}, body: JSON.stringify(input) })
     .then(response => response.ok ? response.json() : null)
     .then(result => {
       if (!result || typeof result.id !== "string") return;

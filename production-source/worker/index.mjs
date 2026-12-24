@@ -339,7 +339,7 @@ async function sessionCookieValue(secret, accountId) {
   return base64url(await crypto.subtle.sign("HMAC", key, textEncoder.encode(accountId)));
 }
 // Page proof binds authenticated member/session and exact program; not a credential.
-const JOURNAL_CONTEXT_HEADER="X-CGA-Journal-Context", JOURNAL_REVISION_HEADER="X-CGA-Journal-Revision";
+const JOURNAL_CONTEXT_HEADER="X-CGA-Journal-Context", JOURNAL_REVISION_HEADER="X-CGA-Journal-Revision", ACCOUNT_CONTEXT_HEADER="X-CGA-Account-Context";
 async function journalContextFor(request,env,account,program){
  return sessionCookieValue(env.SESSION_SECRET,JSON.stringify(["journal-context-v1",account.id,program,cookieValue(request,SESSION_COOKIE)]));
 }
@@ -349,6 +349,15 @@ async function checkedJournalContext(request,env,account,program){
  const expected=await journalContextFor(request,env,account,program);
  return constantTimeEqual(supplied,expected)?expected:null;
 }
+async function accountContextFor(request,env,account){
+ return journalContextFor(request,env,account,"account");
+}
+async function checkedAccountContext(request,env,account,formProof){
+ const supplied=formProof===undefined?request.headers.get(ACCOUNT_CONTEXT_HEADER):formProof;
+ if(typeof supplied!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(supplied))return false;
+ return constantTimeEqual(supplied,await accountContextFor(request,env,account));
+}
+const accountContextError=()=>json({error:"Account context changed. Return to the same signed-in account before saving.",code:"ACCOUNT_CONTEXT_CHANGED"},409);
 async function journalRevision(env,context,data){
  return sessionCookieValue(env.SESSION_SECRET,JSON.stringify(["journal-revision-v1",context,data]));
 }
@@ -402,6 +411,9 @@ function shellFor(account, fill = {}) {
     // device cache (journal, drafts, settings) to the new keys.
     .replace('<meta name="journal-account"', () => fill.movedFrom
       ? `<meta name="account-moved" content="${fill.movedFrom}>${account.id}">\n<script>${deviceCacheMoveScript(fill.movedFrom, account.id)}</script>\n<meta name="journal-account"`
+      : '<meta name="journal-account"')
+    .replace('<meta name="journal-account"',()=>fill.accountContext
+      ? '<meta name="account-context" content="'+esc(fill.accountContext)+'">\n<meta name="journal-account"'
       : '<meta name="journal-account"')
     .replace("__SCREENING__", () => esc(fill.screening ?? ""))
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
@@ -655,7 +667,7 @@ ${glossaryHTML()}
 // The finder retains the old read-only four-answer URLs for the coach and
 // existing links. The new intake submits privately by POST, and saves only
 // the signed-in member's own profile after an explicit action.
-const intakeForm = (account, p = {}) => {
+const intakeForm = (account,p={},accountProof="") => {
   const R = cgaProfileRules, M = cgaProgramMatch, L = R.LABELS;
   const val = v => esc(v ?? "");
   const checked = (a,b) => a === b ? " checked" : "";
@@ -664,6 +676,7 @@ const intakeForm = (account, p = {}) => {
   const height = p.heightCm ? R.cmToFtIn(p.heightCm) : {};
   const year = new Date().getFullYear();
   return `<form class="finder intake" method="post" action="/programs/profile-match">
+    <input type="hidden" name="accountContext" value="${esc(accountProof)}">
     <h2>About you</h2><p class="note">Choose the details that fit your life. Height and weight are optional coaching context.</p>
     <fieldset><legend>Your profile</legend>
       <label class="field">Birth year (for age)<input required name="birthYear" type="number" inputmode="numeric" min="${year-100}" max="${year-13}" value="${val(p.birthYear)}" placeholder="e.g. 1990"></label>
@@ -688,7 +701,7 @@ const intakeForm = (account, p = {}) => {
   </form>`;
 };
 
-const finderPage = (account, entitlements, answers, result, profile = {}) => `<!doctype html>
+const finderPage=(account,entitlements,answers,result,profile={},accountProof="")=> `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -707,7 +720,7 @@ ${result.alternatives.map(id => programCard(id, {held:entitlements.includes(id)}
 <p><a href="/programs/find">Answer again</a> · <a href="/programs">See all programs</a></p>` : `<h1>Find my program</h1>
 <p>Strength that fits your sport, work, goals and schedule.</p>
 ${result && !result.ok ? `<p role="alert"><strong>${esc(result.error)}</strong></p>` : ""}
-${intakeForm(account,profile)}
+${intakeForm(account,profile,accountProof)}
 <p><a href="/programs">See all programs</a></p>`}
 ${glossaryHTML()}
 </main>
@@ -844,6 +857,7 @@ async function finderProfileRoute(request, env, account, url) {
   const R = cgaProfileRules;
   let data;
   try { data = await request.formData(); } catch { return json({error:"Invalid profile submission"},400); }
+  if(!await checkedAccountContext(request,env,account,data.get("accountContext")))return accountContextError();
   const num = key => {const v=data.get(key);return v == null || v === "" ? null : Number(v);};
   const units = data.get("units");
   const metric = units === "metric";
@@ -866,7 +880,7 @@ async function finderProfileRoute(request, env, account, url) {
       ON CONFLICT(user_id) DO UPDATE SET profile=excluded.profile,updated_at=excluded.updated_at`)
       .bind(account.id, JSON.stringify(normalized), new Date().toISOString()).run();
   }
-  return finderResponse(finderPage(account, entitlements, null, result, profile));
+  return finderResponse(finderPage(account,entitlements,null,result,profile,await accountContextFor(request,env,account)));
 }
 async function finderRoute(request, env, account, url) {
   if (request.method !== "GET") return json({error:"Method not allowed"}, 405);
@@ -879,7 +893,7 @@ async function finderRoute(request, env, account, url) {
   const profile = asked ? {} : await finderProfile(env,account);
   const result = asked ? cgaProgramMatch.quickMatch(answers) :
     url.searchParams.get("personal") === "1" && profile.pathway && profile.minutes ? cgaProgramMatch.profileMatch(profile) : null;
-  return finderResponse(finderPage(account, entitlements, answers, result, profile));
+  return finderResponse(finderPage(account,entitlements,answers,result,profile,await accountContextFor(request,env,account)));
 }
 // Persisted unfinished workouts hold selection across the same owner's
 // indexed journal IDs. No switch changes any training history.
@@ -980,12 +994,13 @@ async function journal(request,env,userId,url,memberContext=null){
    }
    // Re-check the authoritative account/session/grant in the same write,
    // including a concurrent age hold or entitlement revocation.
-   const saved=await env.DB.prepare(`INSERT INTO training_logs(user_id,data)
-     SELECT ?1,${journalPatchExpression("'{}'",patch)} WHERE EXISTS(
-       SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
-       WHERE a.user_id=?4 AND a.session_hash=?5 AND a.disabled=0 AND a.underage=0 AND e.program=?6)
-     ON CONFLICT(user_id) DO UPDATE SET data=${journalPatchExpression("training_logs.data",patch)} WHERE training_logs.data IS ?3 RETURNING data`)
-     .bind(userId,JSON.stringify(patch),raw,memberContext.accountId,memberContext.sessionValue,memberContext.program).first();
+   const insert=`INSERT INTO training_logs(user_id,data) SELECT ?1,${journalPatchExpression("'{}'",patch)} WHERE `;
+   const update=` ON CONFLICT(user_id) DO UPDATE SET data=${journalPatchExpression("training_logs.data",patch)} WHERE training_logs.data IS ?3 RETURNING data`;
+   const required=memberContext.member?`EXISTS(SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
+      WHERE a.user_id=?4 AND a.session_hash=?5 AND a.disabled=0 AND a.underage=0 AND e.program=?6)`:"1";
+   const params=[userId,JSON.stringify(patch),raw];
+   if(memberContext.member)params.push(memberContext.accountId,memberContext.sessionValue,memberContext.program);
+   const saved=await env.DB.prepare(insert+required+update).bind(...params).first();
    if(!saved)return journalRevisionError();
    return respond(saved.data);
   }
@@ -1052,9 +1067,9 @@ async function achievements(request,env,userId,url,memberContext=null){
   let refused = 0;
   for (const award of body.awards) {
     if (!sessions[award.sessionKey]?.finished) { refused++; continue; }
-    if(memberContext){
+    if(memberContext?.member){
       const path='$.sessions."'+award.sessionKey+'".finished';
-      const saved=await env.DB.prepare(`INSERT OR IGNORE INTO achievements(user_id,session_key,trophy_id,awarded_at)
+      await env.DB.prepare(`INSERT OR IGNORE INTO achievements(user_id,session_key,trophy_id,awarded_at)
         SELECT ?1,?2,?3,?4 WHERE EXISTS(SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
           WHERE a.user_id=?5 AND a.session_hash=?6 AND a.disabled=0 AND a.underage=0 AND e.program=?7)
           AND EXISTS(SELECT 1 FROM training_logs WHERE user_id=?1 AND json_extract(data,?8) IS NOT NULL)`)
@@ -2272,6 +2287,7 @@ const worker = {
     if (url.pathname === "/api/profile") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (account.member && account.underage) return json({error:"Account held by the age gate"}, 403);
+      if(!await checkedAccountContext(request,env,account))return accountContextError();
       try {
         await ensureMembership(env);
         if (request.method === "GET") {
@@ -2287,7 +2303,7 @@ const worker = {
             {status:200, headers:{...responseHeaders, "Content-Type":"application/json", "Cache-Control":"no-store"}});
         }
         if (request.method !== "PUT") return json({error:"Method not allowed"}, 405);
-        if(account.member&&(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json"))return json({error:"Invalid request"},403);
+        if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json")return json({error:"Invalid request"},403);
         if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
         let body = null;
         try { body = await request.json(); } catch { body = null; }
@@ -2304,6 +2320,8 @@ const worker = {
     if (url.pathname === "/api/screening") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (!account.member) return json({error:"Screening is for member accounts"}, 403);
+      if(account.underage)return json({error:"Account held by the age gate"},403);
+      if(!await checkedAccountContext(request,env,account))return accountContextError();
       if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
       try {
         return await screeningSubmit(request, env, account);
@@ -2315,6 +2333,7 @@ const worker = {
       if (!account) return json({error:"Sign-in required"},401);
       if (previewReferer(request)) return json({error:"Control-room previews are read-only"},403);
       if (account.member && account.underage) return json({error:"Account held by the age gate"},403);
+      if(!await checkedAccountContext(request,env,account))return accountContextError();
       try {
         if(account.member && (await resolveMemberProgram(request,env,account)).kind!=="one")return json({error:"Program not available"},403);
         return await occupationalReadiness.readinessRoute(request,env.DB,account.id,url,json,occupationalReadinessSchema);
@@ -2330,15 +2349,12 @@ const worker = {
         // account id; each further program has its own). No resolved
         // program — none granted, or a choice still to make — means
         // no journal access at all.
-        let userId=account.id,memberContext=null;
-        if(account.member){
-          const resolved=await resolveMemberProgram(request,env,account);
-          if(resolved.kind!=="one")return json({error:"Program not available"},403);
-          const context=await checkedJournalContext(request,env,account,resolved.program);
-          if(!context)return journalContextError();
-          userId=journalIdFor(account,resolved.program);memberContext={context,scope:JSON.stringify([account.id,resolved.program]),program:resolved.program,accountId:account.id,sessionValue:cookieValue(request,SESSION_COOKIE)};
-        }
-        return await journal(request,env,userId,url,memberContext);
+        const resolved=account.member?await resolveMemberProgram(request,env,account):{kind:"one",program:account.program};
+        if(resolved.kind!=="one")return json({error:"Program not available"},403);
+        const context=await checkedJournalContext(request,env,account,resolved.program);
+        if(!context)return journalContextError();
+        const userId=account.member?journalIdFor(account,resolved.program):account.id;
+        return await journal(request,env,userId,url,{context,scope:JSON.stringify([account.id,resolved.program]),program:resolved.program,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)});
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }
@@ -2350,14 +2366,11 @@ const worker = {
       try {
         // Same program resolution as the journal: achievements belong to
         // the journal id the request resolves to.
-        let userId=account.id,memberContext=null;
-        if(account.member){
-          const resolved=await resolveMemberProgram(request,env,account);
-          if(resolved.kind!=="one")return json({error:"Program not available"},403);
-          if(!await checkedJournalContext(request,env,account,resolved.program))return journalContextError();
-          userId=journalIdFor(account,resolved.program);memberContext={program:resolved.program,accountId:account.id,sessionValue:cookieValue(request,SESSION_COOKIE)};
-        }
-        return await achievements(request,env,userId,url,memberContext);
+        const resolved=account.member?await resolveMemberProgram(request,env,account):{kind:"one",program:account.program};
+        if(resolved.kind!=="one")return json({error:"Program not available"},403);
+        if(!await checkedJournalContext(request,env,account,resolved.program))return journalContextError();
+        const userId=account.member?journalIdFor(account,resolved.program):account.id;
+        return await achievements(request,env,userId,url,{program:resolved.program,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)});
       } catch {
         return json({error:"Achievements temporarily unavailable"}, 503);
       }
@@ -2368,8 +2381,13 @@ const worker = {
       if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
       if (account.underage) return json({error:"Account held by the age gate"}, 403);
       try {
-        return url.pathname === "/api/trainer" ? await trainerAPI(request, env, account, url)
-          : await trainerRecordPage(request, env, account, url);
+        if(url.pathname==="/api/trainer"){
+          const resolved=account.member?await resolveMemberProgram(request,env,account):{kind:"one",program:account.program};
+          if(resolved.kind!=="one")return json({error:"Program not available"},403);
+          if(!await checkedJournalContext(request,env,account,resolved.program))return journalContextError();
+          return await trainerAPI(request,env,account,url,resolved);
+        }
+        return await trainerRecordPage(request,env,account,url);
       } catch {
         return json({error:"Training record temporarily unavailable"}, 503);
       }
@@ -2475,7 +2493,7 @@ const worker = {
     }
     let content = assets[url.pathname];
     if (url.pathname === "/" && !account.member) {
-      content = shellFor(account);
+      content=shellFor(account,{journalContext:await journalContextFor(request,env,account,account.program),accountContext:await accountContextFor(request,env,account)});
     } else if (url.pathname === "/") {
       // The member's landing: an age-gate hold → the blocked page; no
       // grants → the no-programs page; several grants and no valid
@@ -2509,6 +2527,7 @@ const worker = {
       content = shellFor({id:account.id, program:resolved.program}, {
         journalId:journalIdFor(account,resolved.program),
         journalContext:await journalContextFor(request,env,account,resolved.program),
+        accountContext:await accountContextFor(request,env,account),
         movedFrom:await movedFromId(env, account.id),
         screening:screeningFillFor(account),
         programsLink:resolved.entitlements.length > 1

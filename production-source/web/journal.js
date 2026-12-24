@@ -7,6 +7,8 @@ const journalAccount = document.querySelector('meta[name="journal-account"]').co
 const previewMode = document.querySelector('meta[name="preview-mode"]') !== null;
 const journalPageContext=document.querySelector('meta[name="journal-context"]')?.content??null;
 const journalContextHeaders=()=>journalPageContext?{"X-CGA-Journal-Context":journalPageContext}:{};
+const accountPageContext=document.querySelector('meta[name="account-context"]')?.content??null;
+const accountContextHeaders=()=>accountPageContext?{"X-CGA-Account-Context":accountPageContext}:{};
 
 const journalKey = "triphasic-training-journal-v2:" + journalAccount;
 const legacyJournalKey = "triphasic-training-log-v1";

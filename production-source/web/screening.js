@@ -189,7 +189,7 @@ I completed the PAR-Q+ and these answers are true for me today.</label>
       try {
         const response = await fetch("/api/screening", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers:{"Content-Type":"application/json",...(typeof accountContextHeaders==="function"?accountContextHeaders():{})},
           body: JSON.stringify({
             birthYear: Number(dob.slice(0, 4)),
             underage: decision.underage,
