@@ -62,12 +62,13 @@ function cgaCloseVoiceReview() {
 function cgaOpenVoiceReview(card, confirm) {
   if (!cgaVoiceRecognition) return;
   cgaCloseVoiceReview();
+  const opener=document.activeElement;
   const fields = [...card.querySelectorAll("input[data-field]")];
   const dialog = document.createElement("dialog");
   dialog.className = "cga-voice-review";
   dialog.setAttribute("aria-labelledby", "cga-voice-title");
   dialog.innerHTML = `<form>
-    <h2 id="cga-voice-title">Review voice log</h2><p data-voice-set></p>
+    <div class="cga-voice-head"><h2 id="cga-voice-title">Review voice log</h2><button type="button" class="button cga-voice-x" data-voice-cancel aria-label="Close voice log">×</button></div><p data-voice-set></p>
     <p>Your browser may send speech to its recognition provider. CGA receives the set numbers only when you confirm.</p>
     <p data-voice-example></p>
     <button type="button" class="button" data-voice-listen>Start microphone</button>
@@ -107,19 +108,24 @@ function cgaOpenVoiceReview(card, confirm) {
     }
     listen.disabled = false;
   }
+  let disposed=false;
   function dispose() {
+    if(disposed)return;
+    disposed=true;
     stop();
     document.removeEventListener("visibilitychange", cancelWhenHidden);
     cgaVoiceReview = null;
-    dialog.close();
+    if(dialog.open)dialog.close();
     dialog.remove();
+    if(opener?.isConnected)opener.focus({preventScroll:true});
   }
   function cancelWhenHidden() {
     if (document.hidden) dispose();
   }
   cgaVoiceReview = dispose;
   dialog.addEventListener("cancel", event => { event.preventDefault(); dispose(); });
-  dialog.querySelector("[data-voice-cancel]").addEventListener("click", dispose);
+  dialog.querySelectorAll("[data-voice-cancel]").forEach(button=>button.addEventListener("click",dispose));
+  dialog.addEventListener("close",dispose);
   document.addEventListener("visibilitychange", cancelWhenHidden);
 
   listen.addEventListener("click", () => {
@@ -166,4 +172,5 @@ function cgaOpenVoiceReview(card, confirm) {
   });
   document.body.append(dialog);
   dialog.showModal();
+  dialog.querySelector(".cga-voice-x")?.focus({preventScroll:true});
 }
