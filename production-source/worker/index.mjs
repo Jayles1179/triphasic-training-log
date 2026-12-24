@@ -913,9 +913,12 @@ function persistedWorkoutState(data){
   object(record.sets)&&Object.values(record.sets).some(group=>object(group)&&Object.values(group).some(entry=>object(entry)&&Object.keys(entry).length))))?"open":"idle";
 }
 async function accountWorkoutState(env,account,target){
- const {results}=await env.DB.prepare("SELECT user_id,data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?) LIMIT 25").bind(account.id,account.id+":",account.id+";").all();
+ const granted=await memberEntitlements(env,account.id);
+ const ids=[...new Set(granted.filter(id=>memberProgram(id)).map(id=>journalIdFor(account,id)))];
+ if(!ids.length||ids.length!==granted.length)return {targetOpen:false,otherOpen:true};
+ const {results}=await env.DB.prepare(`SELECT user_id,data FROM training_logs WHERE user_id IN (${ids.map(()=>"?").join(",")})`).bind(...ids).all();
  const targetId=journalIdFor(account,target);
- let targetOpen=false,otherOpen=results.length>=25;
+ let targetOpen=false,otherOpen=false;
  for(const row of results){let state;try{state=persistedWorkoutState(JSON.parse(row.data));}catch{state="unknown";}
   if(row.user_id===targetId){targetOpen=state==="open";if(state==="unknown")otherOpen=true;}
   else if(state!=="idle")otherOpen=true;
@@ -1081,11 +1084,12 @@ async function journal(request,env,userId,url,memberContext=null){
    if(starting){
     // Atomic across program rows: deny a new workout while another saved
     // program is unfinished or unreadable, including concurrent starts.
-    required+=` AND NOT EXISTS(SELECT 1 FROM training_logs other WHERE other.user_id<>?1 AND (other.user_id=?4 OR (other.user_id>=?4||':' AND other.user_id<?4||';')) AND CASE
+    params.push(memberContext.home);
+    required+=` AND NOT EXISTS(SELECT 1 FROM training_logs other JOIN entitlements access ON access.user_id=?4 AND other.user_id=CASE WHEN access.program=?7 THEN ?4 ELSE ?4||':'||access.program END WHERE other.user_id<>?1 AND CASE
      WHEN NOT json_valid(other.data) THEN 1
      WHEN json_type(other.data)<>'object' OR (json_type(other.data,'$.sessions') IS NOT NULL AND json_type(other.data,'$.sessions')<>'object') THEN 1
-     ELSE EXISTS(SELECT 1 FROM json_each(other.data,'$.sessions') r WHERE r.type<>'object' OR (NOT COALESCE(json_extract(r.value,'$.finished'),0) AND (
-      json_extract(r.value,'$.workoutStartedAt') IS NOT NULL OR json_extract(r.value,'$.workoutPausedAt') IS NOT NULL OR json_extract(r.value,'$.workoutElapsedMs') IS NOT NULL OR json_extract(r.value,'$.circuitStartedAt') IS NOT NULL OR json_extract(r.value,'$.circuitElapsedMs') IS NOT NULL OR json_extract(r.value,'$.scoreRounds') IS NOT NULL OR json_extract(r.value,'$.scoreReps') IS NOT NULL OR json_extract(r.value,'$.scoreSeconds') IS NOT NULL OR EXISTS(SELECT 1 FROM json_each(r.value,'$.sets') g JOIN json_each(CASE WHEN g.type='object' THEN g.value ELSE '{}' END) entry WHERE entry.type='object' AND EXISTS(SELECT 1 FROM json_each(CASE WHEN entry.type='object' THEN entry.value ELSE '{}' END)))))) END)`;
+     ELSE EXISTS(SELECT 1 FROM json_each(other.data,'$.sessions') r WHERE CASE WHEN r.type<>'object' THEN 1 ELSE (NOT COALESCE(json_extract(r.value,'$.finished'),0) AND (
+      json_extract(r.value,'$.workoutStartedAt') IS NOT NULL OR json_extract(r.value,'$.workoutPausedAt') IS NOT NULL OR json_extract(r.value,'$.workoutElapsedMs') IS NOT NULL OR json_extract(r.value,'$.circuitStartedAt') IS NOT NULL OR json_extract(r.value,'$.circuitElapsedMs') IS NOT NULL OR json_extract(r.value,'$.scoreRounds') IS NOT NULL OR json_extract(r.value,'$.scoreReps') IS NOT NULL OR json_extract(r.value,'$.scoreSeconds') IS NOT NULL OR EXISTS(SELECT 1 FROM json_each(r.value,'$.sets') g JOIN json_each(CASE WHEN g.type='object' THEN g.value ELSE '{}' END) entry WHERE entry.type='object' AND EXISTS(SELECT 1 FROM json_each(CASE WHEN entry.type='object' THEN entry.value ELSE '{}' END))))) END) END)`;
    }
    const saved=await env.DB.prepare(insert+required+update).bind(...params).first();
    if(!saved){if(starting&&(await accountWorkoutState(env,{id:memberContext.accountId,home:memberContext.home},memberContext.program)).otherOpen)return json({error:"Finish or reset another unfinished workout before starting a new workout.",code:"WORKOUT_RECOVERY_REQUIRED"},409);return journalRevisionError();}
