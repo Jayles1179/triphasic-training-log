@@ -91,6 +91,23 @@ async function loadApp(cookie) {
 }
 
 
+// Each actual exercise section carries its genuine demo-linked heading;
+// round labels are metadata, not a pretend exercise.
+function roundCards(root) {
+  const rounds=new Map();
+  for(const station of root.querySelectorAll("[data-rpe-circuit-round]")){
+    assert.ok(station.matches("section.exercise"));
+    const card=station.querySelector(".set-card"), link=station.querySelector("h3 a.exercise-video-link");
+    assert.ok(card&&link);
+    assert.equal(station.querySelectorAll(".set-card").length,1);
+    assert.equal(link.dataset.exerciseVideo,link.textContent.trim());
+    assert.equal(station.parentElement.classList.contains("workout-panel"),true,"focus takeover keeps each station visible as a direct exercise");
+    const number=Number(station.dataset.rpeCircuitRound);
+    if(!rounds.has(number))rounds.set(number,[]);
+    rounds.get(number).push(card);
+  }
+  return [...rounds.values()];
+}
 test("actual authenticated shell effective tempo cap and RPE circuit order/rest",async()=>{
   let jay,rpe,tempered;
   try {
@@ -112,9 +129,9 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
     const v=rpe.window;
     const actual=v.eval(`state.week=0;state.day=4;state.sessions[keyFor(0,4)]={sets:{},band:"low"};renderSession()`);
     const holder=v.document.createElement("div");holder.innerHTML=actual;
-    const rounds=Array.from(holder.querySelectorAll("[data-rpe-circuit-round]"));
+    const rounds=roundCards(holder);
     assert.equal(rounds.length,2, v.eval("JSON.stringify({program:programMeta.program,session:getSession(state.week,state.day,currentRecord()).rpeCircuit,record:currentRecord()})"));
-    const rows=rounds.map(round=>Array.from(round.querySelectorAll(".set-card")).map(c=>({id:c.dataset.rowExercise,set:Number(c.dataset.rowSet),rest:Number(c.dataset.restSeconds)})));
+    const rows=rounds.map(round=>round.map(c=>({id:c.dataset.rowExercise,set:Number(c.dataset.rowSet),rest:Number(c.dataset.restSeconds)})));
     assert.equal(rows[0].length,4);assert.equal(rows[1].length,4);
     assert.deepEqual(rows[0].map(r=>r.id),rows[1].map(r=>r.id));
     assert.deepEqual(rows[0].map(r=>r.set),[0,0,0,0]);assert.deepEqual(rows[1].map(r=>r.set),[1,1,1,1]);
@@ -122,9 +139,9 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
     assert.equal(holder.querySelectorAll(".set-card").length,9,"eight stations then one finisher");
     assert.match(Array.from(holder.querySelectorAll(".set-card")).at(-1).dataset.rowExercise,/^rpe-cond-/);
     v.eval("renderWorkoutView()");
-    const actualRounds=v.document.querySelectorAll("[data-rpe-circuit-round]");
+    const actualRounds=roundCards(v.document);
     assert.equal(actualRounds.length,2);
-    const first=actualRounds[0].querySelector(".set-card"),last=Array.from(actualRounds[0].querySelectorAll(".set-card")).at(-1);
+    const first=actualRounds[0][0],last=actualRounds[0].at(-1);
     v.__card=first;v.eval("startSetRest(window.__card)");
     assert.ok(v.eval("activeRest.end-Date.now()")>19000 && v.eval("activeRest.end-Date.now()")<=20000);
     v.__card=last;v.eval("startSetRest(window.__card)");
@@ -133,10 +150,10 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
     for(const [tier,count,stations] of [["mid",2,4],["high",3,5]]){
       v.__tier=tier;
       holder.innerHTML=v.eval('state.sessions[keyFor(0,4)]={sets:{},band:window.__tier};renderSession()');
-      const blocks=Array.from(holder.querySelectorAll("[data-rpe-circuit-round]"));
+      const blocks=roundCards(holder);
       assert.equal(blocks.length,count);
       for(let round=0;round<count;round++){
-        const cards=Array.from(blocks[round].querySelectorAll(".set-card"));
+        const cards=blocks[round];
         assert.equal(cards.length,stations);
         assert.deepEqual(cards.map(c=>Number(c.dataset.rowSet)),Array(stations).fill(round));
         assert.deepEqual(cards.map(c=>Number(c.dataset.restSeconds)),[...Array(stations-1).fill(20),60]);
@@ -147,12 +164,12 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
     for(const [day,anchor] of [[0,"squat"],[1,"press"],[2,"hinge"]]){
       v.__day=day;v.__anchor=anchor;
       holder.innerHTML=v.eval('state.week=0;state.day=window.__day;state.sessions[keyFor(0,state.day)]={sets:{},band:"low",anchor:window.__anchor};renderSession()');
-      const blocks=Array.from(holder.querySelectorAll("[data-rpe-circuit-round]"));
+      const blocks=roundCards(holder);
       assert.equal(blocks.length,3,anchor);
       const expected=JSON.parse(v.eval('JSON.stringify(getSession(0,state.day,currentRecord()).exercises.filter(e=>e.group==="A"&&!e.optional).map(e=>e.id))'));
       assert.equal(expected.length,3);
       for(let i=0;i<blocks.length;i++){
-        const cards=Array.from(blocks[i].querySelectorAll(".set-card"));
+        const cards=blocks[i];
         assert.deepEqual(cards.map(c=>c.dataset.rowExercise),expected);
         assert.deepEqual(cards.map(c=>Number(c.dataset.rowSet)),[i,i,i]);
         assert.deepEqual(cards.map(c=>Number(c.dataset.restSeconds)),[20,20,60]);
@@ -164,8 +181,7 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
       assert.ok(!expected.includes(remaining[0].dataset.rowExercise));
       // Real timer start in the normal anchor workout, not merely metadata.
       v.eval("renderWorkoutView()");
-      const actualLow=v.document.querySelector("[data-rpe-circuit-round]");
-      const lowCards=Array.from(actualLow.querySelectorAll(".set-card"));
+      const lowCards=roundCards(v.document)[0];
       v.__card=lowCards[0];v.eval("startSetRest(window.__card)");
       assert.ok(v.eval("activeRest.end-Date.now()")>19000 && v.eval("activeRest.end-Date.now()")<=20000);
       v.__card=lowCards.at(-1);v.eval("startSetRest(window.__card)");
@@ -177,14 +193,14 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
         const midPlan=JSON.parse(v.eval('JSON.stringify(getSession(state.week,state.day,currentRecord()).exercises)'));
         const midStations=midPlan.filter(e=>e.group==="A"&&!e.optional);
         const midMain=midPlan.filter(e=>!midStations.some(x=>x.id===e.id));
-        const midRounds=Array.from(holder.querySelectorAll("[data-rpe-circuit-round]"));
+        const midRounds=roundCards(holder);
         assert.equal(midMain.length,1);assert.equal(midStations.length,4);
         assert.equal(midRounds.length,Math.max(...midStations.map(e=>e.sets)));
         const midCards=Array.from(holder.querySelectorAll(".set-card"));
         assert.ok(midCards.slice(0,midMain[0].sets).every(c=>c.dataset.rowExercise===midMain[0].id&&!c.closest("[data-rpe-circuit-round]")));
-        assert.equal(midCards[midMain[0].sets].closest("[data-rpe-circuit-round]"),midRounds[0]);
+        assert.equal(midCards[midMain[0].sets],midRounds[0][0]);
         for(let i=0;i<midRounds.length;i++){
-          const cards=Array.from(midRounds[i].querySelectorAll(".set-card")),plan=midStations.filter(e=>e.sets>i);
+          const cards=midRounds[i],plan=midStations.filter(e=>e.sets>i);
           assert.deepEqual(cards.map(c=>c.dataset.rowExercise),plan.map(e=>e.id));
           assert.deepEqual(cards.map(c=>Number(c.dataset.rowSet)),Array(plan.length).fill(i));
           assert.deepEqual(cards.map(c=>Number(c.dataset.restSeconds)),[...Array(plan.length-1).fill(20),60]);

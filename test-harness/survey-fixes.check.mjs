@@ -208,9 +208,13 @@ try {
   check("(b) the deployed banner carries the band info button",
     !!rDoc.querySelector(".rpe-band-banner [data-info-tip='band']"));
   const headings = [...rDoc.querySelectorAll(".exercise h3")].map(h => h.textContent.trim());
-  check("(a) LOW squat day: circuit of three, then the optional slot, then mobility",
-    headings.length === 5 && headings[3].includes("Inverted row") && headings[3].includes("Optional") &&
-    headings[4].includes("Mobility flow"),
+  const lowStations = [...rDoc.querySelectorAll("[data-rpe-circuit-round]")];
+  check("(a) LOW squat day: three rounds of three genuine stations, then the optional slot, then mobility",
+    headings.length === 11 && lowStations.map(s=>s.querySelector(".set-card").dataset.rowExercise).join(",") ===
+      Array(3).fill("rpe-db-box-squat,rpe-push-up,rpe-glute-bridge").join(",") &&
+    lowStations.every(s=>!!s.querySelector("h3 a.exercise-video-link")) &&
+    headings[9].includes("Inverted row") && headings[9].includes("Optional") &&
+    headings[10].includes("Mobility flow"),
     headings.join(" | "));
   const optionalSection = [...rDoc.querySelectorAll(".exercise")]
     .find(s => s.querySelector("h3")?.textContent.includes("Inverted row"));
@@ -242,23 +246,17 @@ try {
     rDoc.querySelector("#rest-chips")?.hidden === true);
   fillSet(rDom, "rpe-db-box-squat", 0, 30, 10, 5);
   const doneCard = rowFor(rDoc, "rpe-db-box-squat", 0);
-  const nextCard = rowFor(rDoc, "rpe-db-box-squat", 1);
+  const nextStation = rowFor(rDoc, "rpe-push-up", 0);
   check("(c) Done turns the completed card resting-red",
     doneCard.classList.contains("resting"), doneCard.className);
-  check("(c) the next round's card is up-next-green",
-    nextCard.classList.contains("up-next"),
-    nextCard.className);
-  // These answers (workday 10, energy 2, soreness 9) also score Readiness
-  // Rubric v2 Tier 4 (task 36), which caps the day at RPE 5. Set 1 came
-  // in at RPE 5 — at that cap, not under it — so the program's own
-  // within-session suggestion (v21) holds the load at 30; the prefill
-  // defers to it and fills only what is still empty: the RPE arrives as
-  // set 1's exact 5, and reps always stay blank.
-  check("(d) the up-next card arrives filled: suggested load 30 (held at the Tier 4 cap), pre-filled RPE 5, reps blank",
-    nextCard.querySelector("input[data-field='load']").value === "30" &&
-    nextCard.querySelector("input[data-field='rpe']").value === "5" &&
-    nextCard.querySelector("input[data-field='value']").value === "",
-    `load=${nextCard.querySelector("input[data-field='load']").value}`);
+  check("(c) the actual next station is up-next-green, not the next round's squat",
+    nextStation.classList.contains("up-next") &&
+    !rowFor(rDoc,"rpe-db-box-squat",1).classList.contains("up-next"),
+    nextStation.className);
+  check("(d) a new station never inherits the other exercise's load, RPE or reps",
+    !nextStation.querySelector("input[data-field='load']") &&
+    nextStation.querySelector("input[data-field='rpe']").value === "" &&
+    nextStation.querySelector("input[data-field='value']").value === "");
   // The live RPE strip + caption (v11): the typed RPE 5 lights five of
   // the ten segments and the caption translates it to reps left; the
   // prefilled up-next card is painted the same way.
@@ -270,10 +268,6 @@ try {
   check("(d) RPE 5 confirms the green zone in the rest dock",
     !rDoc.querySelector("#last-set-effort")?.hidden && rDoc.querySelector("#last-set-effort .rpe-strip.confirmed")?.dataset.rpeZone==="green" &&
     rDoc.querySelectorAll("#last-set-effort i.on").length===5 && rDoc.querySelector("#last-set-effort").textContent.includes("5/10 · Moderate"));
-  check("(d) the prefilled up-next card's strip and caption are painted too",
-    nextCard.querySelectorAll(".rpe-strip i.on").length === 5 &&
-    nextCard.querySelector(".rpe-caption")?.textContent === "≈ 5+ reps left",
-    nextCard.querySelector(".rpe-caption")?.textContent ?? "");
   check("(f) the chips ride while the rest runs",
     rDoc.querySelector("#rest-chips")?.hidden === false &&
     !!rDoc.querySelector("[data-rest-chip='30']") && !!rDoc.querySelector("[data-rest-ready]"));
@@ -289,8 +283,38 @@ try {
   check("(f) Ready dismisses the rest and the green card stays up-next",
     rDoc.querySelector("#rest-chips")?.hidden === true &&
     rDoc.querySelector("#stop-rest")?.hidden === true &&
-    rowFor(rDoc, "rpe-db-box-squat", 1).classList.contains("up-next"));
+    rowFor(rDoc, "rpe-push-up", 0).classList.contains("up-next"));
+  // Finish the intervening authored stations before the squat in round 2.
+  fillSet(rDom,"rpe-push-up",0,null,12,4);
+  check("(c) push-up rests red, bridge in this round is green",
+    rowFor(rDoc,"rpe-push-up",0).classList.contains("resting") &&
+    rowFor(rDoc,"rpe-glute-bridge",0).classList.contains("up-next"));
+  check("(d) bridge does not inherit push-up effort or reps",
+    rowFor(rDoc,"rpe-glute-bridge",0).querySelector("input[data-field='rpe']").value==="" &&
+    rowFor(rDoc,"rpe-glute-bridge",0).querySelector("input[data-field='value']").value==="");
+  clickEl(rDom,rDoc.querySelector("[data-rest-ready]"));
+  fillSet(rDom,"rpe-glute-bridge",0,null,10,4);
+  const nextCard=rowFor(rDoc,"rpe-db-box-squat",1);
+  check("(c) last station rests red, first station of round 2 is green",
+    rowFor(rDoc,"rpe-glute-bridge",0).classList.contains("resting") &&
+    nextCard.classList.contains("up-next"));
+  // These answers (workday 10, energy 2, soreness 9) also score Readiness
+  // Rubric v2 Tier 4 (task 36), which caps the day at RPE 5. Set 1 came
+  // in at RPE 5 — at that cap, not under it — so the program's own
+  // within-session suggestion (v21) holds the load at 30; the prefill
+  // defers to it and fills only what is still empty: the RPE arrives as
+  // set 1's exact 5, and reps always stay blank.
+  check("(d) the up-next card arrives filled: suggested load 30 (held at the Tier 4 cap), pre-filled RPE 5, reps blank",
+    nextCard.querySelector("input[data-field='load']").value === "30" &&
+    nextCard.querySelector("input[data-field='rpe']").value === "5" &&
+    nextCard.querySelector("input[data-field='value']").value === "",
+    `load=${nextCard.querySelector("input[data-field='load']").value}`);
+  check("(d) the prefilled up-next card's strip and caption are painted too",
+    nextCard.querySelectorAll(".rpe-strip i.on").length === 5 &&
+    nextCard.querySelector(".rpe-caption")?.textContent === "≈ 5+ reps left",
+    nextCard.querySelector(".rpe-caption")?.textContent ?? "");
 
+  clickEl(rDom,rDoc.querySelector("[data-rest-ready]"));
   // Edit the prefilled card: change load + reps, keep the prefilled RPE.
   typeIn(rDom, nextCard.querySelector("input[data-field='load']"), "35");
   typeIn(rDom, nextCard.querySelector("input[data-field='value']"), "12");
@@ -303,10 +327,18 @@ try {
       return row?.done === true && row.load === "35" && row.value === "12" && row.rpe === "5";
     }),
     JSON.stringify(rpeState()?.sessions?.["0-0"]?.sets?.["rpe-db-box-squat"]?.["1"]));
-  check("(c) the colors advance: round 2 rests, round 3 is up",
+  check("(c) the colors advance: round 2 squat rests, round 2 push-up is up",
     rowFor(rDoc, "rpe-db-box-squat", 1).classList.contains("resting") &&
-    rowFor(rDoc, "rpe-db-box-squat", 2).classList.contains("up-next") &&
+    rowFor(rDoc, "rpe-push-up", 1).classList.contains("up-next") &&
     !rowFor(rDoc, "rpe-db-box-squat", 0).classList.contains("resting"));
+  const roundTwo=await pollServer(origin,rpe.cookie,"0-0",record=>record.sets?.["rpe-db-box-squat"]?.["1"]?.done===true);
+  check("(d) server stores the edited round 2 squat and intervening completed stations",
+    roundTwo.sets?.["rpe-db-box-squat"]?.["1"]?.done===true &&
+    roundTwo.sets?.["rpe-db-box-squat"]?.["1"]?.load==="35" &&
+    roundTwo.sets?.["rpe-db-box-squat"]?.["1"]?.value==="12" &&
+    roundTwo.sets?.["rpe-db-box-squat"]?.["1"]?.rpe==="5" &&
+    roundTwo.sets?.["rpe-push-up"]?.["0"]?.done===true &&
+    roundTwo.sets?.["rpe-glute-bridge"]?.["0"]?.done===true);
 
   // Skip the optional slot entirely and finish: a clean finish.
   typeIn(rDom, rDoc.querySelector("#duration"), "25");
@@ -323,8 +355,9 @@ try {
   await until(() => rDoc.querySelector(".set-card"));
   const pressHeadings = [...rDoc.querySelectorAll(".exercise h3")].map(h => h.textContent.trim());
   check("(a) LOW press day: the optional slot is the glute bridge, before mobility",
-    pressHeadings.length === 5 && pressHeadings[3].includes("Glute bridge") &&
-    pressHeadings[3].includes("Optional") && pressHeadings[4].includes("Mobility flow"),
+    pressHeadings.length === 11 && pressHeadings[9].includes("Glute bridge") &&
+    pressHeadings[9].includes("Optional") && pressHeadings[10].includes("Mobility flow") &&
+    rDoc.querySelectorAll("[data-rpe-circuit-round]").length===9,
     pressHeadings.join(" | "));
   fillSet(rDom, "rpe-glute-bridge", 0, null, 12, 5);
   check("(a) a logged optional set journals under its own key like any other slot",

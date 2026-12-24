@@ -1593,16 +1593,17 @@ function rpeCircuitRowsHTML(session,advice,originals) {
   let html=prefix.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
   for(let index=0;index<rounds;index++){
     const active=stations.filter(e=>index<e.sets);
-    html+=`<section class="exercise" data-rpe-circuit-round="${index+1}"><h3>Round ${index+1} of ${rounds}</h3><p class="superset-note">One set at each station, in order. Take about 20 seconds between stations and 60 seconds after the round.</p>`;
     active.forEach((exercise,position)=>{
       const original=originals.get(exercise.id),planned=rpeChallengeSelected(exercise,index);
       const performed=performedExercise(planned,index,original);
       // Rest before the next station or full recovery after the last,
       // including before the separate conditioning finisher.
       const row={...performed,restSeconds:position===active.length-1?60:20};
-      html+=`<div data-cga-exercise-context="${escapeHTML(exercise.id)}"><h4>${swapLink(exercise)}</h4>${inlineSwapsHTML(exercise,original)}${logRow(row,index,false,performed===exercise?advice[exercise.id]:null,performed!==planned || (!!performed.challengeOnly&&!!currentRecord().sets?.[exerciseLogKey(performed)]?.[index]?.done))}</div>`;
+      // A station is the exercise section, not the enclosing round.
+      // Keep the genuine linked exercise heading and the direct-child
+      // .exercise contract used by the focus/takeover and media audit.
+      html+=`<section class="exercise" data-rpe-circuit-round="${index+1}" data-cga-exercise-context="${escapeHTML(exercise.id)}"><h3>${swapLink(exercise)}</h3><p class="superset-note">Round ${index+1} of ${rounds} · Station ${position+1} of ${active.length}. Take about 20 seconds between stations and 60 seconds after the round.</p>${inlineSwapsHTML(exercise,original)}${logRow(row,index,false,performed===exercise?advice[exercise.id]:null,performed!==planned || (!!performed.challengeOnly&&!!currentRecord().sets?.[exerciseLogKey(performed)]?.[index]?.done))}</section>`;
     });
-    html+="</section>";
   }
   return html+finishers.map(e=>exerciseHTML(e,advice[e.id],originals.get(e.id))).join("");
 }
