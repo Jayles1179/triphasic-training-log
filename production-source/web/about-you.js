@@ -22,7 +22,7 @@ function cgaAboutPreview() {
 }
 async function cgaAboutLoad() {
   try {
-    const response = await fetch("/api/profile", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch("/api/profile", { credentials: "same-origin", headers:{Accept:"application/json",...(typeof accountContextHeaders==="function"?accountContextHeaders():{})} });
     if (!response.ok) return;
     const body = await response.json();
     cgaAboutState.profile = body.profile ?? null;
@@ -179,7 +179,7 @@ document.addEventListener("submit", async event => {
   cgaAboutState.saving = true; cgaAboutState.draft = profile;
   if (typeof render === "function") render();
   try {
-    const response = await fetch("/api/profile", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile }) });
+    const response = await fetch("/api/profile", { method: "PUT", credentials: "same-origin", headers:{"Content-Type":"application/json",...(typeof accountContextHeaders==="function"?accountContextHeaders():{})}, body: JSON.stringify({ profile }) });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || "Couldn't save. Try again.");
     cgaAboutState.profile = body.profile; cgaAboutState.draft = null; cgaAboutState.error = "";
