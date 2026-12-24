@@ -1127,7 +1127,7 @@ function athRoundLoad(load, exercise) {
   return Math.max(step, Math.round(load / step) * step);
 }
 function athLoadFloor(exercise) {
-  return ["ath-squat", "ath-bench", "ath-deadlift"].includes(exercise.id) ? 45 : (exercise.perHand ? 2.5 : 5);
+  return !exercise.logKey && ["ath-squat", "ath-bench", "ath-deadlift"].includes(exercise.id) ? 45 : (exercise.perHand ? 2.5 : 5);
 }
 function athAdjustment(exercise, set) {
   if (!exercise?.weighted || !(Number(set?.load) > 0)) return null;

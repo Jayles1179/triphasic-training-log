@@ -164,7 +164,8 @@ function getBaseTriphasicSession(weekIndex, dayIndex, record) {
         support("press","Half-kneeling single-arm DB press",supportReps,"Reps per side. Log the weight of the working dumbbell."),
         support("pulldown","Cable lat pulldown",supportReps,"Use a comfortable grip."),
         sandbag,
-        core("rotation-chop","Half-kneeling medicine-ball chop",rotation,"Move a light medicine ball diagonally with control. Log seconds per side.")
+        {...core("rotation-chop","Half-kneeling medicine-ball chop",rotation,"Move a light medicine ball diagonally with control. Log seconds per side."),
+          weighted:true,perHand:false,perSide:false,low:5,medBall:true}
       ]};
   }
   // Day 4 is the week's conditioning session, recommended by the shared

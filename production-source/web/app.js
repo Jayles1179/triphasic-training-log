@@ -557,13 +557,17 @@ function cgaLiveCoachingHTML(exercise, index, within, advice, suggestion, recomm
   const cue = (typeof exerciseTechniqueCue === "function" ? exerciseTechniqueCue(exercise.name) : "") ||
     String(exercise.detail ?? "");
   const instruction = (cue.match(/^[^.!]+[.!]?/)?.[0] ?? "").trim();
+  const timedBall = exercise.medBall === true && exercise.unit !== "reps";
+  const doseWord = timedBall ? "seconds" : "reps";
   const prev = cgaLivePrevious(exercise, index);
   const prevText = prev
-    ? prev.label + ": " + prev.load + " lb × " + prev.reps + " reps · RPE " +
+    ? prev.label + ": " + prev.load + " lb × " + prev.reps + (timedBall ? " sec" : " reps") + " · RPE " +
       (prev.rpe == null ? "Not recorded" : prev.rpe)
-    : "Previous weight/reps/RPE: Not recorded";
+    : (timedBall ? "Previous weight/seconds/RPE: Not recorded" : "Previous weight/reps/RPE: Not recorded");
   const rationale = source?.reason ||
-    (exercise.weighted
+    (timedBall
+      ? "No logged history for this exact medicine-ball exercise yet — your first set, logged with ball weight, seconds and RPE, sets the next recommendation."
+      : exercise.weighted
       ? "No logged history for this exact exercise yet — this calibration set, logged with reps and RPE, sets the next weight."
       : "Follow the prescribed dose and log how hard it felt; effort guides the next set.");
   const stateLine = direction.key === "increase" ? "You earned a small step up." :
@@ -581,7 +585,7 @@ function cgaLiveCoachingHTML(exercise, index, within, advice, suggestion, recomm
         <li>${escapeHTML(prevText)}</li>
         <li>Readiness today: ${escapeHTML(cgaLiveReadinessText())}</li>
         <li>${escapeHTML(rationale)}</li>
-        <li>Safety limits: ${validNumber(exercise.cap) ? "stay at or under RPE " + exercise.cap + "; " : ""}stop if it hurts, keep technique clean, and adjust the weight by hand any time — your logged weight, reps and RPE set the next recommendation.</li>
+        <li>Safety limits: ${validNumber(exercise.cap) ? "stay at or under RPE " + exercise.cap + "; " : ""}stop if it hurts, keep technique clean, and adjust the weight by hand any time — your logged weight, ${doseWord} and RPE set the next recommendation.</li>
       </ul>
     </details>
   </section>`;
@@ -1017,7 +1021,11 @@ function weekPlanHTML() {
   </section>`;
 }
 function setRecorded(exercise,row) {
-  return !!row && validNumber(row.value) && (!exercise.weighted || validNumber(row.load));
+  if (!row || !validNumber(row.value)) return false;
+  if (!exercise.weighted || validNumber(row.load)) return true;
+  // Loadless medicine-ball rows logged before the ball was a weighted
+  // implement stay completed history; their weight reads "Not recorded".
+  return exercise.medBall === true && row.done === true;
 }
 function prescription(exercise) {
   return `<p class="prescription"><strong>${targetText(exercise)}</strong> · ${exercise.detail}</p>`;
@@ -2191,7 +2199,9 @@ function recordedExercises(week,day,record) {
 }
 function resultHTML(exercise,index,row) {
   const perHand = exercise.logKey ? exercise.perHand : exercise.perHand || perHandLifts.has(exercise.id) || exercise.id==="farmer";
-  const load = exercise.weighted ? `${Number(row.load)} lb${perHand ? " per hand" : ""} × ` : "";
+  const load = exercise.weighted
+    ? (validNumber(row.load) ? `${Number(row.load)} lb${perHand ? " per hand" : ""} × ` : "weight Not recorded · ")
+    : "";
   const effort = validNumber(row.rpe) ? ` @ RPE ${Number(row.rpe)}` : "";
   return `${exercise.id==="broad-jump" ? "Attempt" : "Set"} ${Number(index)+1} · ${load}${Number(displayResult(exercise,row.value))} ${exercise.unit}${effort}`;
 }
@@ -3090,7 +3100,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
     const prior=loggedSetRow(record,ex,index);
     const suggestion=nextSetAdvice(ex,index) ?? recommendLift(state.sessions,state.week,state.day,ex);
     const base=prior?.load>0?prior.load:validNumber(suggestion?.weight)?Number(suggestion.weight):validNumber(ex.low)?Number(ex.low):validNumber(ex.high)?Number(ex.high):NaN;
-    const perHand=ex.perHand || perHandLifts.has(ex.id);
+    const perHand=ex.logKey ? !!ex.perHand : (ex.perHand || perHandLifts.has(ex.id));
     const increment=perHand?2.5:5;
     const floor=!ex.logKey && ["squat","bench","deadlift"].includes(ex.id)?45:increment;
     const reduced=cgaReducedLoad(base,validNumber(suggestion?.weight)?Number(suggestion.weight):NaN,increment,floor,fatigue.reduction);

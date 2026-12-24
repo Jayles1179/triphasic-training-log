@@ -447,6 +447,7 @@ const exerciseVideoVariantCues = {
   "Paused chest-supported row": "Pause at the top for two seconds with chest supported.",
   "Tempo dumbbell RDL": "Lower for three seconds with soft knees and a neutral spine.",
   "Paused split squat": "Pause for two seconds at comfortable depth.",
+  "Goblet squat": "Hold one dumbbell at your chest. Sit between your hips, stand tall, and log total reps.",
   "Paused goblet squat": "Pause for two seconds at comfortable depth.",
   "Paused dumbbell overhead press": "Pause briefly at shoulder height; avoid arching."
 };

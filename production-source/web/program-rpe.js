@@ -1070,7 +1070,7 @@ function rpeRoundLoad(load, exercise) {
   return Math.max(step, Math.round(load / step) * step);
 }
 function rpeLoadFloor(exercise) {
-  return ["rpe-squat", "rpe-bench", "rpe-deadlift"].includes(exercise.id) ? 45 : (exercise.perHand ? 2.5 : 5);
+  return !exercise.logKey && ["rpe-squat", "rpe-bench", "rpe-deadlift"].includes(exercise.id) ? 45 : (exercise.perHand ? 2.5 : 5);
 }
 function rpeAdjustment(exercise, set) {
   if (!exercise?.weighted || !(Number(set?.load) > 0)) return null;
