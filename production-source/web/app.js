@@ -2773,7 +2773,7 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
   const sessionId=sessionKey+"|"+record.finished;
   if (slot.dataset.state || cgaFeedbackDismissed===sessionId) return;
   slot.dataset.state="loading";
-  const post=payload=>fetch("/api/product-feedback",{method:"POST",headers:{"Content-Type":"application/json"},
+  const post=payload=>fetch("/api/product-feedback",{method:"POST",headers:{"Content-Type":"application/json",...accountContextHeaders()},
     body:JSON.stringify({...payload,sessionKey,finishedAt:record.finished}),cache:"no-store"})
     .then(async response=>({ok:response.ok,status:response.status,data:response.ok?await response.json().catch(()=>null):null}))
     .catch(()=>({ok:false,status:0,data:null}));

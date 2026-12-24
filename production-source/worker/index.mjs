@@ -2455,6 +2455,10 @@ const worker = {
     if (url.pathname === "/api/product-feedback") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (request.method!=="POST") return json({error:"Method not allowed"},405);
+      if (account.member&&account.underage) return json({error:"Account held by the age gate"},403);
+      if (request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json") return json({error:"Invalid request"},403);
+      if (!await checkedAccountContext(request,env,account)) return accountContextError();
       try {
         return await feedbackRoute(request, env, account.id, url);
       } catch {
@@ -2464,6 +2468,10 @@ const worker = {
     if (url.pathname === "/api/feedback") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (request.method!=="POST") return json({error:"Method not allowed"},405);
+      if (account.member&&account.underage) return json({error:"Account held by the age gate"},403);
+      if (request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")?.split(";")[0]!=="application/json") return json({error:"Invalid request"},403);
+      if (!await checkedAccountContext(request,env,account)) return accountContextError();
       try {
         return await feedback(request, env, account.id, url);
       } catch {

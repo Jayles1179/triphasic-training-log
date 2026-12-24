@@ -124,20 +124,21 @@ const trackerNotes = {
   file_import:"GPX, TCX or CSV files. Add one below.",
   manual:"Sessions you type in below."
 };
-function trackerRow(tracker, index, count) {
+const connectedProofField=context=>`<input type="hidden" name="accountContext" value="${esc(context)}">`;
+function trackerRow(tracker, index, count, context) {
   const {source, name, status, lastSyncAt} = tracker, phone = source === "apple_health" || source === "health_connect";
   const label = {unavailable:"Not available yet", ready:"Ready", none:"Not connected", connected:"Connected", revoking:"Disconnecting"}[status];
   const move = (direction, arrow, off) => `<button type="submit" name="direction" value="${direction}" aria-label="Move ${esc(name)} ${direction}"${off ? " disabled" : ""}>${arrow}</button>`;
   return `<li>
 <div class="top"><div><span>${index + 1}.</span><strong>${esc(name)}</strong></div>
-<form method="post" action="/connected"><input type="hidden" name="action" value="priority"><input type="hidden" name="source" value="${source}">${move("up", "↑", index === 0)}${move("down", "↓", index === count - 1)}</form></div>
+<form method="post" action="/connected">${connectedProofField(context)}<input type="hidden" name="action" value="priority"><input type="hidden" name="source" value="${source}">${move("up", "↑", index === 0)}${move("down", "↓", index === count - 1)}</form></div>
 <small><b>${label}</b>${lastSyncAt ? ` · last update <time datetime="${esc(lastSyncAt)}">${esc(lastSyncAt.slice(0, 10))}</time>` : ""}<br>${trackerNotes[source]}</small>
 ${phone ? `<div id="hub-${source}" hidden><small data-status role="status"></small><div class="actions"><button type="button" class="primary" data-sync hidden>${status === "connected" ? "Sync now" : "Connect"}</button><button type="button" data-settings hidden>Manage access</button><button type="button" data-why hidden>Why CGA asks</button></div></div>` : ""}
 ${source === "strava" && status === "none" ? `<div class="actions"><form method="get" action="/api/integrations/strava/auth"><button type="submit" class="primary">Connect with Strava</button></form></div>` : ""}
-${status === "connected" ? `<div class="actions"><form method="post" action="${source === "strava" ? "/api/integrations/strava/revoke" : "/connected"}"><input type="hidden" name="action" value="disconnect"><input type="hidden" name="source" value="${source}"><button type="submit">Disconnect and remove its workouts</button></form></div>` : ""}
+${status === "connected" ? `<div class="actions"><form method="post" action="${source === "strava" ? "/api/integrations/strava/revoke" : "/connected"}">${connectedProofField(context)}<input type="hidden" name="action" value="disconnect"><input type="hidden" name="source" value="${source}"><button type="submit">Disconnect and remove its workouts</button></form></div>` : ""}
 </li>`;
 }
-function connectedPage(env, account, state, {notice = null, error = null, today = new Date().toISOString().slice(0, 10)} = {}) {
+function connectedPage(env, account, state, {context = "", notice = null, error = null, today = new Date().toISOString().slice(0, 10)} = {}) {
   const sourceName = id => connectedSource(id)?.name ?? id;
   const activityName = id => CONNECTED_ACTIVITIES.find(([key]) => key === id)?.[1] ?? {swim:"Swim", hiit:"HIIT", yoga:"Yoga or stretch"}[id] ?? id;
   const cameFrom = row => row.provider === "manual" ? sourceName(row.source) : TRACKER_LABELS[row.provider] + (row.source ? ` (${row.source})` : "");
@@ -146,6 +147,7 @@ function connectedPage(env, account, state, {notice = null, error = null, today 
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0C1828">
+<meta name="account-context" content="${esc(context)}">
 <title>Connected equipment and trackers · CGA Athletics</title>
 <style>${pickerStyle}${connectedStyle}</style>
 </head>
@@ -157,7 +159,7 @@ ${notice ? `<p class="notice" role="status">${esc(connectedNotices[notice] ?? ""
 ${error ? `<p class="notice" role="alert"><strong>${esc(error)}</strong></p>` : ""}
 <h2 id="trackers">Connected trackers &amp; priority</h2>
 <p>If two trackers record the same session, CGA counts it once and uses the one higher on this list.</p>
-<ol class="trackers">${state.trackers.map((tracker, i) => trackerRow(tracker, i, state.trackers.length)).join("")}</ol>
+<ol class="trackers">${state.trackers.map((tracker, i) => trackerRow(tracker, i, state.trackers.length, context)).join("")}</ol>
 <section class="log" aria-labelledby="file-heading">
 <h2 id="file-heading">Import a workout file</h2>
 <label>GPX, TCX or CSV<input type="file" id="tracker-file" accept=".gpx,.tcx,.csv,.fit,text/csv"></label>
@@ -172,12 +174,12 @@ ${CONNECTED_SOURCES.map(source => {
 <strong>${esc(source.name)}</strong><div class="products">${esc(source.products)}</div>
 <ul class="methods">${connectedMethods(env, source.id).map(method =>
   `<li><span>${esc(method.name)}</span><span class="${method.status}">${method.status === "ready" ? "Ready" : "Coming soon"}</span></li>`).join("")}</ul>
-<form method="post" action="/connected"><input type="hidden" name="action" value="flag"><input type="hidden" name="source" value="${esc(source.id)}">
+<form method="post" action="/connected">${connectedProofField(context)}<input type="hidden" name="action" value="flag"><input type="hidden" name="source" value="${esc(source.id)}">
 <input type="hidden" name="enabled" value="${on ? "0" : "1"}">
 <button type="submit" class="${on ? "off" : ""}" aria-pressed="${on}">${on ? "✓ I use this — remove" : "I use this"}</button></form>
 </section>`;
 }).join("\n")}
-<form class="log" method="post" action="/connected">
+<form class="log" method="post" action="/connected">${connectedProofField(context)}
 <h2>Quick log</h2>
 <input type="hidden" name="action" value="log"><input type="hidden" name="nonce" value="${connectedNonce()}">
 <label>Equipment<select name="source" required>${CONNECTED_SOURCES.map(source => `<option value="${esc(source.id)}"${state.flags[source.id] ? " selected" : ""}>${esc(source.name)}</option>`).join("")}</select></label>
@@ -219,30 +221,35 @@ async function connectedRoutes(request, env, account, url, ctx) {
   try {
     if (request.method === "GET") {
       if (url.pathname === "/api/connected/import") return json({error:"Method not allowed"}, 405);
+      if(api&&previewReferer(request))return json({error:"Control-room previews are read-only"},403);
+      if(api&&!await checkedAccountContext(request,env,account))return accountContextError();
       const state = await connectedState(env, account.id);
       if (api) return json({sources:CONNECTED_SOURCES.map(source => ({...source, enabled:state.flags[source.id] === true,
         methods:connectedMethods(env, source.id).map(({id, status}) => ({id, status}))})), trackers:state.trackers, recent:state.recent});
       const notice = url.searchParams.get("done");
-      return connectedHtml(connectedPage(env, account, state, {notice:connectedNotices[notice] ? notice : null}));
+      return connectedHtml(connectedPage(env, account, state, {context:await accountContextFor(request,env,account),notice:connectedNotices[notice] ? notice : null}));
     }
     if (request.method !== "POST") return api ? json({error:"Method not allowed"}, 405) : new Response("Method not allowed", {status:405, headers:responseHeaders});
-    if (previewReferer(request)) return api ? json({error:"Control-room previews are read-only"}, 403)
-      : connectedHtml(connectedPage(env, account, await connectedState(env, account.id), {notice:"preview"}), 403);
+    if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
     // Same-origin writes only (the journal's rule).
     if (request.headers.get("Origin") !== url.origin) return api ? json({error:"Invalid request"}, 403) : new Response("Invalid request", {status:403, headers:responseHeaders});
     if (api) {
       if (url.pathname !== "/api/connected/import" || request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return json({error:"Invalid request"}, 403);
+      if(!await checkedAccountContext(request,env,account))return accountContextError();
       let body = null;
       try { body = await request.json(); } catch { body = null; }
       // This path is the quick log only, whatever provider the body claims.
       const saved = await saveQuickLog(env, account.id, body);
       return saved.ok ? json({status:saved.status}) : json({error:saved.error}, 400);
     }
+    if(request.headers.get("Content-Type")?.split(";")[0]!=="application/x-www-form-urlencoded")return new Response("Invalid request",{status:403,headers:responseHeaders});
     const form = await request.formData();
+    if(!await checkedAccountContext(request,env,account,form.get("accountContext")))return connectedHtml(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account changed · CGA Athletics</title><style>${pickerStyle}</style></head><body><main><h1>Account changed</h1><p>Nothing was saved or removed. Return to the same signed-in account to continue.</p><a class="finder-link" href="/">Return to training</a><a class="finder-link" href="/connected">Open connected equipment</a><a class="finder-link" href="https://cgaathletics.fit/support">Contact CGA Support</a></main></body></html>`,409);
+    const context=await accountContextFor(request,env,account);
     const action = form.get("action");
     if (action === "flag") {
       const source = String(form.get("source") ?? "");
-      if (!connectedSource(source)) return connectedHtml(connectedPage(env, account, await connectedState(env, account.id), {error:"Unknown equipment."}), 400);
+      if (!connectedSource(source)) return connectedHtml(connectedPage(env, account, await connectedState(env, account.id), {context,error:"Unknown equipment."}), 400);
       await ensureConnected(env);
       await env.DB.prepare(`INSERT INTO connected_sources (user_id, source, enabled, updated_at) VALUES (?, ?, ?, ?)
         ON CONFLICT(user_id, source) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at`)
@@ -252,7 +259,7 @@ async function connectedRoutes(request, env, account, url, ctx) {
     if (action === "log") {
       const saved = await saveQuickLog(env, account.id, {externalId:form.get("nonce"), source:form.get("source"),
         activity:form.get("activity"), date:form.get("date"), minutes:form.get("minutes"), miles:form.get("miles"), calories:form.get("calories")});
-      if (!saved.ok) return connectedHtml(connectedPage(env, account, await connectedState(env, account.id), {error:saved.error}), 400);
+      if (!saved.ok) return connectedHtml(connectedPage(env, account, await connectedState(env, account.id), {context,error:saved.error}), 400);
       return new Response(null, {status:303, headers:{...responseHeaders, "Location":`/connected?done=${saved.status === "imported" ? "saved" : "duplicate"}`}});
     }
     if (action === "priority" || action === "disconnect") {
@@ -262,7 +269,7 @@ async function connectedRoutes(request, env, account, url, ctx) {
       else if (source !== "strava") await removeTracker(env, account.id, source);
       return new Response(null, {status:303, headers:{...responseHeaders, "Location":`/connected?done=${action === "priority" ? "priority" : "disconnected"}`}});
     }
-    return connectedHtml(connectedPage(env, account, await connectedState(env, account.id), {error:"Unknown action."}), 400);
+    return connectedHtml(connectedPage(env, account, await connectedState(env, account.id), {context,error:"Unknown action."}), 400);
   } catch {
     return api ? json({error:"Connected equipment temporarily unavailable"}, 503) : new Response("Connected equipment temporarily unavailable", {status:503, headers:responseHeaders});
   }

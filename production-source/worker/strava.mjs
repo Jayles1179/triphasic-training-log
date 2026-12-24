@@ -206,6 +206,13 @@ async function stravaRoutes(request, env, account, url, ctx) {
     ? Response.redirect(new URL("/signin", url), 302) : gate.response;
   if (action === "callback") return stravaCallback(env, gate.account, url);
   if (action === "revoke") {
+    if(!gate.bearer){
+      let proof;
+      if(request.headers.get("Content-Type")?.split(";")[0]==="application/x-www-form-urlencoded"){
+        try{proof=(await request.formData()).get("accountContext");}catch{return json({error:"Invalid request"},403);}
+      }
+      if(!await checkedAccountContext(request,env,gate.account,proof))return accountContextError();
+    }
     await ensureConnected(env);
     const confirmed = await disconnectStrava(env, gate.account.id);
     return request.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")

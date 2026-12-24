@@ -7,10 +7,12 @@ import type { WorkoutInput } from "./trackerCore.ts";
 
 const byId = (id: string) => document.getElementById(id) as any;
 const say = (el: any, text: string) => { el.textContent = text; };
+const accountContext=document.querySelector<HTMLMetaElement>('meta[name="account-context"]')?.content;
 async function send(source: string, mode: "preview" | "commit", workouts: WorkoutInput[]) {
+  if(!accountContext)throw new Error("Return to the same signed-in account before importing.");
   const total: any = {new: 0, updated: 0, matched: 0, rejected: 0, results: []};
   for (let i = 0; i === 0 || i < workouts.length; i += 50) {
-    const response = await fetch("/api/integrations/import", {method: "POST", headers: {"Content-Type": "application/json"},
+    const response = await fetch("/api/integrations/import", {method: "POST", headers: {"Content-Type": "application/json", "X-CGA-Account-Context":accountContext},
       body: JSON.stringify({source, mode, workouts: workouts.slice(i, i + 50)})});
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || "That didn’t save. Try again.");

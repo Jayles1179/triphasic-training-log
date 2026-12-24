@@ -147,6 +147,7 @@ async function importRoute(request, env, account, url) {
   const gate = await integrationGate(request, env, account, url);
   if (gate.response) return gate.response;
   if (request.headers.get("Content-Type")?.split(";")[0] !== "application/json") return json({error:"Invalid request"}, 403);
+  if (!gate.bearer&&!await checkedAccountContext(request,env,gate.account))return accountContextError();
   const text = await request.text();
   if (text.length > 100000) return json({error:"Too many workouts at once."}, 413);
   let body = null;
