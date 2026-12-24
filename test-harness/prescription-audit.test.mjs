@@ -62,3 +62,17 @@ test("Tempered ramp UI timer defaults to full heavy-set recovery, speed work sta
   const de=c.getSession(0,2,fresh()).exercises.find(e=>e.conjDe);
   assert.ok(de);assert.equal(c.restRecommendation(de).seconds,60);
 });
+
+test("new Pre-Flight records prior finite cap only on actual reductions",()=>{
+  const c=load("program.js"), record={...fresh(),preFlight:{readiness_score:1,skipped:false}};
+  const normal=c.getSession(0,1,fresh()).exercises.find(e=>e.id==="bench");
+  const low=c.getSession(0,1,record).exercises.find(e=>e.id==="bench");
+  assert.equal(normal.cap,7);assert.equal(low.cap,5);assert.equal(low.readinessCapFrom,7);
+  const normalBenchmark=c.getSession(0,0,fresh()).exercises.find(e=>e.id==="broad-jump");
+  const lowBenchmark=c.getSession(0,0,record).exercises.find(e=>e.id==="broad-jump");
+  assert.equal(lowBenchmark.cap,normalBenchmark.cap);assert.equal(lowBenchmark.readinessCapFrom,undefined);
+  const rpe=load("program-rpe.js");
+  const push=rpe.getSession(0,0,{...record,band:"low"}).exercises.find(e=>e.id==="rpe-push-up");
+  assert.equal(push.cap,null);assert.equal(push.readinessCapFrom,undefined);
+  assert.equal(push.readinessAlternativeCap,5);
+});

@@ -162,7 +162,7 @@ function cgaReadinessSession(session, week, day, record) {
     return {...session, exercises:session.exercises.map(exercise=>
       (typeof cgaIsTestExercise==="function" && cgaIsTestExercise(exercise)) || exercise.benchmark
         ? exercise : {...exercise, readinessAlternativeCap:cap,
-          ...(Number.isFinite(exercise.cap) && exercise.cap>cap ? {cap} : {})})};
+          ...(Number.isFinite(exercise.cap) && exercise.cap>cap ? {cap, readinessCapFrom: exercise.cap} : {})})};
   }
   if (typeof programMeta !== "undefined" && programMeta.program === "furnace") return session;
   const rx = cgaReadinessRx(stamp.tier);
