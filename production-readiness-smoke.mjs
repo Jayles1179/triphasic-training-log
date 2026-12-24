@@ -301,7 +301,10 @@ function verifyLiveGuideCatalog(context) {
   const originalGuideNames=Object.keys(api.cgaPhotoDemonstrations);
   assert.equal(originalGuideNames.length,402);
   const heldNames=Object.keys(api.exerciseDemoHolds);
-  assert.ok(heldNames.length===0||(heldNames.length===1&&heldNames[0]==='Bench-supported dumbbell row'),'Unreviewed demonstration hold');
+  // The identified unsafe bytes must not be exposed by simply clearing a flag.
+  // A future replacement requires independent exact-asset approval AND an
+  // explicit update of this smoke contract in that reviewed replacement PR.
+  assert.deepEqual(heldNames,['Bench-supported dumbbell row'],'Unreviewed demonstration hold or reviewed safety hold removed before approved replacement');
   const verifiedHolds=new Set();
   const uniqueGuidePaths=new Set();
   for(const name of originalGuideNames) {

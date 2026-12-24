@@ -31,16 +31,21 @@ test('actual catalog reproduces the old null path failure; corrected smoke verif
   assert.ok(!verified.guidePaths.some(path=>path.includes('bench-supported-dumbbell-row-878fe61a')));
   assert.ok(verified.guidePaths.every(path=>/^\/cga-(?:photo|photoreal)-/.test(path)));
 });
-test('catalog with reviewed hold later cleared must check the formerly held image normally',()=>{
-  const result=verify(liveContext(clearedSource));
-  assert.equal(result.verifiedHolds.size,0);
-  assert.ok(result.guidePaths.includes('/cga-photo-bench-supported-dumbbell-row-878fe61a.webp'));
+test('clearing the reviewed hold with known-wrong image still present must fail',()=>{
+  const context=liveContext(clearedSource);
+  assert.equal(vm.runInContext('exerciseVideoURL('+JSON.stringify(row)+')',context),'/cga-photo-bench-supported-dumbbell-row-878fe61a.webp');
+  assert.throws(()=>verify(context),/reviewed safety hold removed before approved replacement/);
+});
+test('a synthetic new slug alone is not approval to clear the hold',()=>{
+  const context=liveContext(clearedSource.replaceAll('bench-supported-dumbbell-row-878fe61a','synthetic-new-row-unapproved'));
+  assert.equal(vm.runInContext('exerciseVideoURL('+JSON.stringify(row)+')',context),'/cga-photo-synthetic-new-row-unapproved.webp');
+  assert.throws(()=>verify(context),/reviewed safety hold removed before approved replacement/);
 });
 test('missing non-held guide never passes',()=>{
   assert.throws(()=>verify(liveContext(videoSource,'const oldURL=exerciseVideoURL; exerciseVideoURL=name=>name==="Broad jump"?null:oldURL(name);')),/Broad jump: missing demonstration path/);
 });
 test('null path without explicit reviewed registry hold never passes',()=>{
-  assert.throws(()=>verify(liveContext(clearedSource,'const oldURL=exerciseVideoURL; exerciseVideoURL=name=>name=== '+JSON.stringify(row)+'?null:oldURL(name);')),/Bench-supported dumbbell row: missing demonstration path/);
+  assert.throws(()=>verify(liveContext(clearedSource,'const oldURL=exerciseVideoURL; exerciseVideoURL=name=>name=== '+JSON.stringify(row)+'?null:oldURL(name);')),/reviewed safety hold removed before approved replacement/);
 });
 test('unapproved or extra hold key never passes',()=>{
   const extra=videoSource.replace('const exerciseDemoHolds = Object.freeze({','const exerciseDemoHolds = Object.freeze({"Broad jump":"unreviewed",');
