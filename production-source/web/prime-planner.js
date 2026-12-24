@@ -73,7 +73,9 @@
     if (w?.duplicatePreparation===true && (block==='react' || block==='power' || block==='contrast')) return fail('Preparation is already included; skip the extra primer.');
     const knownEquipment=knownStrings(ctx.equipment,EQUIPMENT);
     const knownPatterns=knownStrings(s.upcomingPatterns,PATTERNS) && s.upcomingPatterns.length>0;
-    const conservative=!knownReady || !knownWork || !knownEquipment || !knownPatterns || r.heavyFatigue===true || r.occupationTier===3 || r.tier>=3 || r.score<=5 || w?.recentHard===true;
+    const unknownBlock=block==='general';
+    const duplicatePrep=w?.duplicatePreparation===true;
+    const conservative=unknownBlock || duplicatePrep || !knownReady || !knownWork || !knownEquipment || !knownPatterns || r.heavyFatigue===true || r.occupationTier===3 || r.tier>=3 || r.score<=5 || w?.recentHard===true;
     const green=!conservative && r.score>=8 && r.tier===1 && r.occupationTier<=2;
     const experience=ctx.experience==='experienced';
     const noExtraConditioning=block==='conditioning' || w?.conditioningPlanned===true || !knownWork;
@@ -88,7 +90,7 @@
     const [defType,defDuration,defLevel]=DEFAULTS[block];
     const recommendation={type:allowedTypes.includes(defType)?defType:'FLOW',duration:Math.min(defDuration,durationLimit),intensity:allowedLevels.includes(defLevel)?defLevel:'Low'};
     if (conservative) recommendation.duration=5;
-    const reason=conservative ? 'Use a short gentle primer because readiness, workload, equipment or movement information is limited.' : 'Prepare for this session without pre-fatigue; keep exercise-specific warm-up sets.';
+    const reason=duplicatePrep ? 'Preparation is already included; keep any optional extra movement short and gentle, or skip.' : unknownBlock ? 'This training block has no verified specific preparation mapping; use gentle general movement only or skip.' : conservative ? 'Use a short gentle primer because readiness, workload, equipment or movement information is limited.' : 'Prepare for this session without pre-fatigue; keep exercise-specific warm-up sets.';
     return {ok:true,block,allowedTypes,allowedLevels,allowedDurations,recommendation,maxRpe,reason,conservative,
       equipment:knownEquipment?ctx.equipment.slice():[], patterns:knownPatterns?s.upcomingPatterns.slice():[], secondary:knownStrings(s.secondaryPatterns,PATTERNS)?s.secondaryPatterns.slice():[], noExtraConditioning,
       allowBurst:green&&s.heavy===false&&!noExtraConditioning&&!PROTECTED.has(block),supportedBalanceRequired:r.balanceStable!==true||(a.over45&&!a.coachCleared),rotation:nint(s.week,0,1000)&&nint(s.day,0,30)?s.week*31+s.day:0};
@@ -107,17 +109,23 @@
   }
   const maskOf=e=>e.roles.reduce((m,x)=>m|(1<<ROLES.indexOf(x)),0)|e.regions.reduce((m,x)=>m|(1<<(ROLES.length+REGIONS.indexOf(x))),0);
   const ALL=(1<<(ROLES.length+REGIONS.length))-1;
-  function preparePool(catalog,p) {
+  function selectionEligible(e,p,selection){
+    if(!exerciseDescriptor(e,p))return false;
+    if(selection.intensity==='Low'&&e.difficulty>1)return false;
+    if(e.conditioningBurst&&(selection.type!=='IGNITE'||selection.intensity==='Low'||!p.allowBurst))return false;
+    return true;
+  }
+  function preparePool(catalog,p,selection) {
     if (!Array.isArray(catalog)||catalog.length>128) return [];
     const keys=new Set(),paths=new Map();
     for(const e of catalog){if (!e||!text(e.key)||keys.has(e.key))return [];keys.add(e.key);
       if (e.asset?.path) {const old=paths.get(e.asset.path);if(old&&old!==e.asset.sha256)return [];paths.set(e.asset.path,e.asset.sha256);}}
-    let ready=catalog.filter(e=>exerciseDescriptor(e,p));
+    let ready=catalog.filter(e=>selectionEligible(e,p,selection));
     // An alternative is itself exposed to the member. Resolve the approved
     // alternate graph until stable so dangling or ineligible alternatives
     // cannot enter a plan, even transitively.
     for(;;){const byKey=new Map(ready.map(e=>[e.key,e]));
-      const next=ready.filter(e=>{const alt=byKey.get(e.alternativeKey);return alt&&alt.difficulty<=e.difficulty&&alt.roles.some(x=>e.roles.includes(x))&&alt.regions.some(x=>e.regions.includes(x))&&alt.patterns.some(x=>e.patterns.includes(x))&&alt.equipment.every(x=>x==='none'||e.equipment.includes(x));});
+      const next=ready.filter(e=>{const alt=byKey.get(e.alternativeKey);return alt&&alt.difficulty<=e.difficulty&&alt.conditioningBurst===e.conditioningBurst&&e.roles.every(x=>alt.roles.includes(x))&&e.regions.every(x=>alt.regions.includes(x))&&e.patterns.every(x=>alt.patterns.includes(x))&&alt.equipment.every(x=>x==='none'||e.equipment.includes(x));});
       if(next.length===ready.length)return next;ready=next;}
   }
   function choose(pool,p,selection) {
@@ -126,19 +134,23 @@
     const blockFocus=SPEC[p.block];
     const sorted=pool.slice().sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
     const rank=new Map(sorted.map((e,i)=>[e.key,(i+p.rotation)%Math.max(1,sorted.length)]));
+    const byKey=new Map(sorted.map(e=>[e.key,e]));
     function score(e,role){return e.patterns.filter(x=>primary.includes(x)).length*15+e.patterns.filter(x=>p.secondary.includes(x)).length*6+e.patterns.filter(x=>blockFocus.includes(x)).length*5+(e.blocks.includes(p.block)?3:0)+(role==='raise'&&e.difficulty===1?8:0)+(selection.type==='FLOW'&&e.roles.includes('mobility')?4:0)+(selection.type==='ACTIVATE'&&e.roles.includes('activation')?4:0)+(selection.type==='IGNITE'&&e.conditioningBurst?4:0);}
     // Five minimum cells: easy raise, mobility, core/balance, task activation,
     // task rehearsal. Additional cells rotate and add secondary movement work.
     const roles=['raise','mobility','core-balance','activation',...Array.from({length:duration-5},(_,i)=>['balance','mobility','activation','core-balance','activation'][i%5]),'rehearse'];
     let states=new Map([[0,{mask:0,score:0,items:[]}]]);
     for(const role of roles){
-      const opts=sorted.filter(e=>{if (role==='core-balance' ? !(e.roles.includes('core')||e.roles.includes('balance')) : !e.roles.includes(role))return false;
+      const roleEligible=e=>{if (!e||!selectionEligible(e,p,selection))return false;
+        if (role==='core-balance' ? !(e.roles.includes('core')||e.roles.includes('balance')) : !e.roles.includes(role))return false;
         if ((role==='raise'||role==='rehearse')&&e.conditioningBurst) return false;
         if (role==='raise'&&e.difficulty!==1)return false;
         if (role==='rehearse'&&primary.length&&!e.patterns.some(x=>primary.includes(x)))return false;
-        if (selection.intensity==='Low'&&e.difficulty>1)return false;
-        if (e.conditioningBurst&&(selection.type!=='IGNITE'||selection.intensity==='Low'))return false;
-        return true;});
+        return true;};
+      // Both actual choices must satisfy the same slot. The graph preserves
+      // every primary coverage tag and burst class; substitution cannot turn
+      // a standard slot into a burst or lose required whole-body coverage.
+      const opts=sorted.filter(e=>roleEligible(e)&&roleEligible(byKey.get(e.alternativeKey)));
       if (!opts.length)return null;
       const next=new Map();
       for(const st of states.values())for(const e of opts){const bursts=st.items.filter(x=>x.e.conditioningBurst).length+(e.conditioningBurst?1:0);if(bursts>2)continue;
@@ -155,10 +167,11 @@
     const p=policy(ctx);if(!p.ok)return p;
     if (!selection||!TYPES.includes(selection.type)||!LEVELS.includes(selection.intensity)||!nint(selection.duration,5,10)) return fail('Choose a valid primer, duration and intensity.');
     if(!p.allowedTypes.includes(selection.type)||!p.allowedLevels.includes(selection.intensity)||!p.allowedDurations.includes(selection.duration)) return fail('Selection exceeds current workout or readiness limits.');
-    const pool=preparePool(catalog,p);
+    const pool=preparePool(catalog,p,selection);
     const items=choose(pool,p,selection);
     if(!items)return fail('Approved exact exercise demonstrations, instructions and alternatives do not yet cover this primer.');
-    const targetRpe=selection.intensity==='Low'?Math.min(p.maxRpe,4):selection.intensity==='Medium'?Math.min(p.maxRpe,6):Math.min(p.maxRpe,7);
+    const targetRpe=selection.intensity==='Low'?Math.min(p.maxRpe,4):Math.min(p.maxRpe,6);
+    const maxRpe=selection.intensity==='Hard'?Math.min(p.maxRpe,7):targetRpe;
     const phases=[];const byKey=new Map(pool.map(e=>[e.key,e]));
     function push(phase,seconds,slot,entry,repMax){const e=entry.e, alt=byKey.get(e.alternativeKey);phases.push({phase,seconds,slot,exerciseKey:e.key,asset:{path:e.asset.path,sha256:e.asset.sha256},instructions:{how:e.instructions.how,cues:e.instructions.cues,safety:e.instructions.safety,why:e.instructions.why},alternativeKey:e.alternativeKey,alternative:{key:alt.key,path:alt.asset.path,sha256:alt.asset.sha256,how:alt.instructions.how,cues:alt.instructions.cues,safety:alt.instructions.safety,why:alt.instructions.why},repMax:phase==='work'?repMax:null,maxHoldSeconds:phase==='work'&&p.block==='isometric'?10:null});}
     for(let slot=0;slot<items.length;slot++){const entry=items[slot], e=entry.e;
@@ -171,7 +184,7 @@
     if(totalSeconds!==selection.duration*60)return fail('Invalid schedule duration.');
     // Recovery includes planned transitions. Do not shorten recovery, force
     // completion, or treat elapsed phase time as proof of exercise performance.
-    return immutable({ok:true,type:selection.type,durationMinutes:selection.duration,intensity:selection.intensity,targetRpe,maxRpe:targetRpe,block:p.block,totalSeconds,jumpContacts:0,phases,
+    return immutable({ok:true,type:selection.type,durationMinutes:selection.duration,intensity:selection.intensity,targetRpe,maxRpe,block:p.block,totalSeconds,jumpContacts:0,phases,
       reminder:'Stop if pain, dizziness, breathlessness or residual fatigue occurs. Recovery includes transitions; take longer or finish early if needed. Keep separate progressive exercise-specific warm-up sets.',
       completionDoesNotStartWorkout:true});
   }

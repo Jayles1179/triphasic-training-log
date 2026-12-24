@@ -17,7 +17,7 @@ const catalog=()=>[
  fixture('Fixture Core Balance A',['core','balance'],['trunk','lower'],'Fixture Core Balance B'),fixture('Fixture Core Balance B',['core','balance'],['trunk','lower'],'Fixture Core Balance A'),
  fixture('Fixture Activation A','activation',['upper','lower'],'Fixture Activation B'),fixture('Fixture Activation B','activation',['upper','lower'],'Fixture Activation A'),
  fixture('Fixture Rehearsal A','rehearse',['upper','lower'],'Fixture Rehearsal B'),fixture('Fixture Rehearsal B','rehearse',['upper','lower'],'Fixture Rehearsal A'),
- fixture('Fixture Burst A','activation',['upper','lower'],'Fixture Activation A',{conditioningBurst:true}),fixture('Fixture Burst B','activation',['upper','lower'],'Fixture Activation B',{conditioningBurst:true})
+ fixture('Fixture Burst A','activation',['upper','lower'],'Fixture Burst B',{conditioningBurst:true}),fixture('Fixture Burst B','activation',['upper','lower'],'Fixture Burst A',{conditioningBurst:true})
 ];
 const ctx=()=>({authorization:{authenticated:true,adultEligible:true,screeningStatus:'cleared',coachCleared:true,over45:false,rpeCap:10},session:{program:'cobalt',phase:'Growth',block:'hypertrophy',active:false,completed:false,current:true,heavy:false,upcomingPatterns:['squat','push'],secondaryPatterns:['hinge'],week:2,day:1},readiness:{current:true,score:9,tier:1,occupationTier:1,heavyFatigue:false,symptomatic:false,hardHold:false,restRecommended:false,occupationalHold:false,balanceStable:true},workload:{known:true,conditioningPlanned:false,recentHard:false,duplicatePreparation:false},experience:'experienced',equipment:['none','mat','wall']});
 const sel=(type='ACTIVATE',duration=6,intensity='Low')=>({type,duration,intensity});
@@ -92,4 +92,41 @@ test('three existing faceless review names alone do not supply a whole-body prim
  // not to certify those actual instruction/asset bytes or expose them.
  const three=[fixture('Dead bug','core',['trunk'],'Heel-dig bridge',{patterns:['balance']}),fixture('Heel-dig bridge','activation',['lower','trunk'],'Dead bug',{patterns:['hinge']}),fixture('Wall push-up',['activation','rehearse'],['upper'],'Heel-dig bridge',{patterns:['push']})];
  const c=ctx();const p=selectionOptions(c);for(const t of p.allowedTypes)for(const d of p.allowedDurations)for(const l of p.allowedLevels)assert.equal(build(c,sel(t,d,l),three).ok,false);
+});
+test('independent finding 1: alternate must preserve selection, role, pattern, region, and burst schedule',()=>{
+ const c=ctx();
+ const badBurst=catalog();badBurst.find(x=>x.key==='Fixture Mobility B').conditioningBurst=true;
+ // Only mobility candidate A would have selected B as its alternate: B is
+ // both disallowed at FLOW/Low and a different schedule class at IGNITE/Hard.
+ assert.equal(build(c,sel('FLOW',5,'Low'),badBurst).ok,false);
+ assert.equal(build(c,sel('IGNITE',6,'Hard'),badBurst).ok,false);
+ const lossRole=catalog();lossRole.find(x=>x.key==='Fixture Core Balance B').roles=['core'];assert.equal(build(c,sel(),lossRole).ok,false);
+ const lossRegion=catalog();lossRegion.find(x=>x.key==='Fixture Core Balance B').regions=['lower'];assert.equal(build(c,sel(),lossRegion).ok,false);
+ const lossPattern=catalog();lossPattern.find(x=>x.key==='Fixture Rehearsal B').patterns=['rotation'];assert.equal(build(c,sel(),lossPattern).ok,false);
+ const raisedDifficulty=catalog();raisedDifficulty.find(x=>x.key==='Fixture Mobility B').difficulty=2;assert.equal(build(c,sel('FLOW',5,'Low'),raisedDifficulty).ok,false);
+ for(const s of [sel('FLOW',5,'Low'),sel('IGNITE',10,'Hard')]){
+   const pool=catalog(), plan=build(c,s,pool), byKey=new Map(pool.map(x=>[x.key,x]));verifySchedule(plan,s);
+   const originals=new Set(),alternates=new Set(),originalRegions=new Set(),alternateRegions=new Set();
+   for(const step of plan.phases){const e=byKey.get(step.exerciseKey),a=byKey.get(step.alternativeKey);assert.equal(a.conditioningBurst,e.conditioningBurst);assert.ok(a.difficulty<=e.difficulty);for(const role of e.roles){originals.add(role);assert.ok(a.roles.includes(role));}for(const role of a.roles)alternates.add(role);for(const region of e.regions){originalRegions.add(region);assert.ok(a.regions.includes(region));}for(const region of a.regions)alternateRegions.add(region);for(const pattern of e.patterns)assert.ok(a.patterns.includes(pattern));}
+   assert.equal(originals.size,6);assert.equal(alternates.size,6);assert.equal(originalRegions.size,3);assert.equal(alternateRegions.size,3);
+ }
+});
+test('independent finding 2: Hard ceiling 7 is not the target',()=>{
+ for(const t of ['FLOW','ACTIVATE','IGNITE']){const plan=build(ctx(),sel(t,6,'Hard'),catalog());assert.equal(plan.ok,true);assert.equal(plan.targetRpe,6);assert.equal(plan.maxRpe,7);}
+ const lowCap=ctx();lowCap.authorization.rpeCap=6;assert.equal(build(lowCap,sel('ACTIVATE',6,'Hard'),catalog()).ok,false);
+});
+test('independent finding 3: unknown template and unverified block only gentle FLOW5 Low difficulty1',()=>{
+ const future=ctx();Object.assign(future.session,{program:'future',phase:'Power',block:'hypertrophy'});
+ const opts=selectionOptions(future);assert.equal(opts.block,'general');assert.equal(opts.conservative,true);assert.match(opts.reason,/no verified specific preparation mapping/);assert.deepEqual(opts.allowedTypes,['FLOW']);assert.deepEqual(opts.allowedDurations,[5]);assert.deepEqual(opts.allowedLevels,['Low']);assert.deepEqual(opts.recommendation,{type:'FLOW',duration:5,intensity:'Low'});
+ for(const t of ['FLOW','ACTIVATE','IGNITE'])for(const d of [5,6,7,8,9,10])for(const l of ['Low','Medium','Hard'])assert.equal(build(future,sel(t,d,l),catalog()).ok,t==='FLOW'&&d===5&&l==='Low');
+ assert.equal(build(future,sel('FLOW',5),catalog().map(e=>({...e,difficulty:2}))).ok,false);
+});
+test('independent finding 4: duplicate preparation or planned conditioning suppresses intensity and burst on every block',()=>{
+ for(const block of ['eccentric','isometric','concentric','heavy-lower','heavy-upper','total-strength','hypertrophy','contrast','power','react','conditioning','unload','recovery','general']){
+   const c=ctx();Object.assign(c.session,{phase:'Base',block});c.workload.duplicatePreparation=true;const p=selectionOptions(c);
+   if(['contrast','power','react'].includes(block)){assert.equal(p.ok,false);continue;}
+   assert.equal(p.ok,true);assert.equal(p.allowBurst,false);assert.deepEqual(p.allowedTypes,['FLOW']);assert.deepEqual(p.allowedLevels,['Low']);assert.deepEqual(p.allowedDurations,[5]);assert.match(p.reason,/already included/);assert.equal(build(c,sel('IGNITE',5,'Hard'),catalog()).ok,false);
+   const plan=build(c,sel('FLOW',5),catalog());verifySchedule(plan,sel('FLOW',5));assert.equal(plan.phases.some(step=>step.phase==='work'&&step.exerciseKey.includes('Burst')),false);
+ }
+ const c=ctx();c.workload.conditioningPlanned=true;const p=selectionOptions(c);assert.ok(!p.allowedTypes.includes('IGNITE'));assert.ok(!p.allowedLevels.includes('Hard'));assert.equal(p.allowBurst,false);assert.equal(build(c,sel('IGNITE',6,'Hard'),catalog()).ok,false);
 });
