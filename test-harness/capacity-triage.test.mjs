@@ -6,7 +6,7 @@ import {triage,classifyStartup} from '../ops/capacity-triage.mjs';
 const a='2026-12-24T03:00:00Z', b='2026-12-24T03:01:00Z', c='2026-12-24T03:02:00Z';
 const fixtures=issue=>{
   const scope={issue,branch:'work/'+issue,head:'a'.repeat(40),paths:['docs/ops.md']};
-  return {now:c,claim:{...scope,agent:'Freebuff',reviewer:'Claude',active:true,ack:true,ackAt:a}, pr:{...scope,open:true},otherClaims:[]};
+  return {now:c,claim:{...scope,agent:'Freebuff',reviewer:'Claude',active:true,ack:true,ackAt:a,capacityPoolVerified:true,capacityPoolId:'1'.repeat(64)}, pr:{...scope,open:true},otherClaims:[]};
 };
 const review=(x,verdict,at=b)=>({...x.pr,verdict,reviewer:'Claude',independent:true,verified:true,permitted:true,at});
 test('#243 audit channel auth hold; manual exact PASS records audit, not credential recovery',()=>{
@@ -36,7 +36,7 @@ test('eligible explicit exact handoff during builder quota cap, no actual dispat
  const x=fixtures(219);
  x.checkpoint={...x.pr,verified:true,at:a,ref:'verified-checkpoint'};
  x.release={...x.pr,by:'Freebuff',explicit:true,at:b,checkpointRef:x.checkpoint.ref};
- x.candidate={...x.pr,agent:'Ren',eligible:true,idle:true,ack:true,ackAt:c,independentReviewer:'Claude'};
+ x.candidate={...x.pr,agent:'Ren',eligible:true,idle:true,ack:true,ackAt:c,independentReviewer:'Claude',capacityEvidence:{verified:true,available:true,poolId:'2'.repeat(64),at:c}};
  x.failures=[{...x.pr,source:'Freebuff Action',role:'builder',agent:'Freebuff',at:a,code:429}];
  assert.equal(triage(x).status,'handoff_ready');
  for (const patch of [{release:undefined},{candidate:{...x.candidate,idle:false}},{candidate:{...x.candidate,ack:false}},{candidate:{...x.candidate,independentReviewer:'Other'}},{candidate:{...x.candidate,agent:'Claude'}}])
@@ -65,4 +65,50 @@ test('CLI returns only compact decision and rejects oversized or malformed input
   const bad=spawnSync(process.execPath,[script],{input,encoding:'utf8'});
   assert.equal(bad.status,1); assert.equal(bad.stdout,''); assert.equal(bad.stderr,'capacity-triage: invalid or oversized input\n');
  }
+});
+
+test('newer exact-head unverified FAIL holds, malformed evidence fails closed',()=>{
+ const x=fixtures(245);const pass=review(x,'PASS',b);
+ assert.equal(triage({...x,reviews:[pass,{...review(x,'FAIL',c),verified:false}]}).status,'audit_failed');
+ for(const field of ['failures','recoveries','reviews']) assert.equal(triage({...x,[field]:[null]}).status,'unknown');
+});
+
+test('path aliases and malformed path evidence hold; directory and wildcard prefixes still overlap',()=>{
+ const x=fixtures(219);
+ for(const path of ['./docs/ops.md','docs//ops.md','docs/./ops.md',' docs/ops.md','docs/ops.md ','docs//','docs/../ops.md','docs/','docs/**']){
+  assert.equal(triage({...x,otherClaims:[{issue:220,agent:'Kilo',paths:[path]}]}).status,'conflicting_claim',path);
+ }
+ for(const path of ['./docs/ops.md','docs//ops.md','docs/./ops.md',' docs/ops.md','docs/ops.md ']){
+  assert.equal(triage({...x,claim:{...x.claim,paths:[path]},pr:{...x.pr,paths:[path]}}).status,'unknown',path);
+ }
+ assert.equal(triage({...x,otherClaims:[{issue:220,agent:'Kilo',paths:['other/']}]}).status,'unknown');
+});
+
+test('auditor 401 persists across issues, missing issue and old ACK until verified newer same-channel recovery',()=>{
+ const x=fixtures(219);
+ x.checkpoint={...x.pr,verified:true,at:a,ref:'verified-checkpoint'};
+ x.release={...x.pr,by:'Freebuff',explicit:true,at:b,checkpointRef:x.checkpoint.ref};
+ x.candidate={...x.pr,agent:'Ren',eligible:true,idle:true,ack:true,ackAt:c,independentReviewer:'Claude',capacityEvidence:{verified:true,available:true,poolId:'2'.repeat(64),at:c}};
+ for(const issue of [246,undefined]){
+  const failure={issue,role:'auditor',agent:'Claude',source:'Claude Action',at:'2026-12-20T00:00:00Z',code:401};
+  const base={...x,failures:[failure]};
+  assert.equal(triage(base).status,'audit_channel_auth_blocked');
+  const recovery={role:'auditor',agent:'Claude',source:'Claude Action',at:b,confirmed:true,observed:true,verified:true};
+  for(const bad of [{verified:false},{observed:false},{confirmed:false},{source:'manual app'},{at:'2026-12-21T00:00:00Z'},{at:'2026-12-25T00:00:00Z'}])
+   assert.equal(triage({...base,recoveries:[{...recovery,...bad}]}).status,'audit_channel_auth_blocked');
+  assert.equal(triage({...base,recoveries:[recovery]}).status,'handoff_ready');
+  assert.equal(triage({...base,reviews:[review(x,'PASS')]}).status,'independently_reviewed');
+  for(const patch of [{agent:undefined},{source:undefined},{at:'bad'},{code:undefined},{role:undefined}])
+   assert.equal(triage({...base,failures:[{...failure,...patch}]}).status,'unknown');
+ }
+});
+
+test('different agent labels do not prove separate eligible capacity pools',()=>{
+ const x=fixtures(219);x.checkpoint={...x.pr,verified:true,at:a,ref:'verified-checkpoint'};
+ x.release={...x.pr,by:'Freebuff',explicit:true,at:b,checkpointRef:x.checkpoint.ref};
+ x.candidate={...x.pr,agent:'Ren',eligible:true,idle:true,ack:true,ackAt:c,independentReviewer:'Claude',capacityEvidence:{verified:true,available:true,poolId:'2'.repeat(64),at:c}};
+ assert.equal(triage(x).status,'handoff_ready');
+ for(const evidence of [undefined,{...x.candidate.capacityEvidence,poolId:'1'.repeat(64)},{...x.candidate.capacityEvidence,verified:false},{...x.candidate.capacityEvidence,available:false},{...x.candidate.capacityEvidence,at:'2026-12-24T02:00:00Z'}])
+   assert.notEqual(triage({...x,candidate:{...x.candidate,capacityEvidence:evidence}}).status,'handoff_ready');
+ assert.notEqual(triage({...x,claim:{...x.claim,capacityPoolVerified:false}}).status,'handoff_ready');
 });
