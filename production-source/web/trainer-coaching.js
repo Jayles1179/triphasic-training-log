@@ -127,9 +127,76 @@ const trainerProgramPriority = {
   tut:"Hold the prescribed tempo on every rep; add load only where the full tempo held."
 };
 const trainerBandRpeLimits = {high:8, mid:7, low:6};
+const trainerProgramRpeLimits = {
+  rpe: trainerBandRpeLimits, athlete: trainerBandRpeLimits, functional: trainerBandRpeLimits,
+  alloy: trainerBandRpeLimits, cobalt: trainerBandRpeLimits, furnace: trainerBandRpeLimits,
+  conjugate: trainerBandRpeLimits, tut: trainerBandRpeLimits,
+  essentials: {high:7, mid:6, low:5},
+  ignition: {high:8, mid:7, low:5}
+};
+const trainerIgnitionWeekCaps = [6,7,7,6,7,8,8,6];
+const trainerTutWeekCaps = [6,6,7,7,8,8,8,5];
+function trainerSavedRpeLimit(value) {
+  for (const candidate of [value?.rpeLimit, value?.effectiveLimit, value?.cap]) {
+    if (candidate === null || candidate === undefined || candidate === "") continue;
+    const n = Number(candidate);
+    if (Number.isFinite(n) && n >= 1 && n <= 10) return n;
+  }
+  return null;
+}
+function trainerScreeningRpeCap(screening) {
+  if (!screening || typeof screening !== "object" || screening.notApplicable || screening.not_applicable) return null;
+  if (screening.coachCleared) return null;
+  if (screening.status !== "cleared") return 5;
+  if (screening.over45) return 7;
+  return null;
+}
+function trainerWeekOf(workout) {
+  const match = /^(\d{1,2})-/.exec(String(workout?.key ?? workout ?? ""));
+  return match ? Number(match[1]) : null;
+}
+function trainerProgramDayRpeLimit(program, key, entry) {
+  const week = trainerWeekOf(key ?? entry);
+  const rawBand = String(entry?.band ?? entry?.rpeBand ?? "").toLowerCase();
+  const band = ["high","mid","low"].includes(rawBand) ? rawBand : "high";
+  const table = trainerProgramRpeLimits[program] ?? trainerBandRpeLimits;
+  const base = Number.isFinite(table[band]) ? table[band] : 8;
+  if (program === "megan") {
+    if (week === null) return base;
+    return ([7,8,8,6])[week <= 2 ? 0 : week <= 5 ? 1 : week === 6 ? 2 : 3];
+  }
+  if (program === "triphasic") {
+    if (week === null) return base;
+    const n = week + 1;
+    return week === 8 || entry?.rpeDeload === true || entry?.deload === true ? 6 :
+      (n <= 4 || (n >= 10 && n <= 11) || n >= 16 || n === 8) ? 7 : 8;
+  }
+  if (program === "ignition") {
+    if (week !== null && Number.isFinite(trainerIgnitionWeekCaps[week])) return Math.min(base, trainerIgnitionWeekCaps[week]);
+    if (entry?.rpeDeload === true || entry?.deload === true || Number(entry?.blockWeek) === 4) return Math.min(base, 6);
+    return base;
+  }
+  if (program === "tut") {
+    const deload = week !== null ? week === 7 : (entry?.rpeDeload === true || entry?.deload === true || Number(entry?.blockWeek) === 4);
+    const weekCap = week !== null && Number.isFinite(trainerTutWeekCaps[week]) ? trainerTutWeekCaps[week] + (band === "high" ? 1 : 0) : base;
+    return Math.min(base - (deload ? 2 : 0), weekCap);
+  }
+  if (["essentials","rpe","athlete","functional","alloy","cobalt"].includes(program)) {
+    const deload = week !== null ? week % 4 === 3 : (entry?.rpeDeload === true || entry?.deload === true || Number(entry?.blockWeek) === 4);
+    return deload ? base - 1 : base;
+  }
+  return base;
+}
+function trainerPrescribedRpeLimit(program, key, entry, screening) {
+  const saved = trainerSavedRpeLimit(entry);
+  if (saved !== null) return saved;
+  const day = trainerProgramDayRpeLimit(program, key, entry);
+  const screen = trainerScreeningRpeCap(screening);
+  return screen === null ? day : Math.min(day, screen);
+}
 function trainerRpeLimit(workout) {
-  const explicit = Number(workout?.rpeLimit);
-  if (Number.isFinite(explicit) && explicit >= 1 && explicit <= 10) return explicit;
+  const explicit = trainerSavedRpeLimit(workout);
+  if (explicit !== null) return explicit;
   return trainerBandRpeLimits[String(workout?.band ?? "").toLowerCase()] ?? 8;
 }
 function trainerRecentSignals(recent) {
