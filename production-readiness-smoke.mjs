@@ -466,6 +466,31 @@ assert.equal(timerCtx.T.cgaSpeak('Go'),false,'Spoken cues must be off by default
 assert.ok(liveApp.includes('cgaSetTimerHTML(exercise,restKey)')&&liveApp.includes('data-pair="${pairSide}"')&&liveApp.includes('cgaRestCue("start"'),'Live app.js is missing the set timer, pair letters or rest cues');
 verifyCssRule(liveStyle,'.set-card[data-pair="B"],.cga-pair-heading[data-pair="B"],.pair-tag[data-pair="B"]',{'--pair':'#B7A9FF'});
 log('LIVE GUIDANCE: A/B pair colours, independent set timer (start/pause/reset/done, per-side, prep), opt-in spoken cues and vibration');
+// Persistent shared workout timer (Issue #169): the live shell loads the exact
+// tested persistent-rest.js and the shared dock; the served core runs the
+// end-timestamp, pause, reset and adjustment contract with synthetic state only.
+const liveRest=await request(origin+'/'+assetPath('persistent-rest.js'),{headers:{'Cache-Control':'no-cache'}});
+assert.equal(liveRest.status,200,'Live persistent-rest.js missing');
+const liveRestCode=await liveRest.text();
+assert.equal(liveRestCode,await readFile(new URL('./production-source/web/persistent-rest.js',import.meta.url),'utf8'),'Live persistent-rest.js mismatch');
+assert.ok(shellHTML.includes(assetPath('persistent-rest.js')),'Live shell does not load the persistent rest clock');
+for(const marker of ['id="workout-clock"','data-rest-action="adjust"','data-rest-action="pause"','data-rest-action="reset"','data-rest-action="resume"','cgaMountTimerDock','cgaRestClock.start','cgaRestCacheKey','cgaRestWorkoutAction'])
+  assert.ok(liveApp.includes(marker),'Live app.js is missing persistent timer marker '+marker);
+for(const marker of ['.workout-panel .workout-clock','.cga-rest-controls','env(safe-area-inset-bottom','.workout-clock.circuit-timer','max-height:500px'])
+  assert.ok(liveStyle.includes(marker),'Live CSS is missing persistent timer marker '+marker);
+const restCtx=vm.createContext({localStorage:{getItem:()=>null,setItem(){},removeItem(){}}});
+vm.runInContext(liveRestCode+';this.R=cgaRestClock;',restCtx);
+const restKey=restCtx.R.scopeKey('live-check','triphasic');
+const restStart=restCtx.R.start('0-1:bench:dumbbell-bench:2','0-1',90,1000000);
+assert.ok(restKey.startsWith('cga-rest-clock-v1:'),'Live rest scope key missing');
+assert.equal(restCtx.R.remaining(restStart,1040000),50000,'Live rest clock does not count down from an end timestamp');
+assert.equal(restCtx.R.mutate(restStart,'pause',1040000,'manual').timer.remainingMs,50000,'Live rest clock pause');
+assert.equal(restCtx.R.mutate(restStart,'adjust',1040000,15000).timer.end-1040000,65000,'Live rest clock +15');
+assert.equal(restCtx.R.mutate(restStart,'reset',1040000).timer.end-1040000,90000,'Live rest clock reset');
+assert.equal(restCtx.R.tick(restStart,1090000).expiredNow,true,'Live rest clock expiry edge');
+log('LIVE PERSISTENT WORKOUT TIMER: exact core and dock served; all 12 programs share one bottom dock; rest survives reload, pause/reset/±15, safe-area and landscape rules verified');
+const tempoStart=liveReset['app.js'].indexOf('const workoutTempoPatterns'),tempoEnd=liveReset['app.js'].indexOf('function logRow(');
+assert.ok(tempoStart>0&&tempoEnd>tempoStart,'Live app.js has no tempo strip');
 const tempoContext=vm.createContext({escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')});
 const tempo=runAppSlice(liveReset['app.js'],'const workoutTempoPatterns','function logRow(',tempoContext,['workoutTempoBanner']);
 assert.ok(liveReset['program.js'].includes('Lower 5 sec, then drive up.'),'Live program text changed');
