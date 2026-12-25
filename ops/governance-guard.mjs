@@ -326,7 +326,7 @@ function actorFamily(name) {
   return /^claude(?:\.[a-z0-9_-]+)?$/i.test(name) ? "claude" : name.toLowerCase();
 }
 function afterVerdict(revoke, verdict) {
-  if (!revoke.id || !verdict.id || revoke.id === verdict.id) return false;
+  if (!revoke.id || !verdict.id || revoke.id === verdict.id || !Number.isFinite(revoke.time) || !Number.isFinite(verdict.time)) return false;
   if (revoke.time > verdict.time) return true;
   // GitHub timestamps are second-resolution. The greater numeric comment ID
   // provides a deterministic order for verdict/revoke in the same second.
@@ -348,6 +348,7 @@ export function evaluateAuditVerdict({ comments, owner, headSha, prApp = { known
   const list = Array.isArray(comments) ? comments : [];
   const verdicts = [];
   const revokes = [];
+  const ignoredRevokes = [];
   const buildConfirms = new Set();
   let missingAppPass = false;
   let sequence = 0;
@@ -362,15 +363,16 @@ export function evaluateAuditVerdict({ comments, owner, headSha, prApp = { known
       const confirm = line.trim().match(/^BUILD-CONFIRM:\s*([0-9a-fA-F]{40})\s*$/);
       if (confirm && !edited && stamp.known && stamp.id === CLAUDE_APP_ID && confirm[1].toLowerCase() === target) buildConfirms.add(target);
       const revoke = line.trim().match(REVOKE_PATTERN);
-      if (revoke && revoke[2].toLowerCase() === target && id && !edited && stamp.known) {
-        revokes.push({ id, targetId: revoke[1], auditor: revoke[3], reason: revoke[4], time, app: stampKey(stamp) });
+      if (revoke && revoke[2].toLowerCase() === target) {
+        if (id && !edited && stamp.known) revokes.push({ id, targetId: revoke[1], auditor: revoke[3], time, app: stampKey(stamp) });
+        else ignoredRevokes.push({ id, targetId: revoke[1], auditor: revoke[3], accepted: false });
       }
       const match = line.trim().match(VERDICT_PATTERN);
       if (!match) continue;
       const [, verdict, shaRaw, auditor, builder] = match;
       const sha = shaRaw.toLowerCase();
       if (sha !== target) continue;
-      const entry = { verdict, sha, auditor, builder, time: Number.isFinite(time) ? time : 0, sequence: sequence++, app: stamp, id, stamp: stampKey(stamp) };
+      const entry = { verdict, sha, auditor, builder, time: Number.isFinite(time) ? time : Infinity, sequence: sequence++, app: stamp, id, stamp: stampKey(stamp) };
       // A FAIL from any owner-account stamp blocks, including edited or
       // missing stamp data. It cannot establish a PASS.
       if (verdict === "FAIL") {
@@ -419,10 +421,10 @@ export function evaluateAuditVerdict({ comments, owner, headSha, prApp = { known
     evidence.verdicts.push({ id: entry.id, verdict: entry.verdict, auditor: entry.auditor, recorded: Boolean(entry.recorded), revokedBy: applicable.map((item) => item.id) });
     return applicable.length === 0;
   });
-  evidence.revocations = revokes.map((item) => ({
+  evidence.revocations = [...ignoredRevokes, ...revokes.map((item) => ({
     id: item.id, targetId: item.targetId, auditor: item.auditor,
     accepted: evidence.verdicts.some((entry) => entry.revokedBy.includes(item.id)),
-  }));
+  }))];
   const failures = active.filter((entry) => entry.verdict === "FAIL");
   const passes = active.filter((entry) => entry.verdict === "PASS");
   const summary = (entries) => [...new Set(entries.map((entry) => entry.id || (entry.recorded ? "legacy-status" : "missing-id")))].join(",");
@@ -699,8 +701,9 @@ async function evaluateHead({ token, repo, headSha }) {
   const numbers = await openPullNumbers({ token, repo, headSha });
   if (numbers.length === 0) return { numbers, state: null, reasons: [], stale: false };
   const reasons = [];
+  const auditIds = new Set();
   for (const number of numbers) {
-    const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number, recordFailStatuses: true });
+    const { pr, result, audit } = await evaluatePullRequest({ token, repo, prNumber: number, recordFailStatuses: true });
     if ((pr.head?.sha || "") !== headSha) {
       return { numbers, state: null, reasons: [], stale: true };
     }
@@ -709,9 +712,12 @@ async function evaluateHead({ token, repo, headSha }) {
       continue;
     }
     if (!result.ok) reasons.push(...result.reasons.map((reason) => `PR #${number}: ${reason}`));
+    for (const item of audit.evidence?.verdicts || []) auditIds.add((item.verdict === "PASS" ? "P" : "F") + ":" + (item.id || "?"));
+    for (const item of audit.evidence?.revocations || []) auditIds.add("R:" + (item.id || "?"));
   }
   return {
     numbers,
+    auditIds: [...auditIds],
     state: reasons.length === 0 ? "success" : "failure",
     reasons,
     stale: false,
@@ -734,8 +740,12 @@ export async function runPostCheck({ token, repo, headSha, event = null }) {
       console.log("No open pull request into main has this head commit; no status posted.");
       return 0;
     }
+    const auditIds = evaluated.auditIds || [];
+    const shortIds = auditIds.slice(0, 4).join(",");
+    // GitHub limits a status description to 140 characters. Keep the
+    // decision and first IDs visible; the full evidence log lists all IDs.
     const description = evaluated.state === "success"
-      ? "PASS governance-guard: policy and independent audit verdict satisfy Issue #174."
+      ? "PASS governance-guard: " + (shortIds || "valid independent audit") + (auditIds.length > 4 ? " +" + (auditIds.length - 4) + " (see log)" : "")
       : `FAIL governance-guard: ${evaluated.reasons[0] || "policy or audit verdict failed."}`;
     await postStatus({ token, repo, headSha, state: evaluated.state, description });
     console.log(`Posted governance-guard ${evaluated.state} commit status on ${headSha.slice(0, 7)} for PR ${evaluated.numbers.map((n) => `#${n}`).join(", ")}.`);
