@@ -127,20 +127,15 @@ const trainerProgramPriority = {
   tut:"Hold the prescribed tempo on every rep; add load only where the full tempo held."
 };
 const trainerBandRpeLimits = {high:8, mid:7, low:6};
-const trainerProgramRpeLimits = {
-  rpe: trainerBandRpeLimits, athlete: trainerBandRpeLimits, functional: trainerBandRpeLimits,
-  alloy: trainerBandRpeLimits, cobalt: trainerBandRpeLimits, furnace: trainerBandRpeLimits,
-  conjugate: trainerBandRpeLimits, tut: trainerBandRpeLimits,
-  essentials: {high:7, mid:6, low:5},
-  ignition: {high:8, mid:7, low:5}
+const trainerSessionKeyParts = key => {
+  const match = /^(\d{1,2})-(\d)$/.exec(String(key ?? ""));
+  return match ? {week:Number(match[1]), day:Number(match[2])} : null;
 };
-const trainerIgnitionWeekCaps = [6,7,7,6,7,8,8,6];
-const trainerTutWeekCaps = [6,6,7,7,8,8,8,5];
 function trainerSavedRpeLimit(value) {
   for (const candidate of [value?.rpeLimit, value?.effectiveLimit, value?.cap]) {
     if (candidate === null || candidate === undefined || candidate === "") continue;
     const n = Number(candidate);
-    if (Number.isFinite(n) && n >= 1 && n <= 10) return n;
+    if (Number.isInteger(n) && n >= 1 && n <= 10) return n;
   }
   return null;
 }
@@ -151,54 +146,238 @@ function trainerScreeningRpeCap(screening) {
   if (screening.over45) return 7;
   return null;
 }
-function trainerWeekOf(workout) {
-  const match = /^(\d{1,2})-/.exec(String(workout?.key ?? workout ?? ""));
-  return match ? Number(match[1]) : null;
+function trainerBandOf(entry) {
+  const raw = String(entry?.band ?? entry?.rpeBand ?? "").toLowerCase();
+  return ["high","mid","low"].includes(raw) ? raw : "high";
 }
-function trainerProgramDayRpeLimit(program, key, entry) {
-  const week = trainerWeekOf(key ?? entry);
-  const rawBand = String(entry?.band ?? entry?.rpeBand ?? "").toLowerCase();
-  const band = ["high","mid","low"].includes(rawBand) ? rawBand : "high";
-  const table = trainerProgramRpeLimits[program] ?? trainerBandRpeLimits;
-  const base = Number.isFinite(table[band]) ? table[band] : 8;
-  if (program === "megan") {
-    if (week === null) return base;
-    return ([7,8,8,6])[week <= 2 ? 0 : week <= 5 ? 1 : week === 6 ? 2 : 3];
-  }
+function trainerCycleWeekOf(key) {
+  const parts = trainerSessionKeyParts(key);
+  return parts ? ((parts.week % 8) + 8) % 8 : null;
+}
+function trainerProgramOptionalDay(program, cycleWeek, day) {
+  if (day === null) return false;
+  if (program === "rpe") return day === 3 || day === 4;
+  if (program === "conjugate") return cycleWeek === 7 && day === 3;
+  if (program === "essentials" || program === "tut") return day >= 2;
+  if (program === "furnace") return false;
+  return day === 3;
+}
+// Raw day limit from the program tables, using cycle week 0..7. Forged runs
+// its original weeks [0,1,2,3,4,6,7,8] through cycles.js; weeks 9+ repeat the
+// same eight-week cycle. No readiness or screening overlay is applied here.
+function trainerProgramRawRpeLimit(program, key, entry) {
+  const parts = trainerSessionKeyParts(key);
+  const cycleWeek = parts ? ((parts.week % 8) + 8) % 8 : null;
+  const day = parts ? parts.day : null;
+  const band = trainerBandOf(entry);
+  const bandLimit = trainerBandRpeLimits[band];
+  const deload = cycleWeek !== null && cycleWeek % 4 === 3;
   if (program === "triphasic") {
-    if (week === null) return base;
-    const n = week + 1;
-    return week === 8 || entry?.rpeDeload === true || entry?.deload === true ? 6 :
-      (n <= 4 || (n >= 10 && n <= 11) || n >= 16 || n === 8) ? 7 : 8;
+    if (day === null || cycleWeek === null) return 8;
+    if (day >= 3) return null;
+    if (cycleWeek <= 3) return 8;
+    if (cycleWeek <= 5) return day === 2 ? 7 : 8;
+    return cycleWeek === 6 ? 7 : 6;
+  }
+  if (program === "megan") {
+    if (day === null || cycleWeek === null) return 7;
+    if (day >= 3) return null;
+    return [7,7,7,8,8,8,8,6][cycleWeek];
+  }
+  if (program === "rpe") {
+    if (day === null || cycleWeek === null) return bandLimit;
+    if (day === 3) return null;
+    if (day === 4) return bandLimit;
+    return bandLimit - (deload ? 1 : 0);
+  }
+  if (program === "athlete") {
+    if (day === null || cycleWeek === null) return bandLimit;
+    if (day >= 3) return null;
+    if (cycleWeek === 7) return 9;
+    return bandLimit - (deload ? 1 : 0);
+  }
+  if (program === "functional" || program === "alloy" || program === "cobalt") {
+    if (band === "low") return null;
+    if (day === null || cycleWeek === null) return bandLimit;
+    if (day >= 3) return null;
+    return bandLimit - (deload ? 1 : 0);
+  }
+  if (program === "essentials") {
+    const base = {high:7, mid:6, low:5}[band];
+    if (day === null || cycleWeek === null) return base;
+    if (day >= 3) return null;
+    return base - (deload ? 1 : 0);
   }
   if (program === "ignition") {
-    if (week !== null && Number.isFinite(trainerIgnitionWeekCaps[week])) return Math.min(base, trainerIgnitionWeekCaps[week]);
-    if (entry?.rpeDeload === true || entry?.deload === true || Number(entry?.blockWeek) === 4) return Math.min(base, 6);
-    return base;
+    const bandCap = band === "high" ? 8 : band === "mid" ? 7 : 5;
+    if (day === null || cycleWeek === null) return bandCap;
+    if (day >= 3) return 3;
+    return Math.min([6,7,7,6,7,8,8,6][cycleWeek], bandCap);
   }
   if (program === "tut") {
-    const deload = week !== null ? week === 7 : (entry?.rpeDeload === true || entry?.deload === true || Number(entry?.blockWeek) === 4);
-    const weekCap = week !== null && Number.isFinite(trainerTutWeekCaps[week]) ? trainerTutWeekCaps[week] + (band === "high" ? 1 : 0) : base;
-    return Math.min(base - (deload ? 2 : 0), weekCap);
+    if (day === null || cycleWeek === null) return bandLimit;
+    if (day >= 3) return null;
+    const table = {
+      high:[7,7,8,8,8,8,8,6], mid:[6,6,7,7,7,7,7,5], low:[6,6,6,6,6,6,6,4]
+    }[band];
+    return table[cycleWeek];
   }
-  if (["essentials","rpe","athlete","functional","alloy","cobalt"].includes(program)) {
-    const deload = week !== null ? week % 4 === 3 : (entry?.rpeDeload === true || entry?.deload === true || Number(entry?.blockWeek) === 4);
-    return deload ? base - 1 : base;
+  if (program === "conjugate") {
+    if (day === null) return 8;
+    if (day >= 4) return null;
+    return 8;
   }
-  return base;
+  if (program === "furnace") return null;
+  return bandLimit;
+}
+// The readiness cap cgaReadinessSession would apply to capped work. Pre-Flight
+// leaves optional, conditioning and unload weeks alone; readiness-v2 does not
+// skip unload weeks and never overlays FURNACE.
+function trainerReadinessOverlayCap(program, key, entry) {
+  const parts = trainerSessionKeyParts(key);
+  const cycleWeek = parts ? ((parts.week % 8) + 8) % 8 : null;
+  const day = parts ? parts.day : null;
+  const stamp = entry?.readinessScore;
+  if (stamp && stamp.version === "readiness-v2") {
+    if (program === "furnace") return null;
+    if (Number.isInteger(stamp.tier) && stamp.tier >= 2 && stamp.tier <= 4) {
+      return stamp.tier === 2 ? 8 : stamp.tier === 3 ? 7 : 5;
+    }
+    return null;
+  }
+  const pre = entry?.preFlight;
+  if (!pre || pre.skipped || !Number.isInteger(pre.readiness_score) || pre.readiness_score < 1 || pre.readiness_score > 4) return null;
+  if (program === "furnace") return null;
+  if (trainerProgramOptionalDay(program, cycleWeek, day)) return null;
+  if (cycleWeek !== null && (cycleWeek === 3 || cycleWeek === 7)) return null;
+  return pre.readiness_score <= 2 ? 5 : 7;
+}
+// Which uncapped exercises a day contains: T = benchmark/test, R = non-test
+// resistance (weighted or unit reps), F = any other non-test (unit min,
+// reps/side, seconds). Screening caps every uncapped exercise; readiness lowers
+// only R when screening also supplies the ceiling.
+function trainerRawNullFlags(program, cycleWeek, day, band) {
+  if (day === null || cycleWeek === null) return "";
+  if (program === "triphasic") {
+    if (day === 0 || day === 3) return "RF";
+    if (day === 1) return "F";
+    if (day === 2) return cycleWeek === 7 ? "RF" : "R";
+    return "";
+  }
+  if (program === "megan") {
+    if (day === 1) return "";
+    if (day === 2) return cycleWeek === 7 ? "TF" : "RF";
+    return day === 0 || day === 3 ? "RF" : "";
+  }
+  if (program === "rpe") {
+    if (day === 3) return "F";
+    if (day === 4) return "RF";
+    if (day <= 2) return band === "low" ? "RF" : band === "mid" ? "R" : "";
+    return "";
+  }
+  if (program === "athlete" || program === "functional" || program === "alloy") {
+    if (day === 3) return "F";
+    return day <= 2 ? "RF" : "";
+  }
+  if (program === "essentials" || program === "tut") {
+    return day === 3 ? "F" : "";
+  }
+  if (program === "cobalt") {
+    if (day === 3) return "F";
+    return day <= 2 && band === "low" ? "RF" : "";
+  }
+  if (program === "ignition") return "";
+  if (program === "furnace") return day <= 3 ? "R" : "";
+  if (program === "conjugate") {
+    const table = [
+      ["R","RF","RF","R","RF","RF","R","TF"],
+      ["R","RF","RF","R","RF","RF","R","TF"],
+      ["RF","R","RF","RF","R","RF","RF","T"],
+      ["RF","R","RF","RF","R","RF","RF","R"]
+    ];
+    return table[day]?.[cycleWeek] ?? "";
+  }
+  return "";
+}
+function trainerFallbackRpeLimit(program, key, entry, screening) {
+  const raw = trainerProgramRawRpeLimit(program, key, entry);
+  const ready = trainerReadinessOverlayCap(program, key, entry);
+  const screen = trainerScreeningRpeCap(screening);
+  const cycleWeek = trainerCycleWeekOf(key);
+  const parts = trainerSessionKeyParts(key);
+  const day = parts ? parts.day : null;
+  const band = trainerBandOf(entry);
+  const flags = trainerRawNullFlags(program, cycleWeek, day, band);
+  if (raw !== null) {
+    const candidates = [];
+    const benchmark = (program === "athlete" && cycleWeek === 7 && day !== null && day >= 0 && day <= 2 && raw === 9) ||
+      (program === "cobalt" && band === "high" && cycleWeek === 7 && day !== null && day >= 0 && day <= 2 && raw === 7);
+    let limit = raw;
+    if (ready !== null && !benchmark) limit = Math.min(limit, ready);
+    if (screen !== null) limit = Math.min(limit, screen);
+    candidates.push(limit);
+    if (screen !== null) {
+      if (flags.includes("T") || flags.includes("F")) candidates.push(screen);
+      if (flags.includes("R")) candidates.push(ready !== null ? Math.min(screen, ready) : screen);
+    }
+    return Math.max(...candidates);
+  }
+  if (screen !== null) {
+    const candidates = [];
+    if (flags.includes("T") || flags.includes("F")) candidates.push(screen);
+    if (flags.includes("R")) candidates.push(ready !== null && program !== "furnace" ? Math.min(screen, ready) : screen);
+    if (!candidates.length) candidates.push(screen);
+    return Math.max(...candidates);
+  }
+  return 10;
 }
 function trainerPrescribedRpeLimit(program, key, entry, screening) {
+  const upper = trainerFallbackRpeLimit(program, key, entry, screening);
   const saved = trainerSavedRpeLimit(entry);
-  if (saved !== null) return saved;
-  const day = trainerProgramDayRpeLimit(program, key, entry);
-  const screen = trainerScreeningRpeCap(screening);
-  return screen === null ? day : Math.min(day, screen);
+  return saved === null ? upper : Math.min(saved, upper);
 }
 function trainerRpeLimit(workout) {
   const explicit = trainerSavedRpeLimit(workout);
   if (explicit !== null) return explicit;
+  if (workout?.program && workout?.key !== undefined) {
+    return trainerFallbackRpeLimit(workout.program, workout.key, workout, null);
+  }
   return trainerBandRpeLimits[String(workout?.band ?? "").toLowerCase()] ?? 8;
 }
+// Effective session limit saved when a workout is finished: the highest finite
+// cap in the resolved session, or 10 when the session has no effort cap.
+function trainerSessionRpeLimit(session) {
+  const caps = (session?.exercises ?? []).map(exercise => Number(exercise?.cap))
+    .filter(cap => Number.isInteger(cap) && cap >= 1 && cap <= 10);
+  return caps.length ? Math.max(...caps) : 10;
+}
+function trainerInstallRpeLimitSaveHook(win, doc) {
+  if (!win || !doc) return;
+  const install = () => {
+    if (typeof win.persist !== "function" || win.persist.__cgaRpeLimitHook) return;
+    const original = win.persist;
+    const wrapped = function (...args) {
+      try {
+        if (typeof state !== "undefined" && typeof currentRecord === "function" && typeof getSession === "function") {
+          const record = currentRecord();
+          if (record && Number.isInteger(state.week) && Number.isInteger(state.day)) {
+            if (record.finished) {
+              record.rpeLimit = trainerSessionRpeLimit(getSession(state.week, state.day, record));
+            } else if (Object.hasOwn(record, "rpeLimit")) {
+              delete record.rpeLimit;
+            }
+          }
+        }
+      } catch { /* keep the app's own save path intact */ }
+      return original.apply(this, args);
+    };
+    wrapped.__cgaRpeLimitHook = true;
+    win.persist = wrapped;
+  };
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install, {once:true});
+  else install();
+}
+if (typeof window !== "undefined" && typeof document !== "undefined") trainerInstallRpeLimitSaveHook(window, document);
 function trainerRecentSignals(recent) {
   const window = recent.slice(0,3);
   const highEffort = window.filter(w => {

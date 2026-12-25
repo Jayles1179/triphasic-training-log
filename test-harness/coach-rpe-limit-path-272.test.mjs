@@ -4,13 +4,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {execFileSync} from "node:child_process";
 import {readFile} from "node:fs/promises";
-import {fileURLToPath} from "node:url";
 import {memberFixture} from "./member-context-fixture.mjs";
+import {realRpeLimit} from "./rpe-limit-fixture.mjs";
 
 const source = new URL("../production-source/", import.meta.url);
-execFileSync("node", ["scripts/build.mjs"], {cwd: fileURLToPath(source)});
+// Use the prebuilt deploy bundle; tests must not rebuild the shared bundle.
 const bundle = await readFile(new URL("dist/server/index.js", source));
 const {default: worker} = await import("data:text/javascript;base64," + bundle.toString("base64"));
 const database = new DatabaseSync(":memory:");
@@ -47,15 +46,29 @@ async function login(pin) {
 const owner = await login(env.APP_PIN);
 let memberCount = 0;
 async function createMember(program, {screened = true, birthYear = 1990} = {}) {
-  const name = `Coach Path ${++memberCount}`;
-  const created = await form("/members", {action: "create", name, program}, owner);
+  const name = `coach-path-${++memberCount}@example.test`;
+  // Tone (megan) is a legacy template outside the member program picker;
+  // create a synthetic member on the default program, then assign Tone to
+  // that same synthetic in-memory account so /api/journal and /api/trainer
+  // serve the real Tone program.
+  const createdProgram = program === "megan" ? "rpe" : program;
+  const created = await form("/members", {action: "create", name, program: createdProgram}, owner);
   const html = await created.text();
   const pin = html.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
   assert.ok(pin, "member PIN issued");
+  if (program === "megan") {
+    const row = database.prepare("SELECT user_id FROM accounts WHERE display_name = ?").get(name);
+    assert.ok(row, "synthetic member row created");
+    database.prepare("UPDATE accounts SET program = ? WHERE user_id = ?").run("megan", row.user_id);
+    database.prepare("UPDATE entitlements SET program = ? WHERE user_id = ?").run("megan", row.user_id);
+  }
   const memberCookie = await login(pin);
-  const chosen = await fixture.select(memberCookie, program);
-  assert.equal(chosen.status, 303, "program selected");
-  const cookie = [memberCookie, responseCookie(chosen)].join("; ");
+  let cookie = memberCookie;
+  if (program !== "megan") {
+    const chosen = await fixture.select(memberCookie, program);
+    assert.equal(chosen.status, 303, "program selected");
+    cookie = [memberCookie, responseCookie(chosen)].join("; ");
+  }
   if (screened) {
     const response = await fixture.authorized(cookie, "/api/screening", {
       method: "POST", headers: {Origin: origin, "Content-Type": "application/json"},
@@ -122,6 +135,22 @@ function assertCaution(plan) {
   assert.equal(plan.tone, "recovery");
   assert.match(plan.action, cautionAction);
   assert.match(plan.evidence, /2 of your last 2 sessions recorded high effort \(above the prescribed RPE limit\)/);
+}
+function assertQuiet(plan) {
+  assert.equal(plan.tone, "plan");
+  assert.doesNotMatch(plan.action, cautionAction);
+  assert.doesNotMatch(plan.evidence, /recorded high effort/);
+}
+function preFlightFor(score) {
+  return {
+    readiness_score: score,
+    zone: score <= 2 ? "Recover" : score <= 4 ? "Manage" : score <= 6 ? "Steady" : score <= 8 ? "Sharp" : "Go",
+    tags: [], skipped: false, timestamp: "2026-12-01T18:00:00.000Z"
+  };
+}
+function realLimitFor(program, key, {band = "high", preFlight = null, screening = "fixed"} = {}) {
+  const [week, day] = key.split("-").map(Number);
+  return realRpeLimit(program, week, day, {band, preFlight, screening});
 }
 
 test("Foundry high day caps at 7 and warns at effort 8", async () => {
@@ -240,4 +269,138 @@ test("a saved workout limit is used when present", async () => {
   const {record, plan} = await readPlan(cookie, "rpe");
   assert.ok(record.workouts.every(workout => workout.rpeLimit === 7));
   assertCaution(plan);
+});
+
+test("RPE with Pre-Flight 1 uses real limit 5 and warns at effort 8", async () => {
+  const preFlight = preFlightFor(1);
+  const {record, plan} = await workoutCase("rpe", [
+    ["4-0", {band: "high", rpe: 8, extra: {preFlight}}],
+    ["5-0", {band: "high", rpe: 8, extra: {preFlight}}]
+  ]);
+  const expected = realLimitFor("rpe", "4-0", {band: "high", preFlight: 1});
+  assert.equal(expected, 5);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
+  assertCaution(plan);
+});
+
+test("RPE with Pre-Flight 3 uses real limit 7 and warns at effort 8", async () => {
+  const preFlight = preFlightFor(3);
+  const {record, plan} = await workoutCase("rpe", [
+    ["4-0", {band: "high", rpe: 8, extra: {preFlight}}],
+    ["5-0", {band: "high", rpe: 8, extra: {preFlight}}]
+  ]);
+  const expected = realLimitFor("rpe", "4-0", {band: "high", preFlight: 3});
+  assert.equal(expected, 7);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
+  assertCaution(plan);
+});
+
+test("Foundry with Pre-Flight 1 uses real limit 5 and warns at effort 7", async () => {
+  const preFlight = preFlightFor(1);
+  const {record, plan} = await workoutCase("essentials", [
+    ["4-0", {band: "high", rpe: 7, extra: {preFlight}}],
+    ["5-0", {band: "high", rpe: 7, extra: {preFlight}}]
+  ]);
+  const expected = realLimitFor("essentials", "4-0", {band: "high", preFlight: 1});
+  assert.equal(expected, 5);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
+  assertCaution(plan);
+});
+
+test("age 45 uncleared with Pre-Flight 1 uses real limit 5 and warns at effort 7", async () => {
+  const preFlight = preFlightFor(1);
+  const birthYear = new Date().getFullYear() - 45;
+  const {record, plan} = await workoutCase("rpe", [
+    ["4-0", {band: "high", rpe: 7, extra: {preFlight}}],
+    ["5-0", {band: "high", rpe: 7, extra: {preFlight}}]
+  ], {birthYear});
+  const expected = realLimitFor("rpe", "4-0", {band: "high", preFlight: 1, screening: "cleared45"});
+  assert.equal(expected, 5);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
+  assertCaution(plan);
+});
+
+test("IGNITION weeks 9-10 use real limits 6 and 7 and warn at effort 8", async () => {
+  for (const [week, expected] of [[8, 6], [9, 7]]) {
+    const {record, plan} = await workoutCase("ignition", [
+      [`${week}-0`, {band: "high", rpe: 8}],
+      [`${week}-1`, {band: "high", rpe: 8}]
+    ]);
+    const real = realLimitFor("ignition", `${week}-0`, {band: "high"});
+    assert.equal(real, expected);
+    assert.ok(record.workouts.every(workout => workout.rpeLimit === real));
+    assertCaution(plan);
+  }
+});
+
+test("IGNITION week 12 unload uses real limit 6 and warns at effort 8", async () => {
+  const {record, plan} = await workoutCase("ignition", [
+    ["11-0", {band: "high", rpe: 8}],
+    ["11-1", {band: "high", rpe: 8}]
+  ]);
+  const expected = realLimitFor("ignition", "11-0", {band: "high"});
+  assert.equal(expected, 6);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
+  assertCaution(plan);
+});
+
+test("PULSE week 16 unload uses real limit 6 and warns at effort 8", async () => {
+  const {record, plan} = await workoutCase("tut", [
+    ["15-0", {band: "high", rpe: 8}],
+    ["15-1", {band: "high", rpe: 8}]
+  ]);
+  const expected = realLimitFor("tut", "15-0", {band: "high"});
+  assert.equal(expected, 6);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
+  assertCaution(plan);
+});
+
+test("Tone weeks 9-10 at limit 7 stay quiet", async () => {
+  const {record, plan} = await workoutCase("megan", [
+    ["8-0", {band: "high", rpe: 7}],
+    ["9-0", {band: "high", rpe: 7}]
+  ]);
+  assert.equal(realLimitFor("megan", "8-0", {band: "high"}), 7);
+  assert.equal(realLimitFor("megan", "9-0", {band: "high"}), 7);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === 7));
+  assertQuiet(plan);
+});
+
+test("Tone weeks 13-14 at limit 8 stay quiet", async () => {
+  const {record, plan} = await workoutCase("megan", [
+    ["12-0", {band: "high", rpe: 8}],
+    ["13-0", {band: "high", rpe: 8}]
+  ]);
+  assert.equal(realLimitFor("megan", "12-0", {band: "high"}), 8);
+  assert.equal(realLimitFor("megan", "13-0", {band: "high"}), 8);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === 8));
+  assertQuiet(plan);
+});
+
+test("Tempered MID accessories at RPE 8 stay quiet at real limit 8", async () => {
+  const {record, plan} = await workoutCase("conjugate", [
+    ["4-0", {band: "mid", rpe: 8}],
+    ["5-0", {band: "mid", rpe: 8}]
+  ]);
+  const expected = realLimitFor("conjugate", "4-0", {band: "mid"});
+  assert.equal(expected, 8);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
+  assertQuiet(plan);
+});
+
+test("journal accepts validated saved limits and rejects invalid ones", async () => {
+  const cookie = await createMember("ignition");
+  await saveSessions(cookie, {
+    "4-0": workoutEntry({band: "high", rpe: 7, extra: {rpeLimit: 6}}),
+    "5-0": workoutEntry({band: "high", rpe: 7, extra: {rpeLimit: 6}})
+  });
+  const {record, plan} = await readPlan(cookie, "ignition");
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === 6));
+  assertCaution(plan);
+  const rejected = await fixture.journal(cookie, {
+    method: "PATCH",
+    headers: {Origin: origin, "Content-Type": "application/json"},
+    body: JSON.stringify({sessions: {"5-0": workoutEntry({band: "high", rpe: 8, extra: {rpeLimit: 11}})}})
+  });
+  assert.equal(rejected.status, 400, "Worker validates saved rpeLimit range");
 });
