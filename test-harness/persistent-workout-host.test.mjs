@@ -22,11 +22,18 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));origin="http://
 after(async()=>{await new Promise(r=>server.close(r));db.close();});
 const until=async(fn,limit=8000)=>{const start=Date.now();while(Date.now()-start<limit){if(await fn())return true;await new Promise(r=>setTimeout(r,40));}return false;};
 const signin=async pin=>(await fetch(origin+"/signin",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({pin}),redirect:"manual"})).headers.get("set-cookie")?.split(";")[0];
+// #264 account/journal context proofs: take them from the real served
+// page for this synthetic account, never mint or guess a token.
+const pageProof=async(cookie,name)=>{
+ const html=await(await fetch(origin+"/",{headers:{Cookie:cookie}})).text();
+ const proof=html.match(new RegExp('<meta name="'+name+'" content="([A-Za-z0-9_-]{43})"'))?.[1];
+ assert.ok(proof,"served "+name+" proof");return proof;
+};
 const createMember=async(owner,program,name="Synthetic "+program)=>{
  const html=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create",name,program}),redirect:"manual"})).text();
  const pin=html.match(/<strong>(\d{6})<\/strong>/)?.[1];assert.ok(pin,program);
  const cookie=await signin(pin);
- const screen=await(await fetch(origin+"/api/screening",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie,Origin:origin},body:JSON.stringify({birthYear:1990,underage:false,answers:[false,false,false,false,false,false,false],attested:true})})).json();
+ const screen=await(await fetch(origin+"/api/screening",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie,Origin:origin,"X-CGA-Account-Context":await pageProof(cookie,"account-context")},body:JSON.stringify({birthYear:1990,underage:false,answers:[false,false,false,false,false,false,false],attested:true})})).json();
  assert.equal(screen.status,"cleared");return cookie;
 };
 async function load(cookie,cache={},clock=null,path="/",observeStorage=false){
@@ -219,7 +226,7 @@ test("re-completing a set after rest expiry starts a new prescribed rest with no
   assert.deepEqual(Object.keys(w.eval(`currentRecord().sets[${JSON.stringify(logKey)}]`)).sort(),rowKeysBefore,"no duplicate set row");
   await w.eval("synchronizeJournal()");
   assert.ok(await until(()=>w.eval("!globalThis.cgaJournalSyncState().dirty")),"journal synced");
-  const stored=await(await fetch(origin+"/api/journal",{headers:{Cookie:cookie}})).json();
+  const stored=await(await fetch(origin+"/api/journal",{headers:{Cookie:cookie,"X-CGA-Journal-Context":await pageProof(cookie,"journal-context")}})).json();
   assert.deepEqual(Object.keys(stored.sessions),sessionKeysBefore,"stored journal keeps one workout record");
   assert.deepEqual(Object.keys(stored.sessions["0-0"].sets[logKey]).sort(),rowKeysBefore,"stored journal keeps one set row");
   assert.equal(stored.sessions["0-0"].sets[logKey][setIndex].done,true);
