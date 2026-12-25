@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Trophy awarding checks (v39).
 //
 // Part A (vm, real program + stats + trophies): threshold crossing is
@@ -114,7 +115,13 @@ function startServer() {
 }
 const server = await startServer();
 const json = { "Content-Type": "application/json", Origin: origin };
-const api = (path, init = {}) => fetch(origin + path, { ...init, headers: { ...(init.headers ?? {}) } });
+const contextFixture=httpFixture(origin);
+const api=(path,init={})=>{
+ if(init.headers?.["x-preview-no-auth"])return fetch(origin+path,init);
+ if(path==="/api/journal")return contextFixture.journal("",init);
+ if(path==="/api/achievements")return contextFixture.authorized("",path,init);
+ return fetch(origin+path,init);
+};
 const post = (body, headers = json) => api("/api/achievements", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
 const list = async () => (await (await api("/api/achievements")).json()).trophies;
 const patchJournal = patch => api("/api/journal", { method: "PATCH", headers: json, body: JSON.stringify(patch) });

@@ -502,6 +502,8 @@ async function appHandoffRedeem(request, env, url) {
 
 // ---- Assessment → program recommendation (shared engine) ----
 async function appAssessment(env, row, body) {
+  // Only the existing authorized coach correction may release an age hold.
+  if(row.underage)return json({error:"Account held by the age gate"},403);
   const answers = body?.answers;
   const checked = cgaProgramMatch.validate(answers);
   if (!checked.ok) return json({error:checked.error}, 400);
@@ -517,7 +519,8 @@ async function appAssessment(env, row, body) {
       .bind(answers.birthYear, row.user_id).run();
     return json(result);
   }
-  await env.DB.prepare("UPDATE accounts SET birth_year = ? WHERE user_id = ?").bind(answers.birthYear, row.user_id).run();
+  const adult=await env.DB.prepare("UPDATE accounts SET birth_year = ? WHERE user_id = ? AND underage = 0 RETURNING user_id").bind(answers.birthYear,row.user_id).first();
+  if(!adult)return json({error:"Account held by the age gate"},403);
   // The occupational readiness profile uses the same job tier.
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS readiness_profiles (user_id TEXT PRIMARY KEY NOT NULL,
     job_tier INTEGER CHECK(job_tier IN (1,2,3)), sleep_target_hrs REAL NOT NULL DEFAULT 8 CHECK(sleep_target_hrs>0),

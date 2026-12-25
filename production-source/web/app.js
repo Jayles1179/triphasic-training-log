@@ -426,7 +426,21 @@ function cgaPreflightPillHTML(record) {
   if (!z) return "";
   return `<button type="button" class="cga-preflight-pill" data-color="${z.color}" data-preflight-dismiss aria-label="Dismiss readiness status"><span>${p.zone} · ${p.readiness_score}/10${p.tags.length ? " ("+escapeHTML(p.tags.join(", "))+")" : ""}</span><span aria-hidden="true">×</span></button>`;
 }
+function cgaRecoveryNotice(){
+  const meta=name=>document.querySelector(`meta[name="${name}"]`)?.content??"";
+  const name=meta("workout-recovery-name"),week=Number(meta("workout-recovery-week")),day=Number(meta("workout-recovery-day")),href=meta("workout-recovery-link");
+  statusLine.textContent="";
+  if(name&&Number.isInteger(week)&&Number.isInteger(day)){
+    statusLine.append(`Finish or reset ${name} Week ${week+1}, Day ${day+1} before starting a new workout. `);
+    if(href){const link=document.createElement("a");link.href=href;link.textContent=`Open ${name} Week ${week+1}, Day ${day+1} to finish or reset it`;statusLine.append(link);}
+  }else statusLine.textContent="Finish or reset an existing unfinished workout in My programs before starting a new one.";
+}
+function cgaRecoveryStartAllowed(record=currentRecord()){
+  if(!document.querySelector('meta[name="workout-recovery-only"]')||sessionStatus(record)!=="Ready")return true;
+  cgaRecoveryNotice();return false;
+}
 function cgaStartWorkout() {
+  if(!cgaRecoveryStartAllowed())return;
     cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaEndStage=null;
     if (furnaceProgram) {
       persist(); render();
@@ -630,7 +644,7 @@ function escapeHTML(value) {
   ));
 }
 const keyFor = (week, day) => `${week}-${day}`;
-const recordFor = (week, day) => state.sessions[keyFor(week,day)] ?? {sets:{}, note:""};
+const recordFor = (week, day) => {const record=state.sessions[keyFor(week,day)];return record?.sets!=null?record:{note:"",...record,sets:{}};};
 const currentRecord = () => recordFor(state.week,state.day);
 const dose = exercise => exercise.id === "assisted" && !exercise.logKey ? "3 jumps or 4 pogos" :
   exercise.target === undefined ? "Max distance" : `${exercise.target} ${exercise.unit}`;
@@ -1123,8 +1137,8 @@ function sessionStatus(record) {
   if (record.finished) return "Finished";
   if (record.workoutStartedAt || record.workoutPausedAt != null || record.workoutElapsedMs != null) return "In progress";
   if (furnaceProgram && furnaceStarted(record)) return "In progress";
-  const hasResults = Object.values(record.sets).some(sets =>
-    Object.values(sets).some(row => validNumber(row.value) || validNumber(row.load)));
+  const hasResults = Object.values(record.sets ?? {}).some(sets =>
+    Object.values(sets ?? {}).some(row => row && (validNumber(row.value) || validNumber(row.load))));
   return hasResults ? "In progress" : "Ready";
 }
 function workoutAction(status) {
@@ -1951,7 +1965,7 @@ function occupationalResultHTML(record){
 // (pain 3+ days running) is added to the day when it comes back.
 function cgaReadinessSave(week, day, input) {
   if (previewActive() || typeof fetch !== "function") return;
-  fetch("/api/occupational-readiness", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) })
+  fetch("/api/occupational-readiness",{method:"POST",headers:{"Content-Type":"application/json",...accountContextHeaders()}, body: JSON.stringify(input) })
     .then(response => response.ok ? response.json() : null)
     .then(result => {
       if (!result || typeof result.id !== "string") return;
@@ -2995,10 +3009,11 @@ function cgaPaintEndFlow(panel) {
       </div>`;
     } else {
       const {summary,metrics}=cgaEndSummaryMetrics(record);
+      const finishCopy=typeof globalThis.cgaJournalFinishCopy==="function"?globalThis.cgaJournalFinishCopy():{eyebrow:"✓ Saved to your log",saved:"Session saved and syncing to your journal. Tap ✕ to close."};
       screen.innerHTML=`<div class="cga-end-inner">
         <button type="button" class="cga-end-close" data-cga-end-close aria-label="Close summary and return to programs"><span aria-hidden="true">✕</span></button>
         <div class="cga-end-head">
-          <p class="cga-end-eyebrow">✓ Saved to your log</p>
+          <p class="cga-end-eyebrow">${finishCopy.eyebrow}</p>
           <h2 id="cga-end-title" tabindex="-1">Workout complete</h2>
           <p class="cga-end-sub">${escapeHTML(session.name)}</p>
         </div>
@@ -3010,7 +3025,7 @@ function cgaPaintEndFlow(panel) {
           ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
           <div class="cga-end-body"></div>
         <div class="cga-fb" data-cga-fb hidden></div>
-        <p class="cga-end-saved">Session saved and syncing to your journal. Tap ✕ to close.</p>
+        <p class="cga-end-saved">${finishCopy.saved}</p>
         </div>
       </div>`;
     }
@@ -3689,6 +3704,7 @@ document.addEventListener("click", event => {
 function mutateCurrent() {
   const key = keyFor(state.week,state.day);
   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
+  record.sets ??= {}; // Only initialize missing sets when the member explicitly edits this record.
   if (triphasicProgram && !record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
     stampPlannedExerciseDefaults(getSession(state.week,state.day,record),record);
   if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
@@ -4656,6 +4672,7 @@ view.addEventListener("click",event=>{
     render();
     view.querySelector(`[data-day="${day}"]`).focus({preventScroll:true});
   } else if (button.id==="start-workout") {
+    if(!cgaRecoveryStartAllowed())return;
     if (cgaPreflightNeeded(currentRecord())) cgaOpenPreflight();
     else cgaStartWorkout();
   } else if (button.hasAttribute("data-rpe-start-now")) {
@@ -4666,6 +4683,7 @@ view.addEventListener("click",event=>{
     // Furnace circuit timer: start / pause / reset, persisted on the
     // record like the workout clock. Visual only — no sound, ever.
     if (currentRecord().finished) return;
+    if(button.dataset.circuitTimer==="start"&&!cgaRecoveryStartAllowed())return;
     const record = mutateCurrent();
     if (button.dataset.circuitTimer==="start" && !record.circuitStartedAt) {
       record.circuitStartedAt = Date.now();
@@ -4788,7 +4806,7 @@ view.addEventListener("click",event=>{
       }
     }
     else {
-      const hasSet = Object.values(record.sets).some(sets=>Object.values(sets).some(row=>validNumber(row.value)));
+      const hasSet = Object.values(record.sets ?? {}).some(sets=>Object.values(sets ?? {}).some(row=>row&&validNumber(row.value)));
       if (!hasSet && !record.workoutStartedAt && record.workoutElapsedMs == null &&
           !(furnaceProgram && furnaceStarted(record))) {
         return notify(furnaceProgram ?
@@ -4838,11 +4856,14 @@ view.addEventListener("click",event=>{
       healthExportOptOuts.delete(keyFor(state.week,state.day));
     }
     const saved = persist();
+    if (!saved && typeof globalThis.cgaJournalFlagStorageFailure === "function") globalThis.cgaJournalFlagStorageFailure();
+    const held = typeof globalThis.cgaJournalActionInfo === "function" && globalThis.cgaJournalActionInfo().active;
     // Finish lands on the full-screen summary; Reopen clears it. The
     // save/sync/Apple Health sequence below is unchanged, and the
     // overlay covers the Finish button so a second tap cannot
-    // double-save or double-send.
-    if (record.finished && saved) {
+    // double-save or double-send. A storage failure still shows the
+    // summary so the member sees the Keep-this-tab-open warning.
+    if (record.finished && (saved || held)) {
       cgaEndStage="summary"; cgaEndSession=keyFor(state.week,state.day);
       cgaEndFocusPending=true; cgaFinishing=false;
     } else if (!record.finished) cgaEndStage=null;
@@ -5031,8 +5052,17 @@ try {
     document.querySelector(".top-inner")?.append(controlLink);
   }
 } catch { /* journal.js not loaded (harness) */ }
+function applyDirectWorkout(){
+  const params=new URLSearchParams(location.search);
+  if(!params.has("week")||!params.has("day"))return;
+  const week=Number(params.get("week")),day=Number(params.get("day"));
+  const totalWeeks=typeof CGA_TOTAL_WEEKS!=="undefined"?CGA_TOTAL_WEEKS:weeks.length;
+  if(!Number.isInteger(week)||!Number.isInteger(day)||week<0||week>=totalWeeks||day<0||day>=days.length)return;
+  state.week=week;state.day=day;landingTouched=true;
+}
 settleStaleWorkouts();
 applyLanding();
+applyDirectWorkout();
 bootWeek = state.week;
 bootDay = state.day;
 renderWorkoutView();

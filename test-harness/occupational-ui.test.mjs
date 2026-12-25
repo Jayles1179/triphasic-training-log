@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -61,7 +62,7 @@ test("built Worker: every daily check-in is scored with Readiness Rubric v2, sav
    assert.match(d.querySelector(".rpe-band-banner").textContent,/Readiness score 48\/100 \(Tier 3\): RPE capped at 7/);
    let log, status, saved;
    for(let n=0;n<40;n++){
-     const response=await fetch(origin+"/api/journal",{headers:{Cookie:cookie}});
+     const response=await httpFixture(origin).journal(cookie);
      status=response.status;log=await response.json();
      saved=Object.values(log.sessions??{}).find(r=>r.band==="mid"&&r.computedBand==="mid"&&r.readinessScore?.tier===3&&typeof r.occupationalCheckin==="string");
      if(saved)break;
@@ -70,9 +71,9 @@ test("built Worker: every daily check-in is scored with Readiness Rubric v2, sav
    assert.ok(saved,"Journal verification failed: HTTP "+status+"; UI "+d.querySelector("#journal-status")?.textContent);
    assert.deepEqual({version:saved.readinessScore.version,total:saved.readinessScore.total,limited:saved.readinessScore.limited,jobTier:saved.readinessScore.jobTier},{version:"readiness-v2",total:48,limited:false,jobTier:3});
    assert.equal(saved.occupationalTier,undefined,"strength templates keep their own level: no band limit stamped");
-   const checkins=await (await fetch(endpoint,{headers:{Cookie:cookie}})).json();
+   const checkins=await (await httpFixture(origin).authorized(cookie,"/api/occupational-readiness",{},"account")).json();
    assert.equal(checkins.checkins.length,1);
    assert.equal(checkins.checkins[0].tier,3);assert.equal(Math.round(checkins.checkins[0].total),48);assert.equal(checkins.checkins[0].hold,false);
-   assert.equal((await (await fetch(endpoint,{headers:{Cookie:other}})).json()).checkins.length,0);
+   assert.equal((await (await httpFixture(origin).authorized(other,"/api/occupational-readiness",{},"account")).json()).checkins.length,0);
  }finally{dom?.window.close();await new Promise(resolve=>server.close(resolve));db.close();}
 });

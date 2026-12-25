@@ -1890,3 +1890,63 @@ body.cga-coach-sheet .cga-coach-body{flex:1 1 auto;min-height:0;overflow-y:auto;
 .cga-coach-x{position:absolute;top:8px;right:10px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--line,#45607A);background:transparent;color:inherit;font:inherit;font-size:1.1rem;font-weight:800;cursor:pointer;z-index:3}
 .cga-coach-x:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:2px}
 body.cga-coach-sheet .pulse-pt-bubble:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:3px}
+
+/* R3 (#260): the conflict review is a readable fixed panel, not a one-line
+   header status. Text wraps, each exercise gets its own row, and the panel
+   scrolls when the two versions are long. Choices stay at least 44px. */
+#journal-status.journal-conflict-open{position:fixed;z-index:130;left:50%;top:8px;transform:translateX(-50%);width:min(560px,calc(100% - 16px));max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;text-align:left;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;background:#0C1828;color:#FFFFFF;border:1px solid #65B8F4;border-radius:12px;padding:12px;font-size:.88rem;line-height:1.45;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#journal-status.journal-conflict-open .journal-version-summary{margin:4px 0 10px;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.journal-version-summary p.journal-summary-line{margin:0 0 4px;white-space:normal;overflow-wrap:anywhere}
+.journal-version-summary p.journal-exercise-line{margin:0 0 4px;padding-left:8px;border-left:2px solid #65B8F4;white-space:normal;overflow-wrap:anywhere}
+.journal-version-summary p.journal-note-line{white-space:pre-wrap;overflow-wrap:anywhere}
+#journal-status.journal-conflict-open .journal-choice-warning{margin:10px 0 6px;white-space:normal;overflow-wrap:anywhere;color:#FFFFFF}
+#journal-status.journal-conflict-open details{margin:8px 0 12px;min-width:0}
+#journal-status.journal-conflict-open summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+#journal-status.journal-conflict-open summary::after{content:"▾";margin-left:auto;padding-left:8px;font-size:.95rem;line-height:1;flex:none}
+#journal-status.journal-conflict-open details[open]>summary::after{content:"▴"}
+#journal-status.journal-conflict-open button{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:10px 12px;border-radius:8px;border:1px solid #65B8F4;background:#132A42;color:#FFFFFF;font-weight:700;text-align:center}
+#journal-status.journal-conflict-open button[aria-pressed="true"]{background:#65B8F4;color:#0C1828}
+#journal-status.journal-conflict-open button:disabled{opacity:.55}
+#journal-status.journal-conflict-open a{display:inline-block;min-height:44px;padding:10px 0}
+/* A1 (#260): every status that needs the member to act stays visible at every
+   width, including the conflict review and every journalHold warning. Those
+   messages wrap to show their full text and the help link instead of being
+   hidden or cut off at phone widths. Routine statuses ("Log synced") stay
+   compact and can be hidden below 341px. */
+#journal-status.journal-action{display:block}
+#journal-status.journal-action:not(.journal-conflict-open){flex:1 1 100%;width:100%;min-width:0;text-align:left;font-size:.8rem;line-height:1.4;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#journal-status.journal-action:not(.journal-conflict-open) a{display:inline-block;min-height:44px;padding:10px 0;color:var(--accent);text-decoration:underline}
+/* A2 (#260): during a workout and on the finish screen, #journal-status sits
+   inside header.top (hidden in takeover) or under the fixed finish screen.
+   Action-needed statuses surface as a short in-flow notice at the top of the
+   page (workout) or just below the finish heading and close button (finish).
+   The full warning or conflict review opens in place only when the member
+   taps the notice, so set inputs, timer bar, Finish, Coach, the heading and
+   the close button stay clear. */
+#journal-action-dock{display:block;min-width:0}
+#journal-action-dock[hidden]{display:none!important}
+body.cga-takeover #journal-action-dock,body.cga-lookback #journal-action-dock{flex:0 0 auto;width:100%;padding:8px 12px 0}
+/* A3/A4 (#260): on both finish steps the notice is in the scroll flow below
+   the heading and above the cards or notes textarea. It takes its own space,
+   so one- and two-line text never covers a card, field or control. */
+body.cga-end-summary #journal-action-dock,body.cga-end-notes #journal-action-dock{position:static;z-index:auto;left:auto;transform:none;top:auto;width:100%;max-height:none;overflow:visible;flex:0 0 auto;margin:0}
+#journal-action-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:10px 12px;text-align:left;border:1px solid #F5B04C;border-radius:10px;background:#3B2A10;color:#FFE2B0;font:inherit;font-weight:750;line-height:1.3;overflow-wrap:anywhere}
+#journal-action-notice:focus-visible{outline:3px solid #65B8F4;outline-offset:2px}
+#journal-action-notice .journal-notice-cue{flex:none;font-size:1rem;line-height:1}
+#journal-action-notice[aria-expanded="true"] .journal-notice-cue{transform:rotate(180deg)}
+#journal-action-panel{margin-top:8px;min-width:0}
+#journal-action-panel[hidden]{display:none!important}
+#journal-action-dock #journal-status{display:block;width:100%;min-width:0;max-width:none;position:static;left:auto;top:auto;transform:none;z-index:auto;max-height:none;overflow:visible;margin:0;text-align:left;font-size:.84rem;line-height:1.45;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;background:#0C1828;color:#FFFFFF;border:1px solid #65B8F4;border-radius:10px;padding:10px 12px;box-shadow:none}
+#journal-action-dock #journal-status.journal-action a{display:inline-block;min-height:44px;padding:10px 0;color:#7CC4FF;text-decoration:underline}
+/* On the finish screen the header status stays behind the overlay; only the
+   dock copy inside #journal-action-panel may show there. */
+body.cga-end-summary header.top #journal-status,body.cga-end-notes header.top #journal-status{display:none!important}
+
+/* A2 (#260) mobile workout: the body is a fixed 100dvh column during a
+   focused workout, so the action notice takes its own row above the workout
+   and the workout panel fills the remaining height. Nothing is covered. */
+@media(max-width:600px){
+  body.cga-takeover:not(.cga-circuit)>#journal-action-dock{width:100%;padding:6px 10px 0}
+  body.journal-action-active.cga-takeover:not(.cga-circuit){display:flex;flex-direction:column}
+  body.journal-action-active.cga-takeover:not(.cga-circuit)>main.shell{flex:1 1 0;height:auto;min-height:0}
+}

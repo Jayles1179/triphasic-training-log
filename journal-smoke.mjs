@@ -43,16 +43,34 @@ const cookie = setCookie.split(';')[0];
 const auth = { headers: { Cookie: cookie } };
 
 // --- The journal, behind the gate ---
-const patch = body => fetch(endpoint, {
-  method: 'PATCH',
-  headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie },
-  body: JSON.stringify(body)
-});
-
 const shell = await fetch(origin + '/', auth);
 assert.equal(shell.status, 200);
-assert.match(await shell.text(), /name="journal-account" content="jason"/);
-assert.deepEqual(await (await fetch(endpoint, auth)).json(), { sessions: {}, conditioning: {} });
+const shellHTML = await shell.text();
+assert.match(shellHTML, /name="journal-account" content="jason"/);
+const context = shellHTML.match(/<meta name="journal-context" content="([A-Za-z0-9_-]{43})">/)?.[1];
+assert.match(context ?? '', /^[A-Za-z0-9_-]{43}$/, 'served disposable journal context');
+const unbound = await fetch(endpoint, auth);
+assert.equal(unbound.status, 409);
+assert.equal((await unbound.json()).code, 'JOURNAL_CONTEXT_CHANGED');
+const journalAuth = { headers: { Cookie: cookie, 'X-CGA-Journal-Context': context } };
+const read = async () => {
+  const response = await fetch(endpoint, journalAuth);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('X-CGA-Journal-Revision') ?? '', /^[A-Za-z0-9_-]{43}$/, 'server-issued journal revision');
+  return response;
+};
+const patch = async body => {
+  const before = await read();
+  const revision = before.headers.get('X-CGA-Journal-Revision');
+  await before.text();
+  return fetch(endpoint, {
+    method: 'PATCH',
+    headers: { ...journalAuth.headers, Origin: origin, 'Content-Type': 'application/json', 'X-CGA-Journal-Revision': revision },
+    body: JSON.stringify(body)
+  });
+};
+
+assert.deepEqual(await (await read()).json(), { sessions: {}, conditioning: {} });
 
 const first = await patch({
   sessions: { '0-0': { sets: { squat: {
@@ -65,14 +83,14 @@ const second = await patch({
   conditioning: { '2026-11-25': { activity: 'Run', minutes: '20', week: 0 } }
 });
 assert.equal(second.status, 200);
-const result = await (await fetch(endpoint, auth)).json();
+const result = await (await read()).json();
 assert.deepEqual(result.sessions['0-0'].sets.squat, {
   0: { load: '215', value: '3', rpe: '6.5', done: true }, 1: { load: '220' }
 });
 assert.equal(result.conditioning['2026-11-25'].activity, 'Run');
 assert.equal((await patch({ unexpected: true })).status, 400);
 assert.equal((await patch({ sessions: { '0-0': { finished: null } } })).status, 200);
-const reopened = await (await fetch(endpoint, auth)).json();
+const reopened = await (await read()).json();
 assert.equal(reopened.sessions['0-0'].finished, undefined);
 assert.equal(reopened.sessions['0-0'].sets.squat['0'].done, true);
 console.log('PASS: PIN gate (401 signed out, wrong PIN rejected, sign-in cookie issued), Worker shell, journal writes, merged changes, retained draft, validation and reopening');

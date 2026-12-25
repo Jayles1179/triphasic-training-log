@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Restart day, old-plan cleanup and the Swap exercise button on the set card
 // (Jason, 2026-12-13). Drives the REAL app (served by ../local-preview.mjs
 // from the production build) in jsdom.
@@ -58,7 +59,7 @@ try {
   const doc = window.document;
   const click = el => el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
   const takeover = () => doc.body.classList.contains("cga-takeover");
-  const journal = () => nodeFetch(origin + "/api/journal", { headers: { Origin: origin } }).then(r => r.json());
+  const journal=()=>httpFixture(origin).journal("",{headers:{Origin:origin}}).then(r=>r.json());
   await until(() => doc.querySelector("#start-workout"), 8000);
 
   // --- Old-plan cleanup: a day started before 8-week cycles, nothing logged ---

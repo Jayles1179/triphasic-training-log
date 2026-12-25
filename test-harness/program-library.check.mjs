@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // Program library checks (Jason, 2026-12-18).
 //
 // Spins up the REAL built worker with its own in-memory D1 and the real
@@ -170,7 +171,7 @@ try {
 
   // Personalized intake: actual routing, private POST, account-scoped save, no grants.
   const fields = {units:"imperial",birthYear:"2003",heightFt:"6",heightIn:"1",weightLb:"200",pathway:"sport",sport:"football",goals:"sport",experience:"intermediate",jobTier:"1",equipment:"full_gym",daysPerWeek:"3",minutes:"60"};
-  const postProfile = (cookie, answers, requestOrigin=origin, referer) => fetch(origin+"/programs/profile-match",{method:"POST",headers:{Cookie:cookie,Origin:requestOrigin,"Content-Type":"application/x-www-form-urlencoded",...(referer ? {Referer:referer} : {})},body:new URLSearchParams(answers),redirect:"manual"});
+  const postProfile=(cookie,answers,requestOrigin=origin,referer)=>memberFixture((path,init)=>fetch(origin+path,init),origin).finder(cookie,answers,{headers:{Cookie:cookie,Origin:requestOrigin,"Content-Type":"application/x-www-form-urlencoded",...(referer?{Referer:referer}:{})}});
   check("intake has private POST and demographic fields", finderForm.includes('action="/programs/profile-match"') && ["birthYear","heightFt","weightLb","pathway","sport","minutes","jobTier"].every(name=>finderForm.includes('name="'+name+'"')));
   const athleteCard=await (await postProfile(sam,fields)).text();
   check("college football profile leads to existing Athlete template", athleteCard.includes("Your best fit")&&athleteCard.includes('href="/programs?p=athlete"'));
@@ -183,16 +184,20 @@ try {
   const busy={...fields,birthYear:"1980",pathway:"work",sport:"none",goals:"conditioning",jobTier:"3",equipment:"dumbbells",daysPerWeek:"2",minutes:"20"};
   const busyCard=await (await postProfile(jason,busy)).text();
   check("short, physically demanding life leads to FURNACE circuit; coach preview not saved", busyCard.includes("Your best fit")&&busyCard.includes("FURNACE")&&database.prepare("SELECT COUNT(*) AS n FROM member_profiles WHERE user_id='jason'").get().n===0);
-  const minor = await (await postProfile(sam,{...fields,birthYear:String(new Date().getFullYear()-16)})).text();
-  check("minor intake does not recommend a workout or overwrite the saved profile",minor.includes("adults 18")&&!minor.includes("Your best fit")&&JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='" + idOf("Sam Sprint") + "'").get().profile).birthYear===2003);
   check("cross-origin and control preview profile submissions are refused",(await postProfile(sam,fields,"https://untrusted.example")).status===403&&(await postProfile(sam,fields,origin,origin+"/control/preview/rpe")).status===403);
 
   // (f) plain language in what members read first.
   const jargon = ["deploys the tier", "score the day", "multiplanar", "unilateral strength", "contrast pairs", "waved speed work", "AMRAP, EMOM", "intelligent coaching and adaptive"];
-  const shellText = await (await get("/programs?p=furnace", sam).then(r => get("/", sam + "; " + (r.headers.get("set-cookie") ?? "").split(";")[0]))).text();
+  const fixture=memberFixture((path,init)=>fetch(origin+path,init),origin);
+  const selection=await fixture.select(sam,"furnace");
+  check("(f) explicit program confirmation succeeds",selection.status===303);
+  const shellText=await (await get("/",sam+"; "+(selection.headers.get("set-cookie")??"").split(";")[0])).text();
   check("(f) the picker, finder and program pages carry none of the old jargon", jargon.every(term => !picker.includes(term) && !finderResult.includes(term) && !shellText.includes(term)),
     jargon.filter(term => picker.includes(term) || shellText.includes(term)).join());
   check("(f) the program page explains the clock in plain words", shellText.includes("20 minutes on a strong day"));
+  // The durable age hold now stays on this account; run it after the adult selection checks.
+  const minor = await (await postProfile(sam,{...fields,birthYear:String(new Date().getFullYear()-16)})).text();
+  check("minor intake does not recommend a workout or overwrite the saved profile",(minor.includes("Adults only")||minor.includes("adults 18"))&&!minor.includes("Your best fit")&&JSON.parse(database.prepare("SELECT profile FROM member_profiles WHERE user_id='" + idOf("Sam Sprint") + "'").get().profile).birthYear===2003&&database.prepare("SELECT underage FROM accounts WHERE user_id='" + idOf("Sam Sprint") + "'").get().underage===1);
 
 } finally {
   server.close();

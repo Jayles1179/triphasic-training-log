@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // Stay signed in (Jason, 2026-12-14): a member enters the PIN once and is
 // not asked again until their service is renewed (New PIN) or they are
 // given a new program. Spins up the REAL built worker with its own
@@ -86,7 +87,8 @@ async function openDoor(cookie) {
     askedForPin: response.status === 200 && text.includes('name="pin"') };
 }
 const goesStraightIn = door => door.status === 303 && door.location === "/" && !door.askedForPin;
-const journalStatus = cookie => fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.status);
+const fixture=memberFixture((path,init)=>fetch(origin+path,init),origin);
+const journalStatus = cookie => fixture.journal(cookie).then(r=>r.status);
 const postMembers = (cookie, fields) => fetch(origin + "/members", {
   method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie },
   body: new URLSearchParams(fields), redirect: "manual"
