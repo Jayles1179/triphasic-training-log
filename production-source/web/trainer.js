@@ -49,7 +49,7 @@ async function trainerLoad(refresh = false) {
   trainerState.loading = true;
   trainerState.error = "";
   try {
-    const response = await fetch("/api/trainer", {cache:"no-store"});
+    const response = await fetch("/api/trainer",{cache:"no-store",headers:journalContextHeaders()});
     if (!response.ok) throw new Error();
     const record = await response.json();
     if (trainerState.record === previous && !trainerState.pending) trainerState.record = record;
@@ -395,7 +395,7 @@ async function trainerSave(form) {
       trainerState.requestId = "";
       return;
     }
-    const response = await fetch("/api/trainer", {method:"POST", headers:{"Content-Type":"application/json"},
+    const response = await fetch("/api/trainer",{method:"POST",headers:{"Content-Type":"application/json",...journalContextHeaders()},
       body:JSON.stringify(entry)});
     if (!response.ok) {
       if (response.status === 409) throw new Error("Open the assigned program again before saving.");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {JSDOM} from "jsdom";
+import {mockJournalResponse} from "./mock-journal-response.mjs";
 
 export async function checkVoiceSet(html, origin) {
   let attempt;
@@ -24,12 +25,11 @@ export async function checkVoiceSet(html, origin) {
       window.fetch = async (path, init) => {
         // Isolate the journal while running the actual served app, even on production.
         if (path === "/api/journal") {
-          if (init?.method === "PATCH") {
-            const patch = JSON.parse(init.body);
+          return mockJournalResponse(window,remote,init,patch=>{
             patches.push(patch);
-            remote = window.mergeJournal(remote, patch);
-          }
-          return Response.json(remote);
+            remote=window.mergeJournal(remote,patch);
+            return remote;
+          });
         }
         return new Response(null, {status:404});
       };

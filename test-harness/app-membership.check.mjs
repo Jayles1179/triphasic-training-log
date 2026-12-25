@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // App Store membership checks (iOS subscription backend).
 //
 // Runs the REAL built worker against an in-memory D1 and proves, end to end:
@@ -86,6 +87,12 @@ async function call(path, { method = "GET", body, token, cookie, origin, host = 
   try { data = JSON.parse(text); } catch { /* html */ }
   return { status: response.status, headers: response.headers, text, data };
 }
+const appFixture = memberFixture((path,init)=>worker.fetch(new Request(APP+path,init),env),APP);
+async function accountCall(path, cookie, body) {
+  const response = await appFixture.authorized(cookie,path,{method:"POST",headers:{Origin:APP,"Content-Type":"application/json"},body:JSON.stringify(body)},"account");
+  const text = await response.text(); let data = null; try { data = JSON.parse(text); } catch { /* html */ }
+  return {status:response.status, headers:response.headers, text, data};
+}
 const BUNDLE = "fit.cgaathletics.app";
 const PRODUCT = "fit.cgaathletics.membership.monthly";
 const DAY = 86400000;
@@ -169,12 +176,19 @@ check("pending clearance stays restricted to all-level programs",
   footballPending.data.program === "functional" && footballPending.data.screeningRequired !== true &&
   footballPending.data.alternatives.every(id => ["essentials", "functional", "tut", "furnace"].includes(id)));
 const footballCookie = "triphasic_session=" + F.token;
-const clearedScreen = await call("/api/screening", { method:"POST", cookie:footballCookie,
-  body:{ birthYear:1990, answers:[false,false,false,false,false,false,false], attested:true } });
+// The web screening endpoint now requires account proof from the served shell.
+// Give F a synthetic Sandbox trial to open that shell, then remove the row so
+// the later business-dashboard fixtures keep their original counts.
+const footballBuy = await call("/api/app/transactions", { method:"POST", token:F.token,
+  body:{ signedTransactions:[jws(tx({ original:"2000000000000902", token:F.appAccountToken, offerType:1, expires:clock + 7 * DAY, environment:"Sandbox" }))] } });
+check("football member can open the served shell for screening", footballBuy.data?.membership?.entitled === true);
+const clearedScreen = await accountCall("/api/screening", footballCookie,
+  { birthYear:1990, answers:[false,false,false,false,false,false,false], attested:true });
 const footballMe = await call("/api/app/me", { token:F.token });
 check("clearing screening updates the app recommendation to Athlete without a new assessment",
   clearedScreen.status === 200 && clearedScreen.data.status === "cleared" && footballMe.data.assessment.program === "athlete" &&
   footballMe.data.assessment.screeningRequired !== true, JSON.stringify(footballMe.data.assessment).slice(0, 160));
+database.prepare("DELETE FROM apple_subscriptions WHERE original_transaction_id = ?").run("2000000000000902");
 
 // ---- (e) gating before purchase ----
 const cookieA = "triphasic_session=" + A.token;
@@ -205,10 +219,10 @@ const appPicker = await call("/programs", { cookie: cookieA });
 check("trial: the program library lists every category with the latest recommendation first",
   appPicker.text.includes("RECOMMENDED FOR YOU") && appPicker.text.includes("Speed, Power &amp; Sport") &&
   appPicker.text.slice(appPicker.text.indexOf("RECOMMENDED FOR YOU") - 200, appPicker.text.indexOf("RECOMMENDED FOR YOU")).includes("p=functional"));
-check("trial: journal API open", (await call("/api/journal", { cookie: cookieA })).status === 200);
+const fixture=memberFixture((path,init)=>worker.fetch(new Request(APP+path,init),env),APP);
+check("trial: journal API open", (await fixture.journal(cookieA)).status===200);
 // log a workout while entitled
-const patch = await worker.fetch(new Request(APP + "/api/journal", { method: "PATCH", headers: { Cookie: cookieA, Origin: APP, "Content-Type": "application/json" },
-  body: JSON.stringify({ sessions: { "0-0": { finished: new Date().toISOString(), note: "first" } } }) }), env);
+const patch=await fixture.journal(cookieA,{method:"PATCH",headers:{Origin:APP,"Content-Type":"application/json"},body:JSON.stringify({sessions:{"0-0":{finished:new Date().toISOString(),note:"first"}}})});
 check("trial: a workout is logged", patch.status === 200);
 me = await call("/api/app/me", { token: A.token });
 check("me reports completed workouts (for the review prompt)", me.data.completedWorkouts === 1);
@@ -358,13 +372,13 @@ const c2Answers = answers({ birthYear:new Date().getFullYear() - 30, pathway:"st
   experience:"advanced", goals:["strength"], equipment:"full_gym", daysPerWeek:4, minutes:60, limitations:["none"] });
 const c2Cookie = C2 ? "triphasic_session=" + C2.token : "";
 const c2Assess = C2 ? await call("/api/app/assessment", { method:"POST", token:C2.token, body:{ answers:c2Answers } }) : { data:null };
-const c2Patch = C2 ? await worker.fetch(new Request(APP + "/api/journal", { method:"PATCH", headers:{ Cookie:c2Cookie, Origin:APP, "Content-Type":"application/json" },
-  body:JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Tempered only" } } }) }), env) : { status:0 };
+const c2Patch = C2 ? await appFixture.journal(c2Cookie, { method:"PATCH", headers:{ Origin:APP, "Content-Type":"application/json" },
+  body:JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Tempered only" } } }) }) : { status:0 };
 check("N1 setup: new member's first assessment sets home Tempered and logs a Tempered workout",
   !!C2 && c2Assess.data?.program === "conjugate" && accountProgram(C2.account.id)?.program === "conjugate" && c2Patch.status === 200);
 const c2PendingBefore = C2 ? homeProgramAndLogs(C2.account.id) : "";
-const c2Pending = C2 ? await call("/api/screening", { method:"POST", cookie:c2Cookie,
-  body:{ birthYear:c2Answers.birthYear, answers:[true,false,false,false,false,false,false], attested:true } }) : { data:null };
+const c2Pending = C2 ? await accountCall("/api/screening", c2Cookie,
+  { birthYear:c2Answers.birthYear, answers:[true,false,false,false,false,false,false], attested:true }) : { data:null };
 const c2PendingMe = C2 ? await call("/api/app/me", { token:C2.token }) : { data:null };
 check("N1 case 2: pending clearance changes only the recommendation; home Tempered log stays identical",
   !!C2 && c2Pending.data?.status === "pending_clearance" && accountProgram(C2.account.id)?.program === "conjugate" &&
@@ -374,15 +388,15 @@ check("N1 case 2: pending clearance changes only the recommendation; home Temper
 const c2PendingHome = C2 ? await call("/", { cookie:c2Cookie }) : { text:"" };
 check("N1 case 2: pending clearance still opens home Tempered under existing effort caps",
   !!C2 && c2PendingHome.text.includes("program-conjugate.js") && !c2PendingHome.text.includes("program-essentials.js"));
-const c2Choose = C2 ? await call("/programs?p=essentials", { cookie:c2Cookie }) : { headers:new Headers(), status:0 };
+const c2Choose = C2 ? await appFixture.select(c2Cookie, "essentials") : { headers:new Headers(), status:0 };
 const c2ProgramCookie = c2Choose.headers.getSetCookie().map(value => value.split(";")[0]).find(value => value.startsWith("triphasic_program=essentials.")) ??
   (c2Choose.headers.get("Set-Cookie") ?? "").split(";")[0];
 const c2FoundryCookie = c2ProgramCookie.startsWith("triphasic_program=essentials.") ? c2Cookie + "; " + c2ProgramCookie : "";
-const c2FoundryPatch = C2 && c2FoundryCookie ? await worker.fetch(new Request(APP + "/api/journal", { method:"PATCH", headers:{ Cookie:c2FoundryCookie, Origin:APP, "Content-Type":"application/json" },
-  body:JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Foundry only" } } }) }), env) : { status:0 };
+const c2FoundryPatch = C2 && c2FoundryCookie ? await appFixture.journal(c2FoundryCookie, { method:"PATCH", headers:{ Origin:APP, "Content-Type":"application/json" },
+  body:JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Foundry only" } } }) }) : { status:0 };
 const c2ClearBefore = C2 ? homeProgramAndLogs(C2.account.id) : "";
-const c2Cleared = C2 ? await call("/api/screening", { method:"POST", cookie:c2Cookie,
-  body:{ birthYear:c2Answers.birthYear, answers:[false,false,false,false,false,false,false], attested:true } }) : { data:null };
+const c2Cleared = C2 ? await accountCall("/api/screening", c2Cookie,
+  { birthYear:c2Answers.birthYear, answers:[false,false,false,false,false,false,false], attested:true }) : { data:null };
 const c2AfterClear = C2 ? n1Snapshot(C2.account.id) : "";
 const c2ClearedMe = C2 ? await call("/api/app/me", { token:C2.token }) : { data:null };
 let c2Bare = {}, c2Foundry = {};

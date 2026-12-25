@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Two-account checks for the multi-account release (v23).
 //
@@ -105,8 +106,8 @@ async function signin(origin, pin) {
   return { status: response.status, cookie: (response.headers.get("set-cookie") ?? "").split(";")[0] };
 }
 const getJournal = (origin, cookie) =>
-  fetch(origin + "/api/journal", { headers: { Cookie: cookie } }).then(r => r.json());
-const patchJournal = (origin, cookie, body) => fetch(origin + "/api/journal", {
+  httpFixture(origin).journal(cookie).then(r=>r.json());
+const patchJournal = (origin, cookie, body) => httpFixture(origin).journal(cookie, {
   method: "PATCH",
   headers: { Origin: origin, "Content-Type": "application/json", Cookie: cookie },
   body: JSON.stringify(body)

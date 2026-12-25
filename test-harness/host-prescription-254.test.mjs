@@ -5,7 +5,6 @@ import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 
 import { readFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { JSDOM } from "jsdom";
 
@@ -24,7 +23,7 @@ async function until(fn, timeout = 8000, step = 25) {
 }
 
 // ---------- Parts B + C ----------
-execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" });
+// CI builds once before parallel harness tests. Do not rewrite its shared bundle here.
 const workerSource = await readFile(SOURCE_DIR + "dist/server/index.js", "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"));
 const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf8");
@@ -217,7 +216,9 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
     const created=await (await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create",name:"Synthetic Tempered",program:"conjugate"}),redirect:"manual"})).text();
     const pin=created.match(/<strong>(\d{6})<\/strong>/)?.[1];assert.ok(pin);
     const cookie=await signin(pin);
-    const screened=await(await fetch(origin+"/api/screening",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie,Origin:origin},body:JSON.stringify({birthYear:1990,underage:false,answers:[false,false,false,false,false,false,false],attested:true})})).json();
+    const shell=await(await fetch(origin+"/",{headers:{Cookie:cookie}})).text();
+    const accountContext=shell.match(/<meta name="account-context" content="([A-Za-z0-9_-]{43})">/)?.[1];assert.ok(accountContext,"signed-in shell exposes account context for the screening POST");
+    const screened=await(await fetch(origin+"/api/screening",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie,Origin:origin,"X-CGA-Account-Context":accountContext},body:JSON.stringify({birthYear:1990,underage:false,answers:[false,false,false,false,false,false,false],attested:true})})).json();
     assert.equal(screened.status,"cleared");
     tempered=await loadApp(cookie);
     const t=tempered.window;

@@ -73,7 +73,7 @@ async function trainerRecord(env, account) {
   return {checkins, workouts, entitlements};
 }
 
-async function trainerAPI(request, env, account, url) {
+async function trainerAPI(request,env,account,url,resolved) {
   if (request.method === "GET") return json(await trainerRecord(env, account));
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
   if (request.headers.get("Origin") !== url.origin ||
@@ -85,10 +85,8 @@ async function trainerAPI(request, env, account, url) {
   let entry;
   try { entry = JSON.parse(source); } catch { return json({error:"Invalid JSON"}, 400); }
   if (!validTrainerEntry(entry)) return json({error:"Invalid check-in fields"}, 400);
-  const resolved = account.member ? await resolveMemberProgram(request, env, account)
-    : {kind:"one", program:account.program};
-  if (resolved.kind !== "one" || entry.program !== resolved.program)
-    return json({error:"Open this program before saving a check-in."}, 409);
+  if(resolved?.kind!=="one"||entry.program!==resolved.program||!journalSlotForProgram(entry.sessionKey,resolved.program))
+    return json({error:"Open this program before saving a check-in."},409);
 
   const {fit, barrier, focus, goal, minutes} = entry;
   const profile = {fit, barrier, focus, goal, minutes, illness:entry.illness ?? null,
@@ -109,11 +107,14 @@ async function trainerAPI(request, env, account, url) {
   const plan = trainerPlan(profile, resolved.program, workouts, {profile:about, screening});
   await env.DB.prepare(trainerCheckinTable).run();
   // A retry after a network interruption uses the same ID and records only once.
+  const values=[account.id,entry.id,resolved.program,entry.sessionKey,new Date().toISOString(),JSON.stringify(profile),JSON.stringify(plan)];
+  const condition=account.member?`EXISTS(SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
+     WHERE a.user_id=?1 AND a.session_hash=?8 AND a.disabled=0 AND a.underage=0 AND e.program=?3)`:"1";
+  if(account.member)values.push(cookieValue(request,SESSION_COOKIE));
   await env.DB.prepare(`INSERT INTO trainer_checkins
-    (user_id, entry_id, program, session_key, created_at, profile, plan) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(user_id, entry_id) DO NOTHING`)
-    .bind(account.id, entry.id, resolved.program, entry.sessionKey, new Date().toISOString(),
-      JSON.stringify(profile), JSON.stringify(plan)).run();
+    (user_id,entry_id,program,session_key,created_at,profile,plan)
+    SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE ${condition}
+    ON CONFLICT(user_id,entry_id) DO NOTHING`).bind(...values).run();
   return json(await trainerRecord(env, account));
 }
 

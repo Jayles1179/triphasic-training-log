@@ -2,6 +2,7 @@ import {mkdir, readFile, readdir, writeFile} from "node:fs/promises";
 import {createHash as sha256Hash} from "node:crypto";
 import {dirname, join} from "node:path";
 import {createHash} from "node:crypto";
+import {writeAtomic} from "./write-atomic.mjs";
 import {fileURLToPath} from "node:url";
 import {stripTypeScriptTypes} from "node:module";
 
@@ -98,5 +99,4 @@ await mkdir(join(root, "dist", "server"), {recursive:true});
 // empty 304 when nothing changed — correct even if a ?v= bump is missed.
 const assetEtags = Object.fromEntries(Object.entries(assets).filter(([path]) => /\.(js|css)$/.test(path))
   .map(([path, content]) => [path, '"' + createHash("sha256").update(content).digest("hex").slice(0, 32) + '"']));
-await writeFile(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\nconst assetEtags = " + JSON.stringify(assetEtags) + ";\n" + baselines + "\n" + readinessBundle + "\n" + trainerCoaching + "\n" + trainerWorker + "\n" + assets["/onboarding-match.js"] + "\n" + assets["/profile-rules.js"] + "\n" + membership + "\n" + appPages + "\n" + connected + "\n" + worker);
-
+await writeAtomic(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\nconst assetEtags = " + JSON.stringify(assetEtags) + ";\n" + baselines + "\n" + readinessBundle + "\n" + trainerCoaching + "\n" + trainerWorker + "\n" + assets["/onboarding-match.js"] + "\n" + assets["/profile-rules.js"] + "\n" + membership + "\n" + appPages + "\n" + connected + "\n" + worker);

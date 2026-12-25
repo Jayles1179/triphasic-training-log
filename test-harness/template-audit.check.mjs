@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Universal template audit (master mandate §17, §18). Every template —
 // Forged and Megan's plus every template on the member station, read from
@@ -210,10 +211,10 @@ try {
     const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
     if (!pin) { check(`${program.id}: member created`, false); continue; }
     const cookie = await signin(pin);
-    await fetch(origin + "/api/screening", {
+    await httpFixture(origin).authorized(cookie,"/api/screening", {
       method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
       body: JSON.stringify({ birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true })
-    });
+    },"account");
     await auditTemplate(`${program.id} (${program.label})`, cookie);
   }
 } finally {
