@@ -7,7 +7,7 @@ import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import vm from 'node:vm';
 import {runProductionReadinessSmoke} from '../production-readiness-smoke.mjs';
-import {readBuiltAssets,runAppSlice,verifySettingsModal,verifyBuildVersion,verifyShellVersions} from '../production-smoke-contract.mjs';
+import {readBuiltAssets,runAppSlice,verifySettingsModal,verifyBuildVersion,verifyShellVersions,verifyGuideCatalog,verifyGuideAsset,verifyCssRule} from '../production-smoke-contract.mjs';
 import {writeAtomic} from '../production-source/scripts/write-atomic.mjs';
 
 const source=new URL('../production-source/',import.meta.url);
@@ -28,7 +28,7 @@ test('pre-merge mirror executes every production smoke assertion on built Worker
   // the gateway origin. All writes go only to the disposable database.
   async function request(url,options={}) {
     const u=new URL(url);
-    assert.ok(['app.cgaathletics.fit','cgaathletics.fit'].includes(u.hostname),'Unexpected smoke destination');
+    assert.ok(u.protocol==='https:'&&['app.cgaathletics.fit','cgaathletics.fit'].includes(u.hostname),'Unexpected smoke destination');
     if(/^\/cga-photoreal-[a-z0-9-]+\.(mp4|webp)$/.test(u.pathname)) {
       const bytes=await readFile(new URL('media'+u.pathname,source));
       return new Response(bytes,{headers:{'Content-Type':u.pathname.endsWith('.mp4')?'video/mp4':'image/webp'}});
@@ -46,9 +46,14 @@ test('pre-merge mirror executes every production smoke assertion on built Worker
     } catch(error){outgoing.writeHead(500);outgoing.end(String(error));}
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=(url,options)=>{
+    assert.equal(new URL(typeof url==='string'||url instanceof URL?url:url.url).origin,'http://127.0.0.1:'+server.address().port,'Mirror forbids external network fetch');
+    return originalFetch(url,options);
+  };
   try {
-    await runProductionReadinessSmoke({pin:env.CGA_TEST_PIN,request,fixtureOrigin:'http://127.0.0.1:'+server.address().port});
-  } finally {await new Promise(resolve=>server.close(resolve));database.close();}
+    await runProductionReadinessSmoke({pin:env.CGA_TEST_PIN,request,fixtureOrigin:'http://127.0.0.1:'+server.address().port,log:message=>console.log(message.replace(/^LIVE/,'PREBUILD'))});
+  } finally {globalThis.fetch=originalFetch;await new Promise(resolve=>server.close(resolve));database.close();}
 });
 
 test('#232/#263 marker regressions: missing required settings body, X, label or close hook fails shared rendered check',()=>{
@@ -71,6 +76,9 @@ test('#257 missing actual dependency fails with diagnosis; unrelated errors prop
   runAppSlice(app,'function cgaEffortRestricted(','function cgaEffectiveDetail(',ctx,['cgaEffortRestricted']);
   const mutated=app.replace('if (!exercise.weighted || cgaEffortRestricted(exercise))','if (!exercise.weighted || missingSyntheticDependency(exercise) || cgaEffortRestricted(exercise))');
   assert.notEqual(mutated,app);
+  const oldContext=vm.createContext({startingLoads:{},validNumber:v=>v!=null&&v!==''&&Number.isFinite(Number(v))});
+  const oldBoundary=runAppSlice(app,'function cgaInitialLoadNumber(','function logRow(',oldContext,['cgaInitialLoadNumber']);
+  assert.throws(()=>oldBoundary.cgaInitialLoadNumber({weighted:true,low:10}),/missing dependency: cgaEffortRestricted is not defined/);
   const {cgaInitialLoadNumber}=runAppSlice(mutated,'function cgaInitialLoadNumber(','function logRow(',ctx,['cgaInitialLoadNumber']);
   assert.throws(()=>cgaInitialLoadNumber({weighted:true,low:100}),/missing dependency: missingSyntheticDependency is not defined/);
   const {bad}=runAppSlice('function bad(){throw new TypeError("ordinary failure")} function stop(){}','function bad(','function stop(',vm.createContext({}),['bad']);
@@ -102,4 +110,36 @@ test('parallel harness consumes prebuilt bundle; atomic publication never expose
     assert.ok(complete.includes(await readFile(dest,'utf8')));
     assert.deepEqual(await readdir(dir),['index.js']);
   } finally {await rm(dir,{recursive:true,force:true});}
+});
+
+
+test('#256 exact held demo, manifest inventory, and served bytes remain fail-closed',async()=>{
+  const video=assets['/exercise-videos.js'];
+  const context=source=>{const ctx=vm.createContext({console,URLSearchParams});vm.runInContext(source,ctx);return ctx;};
+  const manifest=JSON.parse(await readFile(new URL('../artifacts/missing-demos.json',import.meta.url),'utf8'));
+  const actual=verifyGuideCatalog(context(video),assets,manifest.entries);
+  assert.equal(actual.verifiedHolds.size,1);
+  assert.ok(actual.verifiedHolds.has('Bench-supported dumbbell row'));
+  const missing=video.replace(/^  "Acceleration wall drive": \{[^\n]+\},\n/m,'');
+  assert.notEqual(missing,video);
+  assert.throws(()=>verifyGuideCatalog(context(missing),assets,manifest.entries),/guide count differs/);
+  assert.throws(()=>verifyGuideCatalog(context(missing),{...assets,'/exercise-videos.js':missing},manifest.entries),/missing manifest guide/);
+  const unheld=video.replace(/const exerciseDemoHolds = Object.freeze\(\{[\s\S]*?\}\);/,'const exerciseDemoHolds = Object.freeze({});');
+  assert.notEqual(unheld,video);
+  assert.throws(()=>verifyGuideCatalog(context(unheld),assets,manifest.entries),/reviewed safety hold removed/);
+  const path=actual.guidePaths.find(path=>path.endsWith('.webp'));
+  const exact=await readFile(new URL('../production-source/web'+path,import.meta.url)).catch(error=>{
+    if(error.code!=='ENOENT')throw error;
+    return readFile(new URL('../production-source/media'+path,import.meta.url));
+  });
+  const ok=new Response(exact,{headers:{'Content-Type':'image/webp'}});
+  verifyGuideAsset(path,ok,exact,exact);
+  assert.throws(()=>verifyGuideAsset(path,new Response(null,{status:404}),Buffer.alloc(0),exact));
+  assert.throws(()=>verifyGuideAsset(path,ok,Buffer.from('wrong bytes'),exact));
+  assert.throws(()=>verifyGuideAsset(path,new Response(exact,{headers:{'Content-Type':'text/plain'}}),exact,exact));
+});
+
+test('CSS marker checks tolerate formatting, not missing functional declarations',()=>{
+  verifyCssRule('.target { color: red; position: fixed; }','.target',{position:'fixed'});
+  assert.throws(()=>verifyCssRule('.target { color:red; position:static; }','.target',{position:'fixed'}),/CSS .target/);
 });

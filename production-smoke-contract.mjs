@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {assertDemoOrKnownHold} from './test-harness/known-demo-hold-contract.mjs';
 
 // The actual build embeds its Workers Assets map as a JSON literal. Read only
 // the map (never evaluate the Worker) to bind deployed versions to this build.
@@ -87,4 +88,69 @@ export function verifySettingsModal(app) {
   assert.match(html,/data-reset-proof/,'Reset must still live in settings');
   assert.match(app,/cgaModalOpen\(dialog, \{ returnFocus: gear, onDismiss: \(\) => cgaCloseSettingsModal\(true\) \}\)/);
   assert.match(app,/cgaModalClose\(dialog, \{ restoreFocus \}\)/);
+}
+
+export function verifyGuideCatalog(context,builtAssets,manifestEntries=[]) {
+  const api=vm.runInContext('({exerciseDemoHolds,exerciseDemoHeld,exerciseVideoPin,exerciseVideoURL,exerciseVideoEmbedURL,exercisePhotoFor,cgaPhotoDemonstrations,exerciseTechniqueCue,exerciseInlineDemoHTML,exerciseVideoLink,exerciseVideoButtonHTML})',context);
+  const originalGuideNames=Object.keys(api.cgaPhotoDemonstrations);
+  const sourceContext=vm.createContext({console,URLSearchParams});
+  vm.runInContext(builtAssets['/exercise-videos.js'],sourceContext);
+  const expectedNames=vm.runInContext('Object.keys(cgaPhotoDemonstrations)',sourceContext);
+  assert.ok(expectedNames.length>0,'Empty source guide inventory');
+  for(const entry of manifestEntries) assert.ok(expectedNames.includes(entry.exercise),'Source inventory missing manifest guide: '+entry.exercise);
+  assert.equal(originalGuideNames.length,expectedNames.length,'Served guide count differs from built source inventory');
+  assert.deepEqual([...originalGuideNames].sort(),[...expectedNames].sort(),'Served guide names differ from built source inventory');
+  const heldNames=Object.keys(api.exerciseDemoHolds);
+  // The identified unsafe bytes must not be exposed by simply clearing a flag.
+  // A future replacement requires independent exact-asset approval AND an
+  // explicit update of this smoke contract in that reviewed replacement PR.
+  assert.deepEqual(heldNames,['Bench-supported dumbbell row'],'Unreviewed demonstration hold or reviewed safety hold removed before approved replacement');
+  const verifiedHolds=new Set();
+  const uniqueGuidePaths=new Set();
+  for(const name of originalGuideNames) {
+    const html=api.exerciseInlineDemoHTML(name);
+    assert.doesNotMatch(html,/External video|youtube/);
+    const path=api.exerciseVideoURL(name);
+    if(path===null) {
+      // Only the positive exact #111/#256 hold contract permits a null path.
+      assert.ok(name==='Bench-supported dumbbell row'&&api.exerciseDemoHeld(name),name+': missing demonstration path');
+      assertDemoOrKnownHold(api,name);
+      verifiedHolds.add(name);
+      continue;
+    }
+    assert.ok(!api.exerciseDemoHeld(name),name+': held demonstration still exposes media');
+    assert.equal(typeof path,'string',name+': invalid demonstration path');
+    if(path.startsWith('/cga-photoreal-')) {
+      assert.match(path,/^\/cga-photoreal-[a-z0-9-]+\.mp4$/,name);
+      assert.match(html,/inline-demo--photoreal/,name);
+      uniqueGuidePaths.add(path);
+      uniqueGuidePaths.add(path.replace(/\.mp4$/,'-poster.webp'));
+    } else {
+      assert.equal(path,'/cga-photo-'+api.cgaPhotoDemonstrations[name].slug+'.webp',name);
+      assert.match(html,/data-photo-exercise=/,name);
+      uniqueGuidePaths.add(path);
+    }
+  }
+  assert.deepEqual([...verifiedHolds],heldNames,'Unverified or orphaned demonstration hold');
+  return {originalGuideNames,guidePaths:[...uniqueGuidePaths],verifiedHolds};
+}
+
+export function verifyGuideAsset(path,response,actual,expected) {
+  assert.equal(response.status,200,path);
+  assert.match(response.headers.get('content-type'),path.endsWith('.mp4')?/^video\/mp4(?:;|$)/:/^image\/webp(?:;|$)/);
+  assert.deepEqual(actual,expected,path);
+}
+
+// CSS contracts describe selector/declaration behavior rather than requiring
+// byte-adjacent formatting. Preserve each authored property value.
+export function verifyCssRule(source,selector,declarations) {
+  const normalize=text=>text.trim().replace(/\s+/g,' ');
+  const normalizeSelector=text=>normalize(text).replace(/\s*,\s*/g,',');
+  const rule=[...source.matchAll(/([^{}]+)\{([^{}]+)\}/g)].find(([,key])=>normalizeSelector(key.replace(/\/\*[\s\S]*?\*\//g,''))===normalizeSelector(selector));
+  assert.ok(rule,'Missing CSS selector: '+selector);
+  const values=new Map(rule[2].split(';').map(declaration=>{
+    const i=declaration.indexOf(':');
+    return [declaration.slice(0,i).trim(),normalize(declaration.slice(i+1))];
+  }));
+  for(const [key,value] of Object.entries(declarations)) assert.equal(values.get(key),normalize(value),'CSS '+selector+' / '+key);
 }
