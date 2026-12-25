@@ -1906,3 +1906,11 @@ body.cga-coach-sheet .pulse-pt-bubble:focus-visible{outline:3px solid var(--acce
 #journal-status.journal-conflict-open button[aria-pressed="true"]{background:#65B8F4;color:#0C1828}
 #journal-status.journal-conflict-open button:disabled{opacity:.55}
 #journal-status.journal-conflict-open a{display:inline-block;min-height:44px;padding:10px 0}
+/* A1 (#260): every status that needs the member to act stays visible at every
+   width, including the conflict review and every journalHold warning. Those
+   messages wrap to show their full text and the help link instead of being
+   hidden or cut off at phone widths. Routine statuses ("Log synced") stay
+   compact and can be hidden below 341px. */
+#journal-status.journal-action{display:block}
+#journal-status.journal-action:not(.journal-conflict-open){flex:1 1 100%;width:100%;min-width:0;text-align:left;font-size:.8rem;line-height:1.4;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+#journal-status.journal-action:not(.journal-conflict-open) a{display:inline-block;min-height:44px;padding:10px 0;color:var(--accent);text-decoration:underline}

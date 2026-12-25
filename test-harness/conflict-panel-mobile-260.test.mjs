@@ -232,6 +232,162 @@ test("real Chromium 375 and 390: conflict review wraps full summaries, one row p
       assert.deepEqual(result.errors, [], `${width}x${height} ` + JSON.stringify(result));
       console.log(`CONFLICT PANEL ${width}x${height} PASS: 2 plain summaries, 6 exercise rows, full note and warning wrapped, choices >=44px, panel scroll ${result.panel.scrollHeight}/${result.panel.clientHeight}`);
     }
+
+    // A1 (#260): 320x568 conflict review in dark (Jason) and light (Megan).
+    // The panel must have a real box inside the viewport and all three choices
+    // must be reachable. The context-changed warning and its help link must be
+    // visible and unclipped at 320 and 390.
+    const checkConflict320 = async (label, expectedTheme) => {
+      await waitFor("conflict review panel", async () => {
+        try {
+          return await evaluate(`!!document.querySelector('[aria-label="Resolve saved workout conflicts"]')`);
+        } catch { return false; }
+      }, 45000);
+      const result = await evaluate(`(async()=>{
+        const errors=[], W=innerWidth, H=innerHeight;
+        const panel=document.querySelector('#journal-status');
+        const group=document.querySelector('[aria-label="Resolve saved workout conflicts"]');
+        if(!panel)errors.push('missing #journal-status');
+        if(!group)errors.push('missing conflict group');
+        if(errors.length)return {errors,W,H};
+        const cs=getComputedStyle(panel);
+        if(cs.display==='none')errors.push('panel display none');
+        if(cs.visibility==='hidden'||cs.visibility==='collapse')errors.push('panel visibility '+cs.visibility);
+        group.querySelectorAll('details').forEach(d=>d.open=true);
+        await new Promise(r=>setTimeout(r,80));
+        const pr=panel.getBoundingClientRect();
+        if(pr.width<=0||pr.height<=0)errors.push('panel zero box '+pr.width+'x'+pr.height);
+        if(pr.left<-1||pr.right>W+1||pr.top<-1||pr.bottom>H+1)errors.push('panel outside viewport '+JSON.stringify({left:pr.left,right:pr.right,top:pr.top,bottom:pr.bottom,W,H}));
+        if(panel.scrollWidth>panel.clientWidth+1)errors.push('panel horizontal overflow '+panel.scrollWidth+' > '+panel.clientWidth);
+        const reveal=async el=>{el.scrollIntoView({block:'center',behavior:'instant'});await new Promise(r=>setTimeout(r,50));};
+        const labels=['Keep server version','Keep device version','Apply selected versions'];
+        const buttons=labels.map(label=>[...group.querySelectorAll('button')].find(b=>b.textContent===label));
+        for(const [i,b] of buttons.entries()){
+          if(!b){errors.push('missing button '+labels[i]);continue;}
+          const r=b.getBoundingClientRect();
+          if(r.width<44||r.height<44)errors.push(labels[i]+' smaller than 44px: '+r.width+'x'+r.height);
+          await reveal(b);
+          const rr=b.getBoundingClientRect(), p=panel.getBoundingClientRect();
+          if(rr.width<=0||rr.height<=0)errors.push(labels[i]+' invisible');
+          if(rr.left<p.left-1||rr.right>p.right+1)errors.push(labels[i]+' outside panel width '+JSON.stringify({left:rr.left,right:rr.right,panelLeft:p.left,panelRight:p.right}));
+          if(rr.top<p.top-1||rr.bottom>p.bottom+1)errors.push(labels[i]+' not reachable inside panel viewport '+JSON.stringify({top:rr.top,bottom:rr.bottom,panelTop:p.top,panelBottom:p.bottom}));
+          const hit=document.elementFromPoint(rr.left+rr.width/2, rr.top+Math.min(rr.height/2, rr.height-1));
+          if(!hit||!(hit===b||b.contains(hit)))errors.push(labels[i]+' obstructed');
+        }
+        const [keepServer,keep,apply]=buttons;
+        if(keep&&apply){await reveal(keep);keep.click();if(apply.disabled)errors.push('Keep device version did not enable Apply');}
+        if(keepServer&&apply){await reveal(keepServer);keepServer.click();if(apply.disabled)errors.push('Keep server version did not enable Apply');}
+        const theme=document.documentElement.getAttribute('data-program')??'dark';
+        if(theme!==${JSON.stringify(expectedTheme)})errors.push('wrong theme '+theme);
+        return {errors,W,H,theme,panelBox:{left:pr.left,top:pr.top,width:pr.width,height:pr.height},buttons:labels};
+      })()`);
+      assert.deepEqual(result.errors, [], `${label} ` + JSON.stringify(result));
+      console.log(`CONFLICT PANEL ${label} PASS: panel non-zero ${Math.round(result.panelBox.width)}x${Math.round(result.panelBox.height)} inside viewport, Keep server / Keep device / Apply reachable and >=44px, theme ${result.theme}`);
+    };
+
+    await cdp("Emulation.setDeviceMetricsOverride", {width: 320, height: 568, deviceScaleFactor: 1, mobile: true});
+    await cdp("Network.clearBrowserCookies");
+    await cdp("Page.navigate", {url: origin + "/"});
+    await waitFor("app shell at 320", async () => (await evaluate("document.readyState")) === "complete" &&
+      await evaluate("!!document.querySelector('#journal-status') && !document.documentElement.hasAttribute('data-program')"));
+    await evaluate(`(()=>{localStorage.setItem(${JSON.stringify(cacheKey)}, ${JSON.stringify(JSON.stringify(cache))});return true;})()`);
+    await cdp("Page.reload", {ignoreCache: true});
+    await checkConflict320("320x568 dark", "dark");
+
+    // The light palette is the app's html[data-program="megan"] theme scope.
+    // Apply that real theme scope before page scripts run so the same conflict
+    // renders under the light palette at 320x568.
+    const lightScript = await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `(()=>{const set=()=>{if(document.documentElement)document.documentElement.setAttribute("data-program","megan");else setTimeout(set,0);};set();})()`});
+    await cdp("Network.clearBrowserCookies");
+    await cdp("Page.navigate", {url: origin + "/"});
+    await waitFor("light shell at 320", async () => (await evaluate("document.readyState")) === "complete" &&
+      await evaluate("!!document.querySelector('#journal-status') && document.documentElement.getAttribute('data-program') === 'megan'"));
+    assert.equal(await evaluate("getComputedStyle(document.body).backgroundColor"), "rgb(250, 248, 252)", "light theme paper is active");
+    await evaluate(`(()=>{localStorage.setItem(${JSON.stringify(cacheKey)}, ${JSON.stringify(JSON.stringify(cache))});return true;})()`);
+    await cdp("Page.reload", {ignoreCache: true});
+    await checkConflict320("320x568 light", "megan");
+    await cdp("Page.removeScriptToEvaluateOnNewDocument", {identifier: lightScript.identifier});
+
+    const checkContextWarning = async (width, height) => {
+      await cdp("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: true});
+      await cdp("Network.clearBrowserCookies");
+      await cdp("Page.navigate", {url: origin + "/"});
+      await waitFor("app shell for context warning", async () => (await evaluate("document.readyState")) === "complete" &&
+        await evaluate("!!document.querySelector('#journal-status')"));
+      await evaluate("localStorage.clear(); true");
+      await cdp("Page.reload", {ignoreCache: true});
+      await waitFor("synced log before context change", async () => /Log synced/.test(await evaluate("document.querySelector('#journal-status').textContent")));
+      // Send a stale journal context on the app's next sync so the real worker
+      // answers 409 JOURNAL_CONTEXT_CHANGED and the app's own error path shows
+      // the warning and help link.
+      await evaluate(`(()=>{
+        const original=window.fetch;
+        window.fetch=(input,init={})=>{
+          const url=typeof input==="string"?input:input.url;
+          if(url.includes("/api/journal")){
+            const headers=new Headers(init.headers??{});
+            headers.set("X-CGA-Journal-Context","AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+            return original(input,{...init,headers});
+          }
+          return original(input,init);
+        };
+        return synchronizeJournal();
+      })()`);
+      await waitFor("context-changed warning", async () => {
+        try {
+          const text = await evaluate("document.querySelector('#journal-status').textContent");
+          return text.includes("Training context changed.") && text.includes("Get help with saved edits.");
+        } catch { return false; }
+      }, 15000);
+      const result = await evaluate(`(()=>{
+        const errors=[], W=innerWidth, H=innerHeight;
+        const status=document.querySelector('#journal-status');
+        if(!status)return {errors:['missing #journal-status'],W,H};
+        const expected="Training context changed. Return to the same account and program; local edits are retained on this device.";
+        const full=status.textContent;
+        if(!full.includes(expected))errors.push('warning text missing or truncated');
+        const cs=getComputedStyle(status);
+        if(cs.display==='none')errors.push('status display none');
+        if(cs.visibility==='hidden'||cs.visibility==='collapse')errors.push('status visibility '+cs.visibility);
+        if(cs.whiteSpace==='nowrap')errors.push('status nowrap');
+        if(cs.textOverflow==='ellipsis')errors.push('status ellipsis');
+        const sr=status.getBoundingClientRect();
+        if(sr.width<=0||sr.height<=0)errors.push('status zero box '+sr.width+'x'+sr.height);
+        if(sr.left<-1||sr.right>W+1)errors.push('status outside viewport width '+JSON.stringify({left:sr.left,right:sr.right,W}));
+        if(sr.top<-1||sr.bottom>H+1)errors.push('status outside viewport height '+JSON.stringify({top:sr.top,bottom:sr.bottom,H}));
+        if(status.scrollWidth>status.clientWidth+1)errors.push('status horizontal overflow '+status.scrollWidth+' > '+status.clientWidth);
+        const link=status.querySelector('a[href="https://cgaathletics.fit/support"]');
+        if(!link)errors.push('missing help link');
+        else{
+          if(link.textContent.trim()!=="Get help with saved edits.")errors.push('help link text changed: '+link.textContent.trim());
+          const lr=link.getBoundingClientRect();
+          if(lr.width<=0||lr.height<=0)errors.push('help link invisible '+lr.width+'x'+lr.height);
+          if(lr.left<-1||lr.right>W+1||lr.top<-1||lr.bottom>H+1)errors.push('help link outside viewport '+JSON.stringify({left:lr.left,right:lr.right,top:lr.top,bottom:lr.bottom,W,H}));
+          if(lr.left<sr.left-1||lr.right>sr.right+1||lr.top<sr.top-1||lr.bottom>sr.bottom+1)errors.push('help link clipped by status '+JSON.stringify({link:{left:lr.left,right:lr.right,top:lr.top,bottom:lr.bottom},status:{left:sr.left,right:sr.right,top:sr.top,bottom:sr.bottom}}));
+          const hit=document.elementFromPoint(lr.left+lr.width/2, lr.top+Math.min(lr.height/2, lr.height-1));
+          if(!hit||!(hit===link||link.contains(hit)))errors.push('help link obstructed');
+        }
+        const walker=document.createTreeWalker(status, NodeFilter.SHOW_TEXT);
+        let node, maxBottom=0;
+        while((node=walker.nextNode())){
+          if(!node.textContent.trim())continue;
+          const range=document.createRange();range.selectNodeContents(node);
+          for(const r of range.getClientRects()){
+            if(r.width<=0||r.height<=0){errors.push('empty text run: '+node.textContent.trim().slice(0,30));continue;}
+            if(r.left<sr.left-1||r.right>sr.right+1)errors.push('text clipped horizontally: '+node.textContent.trim().slice(0,30));
+            if(r.left<-1||r.right>W+1)errors.push('text outside viewport');
+            maxBottom=Math.max(maxBottom,r.bottom);
+          }
+        }
+        if(maxBottom>sr.bottom+1)errors.push('text overflows status box '+maxBottom+' > '+sr.bottom);
+        const linkBox=link?(()=>{const r=link.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};})():null;
+        return {errors,W,H,box:{left:sr.left,right:sr.right,top:sr.top,bottom:sr.bottom,width:sr.width,height:sr.height},textLength:full.length,linkBox};
+      })()`);
+      assert.deepEqual(result.errors, [], `${width}x${height} context warning ` + JSON.stringify(result));
+      console.log(`CONTEXT WARNING ${width}x${height} PASS: full text and help link visible and wrapped inside ${Math.round(result.box.width)}x${Math.round(result.box.height)} status box, link ${Math.round(result.linkBox?.width??0)}x${Math.round(result.linkBox?.height??0)} not clipped`);
+    };
+    await checkContextWarning(320, 568);
+    await checkContextWarning(390, 844);
   } finally {
     cleanup();
   }

@@ -258,6 +258,7 @@ function showJournalResolution(conflicts,remote,revision){
 let journalContextHeld=false;
 function journalHold(message,conflict=false){
  journalContextHeld=true;
+ journalStatus.classList.add("journal-action");
  if(conflict)journalConflict=true;else journalStatus.classList.remove("journal-conflict-open");
  const stored=saveJournalCache();
  journalStatus.textContent=stored?message+" ":"Sync paused. Keep this tab open; edits could not be saved to device storage. ";
@@ -312,7 +313,7 @@ function scheduleJournalSync(delay = 500) {
 async function synchronizeJournal() {
   if (previewMode) {
     journalReady = true;
-    journalStatus.classList.remove("journal-conflict-open");
+    journalStatus.classList.remove("journal-conflict-open","journal-action");
     journalStatus.textContent = "Control-room preview — nothing here is saved.";
     return;
   }
@@ -320,6 +321,7 @@ async function synchronizeJournal() {
   clearTimeout(syncTimer);syncTimer=undefined;
   if(journalCacheUnreadable){
     journalContextHeld=true;storageAvailable=false;
+    journalStatus.classList.add("journal-action");
     journalStatus.textContent="Saved edits could not be checked. Nothing has been overwritten. Keep this tab open and contact CGA Support before training. ";
     const support=document.createElement("a");support.href="https://cgaathletics.fit/support";support.textContent="Get help with saved edits.";journalStatus.append(support);
     return;
@@ -339,7 +341,7 @@ async function synchronizeJournal() {
     const needsBase=!!journalPageContext&&(!journalRevisionToken||journalConflict);
     const write=changed&&!needsBase;
     if(write&&journalPageContext){const stored=structuredClone(patch);if(!journalAttempts.some(attempt=>journalEqual(attempt,stored))){journalAttempts.push(stored);saveJournalCache();}}
-    if (changed || !journalReady){journalStatus.classList.remove("journal-conflict-open");journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";}
+    if (changed || !journalReady){journalStatus.classList.remove("journal-conflict-open","journal-action");journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";}
     // Abort the network request where Fetch's native Request is available.
     // The deadline also covers the response body and older browser shims.
     const controller = typeof Request === "function" && typeof AbortController === "function" ?
@@ -427,7 +429,7 @@ async function synchronizeJournal() {
     saveJournalCache();
     const chainCapped = (more || cleared) && ++syncChain > 3;
     if (!more && !cleared) syncChain = 0;
-    journalStatus.classList.remove("journal-conflict-open");
+    journalStatus.classList.remove("journal-conflict-open","journal-action");
     journalStatus.textContent = (more || cleared) && !chainCapped ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();
     if (changed && activeTab() === "trainer") trainerLoad(true);
@@ -466,6 +468,7 @@ async function synchronizeJournal() {
       window.location.assign("/signin");
     }
     journalStatus.classList.remove("journal-conflict-open");
+    journalStatus.classList.add("journal-action");
     journalStatus.textContent = error.message === "401" ?
       "Sign in again to sync your log." : storageAvailable ?
       "Sync paused. Edits are saved on this device." : "Sync unavailable. Keep this tab open to protect unsaved edits.";
@@ -506,7 +509,7 @@ document.addEventListener("click",event=>{
   Object.values(r.sets??{}).some(group=>group&&Object.keys(group).length)));
  const sync=globalThis.cgaJournalSyncState();
  if(live||sync.syncing||sync.dirty||sync.pendingResets||sync.storageUnavailable||journalContextHeld){
-  event.preventDefault();journalStatus.classList.remove("journal-conflict-open");journalStatus.textContent="Finish or reset your workout and sync saved edits before switching programs.";
+  event.preventDefault();journalStatus.classList.remove("journal-conflict-open");journalStatus.classList.add("journal-action");journalStatus.textContent="Finish or reset your workout and sync saved edits before switching programs.";
  }
 });
 window.addEventListener("online", () => scheduleJournalSync(0));
