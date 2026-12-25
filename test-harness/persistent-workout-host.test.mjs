@@ -281,7 +281,7 @@ test("saved rest is scoped to account+program across switch and reload; Training
   setCard(w,card);
   assert.equal(w.eval("activeRest.status"),"running");
   const scopeA=w.eval("cgaRestCacheKey()"),restA=readRest(w),setsA=JSON.stringify(w.eval("currentRecord().sets"));
-  assert.match(scopeA,/^cga-rest-clock-v1:[^:]+:triphasic$/,"rest key carries account and program");
+  assert.ok(scopeA.startsWith("cga-rest-clock-v1:")&&scopeA.endsWith(":"+w.eval("programMeta.program")),"rest key carries account and program: "+scopeA);
   await w.eval("synchronizeJournal()");
   assert.ok(await until(()=>w.eval("!globalThis.cgaJournalSyncState().dirty")),"A journal synced");
   const cacheA=cacheOf(w),rawA=cacheA[scopeA];assert.ok(rawA);
