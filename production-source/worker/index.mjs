@@ -146,7 +146,11 @@ const session = value => safeRecord(value, {
     "conj-board-press", "conj-paused-bench", "conj-close-grip-incline", "conj-test-bench",
     "conj-test-deadlift"].includes(value),
   meTopLoad:value => metric(value) && Number(value) > 0 && Number(value) <= 2000,
-  meTopReps:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 5,
+  // The top-set stamp records actual logged reps, not the planned ME
+  // target (which stays 1/3/5). Match the member result input's 0–100,
+  // quarter-rep step; a successful top set necessarily has at least 1.
+  // Otherwise an above-target set prevents the entire Finish PATCH.
+  meTopReps:value => metric(value) && Number(value) >= 1 && Number(value) <= 100 && Number.isInteger(Number(value) * 4),
   meResult:value => ["clean", "grinder", "missed", "shutdown"].includes(value),
   deWaveWeek:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 8,
   maxesUsed:value => safeRecord(value, {
