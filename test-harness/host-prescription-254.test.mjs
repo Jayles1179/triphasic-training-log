@@ -5,7 +5,6 @@ import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 
 import { readFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
 import { JSDOM } from "jsdom";
 
@@ -24,7 +23,7 @@ async function until(fn, timeout = 8000, step = 25) {
 }
 
 // ---------- Parts B + C ----------
-execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" });
+// CI builds once before parallel harness tests. Do not rewrite its shared bundle here.
 const workerSource = await readFile(SOURCE_DIR + "dist/server/index.js", "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(workerSource).toString("base64"));
 const schema = await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf8");
