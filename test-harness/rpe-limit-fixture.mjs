@@ -99,16 +99,23 @@ export function realContext(program, {screening = null, settings = null} = {}) {
   const readinessAt = shared.indexOf("readiness.js");
   const source = [read(file), ...shared.slice(0, readinessAt).map(read), readinessV2Source,
     ...shared.slice(readinessAt).map(read)].join("\n;\n");
-  vm.runInContext(source + ";globalThis.api={getSession, days, weeks};", context, {filename: file});
+  vm.runInContext(source + ";globalThis.api={getSession, activeExercises, days, weeks};", context, {filename: file});
   const api = context.api;
   contextCache.set(key, context);
   return context;
 }
 
-export function sessionLimit(session) {
-  const caps = (session?.exercises ?? []).map(exercise => Number(exercise?.cap))
-    .filter(cap => Number.isFinite(cap) && cap >= 1 && cap <= 10);
-  return caps.length ? Math.max(...caps) : 10;
+export const isTestExercise = exercise => exercise?.benchmark === true || exercise?.test === true ||
+  String(exercise?.id ?? "").includes("benchmark") || String(exercise?.id ?? "").startsWith("conj-test-");
+export const bandBaseLimit = {high: 8, mid: 7, low: 6};
+// Effective working-set limit from the active session exercises: the highest
+// non-test cap, or the band limit (LOW = 6) when no working cap exists.
+export function sessionLimit(session, band = "high") {
+  const caps = (session?.exercises ?? []).filter(exercise => !isTestExercise(exercise))
+    .map(exercise => Number(exercise?.cap))
+    .filter(cap => Number.isInteger(cap) && cap >= 1 && cap <= 10);
+  if (caps.length) return Math.max(...caps);
+  return bandBaseLimit[String(band ?? "").toLowerCase()] ?? 8;
 }
 
 export function realRecord({band = "high", preFlight = null, readinessScore = null, extra = {}} = {}) {
@@ -122,12 +129,32 @@ export function realRecord({band = "high", preFlight = null, readinessScore = nu
   return record;
 }
 
-export function realRpeLimit(program, week, day, options = {}) {
+// Planned rotations and unload swaps the app stamps onto a record. Passing
+// swaps:true to the real* helpers below gives activeExercises the same list.
+export function plannedSwapsFor(context, week, day, options = {}) {
+  const session = context.api.getSession(week, day, realRecord(options));
+  const swaps = {};
+  for (const exercise of session.exercises) {
+    if (exercise.plannedSwap) swaps[exercise.id] = exercise.plannedSwap;
+  }
+  return swaps;
+}
+
+export function realActiveExercises(program, week, day, options = {}) {
   const screeningState = options.screening ?? "fixed";
   const screen = screeningForState(screeningState);
   const context = realContext(program, {screening: screen.realMeta, settings: options.settings ?? null});
   const record = realRecord(options);
-  return sessionLimit(context.api.getSession(week, day, record));
+  const session = context.api.getSession(week, day, record);
+  const swaps = options.swaps === true ? plannedSwapsFor(context, week, day, options)
+    : (options.swaps && typeof options.swaps === "object" ? options.swaps : {});
+  const active = context.api.activeExercises(session, {...record, finished: "2026-12-01T00:00:00.000Z", swaps});
+  return {context, record, session, swaps, active};
+}
+
+export function realRpeLimit(program, week, day, options = {}) {
+  const {record, active} = realActiveExercises(program, week, day, options);
+  return sessionLimit({exercises: active}, record.band);
 }
 
 export function realSession(program, week, day, options = {}) {

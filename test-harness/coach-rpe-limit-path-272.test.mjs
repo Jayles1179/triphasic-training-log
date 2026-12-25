@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {memberFixture} from "./member-context-fixture.mjs";
-import {realRpeLimit} from "./rpe-limit-fixture.mjs";
+import {realRpeLimit, realContext, plannedSwapsFor, screeningForState} from "./rpe-limit-fixture.mjs";
 
 const source = new URL("../production-source/", import.meta.url);
 // Use the prebuilt deploy bundle; tests must not rebuild the shared bundle.
@@ -151,6 +151,11 @@ function preFlightFor(score) {
 function realLimitFor(program, key, {band = "high", preFlight = null, screening = "fixed"} = {}) {
   const [week, day] = key.split("-").map(Number);
   return realRpeLimit(program, week, day, {band, preFlight, screening});
+}
+function plannedSwaps(program, key, {band, preFlight = null, screening = "fixed"} = {}) {
+  const [week, day] = key.split("-").map(Number);
+  const context = realContext(program, {screening: screeningForState(screening).realMeta});
+  return plannedSwapsFor(context, week, day, {band, preFlight, screening});
 }
 
 test("Foundry high day caps at 7 and warns at effort 8", async () => {
@@ -386,6 +391,92 @@ test("Tempered MID accessories at RPE 8 stay quiet at real limit 8", async () =>
   assert.equal(expected, 8);
   assert.ok(record.workouts.every(workout => workout.rpeLimit === expected));
   assertQuiet(plan);
+});
+
+test("Athlete week 8 MID benchmark does not raise the working limit above 6", async () => {
+  const {record, plan} = await workoutCase("athlete", [
+    ["7-0", {band: "mid", rpe: 8}],
+    ["7-1", {band: "mid", rpe: 8}]
+  ]);
+  assert.equal(realLimitFor("athlete", "7-0", {band: "mid"}), 6);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === 6));
+  assertCaution(plan);
+});
+
+test("Functional LOW Pre-Flight 1 and next HIGH session both warn at effort 9", async () => {
+  const preFlight = preFlightFor(1);
+  const {record, plan} = await workoutCase("functional", [
+    ["2-0", {band: "low", rpe: 9, extra: {preFlight}}],
+    ["1-0", {band: "high", rpe: 9}]
+  ]);
+  assert.equal(realLimitFor("functional", "2-0", {band: "low", preFlight: 1}), 6);
+  assert.equal(realLimitFor("functional", "1-0", {band: "high"}), 8);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === (workout.band === "low" ? 6 : 8)));
+  assertCaution(plan);
+});
+
+test("ALLOY LOW Pre-Flight 1 in week 9 and HIGH in week 10 both warn at effort 9", async () => {
+  const preFlight = preFlightFor(1);
+  const {record, plan} = await workoutCase("alloy", [
+    ["8-0", {band: "low", rpe: 9, extra: {preFlight}}],
+    ["9-0", {band: "high", rpe: 9}]
+  ]);
+  assert.equal(realLimitFor("alloy", "8-0", {band: "low", preFlight: 1}), 6);
+  assert.equal(realLimitFor("alloy", "9-0", {band: "high"}), 8);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === (workout.band === "low" ? 6 : 8)));
+  assertCaution(plan);
+});
+
+test("COBALT LOW Pre-Flight 1 in week 9 and HIGH in week 10 both warn at effort 9", async () => {
+  const preFlight = preFlightFor(1);
+  const {record, plan} = await workoutCase("cobalt", [
+    ["8-0", {band: "low", rpe: 9, extra: {preFlight}}],
+    ["9-0", {band: "high", rpe: 9}]
+  ]);
+  assert.equal(realLimitFor("cobalt", "8-0", {band: "low", preFlight: 1}), 6);
+  assert.equal(realLimitFor("cobalt", "9-0", {band: "high"}), 8);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === (workout.band === "low" ? 6 : 8)));
+  assertCaution(plan);
+});
+
+test("ALLOY week 1 LOW with no Pre-Flight and week 2 HIGH both warn at effort 9", async () => {
+  const {record, plan} = await workoutCase("alloy", [
+    ["0-0", {band: "low", rpe: 9}],
+    ["1-0", {band: "high", rpe: 9}]
+  ]);
+  assert.equal(realLimitFor("alloy", "0-0", {band: "low"}), 6);
+  assert.equal(realLimitFor("alloy", "1-0", {band: "high"}), 8);
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === (workout.band === "low" ? 6 : 8)));
+  assertCaution(plan);
+});
+
+test("Tempered age 45+ Pre-Flight 1 uses active swap cap 5 on weeks 9-10 and warns at 7", async () => {
+  const preFlight = preFlightFor(1);
+  const birthYear = new Date().getFullYear() - 45;
+  for (const key of ["8-2", "9-0"]) {
+    const swaps = plannedSwaps("conjugate", key, {band: "low", preFlight: 1, screening: "cleared45"});
+    const {record, plan} = await workoutCase("conjugate", [
+      [key, {band: "low", rpe: 7, extra: {preFlight, swaps}}]
+    ], {birthYear});
+    const expected = realRpeLimit("conjugate", ...key.split("-").map(Number),
+      {band: "low", preFlight: 1, screening: "cleared45", swaps: true});
+    assert.equal(expected, 5);
+    assert.ok(record.workouts.every(workout => workout.rpeLimit === 5));
+    assert.equal(plan.tone, "plan", "one over-limit session is not a two-session caution");
+    assert.doesNotMatch(plan.evidence, /recorded high effort/);
+  }
+});
+
+test("Tempered age 45+ Pre-Flight 1 two swap-capped sessions at effort 7 give a caution", async () => {
+  const preFlight = preFlightFor(1);
+  const birthYear = new Date().getFullYear() - 45;
+  const sessions = ["8-2", "9-0"].map(key => {
+    const swaps = plannedSwaps("conjugate", key, {band: "low", preFlight: 1, screening: "cleared45"});
+    return [key, {band: "low", rpe: 7, extra: {preFlight, swaps}}];
+  });
+  const {record, plan} = await workoutCase("conjugate", sessions, {birthYear});
+  assert.ok(record.workouts.every(workout => workout.rpeLimit === 5));
+  assertCaution(plan);
 });
 
 test("journal accepts validated saved limits and rejects invalid ones", async () => {
