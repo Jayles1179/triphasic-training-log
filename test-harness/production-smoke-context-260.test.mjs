@@ -75,7 +75,7 @@ test("F6 production smoke binds signed-in page context on finder intake, trainer
   // The reset check is behavioral: a pending reset survives reload and syncs
   // with context/revision instead of a brittle journal source-text match.
   assert.match(source,/import \{checkPendingResetPersistence\} from '\.\/test-harness\/pending-reset-smoke-fixture\.mjs';/);
-  assert.match(source,/await checkPendingResetPersistence\(shellHTML, origin\);/);
+  assert.match(source,/await checkPendingResetPersistence\(shellHTML, fixtureOrigin\);/);
   assert.doesNotMatch(source,/legacyImported, pendingJournalResets/);
   // Trainer reads and writes use the journal proof.
   assert.match(source,/const trainerPost = input => request\(trainer,\{method:'POST',\s*headers:\{\.\.\.journalHeaders,Origin:origin,'Content-Type':'application\/json'\},body:JSON\.stringify\(input\)\}\);/);
