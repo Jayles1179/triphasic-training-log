@@ -1926,7 +1926,11 @@ body.cga-coach-sheet .pulse-pt-bubble:focus-visible{outline:3px solid var(--acce
 #journal-action-dock{display:block;min-width:0}
 #journal-action-dock[hidden]{display:none!important}
 body.cga-takeover #journal-action-dock,body.cga-lookback #journal-action-dock{flex:0 0 auto;width:100%;padding:8px 12px 0}
-body.cga-end-summary #journal-action-dock,body.cga-end-notes #journal-action-dock{position:fixed;z-index:95;left:50%;transform:translateX(-50%);top:var(--journal-notice-top,120px);width:min(680px,calc(100% - 24px));max-height:calc(100dvh - var(--journal-notice-top,120px) - 12px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+body.cga-end-summary #journal-action-dock{position:fixed;z-index:95;left:50%;transform:translateX(-50%);top:var(--journal-notice-top,120px);width:min(680px,calc(100% - 24px));max-height:calc(100dvh - var(--journal-notice-top,120px) - 12px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* A3 (#260): on the Session notes step the notice is in the scroll flow, so
+   the notes textarea starts below it and the Back, close and Finish buttons
+   stay clear for one-line and two-line notices at every width. */
+body.cga-end-notes #journal-action-dock{position:static;z-index:auto;left:auto;transform:none;top:auto;width:100%;max-height:none;overflow:visible;flex:0 0 auto;margin:0}
 #journal-action-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:10px 12px;text-align:left;border:1px solid #F5B04C;border-radius:10px;background:#3B2A10;color:#FFE2B0;font:inherit;font-weight:750;line-height:1.3;overflow-wrap:anywhere}
 #journal-action-notice:focus-visible{outline:3px solid #65B8F4;outline-offset:2px}
 #journal-action-notice .journal-notice-cue{flex:none;font-size:1rem;line-height:1}

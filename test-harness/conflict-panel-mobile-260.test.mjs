@@ -803,3 +803,234 @@ test("real Chromium 320 and 390: action notices during a workout and on the fini
     cleanup();
   }
 });
+// A3 (#260): on the Session notes step the action notice sits in the scroll
+// flow above the notes textarea. At 320x568 and 390x844 a one-line notice
+// ("Sync paused") and a two-line notice ("Edits not saved on this device")
+// must start the textarea below them and must not intersect the textarea,
+// Back button, close button or Finish workout button.
+test("real Chromium 320 and 390: Session notes notice stays above the textarea and clear of notes controls", async () => {
+  assert.ok(browser, "Chrome/Chromium must be installed for the Session notes notice layout gate");
+  const port = await freePort(), debugPort = await freePort();
+  const origin = "http://127.0.0.1:" + port;
+  const profile = mkdtempSync(join(tmpdir(), "cga-notes-notice-"));
+  let preview, chrome, ws;
+  const logs = [];
+  const cleanup = () => {
+    try { ws?.close(); } catch {}
+    try { chrome?.kill("SIGKILL"); } catch {}
+    try { preview?.kill("SIGKILL"); } catch {}
+    try { rmSync(profile, {recursive: true, force: true}); } catch {}
+  };
+  try {
+    preview = spawn(process.execPath, [join(root, "local-preview.mjs"), String(port)], {cwd: sourceDir, stdio: ["ignore", "pipe", "pipe"]});
+    preview.stdout.on("data", d => logs.push(String(d)));
+    preview.stderr.on("data", d => logs.push(String(d)));
+    await waitFor("local preview", () => logs.join("").includes(origin) || preview.exitCode !== null);
+    assert.equal(preview.exitCode, null, "preview exited early: " + logs.join(""));
+
+    chrome = spawn(browser, [
+      "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
+      "--remote-debugging-port=" + debugPort, "--user-data-dir=" + profile, "about:blank"
+    ], {stdio: "ignore"});
+    await waitFor("Chromium debugging endpoint", async () => {
+      const response = await fetch("http://127.0.0.1:" + debugPort + "/json/list");
+      return response.ok;
+    });
+    const targets = await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json();
+    const target = targets.find(t => t.type === "page");
+    assert.ok(target?.webSocketDebuggerUrl, "Chromium page target");
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+    let sequence = 0;
+    const pending = new Map();
+    ws.onmessage = event => {
+      const message = JSON.parse(event.data);
+      if (message.id && pending.has(message.id)) {
+        const {resolve, reject} = pending.get(message.id);
+        pending.delete(message.id);
+        if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
+      }
+    };
+    const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++sequence;
+      pending.set(id, {resolve, reject});
+      ws.send(JSON.stringify({id, method, params}));
+    });
+    const evaluate = async expression => {
+      const result = await cdp("Runtime.evaluate", {expression, awaitPromise: true, returnByValue: true});
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+      return result.result.value;
+    };
+    await cdp("Page.enable");
+    await cdp("Runtime.enable");
+    await cdp("Network.enable");
+    await cdp("Network.setBypassServiceWorker", {bypass: true});
+
+    const statusText = () => evaluate("document.querySelector('#journal-status')?.textContent ?? ''");
+
+    const bootFresh = async (width, height) => {
+      await cdp("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: true});
+      await cdp("Network.clearBrowserCookies");
+      await cdp("Page.navigate", {url: origin + "/"});
+      await waitFor("app shell", async () => (await evaluate("document.readyState")) === "complete" &&
+        await evaluate("!!document.querySelector('meta[name=\"journal-context\"]') && !!document.querySelector('#journal-status')"));
+      const metas = await evaluate(`(()=>({
+        context: document.querySelector('meta[name="journal-context"]').content
+      }))()`);
+      const apiHeaders = {"X-CGA-Journal-Context": metas.context, Origin: origin};
+      const current = await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"});
+      const revision = current.headers.get("x-cga-journal-revision");
+      const data = await current.json();
+      const reset = {sessions: {}, conditioning: {}};
+      for (const key of Object.keys(data.sessions ?? {})) reset.sessions[key] = null;
+      for (const key of Object.keys(data.conditioning ?? {})) reset.conditioning[key] = null;
+      if (Object.keys(reset.sessions).length || Object.keys(reset.conditioning).length) {
+        const cleared = await fetch(origin + "/api/journal", {
+          method: "PATCH",
+          headers: {...apiHeaders, "Content-Type": "application/json", "X-CGA-Journal-Revision": revision},
+          body: JSON.stringify(reset)
+        });
+        assert.equal(cleared.status, 200, "reset synthetic server journal: " + await cleared.text());
+      }
+      const clearScript = await cdp("Page.addScriptToEvaluateOnNewDocument", {
+        source: "try{localStorage.clear();}catch{}"
+      });
+      await cdp("Page.reload", {ignoreCache: true});
+      await waitFor("initial synced log", async () => /Log synced/.test(await statusText()), 30000);
+      await cdp("Page.removeScriptToEvaluateOnNewDocument", {identifier: clearScript.identifier});
+      await evaluate("document.querySelector('#start-workout').click(); true");
+      await waitFor("Pre-Flight check", async () => await evaluate("!!document.querySelector('[data-preflight-skip]')"));
+      await evaluate("document.querySelector('[data-preflight-skip]').click(); true");
+      await waitFor("workout takeover", async () => await evaluate("document.body.classList.contains('cga-takeover') && !!document.querySelector('.set-card.up-next')"));
+      await waitFor("journal synced after start", async () => /Log synced/.test(await statusText()), 30000);
+    };
+
+    const openNotesStep = async () => {
+      await evaluate("document.querySelector('[data-cga-finish]').click(); true");
+      await waitFor("finish menu", async () => await evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
+      await evaluate("document.querySelector('[data-cga-menu-finish]').click(); true");
+      await waitFor("Session notes step", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-notes') && document.body.classList.contains('cga-end-notes')"));
+      await sleep(120);
+    };
+
+    const scenarios = [
+      {name: "lost connection", label: "Sync paused — tap for details", twoLine: false},
+      {name: "storage failure", label: "Edits not saved on this device — tap for details", twoLine: true}
+    ];
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      for (const scenario of scenarios) {
+        const label = `${width}x${height} notes ${scenario.name}`;
+        await bootFresh(width, height);
+        if (scenario.name === "lost connection") {
+          await evaluate(`(()=>{
+            window.__cgOrigFetch=window.fetch;
+            window.fetch=(input,init={})=>{
+              const url=typeof input==="string"?input:input.url;
+              if(url.includes("/api/journal"))return Promise.reject(new TypeError("Failed to fetch"));
+              return window.__cgOrigFetch(input,init);
+            };
+            return synchronizeJournal();
+          })()`);
+        } else {
+          await evaluate(`(()=>{
+            window.__cgOrigSetItem=Storage.prototype.setItem;
+            Storage.prototype.setItem=function(){throw new DOMException("QuotaExceededError","QuotaExceededError");};
+            window.__cgOrigFetch=window.fetch;
+            window.fetch=(input,init={})=>{
+              const url=typeof input==="string"?input:input.url;
+              if(url.includes("/api/journal"))return Promise.resolve(new Response(JSON.stringify({error:"unauthorized"}),{status:401,headers:{"Content-Type":"application/json"}}));
+              return window.__cgOrigFetch(input,init);
+            };
+            return synchronizeJournal();
+          })()`);
+        }
+        await waitFor(scenario.name + " notice", async () => {
+          try {
+            return await evaluate(`(()=>{
+              const dock=document.querySelector('#journal-action-dock');
+              return !!dock&&!dock.hidden&&(document.querySelector('#journal-action-notice-text')?.textContent??'').includes(${JSON.stringify(scenario.label)});
+            })()`);
+          } catch { return false; }
+        }, 15000);
+
+        await openNotesStep();
+        await waitFor("notes flow notice", async () => {
+          try {
+            return await evaluate(`(()=>{
+              const dock=document.querySelector('#journal-action-dock');
+              const scroll=document.querySelector('#cga-end-screen.cga-end-notes .cga-end-scroll');
+              return !!dock&&!dock.hidden&&!!scroll&&dock.parentElement===scroll&&
+                (document.querySelector('#journal-action-notice-text')?.textContent??'').includes(${JSON.stringify(scenario.label)});
+            })()`);
+          } catch { return false; }
+        }, 15000);
+        await sleep(150);
+
+        const result = await evaluate(`(async()=>{
+          const errors=[], W=innerWidth, H=innerHeight;
+          const screen=document.querySelector('#cga-end-screen.cga-end-notes');
+          const dock=document.querySelector('#journal-action-dock');
+          const notice=document.querySelector('#journal-action-notice');
+          const scroll=screen?.querySelector('.cga-end-scroll');
+          const textarea=screen?.querySelector('#notes')||screen?.querySelector('textarea');
+          const back=screen?.querySelector('.cga-end-back');
+          const close=screen?.querySelector('.cga-end-close');
+          const finish=screen?.querySelector('#finish');
+          const visible=el=>{if(!el)return false;const cs=getComputedStyle(el),r=el.getBoundingClientRect();return cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0&&r.height>0;};
+          const overlap=(a,b)=>!(a.right<=b.left+1||a.left>=b.right-1||a.bottom<=b.top+1||a.top>=b.bottom-1);
+          const hitIs=(el,x,y)=>{const hit=document.elementFromPoint(x,y);return hit&&(hit===el||el.contains(hit));};
+          if(!screen)return {errors:['notes screen missing'],W,H};
+          if(!dock||dock.hidden)errors.push('notice dock hidden');
+          if(!visible(notice))errors.push('notice not visible');
+          if(dock.parentElement!==scroll)errors.push('notice is not in the notes scroll flow');
+          if(!textarea)errors.push('notes textarea missing');
+          if(!visible(back))errors.push('Back button not visible');
+          if(!visible(close))errors.push('close button not visible');
+          if(!finish)errors.push('Finish workout button missing');
+          const nr=notice.getBoundingClientRect();
+          const tr=textarea?.getBoundingClientRect();
+          if(nr.left<-1||nr.right>W+1||nr.top<-1||nr.bottom>H+1)errors.push('notice outside viewport '+JSON.stringify({left:nr.left,right:nr.right,top:nr.top,bottom:nr.bottom,W,H}));
+          if(tr&&tr.top<nr.bottom-1)errors.push('notes textarea starts above the notice bottom '+JSON.stringify({noticeBottom:nr.bottom,textareaTop:tr.top}));
+          const controls=[['notes textarea',textarea],['Back button',back],['close button',close],['Finish workout button',finish]];
+          for(const [name,el] of controls){
+            if(!el)continue;
+            const r=el.getBoundingClientRect();
+            if(r.width<=0||r.height<=0)continue;
+            if(overlap(nr,r))errors.push('notice intersects '+name+' '+JSON.stringify({notice:{top:nr.top,bottom:nr.bottom,left:nr.left,right:nr.right},control:{top:r.top,bottom:r.bottom,left:r.left,right:r.right}}));
+          }
+          if(tr&&tr.width>0&&tr.height>0){
+            const hit=document.elementFromPoint(tr.left+Math.min(tr.width/2,60), tr.top+2);
+            if(!hit||!(hit===textarea||textarea.contains(hit)||hit.contains(textarea)))errors.push('notes textarea top edge obstructed by '+(hit?(hit.id||hit.className||hit.tagName):'none'));
+          }
+          if(back&&visible(back)){
+            const r=back.getBoundingClientRect();
+            if(!hitIs(back,r.left+r.width/2,r.top+r.height/2))errors.push('Back button obstructed by '+(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.id||document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.className||'overlay'));
+          }
+          if(close&&visible(close)){
+            const r=close.getBoundingClientRect();
+            if(!hitIs(close,r.left+r.width/2,r.top+r.height/2))errors.push('close button obstructed by '+(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.id||document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.className||'overlay'));
+          }
+          if(finish){
+            finish.scrollIntoView({block:'center',behavior:'instant'});
+            await new Promise(r=>setTimeout(r,80));
+            const fr=finish.getBoundingClientRect();
+            const nr2=notice.getBoundingClientRect();
+            if(fr.width<=0||fr.height<=0)errors.push('Finish workout button has no box');
+            else{
+              if(fr.left<-1||fr.right>W+1||fr.top<-1||fr.bottom>H+1)errors.push('Finish workout button outside viewport '+JSON.stringify({left:fr.left,right:fr.right,top:fr.top,bottom:fr.bottom,W,H}));
+              if(overlap(nr2,fr))errors.push('notice intersects Finish workout button after scrolling');
+              if(!hitIs(finish,fr.left+fr.width/2,fr.top+fr.height/2))errors.push('Finish workout button obstructed by '+(document.elementFromPoint(fr.left+fr.width/2,fr.top+fr.height/2)?.id||document.elementFromPoint(fr.left+fr.width/2,fr.top+fr.height/2)?.className||'overlay'));
+            }
+          }
+          return {errors,W,H,notice:{top:nr.top,bottom:nr.bottom,width:nr.width,height:nr.height},textarea:tr?{top:tr.top,bottom:tr.bottom,width:tr.width,height:tr.height}:null,back:back?{top:back.getBoundingClientRect().top,bottom:back.getBoundingClientRect().bottom}:null,close:close?{top:close.getBoundingClientRect().top,bottom:close.getBoundingClientRect().bottom}:null,finish:finish?{top:finish.getBoundingClientRect().top,bottom:finish.getBoundingClientRect().bottom}:null};
+        })()`);
+        assert.deepEqual(result.errors, [], label + " " + JSON.stringify(result));
+        if (scenario.twoLine) assert.ok(result.notice.height > 50, label + " should be a two-line notice, got height " + result.notice.height);
+        else assert.ok(result.notice.height <= 50, label + " should be a one-line notice, got height " + result.notice.height);
+        console.log(`NOTES NOTICE ${label} PASS: notice ${Math.round(result.notice.width)}x${Math.round(result.notice.height)} at y ${Math.round(result.notice.top)}-${Math.round(result.notice.bottom)}, textarea starts y ${Math.round(result.textarea.top)}, Back/close/Finish clear`);
+      }
+    }
+  } finally {
+    cleanup();
+  }
+});

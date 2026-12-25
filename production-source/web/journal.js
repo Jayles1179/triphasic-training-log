@@ -582,7 +582,15 @@ function journalFinishMode() {
   return document.body.classList.contains("cga-end-summary") || document.body.classList.contains("cga-end-notes");
 }
 function journalNoticeHost() {
-  if (journalFinishMode()) return document.querySelector("#cga-end-screen");
+  if (journalFinishMode()) {
+    const screen = document.querySelector("#cga-end-screen");
+    if (!screen) return null;
+    // On the Session notes step the notice sits in the scroll flow above the
+    // notes textarea, so it can never overlap the box or the fixed controls.
+    if (document.body.classList.contains("cga-end-notes"))
+      return screen.querySelector(".cga-end-scroll") || screen.querySelector(".cga-end-inner") || screen;
+    return screen;
+  }
   if (document.body.classList.contains("cga-takeover") || document.body.classList.contains("cga-lookback")) return document.body;
   return null;
 }
@@ -619,7 +627,7 @@ function journalRestoreStatus() {
   if (journalHeaderSlot && journalStatus.parentElement !== journalHeaderSlot) journalHeaderSlot.append(journalStatus);
 }
 function positionFinishNoticeDock(dock) {
-  if (!journalFinishMode()) { dock.style.removeProperty("--journal-notice-top"); return; }
+  if (!journalFinishMode() || document.body.classList.contains("cga-end-notes")) { dock.style.removeProperty("--journal-notice-top"); return; }
   const screen = document.querySelector("#cga-end-screen");
   const head = screen?.querySelector(".cga-end-head");
   const close = screen?.querySelector(".cga-end-close");
@@ -650,8 +658,13 @@ function syncJournalNotice() {
     return;
   }
   const dock = createJournalDock();
+  const notesMode = document.body.classList.contains("cga-end-notes");
   if (journalNoticeHostEl !== host) { journalNoticeExpanded = false; journalNoticeHostEl = host; }
-  if (dock.parentElement !== document.body) document.body.insertBefore(dock, document.body.firstChild);
+  if (notesMode) {
+    if (dock.parentElement !== host) host.prepend(dock);
+  } else if (dock.parentElement !== document.body) {
+    document.body.insertBefore(dock, document.body.firstChild);
+  }
   dock.hidden = false;
   const label = journalNoticeText();
   if (journalNoticeLabel.textContent !== label) journalNoticeLabel.textContent = label;
