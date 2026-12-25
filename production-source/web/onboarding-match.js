@@ -102,7 +102,14 @@ const cgaProgramMatch = (() => {
       (Array.isArray(extra.goals) ? extra.goals : (singleGoal ? [singleGoal] : null));
     const limitations = Array.isArray(source.limitations) ? source.limitations :
       (Array.isArray(extra.limitations) ? extra.limitations : null);
-    const sourceMinutes = Number(source.minutes), extraMinutes = Number(extra.minutes);
+    const minutesAnswer = value => {
+      if (value === "" || value == null) return null;
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const sourceMinutes = minutesAnswer(source.minutes), extraMinutes = minutesAnswer(extra.minutes);
+    const minutes = sourceMinutes != null ? sourceMinutes :
+      (extraMinutes != null ? extraMinutes : (time ? time.minutes : null));
     return {
       age,
       over45: extra.over45 ?? source.over45 ?? screening?.over45 ?? (age != null ? age >= 45 : null),
@@ -112,8 +119,8 @@ const cgaProgramMatch = (() => {
       goals,
       daysPerWeek: Number.isInteger(source.daysPerWeek) ? source.daysPerWeek :
         (Number.isInteger(extra.daysPerWeek) ? extra.daysPerWeek : (time ? time.daysPerWeek : null)),
-      minutes: Number.isFinite(sourceMinutes) && sourceMinutes > 0 ? sourceMinutes :
-        (Number.isFinite(extraMinutes) && extraMinutes > 0 ? extraMinutes : (time ? time.minutes : null)),
+      minutes,
+      minutesNoLimit: minutes === 0,
       limitations
     };
   }
@@ -131,7 +138,7 @@ const cgaProgramMatch = (() => {
     if (days < rule.days) reasons.push(`Needs ${rule.days} training days a week.`);
     if (ctx.minutes == null) {
       if (!rule.foundational) reasons.push("Tell us how much time you have for a session.");
-    } else if (ctx.minutes < rule.minutes) reasons.push(`Needs about ${rule.minutes} minutes a session.`);
+    } else if (!ctx.minutesNoLimit && ctx.minutes < rule.minutes) reasons.push(`Needs about ${rule.minutes} minutes a session.`);
     const limitationsKnown = Array.isArray(ctx.limitations) && ctx.limitations.length > 0 && !ctx.limitations.includes("unknown");
     const limited = limitationsKnown ? ctx.limitations.some(limit => limit !== "none") : true;
     if (limited && !rule.foundational) reasons.push(limitationsKnown
@@ -308,7 +315,8 @@ const cgaProgramMatch = (() => {
     const goal = (Array.isArray(ctx.goals) ? ctx.goals.map(value => GOAL_TO_FINDER[value]).find(Boolean) : null) ?? "everyday";
     const experience = ctx.experience ?? "new";
     const equipment = {full_gym:"gym", home_gym:"home_gym", dumbbells:"dumbbells", minimal:"minimal", gym:"gym"}[ctx.equipment] ?? "minimal";
-    const time = (ctx.daysPerWeek ?? 2) <= 2 || (ctx.minutes ?? 20) <= 30 ? "short" : (ctx.daysPerWeek ?? 3) >= 4 ? "more" : "standard";
+    const time = ctx.minutesNoLimit ? ((ctx.daysPerWeek ?? 3) >= 4 ? "more" : "standard") :
+      ((ctx.daysPerWeek ?? 2) <= 2 || (ctx.minutes ?? 20) <= 30 ? "short" : (ctx.daysPerWeek ?? 3) >= 4 ? "more" : "standard");
     const memberContext = {...raw, age:ctx.age, birthYear:raw.birthYear ?? extra.birthYear ?? ctx.screening?.birthYear ?? null,
       screening:ctx.screening, limitations:ctx.limitations, experience:ctx.experience, equipment:ctx.equipment, goals:ctx.goals, underage:ctx.underage};
     return quickMatch({goal, experience, equipment, time}, memberContext);
@@ -347,8 +355,11 @@ const cgaProgramMatch = (() => {
       (typeof answers?.limitations === "string" ? answers.limitations.split(",").map(value => value.trim()).filter(Boolean) : null);
     const limitations = answerLimits && answerLimits.length && answerLimits.every(value => LIMITS.includes(value))
       ? answerLimits : (mc.limitations ?? null);
+    // "No limit" (minutes 0) is a real answer and must not be replaced by
+    // the finder's time bucket. An unanswered value stays unanswered.
+    const memberMinutes = eligibilityContext(mc, mc).minutes;
     const rawCtx = {...mc, goal, experience, equipment, time,
-      daysPerWeek:timeCtx.daysPerWeek, minutes:timeCtx.minutes,
+      daysPerWeek:timeCtx.daysPerWeek, minutes:memberMinutes === 0 ? 0 : timeCtx.minutes,
       limitations, birthYear:mc.birthYear ?? null};
     const ctx = eligibilityContext(rawCtx, rawCtx);
     if (ctx.underage || (ctx.age != null && ctx.age < 18)) {

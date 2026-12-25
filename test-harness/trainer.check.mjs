@@ -152,6 +152,25 @@ assert.equal(lowEnergy.checkins[0].plan.tone,"recovery");
 assert.doesNotMatch(lowEnergy.checkins[0].plan.action,/Rest and recover|Stop the movement/);
 console.log("PASS  illness is recorded from the neck-check answer, unknown/missing illness is held, and low energy is never treated as illness");
 
+const profileWithoutMinutes = await post("/api/profile","PUT",{profile:{units:"imperial",birthYear:1990,experience:"intermediate",
+  goals:["strength"],jobTier:2,daysPerWeek:3,equipment:"full_gym",limitations:["none"]}},furnace);
+assert.equal(profileWithoutMinutes.status,200);
+const baseCheckin = {program:"furnace", sessionKey:"10-0", fit:"pivot", barrier:"none", goal:"strength", focus:"none",
+  exerciseKey:"", exercise:""};
+const unansweredTime = input({...baseCheckin, minutes:null});
+const unansweredResponse = await post(endpoint,"POST",unansweredTime,furnace);
+assert.equal(unansweredResponse.status,200);
+const unansweredPlan = (await unansweredResponse.json()).checkins.find(entry => entry.id === unansweredTime.id).plan;
+assert.equal(unansweredPlan.alternative.program,null);
+assert.equal(unansweredPlan.alternative.missing,"minutes");
+const noLimitTime = input({...baseCheckin, minutes:0});
+const noLimitResponse = await post(endpoint,"POST",noLimitTime,furnace);
+assert.equal(noLimitResponse.status,200);
+const noLimitPlan = (await noLimitResponse.json()).checkins.find(entry => entry.id === noLimitTime.id).plan;
+assert.ok(noLimitPlan.alternative?.program);
+assert.equal(noLimitPlan.alternative.missing,undefined);
+console.log("PASS  No limit (0) is saved as a real Coach answer; an unanswered hidden time is missing, not 0");
+
 for (const cookie of [owner,tone,furnace,other.cookie]) {
   const shell = await (await send("/",withCookie(cookie))).text();
   assert.match(shell,/pulse-pt-bubble/); assert.doesNotMatch(shell,/Personal Trainer/);

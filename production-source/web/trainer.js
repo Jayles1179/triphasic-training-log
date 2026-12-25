@@ -89,7 +89,7 @@ function trainerQuickHelpHTML(session,saved,exercises) {
     const active=(session.exercises??[]).find(exercise=>exercise.id===draft.exercise);
     const performed=active && activeExercises({exercises:[active]},saved)[0];
     const profile={...draft,goal:Object.hasOwn(trainerGoals,draft.goal)?draft.goal:"maintain",
-      minutes:selected==="time"?(Number(draft.minutes)||0):0,exercise:performed?.name||"",exerciseKey:performed?exerciseLogKey(performed):""};
+      minutes:trainerMinutesAnswer(draft.minutes),exercise:performed?.name||"",exerciseKey:performed?exerciseLogKey(performed):""};
     const plan=trainerPlan(profile,trainerProgramId(),trainerState.record.workouts??[],trainerMatchContext());
     response=`<div class="cga-quick-answer" data-coaching-tone="${plan.tone}" role="status">
       <strong>${escapeHTML(plan.action)}</strong><p>${escapeHTML(plan.why)}</p>
@@ -104,7 +104,7 @@ function trainerQuickHelpHTML(session,saved,exercises) {
 function trainerFormDefaults() {
   const latest = trainerState.record?.checkins[0]?.profile ?? {};
   return {fit:latest.fit ?? "", barrier:"none", focus:latest.focus ?? "none",
-    goal:latest.goal ?? "maintain", minutes:latest.minutes || "", illness:"none",
+    goal:latest.goal ?? "maintain", minutes:latest.minutes ?? "", illness:"none",
     exercise:"", change:"", direction:""};
 }
 function trainerSelect(name, label, options, value, required = false) {
@@ -185,6 +185,8 @@ const pulseOtherGoals = {muscle:"Build muscle",endurance:"Build endurance",basic
 function pulseCheckin(draft, exercises, latest) {
   const fit = draft.fit || "";
   const goal = draft.goal || "maintain";
+  const timeOpen = draft.barrier === "time" || goal === "time" || fit === "pivot" || fit === "tight" ||
+    draft.minutes == null || draft.minutes === "" || Number(draft.minutes) === 0;
   return `<section class="panel trainer-checkin pulse-panel">
     <div class="pulse-title"><div><p class="pulse-kicker">CGA ATHLETICS / COACHING</p><h2 tabindex="-1" id="trainer-heading">CGA COACH</h2></div><span class="pulse-mark" aria-hidden="true">↗</span></div>
     <p class="pulse-subtitle">${latest ? "Update your check-in" : "Tell us how training is going"} · review your recommendations</p>
@@ -193,7 +195,7 @@ function pulseCheckin(draft, exercises, latest) {
         ${pulseChoices("fit","01 / How’s training fitting your life?",pulseFit,fit,true,"pulse-fit")}
         ${pulseChoices("barrier","02 / What’s in the way?",pulseBarrier,draft.barrier || "none",true,"pulse-barriers")}
         <details class="pulse-drawer" ${Object.hasOwn(pulseOtherBarriers,draft.barrier) ? "open" : ""}><summary>MORE BARRIERS</summary>${pulseChoices("barrier","Other barriers",pulseOtherBarriers,draft.barrier,false,"pulse-compact")}</details>
-        <div class="pulse-time">
+        <div class="pulse-time${timeOpen ? " pulse-time-open" : ""}">
           ${pulseChoices("minutes","Time available",{"0":"No limit","10":"10 min","20":"20 min","30":"30 min","45":"45 min","60":"60 min",...(draft.minutes && ![10,20,30,45,60,0].includes(Number(draft.minutes)) ? {[draft.minutes]:String(draft.minutes) + " min"} : {})},draft.minutes == null || draft.minutes === "" ? "" : String(draft.minutes),false,"pulse-minutes")}
           ${draft.minutes && ![10,20,30,45,60,0].includes(Number(draft.minutes)) ? `<p class="pulse-small">Previous time: ${escapeHTML(draft.minutes)} min. Choose a new duration if needed.</p>` : ""}
           ${draft.minutes == null || draft.minutes === "" ? '<p class="pulse-small">Choose your time available so CGA Coach can match a program.</p>' : ""}
@@ -378,7 +380,7 @@ async function trainerSave(form) {
   const workout = recordFor(week,day);
   const original = draft.exercise && getSession(week,day,workout).exercises.find(exercise => exercise.id === draft.exercise);
   const performed = original && activeExercises({exercises:[original]},workout)[0];
-  const entry = {...draft, minutes:Number(draft.minutes || 0), program:trainerProgramId(),
+  const entry = {...draft, minutes:trainerMinutesAnswer(draft.minutes), program:trainerProgramId(),
     sessionKey:form.dataset.sessionKey, id:trainerState.requestId,
     exerciseKey:performed ? exerciseLogKey(performed) : "",
     exercise:performed ? performed.name : ""};

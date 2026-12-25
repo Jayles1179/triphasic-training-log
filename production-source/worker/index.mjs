@@ -1319,10 +1319,12 @@ async function resolveMemberProgram(request, env, account) {
       return {kind:"one", program, entitlements};
     }
   }
-  // App Store members hold every program (2026-12-18); with no choice
-  // made yet they open straight into their assessment's recommendation,
-  // and "My programs" switches.
+  // App Store members hold every program (2026-12-18). With no confirmed
+  // picker choice yet, open their home program — the one that owns their
+  // journal history — never a changed recommendation. "My programs" shows
+  // the recommendation and performs a confirmed switch.
   if (account.source === "app") {
+    if (account.home && entitlements.includes(account.home)) return {kind:"one", program:account.home, entitlements};
     const recommended = await recommendedProgram(env, account);
     if (recommended && entitlements.includes(recommended)) return {kind:"one", program:recommended, entitlements};
   }

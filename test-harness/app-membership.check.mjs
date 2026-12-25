@@ -199,7 +199,7 @@ check("after refused attempts: still no membership", me.data.membership.state ==
 const buy = await call("/api/app/transactions", { method: "POST", origin: CAP, token: A.token, body: { signedTransactions: [jws(trialTx)] } });
 check("verified trial purchase → state trial, entitled", buy.status === 200 && buy.data.membership.state === "trial" && buy.data.membership.entitled, JSON.stringify(buy.data));
 home = await call("/", { cookie: cookieA });
-check("trial: '/' opens the recommended program shell", home.text.includes("program-functional.js"));
+check("trial: '/' opens the member's home program shell, not a changed recommendation", home.text.includes("program-essentials.js") && !home.text.includes("program-functional.js"));
 check("trial: 'My programs' is offered, since membership includes every program", home.text.includes('href="/programs"'));
 const appPicker = await call("/programs", { cookie: cookieA });
 check("trial: the program library lists every category with the latest recommendation first",
@@ -250,7 +250,7 @@ ms = await state();
 check("EXPIRED → expired, not entitled", ms.state === "expired" && !ms.entitled);
 home = await call("/", { cookie: cookieA });
 check("expired: training closed, inactive page offers restore in the app", home.text.includes("Restore purchases") && !home.text.includes("program-functional.js"));
-check("expired: workout history preserved", JSON.parse(database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(A.account.id + ":functional").data).sessions["0-0"].note === "first");
+check("expired: workout history preserved", JSON.parse(database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(A.account.id).data).sessions["0-0"].note === "first");
 
 // resubscribe, then refund and refund reversal
 const back = tx({ original: ORIG, token: A.appAccountToken, purchase: clock, expires: clock + 30 * DAY, signedDate: t0 + 70 });
@@ -310,6 +310,109 @@ check("business dashboard: MRR $7.99 gross / $6.79 net", metric("Monthly recurri
 check("business dashboard: trial conversion and first workouts", metric("Trial-to-paid conversion (ended trials)") === "100.0%" && metric("Members with a first finished workout") === "1");
 check("business dashboard: support request listed", biz.text.includes("How do I restore?"));
 check("business dashboard is Jason-only", (await call("/control/business", { cookie: cookieA })).status === 404);
+
+// ---- N1: reads, refreshes and screening never move the home program or its log ----
+// The home program owns the bare account journal id. A changed recommendation
+// must be surfaced only; the member confirms any switch in "My programs".
+const accountProgram = id => database.prepare("SELECT program, birth_year, screen_status, coach_cleared, underage FROM accounts WHERE user_id = ?").get(id);
+const journalRows = id => JSON.stringify(database.prepare("SELECT user_id, data FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?) ORDER BY user_id").all(id, id + ":", id + ";"));
+const onboardingRows = id => JSON.stringify(database.prepare("SELECT answers, program, result FROM onboarding_assessments WHERE user_id = ?").get(id));
+const n1Snapshot = id => [JSON.stringify(accountProgram(id)), onboardingRows(id), journalRows(id)].join("|");
+const homeProgramAndLogs = id => JSON.stringify({ program:database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(id)?.program, logs:journalRows(id) });
+let n1Tx = 2000000000000900;
+async function n1AppMember(email, name) {
+  const reg = await call("/api/app/register", { method:"POST", body:{ email, password:"n1-pass-123", name } });
+  const data = reg.data;
+  const bought = await call("/api/app/transactions", { method:"POST", token:data.token,
+    body:{ signedTransactions:[jws(tx({ original:String(++n1Tx), token:data.appAccountToken, offerType:1, expires:clock + 7 * DAY, environment:"Sandbox" }))] } });
+  return reg.status === 201 && bought.data?.membership?.entitled ? data : null;
+}
+// Case 1: existing age-50 member, passed screening, home Tempered with one
+// logged workout. Only opens the app (GET /api/app/me).
+const C1 = await n1AppMember("n1-case1@example.test", "N1 Case One");
+const c1Answers = { birthYear:new Date().getFullYear() - 50, pathway:"strength", sport:"none", experience:"advanced",
+  goals:["strength"], jobTier:1, equipment:"full_gym", daysPerWeek:4, minutes:60, limitations:["none"] };
+if (C1) {
+  database.prepare("UPDATE accounts SET program = 'conjugate', birth_year = ?, screen_status = 'cleared', coach_cleared = 0, all_access = 1 WHERE user_id = ?")
+    .run(c1Answers.birthYear, C1.account.id);
+  database.prepare("INSERT INTO onboarding_assessments (user_id, answers, program, result, created_at) VALUES (?, ?, 'conjugate', ?, ?)")
+    .run(C1.account.id, JSON.stringify(c1Answers), JSON.stringify({ program:"conjugate" }), new Date().toISOString());
+  database.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?)")
+    .run(C1.account.id, JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Tempered only" } }, conditioning:{} }));
+  for (const program of ["rpe","athlete","furnace","conjugate","functional","essentials","alloy","ignition","cobalt","tut"])
+    database.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)").run(C1.account.id, program, new Date().toISOString());
+}
+const c1Before = C1 ? n1Snapshot(C1.account.id) : "";
+const c1Me = C1 ? await call("/api/app/me", { token:C1.token }) : { status:0, data:null };
+check("N1 case 1: opening the app keeps home Tempered and its full log byte-identical",
+  !!C1 && c1Me.status === 200 && c1Me.data.homeProgram === "conjugate" && c1Me.data.recommendedProgram === "rpe" &&
+  c1Me.data.assessment?.program === "rpe" && accountProgram(C1.account.id)?.program === "conjugate" &&
+  n1Snapshot(C1.account.id) === c1Before);
+const c1Home = C1 ? await call("/", { cookie:"triphasic_session=" + C1.token }) : { text:"" };
+check("N1 case 1: the app opens the home Tempered shell, not the changed recommendation",
+  !!C1 && c1Home.text.includes("program-conjugate.js") && !c1Home.text.includes("program-rpe.js"));
+// Cases 2 and 3: new member with home Tempered logs a workout, screening needs
+// clearance, member explicitly switches to Foundry and logs there, then clears.
+const C2 = await n1AppMember("n1-case2@example.test", "N1 Case Two");
+const c2Answers = answers({ birthYear:new Date().getFullYear() - 30, pathway:"strength", sport:"none",
+  experience:"advanced", goals:["strength"], equipment:"full_gym", daysPerWeek:4, minutes:60, limitations:["none"] });
+const c2Cookie = C2 ? "triphasic_session=" + C2.token : "";
+const c2Assess = C2 ? await call("/api/app/assessment", { method:"POST", token:C2.token, body:{ answers:c2Answers } }) : { data:null };
+const c2Patch = C2 ? await worker.fetch(new Request(APP + "/api/journal", { method:"PATCH", headers:{ Cookie:c2Cookie, Origin:APP, "Content-Type":"application/json" },
+  body:JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Tempered only" } } }) }), env) : { status:0 };
+check("N1 setup: new member's first assessment sets home Tempered and logs a Tempered workout",
+  !!C2 && c2Assess.data?.program === "conjugate" && accountProgram(C2.account.id)?.program === "conjugate" && c2Patch.status === 200);
+const c2PendingBefore = C2 ? homeProgramAndLogs(C2.account.id) : "";
+const c2Pending = C2 ? await call("/api/screening", { method:"POST", cookie:c2Cookie,
+  body:{ birthYear:c2Answers.birthYear, answers:[true,false,false,false,false,false,false], attested:true } }) : { data:null };
+const c2PendingMe = C2 ? await call("/api/app/me", { token:C2.token }) : { data:null };
+check("N1 case 2: pending clearance changes only the recommendation; home Tempered log stays identical",
+  !!C2 && c2Pending.data?.status === "pending_clearance" && accountProgram(C2.account.id)?.program === "conjugate" &&
+  database.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").get(C2.account.id).program === "essentials" &&
+  c2PendingMe.data?.homeProgram === "conjugate" && c2PendingMe.data?.recommendedProgram === "essentials" &&
+  homeProgramAndLogs(C2.account.id) === c2PendingBefore);
+const c2PendingHome = C2 ? await call("/", { cookie:c2Cookie }) : { text:"" };
+check("N1 case 2: pending clearance still opens home Tempered under existing effort caps",
+  !!C2 && c2PendingHome.text.includes("program-conjugate.js") && !c2PendingHome.text.includes("program-essentials.js"));
+const c2Choose = C2 ? await call("/programs?p=essentials", { cookie:c2Cookie }) : { headers:new Headers(), status:0 };
+const c2ProgramCookie = c2Choose.headers.getSetCookie().map(value => value.split(";")[0]).find(value => value.startsWith("triphasic_program=essentials.")) ??
+  (c2Choose.headers.get("Set-Cookie") ?? "").split(";")[0];
+const c2FoundryCookie = c2ProgramCookie.startsWith("triphasic_program=essentials.") ? c2Cookie + "; " + c2ProgramCookie : "";
+const c2FoundryPatch = C2 && c2FoundryCookie ? await worker.fetch(new Request(APP + "/api/journal", { method:"PATCH", headers:{ Cookie:c2FoundryCookie, Origin:APP, "Content-Type":"application/json" },
+  body:JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Foundry only" } } }) }), env) : { status:0 };
+const c2ClearBefore = C2 ? homeProgramAndLogs(C2.account.id) : "";
+const c2Cleared = C2 ? await call("/api/screening", { method:"POST", cookie:c2Cookie,
+  body:{ birthYear:c2Answers.birthYear, answers:[false,false,false,false,false,false,false], attested:true } }) : { data:null };
+const c2AfterClear = C2 ? n1Snapshot(C2.account.id) : "";
+const c2ClearedMe = C2 ? await call("/api/app/me", { token:C2.token }) : { data:null };
+let c2Bare = {}, c2Foundry = {};
+if (C2) {
+  try { c2Bare = JSON.parse(database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(C2.account.id).data); } catch {}
+  try { c2Foundry = JSON.parse(database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(C2.account.id + ":essentials").data); } catch {}
+}
+check("N1 case 3: explicit switch is signed, home stays Tempered, and clearance keeps both logs separate",
+  !!C2 && c2Choose.status === 303 && accountProgram(C2.account.id)?.program === "conjugate" &&
+  database.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").get(C2.account.id).program === "conjugate" &&
+  c2Cleared.data?.status === "cleared" && c2FoundryPatch.status === 200 &&
+  c2Bare.sessions?.["0-0"]?.note === "Tempered only" && c2Foundry.sessions?.["0-0"]?.note === "Foundry only" &&
+  !JSON.stringify(c2Bare).includes("Foundry") && !JSON.stringify(c2Foundry).includes("Tempered") &&
+  homeProgramAndLogs(C2.account.id) === c2ClearBefore && n1Snapshot(C2.account.id) === c2AfterClear &&
+  c2ClearedMe.data?.homeProgram === "conjugate" &&
+  c2ClearedMe.data?.recommendedProgram === "conjugate" && c2ClearedMe.data?.assessment?.program === "conjugate");
+// Ambiguous old records (bare journal with no home program) are never
+// re-labelled by a new assessment.
+const C3 = await n1AppMember("n1-ambiguous@example.test", "N1 Ambiguous");
+const c3Log = JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Ambiguous old record" } }, conditioning:{} });
+if (C3) database.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?)").run(C3.account.id, c3Log);
+const c3Assess = C3 ? await call("/api/app/assessment", { method:"POST", token:C3.token, body:{ answers:c2Answers } }) : { data:null };
+check("N1 ambiguous records: an assessment never assigns a home program over an existing bare journal",
+  !!C3 && c3Assess.data?.program === "conjugate" && accountProgram(C3.account.id)?.program === "" &&
+  database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(C3.account.id).data === c3Log);
+const c3SnapBefore = C3 ? n1Snapshot(C3.account.id) : "";
+const c3Me = C3 ? await call("/api/app/me", { token:C3.token }) : { data:null };
+check("N1 ambiguous records: opening the app leaves the bare journal and unset home untouched",
+  !!C3 && c3Me.status === 200 && accountProgram(C3.account.id)?.program === "" && n1Snapshot(C3.account.id) === c3SnapBefore &&
+  database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(C3.account.id).data === c3Log);
 
 // ---- (g) deletion ----
 check("delete with a wrong password is refused", (await call("/api/app/delete", { method: "POST", token: A.token, body: { password: "wrong-one" } })).status === 401);

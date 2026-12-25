@@ -115,7 +115,7 @@ const env = {
     });
     return { bind: (...values) => wrap(values), ...wrap([]) };
   } },
-  APP_PIN: "jason-pin", MEGAN_PIN: "megan-pin", RPE_PIN: "rpe-pin", SESSION_SECRET: SECRET
+  APP_PIN: "jason-pin", MEGAN_PIN: "megan-pin", RPE_PIN: "rpe-pin", CGA_TEST_PIN: "test-pin", SESSION_SECRET: SECRET
 };
 const PORT = 8812;
 const origin = "http://127.0.0.1:" + PORT;
@@ -177,6 +177,12 @@ try {
   const finderForm = await (await get("/programs/find", sam)).text();
   check("(d) the finder asks four plain questions", ["What’s your main goal?", "How much lifting have you done?", "Where will you train?", "How much time do you have?"].every(text => finderForm.includes(text)) &&
     finderForm.includes('value="speed"'));
+  const testCookie = await signin("test-pin");
+  const testFinder = await (await get("/programs/find", testCookie)).text();
+  const testSpeed = await (await get("/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard&limitations=none", testCookie)).text();
+  check("(d) the fixed production preview account's finder result does not depend on a member screening state",
+    testFinder.includes("Preview only — no profile is saved.") && testSpeed.includes("IGNITION") && testSpeed.includes("Athlete") &&
+    !testSpeed.includes("Complete your safety screening before this program"));
   // Personalized intake: actual routing, private POST, account-scoped save, no grants.
   const fields = {units:"imperial",birthYear:"2003",heightFt:"6",heightIn:"1",weightLb:"200",pathway:"sport",sport:"football",goals:"sport",experience:"intermediate",jobTier:"1",equipment:"full_gym",daysPerWeek:"3",minutes:"60",limitations:"none"};
   const postProfile = (cookie, answers, requestOrigin=origin, referer) => fetch(origin+"/programs/profile-match",{method:"POST",headers:{Cookie:cookie,Origin:requestOrigin,"Content-Type":"application/x-www-form-urlencoded",...(referer ? {Referer:referer} : {})},body:new URLSearchParams(answers),redirect:"manual"});

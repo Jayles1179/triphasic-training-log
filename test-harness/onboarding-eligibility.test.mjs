@@ -145,13 +145,41 @@ test("missing limitations are named, the member can answer them, and rejected-pr
 });
 
 test("the Coach check-in names a missing session length instead of assuming 30 minutes", () => {
+  const profile = {fit:"pivot", barrier:"none", focus:"none", goal:"strength", minutes:null, illness:"none", exerciseKey:"", exercise:""};
+  const context = {profile:{birthYear:year-30, experience:"intermediate", equipment:"full_gym", goals:["strength"],
+    limitations:["none"], daysPerWeek:3}, screening:cleared};
+  for (const missing of [null, "", undefined]) {
+    const plan = T({...profile, minutes:missing}, "rpe", [], context);
+    assert.equal(plan.alternative.program, null);
+    assert.equal(plan.alternative.missing, "minutes");
+    assert.match(plan.alternative.why, /how much time/i);
+    assert.match(plan.alternative.why, /check-in/i);
+  }
+});
+
+test("No limit (0) is a real Coach answer and the time question is shown when needed", () => {
   const profile = {fit:"pivot", barrier:"none", focus:"none", goal:"strength", minutes:0, illness:"none", exerciseKey:"", exercise:""};
   const context = {profile:{birthYear:year-30, experience:"intermediate", equipment:"full_gym", goals:["strength"],
     limitations:["none"], daysPerWeek:3}, screening:cleared};
-  const plan = T(profile, "rpe", [], context);
-  assert.equal(plan.alternative.program, null);
-  assert.match(plan.alternative.why, /how much time/i);
-  assert.match(plan.alternative.why, /check-in/i);
+  const answered = A(profile, "rpe", context);
+  assert.ok(answered && answered.program);
+  assert.notEqual(answered.program, "rpe");
+  assert.equal(answered.missing, undefined);
+  assert.ok(!/how much time/i.test(answered.why));
+  const ctx = vm.createContext({console, state:{week:0, day:0}, keyFor:()=> "0-0", previewActive:()=>false,
+    escapeHTML:v=>String(v).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;"),
+    FormData:class {constructor(form){this.form=form} [Symbol.iterator](){return Object.entries(this.form)[Symbol.iterator]();}},
+    document:{querySelector:()=>({content:"rpe"}), getElementById:()=>null, activeElement:null}});
+  vm.runInContext(read("trainer-coaching.js"), ctx);
+  vm.runInContext(read("trainer.js"), ctx);
+  const hidden = vm.runInContext(`pulseCheckin({fit:"pivot",barrier:"recovery",focus:"none",goal:"strength",minutes:"",illness:"none",exercise:"",change:"",direction:""},{},null)`, ctx);
+  assert.match(hidden, /class="pulse-time pulse-time-open"/);
+  assert.match(hidden, /Choose your time available so CGA Coach can match a program/);
+  const noLimit = vm.runInContext(`pulseCheckin({fit:"pivot",barrier:"recovery",focus:"none",goal:"strength",minutes:0,illness:"none",exercise:"",change:"",direction:""},{},null)`, ctx);
+  assert.match(noLimit, /value="0" checked/);
+  assert.match(noLimit, /class="pulse-time pulse-time-open"/);
+  assert.doesNotMatch(noLimit, /Choose your time available/);
+  assert.match(read("style.css"), /\.pulse-time\.pulse-time-open/);
 });
 
 test("home gym keeps its saved equipment and never gets full-gym-only COBALT", () => {

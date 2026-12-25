@@ -48,6 +48,12 @@ const trainerFocusGuide = {
   mobility:"Compare the same pain-free range and keep the movement controlled.",
   conditioning:"Repeat a comparable session and note pace, duration, and how it felt."
 };
+// 0 is the real "No limit" answer; only an absent or empty value is unanswered.
+function trainerMinutesAnswer(value) {
+  if (value === "" || value == null) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 function trainerAlternative(profile, program, context = {}) {
   if (profile.barrier === "pain" || trainerIllnessState(profile)) return null;
   const short = profile.barrier === "time" || profile.goal === "time";
@@ -58,8 +64,8 @@ function trainerAlternative(profile, program, context = {}) {
   const goals = ({ strength:["strength"], muscle:["muscle"], mobility:["joints"], weight:["fat_loss"],
     endurance:["conditioning"], basics:["everyday"], maintain:["everyday"], time:["conditioning"] })[profile.goal] ??
     (Array.isArray(about.goals) && about.goals.length ? about.goals : ["everyday"]);
-  const minutesValue = Number(profile.minutes) > 0 ? Number(profile.minutes) :
-    (Number(context?.minutes) > 0 ? Number(context.minutes) : (Number(about.minutes) > 0 ? Number(about.minutes) : null));
+  const minutesValue = trainerMinutesAnswer(profile.minutes) ?? trainerMinutesAnswer(context?.minutes) ??
+    trainerMinutesAnswer(about.minutes);
   if (minutesValue == null) {
     return {program:null, missing:"minutes",
       why:"Tell us how much time you have for a session in your check-in so CGA Coach can match a program."};

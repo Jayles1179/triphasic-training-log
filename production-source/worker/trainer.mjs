@@ -13,7 +13,7 @@ const validTrainerEntry = value => object(value) &&
   trainerOption(trainerFit, value.fit) && trainerOption(trainerBarrier, value.barrier) &&
   trainerOption(trainerFocus, value.focus) && trainerOption(trainerGoals, value.goal) &&
   typeof value.exerciseKey === "string" && (value.exerciseKey === "" || exerciseKeys.test(value.exerciseKey)) &&
-  Number.isInteger(value.minutes) && value.minutes >= 0 && value.minutes <= 240 &&
+  (value.minutes === null || (Number.isInteger(value.minutes) && value.minutes >= 0 && value.minutes <= 240)) &&
   ["exercise","change","direction"].every(field =>
     typeof value[field] === "string" && value[field].length <= (field === "exercise" ? 120 : 500));
 

@@ -528,10 +528,15 @@ function appRecommendation(answers, row) {
   if (!result.underage) result.screeningStatus = screening.status;
   return result;
 }
+// Refresh only the stored recommendation after an explicit screening update.
+// The account's home program is set once by the first assessment and is never
+// rewritten here: the home program owns the bare journal id, so changing it
+// would relabel the member's existing workout history. A member switches
+// programs only through the confirmed picker flow, which keeps every journal.
 async function appRefreshAssessment(env, userId) {
   const row = await appAccountById(env, userId);
   if (!row || row.source !== "app") return;
-  const stored = await env.DB.prepare("SELECT answers, program FROM onboarding_assessments WHERE user_id = ?").bind(userId).first();
+  const stored = await env.DB.prepare("SELECT answers FROM onboarding_assessments WHERE user_id = ?").bind(userId).first();
   if (!stored) return;
   let answers;
   try { answers = JSON.parse(stored.answers); } catch { return; }
@@ -539,9 +544,16 @@ async function appRefreshAssessment(env, userId) {
   const program = result.underage ? null : result.program ?? null;
   await env.DB.prepare("UPDATE onboarding_assessments SET program = ?, result = ? WHERE user_id = ?")
     .bind(program, JSON.stringify(result), userId).run();
-  if (program && (!row.program || row.program === stored.program)) {
-    await env.DB.prepare("UPDATE accounts SET program = ? WHERE user_id = ?").bind(program, userId).run();
-  }
+}
+// Read-only: compute the live recommendation from saved answers and the
+// current screening state. A GET must never write to the account or journal.
+async function appCurrentAssessment(env, row) {
+  const stored = await env.DB.prepare("SELECT answers, result FROM onboarding_assessments WHERE user_id = ?").bind(row.user_id).first();
+  if (!stored) return null;
+  let answers;
+  try { answers = JSON.parse(stored.answers); } catch { answers = null; }
+  if (answers) return appRecommendation(answers, row);
+  try { return stored.result ? JSON.parse(stored.result) : null; } catch { return null; }
 }
 async function appAssessment(env, row, body) {
   const answers = body?.answers;
@@ -567,12 +579,16 @@ async function appAssessment(env, row, body) {
   await env.DB.prepare(`INSERT INTO readiness_profiles (user_id, job_tier, sleep_target_hrs, updated_at) VALUES (?, ?, 8, ?)
     ON CONFLICT(user_id) DO UPDATE SET job_tier = excluded.job_tier, updated_at = excluded.updated_at`)
     .bind(row.user_id, answers.jobTier, now).run();
-  // The recommended program becomes the account's home program if it has
-  // none yet. Membership includes EVERY CGA program (Jason, 2026-12-18:
-  // "give them access to all the programs, not just one"), open while
-  // the membership is; the member lands on the latest recommendation and
-  // switches from "My programs". Each program keeps its own journal.
-  if (!row.program) await env.DB.prepare("UPDATE accounts SET program = ? WHERE user_id = ?").bind(result.program, row.user_id).run();
+  // The first assessment sets the account's home program only when none is
+  // set and no record already uses the bare home journal id. It is never
+  // changed automatically after that: the member confirms a switch in "My
+  // programs", and each program keeps its own journal. Ambiguous old records
+  // are left untouched rather than re-labelled.
+  let hasBareRecord = false;
+  for (const table of ["training_logs", "achievements"]) {
+    try { if (await env.DB.prepare(`SELECT 1 FROM ${table} WHERE user_id = ? LIMIT 1`).bind(row.user_id).first()) { hasBareRecord = true; break; } } catch {}
+  }
+  if (!row.program && result.program && !hasBareRecord) await env.DB.prepare("UPDATE accounts SET program = ? WHERE user_id = ?").bind(result.program, row.user_id).run();
   for (const program of MEMBER_PROGRAMS) {
     await env.DB.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
       .bind(row.user_id, program.id, now).run();
@@ -594,15 +610,18 @@ async function completedWorkouts(env, userId) {
   return count;
 }
 async function appMe(env, row) {
-  if (row.source === "app") await appRefreshAssessment(env, row.user_id);
-  const assessment = await env.DB.prepare("SELECT result FROM onboarding_assessments WHERE user_id = ?").bind(row.user_id).first();
+  const assessment = await appCurrentAssessment(env, row);
+  const recommended = assessment && !assessment.underage && assessment.program && memberProgram(assessment.program)
+    ? assessment.program : (memberProgram(row.program) ? row.program : null);
   const login = await env.DB.prepare("SELECT email FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
   return json({
     account:{id:row.user_id, name:row.display_name, email:login?.email ?? null, source:row.source,
       underage:!!row.underage, screening:row.screen_status ?? "unscreened"},
     appAccountToken:row.app_account_token,
     membership:await membershipFor(env, row.user_id),
-    assessment:assessment ? JSON.parse(assessment.result) : null,
+    homeProgram:memberProgram(row.program) ? row.program : null,
+    recommendedProgram:recommended,
+    assessment,
     completedWorkouts:await completedWorkouts(env, row.user_id)
   });
 }

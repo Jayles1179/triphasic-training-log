@@ -45,6 +45,10 @@ const finder=await request(origin+'/programs/find',{headers});
 assert.equal(finder.status,200,'Program finder did not open');
 const finderText=await finder.text();
 assert.ok(finderText.includes('Find my program')&&finderText.includes('Words you’ll see, in plain English'),'Program finder page is missing its questions or plain-English guide');
+// The finder expectations below run on the fixed production preview account.
+// Its screening context is not_applicable, so these results do not depend on
+// a member screening row. Fail loudly if the smoke account is ever a member.
+assert.ok(finderText.includes('Preview only — no profile is saved.'),'Production smoke account is not the fixed preview account; finder eligibility could depend on screening state');
 // Intended eligibility results after the shared-eligibility change (issue #258):
 // with limitations answered as None, speed goal → IGNITION with Athlete,
 // football profile → Athlete, physical job → FURNACE, Coach 15 minutes → FURNACE,
