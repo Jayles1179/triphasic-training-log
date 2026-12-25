@@ -158,7 +158,24 @@ function cgaModalLockScroll() {
   document.body.classList.add("cga-modal-open");
   document.body.style.top = `-${y}px`;
 }
+function cgaModalPruneOpen() {
+  // A re-render can detach a dialog while it is still tracked as open.
+  // Drop disconnected entries so the scroll lock can never outlive them.
+  for (let i = cgaOpenModals.length - 1; i >= 0; i--) {
+    const dialog = cgaOpenModals[i]?.dialog;
+    if (dialog && dialog.isConnected) continue;
+    cgaOpenModals.splice(i, 1);
+    if (dialog) {
+      cgaModalState.delete(dialog);
+      if (dialog.open || dialog.hasAttribute("open")) {
+        if (typeof dialog.close === "function") { try { dialog.close(); } catch {} }
+        dialog.removeAttribute("open");
+      }
+    }
+  }
+}
 function cgaModalUnlockScroll() {
+  cgaModalPruneOpen();
   if (cgaOpenModals.length || !cgaModalScrollLock) return;
   const { x, y } = cgaModalScrollLock;
   cgaModalScrollLock = null;
@@ -202,9 +219,7 @@ function cgaModalSetup(dialog, options = {}) {
 }
 function cgaModalOpen(dialog, options = {}) {
   if (!dialog) return;
-  for (let i = cgaOpenModals.length - 1; i >= 0; i--) {
-    if (!cgaOpenModals[i].dialog.isConnected) cgaOpenModals.splice(i, 1);
-  }
+  cgaModalPruneOpen();
   cgaModalSetup(dialog, options);
   if (dialog.open) { const prior = cgaModalState.get(dialog); if (prior) prior.options = options; return; }
   const active = document.activeElement;
@@ -3615,6 +3630,10 @@ function render() {
       cgaOpenSettingsModal(view.querySelector("#cga-work-bar [data-cga-settings]"));
     else cgaSettingsOpen=false;
   }
+  // Self-heal the modal scroll lock after any re-render. A future feature
+  // that renders under an open modal must not freeze the page.
+  cgaModalPruneOpen();
+  cgaModalUnlockScroll();
 }
 // The journal must start even if the view fails to boot. A render error
 // must not turn an otherwise successful journal sync into a sync error.
@@ -4203,8 +4222,13 @@ view.addEventListener("click",event=>{
   }
   if (button.hasAttribute("data-restart-day")) {
     const key=keyFor(state.week,state.day);
-    if (cgaRestartArmed===key) cgaRestartDay();
-    else { cgaRestartArmed=key; render(); view.querySelector("[data-restart-day]")?.focus({preventScroll:true}); }
+    if (cgaRestartArmed===key) {
+      // Close settings through the component before the reset re-renders,
+      // so the dialog cannot be detached while still holding the scroll lock.
+      cgaCloseSettingsModal(false);
+      cgaRestartDay();
+      view.querySelector("#start-workout, [data-circuit-timer='start']")?.focus();
+    } else { cgaRestartArmed=key; render(); view.querySelector("[data-restart-day]")?.focus({preventScroll:true}); }
     return;
   }
   if (cgaRestartArmed) cgaRestartArmed=null;

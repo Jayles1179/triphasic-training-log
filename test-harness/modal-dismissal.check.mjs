@@ -328,6 +328,32 @@ try {
     !document.getElementById("cga-settings-modal") && document.activeElement === gear() &&
     document.body.classList.contains("cga-takeover") && !!document.querySelector(".set-card.up-next"));
 
+  // --- Regression N1: generic re-render self-heals modal scroll lock -------
+  const genericInfo = document.querySelector(".set-card.up-next [data-info-tip='rpe']") || document.querySelector("[data-info-tip='rpe']");
+  click(window, genericInfo);
+  const genericModal = document.getElementById("cga-info-modal");
+  const genericOpened = !!genericModal && document.body.classList.contains("cga-modal-open");
+  window.eval("render()");
+  if (genericModal?.isConnected) window.cgaModalClose(genericModal, { restoreFocus: false });
+  check("open a shared modal, call render(), close, and the scroll lock is released",
+    genericOpened && !document.body.classList.contains("cga-modal-open") && document.body.style.top === "" &&
+    !document.getElementById("cga-info-modal"));
+  window.eval(`(() => {
+    const d=document.createElement("dialog");
+    d.id="cga-render-detach-modal";
+    d.className="cga-modal";
+    d.innerHTML='<div class="cga-modal-shell"><div class="cga-modal-head"><h2>Detach test</h2></div></div>';
+    document.getElementById("view").appendChild(d);
+    cgaModalOpen(d,{});
+  })()`);
+  const detachedOpen = document.body.classList.contains("cga-modal-open");
+  window.eval("render()");
+  const detachedDialog = document.getElementById("cga-render-detach-modal");
+  if (detachedDialog) window.cgaModalClose(detachedDialog, { restoreFocus: false });
+  check("a render that detaches an open modal prunes it and releases the scroll lock",
+    detachedOpen && !detachedDialog && !document.body.classList.contains("cga-modal-open") && document.body.style.top === "",
+    `before=${detachedOpen} attached=${!!detachedDialog} locked=${document.body.classList.contains("cga-modal-open")} top=${document.body.style.top}`);
+
   // --- Regression #255 item 4: Coach sheet focus return ----------------------
   const coachBubble = document.querySelector("body.cga-takeover .workout-panel .cga-workout-coach") || document.querySelector(".pulse-pt-bubble");
   const coachSheet = () => document.querySelector(".workout-panel .set-card.up-next .cga-set-coach");

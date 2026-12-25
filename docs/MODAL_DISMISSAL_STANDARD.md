@@ -79,13 +79,16 @@ deterministic safety panel must satisfy all of the following.
 9. **Automated coverage.** Every new or changed modal extends
    `test-harness/modal-dismissal.check.mjs` (static shell contract and runtime
    dismissal/state preservation) and relevant feature suites, and is listed in
-   the inventory below before merge.
+   the inventory below before merge. Any feature that resets or re-renders the
+   view must close its dialog through the shared component first, and the
+   component must self-heal: a re-render or scroll unlock prunes disconnected
+   dialogs from the open set and releases the body lock when none remain.
 
 ## 3. Shared contract (implementation reference)
 
 - Component: `cgaModalState`, `cgaModalSetup`, `cgaModalOpen`, `cgaModalClose`,
-  `cgaModalRequestDismiss`, `cgaModalFocusable`, scroll lock helpers in
-  `production-source/web/app.js`.
+  `cgaModalRequestDismiss`, `cgaModalFocusable`, scroll lock helpers (including
+  `cgaModalPruneOpen()` for detached dialogs) in `production-source/web/app.js`.
 - CSS: `production-source/web/style.css` — `.cga-modal` sizing/safe areas,
   `.cga-modal-head`, `.cga-modal-x`, `.cga-modal-body`, `.cga-modal-foot`,
   `.cga-modal-gotit`, phone bottom-sheet media query, and per-screen overrides
@@ -130,7 +133,7 @@ not implemented on `main`; standard applies when built.
 | Voice set review dialog | `voice-set.js` `.cga-voice-review` | **Shared.** `<dialog class="cga-voice-review cga-modal">` with fixed head/X (`data-voice-close`), scrollable body, fixed Cancel/Confirm footer; dismissal leaves journal unchanged. |
 | Contextual CGA Coach sheet | `app.js` `details.cga-set-coach` | **Shared.** X button (`.cga-coach-x[data-cga-coach-close]`) sits outside `.cga-coach-body` in the pinned header; body scrolls independently with a viewport-safe max height. X and Escape close the sheet and return focus to the visible Coach button (`.cga-workout-coach`, with the floating bubble as fallback). |
 | Custom training detail / editor | `custom-training.js`, `custom-training.html` | **Shared contract (inline CSS copy).** Detail uses shared shell/head/X/body/footer with Got it; editor uses shared shell with save footer; safe-area safe. |
-| Workout settings (gear) | `app.js` `#cga-settings-modal` | **Shared.** Gear opens a `<dialog class="cga-modal cga-settings-dialog">` with a persistent visible 44px header X, sticky header, independently scrollable `.cga-modal-body.cga-settings-menu`, fixed Close settings footer, and safe-area padding. X, Close settings, Escape (native `cancel`) and backdrop dismiss it and return focus to the gear; reset re-renders keep it open until the reset completes. Geometry covered at 320×568 and 844×390. |
+| Workout settings (gear) | `app.js` `#cga-settings-modal` | **Shared.** Gear opens a `<dialog class="cga-modal cga-settings-dialog">` with a persistent visible 44px header X, sticky header, independently scrollable `.cga-modal-body.cga-settings-menu`, fixed Close settings footer, and safe-area padding. X, Close settings, Escape (native `cancel`) and backdrop dismiss it and return focus to the gear. Reset workout closes the dialog through the component before the reset re-renders, releases the body scroll lock, clears a running rest, returns the dock to idle and focuses the visible Start workout control; a re-render under any open modal also prunes detached dialogs and releases the lock. Geometry covered at 320×568 and 844×390; real-app scroll-lock/reset regression covered by `test-harness/settings-reset-scroll.test.mjs` in Chromium and `test-harness/restart-swap.check.mjs`. |
 | Finish menu, lookback, "Back to my set" | `app.js` workout bar menus and lookback view | **Native.** Inline controls with explicit close/return controls; no overlay trap, no dead end. Reviewed with the shared test suites. |
 | Tempo / focus workout overlay | `app.js` `.tb-focus` | **Native.** Full-screen focus mode keeps its visible **Exit** control and top/bottom safe-area padding; it is a workout mode, not an informational modal, and has no dead end. |
 | During-workout info bar / shadow boxes / banners | `app.js` `cga-info-bar` and session banners | **Native.** Non-blocking inline status with dismiss/continue controls; does not cover the workout; no modal dismissal needed. |
@@ -156,7 +159,9 @@ not implemented on `main`; standard applies when built.
   for the shared modal at 390×844 and 320×568 in dark and light themes, the
   Workout settings modal at 320×568 and 844×390, and the Coach sheet at
   320×568, 390×844 and 844×390 including X/Escape focus return to the Coach
-  button; `test-harness/mobile-workout-dock.test.mjs`,
+  button; `test-harness/settings-reset-scroll.test.mjs` real-app reset/workout,
+  running-rest, scroll and generic render/close lock checks at 320×568 and
+  844×390; `test-harness/mobile-workout-dock.test.mjs`,
   `test-harness/session-notes-clearance.test.mjs`, plus the template route audit)
   run in CI on the ubuntu Chrome image; real iPhone/Safari device verification
   remains a Claude/Dot release gate before production.
