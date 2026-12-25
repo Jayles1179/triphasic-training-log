@@ -1,0 +1,293 @@
+diff --git a/production-source/web/app.js b/production-source/web/app.js
+index 5d0c7ad..83f2c8b 100644
+--- a/production-source/web/app.js
++++ b/production-source/web/app.js
+@@ -3705,7 +3705,7 @@ function mutateCurrent() {
+   const key = keyFor(state.week,state.day);
+   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
+   record.sets ??= {}; // Only initialize missing sets when the member explicitly edits this record.
+-  if (triphasicProgram && !record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
++  if (!plannedExerciseLocked(record))
+     stampPlannedExerciseDefaults(getSession(state.week,state.day,record),record);
+   if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
+   // 8-week cycles (2026-12-13): a day first touched under the cycle plan is
+@@ -4150,7 +4150,7 @@ function selectWorkoutSwap(id,key) {
+   const record = mutateCurrent();
+   record.swaps ??= {};
+   if (key) record.swaps[id] = key;
+-  else if (triphasicProgram && getSession(state.week,state.day,record).exercises.some(exercise=>exercise.id===id && exercise.plannedSwap))
++  else if (getSession(state.week,state.day,record).exercises.some(exercise=>exercise.id===id && exercise.plannedSwap))
+     record.swaps[id] = id; // Explicit restore of the original rather than re-applying the planned rotation.
+   else delete record.swaps[id];
+   persist();
+diff --git a/production-source/web/swaps.js b/production-source/web/swaps.js
+index eb37ff0..e6e26a0 100644
+--- a/production-source/web/swaps.js
++++ b/production-source/web/swaps.js
+@@ -1431,13 +1431,22 @@ const substitutedExercise = (exercise,key) => swapChoices(exercise).find(option
+ // release. New sessions stamp their planned defaults before the first
+ // journal mutation; an explicit manual selection (including the base id)
+ // always wins. No historic rows are renamed or migrated.
++function plannedExerciseLocked(record) {
++  // Paused/stopped clocks and scored circuits are started records too.
++  // An old unstamped workout must not pick up today's plan upon resume.
++  return !!(record?.finished || record?.workoutStartedAt != null ||
++    record?.workoutPausedAt != null || record?.workoutElapsedMs != null ||
++    record?.circuitStartedAt != null || record?.circuitElapsedMs != null ||
++    record?.scoreRounds != null || record?.scoreReps != null || record?.scoreSeconds != null ||
++    Object.keys(record?.sets ?? {}).length);
++}
+ function plannedExerciseKey(exercise,record) {
+   if (Object.hasOwn(record?.swaps ?? {},exercise.id)) return record.swaps[exercise.id];
+-  if (record?.finished || record?.workoutStartedAt || Object.keys(record?.sets ?? {}).length) return undefined;
++  if (plannedExerciseLocked(record)) return undefined;
+   return exercise.plannedSwap;
+ }
+ function stampPlannedExerciseDefaults(session,record) {
+-  if (record.finished || record.workoutStartedAt || Object.keys(record.sets ?? {}).length) return;
++  if (plannedExerciseLocked(record)) return;
+   for (const exercise of session.exercises) {
+     if (!exercise.plannedSwap || Object.hasOwn(record.swaps ?? {},exercise.id)) continue;
+     if (!swapChoices(exercise).some(option=>option.logKey===exercise.plannedSwap)) continue;
+diff --git a/test-harness/planned-swaps-start-272.test.mjs b/test-harness/planned-swaps-start-272.test.mjs
+new file mode 100644
+index 0000000..9da5109
+--- /dev/null
++++ b/test-harness/planned-swaps-start-272.test.mjs
+@@ -0,0 +1,236 @@
++// #272: real authenticated Chromium and Worker regression. Compare planned
++// exercise keys before Start and after actual Pre-Flight, server sync and
++// browser-storage reset across all existing programs and weeks 4, 8, 9.
++// Test data is entirely synthetic, on a disposable in-memory Worker.
++import test from "node:test";
++import assert from "node:assert/strict";
++import {spawn, spawnSync} from "node:child_process";
++import {createServer as createNetServer} from "node:net";
++import {createServer} from "node:http";
++import {DatabaseSync} from "node:sqlite";
++import {readFile} from "node:fs/promises";
++import {Readable} from "node:stream";
++import {httpFixture} from "./member-context-fixture.mjs";
++import {mkdtempSync, rmSync} from "node:fs";
++import {tmpdir} from "node:os";
++import {join} from "node:path";
++import {fileURLToPath} from "node:url";
++import {JSDOM} from "jsdom";
++
++const root = fileURLToPath(new URL("../", import.meta.url));
++const sourceDir = join(root, "production-source");
++const commonMoves=(before,after)=>after.exercises.filter(row=>before.exercises.some(old=>old[0]===row[0]));
++const browser = [process.env.CHROME_PATH, "google-chrome", "chromium", "chromium-browser"]
++  .filter(Boolean).find(cmd => spawnSync(cmd, ["--version"], {encoding: "utf8"}).status === 0);
++const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
++async function waitFor(label, check, timeout = 30000) {
++  const deadline = Date.now() + timeout;
++  let last;
++  while (Date.now() < deadline) {
++    try { last = await check(); if (last) return last; } catch (error) { last = error; }
++    await sleep(150);
++  }
++  throw new Error("Timed out waiting for " + label + ": " + (last instanceof Error ? last.message : JSON.stringify(last)));
++}
++const freePort = () => new Promise((resolve, reject) => {
++  const server = createNetServer();
++  server.once("error", reject);
++  server.listen(0, "127.0.0.1", () => {
++    const {port} = server.address();
++    server.close(() => resolve(port));
++  });
++});
++const cookieFrom = response => response.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
++
++const programs=["triphasic","megan","rpe","athlete","furnace","conjugate","functional","essentials","alloy","ignition","cobalt","tut"];
++const selected=process.env.CGA_SWAP_TEST_PROGRAM ? programs.filter(p=>p===process.env.CGA_SWAP_TEST_PROGRAM) : programs;
++test("authenticated browser: planned movements persist across Start", {timeout: 420000}, async () => {
++  assert.ok(browser,"Chromium is required");
++  const debugPort=await freePort();
++  const profile=mkdtempSync(join(tmpdir(),"cga-planned-swaps-"));
++  const workerSource=await readFile(join(sourceDir,"dist/server/index.js"),"utf8");
++  const {default:worker}=await import("data:text/javascript;base64,"+Buffer.from(workerSource).toString("base64"));
++  const database=new DatabaseSync(":memory:");
++  database.exec(await readFile(join(sourceDir,"drizzle/0000_training_logs.sql"),"utf8"));
++  const env={DB:{prepare(sql){
++    const statement=database.prepare(sql), wrap=values=>({
++      first:async()=>statement.get(...values),run:async()=>statement.run(...values),all:async()=>({results:statement.all(...values)})
++    });
++    return {bind:(...values)=>wrap(values),...wrap([])};
++  },async batch(statements){database.exec("BEGIN");try{const out=[];for(const s of statements)out.push(await s.run());database.exec("COMMIT");return out;}catch(e){database.exec("ROLLBACK");throw e;}}},
++    APP_PIN:"swap-owner-test",MEGAN_PIN:"swap-tone-test",RPE_PIN:"swap-rpe-test",SESSION_SECRET:"synthetic-swap-test-secret"};
++  let origin,chrome,ws;
++  const server=createServer(async (incoming,outgoing)=>{
++    try{
++      const body=["GET","HEAD"].includes(incoming.method)?undefined:Readable.toWeb(incoming);
++      const response=await worker.fetch(new Request(new URL(incoming.url,origin),{method:incoming.method,headers:new Headers(incoming.headers),body,duplex:"half"}),env);
++      for(const [key,val] of response.headers)if(key!=="set-cookie")outgoing.setHeader(key,val);
++      if(response.headers.getSetCookie().length)outgoing.setHeader("Set-Cookie",response.headers.getSetCookie());
++      outgoing.statusCode=response.status;outgoing.end(Buffer.from(await response.arrayBuffer()));
++    }catch(e){outgoing.writeHead(500);outgoing.end(String(e));}
++  });
++  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
++  origin="http://127.0.0.1:"+server.address().port;
++  const fixture=httpFixture(origin);
++  const signIn=async pin=>{
++    const response=await fetch(origin+"/signin",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:"route-test=1"},body:new URLSearchParams({pin})});
++    assert.equal(response.status,303,"sign-in");
++    return cookieFrom(response);
++  };
++  const owner=await signIn(env.APP_PIN);
++  const login=async program=>{
++    if(program==="triphasic")return owner;
++    if(program==="megan")return signIn(env.MEGAN_PIN);
++    const created=await (await fetch(origin+"/members",{method:"POST",redirect:"manual",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create",name:"swap-"+program+"@example.test",program})})).text();
++    const pin=created.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
++    assert.ok(pin,"synthetic "+program+" member PIN issued");
++    let cookie=await signIn(pin);
++    const chosen=await fixture.select(cookie,program);
++    assert.equal(chosen.status,303,"select "+program);
++    cookie=[cookie,cookieFrom(chosen)].filter(Boolean).join("; ");
++    const screened=await fixture.authorized(cookie,"/api/screening",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin},body:JSON.stringify({birthYear:1990,underage:false,answers:Array(7).fill(false),attested:true})},"account");
++    assert.equal((await screened.json()).status,"cleared","adult screening cleared");
++    return cookie;
++  };
++  const mismatch=[];
++  try {
++    chrome = spawn(browser, [
++      "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
++      "--remote-debugging-port=" + debugPort, "--user-data-dir=" + profile, "about:blank"
++    ], {stdio: "ignore"});
++    await waitFor("Chromium debugging endpoint", async () => {
++      const response = await fetch("http://127.0.0.1:" + debugPort + "/json/list");
++      return response.ok;
++    });
++    const targets = await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json();
++    const target = targets.find(item => item.type === "page");
++    assert.ok(target?.webSocketDebuggerUrl, "Chromium page target");
++    ws = new WebSocket(target.webSocketDebuggerUrl);
++    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
++    let sequence = 0;
++    const pending = new Map();
++    const pageErrors = [];
++    ws.onmessage = event => {
++      const message = JSON.parse(event.data);
++      if (message.id && pending.has(message.id)) {
++        const {resolve, reject} = pending.get(message.id);
++        pending.delete(message.id);
++        if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
++      } else if (message.method === "Runtime.exceptionThrown") {
++        pageErrors.push(message.params?.exceptionDetails?.exception?.description ?? message.params?.exceptionDetails?.text ?? "page exception");
++      }
++    };
++    const cdp = (method, params = {}) => new Promise((resolve, reject) => {
++      const id = ++sequence;
++      pending.set(id, {resolve, reject});
++      ws.send(JSON.stringify({id, method, params}));
++    });
++    const evaluate = async expression => {
++      const result = await cdp("Runtime.evaluate", {expression, awaitPromise: true, returnByValue: true});
++      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
++      return result.result.value;
++    };
++    const tap = async selector => {
++      const point = await evaluate(`(() => {
++        const el = document.querySelector(${JSON.stringify(selector)});
++        if (!el) return {missing: true};
++        const first = el.getBoundingClientRect();
++        if (first.width === 0 || first.height === 0 || first.top < 0 || first.bottom > innerHeight) {
++          el.scrollIntoView({block: "center", behavior: "instant"});
++        }
++        const r = el.getBoundingClientRect();
++        return {x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height,
++          display: getComputedStyle(el).display, visibility: getComputedStyle(el).visibility,
++          parent: el.parentElement?.className, html: el.outerHTML.slice(0, 200)};
++      })()`);
++      assert.ok(point && point.w > 0 && point.h > 0, `control not tappable: ${selector} ${JSON.stringify(point)}`);
++      await cdp("Input.dispatchMouseEvent", {type: "mousePressed", x: point.x, y: point.y, button: "left", clickCount: 1});
++      await cdp("Input.dispatchMouseEvent", {type: "mouseReleased", x: point.x, y: point.y, button: "left", clickCount: 1});
++      await sleep(60);
++    };
++    await cdp("Page.enable");
++    await cdp("Runtime.enable");
++    await cdp("Network.enable");
++
++    await cdp("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:2,mobile:true});
++    // Exercise selection is independent of image loading; use the real DOM
++    // and production JS without fetching external media during test.
++    await cdp("Network.setBlockedURLs",{urls:["*youtube.com*","*fonts.googleapis.com*","*fonts.gstatic.com*","*.webp","*.mp4"]});
++    const open=async(cookie,clearStorage)=>{
++      if(clearStorage){await cdp("Network.clearBrowserCookies");await cdp("Storage.clearDataForOrigin",{origin,storageTypes:"all"});}
++      for(const part of cookie.split("; ")){let eq=part.indexOf("=");if(eq>0)await cdp("Network.setCookie",{name:part.slice(0,eq),value:part.slice(eq+1),url:origin});}
++      await cdp("Page.navigate",{url:origin+"/?swaptest="+Date.now()+"#workouts"});
++      await waitFor("journal and active shell",async()=>await evaluate('document.readyState==="complete" && typeof state!=="undefined" && !!document.querySelector("#journal-status") && !/Loading your saved log/.test(document.querySelector("#journal-status").textContent)'));
++    };
++    const selectWeek=async week=>{await evaluate("state.week="+week+";state.day=0;render()");};
++    const readPlan=()=>evaluate('(()=>{const r=currentRecord(),session=getSession(state.week,state.day,r);return {exercises:activeExercises(session,r).map(e=>[e.id,exerciseLogKey(e),e.name]),swaps:r.swaps??{},status:sessionStatus(r),program:programMeta.program}})()');
++    for(const program of selected){
++      const cookie=await login(program);
++      await open(cookie,true);
++      for(const week of [3,7,8]){
++        const label=program+" week "+(week+1), key=week+"-0";
++        await selectWeek(week);
++        const before=await readPlan();
++        const controls=await evaluate(`(()=>{const day=getSession(state.week,state.day,currentRecord());const ex=day.exercises.find(e=>e.plannedSwap);
++          if(!ex)return true;
++          const manual={sets:{},swaps:{[ex.id]:ex.id}};
++          stampPlannedExerciseDefaults(day,manual);
++          if(manual.swaps[ex.id]!==ex.id||plannedExerciseKey(ex,manual)!==ex.id)return false;
++          for(const record of [{sets:{},finished:1},{sets:{},workoutStartedAt:1},{sets:{},workoutPausedAt:2,workoutElapsedMs:1},{sets:{},circuitStartedAt:1},{sets:{},circuitElapsedMs:0},{sets:{[ex.id]:{0:{value:4,load:10,done:true}}}}]){
++            const snapshot=JSON.stringify(record);
++            stampPlannedExerciseDefaults(day,record);
++            if(JSON.stringify(record)!==snapshot||plannedExerciseKey(ex,record)!==undefined)return false;
++          }
++          return true;
++        })()`);
++        assert.equal(controls,true,label+" preserves explicit originals and historic/paused sets");
++        assert.equal(before.program,program);
++        assert.equal(before.status,"Ready",label+" fresh workout");
++        // Trigger the actual visible Start/Pre-Flight handlers. No synthetic
++        // started stamps or mocked getSession/activeExercises.
++        const start=await waitFor(label+" Start",()=>evaluate('!!document.querySelector("#start-workout")'));
++        assert.ok(start);
++        await tap("#start-workout");
++        await waitFor(label+" Pre-Flight",()=>evaluate('!!document.querySelector("[data-preflight-start]")'));
++        await tap("[data-preflight-start]");
++        if(program==="furnace") {
++          await waitFor("Furnace circuit start",()=>evaluate('!!document.querySelector("[data-circuit-timer=start]")'));
++          await tap("[data-circuit-timer=start]");
++        }
++        await waitFor(label+" started",async()=> (await readPlan()).status==="In progress");
++        const after=await readPlan();
++        // Athletic week 8 appends authored tests once the band is chosen.
++        // They are genuinely new rows, not substituted movements; compare
++        // all preview slots exactly and allow only that intentional append.
++        const added=after.exercises.filter(row=>!before.exercises.some(old=>old[0]===row[0]));
++        assert.ok(added.every(row=>week===7 && /benchmark|test/.test(row[0])),label+" unexpected newly added exercise "+JSON.stringify(added));
++        if(JSON.stringify(commonMoves(before,after))!==JSON.stringify(before.exercises))mismatch.push({label,before:before.exercises,after:commonMoves(before,after)});
++        const serverRecord=await waitFor(label+" persisted journal",async()=>{
++          const response=await fixture.journal(cookie);
++          if(response.status!==200)return null;
++          const r=(await response.json()).sessions?.[key];
++          return r&&(r.workoutStartedAt||r.circuitStartedAt)?r:null;
++        });
++        assert.deepEqual(serverRecord.swaps??{},after.swaps,label+" server and device agree");
++        // New browser storage and same member session: read from the
++        // server, not local journal cache.
++        await open(cookie,true);await selectWeek(week);
++        const other=await readPlan();
++        assert.deepEqual(other.exercises,after.exercises,label+" restored exercise keys on fresh device storage");
++        assert.deepEqual(other.swaps,after.swaps,label+" persisted exact chosen swaps");
++        await evaluate("cgaRestartDay()");
++        await waitFor(label+" reset ACK",async()=>{
++          const response=await fixture.journal(cookie);return response.status===200&&!(await response.json()).sessions?.[key];
++        });
++        console.log(label+" "+(JSON.stringify(commonMoves(before,after))!==JSON.stringify(before.exercises)?"FAIL":"PASS")+" start/sync/reload; "+Object.keys(after.swaps).length+" stamped choices");
++      }
++    }
++    assert.deepEqual(mismatch,[],"planned movements must not disappear at Start");
++  } finally {
++    try{ws?.close();}catch{}
++    try{chrome?.kill("SIGKILL");}catch{}
++    await new Promise(resolve=>server.close(resolve));
++    database.close();
++    try{rmSync(profile,{recursive:true,force:true});}catch{}
++  }
++});
