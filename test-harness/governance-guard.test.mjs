@@ -1123,6 +1123,39 @@ test("#268 immutable status retains every FAIL identity even after edit or delet
   assert.deepEqual(posts.filter(p=>p.context===AUDIT_FAIL_CONTEXT).map(p=>p.description),statuses.map(s=>s.description));
 });
 
+
+test("#268 deleted or invalid revocation cannot release, and one FAIL cannot revoke another", () => {
+  const fail = {id:101,...comment(verdict("FAIL",HEAD,"Claude.primary"),OWNER,T0)};
+  const pass = {id:104,...comment(verdict("PASS",HEAD,"Claude.regression"),OWNER,T2)};
+  const revoke = {id:102,...comment("AUDIT-REVOKE: 101 " + HEAD + " auditor=Claude.primary reason=Resolved",OWNER,T1)};
+  const permanent = parseAuditFailStatuses([{context:AUDIT_FAIL_CONTEXT,description:"FAIL " + T0 + " id=101 auditor=Claude.primary app=" + CLAUDE_APP_ID}]);
+  const audit = (comments, auditFailStatuses=[])=>evaluateAuditVerdict({comments,owner:OWNER,headSha:HEAD,auditFailStatuses});
+  assert.equal(audit([fail,revoke,pass],permanent).ok,true);
+  assert.equal(audit([fail,pass],permanent).ok,false,"deleted revocation is absent from current comment history");
+  const edited = audit([fail,{...revoke,updated_at:T2},pass],permanent);
+  assert.equal(edited.ok,false);
+  assert.deepEqual(edited.evidence.revocations,[{id:"102",targetId:"101",auditor:"Claude.primary",accepted:false}]);
+  assert.equal(audit([fail,{...revoke,created_at:undefined},pass]).ok,false);
+  assert.equal(audit([{...fail,created_at:undefined},revoke,pass]).ok,false,"unknown target chronology cannot be revoked");
+  assert.equal(audit([fail,{...revoke,body:verdict("FAIL",HEAD,"Claude.primary")},pass]).ok,false,"another verdict cannot revoke");
+});
+
+test("#268 deploy gate refuses unresolved exact-main FAIL even when PR head passes", async (t) => {
+  const GOOD="0".repeat(40), MAIN="4".repeat(40), PR_HEAD="b".repeat(40);
+  const pulls={[MAIN]:[{number:7,state:"closed",merged_at:"x",base:{ref:"main"},head:{sha:PR_HEAD}}]};
+  const mainFail={id:201,...comment(verdict("FAIL",MAIN,"Claude.primary"),"o",T0)};
+  const headPass={id:202,...comment(verdict("PASS",PR_HEAD),"o",T1)};
+  const newerMainPass={id:203,...comment(verdict("PASS",MAIN,"Claude.regression"),"o",T2)};
+  for (const list of [[mainFail,headPass],[mainFail,headPass,newerMainPass]]) {
+    deployMock(t,{lastGood:GOOD,commits:{[MAIN]:GOOD},pulls,comments:{7:list}});
+    try {
+      const result=await verifyMainAudit({token:"t",repo:"o/r",sha:MAIN});
+      assert.equal(result.ok,false);
+      assert.match(result.reasons.join(" "),/FAIL IDs 201/);
+    } finally { t.mock.restoreAll(); }
+  }
+});
+
 test("workflow guard uses workflow_run and issue_comment, posts commit statuses, and deploy fails closed", async () => {
   const { readFile } = await import("node:fs/promises");
   const guard = await readFile(new URL("../.github/workflows/governance-guard.yml", import.meta.url), "utf8");
