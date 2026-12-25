@@ -176,10 +176,33 @@ check("illness below the neck stops training; above the neck routes to easy-only
 check("screening pending blocks switching and keeps the current program with caps",
   screeningRec.kind === "adapt" && screeningRec.switchOptions.length === 0 &&
   screeningRec.safety.kind === "screening" && screeningRec.action.includes("Keep your current program") && screeningRec.why.includes("screening caps stay in force"));
-check("age safeguards are preserved: under-18 hold, 65+ all-level only, 45+ uncleared capped",
+check("age safeguards are preserved: under-18 hold blocks; 65+ and 45+ uncleared get the shared matcher's eligible choices with caps and reasons",
   minor.kind === "safety" && minor.safety.kind === "age" && minor.tone === "stop" &&
-  senior.kind === "adapt" && senior.safety.kind === "age65" && senior.switchOptions.length === 0 && senior.why.includes("all-level") &&
-  over45.kind === "adapt" && over45.safety.kind === "age45" && over45.switchOptions.length === 0 && over45.why.includes("RPE 7"));
+  senior.kind === "switch" && senior.safety.kind === "age65" && senior.switchOptions.map(option => option.id).join() === "tut,functional" &&
+  senior.why.includes("all-level") && senior.why.includes("For ages 65 and over") &&
+  over45.kind === "switch" && over45.safety.kind === "age45" && over45.switchOptions.map(option => option.id).join() === "tut,functional" &&
+  over45.why.includes("RPE 7"));
+check("cleared 45+ and all 65+ members see the shared matcher's real choices (RPE and PULSE; PULSE and Functional) and real rejection reasons",
+  (() => {
+    const strengthProfile = { ...strong, goals: ["strength"], experience: "intermediate", equipment: "full_gym", daysPerWeek: 3, minutes: 45, limitations: ["none"] };
+    const base45 = { program: "functional", profile: strengthProfile, workouts: [], checkins: [], entitlements: ALL,
+      screening: { status: "cleared", coachCleared: false }, now: NOW };
+    const base65 = { ...base45, program: "essentials", screening: { status: "cleared", coachCleared: true } };
+    const cleared45 = P.recommend({ reason: "program", minutes: 45, daysPerWeek: 3, illness: "none", pain: false, limitations: null }, { ...base45, profile: { ...strengthProfile, birthYear: 1975 } });
+    const cleared65 = P.recommend({ reason: "program", minutes: 45, daysPerWeek: 3, illness: "none", pain: false, limitations: null }, { ...base65, profile: { ...strengthProfile, birthYear: 1955 } });
+    const rejectedBy45 = P.recommend({ reason: "program", minutes: 45, daysPerWeek: 3, illness: "none", pain: false, limitations: null },
+      { ...base45, program: "cobalt", profile: { ...strengthProfile, birthYear: 1975 } });
+    const rejectedBy65 = P.recommend({ reason: "program", minutes: 45, daysPerWeek: 3, illness: "none", pain: false, limitations: null },
+      { ...base65, program: "rpe", profile: { ...strengthProfile, birthYear: 1955 } });
+    return cleared45.kind === "switch" && cleared45.safety.kind === "age45" && cleared45.switchOptions.map(option => option.id).join() === "rpe,tut" &&
+      cleared45.why.includes("RPE 7") &&
+      cleared65.kind === "switch" && cleared65.safety.kind === "age65" && cleared65.switchOptions.map(option => option.id).join() === "tut,functional" &&
+      cleared65.why.includes("all-level") &&
+      rejectedBy45.kind === "switch" && !rejectedBy45.switchOptions.some(option => option.id === "cobalt") &&
+      rejectedBy45.why.includes("Your current program does not meet your current limits: Over 45 without coach clearance") &&
+      rejectedBy65.kind === "switch" && !rejectedBy65.switchOptions.some(option => ["rpe", "cobalt", "alloy"].includes(option.id)) &&
+      rejectedBy65.why.includes("Your current program does not meet your current limits: For ages 65 and over, start with an all-level program");
+  })());
 check("an active workout is protected from a mid-session switch",
   P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], activeWorkout: true })).kind === "protect");
 const injuryAdapt = P.recommend(input({ reason: "goal", goal: "muscle", limitations: ["knee"] }), ctx({ workouts: [], profile: { ...strong, limitations: ["knee"] } }));
@@ -761,6 +784,36 @@ member = withProgramCookie(member, ignitionCookie);
 check("worker: the real switch confirmation page carries the device check (unsynced edits, conflicts, pending resets) and switches with its proof",
   ignitionProof.html.includes("cache.conflict===true") && ignitionProof.html.includes("pendingJournalResets") &&
   ignitionProof.html.includes("Another workout or unsynced edits") && ignitionSwitch.status === 303 && ignitionCookie.startsWith("triphasic_program=ignition."));
+
+// Audit P3: age alone must not remove suitable choices; the shared matcher's result is shown.
+const makePivotAgeMember = async (name, program, birthYear) => {
+  const text = await (await form("/members", { action: "create", name, program, all: "1" }, owner)).text();
+  const memberPin = text.match(/<strong>(\d{6})<\/strong>/)?.[1];
+  const userId = database.prepare("SELECT user_id FROM accounts WHERE display_name = ?").get(name).user_id;
+  let cookie = cookieOf(await form("/signin", { pin: memberPin }));
+  const selected = await selectProgram(cookie, program);
+  cookie = withProgramCookie(cookie, cookieOf(selected));
+  database.prepare("UPDATE accounts SET screen_status = 'cleared', coach_cleared = 0, birth_year = ? WHERE user_id = ?").run(birthYear, userId);
+  database.prepare("INSERT OR REPLACE INTO member_profiles (user_id, profile, updated_at) VALUES (?, ?, ?)")
+    .run(userId, JSON.stringify({ ...strong, goals: ["strength"], experience: "intermediate", equipment: "full_gym", daysPerWeek: 3, minutes: 45, limitations: ["none"] }), new Date().toISOString());
+  return { userId, cookie };
+};
+const cleared45 = await makePivotAgeMember("Pivot Age 45", "functional", 1975);
+const cleared65 = await makePivotAgeMember("Pivot Age 65", "essentials", 1955);
+const ageSwitchInput = { reason: "program", minutes: 45, daysPerWeek: 3, illness: "none", pain: false, limitations: null };
+const ageSwitchBody = (program, targetProgram, id) => ({ version: "pivot-v1", action: "confirm", id, kind: "switch", program,
+  targetProgram, reason: "program", input: ageSwitchInput, bridge: false, unloadCarry: false });
+const cleared45Rpe = await api("POST", ageSwitchBody("functional", "rpe", "99999999-9999-4999-8999-999999999991"), cleared45.cookie);
+const cleared45Pulse = await api("POST", ageSwitchBody("functional", "tut", "99999999-9999-4999-8999-999999999992"), cleared45.cookie);
+const cleared45Cobalt = await api("POST", ageSwitchBody("functional", "cobalt", "99999999-9999-4999-8999-999999999993"), cleared45.cookie);
+const cleared45Body = await cleared45Rpe.json().catch(() => ({}));
+check("worker: a cleared 45+ member without coach clearance gets the shared matcher's RPE and PULSE choices; a real rejection stays refused",
+  cleared45Rpe.status === 200 && cleared45Body.events?.[0]?.targetProgram === "rpe" && cleared45Pulse.status === 200 && cleared45Cobalt.status === 400);
+const cleared65Pulse = await api("POST", ageSwitchBody("essentials", "tut", "99999999-9999-4999-8999-999999999994"), cleared65.cookie);
+const cleared65Functional = await api("POST", ageSwitchBody("essentials", "functional", "99999999-9999-4999-8999-999999999995"), cleared65.cookie);
+const cleared65Rpe = await api("POST", ageSwitchBody("essentials", "rpe", "99999999-9999-4999-8999-999999999996"), cleared65.cookie);
+check("worker: a member aged 65+ gets the shared matcher's PULSE and Functional choices; a higher-demand program stays refused",
+  cleared65Pulse.status === 200 && cleared65Functional.status === 200 && cleared65Rpe.status === 400);
 
 const otherText = await (await form("/members", { action: "create", name: "Other Pivot", program: "rpe" }, owner)).text();
 const otherPin = otherText.match(/<strong>(\d{6})<\/strong>/)?.[1];

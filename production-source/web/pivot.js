@@ -170,18 +170,19 @@ const cgaPivot = (() => {
     }
     if (age != null && age >= 65) {
       return { blocked: false, hold: false, kind: "age65", tone: "plan", title: "All-level program only",
-        action: "For ages 65 and over, keep an all-level program with its listed alternatives.",
-        why: "CGA’s coaching rule starts members 65 and over on an all-level program and keeps the existing screening caps.",
-        steps: ["Keep the existing effort caps and alternatives.", "Stop any movement that causes pain."], restricted: true, noSwitch: true };
+        action: "For ages 65 and over, CGA Coach only offers all-level programs with their listed alternatives. Your screening caps stay in force.",
+        why: "CGA’s coaching rule keeps members 65 and over on all-level programs and keeps the existing screening caps. CGA Coach still shows every suitable all-level program the shared matcher finds; age alone does not remove those choices.",
+        steps: ["Review the eligible all-level programs the shared matcher finds.", "Keep the existing effort caps and alternatives.", "Stop any movement that causes pain."],
+        restricted: true, noSwitch: false };
     }
     const over45 = context.over45 === true || screening?.over45 === true || (age != null && age >= 45);
     if (over45 && !coachCleared) {
       return { blocked: false, hold: false, kind: "age45", tone: "plan",
         title: "Effort capped at RPE 7",
-        action: "Members 45 and over train under an RPE 7 ceiling until coach clearance. Program options stay at all-level programs without clearance.",
-        why: "The existing 45+ screening rule caps effort at RPE 7 until your coach clears it.",
-        steps: ["Keep today’s work at or under the prescribed effort ceiling.", "Ask your coach about clearance to lift the cap."],
-        restricted: true, noSwitch: true };
+        action: "Members 45 and over train under an RPE 7 ceiling until coach clearance. CGA Coach only offers programs the shared eligibility check allows.",
+        why: "The existing 45+ screening rule caps effort at RPE 7 and locks higher-demand programs until your coach clears it. Age alone does not remove suitable all-level choices the shared matcher finds.",
+        steps: ["Keep today’s work at or under the prescribed effort ceiling.", "Review the eligible programs the shared matcher allows below.", "Ask your coach about clearance to lift the cap."],
+        restricted: true, noSwitch: false };
     }
     return { blocked: false, hold: false, kind: null, tone: "plan", title: "", action: "", why: "", steps: [], restricted: false, noSwitch: false };
   }
@@ -304,24 +305,29 @@ const cgaPivot = (() => {
     if (!entitled) reasons.push("This program is not switched on for your account yet.");
     return { ok: eligibility.ok && entitled, eligible: eligibility.ok, entitled, reasons };
   }
-  function switchOptions(input, context = {}) {
-    if (typeof cgaProgramMatch === "undefined" || !cgaProgramMatch.recommendFromContext) return [];
+  function switchResult(input, context = {}) {
+    if (typeof cgaProgramMatch === "undefined" || !cgaProgramMatch.recommendFromContext) return { options: [], rejections: [] };
     const ctx = memberMatchContext(context, input);
     const result = cgaProgramMatch.recommendFromContext(ctx, ctx);
-    if (!result?.ok) return [];
+    if (!result?.ok) return { options: [], rejections: result?.error ? [result.error] : [] };
     const ids = [...new Set([result.program, ...(result.alternatives ?? [])])].filter(id => id && id !== context.program);
     const options = [];
+    const rejections = [];
     for (const id of ids) {
       const checked = validateProgram(id, context, input);
-      if (!checked.ok) continue;
+      if (!checked.ok) {
+        for (const reason of checked.reasons) rejections.push(`${programName(id)}: ${reason}`);
+        continue;
+      }
       options.push({ id, name: programName(id), summary: cgaProgramMatch.PROGRAMS?.[id]?.summary ?? "",
         why: id === result.program ? (result.reasons?.[0] ?? cgaProgramMatch.PROGRAMS[id].summary)
           : `${cgaProgramMatch.PROGRAMS[id].summary} It also fits your goal, equipment and schedule.`,
         eligible: true });
       if (options.length >= 3) break;
     }
-    return options;
+    return { options, rejections };
   }
+  function switchOptions(input, context = {}) { return switchResult(input, context).options; }
 
   // ---- Optional 7-day BRIDGE (never mandatory, never stacked) --------------
   function bridgePlan({ from, to, context = {}, input = {}, reason = "none" } = {}) {
@@ -514,13 +520,16 @@ const cgaPivot = (() => {
           : ["Return to your workout and finish or end it.", "Reopen PIVOT when the workout is closed."],
         requiresConfirmation: false, switchOptions: [], switchAllowed: false };
     }
-    const options = canSwitchBySafety ? switchOptions(input, context) : [];
+    const switchDecision = canSwitchBySafety ? switchResult(input, context) : { options: [], rejections: [] };
+    const options = switchDecision.options;
     if (options.length) {
       const top = options[0];
       const bridge = bridgePlan({ from: program, to: top.id, context, input, reason: input.reason });
       const whyBits = [];
       if (input.reason === "program") whyBits.push("You told us the current program no longer fits.");
       if (input.reason === "goal") whyBits.push(`Your new goal is ${GOALS[chosenGoal]}. ${programName(program)} is built for ${programGoalList(program).map(id => GOALS[id] ?? id).join(" or ") || "a different goal"}, so CGA Coach checked the program library against your new goal, experience, equipment and availability.`);
+      if (safety.restricted && safety.action) whyBits.push(safety.action);
+      if (switchDecision.rejections.length) whyBits.push(`Not offered: ${switchDecision.rejections.slice(0, 2).join(" ")}`);
       if (!eligibleCtx.ok) whyBits.push(`Your current program does not meet your current limits: ${eligibleCtx.reasons.join(" ")}`);
       whyBits.push(`Each option below is checked against your eligibility, equipment, experience, time and entitlement. Nothing switches until you confirm, and your history and position in ${programName(program)} stay saved.`);
       return { ...base, kind: "switch", tone: "plan", title: "SWITCH — programs that fit you now",
@@ -536,7 +545,8 @@ const cgaPivot = (() => {
     // No eligible switch (screening restriction, missing entitlement, or no fit): keep and adapt.
     return { ...base, kind: "adapt", tone: "plan", title: "ADAPT — keep your current program for now",
       action: canSwitchBySafety ? "Keep your current program. No other program fits your current limits yet." : "Keep your current program while screening clearance is pending.",
-      why: (safety.restricted ? safety.action + " " : "") + "No eligible program is available to switch to right now, so PIVOT keeps what you already hold and protects your history and position.",
+      why: (safety.restricted ? safety.action + " " : "") + (switchDecision.rejections.length ? `Not offered: ${switchDecision.rejections.slice(0, 2).join(" ")} ` : "") +
+        "No eligible program is available to switch to right now, so PIVOT keeps what you already hold and protects your history and position.",
       steps: ["Keep the existing screening caps and effort ceilings.", "Use the listed alternatives and the easier option when needed.", "Ask your coach about other programs when you are ready."],
       requiresConfirmation: true, switchOptions: [],
       adapt: { kind: "keep", effective: "normal", changes: ["Keep the current program"], keepsPosition: true },
