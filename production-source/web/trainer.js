@@ -1,5 +1,5 @@
 const trainerState = {record:null, draft:null, context:"", pending:false, loading:false, error:"", saved:"", requestId:"", switching:null, quick:null,
-  pivot:{open:false, internal:false, step:"triage", input:null, rec:null, selected:null, bridge:false, pending:false, error:"", record:null, loading:false, result:null, opener:null}};
+  pivot:{open:false, internal:false, step:"triage", input:null, rec:null, selected:null, bridge:false, unloadCarry:false, pending:false, error:"", record:null, loading:false, result:null, opener:null}};
 const trainerProgramId = () => document.querySelector('meta[name="program-id"]').content;
 const trainerKey = () => keyFor(state.week, state.day);
 function trainerScreeningContext() {
@@ -102,6 +102,35 @@ function trainerUnfinished(data) {
       group && typeof group === "object" && Object.values(group).some(entry => entry && typeof entry === "object" && Object.keys(entry).length))));
   return Object.values(sessions).some(started);
 }
+function trainerCanonical(value, depth = 0) {
+  if (depth > 25) throw new Error("too deep");
+  if (Array.isArray(value)) return value.map(item => trainerCanonical(item, depth + 1));
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, trainerCanonical(value[key], depth + 1)]));
+  return value;
+}
+// The same local device check as the #264 confirmation page: unsynced edits,
+// conflicts and pending resets block a program switch.
+function trainerDeviceDirty() {
+  try {
+    if (typeof localStorage === "undefined" || typeof localStorage.length !== "number" || typeof localStorage.key !== "function") return false;
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index);
+      if (!key || !key.startsWith("triphasic-training-journal-v2:")) continue;
+      const raw = localStorage.getItem(key);
+      if (raw == null) continue;
+      if (raw.length > 2 * 1024 * 1024) return true;
+      const cache = JSON.parse(raw);
+      if (!cache || typeof cache !== "object" || Array.isArray(cache)) return true;
+      if (cache.conflict === true || Object.keys(cache.pendingJournalResets ?? {}).length) return true;
+      const stateSessions = JSON.stringify(trainerCanonical(cache.state?.sessions ?? {}));
+      const baseSessions = JSON.stringify(trainerCanonical(cache.base?.sessions ?? {}));
+      const stateConditioning = JSON.stringify(trainerCanonical(cache.state?.conditioning ?? {}));
+      const baseConditioning = JSON.stringify(trainerCanonical(cache.base?.conditioning ?? {}));
+      if (stateSessions !== baseSessions || stateConditioning !== baseConditioning) return true;
+    }
+  } catch { return true; }
+  return false;
+}
 function pivotContext() {
   let profile = null;
   try { if (typeof cgaAboutState !== "undefined" && cgaAboutState.profile) profile = cgaAboutState.profile; } catch {}
@@ -126,7 +155,7 @@ function pivotContext() {
     program: trainerProgramId(), profile: profile ?? {},
     screening: screening ? {status:screening.status, coachCleared:!!screening.coachCleared, birthYear:screening.birthYear ?? null, over45:!!screening.over45} : null,
     entitlements: trainerState.record?.entitlements ?? [], workouts: trainerState.record?.workouts ?? [],
-    checkins: trainerState.record?.checkins ?? [], activeWorkout, position, now: Date.now()
+    checkins: trainerState.record?.checkins ?? [], activeWorkout, deviceDirty: trainerDeviceDirty(), position, now: Date.now()
   };
 }
 async function pivotLoad(refresh = false) {
@@ -145,15 +174,22 @@ function pivotInputFromForm(values) {
     minutes: Math.max(0, Math.min(240, Number(values.minutes) || 0)),
     daysPerWeek: Math.max(0, Math.min(7, Number(values.daysPerWeek) || 0)),
     illness: Object.hasOwn(cgaPivot.ILLNESS, values.illness) ? values.illness : "none",
+    goal: Object.hasOwn(cgaPivot.GOALS, values.goal) ? values.goal : "",
     pain: values.pain === true || values.pain === "on" || values.pain === "1" || reason === "pain",
     limitations: Array.isArray(values.limitations) ? values.limitations : null };
 }
 function pivotDialog() { try { return typeof view !== "undefined" ? view.querySelector("[data-pivot-dialog]") : null; } catch { return null; } }
+function pivotFocusChoice(id) {
+  const dialog = pivotDialog();
+  const choices = dialog && typeof dialog.querySelectorAll === "function" ? [...dialog.querySelectorAll("[data-pivot-choose]")] : [];
+  const target = choices.find(choice => (choice.dataset?.pivotChoose || choice.value) === id);
+  target?.focus?.({preventScroll:true});
+}
 function pivotOpen() {
   const pivot = trainerState.pivot;
   const context = pivotContext();
   if (previewActive()) pivot.record ??= {events:[]};
-  pivot.open = true; pivot.step = "triage"; pivot.rec = null; pivot.selected = null; pivot.bridge = false; pivot.error = ""; pivot.result = null;
+  pivot.open = true; pivot.step = "triage"; pivot.rec = null; pivot.selected = null; pivot.bridge = false; pivot.unloadCarry = false; pivot.error = ""; pivot.result = null;
   pivot.input = cgaPivot.prefill(context).values;
   pivot.opener = typeof document !== "undefined" ? document.activeElement : null;
   pivotRender();
@@ -186,8 +222,12 @@ function pivotTriageHTML(context) {
     <fieldset class="cga-pivot-group"><legend>What is in the way?</legend>
       <div class="cga-pivot-grid">${pivotReasonOptions(input.reason ?? "none")}</div>
     </fieldset>
-    <details class="cga-pivot-edit" ${input.reason === "illness" ? "open" : ""}><summary>Check or edit the quick details</summary>
+    <details class="cga-pivot-edit" ${input.reason === "illness" || input.reason === "goal" ? "open" : ""}><summary>Check or edit the quick details</summary>
       <div class="cga-pivot-fields">
+        <label class="field">Your goal now<select name="goal">
+          <option value="" ${!input.goal ? "selected" : ""}>Choose your goal</option>
+          ${Object.entries(cgaPivot.GOALS).map(([key, label]) => `<option value="${key}" ${key === input.goal ? "selected" : ""}>${escapeHTML(label)}</option>`).join("")}
+        </select></label>
         <label class="field">Time available now (minutes)<input type="number" name="minutes" min="0" max="240" step="5" inputmode="numeric" value="${escapeHTML(String(input.minutes ?? 0))}"></label>
         <label class="field">Training days a week<input type="number" name="daysPerWeek" min="0" max="7" step="1" inputmode="numeric" value="${escapeHTML(String(input.daysPerWeek ?? 0))}"></label>
         <label class="field">Illness now?<select name="illness">${Object.entries(cgaPivot.ILLNESS).map(([key, label]) => `<option value="${key}" ${key === (input.illness ?? "none") ? "selected" : ""}>${escapeHTML(label)}</option>`).join("")}</select></label>
@@ -213,10 +253,10 @@ function pivotResultHTML(context, rec) {
     <p><strong>${escapeHTML(rec.action)}</strong></p>
     <p>${escapeHTML(rec.why)}</p>
     ${rec.steps?.length ? `<ol class="cga-pivot-steps">${rec.steps.map(step => `<li>${escapeHTML(step)}</li>`).join("")}</ol>` : ""}
-    <details class="cga-pivot-evidence" open><summary>From your training log</summary><ul>${(rec.evidence ?? []).map(line => `<li>${escapeHTML(line)}</li>`).join("")}</ul></details>
+    <details class="cga-pivot-evidence"><summary>From your training log</summary><ul>${(rec.evidence ?? []).map(line => `<li>${escapeHTML(line)}</li>`).join("")}</ul></details>
     ${rec.kind === "switch" ? `<fieldset class="cga-pivot-group"><legend>Eligible programs — choose one</legend>
       <div class="cga-pivot-options">${options.map(option => `<label class="pulse-tile cga-pivot-choice ${option.id === pivot.selected ? "selected" : ""}"><input type="radio" name="pivot-program" value="${escapeHTML(option.id)}" data-pivot-choose="${escapeHTML(option.id)}" ${option.id === pivot.selected ? "checked" : ""}><span><strong>${escapeHTML(option.name)}</strong><small>${escapeHTML(option.why)}</small></span></label>`).join("")}</div></fieldset>
-      ${selected ? `<div class="cga-pivot-bridge">${bridge.offered ? `<label class="cga-pivot-check"><input type="checkbox" name="bridge" data-pivot-bridge ${pivot.bridge ? "checked" : ""}><span>${escapeHTML(bridge.title)} (optional) — ${escapeHTML(bridge.why)}</span></label><ul class="cga-pivot-bridge-list">${bridge.adjustments.map(line => `<li>${escapeHTML(line)}</li>`).join("")}</ul><p class="pulse-small">${escapeHTML(bridge.startNow)}</p>` : `<p class="pulse-small">${escapeHTML(bridge.why)}</p>`}</div>` : `<p class="pulse-small">Choose one program to see the confirmation.</p>`}` : ""}
+      ${selected ? `<div class="cga-pivot-bridge">${bridge.offered ? `<label class="cga-pivot-check"><input type="checkbox" name="bridge" data-pivot-bridge ${pivot.bridge ? "checked" : ""}><span>${escapeHTML(bridge.title)} (optional) — ${escapeHTML(bridge.why)}</span></label><ul class="cga-pivot-bridge-list">${bridge.adjustments.map(line => `<li>${escapeHTML(line)}</li>`).join("")}</ul><p class="pulse-small">${escapeHTML(bridge.startNow)}</p>` : bridge.unloadChoice ? `<label class="cga-pivot-check"><input type="checkbox" name="unloadCarry" data-pivot-unload ${pivot.unloadCarry ? "checked" : ""}><span>${escapeHTML(bridge.unloadChoice.title)} — ${escapeHTML(bridge.unloadChoice.why)}</span></label><p class="pulse-small">${escapeHTML(bridge.unloadChoice.startNow)}</p>` : `<p class="pulse-small">${escapeHTML(bridge.why)}</p>`}</div>` : `<p class="pulse-small">Choose one program to see the confirmation.</p>`}` : ""}
     <p class="pulse-small">Your history, PRs, progression and saved position in ${escapeHTML(trainerPrograms[context.program] ?? context.program)} stay saved. Nothing is written until you confirm.</p>
     <p class="status pulse-status" role="status">${escapeHTML(pivot.error)}</p>
     <div class="pulse-actions">
@@ -230,7 +270,7 @@ function pivotDoneHTML(context, rec) {
   return `<div class="cga-pivot-result" data-pivot-kind="done" data-coaching-tone="plan">
     <p class="pulse-kicker">PIVOT SAVED</p>
     <h3>Your choice is confirmed</h3>
-    <p>${rec.kind === "switch" ? `You confirmed a switch to ${escapeHTML(trainerPrograms[trainerState.pivot.selected] ?? trainerState.pivot.selected)}.` : rec.kind === "recover" ? "Your 7-day recovery adjustment is on. Weights start lighter and sets are halved using the existing unload rules." : "Your adjustment is saved."} Your history, PRs and saved position stay intact.</p>
+    <p>${rec.kind === "switch" ? `You confirmed a switch to ${escapeHTML(trainerPrograms[trainerState.pivot.selected] ?? trainerState.pivot.selected)}.` : rec.kind === "recover" ? "Your 7-day recovery adjustment is on. Weights start at about 75% of your last working weight and sets are halved; FURNACE runs at the LOW level." : "Your adjustment is saved."} Your history, PRs and saved position stay intact.</p>
     <p>Your Coach follow-up will appear in CGA Coach about 14 days after you confirmed.</p>
     <div class="pulse-actions"><button type="button" class="button primary" data-pivot-close>Close</button></div>
   </div>`;
@@ -325,26 +365,17 @@ async function pivotConfirm() {
   const context = pivotContext();
   const selected = (rec.switchOptions ?? []).find(option => option.id === pivot.selected) ?? null;
   if (rec.kind === "switch" && !selected) { pivot.error = "Choose a program first."; pivotRender(); return; }
+  if (rec.kind === "switch" && context.activeWorkout) { pivot.error = "Finish or end your current workout before switching."; pivotRender(); return; }
+  if (rec.kind === "switch" && context.deviceDirty) { pivot.error = "Save or sync your unsynced edits before switching."; pivotRender(); return; }
   const input = pivot.input ?? {};
-  const unload = cgaPivot.unloadStatus(context);
   const payload = {version:cgaPivot.VERSION, action:"confirm", id:crypto.randomUUID(), kind:rec.kind,
     program:context.program, targetProgram: rec.kind === "switch" ? selected.id : null,
-    reason:input.reason, input:{reason:input.reason, minutes:Number(input.minutes) || 0, daysPerWeek:Number(input.daysPerWeek) || 0,
+    reason:input.reason, input:{reason:input.reason, goal:input.goal ?? "", minutes:Number(input.minutes) || 0, daysPerWeek:Number(input.daysPerWeek) || 0,
       illness:input.illness ?? "none", pain:!!input.pain, limitations:input.limitations ?? null},
-    bridge: rec.kind === "switch" ? !!pivot.bridge : false, unloadCarry: rec.kind === "switch" ? !!unload.due : false};
+    bridge: rec.kind === "switch" ? !!pivot.bridge : false, unloadCarry: rec.kind === "switch" ? !!pivot.unloadCarry : false};
   pivot.pending = true; pivot.error = "";
   pivotRender();
   try {
-    // The switch form sends the #260 account/program/session proof issued by
-    // the server's confirmation page for exactly this target program.
-    let switchProof = null;
-    if (rec.kind === "switch" && !previewActive() && typeof fetch === "function") {
-      const page = await fetch("/programs?p=" + encodeURIComponent(selected.id), {credentials:"same-origin", cache:"no-store", headers:{Accept:"text/html"}});
-      if (!page.ok) throw new Error("Couldn’t open the confirmation page. Try again.");
-      const html = await page.text();
-      switchProof = html.match(/name="context" value="([A-Za-z0-9_-]{43})"/)?.[1] ?? null;
-      if (!switchProof) throw new Error("Couldn’t confirm the program switch. Reload and try again.");
-    }
     if (previewActive()) {
       const events = [{id:payload.id, kind:rec.kind, program:context.program, targetProgram:payload.targetProgram, reason:input.reason,
         input:payload.input, bridge:payload.bridge, unloadCarry:payload.unloadCarry, confirmedAt:new Date().toISOString(),
@@ -365,15 +396,10 @@ async function pivotConfirm() {
       cgaPivot.activateTransition({type: payload.bridge ? "bridge" : "unload-carry", program:selected.id});
     pivot.pending = false; pivot.step = "done";
     pivotRender();
-    if (rec.kind === "switch" && !previewActive() && typeof document !== "undefined" && document.createElement) {
-      const form = document.createElement("form");
-      form.method = "post"; form.action = "/programs";
-      for (const [name, value] of [["p", selected.id], ["context", switchProof]]) {
-        const field = document.createElement("input"); field.type = "hidden"; field.name = name; field.value = value; form.append(field);
-      }
-      document.body.append(form);
-      form.submit();
-    }
+    // Send the member to the existing #264 confirmation page. Its device
+    // check blocks unsynced edits, conflicts and pending resets, and its
+    // same-origin form POST carries the served program proof.
+    if (rec.kind === "switch" && !previewActive()) location.href = "/programs?p=" + encodeURIComponent(selected.id);
   } catch (error) {
     pivot.pending = false; pivot.error = error instanceof TypeError ? "Couldn’t save your choice. Check your connection and try again." : error.message;
     pivotRender();
@@ -762,14 +788,18 @@ function trainerBind(root) {
   });
   root.addEventListener("change", event => {
     if (!trainerState.pivot.open) return;
+    if (event.target.name === "reason" && event.target.value === "goal")
+      event.target.closest?.(".cga-pivot-form")?.querySelector(".cga-pivot-edit")?.setAttribute("open", "");
     const choose = event.target.closest?.("[data-pivot-choose]");
     if (choose) {
       trainerState.pivot.selected = choose.dataset.pivotChoose || choose.value;
-      trainerState.pivot.bridge = false; trainerState.pivot.error = "";
+      trainerState.pivot.bridge = false; trainerState.pivot.unloadCarry = false; trainerState.pivot.error = "";
       pivotRender();
+      pivotFocusChoice(trainerState.pivot.selected);
       return;
     }
     if (event.target.closest?.("[data-pivot-bridge]")) trainerState.pivot.bridge = !!event.target.checked;
+    if (event.target.closest?.("[data-pivot-unload]")) trainerState.pivot.unloadCarry = !!event.target.checked;
   });
   root.addEventListener("input", event => {
     if (event.target.form?.id !== "trainer-checkin" || trainerState.pending) return;
@@ -782,8 +812,9 @@ function trainerBind(root) {
     const pivotChoose = event.target.closest?.("[data-pivot-choose]");
     if (pivotChoose) {
       trainerState.pivot.selected = pivotChoose.dataset.pivotChoose || pivotChoose.value;
-      trainerState.pivot.bridge = false; trainerState.pivot.error = "";
+      trainerState.pivot.bridge = false; trainerState.pivot.unloadCarry = false; trainerState.pivot.error = "";
       pivotRender();
+      pivotFocusChoice(trainerState.pivot.selected);
       return;
     }
     if (event.target.closest?.("[data-pivot-confirm]")) { pivotConfirm(); return; }

@@ -38,9 +38,24 @@ const cgaPivot = (() => {
     below: "Fever, chest, stomach or whole-body symptoms", unknown: "Not sure"
   };
   const LIMIT_KEYS = ["none", "lower_back", "knee", "shoulder", "hip", "other", "unknown"];
+  // Member goal labels (About You goals) and what each program is built for.
+  const GOALS = {
+    strength: "Build strength", muscle: "Build muscle", speed: "Speed and agility",
+    sport: "Power for sport", conditioning: "Build endurance", fat_loss: "Lose fat",
+    everyday: "Move better", health: "Stay healthy", joints: "Train around achy joints"
+  };
+  const PROGRAM_GOALS = {
+    essentials: ["strength", "everyday", "health"], functional: ["everyday", "health", "speed", "sport"],
+    rpe: ["strength"], tut: ["muscle", "strength", "joints"], furnace: ["conditioning", "fat_loss"],
+    alloy: ["conditioning", "fat_loss", "strength"], athlete: ["sport", "speed"], conjugate: ["strength"],
+    ignition: ["speed"], cobalt: ["muscle"], triphasic: ["strength"], megan: ["everyday"]
+  };
+  const programGoalList = id => PROGRAM_GOALS[id] ?? [];
+  const programMatchesGoal = (id, goal) => !goal || programGoalList(id).includes(goal);
   const BAND_CAPS = { high: 8, mid: 7, low: 6 };
   const LAYOFF_DAYS = 14;
   const RECENT_CHECKIN_DAYS = 7;
+  const STREAK_DAYS = 56;
   const DAY_MS = 86400000;
   const programName = id => (typeof trainerPrograms !== "undefined" && trainerPrograms[id])
     || (typeof cgaProgramMatch !== "undefined" && cgaProgramMatch.PROGRAMS?.[id]?.name) || id || "your program";
@@ -54,7 +69,7 @@ const cgaPivot = (() => {
   const oneOf = (value, options) => Object.hasOwn(options, value) ? value : null;
 
   // ---- Input normalisation -------------------------------------------------
-  const EMPTY_INPUT = { reason: "none", minutes: 0, daysPerWeek: 0, illness: "none", pain: false, limitations: null };
+  const EMPTY_INPUT = { reason: "none", goal: "", minutes: 0, daysPerWeek: 0, illness: "none", pain: false, limitations: null };
   function normalizeInput(raw, context = {}) {
     const source = raw && typeof raw === "object" ? raw : {};
     const latest = context.checkins?.[0]?.profile ?? {};
@@ -62,9 +77,10 @@ const cgaPivot = (() => {
     const minutes = Math.max(0, Math.min(240, Number.isFinite(Number(source.minutes)) ? Number(source.minutes) : Number(latest.minutes) || 0));
     const daysPerWeek = Math.max(0, Math.min(7, Number.isInteger(Number(source.daysPerWeek)) ? Number(source.daysPerWeek) : 0));
     const illness = oneOf(source.illness, ILLNESS) ?? "none";
+    const goal = oneOf(source.goal, GOALS) ?? "";
     const pain = source.pain === true || reason === "pain" || latest.barrier === "pain" && source.reason == null;
     const limitations = Array.isArray(source.limitations) ? source.limitations.filter(value => LIMIT_KEYS.includes(value)) : null;
-    return { ...EMPTY_INPUT, ...source, reason, minutes, daysPerWeek, illness, pain, limitations };
+    return { ...EMPTY_INPUT, ...source, reason, goal, minutes, daysPerWeek, illness, pain, limitations };
   }
 
   // ---- Pre-fill: the member confirms or edits quickly ----------------------
@@ -78,8 +94,9 @@ const cgaPivot = (() => {
     const reason = barrierMap[latest.barrier] ?? "none";
     const minutes = Number(profile.minutes) || Number(latest.minutes) || typical || 0;
     const daysPerWeek = Number(profile.daysPerWeek) || 0;
+    const goal = (Array.isArray(profile.goals) ? profile.goals : []).find(value => Object.hasOwn(GOALS, value)) ?? "";
     return {
-      values: { reason, minutes, daysPerWeek, illness: "none", pain: reason === "pain", limitations: Array.isArray(profile.limitations) ? profile.limitations : null },
+      values: { reason, goal, minutes, daysPerWeek, illness: "none", pain: reason === "pain", limitations: Array.isArray(profile.limitations) ? profile.limitations : null },
       sources: {
         reason: latest.barrier ? "From your last check-in" : "Choose one",
         minutes: profile.minutes ? "From About you" : latest.minutes ? "From your last check-in" : typical ? "From your recent sessions" : "Choose one",
@@ -101,11 +118,15 @@ const cgaPivot = (() => {
         action: "CGA Athletics programs are for adults 18 and over. No PIVOT change can run for this account.",
         why: "The age gate takes precedence over every recommendation.", steps: ["Talk to Jason about the account."], restricted: true };
     }
+    // Saved check-ins use the same safety hold as trainerSwitchHeld: a pain
+    // or illness check-in holds until a new check-in clears it (no 7-day drop).
     const latest = context.checkins?.[0];
-    const latestAt = latest?.date ?? latest?.confirmedAt ?? latest?.createdAt;
-    const recentPain = latest?.profile?.barrier === "pain" &&
-      (latestAt == null || (toMs(context.now) - toMs(latestAt)) <= RECENT_CHECKIN_DAYS * DAY_MS);
-    const pain = input?.pain === true || input?.reason === "pain" || recentPain;
+    const checkinProfile = latest?.profile ?? {};
+    const checkinIllness = checkinProfile.barrier === "illness"
+      ? (["above", "below", "unknown"].includes(checkinProfile.illness) ? checkinProfile.illness : "unknown")
+      : (["above", "below", "unknown"].includes(checkinProfile.illness) ? checkinProfile.illness : null);
+    const checkinPain = checkinProfile.barrier === "pain";
+    const pain = input?.pain === true || input?.reason === "pain" || checkinPain;
     if (pain) {
       return { blocked: true, hold: true, kind: "pain", tone: "stop", title: "Pause the painful work",
         action: "Stop the movement that causes pain. Do not switch programs or add work to train through it.",
@@ -115,9 +136,14 @@ const cgaPivot = (() => {
     }
     // Selecting Illness with no valid answer (none, missing or unknown) is
     // held as unknown whatever the other answers say. Unknown illness holds.
+    // A saved illness check-in holds with the same rule as trainerSwitchHeld.
     const rawIllness = input?.illness;
-    const illness = ["above", "below", "unknown"].includes(rawIllness) ? rawIllness
+    const inputIllness = ["above", "below", "unknown"].includes(rawIllness) ? rawIllness
       : (input?.reason === "illness" ? "unknown" : null);
+    const illnessList = [inputIllness, checkinIllness].filter(Boolean);
+    const illness = illnessList.includes("below") ? "below"
+      : illnessList.includes("unknown") ? "unknown"
+      : illnessList.includes("above") ? "above" : null;
     if (illness === "below" || illness === "unknown") {
       return { blocked: true, hold: true, kind: "illness", tone: "stop", title: "Rest while you are unwell",
         action: "Rest today and do not train through fever, chest, stomach or whole-body symptoms.",
@@ -222,11 +248,17 @@ const cgaPivot = (() => {
   function loadingStreak(context = {}) {
     const seen = new Set();
     let streak = 0;
+    const nowMs = toMs(context.now);
     const sorted = programsOf(context.workouts).filter(w => (w.kind ?? "workout") === "workout")
       .sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? "")));
     for (const workout of sorted) {
       const week = Number(String(workout.key || "").split("-")[0]);
       if (!Number.isFinite(week)) continue;
+      // A streak from long ago is history, not a current unload clock.
+      if (workout.date != null) {
+        const when = Date.parse(String(workout.date));
+        if (Number.isFinite(when) && nowMs - when > STREAK_DAYS * DAY_MS) continue;
+      }
       const tag = `${workout.program}:${week}`;
       if (seen.has(tag)) continue;
       seen.add(tag);
@@ -257,7 +289,7 @@ const cgaPivot = (() => {
       screening: screening ? { status: screening.status ?? "unscreened", coachCleared: !!screening.coachCleared, over45: screening.over45 ?? (age != null && age >= 45) } : null,
       experience: profile.experience ?? null,
       equipment: profile.equipment ?? null,
-      goals: Array.isArray(profile.goals) ? profile.goals : null,
+      goals: input?.goal && Object.hasOwn(GOALS, input.goal) ? [input.goal] : (Array.isArray(profile.goals) ? profile.goals : null),
       daysPerWeek: Number(input?.daysPerWeek) || Number(profile.daysPerWeek) || null,
       minutes: Number(input?.minutes) || Number(profile.minutes) || null,
       limitations: input?.limitations ?? profile.limitations ?? null
@@ -325,12 +357,14 @@ const cgaPivot = (() => {
     if (sig.layoff) adjustments.push(`You have been away about ${sig.daysSince} days. Your saved place is kept; the bridge is a reduced re-entry, not a restart.`);
     return {
       offered, optional: true, mandatory: false, recommended, days: BRIDGE_DAYS,
-      title: "Optional 7-day bridge", from, to,
+      title: offered ? "Optional 7-day bridge" : "Optional continued lighter week", from, to,
       why: offered
         ? (recommended ? "Your recent recovery, a layoff, the reason for changing or the higher demand of the new program makes an easier first week useful. It is still your choice."
           : "You can start your new program now. A lighter first week is available if you prefer it.")
-        : unload.note,
+        : `${unload.note} You can continue the lighter week or start ${programName(to)} at full sets; it is your choice.`,
       adjustments, blockedByUnload: !unload.due ? false : true, unload,
+      unloadChoice: unload.due ? { optional: true, title: "Continue the lighter week (optional)",
+        why: unload.note, startNow: `You can start ${programName(to)} at full sets instead — the continued lighter week is your choice.` } : null,
       startNow: `You can start ${programName(to)} now instead — the bridge is a choice, not a requirement.`,
       startNowSafe: !["pain"].includes(reason) && input?.illness !== "below"
     };
@@ -383,20 +417,37 @@ const cgaPivot = (() => {
     }
     // 3. Active workout is protected: no program switch mid-workout (audit D6).
     const wantsSwitch = input.reason === "program" || input.reason === "goal";
-    if (context.activeWorkout && wantsSwitch) {
-      return { ...base, kind: "protect", tone: "plan", title: "Protect your active workout",
-        action: "Finish or end your current workout before changing programs. Your sets, weights and timer stay exactly as they are.",
-        why: "An active workout keeps running while you look at CGA Coach. PIVOT does not switch programs mid-workout.",
-        steps: ["Return to your workout and finish or end it.", "Reopen PIVOT when the workout is closed."],
+    if ((context.activeWorkout || context.deviceDirty) && wantsSwitch) {
+      const dirtyOnly = !context.activeWorkout && context.deviceDirty;
+      return { ...base, kind: "protect", tone: "plan",
+        title: dirtyOnly ? "Save your edits before switching" : "Protect your active workout",
+        action: dirtyOnly ? "Save or sync your unsynced edits before changing programs. Your saved edits have not been changed."
+          : "Finish or end your current workout before changing programs. Your sets, weights and timer stay exactly as they are.",
+        why: dirtyOnly ? "Unsynced edits, a saved conflict or pending resets are on this device. PIVOT does not switch programs until they are saved or synced."
+          : "An active workout keeps running while you look at CGA Coach. PIVOT does not switch programs mid-workout.",
+        steps: dirtyOnly ? ["Return to your workout and save or sync your edits.", "Reopen PIVOT when your edits are saved."]
+          : ["Return to your workout and finish or end it.", "Reopen PIVOT when the workout is closed."],
         requiresConfirmation: false, switchOptions: [], switchAllowed: false };
     }
+    // "My goal has changed" must capture the new goal and compare it with the
+    // current program's purpose before deciding ADAPT or SWITCH.
+    const chosenGoal = input.goal && oneOf(input.goal, GOALS) ? input.goal : "";
+    if (input.reason === "goal" && !chosenGoal) {
+      return { ...base, kind: "adapt", tone: "plan", title: "Choose your new goal",
+        action: "Choose your new goal so CGA Coach can compare it with your current program.",
+        why: "A goal change needs your new goal first. CGA Coach will then keep your current program if it serves that goal, or offer programs that do.",
+        steps: ["Go back and choose your new goal.", "Review the programs that fit your new goal."],
+        requiresConfirmation: false, switchOptions: [], bridge: { offered: false, optional: true, mandatory: false },
+        adapt: { kind: "keep", effective: "normal", changes: ["Choose your new goal"], keepsPosition: true } };
+    }
+    const goalMatchesCurrent = input.reason !== "goal" || programMatchesGoal(program, chosenGoal);
     // 5. ADAPT the current program if it solves the problem; prefer adjustment over a program change.
     const currentCheck = program ? validateProgram(program, { ...context, entitlements: context.currentEntitled === false ? [] : undefined }, input) : { ok: false, reasons: [] };
     // For the current program, only the eligibility check matters (it is already entitled).
     const eligibleCtx = typeof cgaProgramMatch !== "undefined" ? cgaProgramMatch.eligibility(program, memberMatchContext(context, input)) : { ok: true, reasons: [] };
     const adaptReason = ["time", "travel", "equipment", "goal", "none"].includes(input.reason);
     const adaptAlways = ["time", "travel", "equipment"].includes(input.reason);
-    if (adaptReason && (eligibleCtx.ok || adaptAlways)) {
+    if (adaptReason && (eligibleCtx.ok || adaptAlways) && goalMatchesCurrent) {
       const steps = [];
       if (input.reason === "time") {
         steps.push("Keep your current program and use the shorter option your program allows, or cut sets while keeping the load.");
@@ -440,7 +491,9 @@ const cgaPivot = (() => {
         action: sig.layoff ? `Keep ${programName(program)} and re-enter with the easier option for your first sessions.` : `Keep ${programName(program)} and refocus your next block.`,
         why: sig.layoff
           ? "Your saved position is kept. After a break, untrained adults regain losses quickly and finish level with continuous training (Halonen 2024); a reduced re-entry is safer than switching programs."
-          : "Your current program still matches your goal, equipment and schedule, so the existing plan stays your main pathway. An adjustment comes before a program change.",
+          : input.reason === "goal"
+            ? `Your new goal is ${GOALS[chosenGoal]}. ${programName(program)} is built for that goal, so the existing plan stays your main pathway. An adjustment comes before a program change.`
+            : "Your current program still matches your goal, equipment and schedule, so the existing plan stays your main pathway. An adjustment comes before a program change.",
         steps: steps.length ? steps : ["Follow the current program’s priority work and its effort cap.", "Record reps, effort and any changes so the next recommendation has a reliable baseline."],
         requiresConfirmation: true, switchOptions: [],
         adapt: { kind: "refocus", effective: sig.layoff ? "reduced re-entry" : "normal", changes: sig.layoff ? ["Use LOW level or unload transform for 1–2 sessions"] : ["Keep the current plan and its priority work"], keepsPosition: true },
@@ -449,11 +502,16 @@ const cgaPivot = (() => {
     // 6. SWITCH: only individually eligible programs; explicit confirmation required.
     // Any unfinished session protects the member from a program switch for
     // every SWITCH reason; RECOVER and ADAPT stay available above.
-    if (context.activeWorkout) {
-      return { ...base, kind: "protect", tone: "plan", title: "Protect your active workout",
-        action: "Finish or end your current workout before changing programs. Your sets, weights and timer stay exactly as they are.",
-        why: "An unfinished workout keeps running while you look at CGA Coach. PIVOT does not switch programs mid-workout; a recovery or bridge change starts at your next unstarted session.",
-        steps: ["Return to your workout and finish or end it.", "Reopen PIVOT when the workout is closed."],
+    if (context.activeWorkout || context.deviceDirty) {
+      const dirtyOnly = !context.activeWorkout && context.deviceDirty;
+      return { ...base, kind: "protect", tone: "plan",
+        title: dirtyOnly ? "Save your edits before switching" : "Protect your active workout",
+        action: dirtyOnly ? "Save or sync your unsynced edits before changing programs. Your saved edits have not been changed."
+          : "Finish or end your current workout before changing programs. Your sets, weights and timer stay exactly as they are.",
+        why: dirtyOnly ? "Unsynced edits, a saved conflict or pending resets are on this device. PIVOT does not switch programs until they are saved or synced."
+          : "An unfinished workout keeps running while you look at CGA Coach. PIVOT does not switch programs mid-workout; a recovery or bridge change starts at your next unstarted session.",
+        steps: dirtyOnly ? ["Return to your workout and save or sync your edits.", "Reopen PIVOT when your edits are saved."]
+          : ["Return to your workout and finish or end it.", "Reopen PIVOT when the workout is closed."],
         requiresConfirmation: false, switchOptions: [], switchAllowed: false };
     }
     const options = canSwitchBySafety ? switchOptions(input, context) : [];
@@ -462,7 +520,7 @@ const cgaPivot = (() => {
       const bridge = bridgePlan({ from: program, to: top.id, context, input, reason: input.reason });
       const whyBits = [];
       if (input.reason === "program") whyBits.push("You told us the current program no longer fits.");
-      if (input.reason === "goal") whyBits.push("Your goal has changed, so CGA Coach checked the program library against your goal, experience, equipment and availability.");
+      if (input.reason === "goal") whyBits.push(`Your new goal is ${GOALS[chosenGoal]}. ${programName(program)} is built for ${programGoalList(program).map(id => GOALS[id] ?? id).join(" or ") || "a different goal"}, so CGA Coach checked the program library against your new goal, experience, equipment and availability.`);
       if (!eligibleCtx.ok) whyBits.push(`Your current program does not meet your current limits: ${eligibleCtx.reasons.join(" ")}`);
       whyBits.push(`Each option below is checked against your eligibility, equipment, experience, time and entitlement. Nothing switches until you confirm, and your history and position in ${programName(program)} stay saved.`);
       return { ...base, kind: "switch", tone: "plan", title: "SWITCH — programs that fit you now",
@@ -566,11 +624,12 @@ const cgaPivot = (() => {
   // ---- Confirm payload validation (server authority) ------------------------
   function validInputShape(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) return false;
-    const allowed = ["reason", "minutes", "daysPerWeek", "illness", "pain", "limitations"];
+    const allowed = ["reason", "goal", "minutes", "daysPerWeek", "illness", "pain", "limitations"];
     if (Object.keys(input).some(key => !allowed.includes(key))) return false;
     if (!oneOf(input.reason, REASONS)) return false;
     if (input.minutes != null && !(Number.isInteger(Number(input.minutes)) && Number(input.minutes) >= 0 && Number(input.minutes) <= 240)) return false;
     if (input.daysPerWeek != null && !(Number.isInteger(Number(input.daysPerWeek)) && Number(input.daysPerWeek) >= 0 && Number(input.daysPerWeek) <= 7)) return false;
+    if (input.goal != null && input.goal !== "" && !oneOf(input.goal, GOALS)) return false;
     if (input.illness != null && !oneOf(input.illness, ILLNESS)) return false;
     if (input.pain != null && typeof input.pain !== "boolean") return false;
     if (input.limitations != null && (!Array.isArray(input.limitations) || input.limitations.some(value => !LIMIT_KEYS.includes(value)))) return false;
@@ -589,12 +648,14 @@ const cgaPivot = (() => {
     if (safety.blocked) return { error: "Safety guidance must be followed first." };
     const rec = recommend(input, { ...context, program: context.program });
     if (rec.kind !== payload.kind) return { error: "That action does not match the current recommendation." };
+    if (rec.requiresConfirmation === false) return { error: "Answer the open question before confirming." };
     const bridge = payload.bridge === true;
     const unloadCarry = payload.unloadCarry === true;
     if (typeof payload.bridge !== "undefined" && typeof payload.bridge !== "boolean") return { error: "Invalid PIVOT bridge choice." };
     if (typeof payload.unloadCarry !== "undefined" && typeof payload.unloadCarry !== "boolean") return { error: "Invalid PIVOT unload choice." };
     const unload = unloadStatus(context);
     if (bridge && unload.due) return { error: "Your unload is already due; a bridge cannot stack on it." };
+    if (unloadCarry && !unload.due) return { error: "No continued lighter week is due right now." };
     let targetProgram = null;
     if (payload.kind === "switch") {
       targetProgram = payload.targetProgram;
@@ -611,7 +672,7 @@ const cgaPivot = (() => {
     const confirmedMs = toMs(now);
     return { ok: true, entry: {
       id: payload.id, kind: payload.kind, program: payload.program, targetProgram, reason: payload.reason, input,
-      bridge: payload.kind === "switch" ? bridge : false, unloadCarry: payload.kind === "switch" ? unloadCarry || unload.due : false,
+      bridge: payload.kind === "switch" ? bridge : false, unloadCarry: payload.kind === "switch" ? unloadCarry : false,
       confirmedAt: new Date(confirmedMs).toISOString(), dueAt: new Date(confirmedMs + FOLLOW_UP_DAYS * DAY_MS).toISOString()
     }, recommendation: rec };
   }
@@ -632,9 +693,18 @@ const cgaPivot = (() => {
   // drives the follow-up. A bridge or confirmed RECOVER applies the existing
   // unload transform for 7 days in the current program and never stacks on
   // an unload week (unload.js wrapper checks that too).
-  function transitionKey(account) { return "cga-pivot-transition:" + (account || "local"); }
   function storage() { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } }
   function accountName() { try { if (typeof journalAccount !== "undefined" && journalAccount) return journalAccount; } catch {} return "local"; }
+  const knownProgramIds = new Set(["triphasic", "megan", "essentials", "functional", "rpe", "tut", "furnace", "alloy", "athlete", "conjugate", "ignition", "cobalt"]);
+  try { if (typeof cgaProgramMatch !== "undefined") for (const id of Object.keys(cgaProgramMatch.PROGRAMS ?? {})) knownProgramIds.add(id); } catch {}
+  // journalAccount includes the program (account:program); the 7-day
+  // adjustment belongs to the account, so it survives a program switch.
+  function accountOnly(name) {
+    const value = String(name || "local");
+    for (const id of knownProgramIds) if (value.endsWith(":" + id)) return value.slice(0, -(id.length + 1));
+    return value;
+  }
+  function transitionKey(account) { return "cga-pivot-transition:" + accountOnly(account ?? accountName()); }
   function activeProgram() {
     try { if (typeof programMeta !== "undefined" && programMeta?.program) return programMeta.program; } catch {}
     try { if (typeof trainerProgramId === "function") return trainerProgramId(); } catch {}
@@ -669,7 +739,7 @@ const cgaPivot = (() => {
 
   // Global hook used by unload.js for the bridge/recovery load rule.
   if (typeof globalThis !== "undefined") {
-    globalThis.cgaPivotBridgeActive = () => !!bridgeState();
+    globalThis.cgaPivotBridgeActive = () => !!transitionState();
     globalThis.cgaPivotTransitionActive = () => !!transitionState();
   }
   // Wrap the deployed session with the existing unload transform while a
@@ -691,15 +761,18 @@ const cgaPivot = (() => {
       if (cgaPivotSessionStarted(record)) return base;
       if (typeof cgaIsUnloadWeek === "function" && cgaIsUnloadWeek(week)) return base;
       const reduced = cgaUnloadSession(base, week, record, true);
+      const furnace = (() => { try { return (typeof cgaProgramName === "function" ? cgaProgramName() : null) === "furnace" || activeProgram() === "furnace"; } catch { return false; } })();
       const title = state.type === "recover" ? "Recovery adjustment (7 days): " : state.type === "unload-carry" ? "Continued unload week: " : "Optional 7-day bridge: ";
       const note = reduced.focus ? " " + reduced.focus.replace(/^Unload week:[^.]*\.\s*/, "") : "";
+      const summary = furnace ? "today's FURNACE circuit runs at the LOW level — shorter clock and fewer rounds, at an easy pace."
+        : "about 75% load, half sets and easier listed versions.";
       return { ...reduced, bridge: state.type === "bridge", recoveryAdjustment: state.type === "recover", unloadCarry: state.type === "unload-carry",
-        transition: state.type, focus: title + "about 75% load, half sets and easier listed versions." + note };
+        transition: state.type, focus: title + summary + note };
     };
   }
 
   return {
-    VERSION, FOLLOW_UP_DAYS, BRIDGE_DAYS, BRIDGE_LOAD, FOLLOW_UP_ANSWERS, REASONS, ILLNESS, LIMIT_KEYS, LAYOFF_DAYS, RECENT_CHECKIN_DAYS,
+    VERSION, FOLLOW_UP_DAYS, BRIDGE_DAYS, BRIDGE_LOAD, FOLLOW_UP_ANSWERS, REASONS, ILLNESS, GOALS, PROGRAM_GOALS, LIMIT_KEYS, LAYOFF_DAYS, RECENT_CHECKIN_DAYS,
     prefill, normalizeInput, safetyCheck, signals, unloadStatus, loadingStreak, memberMatchContext,
     validateProgram, switchOptions, bridgePlan, recommend, triage,
     followUpState, followUpRoute, validateConfirm, followUpSubmission, dismissSubmission,

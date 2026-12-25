@@ -118,9 +118,11 @@ const cgaTemplateGetSession = getSession;
 // eslint-disable-next-line no-global-assign
 getSession = function (week, day, record) {
   let base = record;
-  // FURNACE: preview and deploy the same recovery circuit on an unload week.
-  // For a fresh day keep the launch gate; only its authored preview is LOW.
-  const furnaceUnload = cgaProgramName() === "furnace" && cgaIsUnloadWeek(week);
+  // FURNACE: preview and deploy the same recovery circuit on an unload week
+  // and during a PIVOT 7-day adjustment (bridge or recovery). For a fresh day
+  // keep the launch gate; only its authored preview is LOW.
+  const transitionUnload = typeof cgaPivotTransitionActive === "function" && cgaPivotTransitionActive();
+  const furnaceUnload = cgaProgramName() === "furnace" && (cgaIsUnloadWeek(week) || transitionUnload);
   if (furnaceUnload && record?.band !== "low") base = { ...record, band: "low" };
   const session = cgaUnloadSession(cgaTemplateGetSession(week, day, base), week, record);
   return furnaceUnload && !record?.band ? { ...session, rpePicker: true } : session;
@@ -166,8 +168,8 @@ recommendLift = function (sessions, week, day, exercise) {
   const weight = Math.max(step, Math.floor(last.load * CGA_UNLOAD_LOAD / step) * step);
   // Shape matches the templates' own suggestions (the weight box shows
   // "<direction> · Start at <weight>" and "Week <week> top logged load").
-  return { weight, units: " lb", direction: bridge ? "Lighter (7-day bridge)" : "Lighter (unload week)", attempted: last.load, week: last.week,
+  return { weight, units: " lb", direction: bridge ? "Lighter (7-day adjustment)" : "Lighter (unload week)", attempted: last.load, week: last.week,
     unload: true, bridge,
-    reason: bridge ? "7-day bridge: start at 75% of that weight, rounded down (same rule as an unload week)."
+    reason: bridge ? "7-day adjustment: start at 75% of that weight, rounded down (same rule as an unload week)."
       : "Unload week: start at 75% of that weight, rounded down." };
 };

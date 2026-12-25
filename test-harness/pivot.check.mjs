@@ -61,7 +61,7 @@ check("pre-fill falls back to recent session length and never invents days", pre
 const adaptTime = P.recommend(input(), ctx());
 const adaptTravel = P.recommend(input({ reason: "travel" }), ctx());
 const adaptEquip = P.recommend(input({ reason: "equipment" }), ctx());
-const adaptGoal = P.recommend(input({ reason: "goal", minutes: 60, daysPerWeek: 4 }), ctx());
+const adaptGoal = P.recommend(input({ reason: "goal", goal: "strength", minutes: 60, daysPerWeek: 4 }), ctx());
 const adaptNone = P.recommend(input({ reason: "none", minutes: 60, daysPerWeek: 4 }), ctx());
 check("ADAPT for time keeps the current program and requires confirmation",
   adaptTime.kind === "adapt" && adaptTime.requiresConfirmation && adaptTime.switchApplied === false && adaptTime.switchOptions.length === 0 &&
@@ -117,7 +117,7 @@ check("active workout protection: no SWITCH for any reason, RECOVER stays availa
   (() => {
     const kneeProfile = { ...strong, limitations: ["knee"] };
     const base = { workouts: [], profile: kneeProfile };
-    const wanted = input({ reason: "goal", minutes: 60, daysPerWeek: 4, limitations: ["knee"] });
+    const wanted = input({ reason: "goal", goal: "muscle", minutes: 60, daysPerWeek: 4, limitations: ["knee"] });
     const withoutActive = P.recommend(wanted, ctx(base));
     const withActive = P.recommend(wanted, ctx({ ...base, activeWorkout: true }));
     const recoverActive = P.recommend(input({ reason: "recovery" }), ctx({ activeWorkout: true }));
@@ -128,11 +128,12 @@ check("active workout protection: no SWITCH for any reason, RECOVER stays availa
     return withoutActive.kind === "switch" && withActive.kind === "protect" && withActive.switchOptions.length === 0 &&
       recoverActive.kind === "recover" && confirmBlocked.error !== undefined;
   })());
-check("recent pain check-in holds pain precedence; an old check-in does not",
+check("a saved pain check-in holds pain precedence until a new check-in clears it (same rule as trainerSwitchHeld)",
   (() => {
     const recent = P.recommend(input({ reason: "time" }), ctx({ checkins: [{ date: iso(NOW - 2 * DAY), profile: { barrier: "pain" } }] }));
     const old = P.recommend(input({ reason: "time" }), ctx({ checkins: [{ date: iso(NOW - 30 * DAY), profile: { barrier: "pain" } }] }));
-    return recent.kind === "safety" && recent.safety.kind === "pain" && old.kind === "adapt";
+    const cleared = P.recommend(input({ reason: "time" }), ctx({ checkins: [{ date: iso(NOW), profile: { barrier: "none", illness: "none" } }] }));
+    return recent.kind === "safety" && recent.safety.kind === "pain" && old.kind === "safety" && old.safety.kind === "pain" && cleared.kind === "adapt";
   })());
 const notEntitled = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], entitlements: ["rpe"] }));
 check("SWITCH falls back to keeping the current program when no option is entitled",
@@ -181,7 +182,7 @@ check("age safeguards are preserved: under-18 hold, 65+ all-level only, 45+ uncl
   over45.kind === "adapt" && over45.safety.kind === "age45" && over45.switchOptions.length === 0 && over45.why.includes("RPE 7"));
 check("an active workout is protected from a mid-session switch",
   P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], activeWorkout: true })).kind === "protect");
-const injuryAdapt = P.recommend(input({ reason: "goal", limitations: ["knee"] }), ctx({ workouts: [], profile: { ...strong, limitations: ["knee"] } }));
+const injuryAdapt = P.recommend(input({ reason: "goal", goal: "muscle", limitations: ["knee"] }), ctx({ workouts: [], profile: { ...strong, limitations: ["knee"] } }));
 check("known limitations restrict options to all-level programs; missing data lowers the choice",
   M.eligibility("ignition", M.eligibilityContext({ experience: "new", equipment: "minimal", daysPerWeek: 2, minutes: 20 })).ok === false &&
   M.eligibility("cobalt", M.eligibilityContext({ experience: "intermediate", equipment: "full_gym", daysPerWeek: 4, minutes: 60, limitations: ["knee"] })).ok === false &&
@@ -207,6 +208,52 @@ check("BRIDGE never stacks on a due unload or unload week, and the unload clock 
   bridgeBlocked.blockedByUnload === true && bridgeBlocked.mandatory === false && bridgeBlocked.why.includes("planned unload") &&
   P.unloadStatus(ctx({ position: { week: 2 } })).due === true && P.unloadStatus(ctx({ position: { week: 3 } })).inUnloadWeek === true &&
   P.loadingStreak({ workouts: [{ program: "rpe", kind: "workout", key: "1-0" }, { program: "athlete", kind: "workout", key: "0-0" }, { program: "athlete", kind: "workout", key: "1-0" }] }) === 3);
+
+// Audit FAIL 8070353422 corrections.
+check("saved illness check-ins use the trainerSwitchHeld rule: fever, not sure and above-neck hold until a new check-in clears them",
+  (() => {
+    const fever = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], checkins: [{ date: iso(NOW - 1 * DAY), profile: { barrier: "illness", illness: "below" } }] }));
+    const notSure = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], checkins: [{ date: iso(NOW - 1 * DAY), profile: { barrier: "illness", illness: "none" } }] }));
+    const missing = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], checkins: [{ date: iso(NOW - 1 * DAY), profile: { barrier: "illness" } }] }));
+    const oldFever = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], checkins: [{ date: iso(NOW - 30 * DAY), profile: { barrier: "illness", illness: "unknown" } }] }));
+    const above = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], checkins: [{ date: iso(NOW), profile: { barrier: "illness", illness: "above" } }] }));
+    const cleared = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], checkins: [{ date: iso(NOW), profile: { barrier: "none", illness: "none" } }] }));
+    return [fever, notSure, missing, oldFever].every(rec => rec.kind === "safety" && rec.safety.kind === "illness" && rec.tone === "stop" && rec.switchOptions.length === 0) &&
+      above.kind === "recover" && above.safety.kind === "illness_above" && above.switchOptions.length === 0 && cleared.kind === "switch";
+  })());
+check("unsynced device edits, conflicts and pending resets protect a switch in the engine and in the client context",
+  (() => {
+    const dirty = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [], deviceDirty: true }));
+    return dirty.kind === "protect" && dirty.switchOptions.length === 0 && dirty.title.includes("Save your edits");
+  })());
+check("a loading streak from long ago does not count toward the unload clock",
+  (() => {
+    const old = ctx({ workouts: [
+      { program: "rpe", kind: "workout", key: "0-0", date: "2026-08-01" },
+      { program: "rpe", kind: "workout", key: "1-0", date: "2026-08-08" },
+      { program: "rpe", kind: "workout", key: "2-0", date: "2026-08-15" }
+    ] });
+    const recent = ctx({ workouts: [
+      { program: "rpe", kind: "workout", key: "0-0", date: iso(NOW - 1 * DAY) },
+      { program: "rpe", kind: "workout", key: "1-0", date: iso(NOW - 8 * DAY) },
+      { program: "rpe", kind: "workout", key: "2-0", date: iso(NOW - 15 * DAY) }
+    ] });
+    return P.loadingStreak(old) === 0 && P.loadingStreak(recent) === 3 && P.unloadStatus(old).due === false && P.unloadStatus(recent).due === true;
+  })());
+check("a changed goal is asked for and compared with the current program's purpose before ADAPT or SWITCH",
+  (() => {
+    const foundrySpeed = { ...strong, goals: ["speed"] };
+    const base = ctx({ program: "essentials", profile: foundrySpeed, workouts: [] });
+    const missing = P.recommend(input({ reason: "goal", minutes: 60, daysPerWeek: 4 }), base);
+    const speedSwitch = P.recommend(input({ reason: "goal", goal: "speed", minutes: 60, daysPerWeek: 4 }), base);
+    const fits = P.recommend(input({ reason: "goal", goal: "strength", minutes: 60, daysPerWeek: 4 }), ctx({ workouts: [] }));
+    const missingConfirm = P.validateConfirm({ version: P.VERSION, action: "confirm", id: UUID, kind: "adapt", program: "essentials",
+      targetProgram: null, reason: "goal", input: input({ reason: "goal", minutes: 60, daysPerWeek: 4 }), bridge: false, unloadCarry: false }, base, NOW);
+    return missing.kind === "adapt" && missing.requiresConfirmation === false && missingConfirm.error !== undefined &&
+      speedSwitch.kind === "switch" && speedSwitch.switchOptions.some(option => option.id === "ignition") &&
+      !speedSwitch.why.includes("still matches your goal") && speedSwitch.why.includes("Speed and agility") &&
+      fits.kind === "adapt" && fits.why.includes("Build strength");
+  })());
 const bridgeNew = P.bridgePlan({ from: "rpe", to: "cobalt", context: ctx({ profile: { ...strong, experience: "new" }, workouts: [] }), input: bridgeInput, reason: "program" });
 const bridgeAdvanced = P.bridgePlan({ from: "rpe", to: "cobalt", context: ctx({ workouts: [] }), input: bridgeInput, reason: "program" });
 const bridgeTravel = P.bridgePlan({ from: "rpe", to: "cobalt", context: ctx({ workouts: [] }), input: bridgeInput, reason: "travel" });
@@ -240,13 +287,17 @@ check("confirmation rejects wrong action, wrong kind, ineligible target, pain an
   P.validateConfirm({ ...adaptPayload, input: { ...input(), reason: "time", pain: true }, reason: "time" }, ctx(), NOW).error !== undefined &&
   P.validateConfirm({ ...adaptPayload, program: "cobalt" }, ctx(), NOW).error !== undefined);
 const bridgeDueSwitch = P.recommend(input({ reason: "program", minutes: 60, daysPerWeek: 4 }), bridgeDueCtx);
-check("a bridge is refused on a due unload week and the unload carry is recorded instead",
+check("a bridge is refused on a due unload week and the continued lighter week is an optional choice, not forced",
   bridgeDueSwitch.kind === "switch" && bridgeDueSwitch.bridge.offered === false &&
+  bridgeDueSwitch.bridge.unloadChoice?.optional === true &&
   (() => {
     const payload = { ...switchPayload, targetProgram: bridgeDueSwitch.switchOptions[0].id, input: { ...switchPayload.input } };
     const blocked = P.validateConfirm({ ...payload, bridge: true, unloadCarry: false }, bridgeDueCtx, NOW);
-    const carried = P.validateConfirm({ ...payload, bridge: false, unloadCarry: false }, bridgeDueCtx, NOW);
-    return blocked.error !== undefined && carried.ok && carried.entry.unloadCarry === true && carried.entry.bridge === false;
+    const declined = P.validateConfirm({ ...payload, bridge: false, unloadCarry: false }, bridgeDueCtx, NOW);
+    const carried = P.validateConfirm({ ...payload, bridge: false, unloadCarry: true }, bridgeDueCtx, NOW);
+    const notDue = P.validateConfirm({ ...payload, bridge: false, unloadCarry: true }, ctxSwitch, NOW);
+    return blocked.error !== undefined && declined.ok && declined.entry.unloadCarry === false && declined.entry.bridge === false &&
+      carried.ok && carried.entry.unloadCarry === true && notDue.error !== undefined;
   })());
 
 // Coach follow-up timing and routing.
@@ -305,7 +356,8 @@ const ui = vm.createContext({
   document: { querySelector: () => ({ content: vm.runInContext("__uiProgram", ui) }), getElementById: () => null, activeElement: null }
 });
 const storage = new Map();
-ui.localStorage = { getItem: key => storage.has(key) ? storage.get(key) : null, setItem: (key, value) => storage.set(key, String(value)), removeItem: key => storage.delete(key) };
+ui.localStorage = { getItem: key => storage.has(key) ? storage.get(key) : null, setItem: (key, value) => storage.set(key, String(value)), removeItem: key => storage.delete(key),
+  get length() { return storage.size; }, key: index => [...storage.keys()][index] ?? null };
 for (const file of ["onboarding-match.js", "trainer-coaching.js", "trainer.js", "pivot.js"]) {
   vm.runInContext(readFileSync(new URL(file, web), "utf8"), ui, { filename: file });
 }
@@ -326,11 +378,11 @@ check("client contract: mobile-safe and themed by existing dark/light tokens",
   styleSource.includes(".cga-pivot-dialog{") && styleSource.includes("max-height:calc(100dvh") && styleSource.includes("overflow-y:auto") &&
   styleSource.includes("min-height:44px") && styleSource.includes("env(safe-area-inset-bottom") && styleSource.includes("var(--panel)") &&
   styleSource.includes('html[data-program="megan"] .cga-pivot-dialog') && styleSource.includes("@media(max-width:520px)"));
-check("client contract: confirmation is explicit and the only program switch is a same-origin form POST with the #260 proof",
-  trainerSource.includes('data-pivot-confirm') && trainerSource.includes('form.method = "post"') && trainerSource.includes('form.action = "/programs"') &&
-  trainerSource.includes('[["p", selected.id], ["context", switchProof]]') && trainerSource.includes("/programs?p=") &&
+check("client contract: confirmation is explicit and a switch goes to the existing #264 confirmation page (never form.submit)",
+  trainerSource.includes('data-pivot-confirm') && trainerSource.includes('location.href = "/programs?p=" + encodeURIComponent(selected.id)') &&
   trainerSource.includes('?accountContextHeaders():{})') && !pivotSource.includes("/programs") &&
-  !trainerSource.slice(trainerSource.indexOf("function pivotResultHTML"), trainerSource.indexOf("function pivotDoneHTML")).includes("form.submit"));
+  !trainerSource.slice(trainerSource.indexOf("async function pivotConfirm"), trainerSource.indexOf("function trainerQuickHelpHTML")).includes("form.submit") &&
+  !trainerSource.includes('form.action = "/programs"'));
 
 const recUI = runner(`(() => {
   trainerState.pivot.open = true; trainerState.pivot.step = "triage";
@@ -358,6 +410,23 @@ check("UI SWITCH lists eligible options, needs a choice, offers the optional bri
   switchUI.second.includes("data-pivot-confirm") && switchUI.second.includes("Confirm switch to") && switchUI.second.includes("data-pivot-bridge") &&
   switchUI.second.includes("Optional 7-day bridge") && switchUI.second.includes("not a requirement") &&
   switchUI.second.includes("stay saved") && runner("trainerState.switching === null && trainerState.pivot.step === 'result'"));
+const unloadUI = runner(`(() => {
+  const old = { input: trainerState.pivot.input, rec: trainerState.pivot.rec, selected: trainerState.pivot.selected, bridge: trainerState.pivot.bridge, unloadCarry: trainerState.pivot.unloadCarry };
+  const context = { ...pivotContext(), workouts: [
+    { program: "rpe", kind: "workout", key: "0-0", date: "2026-12-20", minutes: 45, band: "mid", cap: 7, effort: 7 },
+    { program: "rpe", kind: "workout", key: "1-0", date: "2026-12-18", minutes: 45, band: "mid", cap: 7, effort: 7 },
+    { program: "rpe", kind: "workout", key: "2-0", date: "2026-12-16", minutes: 45, band: "mid", cap: 7, effort: 7 }
+  ], profile: { experience: "intermediate", equipment: "full_gym", goals: ["muscle"], daysPerWeek: 4, minutes: 60, limitations: ["none"] } };
+  const input = pivotInputFromForm({ reason: "program", minutes: 60, daysPerWeek: 4 });
+  const rec = cgaPivot.recommend(input, context);
+  trainerState.pivot.input = input; trainerState.pivot.rec = rec; trainerState.pivot.selected = rec.switchOptions[0].id; trainerState.pivot.bridge = false; trainerState.pivot.unloadCarry = false;
+  const html = pivotResultHTML(context, rec);
+  trainerState.pivot.input = old.input; trainerState.pivot.rec = old.rec; trainerState.pivot.selected = old.selected; trainerState.pivot.bridge = old.bridge; trainerState.pivot.unloadCarry = old.unloadCarry;
+  return { kind: rec.kind, html };
+})()`);
+check("UI shows the continued lighter week as an optional checkbox after 3 loading weeks (no forced bridge)",
+  unloadUI.kind === "switch" && unloadUI.html.includes('data-pivot-unload') && unloadUI.html.includes("Continue the lighter week (optional)") &&
+  unloadUI.html.includes("at full sets instead") && !unloadUI.html.includes("data-pivot-bridge"));
 const confirmed = await vm.runInContext(`(async () => {
   trainerState.pivot.selected = trainerState.pivot.rec.switchOptions[0].id;
   trainerState.pivot.bridge = true;
@@ -451,6 +520,46 @@ const unfinished = runner(`(() => {
 })()`);
 check("active workout detection uses the app's real start fields on any day and counts logged sets",
   unfinished.day && unfinished.circuit && unfinished.sets && !unfinished.done && unfinished.detectedOtherDay);
+const dirtyDevice = runner(`(() => {
+  const key = "triphasic-training-journal-v2:member-1:rpe";
+  localStorage.setItem(key, JSON.stringify({ state: { sessions: { "0-0": { sets: { squat: { "0": { weight: 100 } } } } } }, base: { sessions: {} } }));
+  const dirty = pivotContext().deviceDirty;
+  const rec = cgaPivot.recommend(pivotInputFromForm({ reason: "program", minutes: 60, daysPerWeek: 4 }), { ...pivotContext(), workouts: [], profile: { experience: "intermediate", equipment: "full_gym", goals: ["muscle"], daysPerWeek: 4, minutes: 60, limitations: ["none"] } });
+  localStorage.setItem(key, JSON.stringify({ state: { sessions: {} }, base: { sessions: {} }, conflict: true }));
+  const conflict = pivotContext().deviceDirty;
+  localStorage.setItem(key, JSON.stringify({ state: { sessions: {} }, base: { sessions: {} }, pendingJournalResets: { "0-0": true } }));
+  const reset = pivotContext().deviceDirty;
+  localStorage.removeItem(key);
+  return { dirty, rec: rec.kind, conflict, reset, clean: pivotContext().deviceDirty };
+})()`);
+check("client context detects unsynced edits, conflicts and pending resets and blocks a PIVOT switch until they save",
+  dirtyDevice.dirty && dirtyDevice.rec === "protect" && dirtyDevice.conflict && dirtyDevice.reset && dirtyDevice.clean === false);
+const goalForm = runner(`pivotTriageHTML(pivotContext())`);
+const goalInputs = runner(`({ speed: pivotInputFromForm({ reason: "goal", goal: "speed" }).goal, bad: pivotInputFromForm({ reason: "goal", goal: "not-a-goal" }).goal })`);
+check("the PIVOT form asks for the member's goal and carries it into the recommendation input",
+  goalForm.includes('name="goal"') && goalForm.includes("Your goal now") && goalForm.includes("Choose your goal") &&
+  goalForm.includes("Speed and agility") && goalInputs.speed === "speed" && goalInputs.bad === "");
+const focusChoose = runner(`(() => {
+  let focused = null;
+  const choice = { dataset: { pivotChoose: "cobalt" }, value: "cobalt", focus: () => { focused = "cobalt"; } };
+  const fakeDialog = { querySelectorAll: () => [choice] };
+  const hadView = Object.prototype.hasOwnProperty.call(globalThis, "view");
+  const oldView = globalThis.view;
+  globalThis.view = { querySelector: selector => selector === "[data-pivot-dialog]" ? fakeDialog : null };
+  pivotFocusChoice("cobalt");
+  if (hadView) globalThis.view = oldView; else delete globalThis.view;
+  return focused;
+})()`);
+const transitionKeyCheck = runner(`(() => ({
+  a: cgaPivot.transitionKey("member-1:essentials"), b: cgaPivot.transitionKey("member-1:conjugate"),
+  c: cgaPivot.transitionKey("member-1") }))()`);
+check("focus returns to the chosen program and the 7-day transition key is account-only across program names",
+  focusChoose === "cobalt" && trainerSource.includes("pivotFocusChoice(trainerState.pivot.selected)") &&
+  transitionKeyCheck.a === "cga-pivot-transition:member-1" && transitionKeyCheck.b === transitionKeyCheck.a && transitionKeyCheck.c === transitionKeyCheck.a);
+check("PIVOT phone layout at 320x568 keeps buttons in flow and brings program choices up by collapsing evidence",
+  styleSource.includes(".cga-pivot-body .pulse-actions{position:static") && styleSource.includes("@media(max-width:360px)") &&
+  !trainerSource.includes('class="cga-pivot-evidence" open') &&
+  trainerSource.includes('class="cga-pivot-edit" ${input.reason === "illness" || input.reason === "goal"'));
 
 // ---------- Part C: the built Worker record and API (D1) ----------
 execFileSync("node", ["scripts/build.mjs"], { cwd: source });
@@ -466,6 +575,7 @@ const env = { APP_PIN: "owner-pin", SESSION_SECRET: "pivot-test-secret",
 const origin = "https://app.example";
 const send = (path, options = {}) => worker.fetch(new Request(origin + path, options), env);
 const cookieOf = response => response.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
+const withProgramCookie = (cookie, next) => [...cookie.split("; ").filter(part => !part.startsWith("triphasic_program=")), next].join("; ");
 const form = (path, fields, Cookie = "") => send(path, { method: "POST",
   headers: { Cookie, Origin: origin, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
 const pageMeta = async (Cookie, name) => {
@@ -565,7 +675,7 @@ check("worker: GET /programs?p= shows a confirmation page, and only a same-origi
 const wrongProofPost = await form("/programs", { p: "cobalt", context: "A".repeat(43) }, member);
 const switched = await form("/programs", { p: "cobalt", context: confirmProof.proof }, member);
 const programCookie = cookieOf(switched);
-member = [member, programCookie].join("; ");
+member = withProgramCookie(member, programCookie);
 check("worker: an explicit same-origin POST form with the served proof confirms the switch; a wrong proof is refused",
   wrongProofPost.status === 409 && switched.status === 303 && programCookie.startsWith("triphasic_program=cobalt.") &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(memberId).program === "rpe");
@@ -596,6 +706,62 @@ check("worker: a recent pain check-in blocks any PIVOT confirmation on the serve
   painServer.status === 400 && (await api("GET").then(response => response.json())).events.length === 2);
 database.prepare("DELETE FROM trainer_checkins WHERE user_id = ?").run(memberId);
 
+// Audit FAIL 8070353422 through the real Worker.
+const saveCheckin = (entryId, profile, createdAt = new Date().toISOString()) => database.prepare(
+  "INSERT INTO trainer_checkins (user_id, entry_id, program, session_key, created_at, profile, plan) VALUES (?, ?, ?, ?, ?, ?, ?)")
+  .run(memberId, entryId, "cobalt", "0-0", createdAt, JSON.stringify(profile), "{}");
+const checkinIdA = "66666666-6666-4666-8666-666666666667";
+const checkinIdB = "66666666-6666-4666-8666-666666666668";
+saveCheckin(checkinIdA, { barrier: "illness", illness: "none", fit: "pivot", goal: "maintain" });
+const illnessServer = await api("POST", { ...adaptBody, id: "77777777-7777-4777-8777-777777777778", program: "cobalt" });
+database.prepare("DELETE FROM trainer_checkins WHERE user_id = ?").run(memberId);
+saveCheckin(checkinIdA, { barrier: "none", illness: "none", fit: "pivot", goal: "maintain" });
+const clearedServer = await api("POST", { ...adaptBody, id: "77777777-7777-4777-8777-777777777779", program: "cobalt" });
+database.prepare("DELETE FROM trainer_checkins WHERE user_id = ?").run(memberId);
+saveCheckin(checkinIdB, { barrier: "pain", fit: "pivot", goal: "maintain" }, new Date(Date.now() - 30 * DAY).toISOString());
+const oldPainServer = await api("POST", { ...adaptBody, id: "77777777-7777-4777-8777-777777777780", program: "cobalt" });
+database.prepare("DELETE FROM trainer_checkins WHERE user_id = ?").run(memberId);
+check("worker: a saved illness check-in (even 'not sure') blocks PIVOT until a new check-in clears it; an old pain check-in still holds",
+  illnessServer.status === 400 && clearedServer.status === 200 && oldPainServer.status === 400);
+const goalSwitchBody = { version: "pivot-v1", action: "confirm", id: "77777777-7777-4777-8777-777777777781", kind: "switch",
+  program: "cobalt", targetProgram: "ignition", reason: "goal", input: { ...switchInput, reason: "goal", goal: "speed" }, bridge: false, unloadCarry: false };
+const goalSwitchServer = await api("POST", goalSwitchBody);
+const goalWrongKind = await api("POST", { ...goalSwitchBody, id: "77777777-7777-4777-8777-777777777782", kind: "adapt", targetProgram: null });
+const goalBody = await goalSwitchServer.json().catch(() => ({}));
+check("worker: a changed goal is compared with the program purpose and switches to the goal program, not a false 'still matches'",
+  goalSwitchServer.status === 200 && goalBody.events?.[0]?.targetProgram === "ignition" && goalBody.events?.[0]?.input?.goal === "speed" &&
+  goalWrongKind.status === 400);
+const cobaltJournal = { sessions: {
+  "0-0": { finished: new Date(Date.now() - 1 * DAY).toISOString(), minutes: 45, band: "mid" },
+  "1-0": { finished: new Date(Date.now() - 8 * DAY).toISOString(), minutes: 45, band: "mid" },
+  "2-0": { finished: new Date(Date.now() - 15 * DAY).toISOString(), minutes: 45, band: "mid" }
+} };
+database.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data")
+  .run(memberId + ":cobalt", JSON.stringify(cobaltJournal));
+const unloadSwitchBody = { version: "pivot-v1", action: "confirm", id: "77777777-7777-4777-8777-777777777783", kind: "switch",
+  program: "cobalt", targetProgram: "tut", reason: "program", input: switchInput, bridge: false, unloadCarry: false };
+const unloadDeclined = await api("POST", unloadSwitchBody);
+const unloadDeclinedBody = await unloadDeclined.json().catch(() => ({}));
+const unloadCarried = await api("POST", { ...unloadSwitchBody, id: "77777777-7777-4777-8777-777777777784", unloadCarry: true });
+const unloadCarriedBody = await unloadCarried.json().catch(() => ({}));
+database.prepare("DELETE FROM training_logs WHERE user_id = ?").run(memberId + ":cobalt");
+const unloadNotDue = await api("POST", { ...unloadSwitchBody, id: "77777777-7777-4777-8777-777777777785", unloadCarry: true });
+check("worker: after 3 loading weeks the continued lighter week is an optional choice on the real switch, not forced",
+  unloadDeclined.status === 200 && unloadDeclinedBody.events?.[0]?.unloadCarry === false &&
+  unloadCarried.status === 200 && unloadCarriedBody.events?.[0]?.unloadCarry === true && unloadNotDue.status === 400);
+const recoverServer = await api("POST", { ...adaptBody, id: "77777777-7777-4777-8777-777777777786", program: "cobalt",
+  kind: "recover", reason: "recovery", input: { ...adaptInput, reason: "recovery" } });
+const recoverBody = await recoverServer.json().catch(() => ({}));
+check("worker: a confirmed RECOVER is stored and activates the same 7-day adjustment that lightens the next load",
+  recoverServer.status === 200 && recoverBody.events?.[0]?.kind === "recover" && recoverBody.events?.[0]?.reason === "recovery");
+const ignitionProof = await programProof(member, "ignition");
+const ignitionSwitch = await form("/programs", { p: "ignition", context: ignitionProof.proof }, member);
+const ignitionCookie = cookieOf(ignitionSwitch);
+member = withProgramCookie(member, ignitionCookie);
+check("worker: the real switch confirmation page carries the device check (unsynced edits, conflicts, pending resets) and switches with its proof",
+  ignitionProof.html.includes("cache.conflict===true") && ignitionProof.html.includes("pendingJournalResets") &&
+  ignitionProof.html.includes("Another workout or unsynced edits") && ignitionSwitch.status === 303 && ignitionCookie.startsWith("triphasic_program=ignition."));
+
 const otherText = await (await form("/members", { action: "create", name: "Other Pivot", program: "rpe" }, owner)).text();
 const otherPin = otherText.match(/<strong>(\d{6})<\/strong>/)?.[1];
 const wrongMember = cookieOf(await form("/signin", { pin: otherPin }));
@@ -619,7 +785,10 @@ check("worker: the server under-18 gate refuses every /api/pivot read and write"
 
 // ---------- Part D: bridge/recovery transition reuses unload.js ----------
 const bridgeVm = vm.createContext({
-  console, state: { week: 0, day: 0 }, programMeta: { program: "cobalt" }, getSession: () => ({ id: "0-0", exercises: [{ id: "squat", sets: 5, reps: "5" }, { id: "row", sets: 4, reps: "8" }] }),
+  console, state: { week: 0, day: 0 }, programMeta: { program: "cobalt" },
+  getSession: (week, day, record) => record?.band === "low"
+    ? { id: "0-0", band: "low", exercises: [{ id: "squat", sets: 3, reps: "5" }] }
+    : { id: "0-0", exercises: [{ id: "squat", sets: 5, reps: "5" }, { id: "row", sets: 4, reps: "8" }] },
   cgaProgramName: () => "rpe", cgaIsUnloadWeek: week => week % 8 === 3 || week % 8 === 7, cgaBuiltInUnload: () => false,
   cgaLegacyRecord: () => false, cgaIsTestExercise: () => false, cgaLoggedSetCount: () => 0, cgaUnloadSwapNames: {},
   recommendLift: () => null, cgaRecommendedLift: () => null,
@@ -654,6 +823,45 @@ if (bridgeLoaded) {
   B.clearTransition();
   check("the 7-day transition expires and can be cleared, leaving the original session unchanged",
     B.transitionState(Date.now() + 8 * DAY) === null && bridgeVm.getSession(0, 0, {}).exercises[0].sets === 5 && B.transitionActive() === false);
+  // Audit FAIL 8070353422: RECOVER lightens the next load, FURNACE runs LOW, and the key is account-only.
+  bridgeVm.programMeta.program = "cobalt";
+  B.clearTransition();
+  const liftSessions = { "0-0": { finished: true, sets: { squat: { "0": { load: 205 } } } } };
+  const liftExercise = { id: "squat", weighted: true };
+  const plainLift = bridgeVm.recommendLift(liftSessions, 1, 0, liftExercise);
+  B.activateTransition({ type: "recover", program: "cobalt", now: Date.now() });
+  const recoverLift = bridgeVm.recommendLift(liftSessions, 1, 0, liftExercise);
+  check("RECOVER lightens the next suggested load to about 75% (205 lb → 150 lb), as the copy says",
+    plainLift === null && recoverLift && recoverLift.weight === 150 && recoverLift.bridge === true && recoverLift.direction.includes("7-day adjustment"));
+  const originalProgramName = bridgeVm.cgaProgramName;
+  bridgeVm.programMeta.program = "furnace";
+  bridgeVm.cgaProgramName = () => "furnace";
+  B.clearTransition();
+  const furnacePlain = bridgeVm.getSession(0, 0, {});
+  B.activateTransition({ type: "recover", program: "furnace", now: Date.now() });
+  const furnaceRecover = bridgeVm.getSession(0, 0, {});
+  B.clearTransition();
+  bridgeVm.cgaProgramName = originalProgramName;
+  check("RECOVER on FURNACE really reduces the circuit: the LOW level (shorter clock, fewer rounds) applies on the adjustment week",
+    furnacePlain.band !== "low" && furnacePlain.exercises[0].sets === 5 && furnaceRecover.band === "low" &&
+    furnaceRecover.exercises[0].sets === 3 && furnaceRecover.recoveryAdjustment === true &&
+    furnaceRecover.focus.includes("FURNACE circuit runs at the LOW level"));
+  bridgeVm.programMeta.program = "essentials";
+  bridgeVm.journalAccount = "member-1:essentials";
+  B.clearTransition();
+  B.activateTransition({ type: "bridge", program: "conjugate", now: Date.now() });
+  const bridgeBeforeSwitch = B.transitionState(Date.now());
+  bridgeVm.journalAccount = "member-1:conjugate";
+  bridgeVm.programMeta.program = "conjugate";
+  const bridgeAfterSwitch = B.transitionState(Date.now());
+  const bridgeSession = bridgeVm.getSession(0, 0, {});
+  bridgeVm.journalAccount = "member-1";
+  const bridgeHome = B.transitionState(Date.now());
+  B.clearTransition();
+  check("the 7-day bridge uses an account-only key, so it stays active after the real program switch changes journalAccount",
+    bridgeBeforeSwitch === null && bridgeAfterSwitch?.program === "conjugate" &&
+    bridgeSession.bridge === true && bridgeSession.exercises[0].sets === 3 && bridgeHome?.program === "conjugate" &&
+    B.transitionKey("member-1:essentials") === "cga-pivot-transition:member-1" && B.transitionKey("member-1:conjugate") === "cga-pivot-transition:member-1");
 }
 
 finish();
