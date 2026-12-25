@@ -55,13 +55,23 @@ const finder=await request(origin+'/programs/find',{headers});
 assert.equal(finder.status,200,'Program finder did not open');
 const finderText=await finder.text();
 assert.ok(finderText.includes('Find my program')&&finderText.includes('Words you’ll see, in plain English'),'Program finder page is missing its questions or plain-English guide');
-const speedPick=await (await request(origin+'/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard',{headers})).text();
+// The finder expectations below run on the fixed production preview account.
+// Its screening context is not_applicable, so these results do not depend on
+// a member screening row. Fail loudly if the smoke account is ever a member.
+assert.ok(finderText.includes('Preview only — no profile is saved.'),'Production smoke account is not the fixed preview account; finder eligibility could depend on screening state');
+// Intended eligibility results after the shared-eligibility change (issue #258):
+// with limitations answered as None, speed goal → IGNITION with Athlete,
+// football profile → Athlete, physical job → FURNACE, Coach 15 minutes → FURNACE,
+// new lifter → Foundry Strength. Without a limitations answer the finder names it.
+const missingLimits=await (await request(origin+'/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard',{headers})).text();
+assert.ok(missingLimits.includes('Limitations are not answered yet')&&missingLimits.includes('name="limitations"'),'Finder did not name the missing limitations answer or offer the question');
+const speedPick=await (await request(origin+'/programs/find?goal=speed&experience=intermediate&equipment=gym&time=standard&limitations=none',{headers})).text();
 assert.ok(speedPick.includes('Your best fit')&&speedPick.includes('IGNITION')&&speedPick.includes('Athlete'),'Speed goal did not point to IGNITION with Athlete as an alternative');
-const newPick=await (await request(origin+'/programs/find?goal=speed&experience=new&equipment=gym&time=standard',{headers})).text();
+const newPick=await (await request(origin+'/programs/find?goal=speed&experience=new&equipment=gym&time=standard&limitations=none',{headers})).text();
 assert.ok(newPick.includes('Foundry Strength')&&newPick.includes('Functional Performance'),'New lifter wanting speed did not start on Foundry Strength with Functional Performance next');
 log('LIVE program finder: questions, plain-English guide, speed → IGNITION, new lifter → Foundry Strength');
 assert.ok(finderText.includes('action="/programs/profile-match"') && ['birthYear','heightFt','weightLb','pathway','sport','minutes','jobTier'].every(n=>finderText.includes('name="'+n+'"')));
-const intakeFields={units:'imperial',birthYear:'2003',heightFt:'6',heightIn:'1',weightLb:'200',pathway:'sport',sport:'football',goals:'sport',experience:'intermediate',jobTier:'1',equipment:'full_gym',daysPerWeek:'3',minutes:'60'};
+const intakeFields={units:'imperial',birthYear:'2003',heightFt:'6',heightIn:'1',weightLb:'200',pathway:'sport',sport:'football',goals:'sport',experience:'intermediate',jobTier:'1',equipment:'full_gym',daysPerWeek:'3',minutes:'60',limitations:'none'};
 const intakePreview=async fields=>request(origin+'/programs/profile-match',{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/x-www-form-urlencoded'},body:smokeFinderFields(finderText,fields,accountHeaders)});
 const sportPreview=await intakePreview(intakeFields);
 assert.equal(sportPreview.status,200); const sportHTML=await sportPreview.text();
@@ -257,6 +267,10 @@ log('LIVE Rubric v2 in the daily check-in: app shell loads readiness-v2.js; serv
 const trainer = origin + '/api/trainer';
 assert.equal((await request(trainer)).status,401);
 assert.ok(app.includes('class="pulse-pt-bubble"') && app.includes('href="#trainer"') && /src="trainer\.js(\?v=[^"]*)?"/.test(app));
+// The Coach check uses the test account's saved About You (full gym, intermediate):
+// with 15 minutes and a time barrier, the intended alternative is FURNACE.
+assert.equal((await request(origin+'/api/profile',{method:'PUT',headers:{...accountHeaders,Origin:origin,'Content-Type':'application/json'},
+  body:JSON.stringify({profile:{units:'imperial',birthYear:1985,heightCm:180.3,weightKg:81.6,experience:'intermediate',goals:['strength','health'],jobTier:2,daysPerWeek:3,equipment:'full_gym'}})})).status,200,'Test account About You did not save before the Coach check');
 const trainerInput = {
   id:crypto.randomUUID(), program:'rpe', sessionKey:'8-0', fit:'pivot', barrier:'time',
   focus:'trunk', goal:'time', minutes:15, exerciseKey:'', exercise:'',

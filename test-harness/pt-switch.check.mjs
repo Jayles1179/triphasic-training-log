@@ -32,7 +32,10 @@ const ctx = vm.createContext({
   console, state: { week: 2, day: 1 }, keyFor: (w, d) => `${w}-${d}`, previewActive: () => false,
   escapeHTML: v => String(v).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;"),
   activeTab: () => "other", render: () => {},
-  document: { querySelector: () => ({ content: currentProgram }), getElementById: () => null, activeElement: null }
+  document: { querySelector: () => ({ content: currentProgram }), getElementById: () => null, activeElement: null },
+  cgaAboutState: { profile: { birthYear: new Date().getFullYear() - 30, experience: "intermediate", equipment: "full_gym",
+    goals: ["speed"], limitations: ["none"], daysPerWeek: 3, minutes: 45 } },
+  screeningState: { status: "cleared", coachCleared: false, birthYear: new Date().getFullYear() - 30, over45: false }
 });
 for (const file of ["onboarding-match.js", "trainer-coaching.js", "trainer.js"]) vm.runInContext(readFileSync(new URL(file, web), "utf8"), ctx);
 const run = code => vm.runInContext(code, ctx);
@@ -98,6 +101,22 @@ check("cancel returns the member to the coach without writing a check-in", run("
 const pivot = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit:"pivot", barrier:"none", goal:"maintain"},
   plan:{tone:"plan", action:"Change it up", why:"You asked for a change.", alternative:null}}, {exercises:[]}, {}, {})`);
 check("a 'Need a change' check-in offers the four-question program finder", pivot.includes('data-pulse-switch="start"') && pivot.includes("Find my next program"));
+const pain = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit:"pivot", barrier:"pain", goal:"maintain"},
+  plan:{tone:"stop", action:"Stop the movement that causes pain.", why:"Pain holds switching.", alternative:{program:"furnace", why:"should stay hidden"}}}, {exercises:[]}, {}, {})`);
+check("pain hides SWITCH and any added work or alternative", !pain.includes("Find my next program") && !pain.includes("data-pulse-switch=") && !pain.includes("Another program to consider") && !pain.includes("should stay hidden"));
+run(`trainerState.record.checkins = [{profile:{fit:"pivot",barrier:"pain"},plan:{tone:"stop"}}]`);
+{
+  const held = run("pulseSwitchHTML()");
+  check("a current pain check-in hides the change-programs entry and explains a new check-in clears it",
+    held.includes("paused while you report pain") && held.includes("new check-in") && !held.includes("I want to switch programs"));
+}
+run("trainerState.record.checkins = []");
+// Age and screening are used by the Coach switcher, including when unknown.
+const elder = run(`(() => { cgaAboutState.profile.birthYear = new Date().getFullYear() - 70; screeningState.status = "pending_clearance";
+  return cgaProgramMatch.quickMatch({goal:"speed",experience:"advanced",equipment:"gym",time:"more"}, trainerMatchContext()); })()`);
+check("the Coach switcher uses age and screening and never names a high-demand program for 70+ pending",
+  elder.ok && ["essentials","functional","tut","furnace"].includes(elder.program) && elder.alternatives.every(id => ["essentials","functional","tut","furnace"].includes(id)), JSON.stringify(elder));
+run(`cgaAboutState.profile.birthYear = new Date().getFullYear() - 30; screeningState.status = "cleared"`);
 check("the PULSE program name and internal id are distinct from the coach",
   run('trainerPrograms.tut') === "PULSE" && run('cgaProgramMatch.PROGRAMS.tut.name') === "PULSE" &&
   run('cgaProgramMatch.GLOSSARY.some(item => item[0] === "CGA Coach")'));

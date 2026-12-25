@@ -576,7 +576,7 @@ body.cga-takeover:has(.set-card input:focus) .workout-clock{display:none!importa
 .pulse-tile[data-choice=recovery]:has(input:checked),.pulse-tile[data-choice=tight]:has(input:checked){border-color:var(--pulse-amber);background:#362b17}
 .pulse-tile[data-choice=pain]:has(input:checked){border-color:#ff7474;background:#422121}
 .pulse-time,.pulse-pain{display:none}
-.pulse-panel:has(input[name=barrier][value=time]:checked) .pulse-time{display:block}
+.pulse-panel .pulse-time.pulse-time-open,.pulse-panel:has(input[name=barrier][value=time]:checked) .pulse-time{display:block}
 .pulse-panel:has(input[name=barrier][value=pain]:checked) .pulse-pain{display:block;border-left:3px solid #ff7474;padding:8px 10px;background:#422121;font-size:.83rem}
 .pulse-minutes .pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pulse-minutes .pulse-tile,.pulse-compact .pulse-tile{min-height:48px;font-size:.78rem}

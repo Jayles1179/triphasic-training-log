@@ -4,14 +4,16 @@ const trainerCheckinTable = `CREATE TABLE IF NOT EXISTS trainer_checkins (
   PRIMARY KEY (user_id, entry_id)
 )`;
 const trainerOption = (options, value) => typeof value === "string" && Object.hasOwn(options, value);
-const validTrainerEntry = value => object(value) && Object.keys(value).length === 12 &&
+const validTrainerEntry = value => object(value) &&
+  ((Object.keys(value).length === 12 && !Object.hasOwn(value, "illness")) ||
+    (Object.keys(value).length === 13 && Object.hasOwn(value, "illness") && ["none", "above", "below", "unknown"].includes(value.illness))) &&
   typeof value.id === "string" && /^[a-f0-9-]{36}$/.test(value.id) &&
   typeof value.program === "string" && Object.hasOwn(trainerPrograms, value.program) &&
   typeof value.sessionKey === "string" && sessionKeys.test(value.sessionKey) &&
   trainerOption(trainerFit, value.fit) && trainerOption(trainerBarrier, value.barrier) &&
   trainerOption(trainerFocus, value.focus) && trainerOption(trainerGoals, value.goal) &&
   typeof value.exerciseKey === "string" && (value.exerciseKey === "" || exerciseKeys.test(value.exerciseKey)) &&
-  Number.isInteger(value.minutes) && value.minutes >= 0 && value.minutes <= 240 &&
+  (value.minutes === null || (Number.isInteger(value.minutes) && value.minutes >= 0 && value.minutes <= 240)) &&
   ["exercise","change","direction"].every(field =>
     typeof value[field] === "string" && value[field].length <= (field === "exercise" ? 120 : 500));
 
@@ -87,10 +89,22 @@ async function trainerAPI(request,env,account,url,resolved) {
     return json({error:"Open this program before saving a check-in."},409);
 
   const {fit, barrier, focus, goal, minutes} = entry;
-  const profile = {fit, barrier, focus, goal, minutes, exerciseKey:entry.exerciseKey, exercise:entry.exercise.trim(),
+  const profile = {fit, barrier, focus, goal, minutes, illness:entry.illness ?? null,
+    exerciseKey:entry.exerciseKey, exercise:entry.exercise.trim(),
     change:entry.change.trim(), direction:entry.direction.trim()};
   const workouts = await trainerWorkouts(env, account);
-  const plan = trainerPlan(profile, resolved.program, workouts);
+  let about = null;
+  try {
+    const row = await env.DB.prepare("SELECT profile FROM member_profiles WHERE user_id = ?").bind(account.id).first();
+    if (row) about = JSON.parse(row.profile);
+  } catch { /* profile table optional for a first check-in */ }
+  const screening = account.member ? {
+    status:account.screenStatus ?? "unscreened", coachCleared:!!account.coachCleared,
+    birthYear:account.birthYear ?? null,
+    over45:account.birthYear ? (new Date().getFullYear() - account.birthYear) >= 45 : false,
+    underage:!!account.underage
+  } : null;
+  const plan = trainerPlan(profile, resolved.program, workouts, {profile:about, screening});
   await env.DB.prepare(trainerCheckinTable).run();
   // A retry after a network interruption uses the same ID and records only once.
   const values=[account.id,entry.id,resolved.program,entry.sessionKey,new Date().toISOString(),JSON.stringify(profile),JSON.stringify(plan)];

@@ -703,12 +703,24 @@ const intakeForm = (account,p={},accountProof="") => {
       ${select("daysPerWeek","Days available each week",Array.from({length:7},(_,i)=>[i+1,`${i+1} day${i?"s":""}`]),p.daysPerWeek)}
       ${select("minutes","How much time do you have?",[[20,"20 minutes or less"],[30,"30 minutes"],[45,"45 minutes"],[60,"60 minutes or more"]],p.minutes)}
     </fieldset>
+    <fieldset class="intake-choices"><legend>Any areas to work around?</legend>${["none","lower_back","knee","shoulder","hip","other"].map(id=>`<label><input type="checkbox" name="limitations" value="${esc(id)}"${(p.limitations ?? []).includes(id)?" checked":""}> ${esc(L.limitations[id])}</label>`).join("")}</fieldset>
     <p class="note">${account.member ? "Your answers are saved privately to your profile. You can edit them any time." : "Preview only — no profile is saved."} CGA's existing safety screening and effort caps still apply.</p>
     <button type="submit">${account.member ? "Save &amp; find my program" : "Preview my program"}</button>
   </form>`;
 };
 
-const finderPage=(account,entitlements,answers,result,profile={},accountProof="")=> `<!doctype html>
+const finderPage = (account, entitlements, answers, result, profile = {}, accountProof = "") => {
+  const limitChoices = [["none","None"],["lower_back","Lower back"],["knee","Knee"],["shoulder","Shoulder"],["hip","Hip"],["other","Other"]];
+  const needsLimits = result?.ok && (result.missingLimitations || result.limitationsKnown === false);
+  const limitPrompt = needsLimits ? (answers
+    ? `<form class="finder-limits" method="get" action="/programs/find">
+      <fieldset><legend>Any areas to work around?</legend>
+      ${["goal","experience","equipment","time"].map(key => `<input type="hidden" name="${key}" value="${esc(answers[key] ?? "")}">`).join("")}
+      ${limitChoices.map(([value,label]) => `<label><input type="radio" name="limitations" value="${esc(value)}" required> ${esc(label)}</label>`).join("")}</fieldset>
+      <p class="note">Limitations are not answered yet. Choose None or any that apply so CGA Coach can check higher-demand programs.</p>
+      <button type="submit">Show my match</button></form>`
+    : `<p class="note">Limitations are not answered yet. <a href="/programs/find">Answer the limitations question</a> so CGA Coach can check higher-demand programs.</p>`) : "";
+  return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -722,6 +734,7 @@ ${result?.ok ? `<h1>Your best fit</h1>
 <p>Based on your answers. You can train any program you have — this is where we’d start.</p>
 ${programCard(result.program, {recommended:true, held:entitlements.includes(result.program)})}
 <ul class="reasons">${result.reasons.map(reason => `<li>${esc(reason)}</li>`).join("")}</ul>
+${limitPrompt}
 <h2>Also a good fit</h2>
 ${result.alternatives.map(id => programCard(id, {held:entitlements.includes(id)})).join("")}
 <p><a href="/programs/find">Answer again</a> · <a href="/programs">See all programs</a></p>` : `<h1>Find my program</h1>
@@ -733,6 +746,7 @@ ${glossaryHTML()}
 </main>
 </body>
 </html>`;
+};
 const noProgramsPage = account => `<!doctype html>
 <html lang="en">
 <head>
@@ -821,6 +835,8 @@ async function screeningSubmit(request, env, account) {
     "UPDATE accounts SET birth_year = ?, screen_status = ?, screened_at = ? WHERE user_id = ? AND underage = 0 RETURNING user_id")
     .bind(birthYear,status,new Date().toISOString(),account.id).first();
   if(!updated)return json({error:"Account held by the age gate"},403);
+  // An app member's assessment answer follows their current screening state.
+  if (account.source === "app" && typeof appRefreshAssessment === "function") await appRefreshAssessment(env, account.id);
   return json({ok:true, status});
 }
 // The program a member is pointed to first: an App Store member's latest
@@ -838,13 +854,19 @@ async function recommendedProgram(env, account) {
     try {
       const profile = await finderProfile(env,account);
       if (profile.pathway && profile.minutes) {
-        const match = cgaProgramMatch.profileMatch(profile);
+        const match = cgaProgramMatch.profileMatch(profile, undefined, {screening:screeningContextFor(account)});
         if (match.ok && memberProgram(match.program)) return match.program;
       }
     } catch { /* fall back to the existing home program */ }
   }
   return memberProgram(account.home) ? account.home : null;
 }
+const screeningContextFor = account => account?.member ? {
+  status:account.screenStatus ?? "unscreened", coachCleared:!!account.coachCleared,
+  birthYear:account.birthYear ?? null,
+  over45:account.birthYear ? (new Date().getFullYear() - account.birthYear) >= 45 : false,
+  underage:!!account.underage
+} : {status:"not_applicable", notApplicable:true, coachCleared:false, birthYear:null, over45:null, underage:false};
 async function finderProfile(env, account) {
   if (!account.member) return {};
   await ensureMembership(env);
@@ -872,15 +894,17 @@ async function finderProfileRoute(request, env, account, url) {
   const ft = num("heightFt"), inch = num("heightIn");
   const height = metric ? num("heightCm") : ft == null ? null : R.ftInToCm(ft,inch ?? 0);
   const lb = num("weightLb");
+  const limitations = data.getAll("limitations").filter(value => R.LIMITS.includes(value));
   const profile = {units,birthYear:num("birthYear"),heightCm:height,weightKg:metric ? num("weightKg") : lb == null ? null : R.lbToKg(lb),
     pathway:data.get("pathway"),sport:data.get("sport"),experience:data.get("experience"),goals:data.getAll("goals"),
-    jobTier:num("jobTier"),equipment:data.get("equipment"),daysPerWeek:num("daysPerWeek"),minutes:num("minutes")};
+    jobTier:num("jobTier"),equipment:data.get("equipment"),daysPerWeek:num("daysPerWeek"),minutes:num("minutes"),
+    ...(limitations.length ? {limitations} : {})};
   const entitlements = account.member ? await memberEntitlements(env,account.id) : [];
   const valid = R.validate(profile);
   const incomplete = !profile.pathway || !profile.sport || !profile.minutes;
   const badHeight = !metric && ((ft != null && (!Number.isInteger(ft) || ft < 3 || ft > 7)) || (inch != null && (!Number.isInteger(inch) || inch < 0 || inch > 11)) || (ft == null && inch != null));
   const result = !valid.ok ? valid : incomplete ? {ok:false,error:"Complete the training pathway, sport and session length."} :
-    badHeight ? {ok:false,error:"Check your height."} : cgaProgramMatch.profileMatch(profile);
+    badHeight ? {ok:false,error:"Check your height."} : cgaProgramMatch.profileMatch(profile, undefined, {screening:screeningContextFor(account)});
   if(valid.ok&&account.member&&Number.isInteger(profile.birthYear)&&new Date().getFullYear()-profile.birthYear<=17){
     await env.DB.prepare("UPDATE accounts SET birth_year=?, underage=1 WHERE user_id=? AND underage=0").bind(profile.birthYear,account.id).run();
     return finderResponse(underagePage(account));
@@ -902,9 +926,17 @@ async function finderRoute(request, env, account, url) {
   const answers = Object.fromEntries(["goal", "experience", "equipment", "time"].map(key => [key, url.searchParams.get(key)]));
   const asked = Object.values(answers).some(Boolean);
   if (account.member && account.underage) return finderResponse(underagePage(account));
-  const profile = asked ? {} : await finderProfile(env,account);
-  const result = asked ? cgaProgramMatch.quickMatch(answers) :
-    url.searchParams.get("personal") === "1" && profile.pathway && profile.minutes ? cgaProgramMatch.profileMatch(profile) : null;
+  const saved = await finderProfile(env,account);
+  const profile = asked ? {} : saved;
+  const screening = screeningContextFor(account);
+  const requestedLimitations = url.searchParams.getAll("limitations")
+    .flatMap(value => value.split(",")).map(value => value.trim()).filter(value => cgaProfileRules.LIMITS.includes(value));
+  const matchContext = {screening, birthYear:saved.birthYear ?? account?.birthYear ?? null,
+    limitations:requestedLimitations.length ? requestedLimitations : saved.limitations ?? null,
+    experience:saved.experience, equipment:saved.equipment, goals:saved.goals,
+    daysPerWeek:saved.daysPerWeek, minutes:saved.minutes};
+  const result = asked ? cgaProgramMatch.quickMatch(answers, matchContext) :
+    url.searchParams.get("personal") === "1" && profile.pathway && profile.minutes ? cgaProgramMatch.profileMatch(profile, undefined, {screening}) : null;
   return finderResponse(finderPage(account,entitlements,answers,result,profile,await accountContextFor(request,env,account)));
 }
 // Persisted unfinished workouts hold selection across the same owner's
@@ -1550,10 +1582,12 @@ async function resolveMemberProgram(request, env, account) {
       return {kind:"one", program, entitlements};
     }
   }
-  // App Store members hold every program (2026-12-18); with no choice
-  // made yet they open straight into their assessment's recommendation,
-  // and "My programs" switches.
+  // App Store members hold every program (2026-12-18). With no confirmed
+  // picker choice yet, open their home program — the one that owns their
+  // journal history — never a changed recommendation. "My programs" shows
+  // the recommendation and performs a confirmed switch.
   if (account.source === "app") {
+    if (account.home && entitlements.includes(account.home)) return {kind:"one", program:account.home, entitlements};
     const recommended = await recommendedProgram(env, account);
     if (recommended && entitlements.includes(recommended)) return {kind:"one", program:recommended, entitlements};
   }

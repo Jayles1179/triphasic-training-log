@@ -13,12 +13,14 @@ const cgaProfileRules = (() => {
   const EXPERIENCE = ["new", "returning", "intermediate", "advanced"];
   const GOALS = ["strength", "health", "everyday", "fat_loss", "muscle", "conditioning", "sport", "speed"];
   const EQUIPMENT = ["full_gym", "home_gym", "dumbbells", "minimal"];
+  const LIMITS = ["none", "lower_back", "knee", "shoulder", "hip", "other", "unknown"];
   const PATHWAYS = ["sport","work","busy","strength","active","adaptive"];
   const SPORTS = ["none","football","basketball","baseball","volleyball","soccer","hockey","lacrosse","track","endurance","swimming","tennis","wrestling","other"];
   const LABELS = {
     experience: { new: "New to training", returning: "Returning after a break", intermediate: "Training consistently (1–3 years)", advanced: "Experienced (3+ years)" },
     goals: { strength: "Get stronger", health: "Health and longevity", everyday: "Move better day to day", fat_loss: "Lose fat", muscle: "Build muscle", conditioning: "Improve fitness and stamina", sport: "Perform in a sport", speed: "Speed and power" },
     equipment: { full_gym: "Full gym", home_gym: "Home gym with barbell and rack", dumbbells: "Dumbbells or kettlebells", minimal: "Little or no equipment" },
+    limitations: { none: "None", lower_back: "Lower back", knee: "Knee", shoulder: "Shoulder", hip: "Hip", other: "Other", unknown: "Not answered yet" },
     jobTier: { 1: "Mostly seated", 2: "On my feet / mixed physical", 3: "Heavy physical work" }
   };
   const round1 = n => Math.round(Number(n) * 10) / 10;
@@ -37,7 +39,8 @@ const cgaProfileRules = (() => {
     if (p.sport != null && !SPORTS.includes(p.sport)) return {ok:false,error:"Choose a sport."};
     if (p.pathway === "sport" && (!p.sport || p.sport === "none")) return {ok:false,error:"Choose your sport or all-around athlete."};
     if (p.minutes != null && ![20,30,45,60].includes(p.minutes)) return {ok:false,error:"Choose a workout length."};
-    const extra = Object.keys(p).filter(k => !["units", "birthYear", "heightCm", "weightKg", "experience", "goals", "jobTier", "daysPerWeek", "equipment", "pathway","sport","minutes"].includes(k));
+    if (p.limitations != null && (!Array.isArray(p.limitations) || !p.limitations.length || !p.limitations.every(l => LIMITS.includes(l)))) return {ok:false,error:"Choose any limitations, or none."};
+    const extra = Object.keys(p).filter(k => !["units", "birthYear", "heightCm", "weightKg", "experience", "goals", "jobTier", "daysPerWeek", "equipment", "pathway","sport","minutes","limitations"].includes(k));
     if (extra.length) return { ok: false, error: "Unknown profile field." };
     return { ok: true };
   }
@@ -48,7 +51,8 @@ const cgaProfileRules = (() => {
       heightCm: p.heightCm == null ? null : round1(p.heightCm),
       weightKg: p.weightKg == null ? null : round1(p.weightKg),
       experience: p.experience, goals: [...p.goals], jobTier: p.jobTier, daysPerWeek: p.daysPerWeek, equipment: p.equipment,
-      ...(p.pathway != null ? {pathway:p.pathway} : {}), ...(p.sport != null ? {sport:p.sport} : {}), ...(p.minutes != null ? {minutes:p.minutes} : {})
+      ...(p.pathway != null ? {pathway:p.pathway} : {}), ...(p.sport != null ? {sport:p.sport} : {}), ...(p.minutes != null ? {minutes:p.minutes} : {}),
+      ...(Array.isArray(p.limitations) && p.limitations.length ? {limitations:[...p.limitations]} : {})
     };
   }
   // Answers already given in the iPhone app's assessment prefill the form,
@@ -68,6 +72,7 @@ const cgaProfileRules = (() => {
     if (Number.isFinite(a.heightCm) && a.heightCm >= 120 && a.heightCm <= 230) out.heightCm = a.heightCm;
     if (Number.isFinite(a.weightKg) && a.weightKg >= 30 && a.weightKg <= 300) out.weightKg = a.weightKg;
     if (["imperial","metric"].includes(a.units)) out.units = a.units;
+    if (Array.isArray(a.limitations) && a.limitations.length && a.limitations.every(l => LIMITS.includes(l))) out.limitations = [...a.limitations];
     return Object.keys(out).length ? out : null;
   }
   const cmToFtIn = cm => { const inches = Math.round(cm / 2.54); return { ft: Math.floor(inches / 12), in: inches % 12 }; };
@@ -84,5 +89,5 @@ const cgaProfileRules = (() => {
     ["Goals and equipment", "CGA Coach's program finder starts from these answers instead of asking you again."],
     ["Age, height and bodyweight", "Context for your coach only. They never set your weights or level by themselves and are never used to diagnose anything."]
   ];
-  return { EXPERIENCE, GOALS, EQUIPMENT, LABELS, validate, normalize, fromAssessment, cmToFtIn, ftInToCm, kgToLb, lbToKg, planExperience, profileUses };
+  return { EXPERIENCE, GOALS, EQUIPMENT, LIMITS, LABELS, validate, normalize, fromAssessment, cmToFtIn, ftInToCm, kgToLb, lbToKg, planExperience, profileUses };
 })();
