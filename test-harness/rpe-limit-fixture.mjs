@@ -23,7 +23,8 @@ export const programFiles = {
   alloy: "program-alloy.js",
   tut: "program-tut.js",
   ignition: "program-ignition.js",
-  cobalt: "program-cobalt.js"
+  cobalt: "program-cobalt.js",
+  vise: "program-vise.js"
 };
 const shared = [
   "engine.js", "conditioning.js", "swaps.js", "progression.js", "cycles.js",

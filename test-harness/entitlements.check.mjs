@@ -170,7 +170,7 @@ try {
   // Every-program access (mandate priority 6, 2026-12-19): a legacy PIN
   // member who holds a program is moved onto every current AND future
   // program, with no PIN re-entry, and their journal stays exactly as stored.
-  const ALL = ["alloy","athlete","cobalt","conjugate","essentials","functional","furnace","ignition","rpe","tut"];
+  const ALL = ["alloy","athlete","cobalt","conjugate","essentials","functional","furnace","ignition","rpe","tut","vise"];
   check("(a) the first request grants the legacy PIN member every program",
     JSON.stringify(grantsOf("chris-cousin")) === JSON.stringify(ALL));
   await signin("135791");

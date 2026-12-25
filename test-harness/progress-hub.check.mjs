@@ -161,7 +161,7 @@ try {
   window.close();
 
   // Every workout template renders the hub (Control Room preview).
-  for (const id of ["triphasic", "megan", "rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "tut"]) {
+  for (const id of ["triphasic", "megan", "rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "vise", "tut"]) {
     const path = id === "triphasic" ? "/" : `/control/preview/${id}`;
     const { window: w } = await loadPage(origin, path);
     await until(() => { try { return w.eval("typeof render") === "function" && !!w.document.querySelector("#view, main"); } catch { return false; } }, 10000);

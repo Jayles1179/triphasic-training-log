@@ -116,7 +116,12 @@ const cgaMainLiftIds = new Set([
   // COBALT: the main lifts (HIGH/MID and the LOW versions) and the week-8
   // retests stay; the stretch-focused accessories rotate.
   "co-squat", "co-goblet", "co-rdl", "co-dbrdl", "co-dbbench", "co-bwsquat", "co-hingedrill", "co-incline",
-  "co-squat-benchmark", "co-goblet-benchmark", "co-rdl-benchmark", "co-dbrdl-benchmark", "co-dbbench-benchmark"
+  "co-squat-benchmark", "co-goblet-benchmark", "co-rdl-benchmark", "co-dbrdl-benchmark", "co-dbbench-benchmark",
+  // VISE: the main lifts (and their LOW versions), the week-8 retests and the
+  // Vise set (the wall-sit protocol) stay; balance primers, the single-leg
+  // and pull pair and the static holds pivot each new cycle.
+  "vi-squat", "vi-goblet", "vi-rdl", "vi-dbrdl", "vi-bench", "vi-dbbench", "vi-sitstand", "vi-bridge", "vi-incline", "vi-wallsit",
+  "vi-squat-benchmark", "vi-goblet-benchmark", "vi-rdl-benchmark", "vi-dbrdl-benchmark", "vi-bench-benchmark", "vi-dbbench-benchmark"
 ]);
 function cgaIsMainWork(exercise) {
   const id = String(exercise?.id ?? "");
