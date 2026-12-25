@@ -7,7 +7,7 @@ import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import vm from 'node:vm';
 import {runProductionReadinessSmoke} from '../production-readiness-smoke.mjs';
-import {readBuiltAssets,runAppSlice,verifySettingsModal,verifyBuildVersion,verifyShellVersions,verifyGuideCatalog,verifyGuideAsset,verifyCssRule} from '../production-smoke-contract.mjs';
+import {readBuiltAssets,runAppSlice,verifySettingsModal,verifyBuildVersion,verifyShellVersions,verifyGuideCatalog,verifyGuideAsset,verifyCssRule,verifyPrivacyUpdated} from '../production-smoke-contract.mjs';
 import {writeAtomic} from '../production-source/scripts/write-atomic.mjs';
 
 const source=new URL('../production-source/',import.meta.url);
@@ -142,4 +142,18 @@ test('#256 exact held demo, manifest inventory, and served bytes remain fail-clo
 test('CSS marker checks tolerate formatting, not missing functional declarations',()=>{
   verifyCssRule('.target { color: red; position: fixed; }','.target',{position:'fixed'});
   assert.throws(()=>verifyCssRule('.target { color:red; position:static; }','.target',{position:'fixed'}),/CSS .target/);
+});
+
+
+test('privacy date is bound to the authoritative source, not a fixed or arbitrary date',async()=>{
+  const template=await readFile(new URL('worker/app-pages.mjs',source),'utf8');
+  const date=template.match(/^const PRIVACY_UPDATED = "([^"]+)";$/m)?.[1];
+  assert.ok(date);
+  const html='<p>Last updated '+date+'. This policy explains';
+  verifyPrivacyUpdated(html,template);
+  assert.throws(()=>verifyPrivacyUpdated('<p>Last updated December 23, 2026. This policy explains',template),/differs from authored/);
+  const future=template.replace('const PRIVACY_UPDATED = "'+date+'"','const PRIVACY_UPDATED = "January 5, 2030"');
+  verifyPrivacyUpdated('<p>Last updated January 5, 2030. This policy explains',future);
+  assert.throws(()=>verifyPrivacyUpdated(html,future),/differs from authored/);
+  assert.throws(()=>verifyPrivacyUpdated(html,'const LEGAL_UPDATED = "December 24, 2026";'),/Missing or ambiguous/);
 });

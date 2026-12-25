@@ -154,3 +154,13 @@ export function verifyCssRule(source,selector,declarations) {
   }));
   for(const [key,value] of Object.entries(declarations)) assert.equal(values.get(key),normalize(value),'CSS '+selector+' / '+key);
 }
+
+
+// Privacy's legal date is authored in the Worker template; require that
+// exact authoritative value on the served page (not any date-shaped text).
+export function verifyPrivacyUpdated(html,source) {
+  const matches=[...source.matchAll(/^const PRIVACY_UPDATED = "([A-Z][a-z]+ \d{1,2}, 20\d{2})";$/gm)];
+  assert.equal(matches.length,1,'Missing or ambiguous authored privacy update date');
+  const date=matches[0][1];
+  assert.ok(html.includes('<p>Last updated '+date+'. This policy explains'),'Served privacy update date differs from authored '+date);
+}

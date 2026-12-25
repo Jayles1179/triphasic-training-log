@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {pathToFileURL} from 'node:url';
-import {readBuiltAssets, shellAssetPath, verifyShellVersions, verifyBuildVersion, runAppSlice, verifySettingsModal, verifyGuideCatalog, verifyGuideAsset, verifyCssRule} from './production-smoke-contract.mjs';
+import {readBuiltAssets, shellAssetPath, verifyShellVersions, verifyBuildVersion, runAppSlice, verifySettingsModal, verifyGuideCatalog, verifyGuideAsset, verifyCssRule, verifyPrivacyUpdated} from './production-smoke-contract.mjs';
 const origin='https://app.cgaathletics.fit';
 // Both the live gate and the pre-merge mirror execute this exact function.
 // The mirror injects an isolated in-memory Worker transport and local browser
@@ -410,7 +410,8 @@ verifyCssRule(liveStyle,'.cga-end-screen',{position:'fixed'});
 verifyCssRule(liveStyle,'.cga-end-close',{position:'fixed'});
 verifyCssRule(liveStyle,'.cga-end-summary .cga-end-head',{'padding-right':'64px'});
 const livePrivacy=await (await request('https://cgaathletics.fit/privacy',{headers:{'Cache-Control':'no-cache'}})).text();
-assert.ok(/Last updated [A-Z][a-z]+ \d{1,2}, 20\d{2}/.test(livePrivacy)&&livePrivacy.includes('optional anonymous thumbs up/down and private written feedback on the finished-workout summary')&&livePrivacy.includes('kept for no more than 90 days')&&livePrivacy.includes('never published, used for advertising, or sent to external AI tools')&&livePrivacy.includes('CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions.')&&livePrivacy.includes('not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland.')&&livePrivacy.includes('Campaign conversion counts kept with that record are no longer linked to your account.'),'Live privacy page is missing the approved campaign-cookie wording');
+verifyPrivacyUpdated(livePrivacy,await readFile(new URL('./production-source/worker/app-pages.mjs',import.meta.url),'utf8'));
+assert.ok(livePrivacy.includes('optional anonymous thumbs up/down and private written feedback on the finished-workout summary')&&livePrivacy.includes('kept for no more than 90 days')&&livePrivacy.includes('never published, used for advertising, or sent to external AI tools')&&livePrivacy.includes('CGA Athletics uses a first-party campaign cookie for up to 30 days to understand which marketing campaigns lead to trial memberships and paid subscriptions.')&&livePrivacy.includes('not set if your browser sends a Global Privacy Control or Do Not Track signal, or if you are in the European Economic Area, the United Kingdom or Switzerland.')&&livePrivacy.includes('Campaign conversion counts kept with that record are no longer linked to your account.'),'Live privacy page is missing the approved campaign-cookie wording');
 assert.ok(!livePrivacy.includes('do not establish a trial or paid conversion')&&!livePrivacy.includes('do not collect a unique visitor identifier'),'Live privacy page still has the old attribution sentences');
 log('LIVE PRIVACY: approved campaign-cookie wording and deletion note served');
 log('LIVE WORKOUT POLISH: new-member Start today\'s workout, equipment-list hint and the fixed summary close X verified');
