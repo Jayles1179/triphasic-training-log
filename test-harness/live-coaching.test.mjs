@@ -76,7 +76,7 @@ test("RPE picker: 1-10 large colored choices, prescribed vs actual, plain langua
 // --- Missing-data contract: every program adjustment ----------------------
 const programFiles = [
   ["program-rpe.js", "rpeAdjustment"], ["program-athlete.js", "athAdjustment"],
-  ["program-alloy.js", "athAdjustment"], ["program-cobalt.js", "athAdjustment"],
+  ["program-alloy.js", "athAdjustment"], ["program-cobalt.js", "athAdjustment"], ["program-vise.js", "athAdjustment"],
   ["program-conjugate.js", "conjAdjustment"], ["program-functional.js", "athAdjustment"],
   ["program-ignition.js", "athAdjustment"], ["program-essentials.js", "athAdjustment"],
   ["program-tut.js", "athAdjustment"]

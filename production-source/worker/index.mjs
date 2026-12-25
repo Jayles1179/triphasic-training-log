@@ -282,6 +282,12 @@ const PROGRAM_PAGES = {
     blurb:"Three full-body sessions and an optional easy cardio day. One main lift taken deep, two stretch-focused pairs, three sets at most — more legs and back than mirror muscles. Your check-in picks today's level.",
     brand:'COBALT<span class="brand-light"> TRAINING</span>', brandLabel:"COBALT workouts",
     themeColor:"#0C1828", attrs:""},
+  vise:{script:"program-vise.js", title:"VISE Training Log",
+    description:"Eight weeks of strength, static holds and balance: three full-body sessions that each end with four 2-minute wall sits, plus an optional walking day. Week 4 is a lighter bridge week; week 8 unloads and retests.",
+    eyebrow:"8-WEEK STRENGTH + HOLDS", heading:"Hold Strong. Stay Steady.",
+    blurb:"Three full-body sessions and an optional walk. A balance primer, one paused main lift, a single-leg pair with a hold, then the Vise set: four 2-minute wall sits. Your check-in picks today's level.",
+    brand:'VISE<span class="brand-light"> TRAINING</span>', brandLabel:"VISE workouts",
+    themeColor:"#0C1828", attrs:""},
   tut:{script:"program-tut.js", title:"PULSE Training Log",
     description:"PULSE is eight weeks of controlled strength training. Follow the on-screen Tempo Line for every lowering, pause and lift.",
     eyebrow:"PULSE · 8-WEEK TEMPO BLOCK", heading:"Own Every Second",
@@ -312,6 +318,7 @@ const MEMBER_PROGRAMS = [
   {id:"alloy", name:"ALLOY", station:"ALLOY — hybrid strength + engine (8 weeks)"},
   {id:"ignition", name:"IGNITION", station:"IGNITION — strength + explosive power (8 weeks)"},
   {id:"cobalt", name:"COBALT", station:"COBALT — stretch-focused muscle building (8 weeks)"},
+  {id:"vise", name:"VISE", station:"VISE — strength + isometric holds + balance (8 weeks)"},
   {id:"tut", name:"PULSE", station:"PULSE — eight-week controlled strength training with the Tempo Line"}
 ];
 const memberProgram = id => MEMBER_PROGRAMS.find(program => program.id === id) ?? null;
@@ -1947,7 +1954,7 @@ const NOTES_TABLE = `CREATE TABLE IF NOT EXISTS control_notes (
 // Megan's program. "template" marks the readiness-check-in programs,
 // whose previews deploy at a chosen band; the week counts are the
 // program modules' own shapes, stated once here for the seed builder.
-const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8, ignition:8, cobalt:8, tut:8};
+const CONTROL_WEEKS = {triphasic:17, rpe:16, athlete:8, furnace:17, megan:8, conjugate:8, functional:8, essentials:8, alloy:8, ignition:8, cobalt:8, vise:8, tut:8};
 const CONTROL_PROGRAMS = [
   {id:"triphasic", name:"Forged", template:false},
   ...MEMBER_PROGRAMS.map(program => ({id:program.id, name:program.name, template:true})),
@@ -1985,7 +1992,7 @@ function previewBootScript(entry, band) {
     low:{workdayRpe:8, energy:3, soreness:8}
   };
   const scores = {high:26, mid:18, low:9};
-  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"], alloy:["squat", "hinge", "press"], ignition:["squat", "hinge", "press"], cobalt:["squat", "hinge", "press"], tut:["squat", "hinge", "press"]};
+  const anchorOrders = {rpe:["squat", "press", "hinge"], athlete:["squat", "hinge", "press"], functional:["squat", "hinge", "press"], essentials:["squat", "hinge", "press"], alloy:["squat", "hinge", "press"], ignition:["squat", "hinge", "press"], cobalt:["squat", "hinge", "press"], vise:["squat", "hinge", "press"], tut:["squat", "hinge", "press"]};
   const circuits = ["ember", "anvil", "kindling", "bellows", "slag",
     "coal-bed", "draft", "scorch", "hearth", "wildfire"];
   const gear = {
@@ -1999,13 +2006,14 @@ function previewBootScript(entry, band) {
     ignition:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     alloy:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,bands:true,pullUp:true,plyoBox:true,medBalls:true},
     cobalt:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true, bands:true, pullUp:true},
+    vise:{cables:true, kettlebells:true, treadmill:true, bands:true, pullUp:true, stabilityBall:true},
     conjugate:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true},
     tut:{cables:true, dipBars:true, stabilityBall:true, kettlebells:true, treadmill:true,
       bands:true, pullUp:true, plyoBox:true, medBalls:true}
   };
   const settingsKeys = {rpe:"triphasic-rpe-settings:", athlete:"triphasic-athlete-settings:",
-    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:", ignition:"triphasic-ignition-settings:", cobalt:"triphasic-cobalt-settings:", tut:"triphasic-tut-settings:"};
+    furnace:"triphasic-furnace-settings:", conjugate:"triphasic-conjugate-settings:", functional:"triphasic-functional-settings:", essentials:"triphasic-essentials-settings:", alloy:"triphasic-alloy-settings:", ignition:"triphasic-ignition-settings:", cobalt:"triphasic-cobalt-settings:", vise:"triphasic-vise-settings:", tut:"triphasic-tut-settings:"};
   const settings = entry.template
     ? {key:settingsKeys[entry.id], value:{experience:"intermediate",
         gear:gear[entry.id], conditioningModality:"treadmill",

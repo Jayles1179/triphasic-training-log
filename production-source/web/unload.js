@@ -52,7 +52,9 @@ const cgaUnloadSwapNames = {
   // ALLOY
   "al-squat": "Goblet squat", "al-rdl": "Dumbbell Romanian deadlift", "al-bench": "Dumbbell bench press",
   // COBALT (its dumbbell main lifts need no easier version)
-  "co-squat": "Goblet squat", "co-rdl": "Dumbbell Romanian deadlift"
+  "co-squat": "Goblet squat", "co-rdl": "Dumbbell Romanian deadlift",
+  // VISE
+  "vi-squat": "Goblet squat", "vi-rdl": "Dumbbell Romanian deadlift", "vi-bench": "Dumbbell bench press"
 };
 
 function cgaProgramName() {

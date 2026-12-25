@@ -48,6 +48,8 @@ const templates = {
   // COBALT's week 4 is its own "in between" bridge unload (sets kept, see
   // below); its week 8 is the full shared unload, so that is the week halved.
   "program-cobalt.js": { name: "cobalt", weeks: 8, unload: CYCLE_UNLOADS, halveWeek: 7 },
+  // VISE uses the same pattern: an "in between" week-4 bridge, full week-8 unload.
+  "program-vise.js": { name: "vise", weeks: 8, unload: CYCLE_UNLOADS, halveWeek: 7 },
   "program-furnace.js": { name: "furnace", weeks: 17, unload: CYCLE_UNLOADS }
 };
 
@@ -98,7 +100,7 @@ for (const [file, expect] of Object.entries(templates)) {
 
 // Built-in unload weeks keep their own volume (Forged's unload + retest, now
 // cycle week 8, Megan week 8, and COBALT's week-4 bridge unload).
-for (const [file, week] of [["program.js", 7], ["program-megan.js", 7], ["program-cobalt.js", 3]]) {
+for (const [file, week] of [["program.js", 7], ["program-megan.js", 7], ["program-cobalt.js", 3], ["program-vise.js", 3]]) {
   const u = load(file);
   let same = true;
   for (let day = 0; day < 3; day++) {
@@ -106,7 +108,7 @@ for (const [file, week] of [["program.js", 7], ["program-megan.js", 7], ["progra
     const out = u.getSession(week, day, { sets: {} });
     raw.exercises.forEach((ex, i) => { if (out.exercises[i].sets !== ex.sets) same = false; });
   }
-  check(`${file === "program.js" ? "Forged week 8 (its unload + retest)" : file === "program-cobalt.js" ? "COBALT week 4 (its bridge unload)" : "Megan week 8"} (already an unload) keeps its own set counts`, same);
+  check(`${file === "program.js" ? "Forged week 8 (its unload + retest)" : file === "program-cobalt.js" ? "COBALT week 4 (its bridge unload)" : file === "program-vise.js" ? "VISE week 4 (its bridge unload)" : "Megan week 8"} (already an unload) keeps its own set counts`, same);
 }
 
 // Heavy barbell lifts start as the easier version (planned swap).

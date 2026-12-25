@@ -52,7 +52,8 @@ const alloyProgram = typeof programMeta !== "undefined" && programMeta.program =
 const tutProgram = typeof programMeta !== "undefined" && programMeta.program === "tut";
 const ignitionProgram = typeof programMeta !== "undefined" && programMeta.program === "ignition";
 const cobaltProgram = typeof programMeta !== "undefined" && programMeta.program === "cobalt";
-const templateProgram = cobaltProgram || ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
+const viseProgram = typeof programMeta !== "undefined" && programMeta.program === "vise";
+const templateProgram = viseProgram || cobaltProgram || ignitionProgram || rpeProgram || athleteProgram || furnaceProgram || conjugateProgram || functionalProgram || essentialsProgram || alloyProgram || tutProgram;
 // The control-room preview keeps its journal in memory and disables trainer writes and Apple Health hand-off.
 const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 // PWA update safety (Issue #122): pwa-update.js reads this before it may
@@ -126,6 +127,7 @@ if (tutProgram) infoTips.band.body = "HIGH: the full PULSE workout at the timed 
 if (alloyProgram) infoTips.band.body = "HIGH: a quick power exercise, the heavy main lift at effort 8 or below, a single-leg pair and the full cardio finisher. MID: fewer sets, effort 7 or below, a 6-minute finisher. LOW: bodyweight strength and balance only — no jumps, no finisher. If something hurts, stop and swap it.";
 if (ignitionProgram) infoTips.band.body = "HIGH: a heavy set, then a fast movement, with full rest; only experienced, cleared lifters use jumps or throws. MID: fast movements that keep your feet on the ground, lighter weights and fewer rounds. LOW: slow, controlled bodyweight work only. Lighter weeks also keep your feet on the ground. Stop if something hurts or you slow down noticeably.";
 if (cobaltProgram) infoTips.band.body = "HIGH: the main lift and two stretch-focused pairs, three sets each at effort 8 or below; in weeks 5–7 some last sets add a few half reps in the stretch. MID: the same exercises, two sets on the accessories, effort 7 or below. LOW: bodyweight only, slow with a pause at the bottom. Week 4 keeps the sets but lightens the weights; week 8 halves the sets and retests the main lift. If something hurts, stop and swap it.";
+if (viseProgram) infoTips.band.body = "HIGH: a balance primer, the paused main lift at effort 8 or below, a single-leg pair with a hold, and four 2-minute wall sits. MID: one set fewer, effort 7 or below, three wall sits of up to 90 seconds. LOW: bodyweight and low-impact only — a supported balance hold, easy strength moves and two gentle wall sits. Week 4 keeps the sets but lightens the weights; week 8 halves the sets and retests the main lift. Breathe through every hold. If something hurts, stop and swap it.";
 let openInfoTip = null;
 function infoButtonHTML(tip) {
   return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;

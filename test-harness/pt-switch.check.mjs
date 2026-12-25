@@ -23,7 +23,7 @@ import { makeChecker } from "./stats-vm.mjs";
 
 const { check, finish } = makeChecker();
 const web = new URL("../production-source/web/", import.meta.url);
-const ALL = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "tut"];
+const ALL = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "vise", "tut"];
 
 // ---------- Part A ----------
 let currentProgram = "rpe";

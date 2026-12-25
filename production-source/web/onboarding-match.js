@@ -17,7 +17,8 @@ const cgaProgramMatch = (() => {
     athlete:{name:"Athlete", summary:"Power and strength for sport: fast lifts like cleans, jumps and a main lift that changes each day."},
     conjugate:{name:"Tempered", summary:"Heavy days and speed days each week for experienced barbell lifters."},
     ignition:{name:"IGNITION", summary:"Speed and explosiveness: each heavy strength set is paired with a fast jump, throw or sprint drill."},
-    cobalt:{name:"COBALT", summary:"Build muscle: three full-body sessions where every exercise works the muscle in its stretched position."}
+    cobalt:{name:"COBALT", summary:"Build muscle: three full-body sessions where every exercise works the muscle in its stretched position."},
+    vise:{name:"VISE", summary:"Strength, static holds and balance: each session ends with four 2-minute wall sits, plus an optional walk."}
   };
   // The program library's organization (Jason, 2026-12-18): every member
   // template sits in exactly ONE goal-based category, with its level,
@@ -29,7 +30,7 @@ const cgaProgramMatch = (() => {
     {id:"strength", name:"Strength & Muscle", blurb:"Get stronger and build muscle on the big lifts.", programs:["rpe", "cobalt", "tut", "conjugate"]},
     {id:"speed", name:"Speed, Power & Sport", blurb:"Run faster, jump higher, move quicker for your sport.", programs:["ignition", "athlete"]},
     {id:"conditioning", name:"Conditioning & Fat Loss", blurb:"Build your engine and burn more in less time.", programs:["furnace", "alloy"]},
-    {id:"move", name:"Move Better", blurb:"Balance, single-leg strength and a strong trunk for life and sport.", programs:["functional"]}
+    {id:"move", name:"Move Better", blurb:"Balance, single-leg strength and a strong trunk for life and sport.", programs:["functional", "vise"]}
   ];
   const DETAILS = {
     essentials:{level:"Beginner", week:"2 days + 1 optional", minutes:"15–30 min", equipment:"Dumbbells or a full gym"},
@@ -41,6 +42,7 @@ const cgaProgramMatch = (() => {
     furnace:{level:"All levels", week:"Up to 4 circuit days", minutes:"10–20 min circuits", equipment:"Dumbbells & kettlebells"},
     alloy:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"45–60 min", equipment:"Full gym"},
     cobalt:{level:"Intermediate+", week:"3 days + 1 optional", minutes:"40–55 min", equipment:"Full gym"},
+    vise:{level:"All levels", week:"3 days + 1 optional", minutes:"45–60 min", equipment:"Dumbbells or a full gym"},
     functional:{level:"All levels", week:"3 days + optional", minutes:"45 min", equipment:"Dumbbells or a full gym"}
   };
   // Plain-English guide to the words members see in the app (Jason,
@@ -78,6 +80,7 @@ const cgaProgramMatch = (() => {
     conjugate: { rank: 3, equip: 3, days: 4, minutes: 60, foundational: false },
     ignition: { rank: 2, equip: 3, days: 3, minutes: 45, foundational: false },
     cobalt: { rank: 2, equip: 3, days: 3, minutes: 40, foundational: false },
+    vise: { rank: 0, equip: 1, days: 3, minutes: 45, foundational: false },
     triphasic: { rank: 2, equip: 3, days: 3, minutes: 45, foundational: false },
     megan: { rank: 0, equip: 1, days: 2, minutes: 20, foundational: true }
   };
@@ -328,7 +331,7 @@ const cgaProgramMatch = (() => {
     essentials:["functional", "tut"], functional:["ignition", "essentials"], rpe:["tut", "alloy"],
     tut:["rpe", "functional"], furnace:["alloy", "functional"], alloy:["furnace", "rpe"],
     athlete:["ignition", "functional"], conjugate:["rpe", "athlete"], ignition:["athlete", "functional"],
-    cobalt:["tut", "rpe"]
+    cobalt:["tut", "rpe"], vise:["functional", "essentials"]
   };
   // The program finder (Jason, 2026-12-18): four quick questions inside
   // the member area, pointing to ONE best fit plus two alternatives. It
