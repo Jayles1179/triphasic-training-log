@@ -51,15 +51,15 @@ index eb37ff0..e6e26a0 100644
      if (!swapChoices(exercise).some(option=>option.logKey===exercise.plannedSwap)) continue;
 diff --git a/test-harness/planned-swaps-start-272.test.mjs b/test-harness/planned-swaps-start-272.test.mjs
 new file mode 100644
-index 0000000..9da5109
+index 0000000..34fa87c
 --- /dev/null
 +++ b/test-harness/planned-swaps-start-272.test.mjs
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,292 @@
 +// #272: real authenticated Chromium and Worker regression. Compare planned
 +// exercise keys before Start and after actual Pre-Flight, server sync and
 +// browser-storage reset across all existing programs and weeks 4, 8, 9.
 +// Test data is entirely synthetic, on a disposable in-memory Worker.
-+import test from "node:test";
++import test,{before,after} from "node:test";
 +import assert from "node:assert/strict";
 +import {spawn, spawnSync} from "node:child_process";
 +import {createServer as createNetServer} from "node:net";
@@ -101,10 +101,11 @@ index 0000000..9da5109
 +
 +const programs=["triphasic","megan","rpe","athlete","furnace","conjugate","functional","essentials","alloy","ignition","cobalt","tut"];
 +const selected=process.env.CGA_SWAP_TEST_PROGRAM ? programs.filter(p=>p===process.env.CGA_SWAP_TEST_PROGRAM) : programs;
-+test("authenticated browser: planned movements persist across Start", {timeout: 420000}, async () => {
-+  assert.ok(browser,"Chromium is required");
-+  const debugPort=await freePort();
-+  const profile=mkdtempSync(join(tmpdir(),"cga-planned-swaps-"));
++assert.ok(selected.length>0,"test selector matches a known program");
++let fixtureState;
++before(async()=>{ fixtureState=await setupWorker(); });
++after(async()=>{ await fixtureState?.cleanup(); });
++async function setupWorker(){
 +  const workerSource=await readFile(join(sourceDir,"dist/server/index.js"),"utf8");
 +  const {default:worker}=await import("data:text/javascript;base64,"+Buffer.from(workerSource).toString("base64"));
 +  const database=new DatabaseSync(":memory:");
@@ -116,7 +117,7 @@ index 0000000..9da5109
 +    return {bind:(...values)=>wrap(values),...wrap([])};
 +  },async batch(statements){database.exec("BEGIN");try{const out=[];for(const s of statements)out.push(await s.run());database.exec("COMMIT");return out;}catch(e){database.exec("ROLLBACK");throw e;}}},
 +    APP_PIN:"swap-owner-test",MEGAN_PIN:"swap-tone-test",RPE_PIN:"swap-rpe-test",SESSION_SECRET:"synthetic-swap-test-secret"};
-+  let origin,chrome,ws;
++  let origin;
 +  const server=createServer(async (incoming,outgoing)=>{
 +    try{
 +      const body=["GET","HEAD"].includes(incoming.method)?undefined:Readable.toWeb(incoming);
@@ -149,6 +150,14 @@ index 0000000..9da5109
 +    assert.equal((await screened.json()).status,"cleared","adult screening cleared");
 +    return cookie;
 +  };
++  return {origin,fixture,login,cleanup:async()=>{await new Promise(resolve=>server.close(resolve));database.close();}};
++}
++for(const selectedProgram of selected) test("authenticated browser planned movements persist: "+selectedProgram, {timeout: 120000}, async () => {
++  assert.ok(browser,"Chromium is required");
++  const debugPort=await freePort();
++  const profile=mkdtempSync(join(tmpdir(),"cga-planned-swaps-"));
++  const {origin,fixture,login}=fixtureState;
++  let chrome,ws;
 +  const mismatch=[];
 +  try {
 +    chrome = spawn(browser, [
@@ -167,12 +176,15 @@ index 0000000..9da5109
 +    let sequence = 0;
 +    const pending = new Map();
 +    const pageErrors = [];
++    const journalResponses=[];
 +    ws.onmessage = event => {
 +      const message = JSON.parse(event.data);
 +      if (message.id && pending.has(message.id)) {
 +        const {resolve, reject} = pending.get(message.id);
 +        pending.delete(message.id);
 +        if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
++      } else if(message.method==="Network.responseReceived" && message.params.response.url.endsWith("/api/journal")) {
++        journalResponses.push({status:message.params.response.status,requestId:message.params.requestId});
 +      } else if (message.method === "Runtime.exceptionThrown") {
 +        pageErrors.push(message.params?.exceptionDetails?.exception?.description ?? message.params?.exceptionDetails?.text ?? "page exception");
 +      }
@@ -214,14 +226,26 @@ index 0000000..9da5109
 +    // and production JS without fetching external media during test.
 +    await cdp("Network.setBlockedURLs",{urls:["*youtube.com*","*fonts.googleapis.com*","*fonts.gstatic.com*","*.webp","*.mp4"]});
 +    const open=async(cookie,clearStorage)=>{
-+      if(clearStorage){await cdp("Network.clearBrowserCookies");await cdp("Storage.clearDataForOrigin",{origin,storageTypes:"all"});}
++      if(clearStorage){
++        // Leave the active document before clearing its local journal; it
++        // otherwise races the new page while writing its heartbeat/cache.
++        await cdp("Page.navigate",{url:"about:blank"});
++        await waitFor("previous document closed",()=>evaluate('location.href==="about:blank"&&document.readyState==="complete"'));
++        await cdp("Network.clearBrowserCookies");
++        await cdp("Storage.clearDataForOrigin",{origin,storageTypes:"all"});
++      }
 +      for(const part of cookie.split("; ")){let eq=part.indexOf("=");if(eq>0)await cdp("Network.setCookie",{name:part.slice(0,eq),value:part.slice(eq+1),url:origin});}
 +      await cdp("Page.navigate",{url:origin+"/?swaptest="+Date.now()+"#workouts"});
-+      await waitFor("journal and active shell",async()=>await evaluate('document.readyState==="complete" && typeof state!=="undefined" && !!document.querySelector("#journal-status") && !/Loading your saved log/.test(document.querySelector("#journal-status").textContent)'));
++      try {
++        await waitFor("journal and active shell",async()=>await evaluate('document.readyState==="complete" && typeof state!=="undefined" && !!document.querySelector("#journal-status") && !/Loading your saved log/.test(document.querySelector("#journal-status").textContent)'));
++      } catch(e) {
++        const diagnostic=await evaluate('({url:location.pathname,ready:document.readyState,state:typeof state,status:document.querySelector("#journal-status")?.textContent,title:document.title})');
++        throw new Error(e.message+" "+JSON.stringify(diagnostic)+" page errors: "+JSON.stringify(pageErrors.slice(-3)));
++      }
 +    };
 +    const selectWeek=async week=>{await evaluate("state.week="+week+";state.day=0;render()");};
 +    const readPlan=()=>evaluate('(()=>{const r=currentRecord(),session=getSession(state.week,state.day,r);return {exercises:activeExercises(session,r).map(e=>[e.id,exerciseLogKey(e),e.name]),swaps:r.swaps??{},status:sessionStatus(r),program:programMeta.program}})()');
-+    for(const program of selected){
++    for(const program of [selectedProgram]){
 +      const cookie=await login(program);
 +      await open(cookie,true);
 +      for(const week of [3,7,8]){
@@ -262,12 +286,16 @@ index 0000000..9da5109
 +        const added=after.exercises.filter(row=>!before.exercises.some(old=>old[0]===row[0]));
 +        assert.ok(added.every(row=>week===7 && /benchmark|test/.test(row[0])),label+" unexpected newly added exercise "+JSON.stringify(added));
 +        if(JSON.stringify(commonMoves(before,after))!==JSON.stringify(before.exercises))mismatch.push({label,before:before.exercises,after:commonMoves(before,after)});
-+        const serverRecord=await waitFor(label+" persisted journal",async()=>{
++        let serverRecord;
++        try { serverRecord=await waitFor(label+" persisted journal",async()=>{
 +          const response=await fixture.journal(cookie);
 +          if(response.status!==200)return null;
 +          const r=(await response.json()).sessions?.[key];
 +          return r&&(r.workoutStartedAt||r.circuitStartedAt)?r:null;
-+        });
++        }); } catch(error) {
++          const diag=await evaluate('({record:currentRecord(),status:document.querySelector("#journal-status")?.textContent})');
++          throw new Error(error.message+" synthetic record: "+JSON.stringify(diag)+" response statuses "+JSON.stringify(journalResponses.slice(-8).map(x=>x.status)));
++        }
 +        assert.deepEqual(serverRecord.swaps??{},after.swaps,label+" server and device agree");
 +        // New browser storage and same member session: read from the
 +        // server, not local journal cache.
@@ -275,6 +303,36 @@ index 0000000..9da5109
 +        const other=await readPlan();
 +        assert.deepEqual(other.exercises,after.exercises,label+" restored exercise keys on fresh device storage");
 +        assert.deepEqual(other.swaps,after.swaps,label+" persisted exact chosen swaps");
++        if (program==="athlete" && week===3) {
++          // A user can explicitly restore an original, even though the
++          // authored plan defaults to a lighter lift. The ordinary swap UI
++          // sends the base ID. Exercise Swaps also permits changing again.
++          const slot="ath-squat";
++          assert.ok(after.swaps[slot]&&after.swaps[slot]!==slot,"unload squat is initially substituted");
++          await evaluate('selectedSwapExercise="ath-squat";location.hash="swaps";render()');
++          await waitFor("restore original button",()=>evaluate('!!document.querySelector("[data-use-swap=ath-squat]")'));
++          await tap("[data-use-swap=ath-squat]");
++          const original=await readPlan();
++          assert.equal(original.swaps[slot],slot,"member's original selection is explicit");
++          assert.ok(original.exercises.some(row=>row[0]===slot&&row[1]===slot));
++          const saved=await waitFor("original selection sync",async()=>{
++            const response=await fixture.journal(cookie);const session=(await response.json()).sessions?.[key];
++            return session?.swaps?.[slot]===slot?session:null;
++          });
++          assert.equal(saved.swaps[slot],slot);
++          await open(cookie,true);await selectWeek(week);
++          assert.equal((await readPlan()).swaps[slot],slot,"restored original survives new device storage");
++          await evaluate('selectedSwapExercise="ath-squat";location.hash="swaps";render()');
++          const selector='[data-use-swap="'+after.swaps[slot]+'"]';
++          await waitFor("planned substitute button",()=>evaluate("!!document.querySelector("+JSON.stringify(selector)+")"));
++          await tap(selector);
++          assert.equal((await readPlan()).swaps[slot],after.swaps[slot],"member can reselect substitute");
++          await waitFor("reselected substitute sync",async()=>{
++            const response=await fixture.journal(cookie);const session=(await response.json()).sessions?.[key];
++            return session?.swaps?.[slot]===after.swaps[slot];
++          });
++          console.log("athlete week 4 explicit original and reselection persisted PASS");
++        }
 +        await evaluate("cgaRestartDay()");
 +        await waitFor(label+" reset ACK",async()=>{
 +          const response=await fixture.journal(cookie);return response.status===200&&!(await response.json()).sessions?.[key];
@@ -286,8 +344,6 @@ index 0000000..9da5109
 +  } finally {
 +    try{ws?.close();}catch{}
 +    try{chrome?.kill("SIGKILL");}catch{}
-+    await new Promise(resolve=>server.close(resolve));
-+    database.close();
 +    try{rmSync(profile,{recursive:true,force:true});}catch{}
 +  }
 +});
