@@ -353,6 +353,84 @@ try {
   check("a render that detaches an open modal prunes it and releases the scroll lock",
     detachedOpen && !detachedDialog && !document.body.classList.contains("cga-modal-open") && document.body.style.top === "",
     `before=${detachedOpen} attached=${!!detachedDialog} locked=${document.body.classList.contains("cga-modal-open")} top=${document.body.style.top}`);
+  // Connected-but-closed or hidden dialogs are stale too: prune releases the lock.
+  window.eval(`(() => {
+    const d=document.createElement("dialog"); d.id="cga-prune-closed"; d.className="cga-modal";
+    d.innerHTML='<div class="cga-modal-shell"><div class="cga-modal-head"><h2>Prune test</h2></div></div>';
+    document.body.appendChild(d); cgaModalOpen(d,{}); d.removeAttribute("open"); cgaModalUnlockScroll();
+  })()`);
+  check("prune drops a connected dialog that was closed outside the component and releases the lock",
+    !document.body.classList.contains("cga-modal-open") && document.body.style.top === "" &&
+    window.eval("cgaOpenModals.length") === 0,
+    `locked=${document.body.classList.contains("cga-modal-open")} open=${window.eval("cgaOpenModals.length")}`);
+  window.eval(`(() => {
+    const d=document.getElementById("cga-prune-closed"); if (d) d.remove();
+    const h=document.createElement("dialog"); h.id="cga-prune-hidden"; h.className="cga-modal";
+    h.innerHTML='<div class="cga-modal-shell"><div class="cga-modal-head"><h2>Prune test</h2></div></div>';
+    document.body.appendChild(h); cgaModalOpen(h,{}); h.hidden=true; cgaModalUnlockScroll();
+  })()`);
+  check("prune drops a connected hidden dialog and releases the lock",
+    !document.body.classList.contains("cga-modal-open") && document.body.style.top === "" &&
+    window.eval("cgaOpenModals.length") === 0);
+  window.eval(`(() => {
+    const h=document.getElementById("cga-prune-hidden"); if (h) h.remove();
+    const c=document.createElement("dialog"); c.id="cga-close-event"; c.className="cga-modal";
+    c.innerHTML='<div class="cga-modal-shell"><div class="cga-modal-head"><h2>Close event</h2></div></div>';
+    document.body.appendChild(c); cgaModalOpen(c,{}); c.dispatchEvent(new Event("close"));
+  })()`);
+  check("a native close event self-heals the shared modal state and scroll lock",
+    !document.body.classList.contains("cga-modal-open") && document.body.style.top === "" &&
+    window.eval("cgaOpenModals.length") === 0);
+  window.eval(`(() => { const c=document.getElementById("cga-close-event"); if (c) c.remove(); })()`);
+  // Repeated request-dismiss only invokes onDismiss once.
+  window.eval(`(() => {
+    window.__dismissCount=0;
+    const d=document.createElement("dialog"); d.id="cga-dismiss-once"; d.className="cga-modal";
+    d.innerHTML='<div class="cga-modal-shell"><div class="cga-modal-head"><h2>Dismiss once</h2></div></div>';
+    const options={onDismiss:()=>{window.__dismissCount++; cgaModalClose(d,{restoreFocus:false});}};
+    document.body.appendChild(d); cgaModalSetup(d,options); cgaModalOpen(d,options);
+    cgaModalRequestDismiss(d); cgaModalRequestDismiss(d); cgaModalRequestDismiss(d);
+  })()`);
+  check("repeated dismiss requests close once and invoke onDismiss once without error",
+    window.eval("window.__dismissCount") === 1 && !document.body.classList.contains("cga-modal-open") &&
+    document.body.style.top === "");
+  window.eval(`(() => { const d=document.getElementById("cga-dismiss-once"); if (d) d.remove(); })()`);
+  // Two shared modals at once: closing both quickly releases one scroll lock with one unlock.
+  window.eval(`(() => {
+    window.__dualJsdomUnlocks=0; window.__dualJsdomLocked=false;
+    const make = id => {
+      const d=document.createElement("dialog"); d.id=id; d.className="cga-modal";
+      d.innerHTML='<div class="cga-modal-shell"><div class="cga-modal-head"><h2>'+id+'</h2><button type="button" class="cga-modal-x" data-cga-modal-close aria-label="Close '+id+'">✕</button></div></div>';
+      document.body.appendChild(d); cgaModalOpen(d,{}); return d;
+    };
+    const a=make("cga-dual-a"), b=make("cga-dual-b");
+    window.__dualJsdomLocked=document.body.classList.contains("cga-modal-open");
+    const observer=new MutationObserver(()=>{const locked=document.body.classList.contains("cga-modal-open"); if(window.__dualJsdomLocked&&!locked)window.__dualJsdomUnlocks++; window.__dualJsdomLocked=locked;});
+    observer.observe(document.body,{attributes:true,attributeFilter:["class","style"]});
+    a.querySelector(".cga-modal-x").dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}));
+    b.querySelector(".cga-modal-x").dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}));
+    setTimeout(()=>observer.disconnect(),50);
+  })()`);
+  await sleep(80);
+  check("two shared modals open and close quickly with a single scroll unlock and no leftover dialog",
+    await window.eval("window.__dualJsdomUnlocks === 1 && !document.body.classList.contains('cga-modal-open') && document.body.style.top === '' && !document.querySelector('dialog[open]')"),
+    `unlocks=${window.eval("window.__dualJsdomUnlocks")} locked=${document.body.classList.contains("cga-modal-open")}`);
+  window.eval(`(() => { for (const id of ["cga-dual-a","cga-dual-b"]) document.getElementById(id)?.remove(); })()`);
+  // A connected body-mounted shared modal is closed by render() before a view swap.
+  window.eval(`(() => {
+    const d=document.createElement("dialog"); d.id="cga-render-connected"; d.className="cga-modal";
+    d.innerHTML='<div class="cga-modal-shell"><div class="cga-modal-head"><h2>Connected render</h2></div></div>';
+    document.body.appendChild(d); cgaModalOpen(d,{});
+  })()`);
+  const connectedOpen = document.body.classList.contains("cga-modal-open");
+  window.eval("render()");
+  await sleep(30);
+  check("render closes a connected open shared modal before the view swap and releases the lock",
+    connectedOpen && !document.getElementById("cga-render-connected")?.hasAttribute("open") &&
+    !document.body.classList.contains("cga-modal-open") && document.body.style.top === "" &&
+    window.eval("cgaOpenModals.length") === 0,
+    `before=${connectedOpen} open=${document.getElementById("cga-render-connected")?.open} locked=${document.body.classList.contains("cga-modal-open")}`);
+  window.eval(`document.getElementById("cga-render-connected")?.remove()`);
 
   // --- Regression #255 item 4: Coach sheet focus return ----------------------
   const coachBubble = document.querySelector("body.cga-takeover .workout-panel .cga-workout-coach") || document.querySelector(".pulse-pt-bubble");

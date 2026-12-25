@@ -159,11 +159,14 @@ function cgaModalLockScroll() {
   document.body.style.top = `-${y}px`;
 }
 function cgaModalPruneOpen() {
-  // A re-render can detach a dialog while it is still tracked as open.
-  // Drop disconnected entries so the scroll lock can never outlive them.
+  // A re-render can detach a dialog, or a native/external close can leave a
+  // connected dialog marked closed, while it is still tracked as open. Drop
+  // those entries so the scroll lock can never outlive the dialog.
   for (let i = cgaOpenModals.length - 1; i >= 0; i--) {
     const dialog = cgaOpenModals[i]?.dialog;
-    if (dialog && dialog.isConnected) continue;
+    const stillOpen = dialog && dialog.isConnected && !dialog.hidden &&
+      (dialog.open || dialog.hasAttribute("open"));
+    if (stillOpen) continue;
     cgaOpenModals.splice(i, 1);
     if (dialog) {
       cgaModalState.delete(dialog);
@@ -185,7 +188,8 @@ function cgaModalUnlockScroll() {
 }
 function cgaModalRequestDismiss(dialog) {
   const state = cgaModalState.get(dialog);
-  const dismiss = state?.options?.onDismiss;
+  if (!state) return;
+  const dismiss = state.options?.onDismiss;
   if (typeof dismiss === "function") dismiss();
   else cgaModalClose(dialog);
 }
@@ -195,6 +199,10 @@ function cgaModalSetup(dialog, options = {}) {
   dialog.setAttribute("aria-modal", dialog.getAttribute("aria-modal") || "true");
   if (!dialog.hasAttribute("tabindex")) dialog.tabIndex = -1;
   dialog.addEventListener("cancel", event => { event.preventDefault(); cgaModalRequestDismiss(dialog); });
+  dialog.addEventListener("close", () => {
+    // Self-heal if the native dialog is closed outside the component.
+    if (cgaModalState.has(dialog)) cgaModalClose(dialog);
+  });
   dialog.addEventListener("click", event => {
     if (event.target === dialog) {
       if (cgaModalState.get(dialog)?.options?.dismissBackdrop === false) return;
@@ -224,10 +232,10 @@ function cgaModalOpen(dialog, options = {}) {
   if (dialog.open) { const prior = cgaModalState.get(dialog); if (prior) prior.options = options; return; }
   const active = document.activeElement;
   const returnFocus = options.returnFocus ?? (active && active !== document.body ? active : null);
+  dialog.hidden = false;
   cgaModalState.set(dialog, { options, returnFocus });
   cgaOpenModals.push({ dialog });
   cgaModalLockScroll();
-  dialog.hidden = false;
   if (typeof dialog.showModal === "function") {
     try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
   } else dialog.setAttribute("open", "");
@@ -2863,6 +2871,8 @@ function cgaPaintLookBack(panel,cards,record,next,lookBack) {
 // for that one day. Two taps (the first arms it) so a stray tap never wipes
 // a workout. The deletion syncs as a null patch, which the worker removes.
 let cgaRestartArmed=null;
+let cgaRestartFlowBusy=false;
+let cgaRestartInFlight=false;
 // Finish menu and Workout settings (master mandate §11): Finish offers Pause /
 // Finish / Continue; the destructive Reset lives only in Workout settings.
 let cgaFinishMenu=false;
@@ -2899,10 +2909,13 @@ function cgaOpenSettingsModal(returnFocus){
 }
 function cgaCloseSettingsModal(restoreFocus=true){
   cgaSettingsOpen=false;
+  // Closing or dismissing settings cancels any armed Reset workout confirm.
+  cgaRestartArmed=null;
   const dialog=document.getElementById("cga-settings-modal");
-  if (!dialog) return;
-  cgaModalClose(dialog, { restoreFocus });
-  dialog.remove();
+  if (dialog) {
+    cgaModalClose(dialog, { restoreFocus });
+    dialog.remove();
+  }
   const gear=document.querySelector("#cga-work-bar [data-cga-settings]");
   if (gear) gear.setAttribute("aria-expanded","false");
 }
@@ -3054,10 +3067,18 @@ function cgaPaintEndFlow(panel) {
 // without requiring a vote. Doing nothing or dismissing is fine, and automatic
 // invitation failures stay silent. No feedback is required to save a workout.
 let cgaFeedbackDismissed=null;
+let cgaFeedbackDraft="";
+let cgaFeedbackDraftSession=null;
+let cgaFeedbackDialogCleanup=null;
+function cgaCloseFeedbackDialogForRender() {
+  if (typeof cgaFeedbackDialogCleanup === "function") { try { cgaFeedbackDialogCleanup(); } catch {} }
+  cgaFeedbackDialogCleanup=null;
+}
 function cgaFeedbackOffer(screen,sessionKey,record) {
   const slot=screen.querySelector("[data-cga-fb]");
   if (!slot || previewActive() || (typeof navigator!=="undefined" && navigator.onLine===false) || typeof fetch!=="function") return;
   const sessionId=sessionKey+"|"+record.finished;
+  if (cgaFeedbackDraftSession!==sessionId) { cgaFeedbackDraft=""; cgaFeedbackDraftSession=sessionId; }
   if (slot.dataset.state || cgaFeedbackDismissed===sessionId) return;
   slot.dataset.state="loading";
   const post=payload=>fetch("/api/product-feedback",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -3114,18 +3135,27 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
       const countLabel=slot.querySelector("[data-cga-fb-count]");
       const sendButton=slot.querySelector("[data-cga-fb-send]");
       const cancelButton=slot.querySelector(".cga-fb-cancel");
+      if (textField && cgaFeedbackDraft) {
+        textField.value=cgaFeedbackDraft;
+        if (countLabel) countLabel.textContent=`${cgaFeedbackDraft.length} / 500`;
+      }
       let modalKeyHandler=null, modalRestore=null;
+      const cleanupDialog=()=>{
+        if (modalKeyHandler) { document.removeEventListener("keydown",modalKeyHandler); modalKeyHandler=null; }
+        if (cgaFeedbackDialogCleanup===cleanupDialog) cgaFeedbackDialogCleanup=null;
+      };
       const closeDialog=()=>{
         if (!modal || modal.hidden) return;
         modal.hidden=true;
         writeButton?.setAttribute("aria-expanded","false");
-        if (modalKeyHandler) { document.removeEventListener("keydown",modalKeyHandler); modalKeyHandler=null; }
+        cleanupDialog();
         const target=modalRestore && modalRestore.isConnected && !modalRestore.disabled ? modalRestore
           : (writeButton && !writeButton.disabled ? writeButton : slot.querySelector("[data-cga-fb-dismiss]"));
         if (target && typeof target.focus==="function") target.focus({preventScroll:true});
       };
       const openDialog=()=>{
         if (!modal) return;
+        cleanupDialog();
         modalRestore=writeButton || document.activeElement;
         modal.hidden=false;
         writeButton?.setAttribute("aria-expanded","true");
@@ -3143,10 +3173,15 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
           else if (!event.shiftKey && (!inside || document.activeElement===last)) { event.preventDefault(); first.focus(); }
         };
         document.addEventListener("keydown",modalKeyHandler);
+        cgaFeedbackDialogCleanup=cleanupDialog;
         textField?.focus({preventScroll:true});
       };
       modal?.addEventListener("input",event=>{
-        if (event.target===textField && countLabel) countLabel.textContent=`${textField.value.length} / 500`;
+        if (event.target===textField) {
+          cgaFeedbackDraft=textField.value;
+          cgaFeedbackDraftSession=sessionId;
+          if (countLabel) countLabel.textContent=`${textField.value.length} / 500`;
+        }
       });
       modal?.addEventListener("click",event=>{
         if (event.target.closest?.("[data-cga-fb-cancel]")) { closeDialog(); return; }
@@ -3168,6 +3203,7 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
             return;
           }
           slot.dataset.comment="sent";
+          cgaFeedbackDraft="";
           if (writeButton) { writeButton.textContent="Comment sent"; writeButton.disabled=true; }
           if (dialogBody) dialogBody.hidden=true;
           if (dialogStatus) dialogStatus.textContent="";
@@ -3178,7 +3214,8 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
       slot.addEventListener("click",event=>{
         const dismiss=event.target.closest?.("[data-cga-fb-dismiss]");
         if (dismiss) {
-          cgaFeedbackDismissed=sessionId; slot.hidden=true; slot.dataset.state="dismissed";
+          cgaFeedbackDismissed=sessionId; cgaFeedbackDraft="";
+          slot.hidden=true; slot.dataset.state="dismissed";
           post({action:"dismiss"});
           return;
         }
@@ -3222,8 +3259,13 @@ function cgaRestartable(record) {
     Object.values(record.sets ?? {}).some(rows=>Object.values(rows ?? {}).some(row=>validNumber(row?.value) || validNumber(row?.load) || row?.done)));
 }
 function cgaRestartDay() {
+  // Repeated confirms and second taps are idempotent: only the first call can
+  // clear the day, queue the reset, notify and unlock; the rest return early.
+  if (cgaRestartInFlight) return false;
   const key=keyFor(state.week,state.day);
-  if (!cgaRestartable(state.sessions[key])) return;
+  if (!cgaRestartable(state.sessions[key])) return false;
+  cgaRestartInFlight=true;
+  try {
   if (activeRest?.session===key) stopRest();
   for (const rest of [...restedSets]) if (rest.startsWith(key+":")) restedSets.delete(rest);
   try {
@@ -3251,6 +3293,8 @@ function cgaRestartDay() {
   render();
   notify("Day restarted — it now uses the current plan. Tap Start workout when you're ready.");
   window.scrollTo?.(0,0);
+  return true;
+  } finally { cgaRestartInFlight=false; }
 }
 function restartDayHTML(record) {
   if (!cgaRestartable(record)) return "";
@@ -3572,6 +3616,9 @@ function mountTempoBars() {
 }
 function render() {
   if (typeof cgaCloseVoiceReview === "function") cgaCloseVoiceReview();
+  if (typeof cgaCloseFeedbackDialogForRender === "function") cgaCloseFeedbackDialogForRender();
+  if (document.body.classList.contains("cga-coach-sheet")) cgaCloseCoachSheet(false);
+  if (typeof exerciseVideoClose === "function" && document.getElementById("demo-player")?.hasAttribute("open")) exerciseVideoClose();
   // A full re-render replaces #view; dismiss any open info or workout-settings
   // modal cleanly (the normal X / Got it / backdrop path never calls render()).
   if (openInfoTip) cgaCloseInfoTip({ restoreFocus: false });
@@ -3606,6 +3653,9 @@ function render() {
     preflightFocus={scroll:(previousDialog.querySelector(".cga-modal-body") ?? previousDialog).scrollTop,selector,returnFocus:cgaModalState.get(previousDialog)?.returnFocus ?? null};
     cgaModalClose(previousDialog,{restoreFocus:false});
   }
+  // Any other shared modal still open must not survive the view swap or hold
+  // the scroll lock. Dialogs detached by the swap are pruned at the end below.
+  for (const entry of [...cgaOpenModals]) cgaModalClose(entry.dialog, { restoreFocus: false });
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
   view.innerHTML = tab==="about" && typeof renderAboutYou === "function" ? renderAboutYou() : tab==="trainer" ? renderTrainer() : tab==="achievements" && typeof renderAchievements === "function" ? renderAchievements() : tab==="progress" ? renderProgress() : tab==="conditioning" ? renderConditioning() : tab==="swaps" ? renderSwaps() : renderSession() + cgaPreflightHTML();
@@ -3628,7 +3678,7 @@ function render() {
   if (cgaSettingsOpen) {
     if (tab==="workouts" && document.getElementById("cga-settings-modal"))
       cgaOpenSettingsModal(view.querySelector("#cga-work-bar [data-cga-settings]"));
-    else cgaSettingsOpen=false;
+    else { cgaSettingsOpen=false; cgaRestartArmed=null; }
   }
   // Self-heal the modal scroll lock after any re-render. A future feature
   // that renders under an open modal must not freeze the page.
@@ -4223,11 +4273,16 @@ view.addEventListener("click",event=>{
   if (button.hasAttribute("data-restart-day")) {
     const key=keyFor(state.week,state.day);
     if (cgaRestartArmed===key) {
-      // Close settings through the component before the reset re-renders,
-      // so the dialog cannot be detached while still holding the scroll lock.
-      cgaCloseSettingsModal(false);
-      cgaRestartDay();
-      view.querySelector("#start-workout, [data-circuit-timer='start']")?.focus();
+      if (cgaRestartFlowBusy) return;
+      cgaRestartFlowBusy=true;
+      try {
+        // Close settings through the component before the reset re-renders,
+        // so the dialog cannot be detached while still holding the scroll lock.
+        cgaCloseSettingsModal(false);
+        cgaRestartDay();
+        if (activeTab()==="workouts")
+          view.querySelector("#start-workout, [data-circuit-timer='start']")?.focus();
+      } finally { cgaRestartFlowBusy=false; }
     } else { cgaRestartArmed=key; render(); view.querySelector("[data-restart-day]")?.focus({preventScroll:true}); }
     return;
   }

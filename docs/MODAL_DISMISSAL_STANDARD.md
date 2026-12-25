@@ -81,8 +81,11 @@ deterministic safety panel must satisfy all of the following.
    dismissal/state preservation) and relevant feature suites, and is listed in
    the inventory below before merge. Any feature that resets or re-renders the
    view must close its dialog through the shared component first, and the
-   component must self-heal: a re-render or scroll unlock prunes disconnected
-   dialogs from the open set and releases the body lock when none remain.
+   component must self-heal: a re-render or scroll unlock prunes disconnected,
+   hidden or externally closed dialogs from the open set and releases the body
+   lock when none remain. Repeated dismiss/confirm requests must be idempotent:
+   `cgaModalRequestDismiss` no-ops once state is gone, `cgaRestartDay` has an
+   in-flight guard, and settings dismissal disarms any pending Reset workout.
 
 ## 3. Shared contract (implementation reference)
 
@@ -144,6 +147,31 @@ not implemented on `main`; standard applies when built.
 | PIVOT interface | Not yet implemented | **Future.** No PIVOT code exists on `main`; standard applies from first commit. |
 | PULSE / `tut` program tabs, Tempered/conjugate check-in, FURNACE/ALLOY/IGNITION/COBALT/athlete/functional/essentials templates | Template modules + `app.js` | **Covered by shared info tips and pre-flight.** Audited by `template-audit.check.mjs` (all 12 templates, 392 days, 4,749 set cards) and program UI suites; all informational overlays use the shared modal. |
 
+### 4.1 Render/view-swap audit of every shared dialog (follow-up N1)
+
+Every dialog was checked for the same underlying defect as the settings reset
+path: can a `render()` or view swap happen while it is open, and does cleanup or
+`cgaModalPruneOpen()` cover it? `cgaModalPruneOpen()` treats a tracked dialog as
+stale when it is detached, `hidden`, or no longer `open` (native `close` or
+`removeAttribute("open")`); `cgaModalUnlockScroll()` and the end of `render()`
+run it and release the body lock when no open dialog remains. Native `close`
+events on shared dialogs also self-heal through `cgaModalClose`.
+
+| Dialog | Mount point | Can `render()` / view swap happen while open? | Cleanup and prune coverage |
+| --- | --- | --- | --- |
+| RPE explainer (`#cga-info-modal`) | `document.body` | Yes; `render()` explicitly calls `cgaCloseInfoTip({restoreFocus:false})` before replacing `#view`, and any render under an open shared modal now closes remaining `cgaOpenModals` before the swap. | Explicitly closed; if detached by a future render, prune drops it and unlocks scroll. |
+| Readiness band / conjugate / other info tips (same `#cga-info-modal`) | `document.body` | Same as RPE: info tips share one body-mounted dialog and `render()` closes it explicitly. | Explicitly closed; detached/hidden/closed dialogs are pruned. |
+| Exercise demonstration player (`#demo-player`) | `document.body` | Yes; `render()` now explicitly calls `exerciseVideoClose()` before the view swap, in addition to the generic open-modal close loop. | Explicit close plus prune for any detached stale dialog; media and focus return are cleaned up. |
+| Pre-Flight readiness gate (`#cga-preflight`) | inside `#view` | Yes; `render()` captures draft, detailed state and focus, closes the old dialog through `cgaModalClose`, swaps the view, then remounts it. | Explicit close/keyboard/draft preservation; detached old dialog is pruned if a future render removes it. |
+| Feedback dialog (`.cga-fb-modal`, custom `div[role=dialog]`) | inside the summary screen in `#view` | Yes; a tab switch or navigation re-renders the summary. `render()` runs `cgaCloseFeedbackDialogForRender()` before the swap, removing the document keydown handler and tracked cleanup. | Explicit cleanup is required because it is not a native shared modal in `cgaOpenModals` (and has no body scroll lock); the typed draft is stored in `cgaFeedbackDraft` per finished session and restored into the textarea when the summary returns. X, Escape, Cancel and backdrop/outside tap keep summary, finished record and draft. |
+| Workout summary (`.cga-end-screen.cga-end-summary`) | inside `#view` | Yes; `render()` rebuilds the summary screen, including after tab switches. | Full-screen screen with its own layout; `render()` closes the feedback dialog first (above), and the summary is rebuilt from the saved finished session. No shared-modal body lock to leak. |
+| Session notes (`.cga-end-notes`) | inside `#view` | Yes; tab switching or a re-render replaces `#view`. | Same full-screen screen path as summary; feedback cleanup runs first and notes state returns to the workout/summary through the saved flow. No shared-modal body lock. |
+| Voice set review (`.cga-voice-review`) | `document.body` | Yes; `render()` calls `cgaCloseVoiceReview()` at the top before any view swap. | Explicit close; dispose removes the dialog and calls `cgaModalClose`; detached dialogs are pruned. |
+| Contextual CGA Coach sheet (`details.cga-set-coach`) | inside `#view` | Yes; a tab switch or render replaces the card. `render()` now calls `cgaCloseCoachSheet(false)` before the swap and `cgaApplyWorkoutFocus` clears the body classes. | Explicit close (the sheet uses CSS `body.cga-coach-sheet`, not the shared body scroll lock); no prune entry needed because it is not in `cgaOpenModals`. |
+| Workout settings (`#cga-settings-modal`) | inside `#view` | Yes; `render()` closes the old dialog at the top and remounts it at the end when settings remain open on the workouts tab. Reset closes it through `cgaCloseSettingsModal(false)` before the reset render. Tab switches clear `cgaSettingsOpen` and `cgaRestartArmed`. | Explicit close; detached/closed/hidden dialogs are pruned and unlock scroll; disarming prevents a pending reset after Escape/X/backdrop/tab switch. |
+| Custom training detail / editor (`#dialog`) | standalone page DOM (outside `#view`) | Yes; the standalone page re-renders on route/tab changes. `render()` now closes an open dialog with a `closingForRender` guard, clears `active`, revokes modal media URLs and prevents the close listener from re-entering `render()`. | Explicit standalone cleanup (page does not load the shared `app.js` component and has no shared body lock); native backdrop click and close event remain intact. |
+| PIVOT interface | not present | **Future — not implemented.** No PIVOT interface or modal exists on this branch; it must use this standard, the shared close/prune contract and the modal tests from its first commit. | Standard applies when built. |
+
 ## 5. Verification evidence required for every change
 
 - Run `node --check` on changed scripts and `node production-source/scripts/build.mjs`.
@@ -163,8 +191,21 @@ not implemented on `main`; standard applies when built.
   running-rest, scroll and generic render/close lock checks at 320×568 and
   844×390; `test-harness/mobile-workout-dock.test.mjs`,
   `test-harness/session-notes-clearance.test.mjs`, plus the template route audit)
-  run in CI on the ubuntu Chrome image; real iPhone/Safari device verification
-  remains a Claude/Dot release gate before production.
+  run in CI on the ubuntu Chrome image. Follow-up N1 adds
+  `test-harness/modal-resilience.test.mjs` (real built app in Chromium at
+  320×568, 390×844 and 844×390: repeated confirm with one reset/notify/unlock,
+  Escape/X/backdrop cancel during reset and info modal dismissal, two shared
+  modals open/close rapidly, tab switching with info/settings/demo/feedback
+  open, feedback draft and summary preservation, logged set/RPE/rest/draft
+  preservation) and `test-harness/template-modal-matrix.test.mjs` (all 12
+  templates × the same three viewports: info X/Escape/outside, tab switch,
+  reset Escape/X/outside, repeated confirm, unlocked scroll; 36 cells).
+  `modal-dismissal.check.mjs` and `restart-swap.check.mjs` add JSDOM checks for
+  connected closed/hidden prune, native close self-heal, repeated dismiss,
+  two-modal rapid close, render closing a connected shared modal, reset-confirm
+  Escape/X cancellation and repeated-confirm idempotency. Real iPhone/Safari
+  device verification remains a separate Claude/Dot release gate before
+  production; automated Chromium and JSDOM results do not replace it.
 - Verify at supported screen sizes (390×844, 320px, tablet, desktop) and both
   themes (dark and light). No new paid dependencies or services; all additions
   remain $0.

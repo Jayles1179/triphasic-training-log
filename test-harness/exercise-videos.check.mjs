@@ -41,6 +41,18 @@ async function until(fn, timeout = 8000, step = 25) {
   while (Date.now() - start < timeout) { if (fn()) return true; await sleep(step); }
   return fn();
 }
+// Long JSDOM audits open many local keep-alive sockets to the fixture server;
+// retry a transient reset/refused socket without weakening any assertion.
+async function stableFetch(...args) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await fetch(...args); }
+    catch (error) {
+      const code = error?.cause?.code ?? error?.code;
+      if (attempt < 4 && ["ECONNRESET", "ECONNREFUSED", "EPIPE"].includes(code)) { await sleep(100 * (attempt + 1)); continue; }
+      throw error;
+    }
+  }
+}
 
 // ---------- Part A ----------
 const ctx = vm.createContext({ URLSearchParams });
@@ -166,14 +178,14 @@ const server = createServer(async (incoming, outgoing) => {
 await new Promise(resolve => server.listen(port, "127.0.0.1", resolve));
 
 async function signin(pin) {
-  const response = await fetch(origin + "/signin", {
+  const response = await stableFetch(origin + "/signin", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ pin }), redirect: "manual"
   });
   return (response.headers.get("set-cookie") ?? "").split(";")[0];
 }
 async function loadApp(cookie) {
-  const nodeFetch = globalThis.fetch, nodeClone = globalThis.structuredClone;
+  const nodeFetch = stableFetch, nodeClone = globalThis.structuredClone;
   const html = await (await nodeFetch(origin + "/", { headers: { Cookie: cookie } })).text();
   const dom = new JSDOM(html, {
     url: origin + "/", resources: "usable", runScripts: "dangerously", pretendToBeVisual: true,
@@ -329,14 +341,14 @@ async function auditTemplate(label, cookie) {
 
 try {
   const jason = await signin(JASON_PIN);
-  const shell = await (await fetch(origin + "/", { headers: { Cookie: jason } })).text();
+  const shell = await (await stableFetch(origin + "/", { headers: { Cookie: jason } })).text();
   check("(b) the shell loads exercise-videos.js before app.js",
     shell.includes('<script src="exercise-videos.js?v=20261221-photoreal1" defer></script>') &&
     shell.indexOf("exercise-videos.js") < shell.indexOf("app.js"));
   check("(b) the photo book is no longer loaded",
     !shell.includes("exercise-media.js") && !shell.includes("movement-diagrams.js"));
   check("(b) /exercise-videos.js serves",
-    (await fetch(origin + "/exercise-videos.js")).status === 200);
+    (await stableFetch(origin + "/exercise-videos.js")).status === 200);
 
   check("(b) the reported Dumbbell split squat has its own original two-pose guide", exerciseVideoURL("Dumbbell split squat")==="/cga-photo-db-split-squat.webp" && exerciseVideoEmbedURL("Dumbbell split squat")===null);
   // Original static guides: exact local image, no external player or generic substitute.
@@ -344,17 +356,17 @@ try {
     if (Object.hasOwn(cgaPhotorealDemos,name)) continue; // photoreal reel is primary; verified below
     const path=exerciseVideoURL(name);
     if (exerciseDemoHeld(name)) {
-      const asset=await fetch(origin+"/cga-photo-"+guide.slug+".webp");
+      const asset=await stableFetch(origin+"/cga-photo-"+guide.slug+".webp");
       const expected=readFileSync(SOURCE_DIR+"media/cga-photo-"+guide.slug+".webp");
       check("(b) "+name+" held: original bytes retained, no displayed or external route",
         path===null && asset.status===200 && expected.equals(Buffer.from(await asset.arrayBuffer())) &&
         exerciseVideoEmbedURL(name)===null && !JSDOM.fragment(exerciseInlineDemoHTML(name)).querySelector("img,video,iframe"));
       continue;
     }
-    const response=await fetch(origin+path);
+    const response=await stableFetch(origin+path);
     const local=WEB+path.slice(1);
     const expected=readFileSync(existsSync(local)?local:SOURCE_DIR+"media/"+path.slice(1)),actual=Buffer.from(await response.arrayBuffer());
-    const head=await fetch(origin+path,{method:"HEAD"});
+    const head=await stableFetch(origin+path,{method:"HEAD"});
     check("(b) "+name+" exact static photo, asset bytes and MIME",path==="/cga-photo-"+guide.slug+".webp" && response.status===200 &&
       response.headers.get("content-type")==="image/webp" && head.status===200 && expected.equals(actual) &&
       actual.subarray(0,4).toString()==="RIFF" && actual.subarray(8,12).toString()==="WEBP" &&
@@ -365,10 +377,10 @@ try {
   for (const slug of new Set(Object.values(cgaPhotorealDemos))) {
     const path="/cga-photoreal-"+slug+".mp4";
     const expected=readFileSync(SOURCE_DIR+"media/"+path.slice(1));
-    const response=await fetch(origin+path);
+    const response=await stableFetch(origin+path);
     const actual=Buffer.from(await response.arrayBuffer());
-    const partial=await fetch(origin+path,{headers:{Range:"bytes=0-31"}});
-    const poster=await fetch(origin+"/cga-photoreal-"+slug+"-poster.webp");
+    const partial=await stableFetch(origin+path,{headers:{Range:"bytes=0-31"}});
+    const poster=await stableFetch(origin+"/cga-photoreal-"+slug+"-poster.webp");
     check("(b) "+slug+" photoreal reel bytes, MIME, range and poster",response.status===200 &&
       response.headers.get("content-type")==="video/mp4" && expected.equals(actual) &&
       actual.subarray(4,8).toString()==="ftyp" && partial.status===206 &&
@@ -381,9 +393,9 @@ try {
   for (const slug of new Set(Object.values(cgaOriginalDemos))) {
     const path="/cga-demo-"+slug+".mp4";
     const expected=readFileSync(WEB+path.slice(1));
-    const response=await fetch(origin+path);
+    const response=await stableFetch(origin+path);
     const actual=Buffer.from(await response.arrayBuffer());
-    const partial=await fetch(origin+path,{headers:{Range:"bytes=0-31"}});
+    const partial=await stableFetch(origin+path,{headers:{Range:"bytes=0-31"}});
     check("(b) "+slug+" native video bytes, MIME and range",response.status===200 &&
       response.headers.get("content-type")==="video/mp4" && expected.equals(actual) &&
       actual.subarray(4,8).toString()==="ftyp" && partial.status===206 &&
@@ -437,20 +449,20 @@ try {
   await auditTemplate("Megan (Tone)", await signin(MEGAN_PIN));
   await auditTemplate("RPE account", await signin(RPE_PIN));
 
-  const station = await (await fetch(origin + "/members", { headers: { Cookie: jason } })).text();
+  const station = await (await stableFetch(origin + "/members", { headers: { Cookie: jason } })).text();
   const programs = [...station.matchAll(/name="program" value="([a-z0-9-]+)"(?: checked)?>\s*([^<\n]*)/g)]
     .map(match => ({ id: match[1], label: match[2].trim() }))
     .filter((p, i, all) => all.findIndex(q => q.id === p.id) === i);
   check("(c) the member station lists the templates to audit", programs.length >= 7, programs.map(p => p.id).join(", "));
   for (const program of programs) {
-    const created = await (await fetch(origin + "/members", {
+    const created = await (await stableFetch(origin + "/members", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jason },
       body: new URLSearchParams({ action: "create", name: `Video ${program.id}`, program: program.id }), redirect: "manual"
     })).text();
     const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
     if (!pin) { check(`(c) ${program.id}: member created`, false); continue; }
     const cookie = await signin(pin);
-    await fetch(origin + "/api/screening", {
+    await stableFetch(origin + "/api/screening", {
       method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
       body: JSON.stringify({ birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true })
     });

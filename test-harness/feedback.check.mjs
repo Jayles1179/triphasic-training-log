@@ -663,7 +663,7 @@ check("deploy smoke checks stable written-feedback markers, not exact button HTM
     return { ok: false, status: 400, json: async () => ({}) };
   };
   const escapeSrc = fbApp.slice(fbApp.indexOf("function escapeHTML"), fbApp.indexOf("const keyFor ="));
-  dom.window.eval("let cgaFeedbackDismissed=null;\n" + escapeSrc + "\n" + fbFunction);
+  dom.window.eval("let cgaFeedbackDismissed=null, cgaFeedbackDraft=\"\", cgaFeedbackDraftSession=null, cgaFeedbackDialogCleanup=null;\n" + escapeSrc + "\n" + fbFunction);
   const screen = dom.window.document.getElementById("screen");
   dom.window.cgaFeedbackOffer(screen, "0-0", { finished: "2026-12-24T10:00:00.000Z" });
   await new Promise(resolve => setTimeout(resolve, 15));

@@ -145,6 +145,65 @@ try {
   window.cgaRestartDay();
   await sleep(1500);
   check("the paused reset also clears the server copy", !(await journal()).sessions?.["0-0"]);
+  // --- Reset confirm cancellation and repeated confirm safety (follow-up) --
+  click(doc.querySelector("#start-workout"));
+  await sleep(50);
+  if (doc.querySelector("[data-preflight-skip]")) click(doc.querySelector("[data-preflight-skip]"));
+  else if (doc.querySelector("[data-preflight-start]")) click(doc.querySelector("[data-preflight-start]"));
+  await until(takeover);
+  const reopenGear = async () => { click(doc.querySelector("#cga-work-bar [data-cga-settings]")); await until(() => doc.querySelector("#cga-settings-modal")); };
+  const closeGearX = () => click(doc.querySelector("#cga-settings-modal .cga-modal-x"));
+  await reopenGear();
+  click(doc.querySelector("#cga-settings-modal [data-restart-day]"));
+  await until(() => /Tap again/.test(doc.querySelector("#cga-settings-modal [data-restart-day]")?.textContent ?? ""));
+  doc.getElementById("cga-settings-modal").dispatchEvent(new window.Event("cancel", { cancelable: true }));
+  await sleep(30);
+  check("Escape during the reset confirm step closes settings, disarms and keeps the workout",
+    !doc.getElementById("cga-settings-modal") && window.eval("cgaRestartArmed") === null &&
+    !!window.eval("state").sessions["0-0"] && !doc.body.classList.contains("cga-modal-open"),
+    `dialog=${!!doc.getElementById("cga-settings-modal")} armed=${window.eval("cgaRestartArmed")} session=${!!window.eval("state").sessions["0-0"]}`);
+  await reopenGear();
+  check("reopening settings after Escape shows Reset workout again, not the armed state",
+    doc.querySelector("#cga-settings-modal [data-restart-day]")?.textContent.trim() === "Reset workout" &&
+    !!window.eval("state").sessions["0-0"]);
+  click(doc.querySelector("#cga-settings-modal [data-restart-day]"));
+  await until(() => /Tap again/.test(doc.querySelector("#cga-settings-modal [data-restart-day]")?.textContent ?? ""));
+  closeGearX();
+  await sleep(30);
+  check("the header X during the reset confirm step closes settings, disarms and keeps the workout",
+    !doc.getElementById("cga-settings-modal") && window.eval("cgaRestartArmed") === null &&
+    !!window.eval("state").sessions["0-0"] && !doc.body.classList.contains("cga-modal-open") && doc.body.style.top === "");
+  await reopenGear();
+  check("reopening settings after X shows Reset workout again, not the armed state",
+    doc.querySelector("#cga-settings-modal [data-restart-day]")?.textContent.trim() === "Reset workout");
+  await window.eval(`(() => {
+    window.__jsdomResetCalls = { queue: 0, notify: 0 };
+    const originalQueue = queueJournalReset;
+    queueJournalReset = function(key) { window.__jsdomResetCalls.queue++; return originalQueue(key); };
+    const originalNotify = notify;
+    notify = function(message) { if (/Day restarted/i.test(message)) window.__jsdomResetCalls.notify++; return originalNotify(message); };
+  })()`);
+  const historyBeforeDouble = window.history.length;
+  click(doc.querySelector("#cga-settings-modal [data-restart-day]"));
+  await until(() => /Tap again/.test(doc.querySelector("#cga-settings-modal [data-restart-day]")?.textContent ?? ""));
+  const confirmReset = doc.querySelector("#cga-settings-modal [data-restart-day]");
+  click(confirmReset);
+  click(confirmReset);
+  window.cgaRestartDay();
+  window.cgaRestartDay();
+  await until(() => !window.eval("state").sessions["0-0"]);
+  await sleep(50);
+  const doubleCalls = window.eval("JSON.stringify(window.__jsdomResetCalls)");
+  check("confirming Reset workout twice quickly executes exactly one reset and one notification",
+    doubleCalls === JSON.stringify({ queue: 1, notify: 1 }) &&
+    !window.eval("state").sessions["0-0"] && window.eval("cgaRestartArmed") === null &&
+    doc.body.style.top === "" && !doc.body.classList.contains("cga-modal-open") &&
+    !doc.getElementById("cga-settings-modal") && window.history.length === historyBeforeDouble,
+    `calls=${doubleCalls} session=${!!window.eval("state").sessions["0-0"]} locked=${doc.body.classList.contains("cga-modal-open")}`);
+  await sleep(1500);
+  check("no duplicate record remains after repeated confirm or on the server",
+    !(await journal()).sessions?.["0-0"] && !window.eval("state").sessions["0-0"] &&
+    Object.keys(window.eval("pendingJournalResets")).length === 0);
   // --- A day with a logged set but no clock (older data) can still pause ----
   window.eval("state").sessions["0-0"] = { sets: { squat: { 0: { load: "215", value: "3", rpe: "6.5", done: true } } }, note: "" };
   window.render();
