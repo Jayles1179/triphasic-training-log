@@ -2,15 +2,18 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {assertDemoOrKnownHold} from './known-demo-hold-contract.mjs';
+import {verifyGuideCatalog} from '../production-smoke-contract.mjs';
 
-const smoke=readFileSync(new URL('../production-readiness-smoke.mjs',import.meta.url),'utf8');
 const videoSource=readFileSync(new URL('../production-source/web/exercise-videos.js',import.meta.url),'utf8');
-const start=smoke.indexOf('function verifyLiveGuideCatalog(context) {');
-const end=smoke.indexOf('\nconst {originalGuideNames,guidePaths,verifiedHolds}',start);
-assert.ok(start>=0&&end>start,'Actual smoke verifier must be present');
-// Execute the real verifier without running authenticated production requests.
-const verify=new Function('vm','assert','assertDemoOrKnownHold',smoke.slice(start,end)+'\nreturn verifyLiveGuideCatalog;')(vm,assert,assertDemoOrKnownHold);
+const guideManifest=JSON.parse(readFileSync(new URL('../artifacts/missing-demos.json',import.meta.url),'utf8'));
+// Execute the real shared verifier - the same exported verifyGuideCatalog the
+// production smoke CLI and the pre-merge mirror run - without authenticated
+// production requests. The built-asset inventory is the pristine authored
+// source the build embeds as /exercise-videos.js, so each mutated served
+// context below is still checked against the unmutated inventory and the
+// real guide manifest, exactly as the production call binds them.
+const builtAssets={'/exercise-videos.js':videoSource};
+const verify=context=>verifyGuideCatalog(context,builtAssets,guideManifest.entries);
 const row='Bench-supported dumbbell row';
 const other='Broad jump';
 function liveContext(code=videoSource,delta='') {
