@@ -4796,6 +4796,7 @@ view.addEventListener("click",event=>{
       // An unfinished session carries no final average — the stamp is
       // recomputed from the sets at the next finish.
       delete record.avgRpe;
+      delete record.rpeLimit;
       // Conjugate: a reopened ME day carries no outcome stamps either
       // — they are re-derived from the sets at the next finish.
       if (conjugateProgram) {
@@ -4832,6 +4833,13 @@ view.addEventListener("click",event=>{
       }
       if (activeRest?.session===keyFor(state.week,state.day)) stopRest();
       const historicalUnload = legacyUnload(state.week,record);
+      // Save the resolved working-set limit beside the finish stamp so older
+      // records and the Worker keep the exact activeExercises caps the member
+      // saw, including readiness, screening and device-local program settings.
+      if (typeof trainerSessionRpeLimit === "function" && typeof activeExercises === "function") {
+        record.rpeLimit = trainerSessionRpeLimit(
+          activeExercises(getSession(state.week,state.day,record), record), record.band);
+      }
       record.finished = new Date(now).toISOString();
       cgaFinishedAt = now;
       record.volumeVersion = historicalUnload ? 2 : 3;

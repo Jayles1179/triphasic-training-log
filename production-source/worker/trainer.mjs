@@ -17,13 +17,25 @@ const validTrainerEntry = value => object(value) &&
   ["exercise","change","direction"].every(field =>
     typeof value[field] === "string" && value[field].length <= (field === "exercise" ? 120 : 500));
 
-function trainerWorkoutSummary(program, key, entry, kind) {
+function trainerScreeningContext(account) {
+  return account?.member ? {
+    status: account.screenStatus ?? "unscreened",
+    coachCleared: !!account.coachCleared,
+    birthYear: account.birthYear ?? null,
+    over45: account.birthYear ? (new Date().getFullYear() - account.birthYear) >= 45 : false,
+    underage: !!account.underage
+  } : null;
+}
+
+function trainerWorkoutSummary(program, key, entry, kind, screening) {
   const elapsed = entry.workoutElapsedMs ?? entry.circuitElapsedMs;
   const minutes = Number(entry.duration ?? entry.minutes) || (elapsed > 0 ? Math.max(1, Math.round(elapsed / 60000)) : 0);
+  const rpeLimit = trainerPrescribedRpeLimit(program, key, entry, screening);
   const exercises = Object.entries(entry.sets ?? {}).flatMap(([id, rows]) => {
     const sets = Object.values(rows ?? {}).filter(row => row?.value !== "" && numeric(row?.value))
-      .map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? ""}));
-    return sets.length ? [{id, sets}] : [];
+      .map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? "",
+        cap:trainerSavedRpeLimit(row) ?? rpeLimit}));
+    return sets.length ? [{id, cap:rpeLimit, sets}] : [];
   });
   const score = [
     ...["Rounds","Reps","Time in seconds"].flatMap((label, index) => {
@@ -33,10 +45,11 @@ function trainerWorkoutSummary(program, key, entry, kind) {
     ...(entry.modality || entry.activity ? [entry.modality || entry.activity] : [])
   ].join(" · ");
   return {program, key, kind, date:entry.finished, minutes, exercises, score,
-    effort:Number(entry.avgRpe ?? entry.rpe) || null, band:entry.band ?? "", note:entry.note ?? ""};
+    effort:Number(entry.avgRpe ?? entry.rpe) || null, band:entry.band ?? "", note:entry.note ?? "", rpeLimit};
 }
 
 async function trainerWorkouts(env, account) {
+  const screening = trainerScreeningContext(account);
   // Member IDs and the colon-delimited journal keys are issued by the Worker.
   // Include journals of past programs even if that program is no longer assigned.
   const rows = await env.DB.prepare(
@@ -51,7 +64,7 @@ async function trainerWorkouts(env, account) {
     try { journal = JSON.parse(row.data); } catch { continue; }
     for (const [field, kind] of [["sessions","workout"], ["conditioning","conditioning"]]) {
       for (const [key, entry] of Object.entries(journal?.[field] ?? {})) {
-        if (date(entry?.finished)) workouts.push(trainerWorkoutSummary(program, key, entry, kind));
+        if (date(entry?.finished)) workouts.push(trainerWorkoutSummary(program, key, entry, kind, screening));
       }
     }
   }
@@ -98,12 +111,7 @@ async function trainerAPI(request,env,account,url,resolved) {
     const row = await env.DB.prepare("SELECT profile FROM member_profiles WHERE user_id = ?").bind(account.id).first();
     if (row) about = JSON.parse(row.profile);
   } catch { /* profile table optional for a first check-in */ }
-  const screening = account.member ? {
-    status:account.screenStatus ?? "unscreened", coachCleared:!!account.coachCleared,
-    birthYear:account.birthYear ?? null,
-    over45:account.birthYear ? (new Date().getFullYear() - account.birthYear) >= 45 : false,
-    underage:!!account.underage
-  } : null;
+  const screening = trainerScreeningContext(account);
   const plan = trainerPlan(profile, resolved.program, workouts, {profile:about, screening});
   await env.DB.prepare(trainerCheckinTable).run();
   // A retry after a network interruption uses the same ID and records only once.

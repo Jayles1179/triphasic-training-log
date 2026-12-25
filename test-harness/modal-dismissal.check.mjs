@@ -420,7 +420,7 @@ try {
     document.activeElement === document.querySelector("[data-cga-fb-write]"));
 
   check("the shell loads the versioned shared modal build without adding a paid dependency",
-    indexHtml.includes("app.js?v=20261224-modal") && indexHtml.includes("style.css?v=20261224-modal") &&
+    indexHtml.includes("app.js?v=20261225-rpefinish") && indexHtml.includes("style.css?v=20261224-modal") &&
     !indexHtml.includes("google") && !indexHtml.includes("cdn."));
   dom.window.close();
 } finally {

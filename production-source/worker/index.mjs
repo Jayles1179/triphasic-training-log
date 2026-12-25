@@ -80,6 +80,9 @@ const session = value => safeRecord(value, {
   // plain metric in RPE range; records finished before the stamp existed
   // simply don't carry it.
   avgRpe:value => metric(value) && Number(value) >= 1 && Number(value) <= 10,
+  // Effective session RPE limit saved by the app when a workout finishes
+  // (covers device-local settings such as IGNITION's novice limit of 6).
+  rpeLimit:value => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10,
   // Adaptive Readiness stamps (RPE v5; only the rpe program writes them).
   // The check-in's three measurements stay distinct fields; sleepHours is
   // optional (absent or null when not entered); fatigue is a bounded list
