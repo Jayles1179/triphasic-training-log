@@ -5085,6 +5085,19 @@ settleStaleWorkouts();
 applyLanding();
 applyDirectWorkout();
 if (typeof cgaPivot !== "undefined" && typeof cgaPivot.consumeSwitchRedirect === "function") cgaPivot.consumeSwitchRedirect();
+async function cgaBootPivotSwitch() {
+  if (/[?&]preview=1/.test(location.search) || !/^https?:$/.test(location.protocol)) return;
+  try {
+    const response = await fetch("/api/pivot/switch", {credentials: "same-origin", cache: "no-store"});
+    const body = await response.json();
+    if (body && body.ok && typeof cgaPivot.activateConfirmedSwitch === "function") {
+      cgaPivot.activateConfirmedSwitch(body);
+      if (typeof renderWorkoutView === "function") renderWorkoutView();
+      if (typeof scheduleJournalSync === "function") scheduleJournalSync(0);
+    }
+  } catch {}
+}
+cgaBootPivotSwitch();
 bootWeek = state.week;
 bootDay = state.day;
 renderWorkoutView();

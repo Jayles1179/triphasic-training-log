@@ -699,6 +699,33 @@ check("worker: a confirmed SWITCH is recorded only by the successful /programs P
   switchData.events.length === 2 && switchData.events[0].targetProgram === "cobalt" && switchData.events[0].bridge === true &&
   switchData.events[0].id === switchBody.id && switchData.events[1].id === UUID &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(memberId).program === "rpe");
+// Audit FAIL 8075280330: a deep link /?pivot=bridge alone must never change training
+// state. Only the signed one-time cookie set by the confirmed switch proves it.
+const switchSetCookies = savedSwitch.response.headers.getSetCookie();
+const pivotSwitchSetCookie = switchSetCookies.find(value => value.startsWith("cga_pivot_switch="));
+const switchCookieHeader = savedSwitch.cookie;
+const tamperedCookie = switchCookieHeader.replace(/cga_pivot_switch=([^;]+)/, (all, value) => {
+  const cut = value.slice(0, -1) + (value.endsWith("A") ? "B" : "A");
+  return "cga_pivot_switch=" + cut;
+});
+const memberWithoutSwitchProof = switchCookieHeader.split("; ").filter(part => !part.startsWith("cga_pivot_switch=")).join("; ");
+const deepLinkPage = await send("/?pivot=bridge", {headers: {Cookie: memberWithoutSwitchProof}});
+const deepLinkCookies = deepLinkPage.headers.getSetCookie();
+const switchNoProof = await send("/api/pivot/switch", {headers: {Cookie: memberWithoutSwitchProof}});
+const switchNoProofBody = await switchNoProof.json();
+const tampered = await send("/api/pivot/switch", {headers: {Cookie: tamperedCookie}});
+const tamperedBody = await tampered.json();
+const switchProof = await send("/api/pivot/switch", {headers: {Cookie: switchCookieHeader}});
+const switchProofBody = await switchProof.json();
+const switchProofCleared = switchProof.headers.getSetCookie().some(value => value.startsWith("cga_pivot_switch=;") && /Max-Age=0/i.test(value));
+const plainAfterProof = await send("/api/pivot/switch", {headers: {Cookie: memberWithoutSwitchProof}});
+check("worker: deep link /?pivot=bridge sets no bridge proof; only the signed cookie from the confirmed switch returns the bridge and is cleared",
+  !deepLinkCookies.some(value => value.startsWith("cga_pivot_switch=")) &&
+  switchNoProof.status === 200 && switchNoProofBody.ok === false && tampered.status === 200 && tamperedBody.ok === false &&
+  switchProof.status === 200 && switchProofBody.ok === true && switchProofBody.type === "bridge" &&
+  switchProofBody.program === "cobalt" && switchProofBody.eventId === switchBody.id && switchProofCleared &&
+  (await plainAfterProof.json()).ok === false && switchSetCookies.some(value => value.startsWith("cga_pivot_switch=")));
+member = memberWithoutSwitchProof;
 const confirmProof = savedSwitch.proof;
 const confirmHTML = confirmProof.html;
 check("worker: GET /programs?p= shows a confirmation page, and only a same-origin POST with the proof sets the program cookie",
@@ -798,6 +825,41 @@ const recoverServer = await api("POST", { ...adaptBody, id: "77777777-7777-4777-
 const recoverBody = await recoverServer.json().catch(() => ({}));
 check("worker: a confirmed RECOVER is stored and activates the same 7-day adjustment that lightens the next load",
   recoverServer.status === 200 && recoverBody.events?.[0]?.kind === "recover" && recoverBody.events?.[0]?.reason === "recovery");
+// Audit FAIL 8075280330: the Worker journal allowlist accepts the Start-time
+// pivotAdjustment snapshot (strictly) so a started workout syncs and the
+// second device sees it. Before the fix the whole PATCH returned 400.
+const journalContextProof = await pageMeta(member, "journal-context");
+const journalRequest = async patch => {
+  const get = await send("/api/journal", {headers: {Cookie: member, "X-CGA-Journal-Context": journalContextProof}});
+  const revision = get.headers.get("x-cga-journal-revision");
+  await get.text();
+  return send("/api/journal", {method: "PATCH", headers: {Cookie: member, "X-CGA-Journal-Context": journalContextProof,
+    "Content-Type": "application/json", Origin: origin, "X-CGA-Journal-Revision": revision}, body: JSON.stringify(patch)});
+};
+const adjustStart = Date.now(), adjustEnd = adjustStart + 7 * DAY;
+const adjustRecord = (type, program = "cobalt") => ({workoutStartedAt: adjustStart, pivotAdjustment: {type, program, start: adjustStart, end: adjustEnd}});
+const journalBridge = await journalRequest({sessions: {"3-0": adjustRecord("bridge")}});
+const journalRecover = await journalRequest({sessions: {"3-1": adjustRecord("recover")}});
+const journalCarry = await journalRequest({sessions: {"3-2": adjustRecord("unload-carry")}});
+const journalRead = await send("/api/journal", {headers: {Cookie: member, "X-CGA-Journal-Context": journalContextProof}}).then(response => response.json());
+const journalInvalid = async adjustment => (await journalRequest({sessions: {"3-3": {workoutStartedAt: adjustStart,
+  pivotAdjustment: adjustment}}})).status;
+const badAdjustments = [
+  {type: "bogus", program: "cobalt", start: adjustStart, end: adjustEnd},
+  {type: "bridge", program: "not-a-program", start: adjustStart, end: adjustEnd},
+  {type: "recover", program: "cobalt", start: adjustStart, end: adjustStart},
+  {type: "bridge", program: "cobalt", start: adjustStart, end: adjustEnd, extra: true},
+  {type: "bridge", program: "cobalt", start: adjustStart},
+  {type: "bridge", program: "cobalt", start: "now", end: adjustEnd}
+];
+const invalidStatuses = [];
+for (const adjustment of badAdjustments) invalidStatuses.push(await journalInvalid(adjustment));
+check("worker: /api/journal PATCH accepts a Start-time pivotAdjustment for bridge, recover and unload-carry, keeps it on the server, and rejects malformed snapshots",
+  journalBridge.status === 200 && journalRecover.status === 200 && journalCarry.status === 200 &&
+  journalRead.sessions?.["3-0"]?.pivotAdjustment?.type === "bridge" && journalRead.sessions["3-0"].pivotAdjustment.program === "cobalt" &&
+  journalRead.sessions?.["3-1"]?.pivotAdjustment?.type === "recover" && journalRead.sessions?.["3-2"]?.pivotAdjustment?.type === "unload-carry" &&
+  invalidStatuses.every(status => status === 400));
+database.prepare("DELETE FROM training_logs WHERE user_id = ?").run(memberId + ":cobalt");
 const ignitionProof = await programProof(member, "ignition");
 const ignitionSwitch = await form("/programs", { p: "ignition", context: ignitionProof.proof }, member);
 const ignitionCookie = cookieOf(ignitionSwitch);
@@ -995,6 +1057,30 @@ if (bridgeLoaded) {
     bridgeBeforeSwitch === null && bridgeAfterSwitch?.program === "conjugate" &&
     bridgeSession.bridge === true && bridgeSession.exercises[0].sets === 3 && bridgeHome?.program === "conjugate" &&
     B.transitionKey("member-1:essentials") === "cga-pivot-transition:member-1" && B.transitionKey("member-1:conjugate") === "cga-pivot-transition:member-1");
+  // Audit FAIL 8075280330: a deep link /?pivot=bridge never activates a lighter
+  // week. Only the server-confirmed switch proof may activate it, for the
+  // active program only.
+  bridgeVm.programMeta.program = "cobalt";
+  B.clearTransition();
+  bridgeVm.location = {search: "?pivot=bridge", pathname: "/", hash: ""};
+  bridgeVm.history = {replaced: null, replaceState(_state, _title, url) { this.replaced = url; }};
+  bridgeVm.URLSearchParams = URLSearchParams;
+  const deepLink = await vm.runInContext(`(async () => {
+    cgaPivot.consumeSwitchRedirect();
+    const afterDeepLink = cgaPivot.transitionState(Date.now());
+    const cleaned = history.replaced;
+    const wrongProgram = cgaPivot.activateConfirmedSwitch({ok: true, type: "bridge", program: "rpe"});
+    const fake = cgaPivot.activateConfirmedSwitch({ok: false, type: "bridge", program: "cobalt"});
+    const afterNoProof = cgaPivot.transitionState(Date.now());
+    const confirmed = cgaPivot.activateConfirmedSwitch({ok: true, type: "bridge", program: "cobalt"});
+    const afterConfirmed = cgaPivot.transitionState(Date.now());
+    cgaPivot.clearTransition();
+    return {afterDeepLink, cleaned, wrongProgram, fake, afterNoProof, confirmed, afterConfirmed};
+  })()`, bridgeVm);
+  check("deep link /?pivot=bridge cleans the URL and changes no training state; only the server-confirmed proof for the active program turns the bridge on",
+    deepLink.afterDeepLink === null && deepLink.cleaned === "/" && deepLink.wrongProgram === false && deepLink.fake === false &&
+    deepLink.afterNoProof === null && deepLink.confirmed === true && deepLink.afterConfirmed?.type === "bridge" &&
+    deepLink.afterConfirmed?.program === "cobalt");
 }
 
 finish();

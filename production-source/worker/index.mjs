@@ -50,8 +50,22 @@ function journalPatchExpression(base,patch) {
   }
   return expression;
 }
+// PIVOT adjustment snapshot (Refs #259, audit FAIL 8075280330). Additive and
+// closed: only known adjustment types, known programs and a valid start/end.
+const pivotAdjustmentTypes = ["bridge", "recover", "unload-carry"];
+const validPivotAdjustment = value => object(value) &&
+  Object.keys(value).length === 4 && ["type", "program", "start", "end"].every(key => Object.hasOwn(value, key)) &&
+  safeRecord(value, {
+    type:entry => pivotAdjustmentTypes.includes(entry),
+    program:entry => typeof entry === "string" &&
+      (entry === "triphasic" || entry === "megan" || MEMBER_PROGRAMS.some(program => program.id === entry)),
+    start:entry => typeof entry === "number" && Number.isFinite(entry) && entry >= 0 && entry <= 4102444800000,
+    end:entry => typeof entry === "number" && Number.isFinite(entry) && entry > 0 && entry <= 4102444800000
+  }) && value.end > value.start;
 const session = value => safeRecord(value, {
   preFlight:validPreFlight,
+  // PIVOT decision captured at Start and kept for that workout only.
+  pivotAdjustment:validPivotAdjustment,
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
@@ -1124,10 +1138,16 @@ async function programsRoute(request,env,account,url){
   if(pivotEntry) await recordPivotConfirm(env,account.id,pivotEntry);
   const cookie=PROGRAM_COOKIE+"="+wanted+"."+await sessionCookieValue(env.SESSION_SECRET,`program:${account.id}:${wanted}`)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age="+SESSION_MAX_AGE;
   const destination=new URL(openSlot?`/?week=${openSlot.week}&day=${openSlot.day}`:"/",url);
-  if(pivotEntry?.bridge) destination.searchParams.set("pivot","bridge");
-  else if(pivotEntry?.unloadCarry) destination.searchParams.set("pivot","unload-carry");
+  const pivotType=pivotEntry?.bridge?"bridge":pivotEntry?.unloadCarry?"unload-carry":null;
+  if(pivotType) destination.searchParams.set("pivot",pivotType);
   const location=destination.pathname+destination.search;
-  return new Response(null,{status:303,headers:{...responseHeaders,"Location":location,"Set-Cookie":cookie}});
+  // A server-signed one-time cookie proves the switch was confirmed. The URL
+  // parameter alone never changes training state, so a deep link to
+  // /?pivot=bridge does nothing.
+  const headers=new Headers({...responseHeaders,"Location":location});
+  headers.append("Set-Cookie",cookie);
+  if(pivotType&&pivotEntry) headers.append("Set-Cookie",await pivotSwitchCookie(env.SESSION_SECRET,account.id,wanted,pivotType,pivotEntry.id));
+  return new Response(null,{status:303,headers});
  }
  const wanted=url.searchParams.get("p");
  if(wanted){
@@ -2611,6 +2631,16 @@ const worker = {
         return await achievements(request,env,userId,url,{program:resolved.program,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)});
       } catch {
         return json({error:"Achievements temporarily unavailable"}, 503);
+      }
+    }
+    if (url.pathname === "/api/pivot/switch") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (account.underage) return json({error:"Account held by the age gate"}, 403);
+      try {
+        return await pivotSwitchConsume(request, env, account, url);
+      } catch {
+        return json({ok:false}, 200);
       }
     }
     if (url.pathname === "/api/pivot") {

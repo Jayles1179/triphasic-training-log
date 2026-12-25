@@ -223,6 +223,39 @@ async function recordPivotConfirm(env, userId, entry) {
       AND dismissed_at IS NULL AND confirmed_at <= ?`)
     .bind(entry.id, userId, entry.id, entry.confirmedAt).run();
 }
+// One-time signed cookie left by a successful PIVOT switch confirmation.
+// GET /api/pivot/switch trades it (same account, same active program, recent
+// stored switch event) for the bridge or continued-unload choice, then clears
+// it. A deep link without this cookie never changes training state.
+const PIVOT_SWITCH_COOKIE = "cga_pivot_switch";
+const PIVOT_SWITCH_MAX_AGE = 900;
+async function pivotSwitchCookie(secret, accountId, program, type, eventId) {
+  const signature = await sessionCookieValue(secret, JSON.stringify(["pivot-switch-v1", accountId, program, type, eventId]));
+  return `${PIVOT_SWITCH_COOKIE}=${eventId}.${type}.${signature}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${PIVOT_SWITCH_MAX_AGE}`;
+}
+async function pivotSwitchConsume(request, env, account, url) {
+  if (request.method !== "GET") return json({error: "Method not allowed"}, 405);
+  const clear = `${PIVOT_SWITCH_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`;
+  const no = () => Response.json({ok: false}, {headers: {...responseHeaders, "Set-Cookie": clear}});
+  if (!account.member) return no();
+  const raw = cookieValue(request, PIVOT_SWITCH_COOKIE);
+  if (!raw || raw.length > 200) return no();
+  const [eventId, type, signature] = raw.split(".");
+  if (!/^[a-f0-9-]{36}$/.test(eventId ?? "") || !["bridge", "unload-carry"].includes(type) || !/^[A-Za-z0-9_-]{43}$/.test(signature ?? "")) return no();
+  const resolved = await resolveMemberProgram(request, env, account);
+  if (resolved.kind !== "one") return no();
+  const expected = await sessionCookieValue(env.SESSION_SECRET, JSON.stringify(["pivot-switch-v1", account.id, resolved.program, type, eventId]));
+  if (!constantTimeEqual(signature, expected)) return no();
+  await env.DB.prepare(pivotEventsTable).run();
+  const row = await env.DB.prepare("SELECT * FROM pivot_events WHERE user_id = ? AND event_id = ?").bind(account.id, eventId).first();
+  const confirmedAt = Date.parse(row?.confirmed_at ?? "");
+  const valid = row && row.kind === "switch" && row.target_program === resolved.program &&
+    (type === "bridge" ? !!row.bridge : !!row.unload_carry) &&
+    Number.isFinite(confirmedAt) && Date.now() - confirmedAt >= -60000 && Date.now() - confirmedAt <= PIVOT_SWITCH_MAX_AGE * 1000;
+  if (!valid) return no();
+  return Response.json({ok: true, type, program: resolved.program, eventId},
+    {headers: {...responseHeaders, "Set-Cookie": clear}});
+}
 async function pivotAPI(request, env, account, url) {
   await env.DB.prepare(pivotEventsTable).run();
   const context = await pivotContextFor(request, env, account);

@@ -772,22 +772,31 @@ const cgaPivot = (() => {
     return transitionState(now);
   }
   // After a real switch succeeds the program page redirects with the chosen
-  // adjustment. Activate it only here, then clean the URL.
+  // adjustment. A URL parameter is never trusted: deep links never change
+  // training state. The server holds a signed one-time cookie only after the
+  // member confirmed the switch and the switch succeeded. Ask the server for
+  // that proof, clean the URL, then activate only the server's answer.
   function consumeSwitchRedirect() {
     try {
       if (typeof location === "undefined" || typeof URLSearchParams === "undefined") return;
       const params = new URLSearchParams(location.search || "");
-      const type = params.get("pivot");
-      if (!["bridge", "unload-carry"].includes(type)) return;
-      const program = activeProgram();
-      if (!program) return;
-      activateTransition({ type, program });
+      if (!params.has("pivot")) return;
       params.delete("pivot");
       const query = params.toString();
       if (typeof history !== "undefined" && typeof history.replaceState === "function") {
         history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + (location.hash || ""));
       }
     } catch { /* URL state is best-effort and never blocks boot */ }
+  }
+  // Apply the server's answer after a confirmed switch. A URL parameter alone
+  // is never enough: the program must match the active one and the server
+  // must have returned a proof for the stored switch event.
+  function activateConfirmedSwitch(body) {
+    if (!body || body.ok !== true || !["bridge", "unload-carry"].includes(body.type) || !body.program) return false;
+    const program = activeProgram();
+    if (!program || program !== body.program) return false;
+    activateTransition({ type: body.type, program: body.program });
+    return true;
   }
   // Global hooks used by unload.js for the bridge/recovery load rule.
   if (typeof globalThis !== "undefined") {
@@ -821,7 +830,7 @@ const cgaPivot = (() => {
     validateProgram, switchOptions, bridgePlan, recommend, triage,
     followUpState, followUpRoute, validateConfirm, followUpSubmission, dismissSubmission,
     transitionState, activateTransition, clearTransition, bridgeState, transitionActive, transitionKey,
-    captureTransition, adjustmentFor, consumeSwitchRedirect
+    captureTransition, adjustmentFor, consumeSwitchRedirect, activateConfirmedSwitch
   };
 })();
 if (typeof module !== "undefined") module.exports = cgaPivot;
