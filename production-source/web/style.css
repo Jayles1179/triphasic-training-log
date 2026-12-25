@@ -1890,3 +1890,19 @@ body.cga-coach-sheet .cga-coach-body{flex:1 1 auto;min-height:0;overflow-y:auto;
 .cga-coach-x{position:absolute;top:8px;right:10px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--line,#45607A);background:transparent;color:inherit;font:inherit;font-size:1.1rem;font-weight:800;cursor:pointer;z-index:3}
 .cga-coach-x:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:2px}
 body.cga-coach-sheet .pulse-pt-bubble:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:3px}
+
+/* R3 (#260): the conflict review is a readable fixed panel, not a one-line
+   header status. Text wraps, each exercise gets its own row, and the panel
+   scrolls when the two versions are long. Choices stay at least 44px. */
+#journal-status.journal-conflict-open{position:fixed;z-index:130;left:50%;top:8px;transform:translateX(-50%);width:min(560px,calc(100% - 16px));max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;text-align:left;white-space:normal;overflow-wrap:anywhere;text-overflow:clip;background:#0C1828;color:#FFFFFF;border:1px solid #65B8F4;border-radius:12px;padding:12px;font-size:.88rem;line-height:1.45;box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#journal-status.journal-conflict-open .journal-version-summary{margin:4px 0 10px;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.journal-version-summary p.journal-summary-line{margin:0 0 4px;white-space:normal;overflow-wrap:anywhere}
+.journal-version-summary p.journal-exercise-line{margin:0 0 4px;padding-left:8px;border-left:2px solid #65B8F4;white-space:normal;overflow-wrap:anywhere}
+.journal-version-summary p.journal-note-line{white-space:pre-wrap;overflow-wrap:anywhere}
+#journal-status.journal-conflict-open .journal-choice-warning{margin:10px 0 6px;white-space:normal;overflow-wrap:anywhere;color:#FFFFFF}
+#journal-status.journal-conflict-open details{margin:8px 0 12px;min-width:0}
+#journal-status.journal-conflict-open summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+#journal-status.journal-conflict-open button{display:block;width:100%;min-height:44px;margin:8px 0 0;padding:10px 12px;border-radius:8px;border:1px solid #65B8F4;background:#132A42;color:#FFFFFF;font-weight:700;text-align:center}
+#journal-status.journal-conflict-open button[aria-pressed="true"]{background:#65B8F4;color:#0C1828}
+#journal-status.journal-conflict-open button:disabled{opacity:.55}
+#journal-status.journal-conflict-open a{display:inline-block;min-height:44px;padding:10px 0}

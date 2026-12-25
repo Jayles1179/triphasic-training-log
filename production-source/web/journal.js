@@ -155,20 +155,20 @@ function journalSavedTime(record){
  }
  return "no saved time";
 }
-function journalRecordSummary(field,key,record,remote){
+function journalRecordLines(field,key,record,remote){
  if(field!=="sessions"){
-  if(record===undefined)return `Conditioning entry ${key}: no record saved in this version.`;
-  if(!journalObject(record))return `Conditioning entry ${key}: saved record is not readable.`;
+  if(record===undefined)return [{kind:"detail",text:`Conditioning entry ${key}: no record saved in this version.`}];
+  if(!journalObject(record))return [{kind:"detail",text:`Conditioning entry ${key}: saved record is not readable.`}];
   const bits=[];if(record.activity)bits.push(String(record.activity));if(record.minutes)bits.push(`${record.minutes} minutes`);
-  return `Conditioning entry ${key}: ${bits.length?bits.join(", "):"saved entry"} · Last saved: ${journalSavedTime(record)}`;
+  return [{kind:"detail",text:`Conditioning entry ${key}: ${bits.length?bits.join(", "):"saved entry"}`},{kind:"detail",text:`Last saved: ${journalSavedTime(record)}`}];
  }
  const slot=/^(\d+)-(\d+)$/.exec(key),week=slot?Number(slot[1])+1:null,day=slot?Number(slot[2])+1:null;
- const parts=[`Program: ${journalProgramName(record?.program??remote?.program)}`,week&&day?`Week ${week}, Day ${day}`:`Workout ${key}`];
- if(record===undefined)parts.push("No record saved in this version.");
- else if(!journalObject(record))parts.push("Saved record is not readable.");
+ const lines=[{kind:"detail",text:`Program: ${journalProgramName(record?.program??remote?.program)}`},{kind:"detail",text:week&&day?`Week ${week}, Day ${day}`:`Workout ${key}`}];
+ if(record===undefined)lines.push({kind:"detail",text:"No record saved in this version."});
+ else if(!journalObject(record))lines.push({kind:"detail",text:"Saved record is not readable."});
  else{
   const sets=journalObject(record.sets)?record.sets:{},names=Object.keys(sets);
-  if(!names.length)parts.push("Exercises: none logged","Sets: 0");
+  if(!names.length)lines.push({kind:"detail",text:"Exercises: none logged"},{kind:"detail",text:"Sets: 0"});
   else{
    let total=0;const rows=[];
    for(const name of names){
@@ -183,13 +183,20 @@ function journalRecordSummary(field,key,record,remote){
     });
     rows.push(`${journalExerciseName(name)} (${entries.length} ${entries.length===1?"set":"sets"}${details.length?` — ${details.join("; ")}`:""})`);
    }
-   parts.push(`Exercises: ${names.length}`,...rows,`Sets: ${total}`);
+   lines.push({kind:"detail",text:`Exercises: ${names.length}`},...rows.map(text=>({kind:"exercise",text})),{kind:"detail",text:`Sets: ${total}`});
   }
-  if(typeof record.note==="string"&&record.note.trim())parts.push(`Note: ${record.note}`);
-  if(record.finished)parts.push("Finished");
-  parts.push(`Last saved: ${journalSavedTime(record)}`);
+  if(typeof record.note==="string"&&record.note.trim())lines.push({kind:"note",text:`Note: ${record.note}`});
+  if(record.finished)lines.push({kind:"detail",text:"Finished"});
+  lines.push({kind:"detail",text:`Last saved: ${journalSavedTime(record)}`});
  }
- return parts.join(" · ");
+ return lines;
+}
+function journalSummaryElement(field,key,record,remote){
+ const box=document.createElement("div");box.className="journal-version-summary";
+ for(const line of journalRecordLines(field,key,record,remote)){
+  const row=document.createElement("p");row.className=`journal-summary-line journal-${line.kind}-line`;row.textContent=line.text;box.append(row);
+ }
+ return box;
 }
 function showJournalResolution(conflicts,remote,revision){
  const originalPairs=[...journalUnresolved,...conflicts.filter(c=>!journalUnresolved.some(old=>journalSameConflict(old,c)))];
@@ -198,6 +205,7 @@ function showJournalResolution(conflicts,remote,revision){
  }
  journalUnresolved=structuredClone(originalPairs);
  if(!journalHold("Sync paused: saved log changed. Review each conflicting workout. The original local and server versions are retained on this device.",true))return;
+ journalStatus.classList.add("journal-conflict-open");
  const list=document.createElement("div");list.setAttribute("role","group");list.setAttribute("aria-label","Resolve saved workout conflicts");
  const choices=new Map();
  for(const conflict of conflicts){
@@ -205,15 +213,15 @@ function showJournalResolution(conflicts,remote,revision){
   const label=conflict.field==="sessions"?(slot?`Week ${Number(slot[1])+1}, Day ${Number(slot[2])+1}`:`workout ${conflict.key}`):`conditioning entry ${conflict.key}`;
   const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=`Review ${label}`;details.append(summary);
   for(const [headingText,value] of [["Saved on server",conflict.remote],["Saved on this device",conflict.local]]){
-   const heading=document.createElement("p"),data=document.createElement("p");heading.textContent=headingText;data.className="journal-version-summary";
-   data.textContent=journalRecordSummary(conflict.field,conflict.key,value,remote);details.append(heading,data);
+   const heading=document.createElement("p");heading.textContent=headingText;
+   details.append(heading,journalSummaryElement(conflict.field,conflict.key,value,remote));
   }
   const original=journalUnresolved.find(c=>journalSameConflict(c,conflict));
   if(original&&(!journalEqual(original.local,conflict.local)||!journalEqual(original.remote,conflict.remote))){
    const prior=document.createElement("details"),title=document.createElement("summary");title.textContent="Original conflict copies (before later changes)";prior.append(title);
    for(const [headingText,value] of [["Original device version",original.local],["Original server version",original.remote]]){
-    const heading=document.createElement("p"),data=document.createElement("p");heading.textContent=headingText;data.className="journal-version-summary";
-    data.textContent=journalRecordSummary(conflict.field,conflict.key,value,remote);prior.append(heading,data);
+    const heading=document.createElement("p");heading.textContent=headingText;
+    prior.append(heading,journalSummaryElement(conflict.field,conflict.key,value,remote));
    }details.append(prior);
   }
   const warning=document.createElement("p");warning.className="journal-choice-warning";
@@ -250,7 +258,7 @@ function showJournalResolution(conflicts,remote,revision){
 let journalContextHeld=false;
 function journalHold(message,conflict=false){
  journalContextHeld=true;
- if(conflict)journalConflict=true;
+ if(conflict)journalConflict=true;else journalStatus.classList.remove("journal-conflict-open");
  const stored=saveJournalCache();
  journalStatus.textContent=stored?message+" ":"Sync paused. Keep this tab open; edits could not be saved to device storage. ";
  const support=document.createElement("a");support.href="https://cgaathletics.fit/support";support.textContent="Get help with saved edits.";
@@ -304,6 +312,7 @@ function scheduleJournalSync(delay = 500) {
 async function synchronizeJournal() {
   if (previewMode) {
     journalReady = true;
+    journalStatus.classList.remove("journal-conflict-open");
     journalStatus.textContent = "Control-room preview — nothing here is saved.";
     return;
   }
@@ -330,7 +339,7 @@ async function synchronizeJournal() {
     const needsBase=!!journalPageContext&&(!journalRevisionToken||journalConflict);
     const write=changed&&!needsBase;
     if(write&&journalPageContext){const stored=structuredClone(patch);if(!journalAttempts.some(attempt=>journalEqual(attempt,stored))){journalAttempts.push(stored);saveJournalCache();}}
-    if (changed || !journalReady) journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";
+    if (changed || !journalReady){journalStatus.classList.remove("journal-conflict-open");journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";}
     // Abort the network request where Fetch's native Request is available.
     // The deadline also covers the response body and older browser shims.
     const controller = typeof Request === "function" && typeof AbortController === "function" ?
@@ -418,6 +427,7 @@ async function synchronizeJournal() {
     saveJournalCache();
     const chainCapped = (more || cleared) && ++syncChain > 3;
     if (!more && !cleared) syncChain = 0;
+    journalStatus.classList.remove("journal-conflict-open");
     journalStatus.textContent = (more || cleared) && !chainCapped ? "Syncing your log…" : "Log synced";
     refreshSyncedJournal();
     if (changed && activeTab() === "trainer") trainerLoad(true);
@@ -455,6 +465,7 @@ async function synchronizeJournal() {
     if (error.message === "401" && window.location.pathname !== "/signin" && !journalPageContext) {
       window.location.assign("/signin");
     }
+    journalStatus.classList.remove("journal-conflict-open");
     journalStatus.textContent = error.message === "401" ?
       "Sign in again to sync your log." : storageAvailable ?
       "Sync paused. Edits are saved on this device." : "Sync unavailable. Keep this tab open to protect unsaved edits.";
@@ -495,7 +506,7 @@ document.addEventListener("click",event=>{
   Object.values(r.sets??{}).some(group=>group&&Object.keys(group).length)));
  const sync=globalThis.cgaJournalSyncState();
  if(live||sync.syncing||sync.dirty||sync.pendingResets||sync.storageUnavailable||journalContextHeld){
-  event.preventDefault();journalStatus.textContent="Finish or reset your workout and sync saved edits before switching programs.";
+  event.preventDefault();journalStatus.classList.remove("journal-conflict-open");journalStatus.textContent="Finish or reset your workout and sync saved edits before switching programs.";
  }
 });
 window.addEventListener("online", () => scheduleJournalSync(0));
