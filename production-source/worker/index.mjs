@@ -146,7 +146,10 @@ const session = value => safeRecord(value, {
     "conj-board-press", "conj-paused-bench", "conj-close-grip-incline", "conj-test-bench",
     "conj-test-deadlift"].includes(value),
   meTopLoad:value => metric(value) && Number(value) > 0 && Number(value) <= 2000,
-  meTopReps:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 5,
+  // The ME top set records the real clean rep count. The reps box accepts
+  // 0-100, so a top set above the 5-rep target (for example 6 reps) must
+  // sync instead of rejecting the whole journal write.
+  meTopReps:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 100,
   meResult:value => ["clean", "grinder", "missed", "shutdown"].includes(value),
   deWaveWeek:value => metric(value) && Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 8,
   maxesUsed:value => safeRecord(value, {
