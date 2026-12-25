@@ -126,13 +126,31 @@ const trainerProgramPriority = {
   cobalt:"Keep every rep through the full stretched range with a slow lowering; add load only when all sets reach the rep target within the effort cap. Stretched half reps are optional and HIGH-day only.",
   tut:"Hold the prescribed tempo on every rep; add load only where the full tempo held."
 };
+const trainerBandRpeLimits = {high:8, mid:7, low:6};
+function trainerRpeLimit(workout) {
+  const explicit = Number(workout?.rpeLimit);
+  if (Number.isFinite(explicit) && explicit >= 1 && explicit <= 10) return explicit;
+  return trainerBandRpeLimits[String(workout?.band ?? "").toLowerCase()] ?? 8;
+}
 function trainerRecentSignals(recent) {
   const window = recent.slice(0,3);
   const highEffort = window.filter(w => {
-    const setEfforts = (w.exercises ?? []).flatMap(e => (e.sets ?? []).map(set => Number(set.rpe))).filter(n => n >= 1 && n <= 10);
+    const limit = trainerRpeLimit(w);
+    const rated = (w.exercises ?? []).flatMap(e => {
+      const exerciseLimit = [e?.rpeLimit, e?.cap].map(Number).find(n => Number.isFinite(n) && n >= 1 && n <= 10);
+      return (e.sets ?? []).map(set => {
+        const rpe = Number(set?.rpe);
+        if (!(rpe >= 1 && rpe <= 10)) return null;
+        const setLimit = [set?.rpeLimit, set?.cap].map(Number).find(n => Number.isFinite(n) && n >= 1 && n <= 10);
+        return {rpe, limit:setLimit ?? exerciseLimit ?? limit};
+      }).filter(Boolean);
+    });
     const sessionEffort = Number(w.effort);
-    return (sessionEffort >= 8 && sessionEffort <= 10) ||
-      (setEfforts.length >= 2 && setEfforts.reduce((sum,n)=>sum+n,0)/setEfforts.length >= 8);
+    const sessionOver = sessionEffort >= 1 && sessionEffort <= 10 && sessionEffort > limit;
+    const setAverageOver = rated.length >= 2 &&
+      rated.reduce((sum, entry) => sum + entry.rpe, 0) / rated.length >
+      rated.reduce((sum, entry) => sum + entry.limit, 0) / rated.length;
+    return sessionOver || setAverageOver;
   }).length;
   const lowReadiness = window.filter(w => w.band === "low").length;
   return {highEffort, lowReadiness, count:window.length, caution:highEffort >= 2 || lowReadiness >= 2};
@@ -156,7 +174,7 @@ function trainerPlan(profile, program, workouts, context = {}) {
     : "";
   const signals = trainerRecentSignals(recent);
   const signalNote = [
-    signals.highEffort >= 2 ? signals.highEffort + " of your last " + signals.count + " sessions recorded high effort (8/10 or above)." : "",
+    signals.highEffort >= 2 ? signals.highEffort + " of your last " + signals.count + " sessions recorded high effort (above the prescribed RPE limit)." : "",
     signals.lowReadiness >= 2 ? signals.lowReadiness + " of your last " + signals.count + " sessions used the LOW readiness tier." : ""
   ].filter(Boolean).join(" ");
   const evidence = [durationNote, movementNote, signalNote].filter(Boolean).join(" ");
