@@ -275,6 +275,9 @@ function queueJournalReset(key) {
 }
 let syncTimer;
 let syncInFlight = false;
+// A4 (#260): a failed save or read keeps the warning in place while the next
+// attempt runs, and clears it only when the log reaches "Log synced".
+let journalSyncFailed = false;
 let renderSyncedJournal = false;
 // Consecutive immediate re-syncs triggered by a still-dirty delta. If
 // the server keeps normalizing a field the client keeps sending, the
@@ -313,6 +316,7 @@ function scheduleJournalSync(delay = 500) {
 async function synchronizeJournal() {
   if (previewMode) {
     journalReady = true;
+    journalSyncFailed = false;
     journalStatus.classList.remove("journal-conflict-open","journal-action");
     journalStatus.textContent = "Control-room preview — nothing here is saved.";
     return;
@@ -341,7 +345,13 @@ async function synchronizeJournal() {
     const needsBase=!!journalPageContext&&(!journalRevisionToken||journalConflict);
     const write=changed&&!needsBase;
     if(write&&journalPageContext){const stored=structuredClone(patch);if(!journalAttempts.some(attempt=>journalEqual(attempt,stored))){journalAttempts.push(stored);saveJournalCache();}}
-    if (changed || !journalReady){journalStatus.classList.remove("journal-conflict-open","journal-action");journalStatus.textContent = changed ? "Syncing your log…" : "Loading your saved log…";}
+    if (changed || !journalReady){
+      const keepWarning=journalSyncFailed||journalConflict||journalStorageFailed()||journalContextHeld;
+      if(!keepWarning)journalStatus.classList.remove("journal-conflict-open","journal-action");
+      journalStatus.textContent = journalSyncFailed ?
+        (journalStorageFailed() ? "Retrying sync. Keep this tab open to protect unsaved edits." : "Retrying sync. Edits are saved on this device.") :
+        changed ? "Syncing your log…" : "Loading your saved log…";
+    }
     // Abort the network request where Fetch's native Request is available.
     // The deadline also covers the response body and older browser shims.
     const controller = typeof Request === "function" && typeof AbortController === "function" ?
@@ -429,8 +439,18 @@ async function synchronizeJournal() {
     saveJournalCache();
     const chainCapped = (more || cleared) && ++syncChain > 3;
     if (!more && !cleared) syncChain = 0;
-    journalStatus.classList.remove("journal-conflict-open","journal-action");
-    journalStatus.textContent = (more || cleared) && !chainCapped ? "Syncing your log…" : "Log synced";
+    const settled = (!more && !cleared) || chainCapped;
+    if (settled) {
+      journalSyncFailed = false;
+      journalStatus.classList.remove("journal-conflict-open","journal-action");
+      journalStatus.textContent = "Log synced";
+    } else {
+      // Still syncing: keep a warning that is already showing until Log synced.
+      journalStatus.classList.remove("journal-conflict-open");
+      if (journalSyncFailed) journalStatus.classList.add("journal-action");
+      else journalStatus.classList.remove("journal-action");
+      journalStatus.textContent = "Syncing your log…";
+    }
     refreshSyncedJournal();
     if (changed && activeTab() === "trainer") trainerLoad(true);
     if ((more || cleared) && !chainCapped) scheduleJournalSync(Object.keys(pendingJournalResets).length ? 500 : 0);
@@ -467,6 +487,7 @@ async function synchronizeJournal() {
     if (error.message === "401" && window.location.pathname !== "/signin" && !journalPageContext) {
       window.location.assign("/signin");
     }
+    journalSyncFailed = true;
     journalStatus.classList.remove("journal-conflict-open");
     journalStatus.classList.add("journal-action");
     journalStatus.textContent = error.message === "401" ?
@@ -548,18 +569,28 @@ function journalNoticeText() {
   if (journalStorageFailed() || text.includes("Keep this tab open")) return "Edits not saved on this device — tap for details";
   if (/Sign-in expired|Sign in again/i.test(text)) return "Sign-in expired — tap for details";
   if (/context changed/i.test(text)) return "Training context changed — tap for details";
+  if (/Retrying sync/i.test(text)) return "Retrying sync — tap for details";
   if (/Sync paused/i.test(text)) return "Sync paused — tap for details";
   return "Log needs attention — tap for details";
 }
 globalThis.cgaJournalActionInfo = () => ({
   active: journalActionNeeded(),
   storageFailed: journalStorageFailed(),
-  conflict: journalConflict || journalStatus.classList.contains("journal-conflict-open")
+  conflict: journalConflict || journalStatus.classList.contains("journal-conflict-open"),
+  retrying: journalSyncFailed
 });
 globalThis.cgaJournalStorageFailed = journalStorageFailed;
 globalThis.cgaJournalFinishCopy = () => {
   const info = globalThis.cgaJournalActionInfo();
-  if (!info.active) return {eyebrow: "✓ Saved to your log", saved: "Session saved and syncing to your journal. Tap ✕ to close."};
+  if (!info.active) {
+    const sync = typeof globalThis.cgaJournalSyncState === "function" ? globalThis.cgaJournalSyncState() : null;
+    // Say saved only when there are no unsynced edits and no save is running.
+    if (sync && (sync.syncing || sync.dirty || sync.pendingResets)) return {
+      eyebrow: "⏳ Saving your log",
+      saved: "Workout finished on this device and saving to your journal. Tap ✕ to close."
+    };
+    return {eyebrow: "✓ Saved to your log", saved: "Session saved and syncing to your journal. Tap ✕ to close."};
+  }
   if (info.storageFailed) return {
     eyebrow: "⚠ Not saved to device storage",
     saved: "Workout finished but not saved on this device and not yet synced. Keep this tab open; edits could not be saved to device storage."
@@ -585,11 +616,10 @@ function journalNoticeHost() {
   if (journalFinishMode()) {
     const screen = document.querySelector("#cga-end-screen");
     if (!screen) return null;
-    // On the Session notes step the notice sits in the scroll flow above the
-    // notes textarea, so it can never overlap the box or the fixed controls.
-    if (document.body.classList.contains("cga-end-notes"))
-      return screen.querySelector(".cga-end-scroll") || screen.querySelector(".cga-end-inner") || screen;
-    return screen;
+    // On both finish steps the notice sits in the scroll flow below the
+    // heading and above the cards or notes textarea. It takes its own space,
+    // so one- and two-line text can never cover a card, field or control.
+    return screen.querySelector(".cga-end-scroll") || screen.querySelector(".cga-end-inner") || screen;
   }
   if (document.body.classList.contains("cga-takeover") || document.body.classList.contains("cga-lookback")) return document.body;
   return null;
@@ -626,16 +656,6 @@ function createJournalDock() {
 function journalRestoreStatus() {
   if (journalHeaderSlot && journalStatus.parentElement !== journalHeaderSlot) journalHeaderSlot.append(journalStatus);
 }
-function positionFinishNoticeDock(dock) {
-  if (!journalFinishMode() || document.body.classList.contains("cga-end-notes")) { dock.style.removeProperty("--journal-notice-top"); return; }
-  const screen = document.querySelector("#cga-end-screen");
-  const head = screen?.querySelector(".cga-end-head");
-  const close = screen?.querySelector(".cga-end-close");
-  const bottom = Math.max(head?.getBoundingClientRect().bottom ?? 0, close?.getBoundingClientRect().bottom ?? 0);
-  const top = Math.max(8, Math.min(bottom + 8, innerHeight - 80));
-  const value = top + "px";
-  if (dock.style.getPropertyValue("--journal-notice-top") !== value) dock.style.setProperty("--journal-notice-top", value);
-}
 function updateFinishJournalCopy() {
   const screen = document.querySelector("#cga-end-screen.cga-end-summary");
   if (!screen) return;
@@ -651,16 +671,16 @@ function syncJournalNotice() {
   updateFinishJournalCopy();
   const host = active ? journalNoticeHost() : null;
   if (!active || !host) {
-    if (journalDock) { journalDock.hidden = true; journalDock.style.removeProperty("--journal-notice-top"); }
+    if (journalDock) journalDock.hidden = true;
     journalNoticeExpanded = false;
     journalNoticeHostEl = null;
     journalRestoreStatus();
     return;
   }
   const dock = createJournalDock();
-  const notesMode = document.body.classList.contains("cga-end-notes");
+  const finishFlowMode = journalFinishMode();
   if (journalNoticeHostEl !== host) { journalNoticeExpanded = false; journalNoticeHostEl = host; }
-  if (notesMode) {
+  if (finishFlowMode) {
     if (dock.parentElement !== host) host.prepend(dock);
   } else if (dock.parentElement !== document.body) {
     document.body.insertBefore(dock, document.body.firstChild);
@@ -676,7 +696,6 @@ function syncJournalNotice() {
     if (!journalPanel.hidden) journalPanel.hidden = true;
     journalRestoreStatus();
   }
-  positionFinishNoticeDock(dock);
 }
 function queueJournalNotice() {
   if (journalNoticeQueued) return;

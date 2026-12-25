@@ -1033,3 +1033,435 @@ test("real Chromium 320 and 390: Session notes notice stays above the textarea a
     cleanup();
   }
 });
+// Shared Chromium page helper for the A4 and summary A3 gates. It creates its
+// own local preview, Chromium instance and clean synthetic server journal.
+async function setupA4Page(prefix) {
+  assert.ok(browser, "Chrome/Chromium must be installed for the A4 finish and sync layout gates");
+  const port = await freePort(), debugPort = await freePort();
+  const origin = "http://127.0.0.1:" + port;
+  const profile = mkdtempSync(join(tmpdir(), prefix));
+  let preview, chrome, ws;
+  const logs = [];
+  const cleanup = () => {
+    try { ws?.close(); } catch {}
+    try { chrome?.kill("SIGKILL"); } catch {}
+    try { preview?.kill("SIGKILL"); } catch {}
+    try { rmSync(profile, {recursive: true, force: true}); } catch {}
+  };
+  try {
+    preview = spawn(process.execPath, [join(root, "local-preview.mjs"), String(port)], {cwd: sourceDir, stdio: ["ignore", "pipe", "pipe"]});
+    preview.stdout.on("data", d => logs.push(String(d)));
+    preview.stderr.on("data", d => logs.push(String(d)));
+    await waitFor("local preview", () => logs.join("").includes(origin) || preview.exitCode !== null);
+    assert.equal(preview.exitCode, null, "preview exited early: " + logs.join(""));
+    chrome = spawn(browser, [
+      "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
+      "--remote-debugging-port=" + debugPort, "--user-data-dir=" + profile, "about:blank"
+    ], {stdio: "ignore"});
+    await waitFor("Chromium debugging endpoint", async () => {
+      const response = await fetch("http://127.0.0.1:" + debugPort + "/json/list");
+      return response.ok;
+    });
+    const targets = await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json();
+    const target = targets.find(t => t.type === "page");
+    assert.ok(target?.webSocketDebuggerUrl, "Chromium page target");
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+    let sequence = 0;
+    const pending = new Map();
+    ws.onmessage = event => {
+      const message = JSON.parse(event.data);
+      if (message.id && pending.has(message.id)) {
+        const {resolve, reject} = pending.get(message.id);
+        pending.delete(message.id);
+        if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
+      }
+    };
+    const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++sequence;
+      pending.set(id, {resolve, reject});
+      ws.send(JSON.stringify({id, method, params}));
+    });
+    const evaluate = async expression => {
+      const result = await cdp("Runtime.evaluate", {expression, awaitPromise: true, returnByValue: true});
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+      return result.result.value;
+    };
+    await cdp("Page.enable");
+    await cdp("Runtime.enable");
+    await cdp("Network.enable");
+    await cdp("Network.setBypassServiceWorker", {bypass: true});
+    const statusText = () => evaluate("document.querySelector('#journal-status')?.textContent ?? ''");
+
+    const bootFresh = async (width, height) => {
+      await cdp("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: true});
+      await cdp("Network.clearBrowserCookies");
+      await cdp("Page.navigate", {url: origin + "/"});
+      await waitFor("app shell", async () => (await evaluate("document.readyState")) === "complete" &&
+        await evaluate("!!document.querySelector('meta[name=\"journal-context\"]') && !!document.querySelector('#journal-status')"));
+      const context = await evaluate("document.querySelector('meta[name=\"journal-context\"]').content");
+      const apiHeaders = {"X-CGA-Journal-Context": context, Origin: origin};
+      const current = await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"});
+      const revision = current.headers.get("x-cga-journal-revision");
+      const data = await current.json();
+      const reset = {sessions: {}, conditioning: {}};
+      for (const key of Object.keys(data.sessions ?? {})) reset.sessions[key] = null;
+      for (const key of Object.keys(data.conditioning ?? {})) reset.conditioning[key] = null;
+      if (Object.keys(reset.sessions).length || Object.keys(reset.conditioning).length) {
+        const cleared = await fetch(origin + "/api/journal", {
+          method: "PATCH",
+          headers: {...apiHeaders, "Content-Type": "application/json", "X-CGA-Journal-Revision": revision},
+          body: JSON.stringify(reset)
+        });
+        assert.equal(cleared.status, 200, "reset synthetic server journal: " + await cleared.text());
+      }
+      const clearScript = await cdp("Page.addScriptToEvaluateOnNewDocument", {source: "try{localStorage.clear();}catch{}"});
+      await cdp("Page.reload", {ignoreCache: true});
+      await waitFor("initial synced log", async () => /Log synced/.test(await statusText()), 30000);
+      await cdp("Page.removeScriptToEvaluateOnNewDocument", {identifier: clearScript.identifier});
+      await evaluate("document.querySelector('#start-workout').click(); true");
+      await waitFor("Pre-Flight check", async () => await evaluate("!!document.querySelector('[data-preflight-skip]')"));
+      await evaluate("document.querySelector('[data-preflight-skip]').click(); true");
+      await waitFor("workout takeover", async () => await evaluate("document.body.classList.contains('cga-takeover') && !!document.querySelector('.set-card.up-next')"));
+      await waitFor("journal synced after start", async () => /Log synced/.test(await statusText()), 30000);
+      await sleep(120);
+      return {apiHeaders};
+    };
+
+    const openNotesThenSummary = async () => {
+      await evaluate("document.querySelector('[data-cga-finish]').click(); true");
+      await waitFor("finish menu", async () => await evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
+      await evaluate("document.querySelector('[data-cga-menu-finish]').click(); true");
+      await waitFor("Session notes step", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-notes')"));
+      await evaluate("document.querySelector('#cga-end-screen #finish').click(); true");
+      await waitFor("summary screen", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-summary') && !!document.querySelector('#cga-end-screen .cga-end-saved')"));
+      return evaluate("true");
+    };
+
+    return {origin, evaluate, statusText, bootFresh, openNotesThenSummary, cleanup};
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
+}
+
+// A3/A4 (#260): the finish summary notice sits in the scroll flow below the
+// heading and above the metric cards. At 320x568 and 390x844 a one-line notice
+// and a two-line notice must not intersect any summary card, the heading, the
+// close button or any button, and must keep the card labels readable.
+test("real Chromium 320 and 390: finish summary notice stays in flow above cards and clear of heading, close and buttons", async () => {
+  const page = await setupA4Page("cga-summary-notice-");
+  const {origin, evaluate, bootFresh, openNotesThenSummary} = page;
+  try {
+    const scenarios = [
+      {name: "lost connection", notice: /Sync paused|Retrying sync/},
+      {name: "storage failure", notice: /Edits not saved on this device/}
+    ];
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      for (const scenario of scenarios) {
+        const label = `${width}x${height} summary ${scenario.name}`;
+        const {apiHeaders} = await bootFresh(width, height);
+        if (scenario.name === "lost connection") {
+          await evaluate(`(()=>{
+            window.__cgOrigFetch=window.fetch;
+            window.fetch=(input,init={})=>{
+              const url=typeof input==="string"?input:input.url;
+              if(url.includes("/api/journal"))return Promise.reject(new TypeError("Failed to fetch"));
+              return window.__cgOrigFetch(input,init);
+            };
+            return synchronizeJournal();
+          })()`);
+        } else {
+          await evaluate(`(()=>{
+            window.__cgOrigSetItem=Storage.prototype.setItem;
+            Storage.prototype.setItem=function(){throw new DOMException("QuotaExceededError","QuotaExceededError");};
+            window.__cgOrigFetch=window.fetch;
+            window.fetch=(input,init={})=>{
+              const url=typeof input==="string"?input:input.url;
+              if(url.includes("/api/journal"))return Promise.resolve(new Response(JSON.stringify({error:"unauthorized"}),{status:401,headers:{"Content-Type":"application/json"}}));
+              return window.__cgOrigFetch(input,init);
+            };
+            return synchronizeJournal();
+          })()`);
+        }
+        await waitFor(scenario.name + " workout notice", async () => {
+          try {
+            return await evaluate(`(()=>{const d=document.querySelector('#journal-action-dock');return !!d&&!d.hidden&&${scenario.notice}.test(document.querySelector('#journal-action-notice-text')?.textContent??'');})()`);
+          } catch { return false; }
+        }, 15000);
+        await openNotesThenSummary();
+        await waitFor("summary notice visible", async () => {
+          try {
+            return await evaluate(`(()=>{
+              const d=document.querySelector('#journal-action-dock');
+              const screen=document.querySelector('#cga-end-screen.cga-end-summary');
+              const scroll=screen?.querySelector('.cga-end-scroll');
+              return !!d&&!d.hidden&&!!scroll&&d.parentElement===scroll&&${scenario.notice}.test(document.querySelector('#journal-action-notice-text')?.textContent??'');
+            })()`);
+          } catch { return false; }
+        }, 15000);
+        await sleep(150);
+
+        const result = await evaluate(`(()=>{
+          const errors=[], W=innerWidth, H=innerHeight;
+          const screen=document.querySelector('#cga-end-screen.cga-end-summary');
+          const dock=document.querySelector('#journal-action-dock');
+          const notice=document.querySelector('#journal-action-notice');
+          const scroll=screen?.querySelector('.cga-end-scroll');
+          const head=screen?.querySelector('.cga-end-head');
+          const title=screen?.querySelector('#cga-end-title');
+          const close=screen?.querySelector('[data-cga-end-close]');
+          const cards=[...screen?.querySelectorAll('.cga-end-metric')??[]];
+          const metrics=screen?.querySelector('.cga-end-metrics');
+          const visible=el=>{if(!el)return false;const cs=getComputedStyle(el),r=el.getBoundingClientRect();return cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0&&r.height>0;};
+          const overlap=(a,b)=>!(a.right<=b.left+1||a.left>=b.right-1||a.bottom<=b.top+1||a.top>=b.bottom-1);
+          const hitIs=(el,x,y)=>{const hit=document.elementFromPoint(x,y);return hit&&(hit===el||el.contains(hit));};
+          if(!screen)return {errors:['summary screen missing'],W,H};
+          if(!dock||dock.hidden)errors.push('notice dock hidden');
+          if(!visible(notice))errors.push('notice not visible');
+          if(!scroll||dock.parentElement!==scroll)errors.push('notice is not in the summary scroll flow');
+          if(scroll)scroll.scrollTop=0;
+          if(!head||!title)errors.push('summary heading missing');
+          if(!close||!visible(close))errors.push('close button missing');
+          if(cards.length<2)errors.push('summary cards missing: '+cards.length);
+          const nr=notice.getBoundingClientRect(), dr=dock.getBoundingClientRect();
+          const hr=head?.getBoundingClientRect(), tr=title?.getBoundingClientRect(), cr=close?.getBoundingClientRect(), mr=metrics?.getBoundingClientRect();
+          if(nr.left<-1||nr.right>W+1||nr.top<-1||nr.bottom>H+1)errors.push('notice outside viewport '+JSON.stringify({left:nr.left,right:nr.right,top:nr.top,bottom:nr.bottom,W,H}));
+          if(hr&&nr.top<hr.bottom-1)errors.push('notice starts above heading bottom '+JSON.stringify({noticeTop:nr.top,headBottom:hr.bottom}));
+          if(mr&&nr.bottom>mr.top+1)errors.push('notice is not above the summary cards '+JSON.stringify({noticeBottom:nr.bottom,cardsTop:mr.top}));
+          for(const rect of [nr,dr]){
+            if(hr&&overlap(rect,hr))errors.push('notice intersects heading');
+            if(tr&&overlap(rect,tr))errors.push('notice intersects title');
+            if(cr&&overlap(rect,cr))errors.push('notice intersects close button');
+            for(const [i,card] of cards.entries())if(overlap(rect,card.getBoundingClientRect()))errors.push('notice intersects summary card '+i);
+          }
+          const buttons=[...screen.querySelectorAll('button')].filter(button=>visible(button)&&!dock.contains(button));
+          for(const button of buttons){
+            const r=button.getBoundingClientRect();
+            if(overlap(nr,r)||overlap(dr,r))errors.push('notice intersects button '+(button.getAttribute('aria-label')||button.textContent.trim().slice(0,30)));
+          }
+          if(close&&visible(close)&&cr){
+            const hit=document.elementFromPoint(cr.left+cr.width/2,cr.top+cr.height/2);
+            if(!hit||!(hit===close||close.contains(hit))||dock.contains(hit))errors.push('close button obstructed by '+(hit?(hit.id||hit.className||hit.tagName):'none'));
+          }
+          if(title&&tr&&tr.width>0){
+            const hit=document.elementFromPoint(tr.left+Math.min(tr.width/2,60), tr.top+tr.height/2);
+            if(!hit||!(hit===title||title.contains(hit)||hit.contains(title)))errors.push('heading obstructed by '+(hit?(hit.id||hit.className||hit.tagName):'none'));
+          }
+          const cardInfo=[];
+          for(const [i,card] of cards.entries()){
+            const span=card.querySelector('span');
+            const sr=span?.getBoundingClientRect();
+            const cardRect=card.getBoundingClientRect();
+            cardInfo.push({label:span?.textContent??'',top:Math.round(cardRect.top),spanHeight:Math.round(sr?.height??0)});
+            if(!span||!sr||sr.width<=0||sr.height<=0)errors.push('summary card '+i+' label missing or hidden');
+            else if(overlap(sr,nr)||overlap(sr,dr))errors.push('summary card '+i+' label covered by notice');
+            if(sr&&sr.width>0&&sr.top>=0&&sr.bottom<=H){
+              const hit=document.elementFromPoint(sr.left+Math.min(sr.width/2,40), sr.top+sr.height/2);
+              if(!hit||dock.contains(hit))errors.push('summary card '+i+' label obstructed by '+(hit?(hit.id||hit.className||hit.tagName):'none'));
+            }
+          }
+          return {errors,W,H,label:document.querySelector('#journal-action-notice-text')?.textContent??'',notice:{top:Math.round(nr.top),bottom:Math.round(nr.bottom),width:Math.round(nr.width),height:Math.round(nr.height)},cards:cardInfo,buttons:buttons.map(b=>b.getAttribute('aria-label')||b.textContent.trim().slice(0,24)).filter(Boolean)};
+        })()`);
+        assert.deepEqual(result.errors, [], label + " " + JSON.stringify(result));
+        console.log(`SUMMARY NOTICE ${label} PASS: "${result.label}", notice ${result.notice.width}x${result.notice.height} y ${result.notice.top}-${result.notice.bottom}, cards below (${result.cards.map(c=>c.label+':'+c.spanHeight).join(', ')}), heading/close/buttons clear`);
+        const server = await (await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"})).json();
+        assert.ok(server && typeof server === "object", label + " server readable");
+      }
+    }
+  } finally {
+    page.cleanup();
+  }
+});
+
+// A4 (#260): a failing or slow save must keep the action warning until
+// "Log synced". The notice must not vanish during a retry, the workout card
+// must not move while a save is pending or retrying, and the finish summary
+// must not say "Saved to your log" until the server really has the data.
+test("real Chromium 320 and 390: slow failing save keeps notice and layout stable; finish never claims saved before server confirms", async () => {
+  const page = await setupA4Page("cga-a4-sync-");
+  const {origin, evaluate, statusText, bootFresh, openNotesThenSummary} = page;
+  try {
+    const installSlowFetch = () => evaluate(`(()=>{
+      window.__cgOrigFetch=window.fetch;
+      window.__cgMode="pass";
+      window.__cgJournalCalls=0;
+      window.fetch=(input,init={})=>{
+        const url=typeof input==="string"?input:input.url;
+        if(!url.includes("/api/journal"))return window.__cgOrigFetch(input,init);
+        window.__cgJournalCalls++;
+        const mode=window.__cgMode, orig=window.__cgOrigFetch;
+        if(mode==="pass")return orig(input,init);
+        if(mode==="fail")return new Promise((_,reject)=>setTimeout(()=>reject(new TypeError("Failed to fetch")),2200));
+        if(mode==="lost"){
+          window.__cgMode="pass";
+          return orig(input,init).then(()=>new Promise((_,reject)=>setTimeout(()=>reject(new TypeError("Failed to fetch")),2200)));
+        }
+        if(mode==="slowpass"){
+          window.__cgMode="pass";
+          return new Promise((resolve,reject)=>setTimeout(()=>orig(input,init).then(resolve,reject),2200));
+        }
+        return orig(input,init);
+      };
+      return true;
+    })()`);
+    const setMode = mode => evaluate(`(window.__cgMode=${JSON.stringify(mode)}, true)`);
+    const cardTop = async () => (await evaluate("document.querySelector('.set-card.up-next').getBoundingClientRect().top"));
+    const noticeState = () => evaluate(`(()=>{
+      const dock=document.querySelector('#journal-action-dock'), notice=document.querySelector('#journal-action-notice'), st=document.querySelector('#journal-status'), info=globalThis.cgaJournalActionInfo();
+      return {dockVisible:!!dock&&!dock.hidden&&dock.getBoundingClientRect().height>0,noticeText:document.querySelector('#journal-action-notice-text')?.textContent??'',status:st?.textContent??'',action:st?.classList.contains('journal-action')??false,active:info.active,retrying:info.retrying};
+    })()`);
+    const editSet = async value => {
+      const res = await evaluate(`(()=>{
+        const card=document.querySelector('.set-card.up-next');
+        const input=card?.querySelector('input[data-field="load"]')||card?.querySelector('input[data-field="value"]')||card?.querySelector('input[data-field]');
+        if(!input)return {error:'no editable input'};
+        input.value=${JSON.stringify(value)};
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        return {ok:true,field:input.dataset.field,value:input.value};
+      })()`);
+      assert.equal(res.ok, true, "local edit " + JSON.stringify(res));
+    };
+    const waitForRetrying = () => waitFor("retry in flight", async () => {
+      try { const s = await noticeState(); return s.dockVisible && s.action && /Retrying sync/i.test(s.status); } catch { return false; }
+    }, 10000);
+    const waitForPaused = () => waitFor("slow failure returned", async () => {
+      try { const s = await noticeState(); return s.dockVisible && s.action && /Sync paused/i.test(s.status); } catch { return false; }
+    }, 10000);
+
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      const label = `${width}x${height}`;
+      const {apiHeaders} = await bootFresh(width, height);
+      await installSlowFetch();
+
+      // Normal untouched status must not be marked failed.
+      await waitFor("normal settled sync state", async () => {
+        try { return await evaluate("!globalThis.cgaJournalSyncState().syncing && !globalThis.cgaJournalSyncState().dirty"); } catch { return false; }
+      }, 6000);
+      const normal = await evaluate(`(()=>{
+        const st=document.querySelector('#journal-status'), info=globalThis.cgaJournalActionInfo(), sync=globalThis.cgaJournalSyncState();
+        const dock=document.querySelector('#journal-action-dock');
+        return {status:st.textContent.trim(),action:st.classList.contains('journal-action'),active:info.active,retrying:info.retrying,syncing:sync.syncing,dirty:sync.dirty,dockHidden:!dock||dock.hidden,eyebrow:globalThis.cgaJournalFinishCopy().eyebrow};
+      })()`);
+      assert.equal(normal.status, "Log synced", label + " normal status");
+      assert.equal(normal.action, false, label + " normal status not marked action");
+      assert.equal(normal.active, false, label + " normal action info inactive");
+      assert.equal(normal.retrying, false, label + " normal status not marked retrying/failed");
+      assert.equal(normal.syncing, false, label + " normal status not syncing");
+      assert.equal(normal.dirty, false, label + " normal status no dirty edits");
+      assert.equal(normal.dockHidden, true, label + " normal status dock hidden");
+      assert.equal(normal.eyebrow, "✓ Saved to your log", label + " normal finish copy");
+
+      const baselineTop = await cardTop();
+      // First pending save: layout stays put while the 2.2 s failing save runs.
+      await setMode("fail");
+      await editSet("111");
+      await sleep(800);
+      const pendingState = await noticeState();
+      assert.equal(pendingState.dockVisible, false, label + " no warning before the first save fails");
+      assert.ok(!/Log synced/i.test(pendingState.status), label + " first save is pending: " + pendingState.status);
+      assert.ok(Math.abs((await cardTop()) - baselineTop) < 0.6, label + " card stays put while first save is pending");
+      // Failure appears after >=2 s.
+      await waitForPaused();
+      const actionTop = await cardTop();
+      const afterFirst = await noticeState();
+      assert.equal(afterFirst.dockVisible, true, label + " notice visible after slow failure");
+      assert.ok(afterFirst.active && afterFirst.retrying, label + " failure state active after slow fail");
+      await sleep(150);
+      assert.ok(Math.abs((await cardTop()) - actionTop) < 0.6, label + " card stable after first failure");
+
+      // Repeated slow failures: a retry must keep the notice and layout in place.
+      for (const value of ["122", "133"]) {
+        await editSet(value);
+        await waitForRetrying();
+        await sleep(250);
+        const retryState = await noticeState();
+        assert.equal(retryState.dockVisible, true, label + " notice stays visible during retry");
+        assert.equal(retryState.action, true, label + " action marker stays during retry");
+        assert.ok(Math.abs((await cardTop()) - actionTop) < 0.6, label + " card does not move while retry is pending");
+        await waitForPaused();
+        await sleep(120);
+        assert.equal((await noticeState()).dockVisible, true, label + " notice visible after repeated slow failure");
+        assert.ok(Math.abs((await cardTop()) - actionTop) < 0.6, label + " card does not move after repeated slow failure");
+      }
+
+      // Lost reply: the server receives the save but the client sees a slow failure.
+      await setMode("lost");
+      await editSet("144");
+      await waitForRetrying();
+      await sleep(250);
+      assert.equal((await noticeState()).dockVisible, true, label + " notice stays visible during lost-reply request");
+      assert.ok(Math.abs((await cardTop()) - actionTop) < 0.6, label + " card stable during lost-reply request");
+      await waitForPaused();
+      const serverAfterLost = await (await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"})).json();
+      assert.ok(serverAfterLost.sessions?.["0-0"], label + " server received the lost-reply save");
+      // The next retry succeeds and clears the warning only on Log synced.
+      await evaluate("void synchronizeJournal(); true");
+      await waitFor("log synced after lost reply", async () => {
+        try {
+          const s = await noticeState();
+          return s.status === "Log synced" && !s.action && !s.active && !s.retrying && !s.dockVisible;
+        } catch { return false; }
+      }, 15000);
+      const afterRecovered = await noticeState();
+      assert.equal(afterRecovered.dockVisible, false, label + " notice cleared on Log synced");
+      assert.equal(afterRecovered.retrying, false, label + " retrying cleared on Log synced");
+      const syncAfter = await evaluate("globalThis.cgaJournalSyncState()");
+      assert.equal(syncAfter.dirty, false, label + " no unsynced edits after recovery");
+      assert.ok(Math.abs((await cardTop()) - baselineTop) < 0.6, label + " card returns to normal layout after recovery");
+      console.log(`WORKOUT RETRY ${label} PASS: notice stayed visible, card top stayed at ${Math.round(actionTop)} during repeated 2.2 s failures and lost reply, cleared on Log synced`);
+
+      // Finish summary: first save pending must say saving, never Saved to your log.
+      await setMode("fail");
+      await openNotesThenSummary();
+      const early = await evaluate(`(()=>{
+        const screen=document.querySelector('#cga-end-screen.cga-end-summary');
+        return {eyebrow:screen?.querySelector('.cga-end-eyebrow')?.textContent?.trim()??'',saved:screen?.querySelector('.cga-end-saved')?.textContent?.trim()??'',dockVisible:!!document.querySelector('#journal-action-dock')&&!document.querySelector('#journal-action-dock').hidden};
+      })()`);
+      const serverPending = await (await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"})).json();
+      assert.ok(!serverPending.sessions?.["0-0"]?.finished, label + " server has no finished session while first finish save is pending");
+      assert.ok(!/Saved to your log/i.test(early.eyebrow), label + " first pending finish save must not say Saved to your log: " + early.eyebrow);
+      assert.ok(/Saving/i.test(early.eyebrow), label + " first pending finish save must say saving: " + early.eyebrow);
+      assert.ok(!/Session saved and syncing/i.test(early.saved), label + " first pending finish save copy: " + early.saved);
+      await sleep(800);
+      const mid = await evaluate(`(()=>{const s=document.querySelector('#cga-end-screen.cga-end-summary');return {eyebrow:s?.querySelector('.cga-end-eyebrow')?.textContent?.trim()??'',saved:s?.querySelector('.cga-end-saved')?.textContent?.trim()??''};})()`);
+      assert.ok(!/Saved to your log/i.test(mid.eyebrow), label + " still pending finish save must not say Saved to your log: " + mid.eyebrow);
+      assert.ok(!/Session saved and syncing/i.test(mid.saved), label + " still pending finish save copy: " + mid.saved);
+      // Slow failure: keep warning, honest text, no Saved claim.
+      await waitFor("summary failure notice", async () => {
+        try {
+          const s = await noticeState();
+          return s.dockVisible && s.action && s.retrying;
+        } catch { return false; }
+      }, 10000);
+      const failed = await evaluate(`(()=>{const s=document.querySelector('#cga-end-screen.cga-end-summary');return {eyebrow:s?.querySelector('.cga-end-eyebrow')?.textContent?.trim()??'',saved:s?.querySelector('.cga-end-saved')?.textContent?.trim()??''};})()`);
+      assert.ok(!/Saved to your log/i.test(failed.eyebrow), label + " failed finish must not say Saved to your log: " + failed.eyebrow);
+      assert.ok(/not yet synced/i.test(failed.saved), label + " failed finish copy says not synced: " + failed.saved);
+      const serverFailed = await (await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"})).json();
+      assert.ok(!serverFailed.sessions?.["0-0"]?.finished, label + " server still has no finished session after failed finish save");
+      // Retry with a slow successful save: notice and honest text stay until server confirms.
+      await setMode("slowpass");
+      await evaluate("void synchronizeJournal(); true");
+      await waitForRetrying();
+      await sleep(250);
+      const retrySummary = await evaluate(`(()=>{const s=document.querySelector('#cga-end-screen.cga-end-summary');return {eyebrow:s?.querySelector('.cga-end-eyebrow')?.textContent?.trim()??'',saved:s?.querySelector('.cga-end-saved')?.textContent?.trim()??''};})()`);
+      assert.equal((await noticeState()).dockVisible, true, label + " summary notice visible during slow successful retry");
+      assert.ok(!/Saved to your log/i.test(retrySummary.eyebrow), label + " retry pending summary must not say Saved to your log: " + retrySummary.eyebrow);
+      assert.ok(/not yet synced/i.test(retrySummary.saved), label + " retry pending summary copy stays not synced: " + retrySummary.saved);
+      await waitFor("finish synced", async () => {
+        try {
+          const st = await statusText();
+          return st === "Log synced" && !(await noticeState()).dockVisible;
+        } catch { return false; }
+      }, 15000);
+      const serverSynced = await (await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"})).json();
+      assert.ok(serverSynced.sessions?.["0-0"]?.finished, label + " server has finished session after success");
+      const done = await evaluate(`(()=>{const s=document.querySelector('#cga-end-screen.cga-end-summary');return {eyebrow:s?.querySelector('.cga-end-eyebrow')?.textContent?.trim()??'',saved:s?.querySelector('.cga-end-saved')?.textContent?.trim()??''};})()`);
+      assert.equal(done.eyebrow, "✓ Saved to your log", label + " finish says Saved only after server has data");
+      assert.ok(!/not yet synced/i.test(done.saved), label + " finish saved copy after sync: " + done.saved);
+      console.log(`FINISH SYNC ${label} PASS: pending said "${early.eyebrow}", failure stayed "⚠ Not synced", slow retry never claimed Saved, final "${done.eyebrow}" after server confirmed finished session`);
+    }
+  } finally {
+    page.cleanup();
+  }
+});
