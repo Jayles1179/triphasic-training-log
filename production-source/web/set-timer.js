@@ -218,6 +218,7 @@ function cgaSetTimerWriteResult(box, timer) {
 }
 function cgaSetTimerTick() {
   for (const box of document.querySelectorAll(".cga-set-timer[data-set-timer]")) cgaPaintSetTimer(box);
+  globalThis.cgaPaintDockSetTimer?.();
 }
 let cgaSetTimerInterval = null;
 function cgaSetTimerEnsureTicking() {

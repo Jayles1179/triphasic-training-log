@@ -3,6 +3,7 @@ let storageAvailable = true;
 const view = document.querySelector("#view");
 const statusLine = document.querySelector("#status");
 let activeRest;
+let cgaRestScopeToken = null, cgaRestHydrated = false, cgaRestSignature = "";
 // Presentation only: the last successfully completed set, not a new journal field.
 let lastSetEffort = null;
 let timerTick;
@@ -61,10 +62,15 @@ const previewActive = () => typeof previewMode !== "undefined" && previewMode;
 globalThis.cgaPwaSafetyState = () => ({
   // Only a workout touched within 12h blocks updates; an abandoned
   // unfinished session from days ago must not defer updates forever.
-  activeWorkout: Object.values(state.sessions ?? {}).some(r => {
+  activeWorkout: Object.entries(state.sessions ?? {}).some(([slot,r]) => {
     if (!r || r.finished) return false;
+    const circuitPaused=r.circuitElapsedMs!=null&&!r.circuitStartedAt;
     const touched = Math.max(Number(r.workoutStartedAt) || 0,
-      Number(r.workoutPausedAt) || 0, Number(r.circuitStartedAt) || 0);
+      Number(r.workoutPausedAt) || 0, Number(r.circuitStartedAt) || 0,
+      circuitPaused ? Number(r.workoutLastActiveAt)||0 : 0);
+    // Older paused Furnace rows did not stamp activity. An unfinished
+    // paused circuit on the current day is not safe to reload.
+    if(circuitPaused&&!touched)return slot===keyFor(state.week,state.day);
     return touched > 0 && Date.now() - touched < 12 * 60 * 60 * 1000;
   }),
   endFlow: typeof cgaEndStage !== "undefined" && cgaEndStage != null,
@@ -452,6 +458,7 @@ function cgaStartWorkout() {
       const record = mutateCurrent();
       stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
       resumeWorkout(record);
+      cgaRestWorkoutAction("resume");
       persist();
       render();
     }
@@ -1008,6 +1015,8 @@ function settleStaleWorkouts(now=Date.now()) {
     if (record && settleWorkoutTimer(record,now)) changed = true;
   }
   if (changed) persist();
+  if(typeof cgaEnsureRestScope==="function")cgaEnsureRestScope();
+  if(typeof cgaRestReconcile==="function")cgaRestReconcile();
   return changed;
 }
 // Two-strike erase (REC-TIMER-001): the first Reset tap only arms the
@@ -1117,19 +1126,27 @@ function workoutClockHTML(record) {
     paused ? `<div class="clock-notice">Paused — saved. Resume any time; the clock restarts from ${elapsedText(record)}.</div>` : "";
   return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
     <div><span>${paused && record.workoutAutoStopped ? "Workout time · auto-stopped" : paused ? "Workout time · paused" : !record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
-    ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" id="${record.workoutStartedAt || record.workoutElapsedMs == null ? "pause-workout" : "resume-workout"}" data-workout-pause aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
+    ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" id="${record.workoutStartedAt || record.workoutElapsedMs == null ? "pause-workout" : "resume-workout"}" data-workout-pause aria-label="${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause workout" : "Resume workout"}" aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
       <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
-    <button type="button" class="button clock-reset" id="stop-rest" hidden>Stop rest</button>
-    <div class="rest-chips" id="rest-chips" hidden>
-      <button type="button" class="rest-chip" data-rest-chip="30">30</button>
-      <button type="button" class="rest-chip" data-rest-chip="60">60</button>
-      <button type="button" class="rest-chip" data-rest-chip="90">90</button>
-      <button type="button" class="rest-chip ready" data-rest-ready>Ready →</button>
-    </div>
     <a class="cga-workout-coach" href="#trainer" aria-label="Open CGA Coach, your in-app training guide">Coach</a>
-    <details id="cga-rest-tip" class="cga-rest-tip" hidden><summary>Rest tip</summary><p data-cga-rest-tip-text></p></details>
-    <div id="last-set-effort" class="last-set-effort" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+    <div class="cga-rest-controls" hidden>
+      <button type="button" class="button" data-rest-action="adjust" data-rest-delta="-15000" aria-label="Subtract 15 seconds">−15</button>
+      <button type="button" class="button" data-rest-action="pause" aria-label="Pause rest">Pause</button>
+      <button type="button" class="button" data-rest-action="reset" aria-label="Reset prescribed rest">Reset</button>
+      <button type="button" class="button" data-rest-action="adjust" data-rest-delta="15000" aria-label="Add 15 seconds">+15</button>
+      <button type="button" class="button clock-reset" id="stop-rest" data-rest-ready hidden>Ready</button>
+      <details class="cga-dock-more"><summary>More</summary><div class="cga-dock-more-panel">
+        <div class="cga-dock-more-head"><strong>Rest options</strong><button type="button" class="button cga-dock-more-close" data-cga-dock-more-close aria-label="Close rest options">Close</button></div>
+        <div class="rest-chips" id="rest-chips" hidden>
+          <button type="button" class="rest-chip" data-rest-chip="30">30</button>
+          <button type="button" class="rest-chip" data-rest-chip="60">60</button>
+          <button type="button" class="rest-chip" data-rest-chip="90">90</button>
+        </div>
+        <details id="cga-rest-tip" class="cga-rest-tip" hidden><summary>Rest tip</summary><p data-cga-rest-tip-text></p></details>
+        <div id="last-set-effort" class="last-set-effort" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+      </div></details>
+    </div>
     ${notice}
   </div>`;
 }
@@ -2322,7 +2339,7 @@ function furnaceTimerHTML(session,saved) {
     info.format === "intervals" ? `${info.rounds} rounds · ${info.workSec}s work / ${info.restSec}s rest` :
     info.format === "emom" ? `${info.minutes} minutes · one movement on the minute` :
     `${info.minutes} min cap · as many rounds as possible`;
-  return `<div class="circuit-timer${shown.expired ? " circuit-expired" : ""}">
+  return `<div class="workout-clock circuit-timer${shown.expired ? " circuit-expired" : ""}" tabindex="-1" aria-label="Circuit timer dock">
     <div class="circuit-structure">${structure}${info.contacts ? ` · Jump contacts ${info.contacts}${info.format === "amrap" ? " / round" : ""}` : ""}</div>
     <output id="circuit-clock" aria-label="Circuit timer" aria-live="off">${shown.main}</output>
     <div id="circuit-phase" aria-live="polite">${shown.sub}</div>
@@ -3299,15 +3316,18 @@ function cgaPauseToggle() {
   const record=mutateCurrent();
   if (record.workoutStartedAt) {
     pauseWorkout(record);
+    cgaRestWorkoutAction("pause",record.workoutPausedAt);
   } else if (record.workoutElapsedMs == null) {
     // Sets logged but the clock never started (older days): Pause still
     // leaves the card, so Resume and Restart day are reachable.
     record.workoutElapsedMs=0;
     record.workoutPausedAt=Date.now();
     record.workoutLastActiveAt=Date.now();
+    cgaRestWorkoutAction("pause",record.workoutPausedAt);
   } else {
     stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
     resumeWorkout(record);
+    cgaRestWorkoutAction("resume");
     cgaLookBack=false;
     cgaFinishing=false;
   }
@@ -3638,6 +3658,7 @@ function render() {
   syncWorkoutClock();
   syncCircuitClock();
   cgaApplyWorkoutFocus(cgaResumePending);
+  cgaMountTimerDock();
   cgaResumePending=false;
   cgaMountPreflight(preflightFocus);
   if (cgaSettingsOpen) {
@@ -3760,31 +3781,164 @@ function syncWorkoutClock() {
 // simply never creates or plays a clip. The rest timer's alert at zero
 // is the red banner, exactly as it has always looked: visual only.
 
-function updateTimer() {
-  const now = Date.now();
-  if (activeRest && !activeRest.finished && activeRest.end<=now) {
-    activeRest.finished = true;
-    restedSets.add(activeRest.key);
-    if (typeof cgaRestCue==="function") cgaRestCue("end",0,view.querySelector(".set-card.up-next .cga-active-exercise-title")?.textContent?.replace(/^Exercise [A-Z]: /,"").trim());
-    clearInterval(timerTick);
-    timerTick = undefined;
+globalThis.cgaPaintDockSetTimer=()=>{
+  const banner=view.querySelector(".workout-clock:not(.circuit-timer)");
+  if(!banner||activeRest?.session===keyFor(state.week,state.day))return;
+  const box=view.querySelector(".set-card.up-next .cga-set-timer")||view.querySelector(".set-card:not([hidden]) .cga-set-timer.running,.set-card:not([hidden]) .cga-set-timer.preparing");
+  const output=box?.querySelector("output");
+  if(!output)return;
+  banner.querySelector("#rest-label").textContent="Set timer";
+  banner.querySelector("#timer").textContent=output.textContent;
+};
+function cgaPaintDockSetTimer(){globalThis.cgaPaintDockSetTimer();}
+let cgaDockObserver=null;
+function cgaDockViewport() {
+  const vv=window.visualViewport;
+  const height=Math.max(160,Math.round(vv?.height??window.innerHeight));
+  const bottom=Math.max(0,Math.round(window.innerHeight-(vv?.height??window.innerHeight)-(vv?.offsetTop??0)));
+  document.documentElement.style.setProperty("--cga-dock-viewport",height+"px");
+  document.documentElement.style.setProperty("--cga-dock-keyboard-bottom",bottom+"px");
+  document.body.classList.toggle("cga-dock-keyboard",bottom>80);
+}
+function cgaMountTimerDock() {
+  cgaDockViewport();
+  const dock=view.querySelector(".workout-clock");
+  cgaDockObserver?.disconnect();
+  const measure=()=>{
+    document.documentElement.style.setProperty("--cga-dock-reserve",Math.ceil(dock?.getBoundingClientRect().height??0)+20+"px");
+  };
+  measure();
+  if(dock&&typeof ResizeObserver==="function"){
+    cgaDockObserver=new ResizeObserver(measure);cgaDockObserver.observe(dock);
   }
+}
+window.visualViewport?.addEventListener("resize",cgaDockViewport);
+window.visualViewport?.addEventListener("scroll",cgaDockViewport);
+window.addEventListener("resize",cgaDockViewport);
+function cgaRestCacheKey() {
+  return cgaRestClock.scopeKey(journalAccount,programMeta.program,{preview:previewActive()});
+}
+function cgaRestLabel(timer) {
+  const card=[...view.querySelectorAll("[data-rest-key]")].find(c=>c.dataset.restKey===timer?.key);
+  return card?.dataset.restLabel || (activeRest?.key===timer?.key?activeRest?.label:null) || "Previous set";
+}
+function cgaEnsureRestScope() {
+  const key=cgaRestCacheKey(), token=previewActive()?"preview:"+programMeta.program:key;
+  if(token!==cgaRestScopeToken){
+    activeRest=undefined; clearInterval(timerTick); timerTick=undefined;
+    cgaRestScopeToken=token; cgaRestHydrated=false;cgaRestSignature="";
+  }
+  if(cgaRestHydrated)return;
+  // Training-context hold (#264): the in-memory journal may belong to a
+  // different account/program. Never restore against it — restore would
+  // delete a valid saved rest that simply is not in that journal. The
+  // saved record stays untouched under its own account+program key
+  // until the member returns to that context.
+  if(typeof journalContextHeld!=="undefined"&&journalContextHeld)return;
+  if(previewActive()||!key){cgaRestHydrated=true;return;}
+  if(!journalReady && journalCache.base?.program!==programMeta.program && journalCache.state?.program!==programMeta.program)return;
+  cgaRestHydrated=true;
+  const timer=cgaRestClock.restore(key,state.sessions,Date.now(),null,{preview:false});
+  if(timer){
+    activeRest={...timer,label:cgaRestLabel(timer),finished:timer.status==="finished"};
+    if(activeRest.finished)restedSets.add(activeRest.key);
+    cgaRestTicker();
+  }
+}
+function cgaRestTicker() {
+  if(activeRest?.status==="running"){if(timerTick==null)timerTick=setInterval(updateTimer,250);}
+  else{clearInterval(timerTick);timerTick=undefined;}
+}
+function cgaRestCacheSignature(now=Date.now()){
+  return activeRest ? [activeRest.key,activeRest.status,activeRest.prescribedMs,
+    Math.ceil(cgaRestClock.remaining(activeRest,now)/1000),activeRest.pauseReason].join("|"):"none";
+}
+function cgaSaveRest(force=false,now=Date.now()) {
+  const key=cgaRestCacheKey();
+  if(previewActive()||!key||key!==cgaRestScopeToken||!cgaRestHydrated)return;
+  const signature=cgaRestCacheSignature(now);
+  if(force||signature!==cgaRestSignature){
+    if(cgaRestClock.save(key,activeRest,null,{preview:false}))cgaRestSignature=signature;
+  }
+}
+function cgaAcceptRest(result,force=false) {
+  if(!result?.timer)return;
+  const label=cgaRestLabel(result.timer);
+  activeRest={...result.timer,label,finished:result.timer.status==="finished"};
+  if(result.expiredNow)restedSets.add(activeRest.key);
+  cgaSaveRest(force||result.expiredNow);
+  cgaRestTicker();
+  if(result.expiredNow && activeRest.session===keyFor(state.week,state.day) && typeof cgaRestCue==="function")
+    cgaRestCue("end",0,view.querySelector(".set-card.up-next .cga-active-exercise-title")?.textContent?.replace(/^Exercise [A-Z]: /,"").trim());
+}
+function cgaRestWorkoutAction(action,now=Date.now()) {
+  cgaEnsureRestScope();
+  if(activeRest?.session===keyFor(state.week,state.day))
+    cgaAcceptRest(cgaRestClock.mutate(activeRest,action,now,"workout"),true);
+}
+function cgaRestAction(action,value) {
+  if(activeRest?.session!==keyFor(state.week,state.day))return;
+  if(action==="resume"&&workoutPaused(currentRecord()))return;
+  cgaAcceptRest(cgaRestClock.mutate(activeRest,action,Date.now(),value),true);
+  updateTimer();
+}
+function cgaRestReconcile() {
+  if(!activeRest)return;
+  // While the journal is not loaded, or a Training-context hold is in
+  // force, state.sessions cannot prove this rest's set is gone: a
+  // missing/finished-looking record may be another context's journal.
+  // Keep the running rest and its saved record exactly where they are;
+  // reconciliation resumes once the correct journal is authoritative.
+  if(!journalReady||(typeof journalContextHeld!=="undefined"&&journalContextHeld))return;
+  const record=state.sessions[activeRest.session];
+  const tail=activeRest.key.slice(activeRest.session.length+1),cut=tail.lastIndexOf(":");
+  const logKey=tail.slice(0,cut), index=tail.slice(cut+1);
+  const rows=record?.sets&&Object.hasOwn(record.sets,logKey)?record.sets[logKey]:null;
+  const row=rows&&Object.hasOwn(rows,index)?rows[index]:null;
+  // Persisted rest restore already requires a completed row (persistent-rest.js).
+  // A live rest may be started directly from a card before a journal row exists
+  // (the legacy startSetRest contract), so stop only when the record is gone or a
+  // present row is explicitly undone/skipped or the workout is finished.
+  if(!record||record.finished||(row&&row.done!==true)||row?.skipped===true){stopRest();return;}
+  if(workoutPaused(record)&&activeRest.status==="running"){
+    const pausedAt=Math.min(Date.now(),Math.max(activeRest.updatedAt,record.workoutPausedAt));
+    cgaAcceptRest(cgaRestClock.mutate(activeRest,"pause",pausedAt,"workout"),true);
+  }
+}
+function updateTimer() {
+  cgaEnsureRestScope();
+  cgaRestReconcile();
+  const now = Date.now();
+  if(activeRest)cgaAcceptRest(cgaRestClock.tick(activeRest,now));
   const visible = activeRest?.session===keyFor(state.week,state.day) ? activeRest : null;
   const banner = view.querySelector(".workout-clock");
-  if (!banner) return;
+  if (!banner || banner.classList.contains("circuit-timer")) return;
   paintLastSetEffort();
   banner.closest(".workout-panel")?.classList.toggle("cga-rest-active", Boolean(visible));
   const restLabel = banner.querySelector("#rest-label");
   const output = banner.querySelector("#timer");
   const stop = banner.querySelector("#stop-rest");
-  const seconds = visible ? Math.max(0,Math.ceil((visible.end-now)/1000)) : 0;
-  const label = visible ? `${visible.finished ? "Rest complete" : "Rest"} · ${visible.label}` : "Rest timer";
+  const seconds = visible ? Math.ceil(cgaRestClock.remaining(visible,now)/1000) : 0;
+  const label = visible ? `${visible.finished ? "Rest complete" : visible.status==="paused"?"Rest paused":"Rest"} · ${cgaRestLabel(visible)}` : "Rest timer";
   if (restLabel.textContent!==label) restLabel.textContent = label;
   output.textContent = clockText(seconds);
   stop.hidden = !visible || visible.finished;
   // The rest chips ride only while a rest is actually running.
   const chips = banner.querySelector("#rest-chips");
   if (chips) chips.hidden = !(visible && !visible.finished);
+  const controls=banner.querySelector(".cga-rest-controls");
+  if(controls){
+    controls.hidden=!visible;
+    const toggle=controls.querySelector('[data-rest-action="pause"],[data-rest-action="resume"]');
+    if(toggle){
+      const paused=visible?.status==="paused";
+      toggle.dataset.restAction=paused?"resume":"pause";
+      toggle.textContent=paused?"Resume":"Pause";
+      toggle.setAttribute("aria-label",paused?"Resume rest":"Pause rest");
+      toggle.disabled=!!visible?.finished || (paused&&workoutPaused(currentRecord()));
+    }
+    for(const button of controls.querySelectorAll('[data-rest-action="adjust"]'))button.disabled=!!visible?.finished;
+  }
   const tip = banner.querySelector("#cga-rest-tip");
   if (tip) {
     const showTip = Boolean(visible && !visible.finished && !cgaRestTipHidden);
@@ -3797,14 +3951,23 @@ function updateTimer() {
     tip.hidden = !showTip;
   }
   banner.classList.toggle("rest-expired",Boolean(visible?.finished));
+  cgaPaintDockSetTimer();
   for (const card of view.querySelectorAll("[data-rest-key]")) {
     card.classList.toggle("rest-expired",restedSets.has(card.dataset.restKey));
   }
+}
+function cgaCloseDockMore(restoreFocus=false) {
+  const more=view.querySelector(".cga-dock-more[open]");
+  if(!more)return false;
+  more.open=false;
+  if(restoreFocus)more.querySelector("summary")?.focus({preventScroll:true});
+  return true;
 }
 function stopRest() {
   clearInterval(timerTick);
   timerTick = undefined;
   activeRest = undefined;
+  cgaSaveRest(true);
   updateTimer();
 }
 // Rest chips (first-client survey fix, all programs): while a rest is
@@ -3818,9 +3981,7 @@ function stopRest() {
 function retargetRest(seconds) {
   if (!activeRest || activeRest.finished || activeRest.session!==keyFor(state.week,state.day)) return;
   if (!Number.isFinite(seconds) || seconds<=0) return;
-  activeRest.end = Date.now() + seconds*1000;
-  if (!timerTick) timerTick = setInterval(updateTimer,250);
-  updateTimer();
+  cgaRestAction("retarget",seconds*1000);
 }
 function readyRest() {
   if (!activeRest || activeRest.session!==keyFor(state.week,state.day)) return;
@@ -3836,13 +3997,17 @@ function startSetRest(card) {
   // set of an exercise until some later set happened to start a rest.
   if (activeRest?.finished && activeRest.key!==restKey) stopRest();
   if (!restKey || (activeRest?.key===restKey && !activeRest.finished)) return;
-  clearInterval(timerTick);
+  cgaEnsureRestScope();
+  const timer=cgaRestClock.start(restKey,keyFor(state.week,state.day),Number(restSeconds),Date.now(),activeRest);
+  if(!timer)return;
   restedSets.delete(restKey);
-  activeRest = {key:restKey, label:restLabel, session:keyFor(state.week,state.day),
-    end:Date.now()+Number(restSeconds)*1000, finished:false};
+  activeRest = {...timer,label:restLabel,finished:timer.status==="finished"};
+  cgaRestHydrated=true;
+  cgaSaveRest(true);
   updateTimer();
-  if (typeof cgaRestCue==="function") setTimeout(()=>cgaRestCue("start",Number(restSeconds),view.querySelector(".set-card.up-next .cga-active-exercise-title")?.textContent?.replace(/^Exercise [A-Z]: /,"").trim()),50);
-  timerTick = setInterval(updateTimer,250);
+  if (typeof cgaRestCue==="function") setTimeout(()=>{
+    if(activeRest?.key===restKey&&activeRest.status==="running")cgaRestCue("start",Number(restSeconds),view.querySelector(".set-card.up-next .cga-active-exercise-title")?.textContent?.replace(/^Exercise [A-Z]: /,"").trim());
+  },50);
 }
 // Keep the screen awake while the app is open (v26, framework-wide):
 // a workout runs with the phone propped nearby between sets, and a
@@ -3863,8 +4028,19 @@ async function holdScreenAwake() {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") holdScreenAwake();
   else stampWorkoutActivity();
+  updateTimer();
+  cgaSaveRest(true);
 });
 window.addEventListener("pagehide", stampWorkoutActivity);
+window.addEventListener("pagehide",()=>{updateTimer();cgaSaveRest(true);});
+window.addEventListener("storage",event=>{
+  if(previewActive()||event.key!==cgaRestCacheKey()||!cgaRestHydrated)return;
+  let timer=null;
+  try{timer=cgaRestClock.tick(cgaRestClock.validated(JSON.parse(event.newValue??"null"))).timer;}catch{}
+  activeRest=timer?{...timer,label:cgaRestLabel(timer),finished:timer.status==="finished"}:undefined;
+  cgaRestSignature=cgaRestCacheSignature();
+  cgaRestTicker();updateTimer();
+});
 // Leaving the app mid-workout stamps the last activity (cache only, no
 // sync) so a stale restore can freeze the clock at the moment the
 // trainee actually left instead of counting the whole absence.
@@ -4181,6 +4357,7 @@ view.addEventListener("click",event=>{
   }
   const button = event.target.closest("button");
   if (!button || activeTab()==="conditioning") return;
+  if (button.hasAttribute("data-cga-dock-more-close")) { cgaCloseDockMore(true); return; }
   if (button.hasAttribute("data-preflight-cancel")) { cgaClosePreflight(); return; }
   if (button.hasAttribute("data-preflight-start") || button.hasAttribute("data-preflight-skip")) {
     cgaCommitPreflight(button.hasAttribute("data-preflight-skip")); return;
@@ -4352,6 +4529,8 @@ view.addEventListener("click",event=>{
     const tip = button.dataset.infoTip;
     if (openInfoTip === tip && document.getElementById("cga-info-modal")) cgaCloseInfoTip();
     else cgaOpenInfoTip(tip, button);
+  } else if (button.dataset.restAction!==undefined) {
+    cgaRestAction(button.dataset.restAction,Number(button.dataset.restDelta));
   } else if (button.dataset.restChip!==undefined) {
     retargetRest(Number(button.dataset.restChip));
   } else if (button.dataset.restReady!==undefined) {
@@ -4687,12 +4866,16 @@ view.addEventListener("click",event=>{
     const record = mutateCurrent();
     if (button.dataset.circuitTimer==="start" && !record.circuitStartedAt) {
       record.circuitStartedAt = Date.now();
+      record.workoutLastActiveAt=record.circuitStartedAt;
     } else if (button.dataset.circuitTimer==="pause" && record.circuitStartedAt) {
-      record.circuitElapsedMs = circuitElapsedMs(record);
+      const now=Date.now();
+      record.circuitElapsedMs = circuitElapsedMs(record,now);
       delete record.circuitStartedAt;
+      record.workoutLastActiveAt=now;
     } else if (button.dataset.circuitTimer==="reset") {
       delete record.circuitStartedAt;
       delete record.circuitElapsedMs;
+      if(!record.workoutStartedAt&&!record.workoutPausedAt)delete record.workoutLastActiveAt;
     }
     persist();
     render();
@@ -5007,12 +5190,17 @@ view.addEventListener("submit",event=>{
   view.querySelector("#conditioning-form button").focus({preventScroll:true});
 });
 document.addEventListener("keydown",event=>{
+  if (event.key==="Escape" && cgaCloseDockMore(true)) { event.preventDefault(); return; }
   if (event.key!=="Escape" || !cgaEndStage || activeTab()!=="workouts") return;
   // A feedback dialog or shared modal owns Escape; it closes only itself and
   // must never dismiss the workout summary underneath.
   if (document.querySelector("[data-cga-fb-modal]:not([hidden]), dialog[open]")) return;
   if (cgaEndStage==="notes") cgaEndBack(); else cgaEndClose();
 });
+document.addEventListener("click",event=>{
+  const more=view.querySelector(".cga-dock-more[open]");
+  if (more && !more.contains(event.target)) more.open=false;
+},true);
 trainerBind(view);
 document.addEventListener("visibilitychange",()=>{
   if (document.visibilityState==="visible" && !cgaFullWorkout &&
