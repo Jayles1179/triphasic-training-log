@@ -177,7 +177,7 @@ console.log('LIVE TRACKER HUB: trackers and priority page, import scripts, signe
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
 assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
-assert.ok(shellHTML.includes('style.css?v=20261221-endflow'));
+assert.ok(shellHTML.includes('style.css?v=20261224-modal'));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);
 assert.match(effortStyle,/\.pulse-pt-bubble\{[^}]+background:var\(--cga-coach\)/);
@@ -275,7 +275,7 @@ console.log('LIVE authenticated Personal Trainer: private record, shorter progra
 const guidanceAssetNames=['trainer-coaching.js','trainer.js','exercise-videos.js','app.js','style.css'];
 const guidanceAssets=await Promise.all(guidanceAssetNames.map(name=>
   liveAssetMatches(name,origin+'/'+name+'?guidance='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()))));
-assert.ok(shellHTML.includes('app.js?v=20261221-endflow')&&shellHTML.includes('style.css?v=20261221-endflow')&&shellHTML.includes('exercise-videos.js?v=20261221-photoreal1'));
+assert.ok(shellHTML.includes('app.js?v=20261224-modal')&&shellHTML.includes('style.css?v=20261224-modal')&&shellHTML.includes('exercise-videos.js?v=20261221-photoreal1'));
 const guidanceContext=vm.createContext({console,URLSearchParams,document:{querySelector:()=>({content:'rpe'}),addEventListener:()=>{}},
   state:{week:8,day:0},keyFor:(w,d)=>w+'-'+d,escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
   occupationalCurrent:()=>false,templateProgram:true,productionRecord:trainingRecord});
@@ -434,7 +434,7 @@ for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>F
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 for(const gone of ['RPE (optional)','data-optional-rpe','id="reset-workout"','${trainerWorkoutLink(true)}'])
   assert.ok(!liveApp.includes(gone),'Live app.js still has '+gone);
-const liveStyle=await liveAssetMatches('style.css',origin+'/style.css?v=20261221-endflow');
+const liveStyle=await liveAssetMatches('style.css',origin+'/style.css?v=20261224-modal');
 assert.ok(liveStyle.includes('.workout-panel .set-card .cga-set-coach{display:none}'),'Live CSS still shows the per-card Coach banner');
 for(const marker of ['cga-end-screen','data-cga-end-back','data-cga-end-close','data-cga-end-open','Session notes','Workout complete','data-rpe-start-now',"Start today's workout",'data-rpe-start-hint','Training with less equipment? Check your list below first.'])
   assert.ok(liveApp.includes(marker),'Live app.js is missing end-of-workout marker '+marker);
@@ -625,9 +625,19 @@ console.log('LIVE TEMPLATE AUDIT: exact app.js; weighted sets with no history op
 const practiceApp=await (await request(origin+'/app.js?practice='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
 assert.equal(practiceApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
 assert.ok(practiceApp.includes('function cgaPracticeRoundHTML(')&&practiceApp.includes('data-practice-log')&&practiceApp.includes('(0 for bodyweight)')&&practiceApp.includes('return !row?.done && !row?.skipped;'));
-const practiceStyle=await liveAssetMatches('style.css',origin+'/style.css?v=20261221-endflow');
+const practiceStyle=await liveAssetMatches('style.css',origin+'/style.css?v=20261224-modal');
 assert.ok(practiceStyle.includes('body.cga-takeover.cga-practice .set-card:not([hidden])'));
 console.log('LIVE GUIDED PRACTICE: practice rounds share one screen and log with one control; weights asked, skipped drills kept skipped');
+// System-wide modal dismissal standard (Issue #255): every informational panel
+// uses the shared fixed-header / scroll-body / fixed-footer modal shell.
+const modalApp=await (await request(origin+'/app.js?modal='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}})).text();
+assert.equal(modalApp,await readFile(new URL('./production-source/web/app.js',import.meta.url),'utf8'));
+assert.ok(modalApp.includes('function cgaModalSetup(')&&modalApp.includes('id="cga-info-modal"')&&modalApp.includes('data-cga-modal-close')&&modalApp.includes('>Got it</button>'));
+const modalStyle=await liveAssetMatches('style.css',origin+'/style.css?v=20261224-modal');
+assert.ok(modalStyle.includes('.cga-modal{position:fixed;inset:0;margin:auto;')&&modalStyle.includes('.cga-modal-x{flex:0 0 auto;min-width:44px;min-height:44px')&&modalStyle.includes('.cga-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto')&&modalStyle.includes('env(safe-area-inset-bottom,0px)'));
+const modalDoc=await readFile(new URL('./docs/MODAL_DISMISSAL_STANDARD.md',import.meta.url),'utf8');
+assert.ok(modalDoc.includes('PRIME')&&modalDoc.includes('PIVOT')&&modalDoc.includes('Persistent, clearly visible X close button'));
+console.log('LIVE MODAL DISMISSAL: shared fixed-header / scroll-body / fixed-footer modal shell, visible X, safe areas and Got it footer served; permanent standard documented for future programs');
 
 // Exercise the authenticated live shell and served scripts in a disposable
 // browser DOM. Microphone events and the journal endpoint are isolated so the

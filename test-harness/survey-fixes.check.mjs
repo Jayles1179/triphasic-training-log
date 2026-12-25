@@ -505,8 +505,9 @@ try {
   clickEl(j2Dom, j2Doc.querySelector(".set-card [data-info-tip='rpe']"));
   check("(g) Jason: tapping a set-row 'i' opens the RPE explainer",
     await until(() => j2Doc.querySelector(".info-tip-panel")?.textContent.includes("Rate of Perceived Exertion")));
-  check("(g) Jason: the opened panel is scrolled into view (not left screens above the tap)",
-    scrolledTo.includes("info-tip-panel"), scrolledTo.join(","));
+  check("(g) Jason: the opened panel is a fixed modal over the tap with no workout scroll jump (Issue #255)",
+    j2Doc.querySelector(".info-tip-panel")?.tagName === "DIALOG" && j2Doc.querySelector(".info-tip-panel")?.open === true &&
+    !!j2Doc.querySelector(".info-tip-panel [data-cga-modal-close]") && !scrolledTo.includes("info-tip-panel"), scrolledTo.join(","));
   clickEl(j2Dom, j2Doc.querySelector(".set-card [data-info-tip='rpe']"));
   check("(g) Jason: tapping it again closes the panel",
     await until(() => !j2Doc.querySelector(".info-tip-panel")));

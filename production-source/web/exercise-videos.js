@@ -1124,12 +1124,17 @@ function exerciseVideoClose() {
   if (!dialog) return;
   const frame = dialog.querySelector(".demo-player-frame");
   exerciseStopDemo(frame);
-  if (typeof dialog.close === "function" && dialog.open) dialog.close();
-  dialog.removeAttribute("open");
-  dialog.hidden = true;
+  if (typeof cgaModalClose === "function") cgaModalClose(dialog, { restoreFocus: false });
+  else {
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    dialog.removeAttribute("open");
+    dialog.hidden = true;
+  }
   const back = exerciseVideoClose.returnFocus;
   exerciseVideoClose.returnFocus = null;
-  if (back && document.contains(back)) back.focus();
+  if (back && document.contains(back) && typeof back.focus === "function") {
+    try { back.focus({ preventScroll: true }); } catch { back.focus(); }
+  }
 }
 
 function exerciseVideoOpen(name, trigger) {
@@ -1138,15 +1143,25 @@ function exerciseVideoOpen(name, trigger) {
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "demo-player";
-    dialog.className = "demo-player";
+    dialog.className = "demo-player cga-modal";
     dialog.setAttribute("aria-labelledby", "demo-player-title");
-    dialog.innerHTML = `<div class="demo-player-head"><h2 id="demo-player-title"></h2>` +
-      `<button type="button" class="button demo-player-close" data-demo-close aria-label="Close the demo">Close</button></div>` +
-      `<p class="demo-player-cue" hidden></p><div class="demo-player-frame"></div>`;
-    dialog.addEventListener("click", event => {
-      if (event.target === dialog || event.target.closest("[data-demo-close]")) exerciseVideoClose();
-    });
-    dialog.addEventListener("cancel", event => { event.preventDefault(); exerciseVideoClose(); });
+    dialog.setAttribute("aria-modal", "true");
+    dialog.tabIndex = -1;
+    // Shared modal shell (Issue #255): fixed header + X, independently
+    // scrollable body and a fixed Got it footer with safe-area spacing.
+    dialog.innerHTML = `<div class="cga-modal-shell">` +
+      `<div class="cga-modal-head demo-player-head"><h2 id="demo-player-title"></h2>` +
+      `<button type="button" class="cga-modal-x demo-player-close" data-demo-close data-cga-modal-close aria-label="Close the demo"><span aria-hidden="true">✕</span></button></div>` +
+      `<div class="cga-modal-body demo-player-body"><p class="demo-player-cue" hidden></p><div class="demo-player-frame"></div></div>` +
+      `<div class="cga-modal-foot"><button type="button" class="button primary cga-modal-gotit" data-demo-close data-cga-modal-close>Got it</button></div>` +
+      `</div>`;
+    if (typeof cgaModalSetup === "function") cgaModalSetup(dialog, { onDismiss: exerciseVideoClose });
+    else {
+      dialog.addEventListener("click", event => {
+        if (event.target === dialog || event.target.closest("[data-demo-close]")) exerciseVideoClose();
+      });
+      dialog.addEventListener("cancel", event => { event.preventDefault(); exerciseVideoClose(); });
+    }
     document.body.appendChild(dialog);
   }
   dialog.querySelector("#demo-player-title").textContent = name;
@@ -1160,9 +1175,12 @@ function exerciseVideoOpen(name, trigger) {
   }
   exerciseVideoClose.returnFocus = trigger || null;
   dialog.hidden = false;
-  if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
-  else dialog.setAttribute("open", "");
-  dialog.querySelector("[data-demo-close]").focus();
+  if (typeof cgaModalOpen === "function") cgaModalOpen(dialog, { returnFocus: trigger || null, onDismiss: exerciseVideoClose });
+  else {
+    if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
+    else dialog.setAttribute("open", "");
+    dialog.querySelector("[data-demo-close]")?.focus();
+  }
   return true;
 }
 

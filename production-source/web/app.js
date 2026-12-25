@@ -130,12 +130,178 @@ let openInfoTip = null;
 function infoButtonHTML(tip) {
   return `<button type="button" class="info-tip-button" data-info-tip="${tip}" aria-expanded="${openInfoTip===tip}" aria-label="What does this mean?">i</button>`;
 }
-function infoPanelHTML() {
-  const tip = openInfoTip ? infoTips[openInfoTip] : null;
-  if (!tip) return "";
-  const body = tip.bodyHTML ?? `<p>${tip.body}</p>`;
-  return `<div class="info-tip-panel" role="note"><strong>${tip.title}</strong>${body}</div>`;
+// ---- Shared modal component (Issue #255) ----------------------------------
+// One dismissal standard for every informational panel, pop-up and shadow
+// box. Markup contract: a native <dialog class="cga-modal"> holding
+// .cga-modal-shell > .cga-modal-head (title + visible X with
+// data-cga-modal-close), .cga-modal-body (the only scrolling region) and
+// .cga-modal-foot (fixed primary action, usually "Got it"). The native
+// dialog supplies the backdrop and focus containment; this component adds
+// the safe-area geometry, a body scroll lock that restores the exact workout
+// position, focus restoration to the trigger and a Tab loop for older
+// browsers. Opening or closing a modal never calls render() and never
+// touches logged sets, weights, RPE values or timer state.
+const cgaModalState = new WeakMap();
+const cgaOpenModals = [];
+let cgaModalScrollLock = null;
+const CGA_MODAL_FOCUS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+function cgaModalFocusable(dialog) {
+  return [...dialog.querySelectorAll(CGA_MODAL_FOCUS)].filter(el =>
+    !el.hidden && !el.closest("[hidden]") && el.getAttribute("aria-hidden") !== "true" &&
+    !el.closest("[inert]") && !el.closest("details:not([open])"));
 }
+function cgaModalLockScroll() {
+  if (typeof document === "undefined" || cgaModalScrollLock) return;
+  const y = typeof window !== "undefined" ? (window.scrollY || window.pageYOffset || 0) : 0;
+  const x = typeof window !== "undefined" ? (window.scrollX || window.pageXOffset || 0) : 0;
+  cgaModalScrollLock = { x, y };
+  document.body.classList.add("cga-modal-open");
+  document.body.style.top = `-${y}px`;
+}
+function cgaModalPruneOpen() {
+  // A re-render can detach a dialog while it is still tracked as open.
+  // Drop disconnected entries so the scroll lock can never outlive them.
+  for (let i = cgaOpenModals.length - 1; i >= 0; i--) {
+    const dialog = cgaOpenModals[i]?.dialog;
+    if (dialog && dialog.isConnected) continue;
+    cgaOpenModals.splice(i, 1);
+    if (dialog) {
+      cgaModalState.delete(dialog);
+      if (dialog.open || dialog.hasAttribute("open")) {
+        if (typeof dialog.close === "function") { try { dialog.close(); } catch {} }
+        dialog.removeAttribute("open");
+      }
+    }
+  }
+}
+function cgaModalUnlockScroll() {
+  cgaModalPruneOpen();
+  if (cgaOpenModals.length || !cgaModalScrollLock) return;
+  const { x, y } = cgaModalScrollLock;
+  cgaModalScrollLock = null;
+  document.body.classList.remove("cga-modal-open");
+  document.body.style.top = "";
+  if (x || y) { try { window.scrollTo(x, y); } catch { /* jsdom and older browsers */ } }
+}
+function cgaModalRequestDismiss(dialog) {
+  const state = cgaModalState.get(dialog);
+  const dismiss = state?.options?.onDismiss;
+  if (typeof dismiss === "function") dismiss();
+  else cgaModalClose(dialog);
+}
+function cgaModalSetup(dialog, options = {}) {
+  if (!dialog || dialog.dataset.cgaModalReady === "1") return;
+  dialog.dataset.cgaModalReady = "1";
+  dialog.setAttribute("aria-modal", dialog.getAttribute("aria-modal") || "true");
+  if (!dialog.hasAttribute("tabindex")) dialog.tabIndex = -1;
+  dialog.addEventListener("cancel", event => { event.preventDefault(); cgaModalRequestDismiss(dialog); });
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) {
+      if (cgaModalState.get(dialog)?.options?.dismissBackdrop === false) return;
+      cgaModalRequestDismiss(dialog);
+      return;
+    }
+    const closer = event.target.closest?.("[data-cga-modal-close]");
+    if (closer && dialog.contains(closer)) {
+      event.preventDefault();
+      cgaModalRequestDismiss(dialog);
+    }
+  });
+  dialog.addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    const list = cgaModalFocusable(dialog);
+    if (!list.length) return;
+    const first = list[0], last = list[list.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !dialog.contains(active))) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && (active === last || !dialog.contains(active))) { event.preventDefault(); first.focus(); }
+  });
+}
+function cgaModalOpen(dialog, options = {}) {
+  if (!dialog) return;
+  cgaModalPruneOpen();
+  cgaModalSetup(dialog, options);
+  if (dialog.open) { const prior = cgaModalState.get(dialog); if (prior) prior.options = options; return; }
+  const active = document.activeElement;
+  const returnFocus = options.returnFocus ?? (active && active !== document.body ? active : null);
+  cgaModalState.set(dialog, { options, returnFocus });
+  cgaOpenModals.push({ dialog });
+  cgaModalLockScroll();
+  dialog.hidden = false;
+  if (typeof dialog.showModal === "function") {
+    try { dialog.showModal(); } catch { dialog.setAttribute("open", ""); }
+  } else dialog.setAttribute("open", "");
+  if (options.initialFocus !== false) {
+    const target = (options.initialFocus && typeof options.initialFocus === "string" ? dialog.querySelector(options.initialFocus) : options.initialFocus) ||
+      dialog.querySelector("[data-cga-modal-close]") || cgaModalFocusable(dialog)[0] || dialog;
+    try { target.focus({ preventScroll: true }); } catch { try { target.focus(); } catch {} }
+  }
+}
+function cgaModalClose(dialog, options = {}) {
+  if (!dialog) return;
+  const state = cgaModalState.get(dialog);
+  cgaModalState.delete(dialog);
+  const index = cgaOpenModals.findIndex(entry => entry.dialog === dialog);
+  if (index >= 0) cgaOpenModals.splice(index, 1);
+  if (dialog.open || dialog.hasAttribute("open")) {
+    if (typeof dialog.close === "function") { try { dialog.close(); } catch {} }
+    dialog.removeAttribute("open");
+  }
+  dialog.hidden = true;
+  cgaModalUnlockScroll();
+  if (options.restoreFocus !== false) {
+    const back = options.returnFocus || state?.returnFocus;
+    if (back && back.isConnected && !back.disabled && typeof back.focus === "function") {
+      try { back.focus({ preventScroll: true }); } catch { try { back.focus(); } catch {} }
+    }
+  }
+}
+function cgaCloseInfoTip(options = {}) {
+  const dialog = document.getElementById("cga-info-modal");
+  const returnFocus = dialog ? cgaModalState.get(dialog)?.returnFocus : null;
+  openInfoTip = null;
+  for (const button of document.querySelectorAll("[data-info-tip]")) button.setAttribute("aria-expanded", "false");
+  if (!dialog) return;
+  cgaModalClose(dialog, { restoreFocus: false });
+  dialog.remove();
+  if (options.restoreFocus !== false && returnFocus && returnFocus.isConnected && typeof returnFocus.focus === "function") {
+    try { returnFocus.focus({ preventScroll: true }); } catch { returnFocus.focus(); }
+  }
+}
+function cgaOpenInfoTip(tip, trigger) {
+  const data = infoTips[tip];
+  if (!data) return;
+  const existing = document.getElementById("cga-info-modal");
+  if (existing) {
+    if (!trigger) trigger = cgaModalState.get(existing)?.returnFocus ?? null;
+    cgaModalClose(existing, { restoreFocus: false });
+    existing.remove();
+  }
+  openInfoTip = tip;
+  const dialog = document.createElement("dialog");
+  dialog.id = "cga-info-modal";
+  dialog.className = "cga-modal info-tip-panel";
+  dialog.setAttribute("aria-labelledby", "cga-info-title");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.tabIndex = -1;
+  const body = data.bodyHTML ?? `<p>${data.body}</p>`;
+  dialog.innerHTML = `<div class="cga-modal-shell">
+    <div class="cga-modal-head">
+      <h2 id="cga-info-title">${data.title}</h2>
+      <button type="button" class="cga-modal-x" data-cga-modal-close aria-label="Close ${escapeHTML(data.title)}"><span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="cga-modal-body" tabindex="0">${body}</div>
+    <div class="cga-modal-foot"><button type="button" class="button primary cga-modal-gotit" data-cga-modal-close>Got it</button></div>
+  </div>`;
+  // Always mount in document.body (top layer): the phone workout takeover
+  // hides non-workout #view children, so a view-mounted modal would vanish.
+  document.body.appendChild(dialog);
+  for (const button of document.querySelectorAll("[data-info-tip]")) button.setAttribute("aria-expanded", String(button.dataset.infoTip === tip));
+  cgaModalOpen(dialog, { returnFocus: trigger || null, onDismiss: () => cgaCloseInfoTip() });
+}
+// Compatibility for callers that still ask for inline info-panel markup:
+// the explainers are now always a shared modal and never render inline.
+function infoPanelHTML() { return ""; }
 // RPE template (v5): the in-progress pre-workout check-in, held as view
 // state until the Deploy tap stamps it into the journal. Keyed to the
 // session slot, so moving between days starts each check-in fresh; the
@@ -187,28 +353,32 @@ function cgaPreflightHTML() {
   const detailed=rpeCheckinDraft;
   const safetyHold=cgaPreflightBlocked(currentRecord()) || detailed?.illness==="below" ||
     detailed?.illness==="above" || Object.values(detailed?.fatigue ?? {}).includes("pain");
-  return `<dialog class="cga-preflight" id="cga-preflight" aria-labelledby="cga-preflight-title" aria-describedby="cga-preflight-sub">
-    <div class="cga-preflight-inner">
-      <div class="cga-preflight-head"><div><h2 id="cga-preflight-title">Pre-Flight Check</h2><p id="cga-preflight-sub">Slide to set today's pace · ~5 sec</p></div>
-        <button type="button" class="cga-preflight-close" data-preflight-cancel aria-label="Cancel pre-flight check">×</button></div>
-      <div class="cga-preflight-zone" data-color="${z.color}" role="status" aria-live="polite">
-        <div><strong data-preflight-score>${draft.score} / 10</strong><span data-preflight-zone>${z.zone}</span></div>
-        <p data-preflight-cue>${z.cue}</p>
-      </div>
-      <label class="cga-preflight-range"><span class="sr-only">Today's readiness, 1 exhausted to 10 ready to go</span>
-        <input data-preflight-slider type="range" min="1" max="10" step="1" value="${draft.score}" aria-valuetext="${draft.score} out of 10, ${z.zone}" aria-label="Today's readiness">
-      </label>
-      <div class="cga-preflight-endpoints"><span>1 · Exhausted</span><span>10 · Ready to Go</span></div>
-      <div class="cga-preflight-context${draft.score<=4?" is-open":""}" data-preflight-context ${draft.score<=4?"":"inert"} aria-hidden="${draft.score>4}">
-        <div class="cga-preflight-context-inner">
-          <p>What's affecting you today? <small>Optional</small></p>
-          <div class="cga-preflight-tags">${cgaPreflightTags.map(tag=>`<button type="button" data-preflight-tag="${tag}" aria-pressed="${draft.tags.has(tag)}">${tag}</button>`).join("")}</div>
+  return `<dialog class="cga-preflight cga-modal" id="cga-preflight" aria-labelledby="cga-preflight-title" aria-describedby="cga-preflight-sub" aria-modal="true" tabindex="-1">
+    <div class="cga-modal-shell cga-preflight-inner">
+      <div class="cga-preflight-head cga-modal-head"><div><h2 id="cga-preflight-title">Pre-Flight Check</h2><p id="cga-preflight-sub">Slide to set today's pace · ~5 sec</p></div>
+        <button type="button" class="cga-preflight-close cga-modal-x" data-preflight-cancel aria-label="Cancel pre-flight check"><span aria-hidden="true">✕</span></button></div>
+      <div class="cga-modal-body cga-preflight-body">
+        <div class="cga-preflight-zone" data-color="${z.color}" role="status" aria-live="polite">
+          <div><strong data-preflight-score>${draft.score} / 10</strong><span data-preflight-zone>${z.zone}</span></div>
+          <p data-preflight-cue>${z.cue}</p>
         </div>
+        <label class="cga-preflight-range"><span class="sr-only">Today's readiness, 1 exhausted to 10 ready to go</span>
+          <input data-preflight-slider type="range" min="1" max="10" step="1" value="${draft.score}" aria-valuetext="${draft.score} out of 10, ${z.zone}" aria-label="Today's readiness">
+        </label>
+        <div class="cga-preflight-endpoints"><span>1 · Exhausted</span><span>10 · Ready to Go</span></div>
+        <div class="cga-preflight-context${draft.score<=4?" is-open":""}" data-preflight-context ${draft.score<=4?"":"inert"} aria-hidden="${draft.score>4}">
+          <div class="cga-preflight-context-inner">
+            <p>What's affecting you today? <small>Optional</small></p>
+            <div class="cga-preflight-tags">${cgaPreflightTags.map(tag=>`<button type="button" data-preflight-tag="${tag}" aria-pressed="${draft.tags.has(tag)}">${tag}</button>`).join("")}</div>
+          </div>
+        </div>
+        ${safetyHold ? '<p class="cga-preflight-hold" role="alert">Your safety details call for caution. Rest or complete the detailed check below; quick start and skip are unavailable.</p>' : ""}
+        ${templateProgram ? `<details class="cga-preflight-details" ${draft.detailed?"open":""}><summary>Detailed safety check (optional)</summary>${rpeCheckinHTML(getSession(state.week,state.day,currentRecord()))}</details>` : '<p class="cga-preflight-safety">If you feel sick or have new pain, rest instead of training.</p>'}
       </div>
-      ${safetyHold ? '<p class="cga-preflight-hold" role="alert">Your safety details call for caution. Rest or complete the detailed check below; quick start and skip are unavailable.</p>' : ""}
-      <button type="button" class="cga-preflight-start" data-preflight-start ${safetyHold?"disabled":""}>Start Session</button>
-      <button type="button" class="cga-preflight-skip" data-preflight-skip ${safetyHold?"disabled":""}>Skip for today</button>
-      ${templateProgram ? `<details class="cga-preflight-details" ${draft.detailed?"open":""}><summary>Detailed safety check (optional)</summary>${rpeCheckinHTML(getSession(state.week,state.day,currentRecord()))}</details>` : '<p class="cga-preflight-safety">If you feel sick or have new pain, rest instead of training.</p>'}
+      <div class="cga-modal-foot cga-preflight-foot">
+        <button type="button" class="cga-preflight-start" data-preflight-start ${safetyHold?"disabled":""}>Start Session</button>
+        <button type="button" class="cga-preflight-skip" data-preflight-skip ${safetyHold?"disabled":""}>Skip for today</button>
+      </div>
     </div></dialog>`;
 }
 function cgaPaintPreflightSlider(input) {
@@ -234,16 +404,20 @@ function cgaPaintPreflightSlider(input) {
 function cgaMountPreflight(previous) {
   const modal=view.querySelector("#cga-preflight");
   if (!modal) return;
-  modal.addEventListener("cancel", e=>{e.preventDefault(); cgaClosePreflight();});
-  modal.addEventListener("click",e=>{if(e.target===modal)cgaClosePreflight();});
   modal.querySelector(".cga-preflight-details")?.addEventListener("toggle",e=>{
     if (cgaPreflightDraft && e.target.isConnected) cgaPreflightDraft.detailed=e.target.open;
   });
-  if (typeof modal.showModal==="function") modal.showModal();
-  else modal.setAttribute("open",""); // DOM test harness
+  cgaModalOpen(modal, {
+    returnFocus: previous?.returnFocus ?? null,
+    onDismiss: cgaClosePreflight,
+    initialFocus: false
+  });
   const preferred=previous?.selector ? modal.querySelector(previous.selector) : null;
   (preferred ?? modal.querySelector("[data-preflight-slider]"))?.focus({preventScroll:true});
-  if (previous) modal.scrollTop=previous.scroll;
+  if (previous) {
+    const scroller = modal.querySelector(".cga-modal-body") ?? modal;
+    scroller.scrollTop = previous.scroll;
+  }
 }
 function cgaPreflightPillHTML(record) {
   const p=record?.preFlight;
@@ -352,10 +526,27 @@ function notify(message) {
 // The floating CGA Coach bubble (master mandate §13): during an active set it
 // opens that set's contextual help as a sheet instead of leaving the workout.
 // Anywhere else it is the ordinary link to the full CGA Coach page.
+let cgaCoachOpener=null;
+function cgaCloseCoachSheet(restoreFocus=false){
+  const sheet=document.querySelector("body.cga-takeover .workout-panel .set-card.up-next .cga-set-coach");
+  document.body.classList.remove("cga-coach-sheet");
+  if (sheet) sheet.open=false;
+  const opener=cgaCoachOpener;
+  cgaCoachOpener=null;
+  if (!restoreFocus) return;
+  const target=document.querySelector("body.cga-takeover .workout-panel .cga-workout-coach")
+    || (opener && opener.isConnected ? opener : document.querySelector(".pulse-pt-bubble"));
+  if (target && typeof target.focus==="function") {
+    try { target.focus({ preventScroll:true }); } catch { target.focus(); }
+  }
+}
 document.addEventListener("click",event=>{
   const bubble=event.target.closest?.(".pulse-pt-bubble, .cga-workout-coach");
   if (!bubble) {
-    if (document.body.classList.contains("cga-coach-sheet") && (!event.target.closest?.(".cga-set-coach") || event.target.closest?.("[data-cga-coach-close]"))) document.body.classList.remove("cga-coach-sheet");
+    if (document.body.classList.contains("cga-coach-sheet") && (!event.target.closest?.(".cga-set-coach") || event.target.closest?.("[data-cga-coach-close]"))) {
+      const coachClose=!!event.target.closest?.("[data-cga-coach-close]");
+      cgaCloseCoachSheet(coachClose);
+    }
     return;
   }
   const help=document.querySelector("body.cga-takeover .workout-panel .set-card.up-next .cga-set-coach");
@@ -364,8 +555,15 @@ document.addEventListener("click",event=>{
   const open=!document.body.classList.contains("cga-coach-sheet");
   document.body.classList.toggle("cga-coach-sheet",open);
   help.open=open;
-  if (open) help.querySelector("summary")?.focus({preventScroll:true});
+  if (open) { cgaCoachOpener=bubble; help.querySelector("summary")?.focus({preventScroll:true}); }
+  else cgaCoachOpener=null;
 },true);
+document.addEventListener("keydown",event=>{
+  if (event.key==="Escape" && document.body.classList.contains("cga-coach-sheet")) {
+    event.preventDefault();
+    cgaCloseCoachSheet(true);
+  }
+});
 const cgaHealthPrefKey = () => "cga-apple-health:" + (typeof journalAccount !== "undefined" ? journalAccount : "default");
 function cgaNativeHealth() {
   const plugin = window.Capacitor?.Plugins?.CGANative;
@@ -1236,16 +1434,19 @@ function cgaSetEducationHTML(exercise,index,confirmed) {
   return `<div class="cga-set-education">
     ${first ? `<div class="cga-learn-note"><strong>Learn this movement</strong><p>Watch the demonstration above and review Technique &amp; coaching before beginning.</p><p>Practice controlled, pain-free repetitions within the prescribed effort limit.</p></div>` : ""}
     <details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small></summary>
-      <div class="cga-coach-choices">
-        <button type="button" class="button" data-cga-coach-action="load">${exercise.weighted?"Choose my weight":"How hard should I work?"}</button>
-        <button type="button" class="button" data-cga-coach-action="demo">Show me the movement</button>
-        <button type="button" class="button" data-cga-coach-action="equipment">Equipment or alternative</button>
-        <button type="button" class="button" data-cga-coach-action="time">Short on time</button>
-        <button type="button" class="button" data-cga-coach-action="recovery">Low energy</button>
-        <button type="button" class="button" data-cga-coach-action="pain">Movement hurts</button>
+      <button type="button" class="cga-coach-x" data-cga-coach-close aria-label="Close CGA Coach help"><span aria-hidden="true">✕</span></button>
+      <div class="cga-coach-body">
+        <div class="cga-coach-choices">
+          <button type="button" class="button" data-cga-coach-action="load">${exercise.weighted?"Choose my weight":"How hard should I work?"}</button>
+          <button type="button" class="button" data-cga-coach-action="demo">Show me the movement</button>
+          <button type="button" class="button" data-cga-coach-action="equipment">Equipment or alternative</button>
+          <button type="button" class="button" data-cga-coach-action="time">Short on time</button>
+          <button type="button" class="button" data-cga-coach-action="recovery">Low energy</button>
+          <button type="button" class="button" data-cga-coach-action="pain">Movement hurts</button>
+        </div>
+        <p class="cga-set-coach-answer" role="status" hidden></p>
+        <p class="cga-coach-more"><a href="#trainer">Open full CGA Coach</a><button type="button" class="button" data-cga-coach-close>Close</button></p>
       </div>
-      <p class="cga-set-coach-answer" role="status" hidden></p>
-      <p class="cga-coach-more"><a href="#trainer">Open full CGA Coach</a><button type="button" class="button" data-cga-coach-close>Close</button></p>
     </details></div>`;
 }
 function cgaSetCoachAction(button) {
@@ -1842,7 +2043,6 @@ function rpeCheckinHTML(session) {
   return `<div class="rpe-picker rpe-checkin cga-checkin">
     <h3>Today's check-in</h3>
     <p class="muted">About 15 seconds. Honest answers pick today's level — an easier day still counts and never sets you back.</p>
-    ${infoPanelHTML()}
     <p class="cga-ci-next"><strong>${anchorLine}</strong></p>
     <div class="rpe-checkin-row"><div class="rpe-checkin-head"><strong>Feeling sick?</strong><span>The "neck check"</span></div>
     <div class="cga-choices cga-ill">${[["none", "No"], ["above", "Head cold only", "Runny nose, sneezing, mild sore throat"], ["below", "Fever, chest, stomach or body aches"]].map(([value, label, sub]) =>
@@ -2180,7 +2380,6 @@ function furnaceSessionHTML(session,saved) {
     ${cgaDensityHTML()}
     ${cgaRecoveryHTML(saved)}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
-    ${infoPanelHTML()}
     ${rpeBandBannerHTML(session,saved)}
     ${!furnaceStarted(saved) ? cgaPreflightPillHTML(saved) : ""}
     ${furnaceTimerHTML(session,saved)}
@@ -2220,7 +2419,6 @@ function renderSession() {
     ${cgaRecoveryHTML(saved)}
     ${cgaRestartable(saved) ? `<details class="cga-workout-settings"><summary>Workout settings</summary>${restartDayHTML(saved)}</details>` : ""}
     <details class="quick-note cga-workout-help"><summary>How to log your workout</summary><p>Enter the weight and repetitions you completed, then rate how hard the set felt (RPE, 1–10). Tap COMPLETE SET to save and start rest. Use 0 lb for bodyweight on weighted movements.${!furnaceProgram ? " Record your actual effort on eligible bodyweight sets to unlock optional later-set challenges." : ""}</p></details>
-    ${infoPanelHTML()}
     <div class="notice" id="workout-warmup" tabindex="-1"><strong>Warm-up</strong> · ${session.warmup}</div>
     ${templateProgram ? rpeBandBannerHTML(session,saved) : ""}
     ${templateProgram && session.rpeAnchor==="conditioning" ? rpeModalityToggleHTML(session) : ""}${session.conjNotice ? `<div class="notice">${escapeHTML(session.conjNotice)}</div>` : ""}
@@ -2572,6 +2770,7 @@ let cgaFinishing = false;
 let cgaEndStage = null; // "notes" | "summary" | null
 let cgaEndSession = null;
 let cgaEndFocusPending = false;
+let cgaEndReturnScroll = null;
 let cgaFixKey = null;
 let cgaFocusSession = null;
 let cgaResumePending = true;
@@ -2677,15 +2876,35 @@ function cgaBarMenusHTML(record) {
       <button type="button" class="button primary" data-cga-menu-finish>Finish workout<small>Review today's sets, then confirm to log the session.</small></button>
       <button type="button" class="button" data-cga-menu-continue>Continue training</button>
     </div>` : "";
-  const settings=cgaSettingsOpen ? `<div class="cga-settings-menu" role="group" aria-label="Workout settings">
-      <p class="cga-menu-title">Workout settings</p>
-      <p class="cga-menu-label">Guidance on screen</p>${cgaDensityHTML()}
-      ${typeof cgaVoicePrefsHTML==="function" ? cgaVoicePrefsHTML() : ""}
-      ${cgaRecoveryHTML(record)}
-      ${restartDayHTML(record)}
-      <button type="button" class="button" data-cga-settings>Close settings</button>
-    </div>` : "";
+  const settings=cgaSettingsOpen ? `<dialog class="cga-modal cga-settings-dialog" id="cga-settings-modal" aria-labelledby="cga-settings-title" aria-modal="true" tabindex="-1">
+    <div class="cga-modal-shell">
+      <div class="cga-modal-head"><h2 id="cga-settings-title">Workout settings</h2>
+        <button type="button" class="cga-modal-x" data-cga-settings-close data-cga-modal-close aria-label="Close workout settings"><span aria-hidden="true">✕</span></button></div>
+      <div class="cga-modal-body cga-settings-menu" role="group" aria-label="Workout settings">
+        <p class="cga-menu-label">Guidance on screen</p>${cgaDensityHTML()}
+        ${typeof cgaVoicePrefsHTML==="function" ? cgaVoicePrefsHTML() : ""}
+        ${cgaRecoveryHTML(record)}
+        ${restartDayHTML(record)}
+      </div>
+      <div class="cga-modal-foot"><button type="button" class="button" data-cga-settings-close data-cga-modal-close>Close settings</button></div>
+    </div>
+  </dialog>` : "";
   return finishMenu+settings;
+}
+function cgaOpenSettingsModal(returnFocus){
+  const dialog=document.getElementById("cga-settings-modal");
+  if (!dialog) return;
+  const gear=returnFocus || document.querySelector("#cga-work-bar [data-cga-settings]");
+  cgaModalOpen(dialog, { returnFocus: gear, onDismiss: () => cgaCloseSettingsModal(true) });
+}
+function cgaCloseSettingsModal(restoreFocus=true){
+  cgaSettingsOpen=false;
+  const dialog=document.getElementById("cga-settings-modal");
+  if (!dialog) return;
+  cgaModalClose(dialog, { restoreFocus });
+  dialog.remove();
+  const gear=document.querySelector("#cga-work-bar [data-cga-settings]");
+  if (gear) gear.setAttribute("aria-expanded","false");
 }
 function cgaBarRowHTML() {
   return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button><button type="button" class="button" data-cga-finish aria-expanded="${cgaFinishMenu}">Finish</button></div>`;
@@ -2703,6 +2922,7 @@ function cgaEndAllRecorded(panel) {
   return cards.length>0 && cards.every(card=>card.classList.contains("recorded"));
 }
 function cgaOpenEndNotes() {
+  if (cgaEndStage !== "notes") cgaEndReturnScroll={x:window.scrollX||0,y:window.scrollY||0};
   cgaEndStage="notes";
   cgaEndSession=keyFor(state.week,state.day);
   cgaEndFocusPending=true;
@@ -2764,13 +2984,14 @@ function cgaPaintEndFlow(panel) {
     if (cgaEndStage==="notes") {
       const allDone=cgaEndAllRecorded(panel) || (furnaceProgram && !panel.querySelector(".set-card"));
       screen.innerHTML=`<div class="cga-end-inner">
+        <button type="button" class="cga-end-close" data-cga-end-back aria-label="Close session notes and return to workout"><span aria-hidden="true">✕</span></button>
         <div class="cga-end-head">
           <button type="button" class="button cga-end-back" data-cga-end-back aria-label="Back to workout to review or change a set"><span aria-hidden="true">←</span> Back to workout</button>
           <p class="cga-end-eyebrow">${allDone ? "✓ Workout complete" : "Finish workout"}</p>
           <h2 id="cga-end-title" tabindex="-1">Session notes</h2>
           <p class="cga-end-sub">${escapeHTML(session.name)} — how did it go? Notes save as you type.</p>
         </div>
-        <div class="cga-end-body"></div>
+        <div class="cga-end-scroll"><div class="cga-end-body"></div></div>
       </div>`;
     } else {
       const {summary,metrics}=cgaEndSummaryMetrics(record);
@@ -2781,14 +3002,16 @@ function cgaPaintEndFlow(panel) {
           <h2 id="cga-end-title" tabindex="-1">Workout complete</h2>
           <p class="cga-end-sub">${escapeHTML(session.name)}</p>
         </div>
-        <div class="cga-end-metrics">${metrics.map(([label,value,tone])=>
-          `<div class="cga-end-metric" data-tone="${tone}"><span>${label}</span><strong>${escapeHTML(value)}</strong></div>`).join("")}
-        </div>
-        ${summary && typeof dashTalliesLine==="function" ? dashTalliesLine(summary) : ""}
-        ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
-        <div class="cga-end-body"></div>
+        <div class="cga-end-scroll">
+          <div class="cga-end-metrics">${metrics.map(([label,value,tone])=>
+            `<div class="cga-end-metric" data-tone="${tone}"><span>${label}</span><strong>${escapeHTML(value)}</strong></div>`).join("")}
+          </div>
+          ${summary && typeof dashTalliesLine==="function" ? dashTalliesLine(summary) : ""}
+          ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
+          <div class="cga-end-body"></div>
         <div class="cga-fb" data-cga-fb hidden></div>
         <p class="cga-end-saved">Session saved and syncing to your journal. Tap ✕ to close.</p>
+        </div>
       </div>`;
     }
     panel.append(screen);
@@ -2909,6 +3132,7 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
         if (dialogStatus) dialogStatus.textContent="";
         if (countLabel) countLabel.textContent=`${(textField?.value??"").length} / 500`;
         modalKeyHandler=event=>{
+          if (event.key==="Escape") event.stopPropagation();
           if (event.key==="Escape") { event.preventDefault(); closeDialog(); return; }
           if (event.key!=="Tab") return;
           const list=[...modal.querySelectorAll('button:not([disabled]),textarea')].filter(el=>!el.closest('[hidden]'));
@@ -2976,11 +3200,13 @@ function cgaFeedbackOffer(screen,sessionKey,record) {
   offer(0);
 }
 function cgaEndBack() {
+  const pos=cgaEndReturnScroll; cgaEndReturnScroll=null;
   cgaEndStage=null; cgaFinishing=false;
   render();
-  window.scrollTo?.(0,0);
+  window.scrollTo?.(pos?.x ?? 0,pos?.y ?? 0);
 }
 function cgaEndClose() {
+  cgaEndReturnScroll=null;
   cgaEndStage=null; cgaFinishing=false;
   if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
   const programs=document.querySelector('a[href="/programs"]');
@@ -3019,7 +3245,7 @@ function cgaRestartDay() {
   // A deletion intent survives reloads, so a stale server snapshot can't revive the workout.
   if (typeof queueJournalReset==="function") queueJournalReset(key);
   delete state.sessions[key];
-  cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false; cgaEndStage=null;
+  cgaRestartArmed=null; cgaLookBack=false; cgaFinishing=false; cgaFixKey=null; cgaFullWorkout=false; cgaEndStage=null; cgaSettingsOpen=false;
   persist();
   if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
   render();
@@ -3346,6 +3572,13 @@ function mountTempoBars() {
 }
 function render() {
   if (typeof cgaCloseVoiceReview === "function") cgaCloseVoiceReview();
+  // A full re-render replaces #view; dismiss any open info or workout-settings
+  // modal cleanly (the normal X / Got it / backdrop path never calls render()).
+  if (openInfoTip) cgaCloseInfoTip({ restoreFocus: false });
+  if (cgaSettingsOpen) {
+    const settingsDialog=document.getElementById("cga-settings-modal");
+    if (settingsDialog) cgaModalClose(settingsDialog, { restoreFocus: false });
+  }
   const tab = activeTab();
   const viewedCycle = cgaCycleOf(state.week);
   const count = completed().filter(([key])=>cgaCycleOf(Number(key.split("-")[0]))===viewedCycle &&
@@ -3370,7 +3603,8 @@ function render() {
     // Keep a tapped detailed control focused when the options rerender.
     const selector=focused?.closest?.("#cga-preflight")===previousDialog && focused.tagName==="BUTTON"
       ? "button"+[...focused.attributes].filter(attr=>attr.name.startsWith("data-")).map(attr=>`[${attr.name}="${CSS.escape(attr.value)}"]`).join("") : null;
-    preflightFocus={scroll:previousDialog.scrollTop,selector};
+    preflightFocus={scroll:(previousDialog.querySelector(".cga-modal-body") ?? previousDialog).scrollTop,selector,returnFocus:cgaModalState.get(previousDialog)?.returnFocus ?? null};
+    cgaModalClose(previousDialog,{restoreFocus:false});
   }
   const previousPhases = view.querySelector("#training-phases");
   const previousRounds = new Map([...view.querySelectorAll("[data-round]")].map(round=>[round.dataset.round,round.open]));
@@ -3391,6 +3625,15 @@ function render() {
   cgaApplyWorkoutFocus(cgaResumePending);
   cgaResumePending=false;
   cgaMountPreflight(preflightFocus);
+  if (cgaSettingsOpen) {
+    if (tab==="workouts" && document.getElementById("cga-settings-modal"))
+      cgaOpenSettingsModal(view.querySelector("#cga-work-bar [data-cga-settings]"));
+    else cgaSettingsOpen=false;
+  }
+  // Self-heal the modal scroll lock after any re-render. A future feature
+  // that renders under an open modal must not freeze the page.
+  cgaModalPruneOpen();
+  cgaModalUnlockScroll();
 }
 // The journal must start even if the view fails to boot. A render error
 // must not turn an otherwise successful journal sync into a sync error.
@@ -3979,8 +4222,13 @@ view.addEventListener("click",event=>{
   }
   if (button.hasAttribute("data-restart-day")) {
     const key=keyFor(state.week,state.day);
-    if (cgaRestartArmed===key) cgaRestartDay();
-    else { cgaRestartArmed=key; render(); view.querySelector("[data-restart-day]")?.focus({preventScroll:true}); }
+    if (cgaRestartArmed===key) {
+      // Close settings through the component before the reset re-renders,
+      // so the dialog cannot be detached while still holding the scroll lock.
+      cgaCloseSettingsModal(false);
+      cgaRestartDay();
+      view.querySelector("#start-workout, [data-circuit-timer='start']")?.focus();
+    } else { cgaRestartArmed=key; render(); view.querySelector("[data-restart-day]")?.focus({preventScroll:true}); }
     return;
   }
   if (cgaRestartArmed) cgaRestartArmed=null;
@@ -4041,8 +4289,10 @@ view.addEventListener("click",event=>{
     return;
   }
   if (button.hasAttribute("data-cga-settings")) {
-    cgaSettingsOpen=!cgaSettingsOpen; cgaFinishMenu=false;
+    if (cgaSettingsOpen) { cgaCloseSettingsModal(true); return; }
+    cgaSettingsOpen=true; cgaFinishMenu=false;
     cgaApplyWorkoutFocus(false);
+    cgaOpenSettingsModal(view.querySelector("#cga-work-bar [data-cga-settings]") || button);
     return;
   }
   if (button.hasAttribute("data-cga-menu-continue")) {
@@ -4079,16 +4329,13 @@ view.addEventListener("click",event=>{
     // The info buttons sit inside set-row labels: keep the tap from
     // activating the label (which would focus the input instead).
     event.preventDefault();
-    openInfoTip = openInfoTip===button.dataset.infoTip ? null : button.dataset.infoTip;
-    render();
-    view.querySelector(`[data-info-tip="${button.dataset.infoTip}"]`)?.focus({preventScroll:true});
-    // The one shared panel renders once, near the top of the session
-    // view — on a phone that can be screens away from the tapped
-    // button, which reads as "nothing happened" (owner report,
-    // 2026-12-03). Bring the opened panel to the member: scroll it
-    // into view, the same scroll + highlight language as the
-    // traffic-light advance.
-    if (openInfoTip) view.querySelector(".info-tip-panel")?.scrollIntoView({block:"center"});
+    // Shared modal (Issue #255): open in place without render(), so the
+    // exact workout position, logged sets, weights, RPE values and timer
+    // are untouched. The fixed header X, body scroll and fixed Got it
+    // button all dismiss and return focus to this button.
+    const tip = button.dataset.infoTip;
+    if (openInfoTip === tip && document.getElementById("cga-info-modal")) cgaCloseInfoTip();
+    else cgaOpenInfoTip(tip, button);
   } else if (button.dataset.restChip!==undefined) {
     retargetRest(Number(button.dataset.restChip));
   } else if (button.dataset.restReady!==undefined) {
@@ -4732,6 +4979,9 @@ view.addEventListener("submit",event=>{
 });
 document.addEventListener("keydown",event=>{
   if (event.key!=="Escape" || !cgaEndStage || activeTab()!=="workouts") return;
+  // A feedback dialog or shared modal owns Escape; it closes only itself and
+  // must never dismiss the workout summary underneath.
+  if (document.querySelector("[data-cga-fb-modal]:not([hidden]), dialog[open]")) return;
   if (cgaEndStage==="notes") cgaEndBack(); else cgaEndClose();
 });
 trainerBind(view);
