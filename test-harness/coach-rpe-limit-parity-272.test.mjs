@@ -169,6 +169,33 @@ test("benchmark caps never set the working limit and a LOW day with no cap stays
   assert.equal(sessionLimit({exercises: [{id: "benchmark", cap: 9}, {id: "working", cap: 6}]}, "mid"), 6);
 });
 
+test("warm-up, core, mobility and conditioning caps never set the lift limit", () => {
+  const active = [
+    {id: "lift", weighted: true, cap: 5},
+    {id: "warmup", weighted: false, cap: 7},
+    {id: "core", weighted: false, cap: 7},
+    {id: "benchmark", benchmark: true, weighted: true, cap: 9}
+  ];
+  assert.equal(trainerSessionRpeLimit(active, "high"), 5);
+  assert.equal(sessionLimit({exercises: active}, "high"), 5);
+  assert.equal(realRpeLimit("athlete", 0, 0, {band: "high", preFlight: 1, screening: "cleared45", swaps: true}), 5);
+  assert.equal(realRpeLimit("alloy", 0, 0, {band: "high", preFlight: 1, screening: "cleared45", swaps: true}), 5);
+  assert.equal(realRpeLimit("functional", 0, 0, {band: "high", preFlight: 1, screening: "cleared45", swaps: true}), 5);
+  assert.equal(realRpeLimit("conjugate", 1, 0, {band: "high", preFlight: 1, screening: "cleared45", swaps: true}), 5);
+  for (const [program, key] of [["athlete", "0-0"], ["alloy", "0-0"], ["functional", "0-0"], ["conjugate", "1-0"]]) {
+    const [week, day] = key.split("-").map(Number);
+    const context = realContext(program);
+    const swaps = plannedSwapsFor(context, week, day, {band: "high", preFlight: 1, screening: "cleared45"});
+    const entry = {band: "high", preFlight: {readiness_score: 1, skipped: false}, swaps};
+    assert.equal(trainerPrescribedRpeLimit(program, key, entry, screeningForState("cleared45").context), 5,
+      `${program} ${key}: fallback uses lift cap 5, not the 7 screening cap on warm-up/core`);
+  }
+  for (const program of ["rpe", "athlete"]) {
+    assert.equal(trainerPrescribedRpeLimit(program, "0-0", {band: "low"}, screeningForState("cleared45").context), 6,
+      `${program} LOW fallback keeps lift cap 6`);
+  }
+});
+
 test("saved limits lower or equal the fallback limit and never raise Coach above real", () => {
   const real = realRpeLimit("ignition", 5, 0, {band: "high"});
   assert.equal(real, 8);

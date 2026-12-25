@@ -109,10 +109,15 @@ export const isTestExercise = exercise => exercise?.benchmark === true || exerci
   String(exercise?.id ?? "").includes("benchmark") || String(exercise?.id ?? "").startsWith("conj-test-");
 export const bandBaseLimit = {high: 8, mid: 7, low: 6};
 // Effective working-set limit from the active session exercises: the highest
-// non-test cap, or the band limit (LOW = 6) when no working cap exists.
+// cap among resistance lifts (weighted non-test exercises) only, so warm-up,
+// core, mobility and conditioning caps never raise a lift's limit. Sessions
+// with no weighted lift (bodyweight-only screening or conditioning) fall back
+// to the non-test pool. No cap uses the band limit (LOW = 6).
 export function sessionLimit(session, band = "high") {
-  const caps = (session?.exercises ?? []).filter(exercise => !isTestExercise(exercise))
-    .map(exercise => Number(exercise?.cap))
+  const nonTest = (session?.exercises ?? []).filter(exercise => !isTestExercise(exercise));
+  const lifts = nonTest.filter(exercise => exercise?.weighted === true);
+  const pool = lifts.length ? lifts : nonTest;
+  const caps = pool.map(exercise => Number(exercise?.cap))
     .filter(cap => Number.isInteger(cap) && cap >= 1 && cap <= 10);
   if (caps.length) return Math.max(...caps);
   return bandBaseLimit[String(band ?? "").toLowerCase()] ?? 8;

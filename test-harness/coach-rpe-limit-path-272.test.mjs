@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {memberFixture} from "./member-context-fixture.mjs";
-import {realRpeLimit, realContext, plannedSwapsFor, screeningForState} from "./rpe-limit-fixture.mjs";
+import {realRpeLimit, realContext, realActiveExercises, isTestExercise, plannedSwapsFor, screeningForState} from "./rpe-limit-fixture.mjs";
 
 const source = new URL("../production-source/", import.meta.url);
 // Use the prebuilt deploy bundle; tests must not rebuild the shared bundle.
@@ -478,6 +478,62 @@ test("Tempered age 45+ Pre-Flight 1 two swap-capped sessions at effort 7 give a 
   assert.ok(record.workouts.every(workout => workout.rpeLimit === 5));
   assertCaution(plan);
 });
+
+function liftCapsFor(program, key, {band = "high", preFlight = null, screening = "cleared45", swaps = false} = {}) {
+  const [week, day] = key.split("-").map(Number);
+  const {active} = realActiveExercises(program, week, day, {band, preFlight, screening, swaps});
+  return active.filter(exercise => !isTestExercise(exercise) && exercise.weighted === true)
+    .map(exercise => Number(exercise.cap)).filter(cap => Number.isInteger(cap) && cap >= 1 && cap <= 10);
+}
+
+for (const [program, label] of [["athlete", "Athlete"], ["alloy", "Alloy"], ["functional", "Functional"], ["conjugate", "Tempered"]]) {
+  test(`${label} weeks 1-2 age 45+ Pre-Flight 1 lift caps stay 5 and warn at effort 7`, async () => {
+    const preFlight = preFlightFor(1);
+    const birthYear = new Date().getFullYear() - 45;
+    const sessions = ["0-0", "1-0"].map(key => {
+      const swaps = plannedSwaps(program, key, {band: "high", preFlight: 1, screening: "cleared45"});
+      assert.equal(realRpeLimit(program, ...key.split("-").map(Number),
+        {band: "high", preFlight: 1, screening: "cleared45", swaps: true}), 5,
+        `${label} week ${key.split("-")[0]}: working lifts cap at 5`);
+      const liftCaps = liftCapsFor(program, key, {band: "high", preFlight: 1, swaps: true});
+      assert.ok(liftCaps.length > 0 && liftCaps.every(cap => cap === 5),
+        `${label} week ${key.split("-")[0]}: all resistance lifts cap at 5 (${JSON.stringify(liftCaps)})`);
+      return [key, {band: "high", rpe: 7, extra: {preFlight, swaps}}];
+    });
+    const {record, plan} = await workoutCase(program, sessions, {birthYear});
+    assert.equal(record.workouts.length, 2);
+    for (const workout of record.workouts) {
+      const liftCaps = liftCapsFor(program, workout.key, {band: "high", preFlight: 1, swaps: true});
+      assert.equal(workout.rpeLimit, 5);
+      assert.ok(liftCaps.every(cap => workout.rpeLimit <= cap),
+        `${label} ${workout.key}: Coach limit ${workout.rpeLimit} above a lift cap ${JSON.stringify(liftCaps)}`);
+    }
+    assertCaution(plan);
+  });
+}
+
+for (const [program, label] of [["rpe", "RPE"], ["athlete", "Athlete"]]) {
+  test(`${label} week 1 LOW effort 7 and week 2 HIGH effort 9 use lift caps 6 and 7 and warn`, async () => {
+    const birthYear = new Date().getFullYear() - 45;
+    const sessions = [
+      ["0-0", {band: "low", rpe: 7}],
+      ["1-0", {band: "high", rpe: 9}]
+    ];
+    assert.equal(realRpeLimit(program, 0, 0, {band: "low", screening: "cleared45"}), 6);
+    assert.equal(realRpeLimit(program, 1, 0, {band: "high", screening: "cleared45"}), 7);
+    const {record, plan} = await workoutCase(program, sessions, {birthYear});
+    const low = record.workouts.find(workout => workout.key === "0-0");
+    const high = record.workouts.find(workout => workout.key === "1-0");
+    assert.equal(low.rpeLimit, 6);
+    assert.equal(high.rpeLimit, 7);
+    for (const [workout, band] of [[low, "low"], [high, "high"]]) {
+      const liftCaps = liftCapsFor(program, workout.key, {band, screening: "cleared45"});
+      assert.ok(liftCaps.every(cap => workout.rpeLimit <= cap),
+        `${label} ${workout.key}: Coach limit ${workout.rpeLimit} above a lift cap ${JSON.stringify(liftCaps)}`);
+    }
+    assertCaution(plan);
+  });
+}
 
 test("journal accepts validated saved limits and rejects invalid ones", async () => {
   const cookie = await createMember("ignition");
