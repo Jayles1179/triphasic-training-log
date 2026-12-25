@@ -747,28 +747,62 @@ const cgaPivot = (() => {
   function bridgeState(now = Date.now()) { const state = transitionState(now); return state && state.type !== "recover" ? state : null; }
   function transitionActive(now = Date.now()) { return !!transitionState(now); }
 
-  // Global hook used by unload.js for the bridge/recovery load rule.
+  const cgaPivotSessionStarted = record => !!record && (record.finished === true ||
+    record.workoutStartedAt != null || record.workoutPausedAt != null || record.workoutElapsedMs != null ||
+    record.circuitStartedAt != null || record.circuitElapsedMs != null ||
+    record.scoreRounds != null || record.scoreReps != null || record.scoreSeconds != null ||
+    (record.sets && typeof record.sets === "object" && Object.values(record.sets).some(group =>
+      group && typeof group === "object" && Object.values(group).some(entry => entry && typeof entry === "object" && Object.keys(entry).length))));
+  // Decide the adjustment when a workout starts and keep it for that workout.
+  // An unstarted session previews the active window; the moment Start is
+  // tapped the record carries its own snapshot, so later Start renders and
+  // finished history never change. Sessions started before the window was
+  // activated (or already finished) have no snapshot and stay untouched.
+  function captureTransition(record, now = Date.now()) {
+    if (!record || typeof record !== "object" || record.finished || record.pivotAdjustment || cgaPivotSessionStarted(record)) return record;
+    const state = transitionState(now);
+    if (!state) return record;
+    record.pivotAdjustment = { type: state.type, program: state.program, start: state.start, end: state.end };
+    return record;
+  }
+  function adjustmentFor(record, now = Date.now()) {
+    const saved = record?.pivotAdjustment;
+    if (saved && typeof saved === "object" && ["bridge", "recover", "unload-carry"].includes(saved.type) && saved.program) return saved;
+    if (cgaPivotSessionStarted(record)) return null;
+    return transitionState(now);
+  }
+  // After a real switch succeeds the program page redirects with the chosen
+  // adjustment. Activate it only here, then clean the URL.
+  function consumeSwitchRedirect() {
+    try {
+      if (typeof location === "undefined" || typeof URLSearchParams === "undefined") return;
+      const params = new URLSearchParams(location.search || "");
+      const type = params.get("pivot");
+      if (!["bridge", "unload-carry"].includes(type)) return;
+      const program = activeProgram();
+      if (!program) return;
+      activateTransition({ type, program });
+      params.delete("pivot");
+      const query = params.toString();
+      if (typeof history !== "undefined" && typeof history.replaceState === "function") {
+        history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + (location.hash || ""));
+      }
+    } catch { /* URL state is best-effort and never blocks boot */ }
+  }
+  // Global hooks used by unload.js for the bridge/recovery load rule.
   if (typeof globalThis !== "undefined") {
     globalThis.cgaPivotBridgeActive = () => !!transitionState();
     globalThis.cgaPivotTransitionActive = () => !!transitionState();
+    globalThis.cgaPivotAdjustmentFor = record => adjustmentFor(record);
   }
   // Wrap the deployed session with the existing unload transform while a
   // bridge or recovery window is active. Never stacks on an unload week.
   if (typeof getSession === "function" && typeof cgaUnloadSession === "function") {
     const cgaPivotBaseGetSession = getSession;
-    // eslint-disable-next-line no-global-assign
-    const cgaPivotSessionStarted = record => !!record && (record.finished === true ||
-      record.workoutStartedAt != null || record.workoutPausedAt != null || record.workoutElapsedMs != null ||
-      record.circuitStartedAt != null || record.circuitElapsedMs != null ||
-      record.scoreRounds != null || record.scoreReps != null || record.scoreSeconds != null ||
-      (record.sets && typeof record.sets === "object" && Object.values(record.sets).some(group =>
-        group && typeof group === "object" && Object.values(group).some(entry => entry && typeof entry === "object" && Object.keys(entry).length))));
     getSession = function (week, day, record) {
       const base = cgaPivotBaseGetSession(week, day, record);
-      const state = transitionState();
+      const state = adjustmentFor(record);
       if (!state) return base;
-      // RECOVER and bridge changes start at the next unstarted session.
-      if (cgaPivotSessionStarted(record)) return base;
       if (typeof cgaIsUnloadWeek === "function" && cgaIsUnloadWeek(week)) return base;
       const reduced = cgaUnloadSession(base, week, record, true);
       const furnace = (() => { try { return (typeof cgaProgramName === "function" ? cgaProgramName() : null) === "furnace" || activeProgram() === "furnace"; } catch { return false; } })();
@@ -786,7 +820,8 @@ const cgaPivot = (() => {
     prefill, normalizeInput, safetyCheck, signals, unloadStatus, loadingStreak, memberMatchContext,
     validateProgram, switchOptions, bridgePlan, recommend, triage,
     followUpState, followUpRoute, validateConfirm, followUpSubmission, dismissSubmission,
-    transitionState, activateTransition, clearTransition, bridgeState, transitionActive, transitionKey
+    transitionState, activateTransition, clearTransition, bridgeState, transitionActive, transitionKey,
+    captureTransition, adjustmentFor, consumeSwitchRedirect
   };
 })();
 if (typeof module !== "undefined") module.exports = cgaPivot;

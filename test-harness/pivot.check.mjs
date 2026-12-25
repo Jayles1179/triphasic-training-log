@@ -615,6 +615,12 @@ const selectProgram = async (Cookie, program) => {
   const { proof } = await programProof(Cookie, program);
   return form("/programs", { p: program, context: proof ?? "" }, Cookie);
 };
+const confirmPivotSwitch = async (Cookie, payload) => {
+  const proof = await programProof(Cookie, payload.targetProgram);
+  const response = await form("/programs", { p: payload.targetProgram, context: proof.proof ?? "", pivot: JSON.stringify(payload) }, Cookie);
+  const next = cookieOf(response);
+  return { response, proof, cookie: next.startsWith("triphasic_program=") ? withProgramCookie(Cookie, next) : Cookie };
+};
 const owner = cookieOf(await form("/signin", { pin: env.APP_PIN }));
 const created = await (await form("/members", { action: "create", name: "Pivot Member", program: "rpe", all: "1" }, owner)).text();
 const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
@@ -682,26 +688,35 @@ database.prepare("DELETE FROM training_logs WHERE user_id = ?").run(memberId);
 check("worker: an unfinished session blocks a PIVOT switch and a POST /programs switch",
   activeBlockedApi.status === 400 && activeBlockedForm.status === 409);
 
-const savedSwitch = await api("POST", switchBody);
-const switchData = await savedSwitch.json();
-check("worker: a confirmed SWITCH records the eligible target and optional bridge, supersedes the older follow-up, and leaves the account program to the explicit form POST",
-  savedSwitch.status === 200 && switchData.events.length === 2 && switchData.events[0].targetProgram === "cobalt" && switchData.events[0].bridge === true &&
+const prematureSwitch = await api("POST", switchBody);
+check("worker: /api/pivot refuses to record a switch before the program switch succeeds",
+  prematureSwitch.status === 400 && (await api("GET").then(response => response.json())).events.length === 1);
+const savedSwitch = await confirmPivotSwitch(member, switchBody);
+const switchData = await api("GET", undefined, savedSwitch.cookie).then(response => response.json());
+member = savedSwitch.cookie;
+check("worker: a confirmed SWITCH is recorded only by the successful /programs POST, supersedes the older follow-up, and redirects with the bridge choice",
+  savedSwitch.response.status === 303 && savedSwitch.response.headers.get("Location") === "/?pivot=bridge" &&
+  switchData.events.length === 2 && switchData.events[0].targetProgram === "cobalt" && switchData.events[0].bridge === true &&
   switchData.events[0].id === switchBody.id && switchData.events[1].id === UUID &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(memberId).program === "rpe");
-const confirmProof = await programProof(member, "cobalt");
+const confirmProof = savedSwitch.proof;
 const confirmHTML = confirmProof.html;
 check("worker: GET /programs?p= shows a confirmation page, and only a same-origin POST with the proof sets the program cookie",
   confirmProof.page.status === 200 && confirmHTML.includes('method="post" action="/programs"') && confirmHTML.includes('name="p" value="cobalt"') &&
-  /name="context" value="[A-Za-z0-9_-]{43}"/.test(confirmHTML) && !cookieOf(confirmProof.page).includes("triphasic_program=cobalt") &&
+  /name="context" value="[A-Za-z0-9_-]{43}"/.test(confirmHTML) && confirmHTML.includes("cga-pivot-pending-switch") &&
+  confirmHTML.includes("pagehide") && !cookieOf(confirmProof.page).includes("triphasic_program=cobalt") &&
   (await send("/programs", { method: "POST", headers: { Cookie: member, "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ p: "cobalt", context: confirmProof.proof }) })).status === 403);
 const wrongProofPost = await form("/programs", { p: "cobalt", context: "A".repeat(43) }, member);
-const switched = await form("/programs", { p: "cobalt", context: confirmProof.proof }, member);
-const programCookie = cookieOf(switched);
-member = withProgramCookie(member, programCookie);
 check("worker: an explicit same-origin POST form with the served proof confirms the switch; a wrong proof is refused",
-  wrongProofPost.status === 409 && switched.status === 303 && programCookie.startsWith("triphasic_program=cobalt.") &&
+  wrongProofPost.status === 409 && savedSwitch.response.status === 303 &&
+  cookieOf(savedSwitch.response).startsWith("triphasic_program=cobalt.") &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(memberId).program === "rpe");
+// A normal switch without a PIVOT payload succeeds and records nothing.
+const plainSwitch = await selectProgram(member, "cobalt");
+const plainSwitchEvents = await api("GET", undefined, member).then(response => response.json());
+check("worker: a program switch without a PIVOT choice leaves the PIVOT record unchanged",
+  plainSwitch.status === 303 && plainSwitchEvents.events.length === 2);
 
 const follow = await api("POST", { version: "pivot-v1", action: "followup", eventId: switchBody.id, answer: "too_much" });
 const followBody = await follow.json();
@@ -748,12 +763,15 @@ check("worker: a saved illness check-in (even 'not sure') blocks PIVOT until a n
   illnessServer.status === 400 && clearedServer.status === 200 && oldPainServer.status === 400);
 const goalSwitchBody = { version: "pivot-v1", action: "confirm", id: "77777777-7777-4777-8777-777777777781", kind: "switch",
   program: "cobalt", targetProgram: "ignition", reason: "goal", input: { ...switchInput, reason: "goal", goal: "speed" }, bridge: false, unloadCarry: false };
-const goalSwitchServer = await api("POST", goalSwitchBody);
 const goalWrongKind = await api("POST", { ...goalSwitchBody, id: "77777777-7777-4777-8777-777777777782", kind: "adapt", targetProgram: null });
-const goalBody = await goalSwitchServer.json().catch(() => ({}));
+const goalSwitchServer = await confirmPivotSwitch(member, goalSwitchBody);
+member = goalSwitchServer.cookie;
+const goalBody = await api("GET").then(response => response.json());
 check("worker: a changed goal is compared with the program purpose and switches to the goal program, not a false 'still matches'",
-  goalSwitchServer.status === 200 && goalBody.events?.[0]?.targetProgram === "ignition" && goalBody.events?.[0]?.input?.goal === "speed" &&
+  goalSwitchServer.response.status === 303 && goalBody.events?.[0]?.targetProgram === "ignition" && goalBody.events?.[0]?.input?.goal === "speed" &&
   goalWrongKind.status === 400);
+// Return to COBALT for the continued lighter week checks (plain selection, no PIVOT event).
+member = withProgramCookie(member, cookieOf(await selectProgram(member, "cobalt")));
 const cobaltJournal = { sessions: {
   "0-0": { finished: new Date(Date.now() - 1 * DAY).toISOString(), minutes: 45, band: "mid" },
   "1-0": { finished: new Date(Date.now() - 8 * DAY).toISOString(), minutes: 45, band: "mid" },
@@ -763,15 +781,18 @@ database.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?) ON CON
   .run(memberId + ":cobalt", JSON.stringify(cobaltJournal));
 const unloadSwitchBody = { version: "pivot-v1", action: "confirm", id: "77777777-7777-4777-8777-777777777783", kind: "switch",
   program: "cobalt", targetProgram: "tut", reason: "program", input: switchInput, bridge: false, unloadCarry: false };
-const unloadDeclined = await api("POST", unloadSwitchBody);
-const unloadDeclinedBody = await unloadDeclined.json().catch(() => ({}));
-const unloadCarried = await api("POST", { ...unloadSwitchBody, id: "77777777-7777-4777-8777-777777777784", unloadCarry: true });
-const unloadCarriedBody = await unloadCarried.json().catch(() => ({}));
+const unloadDeclined = await confirmPivotSwitch(member, unloadSwitchBody);
+const unloadCarried = await confirmPivotSwitch(member, { ...unloadSwitchBody, id: "77777777-7777-4777-8777-777777777784", unloadCarry: true });
+const unloadEvents = await api("GET", undefined, member).then(response => response.json());
+const unloadDeclinedEvent = unloadEvents.events.find(event => event.id === unloadSwitchBody.id);
+const unloadCarriedEvent = unloadEvents.events.find(event => event.id === "77777777-7777-4777-8777-777777777784");
 database.prepare("DELETE FROM training_logs WHERE user_id = ?").run(memberId + ":cobalt");
-const unloadNotDue = await api("POST", { ...unloadSwitchBody, id: "77777777-7777-4777-8777-777777777785", unloadCarry: true });
+const unloadNotDue = await confirmPivotSwitch(member, { ...unloadSwitchBody, id: "77777777-7777-4777-8777-777777777785", unloadCarry: true });
+const notDueEvents = await api("GET", undefined, member).then(response => response.json());
 check("worker: after 3 loading weeks the continued lighter week is an optional choice on the real switch, not forced",
-  unloadDeclined.status === 200 && unloadDeclinedBody.events?.[0]?.unloadCarry === false &&
-  unloadCarried.status === 200 && unloadCarriedBody.events?.[0]?.unloadCarry === true && unloadNotDue.status === 400);
+  unloadDeclined.response.status === 303 && unloadDeclinedEvent?.unloadCarry === false &&
+  unloadCarried.response.status === 303 && unloadCarriedEvent?.unloadCarry === true &&
+  unloadNotDue.response.status === 303 && !notDueEvents.events.some(event => event.id === "77777777-7777-4777-8777-777777777785"));
 const recoverServer = await api("POST", { ...adaptBody, id: "77777777-7777-4777-8777-777777777786", program: "cobalt",
   kind: "recover", reason: "recovery", input: { ...adaptInput, reason: "recovery" } });
 const recoverBody = await recoverServer.json().catch(() => ({}));
@@ -803,17 +824,23 @@ const cleared65 = await makePivotAgeMember("Pivot Age 65", "essentials", 1955);
 const ageSwitchInput = { reason: "program", minutes: 45, daysPerWeek: 3, illness: "none", pain: false, limitations: null };
 const ageSwitchBody = (program, targetProgram, id) => ({ version: "pivot-v1", action: "confirm", id, kind: "switch", program,
   targetProgram, reason: "program", input: ageSwitchInput, bridge: false, unloadCarry: false });
-const cleared45Rpe = await api("POST", ageSwitchBody("functional", "rpe", "99999999-9999-4999-8999-999999999991"), cleared45.cookie);
-const cleared45Pulse = await api("POST", ageSwitchBody("functional", "tut", "99999999-9999-4999-8999-999999999992"), cleared45.cookie);
-const cleared45Cobalt = await api("POST", ageSwitchBody("functional", "cobalt", "99999999-9999-4999-8999-999999999993"), cleared45.cookie);
-const cleared45Body = await cleared45Rpe.json().catch(() => ({}));
+const cleared45Rpe = await confirmPivotSwitch(cleared45.cookie, ageSwitchBody("functional", "rpe", "99999999-9999-4999-8999-999999999991"));
+const cleared45Pulse = await confirmPivotSwitch(cleared45.cookie, ageSwitchBody("functional", "tut", "99999999-9999-4999-8999-999999999992"));
+const cleared45Cobalt = await confirmPivotSwitch(cleared45.cookie, ageSwitchBody("functional", "cobalt", "99999999-9999-4999-8999-999999999993"));
+const cleared45Body = await api("GET", undefined, cleared45.cookie).then(response => response.json());
+const cleared45Events = cleared45Body.events ?? [];
 check("worker: a cleared 45+ member without coach clearance gets the shared matcher's RPE and PULSE choices; a real rejection stays refused",
-  cleared45Rpe.status === 200 && cleared45Body.events?.[0]?.targetProgram === "rpe" && cleared45Pulse.status === 200 && cleared45Cobalt.status === 400);
-const cleared65Pulse = await api("POST", ageSwitchBody("essentials", "tut", "99999999-9999-4999-8999-999999999994"), cleared65.cookie);
-const cleared65Functional = await api("POST", ageSwitchBody("essentials", "functional", "99999999-9999-4999-8999-999999999995"), cleared65.cookie);
-const cleared65Rpe = await api("POST", ageSwitchBody("essentials", "rpe", "99999999-9999-4999-8999-999999999996"), cleared65.cookie);
+  cleared45Rpe.response.status === 303 && cleared45Events.some(event => event.id === "99999999-9999-4999-8999-999999999991" && event.targetProgram === "rpe") &&
+  cleared45Pulse.response.status === 303 && cleared45Events.some(event => event.id === "99999999-9999-4999-8999-999999999992" && event.targetProgram === "tut") &&
+  !cleared45Events.some(event => event.id === "99999999-9999-4999-8999-999999999993"));
+const cleared65Pulse = await confirmPivotSwitch(cleared65.cookie, ageSwitchBody("essentials", "tut", "99999999-9999-4999-8999-999999999994"));
+const cleared65Functional = await confirmPivotSwitch(cleared65.cookie, ageSwitchBody("essentials", "functional", "99999999-9999-4999-8999-999999999995"));
+const cleared65Rpe = await confirmPivotSwitch(cleared65.cookie, ageSwitchBody("essentials", "rpe", "99999999-9999-4999-8999-999999999996"));
+const cleared65Events = (await api("GET", undefined, cleared65.cookie).then(response => response.json())).events ?? [];
 check("worker: a member aged 65+ gets the shared matcher's PULSE and Functional choices; a higher-demand program stays refused",
-  cleared65Pulse.status === 200 && cleared65Functional.status === 200 && cleared65Rpe.status === 400);
+  cleared65Pulse.response.status === 303 && cleared65Events.some(event => event.id === "99999999-9999-4999-8999-999999999994" && event.targetProgram === "tut") &&
+  cleared65Functional.response.status === 303 && cleared65Events.some(event => event.id === "99999999-9999-4999-8999-999999999995" && event.targetProgram === "functional") &&
+  !cleared65Events.some(event => event.id === "99999999-9999-4999-8999-999999999996"));
 
 const otherText = await (await form("/members", { action: "create", name: "Other Pivot", program: "rpe" }, owner)).text();
 const otherPin = otherText.match(/<strong>(\d{6})<\/strong>/)?.[1];
@@ -899,6 +926,59 @@ if (bridgeLoaded) {
     furnacePlain.band !== "low" && furnacePlain.exercises[0].sets === 5 && furnaceRecover.band === "low" &&
     furnaceRecover.exercises[0].sets === 3 && furnaceRecover.recoveryAdjustment === true &&
     furnaceRecover.focus.includes("FURNACE circuit runs at the LOW level"));
+  // Audit FAIL 8074369383: decide on Start, keep for that workout, never
+  // change a workout that began before the adjustment, and cover all types.
+  bridgeVm.programMeta.program = "cobalt";
+  B.clearTransition();
+  B.activateTransition({ type: "bridge", program: "cobalt", now: Date.now() });
+  const bridgePreviewRecord = { cycleVersion: 1 };
+  const bridgePreview = bridgeVm.getSession(0, 0, bridgePreviewRecord);
+  const bridgeStartedRecord = { cycleVersion: 1 };
+  B.captureTransition(bridgeStartedRecord);
+  bridgeStartedRecord.workoutStartedAt = Date.now();
+  B.clearTransition();
+  const bridgeStarted = bridgeVm.getSession(0, 0, bridgeStartedRecord);
+  B.activateTransition({ type: "recover", program: "cobalt", now: Date.now() });
+  const recoverStartedRecord = { cycleVersion: 1 };
+  B.captureTransition(recoverStartedRecord);
+  recoverStartedRecord.workoutStartedAt = Date.now();
+  B.clearTransition();
+  const recoverStarted = bridgeVm.getSession(0, 0, recoverStartedRecord);
+  B.activateTransition({ type: "unload-carry", program: "cobalt", now: Date.now() });
+  const carryStartedRecord = { cycleVersion: 1 };
+  B.captureTransition(carryStartedRecord);
+  carryStartedRecord.workoutStartedAt = Date.now();
+  B.clearTransition();
+  const carryStarted = bridgeVm.getSession(0, 0, carryStartedRecord);
+  const oldStarted = { workoutStartedAt: Date.now() - DAY, cycleVersion: 1 };
+  const oldFinished = { finished: iso(Date.now() - DAY), workoutStartedAt: Date.now() - DAY, duration: 20, band: "high", cycleVersion: 1 };
+  B.activateTransition({ type: "recover", program: "cobalt", now: Date.now() });
+  const oldStartedSession = bridgeVm.getSession(0, 0, oldStarted);
+  const oldFinishedSession = bridgeVm.getSession(0, 0, oldFinished);
+  B.clearTransition();
+  check("RECOVER, bridge and continued lighter week are fixed on Start, kept for that workout, and never change an earlier started or finished workout",
+    bridgePreview.exercises[0].sets === 3 && bridgeStarted.exercises[0].sets === 3 && bridgeStarted.exercises[1].sets === 2 &&
+    bridgeStartedRecord.pivotAdjustment?.type === "bridge" &&
+    recoverStarted.exercises[0].sets === 3 && recoverStarted.recoveryAdjustment === true &&
+    carryStarted.exercises[0].sets === 3 && carryStarted.unloadCarry === true &&
+    oldStartedSession.exercises[0].sets === 5 && oldStartedSession.bridge !== true &&
+    oldFinishedSession.exercises[0].sets === 5 && oldFinishedSession.unload !== true);
+  bridgeVm.programMeta.program = "furnace";
+  bridgeVm.cgaProgramName = () => "furnace";
+  B.clearTransition();
+  B.activateTransition({ type: "recover", program: "furnace", now: Date.now() });
+  const oldFurnace = { finished: iso(Date.now() - DAY), workoutStartedAt: Date.now() - DAY, duration: 20, band: "high", cycleVersion: 1 };
+  const oldFurnaceSession = bridgeVm.getSession(0, 0, oldFurnace);
+  const newFurnace = { cycleVersion: 1 };
+  B.captureTransition(newFurnace);
+  newFurnace.circuitStartedAt = Date.now();
+  B.clearTransition();
+  const newFurnaceSession = bridgeVm.getSession(0, 0, newFurnace);
+  B.clearTransition();
+  bridgeVm.cgaProgramName = originalProgramName;
+  check("a finished FURNACE workout from before RECOVER stays at its normal clock and movements; one started in the window keeps LOW",
+    oldFurnaceSession.band !== "low" && oldFurnaceSession.exercises[0].sets === 5 &&
+    newFurnaceSession.band === "low" && newFurnaceSession.exercises[0].sets === 3 && newFurnaceSession.recoveryAdjustment === true);
   bridgeVm.programMeta.program = "essentials";
   bridgeVm.journalAccount = "member-1:essentials";
   B.clearTransition();

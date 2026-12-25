@@ -121,7 +121,7 @@ getSession = function (week, day, record) {
   // FURNACE: preview and deploy the same recovery circuit on an unload week
   // and during a PIVOT 7-day adjustment (bridge or recovery). For a fresh day
   // keep the launch gate; only its authored preview is LOW.
-  const transitionUnload = typeof cgaPivotTransitionActive === "function" && cgaPivotTransitionActive();
+  const transitionUnload = typeof cgaPivotAdjustmentFor === "function" && !!cgaPivotAdjustmentFor(record);
   const furnaceUnload = cgaProgramName() === "furnace" && (cgaIsUnloadWeek(week) || transitionUnload);
   if (furnaceUnload && record?.band !== "low") base = { ...record, band: "low" };
   const session = cgaUnloadSession(cgaTemplateGetSession(week, day, base), week, record);

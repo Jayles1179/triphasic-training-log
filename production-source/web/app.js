@@ -450,6 +450,14 @@ function cgaStartWorkout() {
     const status = sessionStatus(currentRecord());
     if (status!=="Finished" && !currentRecord().workoutStartedAt) {
       const record = mutateCurrent();
+      if (typeof cgaPivot !== "undefined" && typeof cgaPivot.captureTransition === "function") {
+        cgaPivot.captureTransition(record);
+        // Keep the adjustment's easier listed versions on this workout too:
+        // started records stop reading planned swaps, so stamp them now.
+        if (record.pivotAdjustment && typeof stampPlannedExerciseDefaults === "function") {
+          stampPlannedExerciseDefaults(getSession(state.week, state.day, record), record);
+        }
+      }
       stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
       resumeWorkout(record);
       persist();
@@ -1035,7 +1043,7 @@ function eraseWorkoutRecord(record) {
   for (const field of ["finished","avgRpe","duration","workoutStartedAt",
       "workoutElapsedMs","workoutPausedAt","workoutLastActiveAt",
       "workoutAutoPaused","workoutAutoStopped","workoutPlannedMin",
-      "circuitStartedAt","circuitElapsedMs",
+      "circuitStartedAt","circuitElapsedMs","pivotAdjustment",
       "scoreRounds","scoreReps","scoreSeconds","meLift","meTopLoad",
       "meTopReps","meResult","testedMaxes"]) delete record[field];
   return record;
@@ -4690,6 +4698,7 @@ view.addEventListener("click",event=>{
     if(button.dataset.circuitTimer==="start"&&!cgaRecoveryStartAllowed())return;
     const record = mutateCurrent();
     if (button.dataset.circuitTimer==="start" && !record.circuitStartedAt) {
+      if (typeof cgaPivot !== "undefined" && typeof cgaPivot.captureTransition === "function") cgaPivot.captureTransition(record);
       record.circuitStartedAt = Date.now();
     } else if (button.dataset.circuitTimer==="pause" && record.circuitStartedAt) {
       record.circuitElapsedMs = circuitElapsedMs(record);
@@ -5075,6 +5084,7 @@ function applyDirectWorkout(){
 settleStaleWorkouts();
 applyLanding();
 applyDirectWorkout();
+if (typeof cgaPivot !== "undefined" && typeof cgaPivot.consumeSwitchRedirect === "function") cgaPivot.consumeSwitchRedirect();
 bootWeek = state.week;
 bootDay = state.day;
 renderWorkoutView();

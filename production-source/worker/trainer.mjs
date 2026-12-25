@@ -210,6 +210,19 @@ async function pivotEvents(env, userId) {
   return (await env.DB.prepare("SELECT * FROM pivot_events WHERE user_id = ? ORDER BY confirmed_at DESC, event_id DESC")
     .bind(userId).all()).results.map(pivotEventOut);
 }
+async function recordPivotConfirm(env, userId, entry) {
+  await env.DB.prepare(pivotEventsTable).run();
+  await env.DB.prepare(`INSERT INTO pivot_events
+    (user_id, event_id, kind, program, target_program, reason, input, bridge, unload_carry, confirmed_at, due_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, event_id) DO NOTHING`)
+    .bind(userId, entry.id, entry.kind, entry.program, entry.targetProgram, entry.reason, JSON.stringify(entry.input),
+      entry.bridge ? 1 : 0, entry.unloadCarry ? 1 : 0, entry.confirmedAt, entry.dueAt).run();
+  // A newer confirmed decision supersedes older unanswered follow-ups.
+  await env.DB.prepare(`UPDATE pivot_events SET superseded_by = ?
+    WHERE user_id = ? AND event_id <> ? AND superseded_by IS NULL AND followup_answer IS NULL
+      AND dismissed_at IS NULL AND confirmed_at <= ?`)
+    .bind(entry.id, userId, entry.id, entry.confirmedAt).run();
+}
 async function pivotAPI(request, env, account, url) {
   await env.DB.prepare(pivotEventsTable).run();
   const context = await pivotContextFor(request, env, account);
@@ -228,16 +241,9 @@ async function pivotAPI(request, env, account, url) {
     const checked = cgaPivot.validateConfirm(payload, context);
     if (checked.error) return json({error: checked.error}, 400);
     const entry = checked.entry;
-    await env.DB.prepare(`INSERT INTO pivot_events
-      (user_id, event_id, kind, program, target_program, reason, input, bridge, unload_carry, confirmed_at, due_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, event_id) DO NOTHING`)
-      .bind(account.id, entry.id, entry.kind, entry.program, entry.targetProgram, entry.reason, JSON.stringify(entry.input),
-        entry.bridge ? 1 : 0, entry.unloadCarry ? 1 : 0, entry.confirmedAt, entry.dueAt).run();
-    // A newer confirmed decision supersedes older unanswered follow-ups.
-    await env.DB.prepare(`UPDATE pivot_events SET superseded_by = ?
-      WHERE user_id = ? AND event_id <> ? AND superseded_by IS NULL AND followup_answer IS NULL
-        AND dismissed_at IS NULL AND confirmed_at <= ?`)
-      .bind(entry.id, account.id, entry.id, entry.confirmedAt).run();
+    // A switch is recorded only by POST /programs after the program switch succeeds.
+    if (entry.kind === "switch") return json({error: "Confirm the program switch on the program page."}, 400);
+    await recordPivotConfirm(env, account.id, entry);
     return json({version: cgaPivot.VERSION, events: await pivotEvents(env, account.id)});
   }
   if (payload?.action === "followup") {

@@ -1052,7 +1052,18 @@ function confirmProgramPage(account,program,context,entitlements,openSlot=null){
    }
    return reason;
  }
- form.addEventListener("submit",event=>{if(refresh())event.preventDefault();});
+ form.addEventListener("submit",event=>{
+   if(refresh()){event.preventDefault();return;}
+   try{
+     const raw=sessionStorage.getItem("cga-pivot-pending-switch");
+     const value=raw?JSON.parse(raw):null;
+     const target=form.querySelector('input[name="p"]')?.value;
+     if(record(value)&&value.action==="confirm"&&value.kind==="switch"&&value.targetProgram===target){
+       const input=document.createElement("input");input.type="hidden";input.name="pivot";input.value=JSON.stringify(value);form.append(input);
+     }
+   }catch{}
+ });
+ addEventListener("pagehide",()=>{try{sessionStorage.removeItem("cga-pivot-pending-switch");}catch{}});
  addEventListener("storage",event=>{if(event.key===null||keys.includes(event.key))refresh();});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});refresh();
  })();
@@ -1093,8 +1104,29 @@ async function programsRoute(request,env,account,url){
    activity??=await accountWorkoutState(env,account,wanted);
    if(activity.targetWorkouts.some(item=>item.week===slot.week&&item.day===slot.day))openSlot=slot;
   }
+  // PIVOT records the switch, follow-up and bridge only here, after the
+  // member confirms and the program change above succeeds. A missing,
+  // invalid or stale PIVOT payload never blocks a normal program switch.
+  let pivotEntry=null;
+  const pivotRaw=form.get("pivot");
+  if(typeof pivotRaw==="string"&&pivotRaw.length<=8192){
+   try{
+    const payload=JSON.parse(pivotRaw);
+    if(payload?.action==="confirm"&&payload?.kind==="switch"&&payload?.targetProgram===wanted){
+     const context=await pivotContextFor(request,env,account);
+     if(!context.error){
+      const checked=cgaPivot.validateConfirm(payload,context,Date.now());
+      if(checked.ok&&checked.entry.kind==="switch"&&checked.entry.targetProgram===wanted&&checked.entry.program===resolved.program) pivotEntry=checked.entry;
+     }
+    }
+   }catch{}
+  }
+  if(pivotEntry) await recordPivotConfirm(env,account.id,pivotEntry);
   const cookie=PROGRAM_COOKIE+"="+wanted+"."+await sessionCookieValue(env.SESSION_SECRET,`program:${account.id}:${wanted}`)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age="+SESSION_MAX_AGE;
-  const location=openSlot?`/?week=${openSlot.week}&day=${openSlot.day}`:"/";
+  const destination=new URL(openSlot?`/?week=${openSlot.week}&day=${openSlot.day}`:"/",url);
+  if(pivotEntry?.bridge) destination.searchParams.set("pivot","bridge");
+  else if(pivotEntry?.unloadCarry) destination.searchParams.set("pivot","unload-carry");
+  const location=destination.pathname+destination.search;
   return new Response(null,{status:303,headers:{...responseHeaders,"Location":location,"Set-Cookie":cookie}});
  }
  const wanted=url.searchParams.get("p");

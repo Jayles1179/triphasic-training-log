@@ -1967,6 +1967,8 @@ body.cga-end-summary header.top #journal-status,body.cga-end-notes header.top #j
 .cga-pivot-close{min-height:44px;min-width:44px;flex:none;font-size:.86rem;padding:8px 12px}
 .cga-pivot-body{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px max(18px,env(safe-area-inset-bottom,18px));overscroll-behavior:contain}
 .cga-pivot-body .pulse-actions{position:static;background:transparent;padding:8px 0 0}
+.cga-pivot-footer{flex:0 0 auto;padding:8px 16px max(12px,env(safe-area-inset-bottom,12px));border-top:1px solid var(--line);background:var(--panel)}
+.cga-pivot-footer .pulse-actions{position:static;background:transparent;padding:0}
 .cga-pivot-goal{display:block}
 .cga-pivot-body h3{margin:4px 0 8px;font-size:1.08rem}
 .cga-pivot-prefill{background:var(--field-bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.86rem}
@@ -1995,7 +1997,7 @@ body.cga-end-summary header.top #journal-status,body.cga-end-notes header.top #j
 .cga-pivot-followup-result{border-left:4px solid var(--orange)}
 html[data-program="megan"] .cga-pivot-backdrop{background:rgba(46,34,53,.46)}
 html[data-program="megan"] .cga-pivot-dialog{box-shadow:0 24px 64px rgba(46,34,53,.28)}
-@media(max-width:520px){.cga-pivot-grid,.cga-pivot-options,.cga-pivot-fields{grid-template-columns:1fr}.cga-pivot-dialog{width:100%;border-radius:12px}.cga-pivot-head{padding:12px}.cga-pivot-body{padding:12px 12px max(16px,env(safe-area-inset-bottom,16px))}}
-@media(max-width:360px){.cga-pivot-backdrop{padding:6px}.cga-pivot-dialog{max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:10px}.cga-pivot-head{padding:8px 10px}.cga-pivot-head h2{font-size:1.05rem}.cga-pivot-head .pulse-kicker{display:none}.cga-pivot-body{padding:8px 10px max(12px,env(safe-area-inset-bottom,12px))}.cga-pivot-choice{min-height:44px;font-size:.84rem;padding:8px 10px}.cga-pivot-group{margin-bottom:8px}.cga-pivot-evidence summary{min-height:36px}}
+@media(max-width:520px){.cga-pivot-grid,.cga-pivot-options,.cga-pivot-fields{grid-template-columns:1fr}.cga-pivot-dialog{width:100%;border-radius:12px}.cga-pivot-head{padding:12px}.cga-pivot-body{padding:12px 12px max(16px,env(safe-area-inset-bottom,16px))}.cga-pivot-footer{padding:8px 12px max(12px,env(safe-area-inset-bottom,12px))}}
+@media(max-width:360px){.cga-pivot-backdrop{padding:6px}.cga-pivot-dialog{max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:10px}.cga-pivot-head{padding:8px 10px}.cga-pivot-head h2{font-size:1.05rem}.cga-pivot-head .pulse-kicker{display:none}.cga-pivot-body{padding:8px 10px max(12px,env(safe-area-inset-bottom,12px))}.cga-pivot-footer{padding:8px 10px max(10px,env(safe-area-inset-bottom,10px))}.cga-pivot-choice{min-height:44px;font-size:.84rem;padding:8px 10px}.cga-pivot-group{margin-bottom:8px}.cga-pivot-evidence summary{min-height:36px}}
 @media(max-height:560px){.cga-pivot-dialog{max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
 .cga-pivot-head{padding-top:8px;padding-bottom:8px}}
