@@ -3009,10 +3009,11 @@ function cgaPaintEndFlow(panel) {
       </div>`;
     } else {
       const {summary,metrics}=cgaEndSummaryMetrics(record);
+      const finishCopy=typeof globalThis.cgaJournalFinishCopy==="function"?globalThis.cgaJournalFinishCopy():{eyebrow:"✓ Saved to your log",saved:"Session saved and syncing to your journal. Tap ✕ to close."};
       screen.innerHTML=`<div class="cga-end-inner">
         <button type="button" class="cga-end-close" data-cga-end-close aria-label="Close summary and return to programs"><span aria-hidden="true">✕</span></button>
         <div class="cga-end-head">
-          <p class="cga-end-eyebrow">✓ Saved to your log</p>
+          <p class="cga-end-eyebrow">${finishCopy.eyebrow}</p>
           <h2 id="cga-end-title" tabindex="-1">Workout complete</h2>
           <p class="cga-end-sub">${escapeHTML(session.name)}</p>
         </div>
@@ -3024,7 +3025,7 @@ function cgaPaintEndFlow(panel) {
           ${record.note ? `<div class="cga-end-note"><span>Session notes</span><p>${escapeHTML(record.note)}</p></div>` : ""}
           <div class="cga-end-body"></div>
         <div class="cga-fb" data-cga-fb hidden></div>
-        <p class="cga-end-saved">Session saved and syncing to your journal. Tap ✕ to close.</p>
+        <p class="cga-end-saved">${finishCopy.saved}</p>
         </div>
       </div>`;
     }
@@ -4855,11 +4856,14 @@ view.addEventListener("click",event=>{
       healthExportOptOuts.delete(keyFor(state.week,state.day));
     }
     const saved = persist();
+    if (!saved && typeof globalThis.cgaJournalFlagStorageFailure === "function") globalThis.cgaJournalFlagStorageFailure();
+    const held = typeof globalThis.cgaJournalActionInfo === "function" && globalThis.cgaJournalActionInfo().active;
     // Finish lands on the full-screen summary; Reopen clears it. The
     // save/sync/Apple Health sequence below is unchanged, and the
     // overlay covers the Finish button so a second tap cannot
-    // double-save or double-send.
-    if (record.finished && saved) {
+    // double-save or double-send. A storage failure still shows the
+    // summary so the member sees the Keep-this-tab-open warning.
+    if (record.finished && (saved || held)) {
       cgaEndStage="summary"; cgaEndSession=keyFor(state.week,state.day);
       cgaEndFocusPending=true; cgaFinishing=false;
     } else if (!record.finished) cgaEndStage=null;

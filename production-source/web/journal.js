@@ -211,7 +211,7 @@ function showJournalResolution(conflicts,remote,revision){
  for(const conflict of conflicts){
   const slot=/^(\d+)-(\d+)$/.exec(conflict.key);
   const label=conflict.field==="sessions"?(slot?`Week ${Number(slot[1])+1}, Day ${Number(slot[2])+1}`:`workout ${conflict.key}`):`conditioning entry ${conflict.key}`;
-  const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=`Review ${label}`;details.append(summary);
+  const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=`Review ${label}`;details.open=conflicts.length===1;details.append(summary);
   for(const [headingText,value] of [["Saved on server",conflict.remote],["Saved on this device",conflict.local]]){
    const heading=document.createElement("p");heading.textContent=headingText;
    details.append(heading,journalSummaryElement(conflict.field,conflict.key,value,remote));
@@ -523,3 +523,173 @@ document.addEventListener("focusout", () => {
 setInterval(() => {
   if (!document.hidden) synchronizeJournal();
 },30000);
+
+// A2 (#260): during a workout, header.top (which holds #journal-status) is
+// hidden and the finish screen covers the page. Every status that needs the
+// member to act therefore also appears as a short notice in a body-level dock:
+// at the top of the page during the workout, or just below the finish heading
+// and close button on the finish screen. Tapping the notice opens the full
+// warning or conflict review in place. Routine statuses ("Log synced") stay in
+// the header and never open the dock.
+const journalHeaderSlot = journalStatus.parentElement;
+let journalDock = null, journalNoticeButton = null, journalNoticeLabel = null, journalPanel = null;
+let journalNoticeExpanded = false, journalNoticeHostEl = null, journalNoticeQueued = false;
+
+function journalActionNeeded() {
+  return journalStatus.classList.contains("journal-action") || journalContextHeld;
+}
+function journalStorageFailed() {
+  if (journalCacheUnreadable) return true;
+  try { return typeof storageAvailable !== "undefined" && storageAvailable === false; } catch { return false; }
+}
+function journalNoticeText() {
+  const text = journalStatus.textContent;
+  if (journalConflict || journalStatus.classList.contains("journal-conflict-open")) return "Saved log changed — tap to review";
+  if (journalStorageFailed() || text.includes("Keep this tab open")) return "Edits not saved on this device — tap for details";
+  if (/Sign-in expired|Sign in again/i.test(text)) return "Sign-in expired — tap for details";
+  if (/context changed/i.test(text)) return "Training context changed — tap for details";
+  if (/Sync paused/i.test(text)) return "Sync paused — tap for details";
+  return "Log needs attention — tap for details";
+}
+globalThis.cgaJournalActionInfo = () => ({
+  active: journalActionNeeded(),
+  storageFailed: journalStorageFailed(),
+  conflict: journalConflict || journalStatus.classList.contains("journal-conflict-open")
+});
+globalThis.cgaJournalStorageFailed = journalStorageFailed;
+globalThis.cgaJournalFinishCopy = () => {
+  const info = globalThis.cgaJournalActionInfo();
+  if (!info.active) return {eyebrow: "✓ Saved to your log", saved: "Session saved and syncing to your journal. Tap ✕ to close."};
+  if (info.storageFailed) return {
+    eyebrow: "⚠ Not saved to device storage",
+    saved: "Workout finished but not saved on this device and not yet synced. Keep this tab open; edits could not be saved to device storage."
+  };
+  return {
+    eyebrow: "⚠ Not synced",
+    saved: "Workout saved on this device only and not yet synced. Tap ✕ to close."
+  };
+};
+globalThis.cgaJournalFlagStorageFailure = () => {
+  if (!journalActionNeeded()) {
+    journalStatus.classList.remove("journal-conflict-open");
+    journalStatus.classList.add("journal-action");
+    journalStatus.textContent = "Sync unavailable. Keep this tab open to protect unsaved edits.";
+  }
+  queueJournalNotice();
+};
+
+function journalFinishMode() {
+  return document.body.classList.contains("cga-end-summary") || document.body.classList.contains("cga-end-notes");
+}
+function journalNoticeHost() {
+  if (journalFinishMode()) return document.querySelector("#cga-end-screen");
+  if (document.body.classList.contains("cga-takeover") || document.body.classList.contains("cga-lookback")) return document.body;
+  return null;
+}
+function createJournalDock() {
+  if (journalDock) return journalDock;
+  journalDock = document.createElement("div");
+  journalDock.id = "journal-action-dock";
+  journalDock.hidden = true;
+  journalNoticeButton = document.createElement("button");
+  journalNoticeButton.type = "button";
+  journalNoticeButton.id = "journal-action-notice";
+  journalNoticeButton.setAttribute("aria-expanded", "false");
+  journalNoticeButton.setAttribute("aria-controls", "journal-status");
+  journalNoticeLabel = document.createElement("span");
+  journalNoticeLabel.id = "journal-action-notice-text";
+  journalNoticeLabel.setAttribute("role", "status");
+  const cue = document.createElement("span");
+  cue.className = "journal-notice-cue";
+  cue.setAttribute("aria-hidden", "true");
+  cue.textContent = "▾";
+  journalNoticeButton.append(journalNoticeLabel, cue);
+  journalNoticeButton.addEventListener("click", () => {
+    journalNoticeExpanded = !journalNoticeExpanded;
+    syncJournalNotice();
+  });
+  journalPanel = document.createElement("div");
+  journalPanel.id = "journal-action-panel";
+  journalPanel.hidden = true;
+  journalDock.append(journalNoticeButton, journalPanel);
+  document.body.insertBefore(journalDock, document.body.firstChild);
+  return journalDock;
+}
+function journalRestoreStatus() {
+  if (journalHeaderSlot && journalStatus.parentElement !== journalHeaderSlot) journalHeaderSlot.append(journalStatus);
+}
+function positionFinishNoticeDock(dock) {
+  if (!journalFinishMode()) { dock.style.removeProperty("--journal-notice-top"); return; }
+  const screen = document.querySelector("#cga-end-screen");
+  const head = screen?.querySelector(".cga-end-head");
+  const close = screen?.querySelector(".cga-end-close");
+  const bottom = Math.max(head?.getBoundingClientRect().bottom ?? 0, close?.getBoundingClientRect().bottom ?? 0);
+  const top = Math.max(8, Math.min(bottom + 8, innerHeight - 80));
+  const value = top + "px";
+  if (dock.style.getPropertyValue("--journal-notice-top") !== value) dock.style.setProperty("--journal-notice-top", value);
+}
+function updateFinishJournalCopy() {
+  const screen = document.querySelector("#cga-end-screen.cga-end-summary");
+  if (!screen) return;
+  const copy = globalThis.cgaJournalFinishCopy();
+  const eyebrow = screen.querySelector(".cga-end-eyebrow");
+  if (eyebrow && eyebrow.textContent !== copy.eyebrow) eyebrow.textContent = copy.eyebrow;
+  const saved = screen.querySelector(".cga-end-saved");
+  if (saved && saved.textContent !== copy.saved) saved.textContent = copy.saved;
+}
+function syncJournalNotice() {
+  const active = journalActionNeeded();
+  document.body.classList.toggle("journal-action-active", active);
+  updateFinishJournalCopy();
+  const host = active ? journalNoticeHost() : null;
+  if (!active || !host) {
+    if (journalDock) { journalDock.hidden = true; journalDock.style.removeProperty("--journal-notice-top"); }
+    journalNoticeExpanded = false;
+    journalNoticeHostEl = null;
+    journalRestoreStatus();
+    return;
+  }
+  const dock = createJournalDock();
+  if (journalNoticeHostEl !== host) { journalNoticeExpanded = false; journalNoticeHostEl = host; }
+  if (dock.parentElement !== document.body) document.body.insertBefore(dock, document.body.firstChild);
+  dock.hidden = false;
+  const label = journalNoticeText();
+  if (journalNoticeLabel.textContent !== label) journalNoticeLabel.textContent = label;
+  journalNoticeButton.setAttribute("aria-expanded", String(journalNoticeExpanded));
+  if (journalNoticeExpanded) {
+    if (journalPanel.hidden) journalPanel.hidden = false;
+    if (journalStatus.parentElement !== journalPanel) journalPanel.append(journalStatus);
+  } else {
+    if (!journalPanel.hidden) journalPanel.hidden = true;
+    journalRestoreStatus();
+  }
+  positionFinishNoticeDock(dock);
+}
+function queueJournalNotice() {
+  if (journalNoticeQueued) return;
+  journalNoticeQueued = true;
+  const run = () => { journalNoticeQueued = false; syncJournalNotice(); };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  else setTimeout(run, 0);
+}
+function journalNoticeRelevant(node) {
+  if (!node || node.nodeType !== 1) return false;
+  return node.id === "cga-end-screen" || node.id === "journal-action-dock" || node.id === "journal-status" ||
+    node.classList?.contains("cga-end-scroll") || !!node.querySelector?.("#cga-end-screen,#journal-action-dock,#journal-status");
+}
+const journalNoticeObserver = new MutationObserver(records => {
+  for (const record of records) {
+    if (record.type === "attributes") { queueJournalNotice(); return; }
+    if (record.type === "childList") {
+      if (journalNoticeRelevant(record.target)) { queueJournalNotice(); return; }
+      for (const node of [...record.addedNodes, ...record.removedNodes])
+        if (journalNoticeRelevant(node)) { queueJournalNotice(); return; }
+    }
+  }
+});
+journalNoticeObserver.observe(journalStatus, {attributes: true, childList: true, subtree: true, characterData: true});
+journalNoticeObserver.observe(document.body, {attributes: true, attributeFilter: ["class"]});
+journalNoticeObserver.observe(document.body, {childList: true, subtree: true});
+window.addEventListener("resize", queueJournalNotice);
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", queueJournalNotice);
+else queueJournalNotice();

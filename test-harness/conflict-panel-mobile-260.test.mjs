@@ -392,3 +392,414 @@ test("real Chromium 375 and 390: conflict review wraps full summaries, one row p
     cleanup();
   }
 });
+// A2 (#260): during a workout and on the finish screen, every status that
+// needs the member to act shows a short in-flow notice. The start of each
+// scenario is the real Start workout button plus the Pre-Flight skip. At
+// 320x568 and 390x844 this test drives conflict, lost connection, sign-in
+// expired and storage failure, checks that workout controls are not covered,
+// that the finish copy never claims a sync while a hold is active, and that
+// a conflict opens from the notice and resolves by tapping.
+test("real Chromium 320 and 390: action notices during a workout and on the finish screen", async () => {
+  assert.ok(browser, "Chrome/Chromium must be installed for the action notice layout gate");
+  const port = await freePort(), debugPort = await freePort();
+  const origin = "http://127.0.0.1:" + port;
+  const profile = mkdtempSync(join(tmpdir(), "cga-action-notice-"));
+  let preview, chrome, ws;
+  const logs = [];
+  const cleanup = () => {
+    try { ws?.close(); } catch {}
+    try { chrome?.kill("SIGKILL"); } catch {}
+    try { preview?.kill("SIGKILL"); } catch {}
+    try { rmSync(profile, {recursive: true, force: true}); } catch {}
+  };
+  try {
+    preview = spawn(process.execPath, [join(root, "local-preview.mjs"), String(port)], {cwd: sourceDir, stdio: ["ignore", "pipe", "pipe"]});
+    preview.stdout.on("data", d => logs.push(String(d)));
+    preview.stderr.on("data", d => logs.push(String(d)));
+    await waitFor("local preview", () => logs.join("").includes(origin) || preview.exitCode !== null);
+    assert.equal(preview.exitCode, null, "preview exited early: " + logs.join(""));
+
+    chrome = spawn(browser, [
+      "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
+      "--remote-debugging-port=" + debugPort, "--user-data-dir=" + profile, "about:blank"
+    ], {stdio: "ignore"});
+    await waitFor("Chromium debugging endpoint", async () => {
+      const response = await fetch("http://127.0.0.1:" + debugPort + "/json/list");
+      return response.ok;
+    });
+    const targets = await (await fetch("http://127.0.0.1:" + debugPort + "/json/list")).json();
+    const target = targets.find(t => t.type === "page");
+    assert.ok(target?.webSocketDebuggerUrl, "Chromium page target");
+    ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+    let sequence = 0;
+    const pending = new Map();
+    ws.onmessage = event => {
+      const message = JSON.parse(event.data);
+      if (message.id && pending.has(message.id)) {
+        const {resolve, reject} = pending.get(message.id);
+        pending.delete(message.id);
+        if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
+      }
+    };
+    const cdp = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++sequence;
+      pending.set(id, {resolve, reject});
+      ws.send(JSON.stringify({id, method, params}));
+    });
+    const evaluate = async expression => {
+      const result = await cdp("Runtime.evaluate", {expression, awaitPromise: true, returnByValue: true});
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+      return result.result.value;
+    };
+    await cdp("Page.enable");
+    await cdp("Runtime.enable");
+    await cdp("Network.enable");
+    await cdp("Network.setBypassServiceWorker", {bypass: true});
+
+    const statusText = () => evaluate("document.querySelector('#journal-status')?.textContent ?? ''");
+
+    const bootFresh = async (width, height) => {
+      await cdp("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile: true});
+      await cdp("Network.clearBrowserCookies");
+      await cdp("Page.navigate", {url: origin + "/"});
+      await waitFor("app shell", async () => (await evaluate("document.readyState")) === "complete" &&
+        await evaluate("!!document.querySelector('meta[name=\"journal-context\"]') && !!document.querySelector('#journal-status')"));
+      const metas = await evaluate(`(()=>({
+        account: document.querySelector('meta[name="journal-account"]').content,
+        context: document.querySelector('meta[name="journal-context"]').content
+      }))()`);
+      const apiHeaders = {"X-CGA-Journal-Context": metas.context, Origin: origin};
+      // Start each scenario from an empty server journal so Start workout is real.
+      const current = await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"});
+      const revision = current.headers.get("x-cga-journal-revision");
+      const data = await current.json();
+      const reset = {sessions: {}, conditioning: {}};
+      for (const key of Object.keys(data.sessions ?? {})) reset.sessions[key] = null;
+      for (const key of Object.keys(data.conditioning ?? {})) reset.conditioning[key] = null;
+      if (Object.keys(reset.sessions).length || Object.keys(reset.conditioning).length) {
+        const cleared = await fetch(origin + "/api/journal", {
+          method: "PATCH",
+          headers: {...apiHeaders, "Content-Type": "application/json", "X-CGA-Journal-Revision": revision},
+          body: JSON.stringify(reset)
+        });
+        assert.equal(cleared.status, 200, "reset synthetic server journal: " + await cleared.text());
+      }
+      // Clear on the new document before app scripts run, so the previous
+      // page's unload handlers cannot write its cache back first.
+      const clearScript = await cdp("Page.addScriptToEvaluateOnNewDocument", {
+        source: "try{localStorage.clear();}catch{}"
+      });
+      await cdp("Page.reload", {ignoreCache: true});
+      await waitFor("initial synced log", async () => /Log synced/.test(await statusText()), 30000);
+      await cdp("Page.removeScriptToEvaluateOnNewDocument", {identifier: clearScript.identifier});
+      await evaluate("document.querySelector('#start-workout').click(); true");
+      await waitFor("Pre-Flight check", async () => await evaluate("!!document.querySelector('[data-preflight-skip]')"));
+      await evaluate("document.querySelector('[data-preflight-skip]').click(); true");
+      await waitFor("workout takeover", async () => await evaluate("document.body.classList.contains('cga-takeover') && !!document.querySelector('.set-card.up-next')"));
+      await waitFor("journal synced after start", async () => /Log synced/.test(await statusText()), 30000);
+      await sleep(120);
+      return {metas, apiHeaders};
+    };
+
+    const checkWorkoutNotice = async label => {
+      const result = await evaluate(`(async()=>{
+        const errors=[], W=innerWidth, H=innerHeight;
+        // The focused exercise is the scrolling region inside the workout panel.
+        // Bring its active set input into view, then check the notice and dock
+        // do not overlap it or any other workout control.
+        const activeInput=document.querySelector('.set-card.up-next input[data-field]');
+        if(activeInput){activeInput.scrollIntoView({block:'center',behavior:'instant'});await new Promise(r=>setTimeout(r,80));}
+        const dock=document.querySelector('#journal-action-dock');
+        const notice=document.querySelector('#journal-action-notice');
+        const visible=el=>{if(!el)return false;const cs=getComputedStyle(el),r=el.getBoundingClientRect();return cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0&&r.height>0;};
+        if(!dock||dock.hidden)errors.push('notice dock hidden');
+        if(!visible(notice))errors.push('notice not visible');
+        const nr=notice?notice.getBoundingClientRect():null;
+        if(nr&&(nr.left<-1||nr.right>W+1||nr.top<-1||nr.bottom>H+1))errors.push('notice outside viewport '+JSON.stringify({left:nr.left,right:nr.right,top:nr.top,bottom:nr.bottom,W,H}));
+        const text=document.querySelector('#journal-action-notice-text')?.textContent?.trim()??'';
+        if(!text)errors.push('notice text empty');
+        const panel=document.querySelector('#journal-action-panel');
+        if(panel&&!panel.hidden)errors.push('full panel is open before the member taps the notice');
+        const status=document.querySelector('#journal-status');
+        if(panel&&status&&panel.contains(status)&&status.getBoundingClientRect().width>0)errors.push('status content visible before tap');
+        const overlap=(a,b)=>!(a.right<=b.left+1||a.left>=b.right-1||a.bottom<=b.top+1||a.top>=b.bottom-1);
+        const dr=dock?dock.getBoundingClientRect():null;
+        const pick=selectors=>{for(const sel of selectors){for(const el of document.querySelectorAll(sel)){if(visible(el))return {el,r:el.getBoundingClientRect()};}}return null;};
+        const controls=[
+          ['set input',pick(['.set-card.up-next input[data-field]','.set-card.up-next input:not([type=hidden])'])],
+          ['timer bar',pick(['.workout-clock','#workout-clock'])],
+          ['Finish',pick(['[data-cga-finish]'])],
+          ['Coach',pick(['.cga-workout-coach','.pulse-pt-bubble'])]
+        ];
+        for(const [name,c] of controls){
+          if(!c){errors.push(name+' missing');continue;}
+          const r=c.r;
+          if(r.width<=0||r.height<=0)errors.push(name+' zero box');
+          if(r.left<-1||r.right>W+1||r.top<-1||r.bottom>H+1)errors.push(name+' outside viewport '+JSON.stringify({left:r.left,right:r.right,top:r.top,bottom:r.bottom,W,H}));
+          if(nr&&overlap(nr,r))errors.push(name+' covered by notice');
+          if(dr&&overlap(dr,r))errors.push(name+' covered by dock');
+          if(r.left>=-1&&r.right<=W+1&&r.top>=-1&&r.bottom<=H+1){
+            const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            if(!hit||!(hit===c.el||c.el.contains(hit)||hit.contains(c.el)))errors.push(name+' obstructed at its center by '+(hit?(hit.id||hit.className||hit.tagName):'none'));
+          }
+        }
+        return {errors,W,H,text,notice:nr?{left:nr.left,top:nr.top,width:nr.width,height:nr.height}:null,dock:dr?{left:dr.left,top:dr.top,width:dr.width,height:dr.height}:null,controls:Object.fromEntries(controls.map(([n,c])=>[n,c?{left:Math.round(c.r.left),top:Math.round(c.r.top),width:Math.round(c.r.width),height:Math.round(c.r.height)}:null]))};
+      })()`);
+      assert.deepEqual(result.errors, [], `${label} workout notice ` + JSON.stringify(result));
+      console.log(`WORKOUT NOTICE ${label} PASS: "${result.text}", notice ${Math.round(result.notice.width)}x${Math.round(result.notice.height)}, controls clear (input ${JSON.stringify(result.controls['set input'])}, timer ${JSON.stringify(result.controls['timer bar'])}, Finish ${JSON.stringify(result.controls.Finish)}, Coach ${JSON.stringify(result.controls.Coach)})`);
+    };
+
+    const finishWorkout = async () => {
+      await evaluate("document.querySelector('[data-cga-finish]').click(); true");
+      await waitFor("finish menu", async () => await evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
+      await evaluate("document.querySelector('[data-cga-menu-finish]').click(); true");
+      await waitFor("end notes screen", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-notes')"));
+      await evaluate("document.querySelector('#cga-end-screen #finish')?.click(); true");
+      await waitFor("end summary screen", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-summary') && !!document.querySelector('#cga-end-screen .cga-end-saved')"));
+      await sleep(150);
+    };
+
+    const checkFinishNotice = async (label, {storage = false, conflict = false} = {}) => {
+      const result = await evaluate(`(()=>{
+        const errors=[], W=innerWidth, H=innerHeight;
+        const screen=document.querySelector('#cga-end-screen.cga-end-summary');
+        if(!screen)return {errors:['summary screen missing'],W,H};
+        const dock=document.querySelector('#journal-action-dock');
+        const notice=document.querySelector('#journal-action-notice');
+        const panel=document.querySelector('#journal-action-panel');
+        const visible=el=>{if(!el)return false;const cs=getComputedStyle(el),r=el.getBoundingClientRect();return cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0&&r.height>0;};
+        if(!dock||dock.hidden)errors.push('notice dock hidden');
+        if(!visible(notice))errors.push('notice not visible');
+        const nr=notice?.getBoundingClientRect();
+        if(nr&&(nr.left<-1||nr.right>W+1||nr.top<-1||nr.bottom>H+1))errors.push('notice outside viewport '+JSON.stringify({left:nr.left,right:nr.right,top:nr.top,bottom:nr.bottom,W,H}));
+        const head=screen.querySelector('.cga-end-head');
+        const title=screen.querySelector('#cga-end-title');
+        const close=screen.querySelector('[data-cga-end-close]');
+        const hr=head?.getBoundingClientRect(), tr=title?.getBoundingClientRect(), cr=close?.getBoundingClientRect(), dr=dock?.getBoundingClientRect();
+        const overlap=(a,b)=>a&&b&&!(a.right<=b.left+1||a.left>=b.right-1||a.bottom<=b.top+1||a.top>=b.bottom-1);
+        if(overlap(dr,hr))errors.push('dock covers finish heading');
+        if(overlap(dr,tr))errors.push('dock covers finish title');
+        if(overlap(dr,cr))errors.push('dock covers close button');
+        if(!cr||cr.width<=0||cr.height<=0)errors.push('close button missing');
+        else{
+          const closeHit=document.elementFromPoint(cr.left+cr.width/2, cr.top+cr.height/2);
+          if(!closeHit||!(closeHit===close||close.contains(closeHit)))errors.push('close button obstructed by '+(closeHit?(closeHit.id||closeHit.className||closeHit.tagName):'none'));
+          if(closeHit&&dock.contains(closeHit))errors.push('dock sits over the close button');
+        }
+        if(tr&&tr.width>0){
+          const titleHit=document.elementFromPoint(tr.left+Math.min(tr.width/2,60), tr.top+tr.height/2);
+          if(!titleHit||!(titleHit===title||title.contains(titleHit)||titleHit.contains(title)))errors.push('finish heading obstructed by '+(titleHit?(titleHit.id||titleHit.className||titleHit.tagName):'none'));
+        }
+        const eyebrow=screen.querySelector('.cga-end-eyebrow')?.textContent?.trim()??'';
+        const saved=screen.querySelector('.cga-end-saved')?.textContent?.trim()??'';
+        if(/Saved to your log/i.test(eyebrow)||/Session saved and syncing/i.test(saved))errors.push('finish text claims synced while a hold is active');
+        if(${storage ? "true" : "false"}){
+          if(!/Keep this tab open/i.test(saved))errors.push('storage failure lost the Keep this tab open warning');
+        }else{
+          if(!/saved on this device only/i.test(saved)||!/not yet synced/i.test(saved))errors.push('finish text must say saved on this device only and not yet synced');
+        }
+        if(${conflict ? "true" : "false"} && panel && !panel.hidden)errors.push('conflict panel open before tapping the notice');
+        return {errors,W,H,eyebrow,saved,notice:nr?{left:nr.left,top:nr.top,width:nr.width,height:nr.height}:null,dock:dr?{left:dr.left,top:dr.top,width:dr.width,height:dr.height}:null,headBottom:hr?.bottom??0,close:cr?{left:cr.left,top:cr.top,width:cr.width,height:cr.height}:null};
+      })()`);
+      assert.deepEqual(result.errors, [], `${label} finish notice ` + JSON.stringify(result));
+      console.log(`FINISH NOTICE ${label} PASS: "${result.eyebrow}" / "${result.saved.slice(0, 80)}...", dock top ${Math.round(result.dock.top)} below heading ${Math.round(result.headBottom)}, close ${Math.round(result.close.width)}x${Math.round(result.close.height)} reachable`);
+    };
+
+    const scenarios = ["conflict", "lost connection", "sign-in expired", "storage failure"];
+    const noticeLabels = {
+      conflict: "Saved log changed — tap to review",
+      "lost connection": "Sync paused — tap for details",
+      "sign-in expired": "Sign-in expired — tap for details",
+      "storage failure": "Edits not saved on this device — tap for details"
+    };
+
+    for (const [width, height] of [[320, 568], [390, 844]]) {
+      for (const scenario of scenarios) {
+        const label = `${width}x${height} ${scenario}`;
+        const {metas, apiHeaders} = await bootFresh(width, height);
+        let triggered = false;
+
+        if (scenario === "conflict") {
+          // Real live conflict: the server saves a new copy of this workout and
+          // the member edits a set on this device. The next sync gets the real
+          // 409 revision conflict, then the app's recovery path opens the
+          // conflict review for the same workout while the workout screen is
+          // still active.
+          const triggerConflict = async (note, loadValue) => {
+            const before = await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"});
+            const revision = before.headers.get("x-cga-journal-revision");
+            await before.text();
+            const savedServer = await fetch(origin + "/api/journal", {
+              method: "PATCH",
+              headers: {...apiHeaders, "Content-Type": "application/json", "X-CGA-Journal-Revision": revision},
+              body: JSON.stringify({sessions: {"0-0": {note}}})
+            });
+            const savedServerText = await savedServer.text();
+            assert.equal(savedServer.status, 200, "seed server conflict note: " + savedServerText);
+            const edited = await evaluate(`(()=>{
+              const card=document.querySelector('.set-card.up-next');
+              if(!card)return {error:'no active set card'};
+              const input=card.querySelector('input[data-field="load"]')||card.querySelector('input[data-field="value"]');
+              if(!input)return {error:'no editable set input'};
+              input.value=${JSON.stringify(loadValue)};
+              input.dispatchEvent(new Event('input',{bubbles:true}));
+              return {ok:true,field:input.dataset.field,value:input.value};
+            })()`);
+            assert.equal(edited.ok, true, label + " local edit for conflict " + JSON.stringify(edited));
+            await waitFor("conflict notice", async () => {
+              try {
+                return await evaluate(`(()=>{
+                  const dock=document.querySelector('#journal-action-dock');
+                  const status=document.querySelector('#journal-status');
+                  return !!dock&&!dock.hidden&&!!status&&status.classList.contains('journal-conflict-open')&&
+                    !!document.querySelector('[aria-label="Resolve saved workout conflicts"]')&&
+                    (document.querySelector('#journal-action-notice-text')?.textContent??'').includes(${JSON.stringify(noticeLabels.conflict)})&&
+                    document.body.classList.contains('cga-takeover');
+                })()`);
+              } catch { return false; }
+            }, 25000);
+            await sleep(150);
+          };
+          await triggerConflict("Server conflict A: saved from another device.", "135");
+          triggered = true;
+          await checkWorkoutNotice(label);
+          // Tapping the notice opens the full review; choose the device copy
+          // and apply it to resolve the conflict and sync.
+          await evaluate("document.querySelector('#journal-action-notice').click(); true");
+          await waitFor("conflict panel open during workout", async () => await evaluate("(()=>{const p=document.querySelector('#journal-action-panel');return !!p&&!p.hidden&&p.contains(document.querySelector('#journal-status'));})()"));
+          const opened = await evaluate(`(async()=>{
+            const errors=[];
+            const status=document.querySelector('#journal-status');
+            const group=document.querySelector('[aria-label="Resolve saved workout conflicts"]');
+            const panel=document.querySelector('#journal-action-panel');
+            if(!panel||panel.hidden)errors.push('panel still hidden after tapping notice');
+            if(!group)errors.push('missing conflict group');
+            const sr=status.getBoundingClientRect();
+            if(sr.width<=0||sr.height<=0)errors.push('conflict panel has no box after tap');
+            if(status.scrollWidth>status.clientWidth+1)errors.push('conflict panel horizontal overflow');
+            const details=group?.querySelector('details');
+            if(!details||!details.open)errors.push('single conflict review is not open by default');
+            const summary=details?.querySelector('summary');
+            if(!summary||!summary.textContent.includes('Review Week 1, Day 1'))errors.push('review label missing');
+            if(summary){const cue=getComputedStyle(summary,'::after').content;if(!cue||cue==='none'||cue==='normal'||cue==='""')errors.push('review summary has no visible cue');}
+            const labels=['Keep server version','Keep device version','Apply selected versions'];
+            const buttons=labels.map(label=>[...group.querySelectorAll('button')].find(b=>b.textContent===label));
+            for(const [i,b] of buttons.entries()){
+              if(!b){errors.push('missing '+labels[i]);continue;}
+              const r=b.getBoundingClientRect();
+              if(r.width<44||r.height<44)errors.push(labels[i]+' smaller than 44px: '+r.width+'x'+r.height);
+            }
+            const keep=buttons[1], apply=buttons[2];
+            if(keep&&apply){
+              keep.scrollIntoView({block:'center',behavior:'instant'});
+              await new Promise(r=>setTimeout(r,60));
+              keep.click();
+              if(apply.disabled)errors.push('Keep device version did not enable Apply');
+              apply.scrollIntoView({block:'center',behavior:'instant'});
+              await new Promise(r=>setTimeout(r,60));
+              apply.click();
+            }
+            return {errors,box:{left:sr.left,top:sr.top,width:sr.width,height:sr.height}};
+          })()`);
+          assert.deepEqual(opened.errors, [], label + " conflict open and resolve in workout " + JSON.stringify(opened));
+          await waitFor("conflict resolved by tapping", async () => {
+            try {
+              return await evaluate("(()=>{const d=document.querySelector('#journal-action-dock');return (!d||d.hidden)&&document.querySelector('#journal-status')?.textContent==='Log synced';})()");
+            } catch { return false; }
+          }, 20000);
+          const afterResolve = await (await fetch(origin + "/api/journal", {headers: apiHeaders, cache: "no-store"})).json();
+          assert.ok(!afterResolve.sessions?.["0-0"]?.note && Object.keys(afterResolve.sessions?.["0-0"]?.sets ?? {}).length > 0, label + " kept device version synced to the server: " + JSON.stringify(afterResolve.sessions?.["0-0"] ?? {}).slice(0, 200));
+          console.log(`CONFLICT RESOLVED ${label} PASS: notice opened review ${Math.round(opened.box.width)}x${Math.round(opened.box.height)}, device version synced`);
+
+          // Second live conflict stays open through Finish to check the finish screen.
+          await triggerConflict("Server conflict B: saved again on another device.", "140");
+          triggered = true;
+        } else {
+          if (scenario === "lost connection") {
+            await evaluate(`(()=>{
+              window.__cgOrigFetch=window.fetch;
+              window.fetch=(input,init={})=>{
+                const url=typeof input==="string"?input:input.url;
+                if(url.includes("/api/journal"))return Promise.reject(new TypeError("Failed to fetch"));
+                return window.__cgOrigFetch(input,init);
+              };
+              return synchronizeJournal();
+            })()`);
+          } else {
+            const breakStorage = scenario === "storage failure";
+            await evaluate(`(()=>{
+              ${breakStorage ? 'window.__cgOrigSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw new DOMException("QuotaExceededError","QuotaExceededError");};' : ''}
+              window.__cgOrigFetch=window.fetch;
+              window.fetch=(input,init={})=>{
+                const url=typeof input==="string"?input:input.url;
+                if(url.includes("/api/journal"))return Promise.resolve(new Response(JSON.stringify({error:"unauthorized"}),{status:401,headers:{"Content-Type":"application/json"}}));
+                return window.__cgOrigFetch(input,init);
+              };
+              return synchronizeJournal();
+            })()`);
+          }
+          await waitFor(scenario + " notice", async () => {
+            try {
+              return await evaluate(`(()=>{
+                const dock=document.querySelector('#journal-action-dock');
+                return !!dock&&!dock.hidden&&(document.querySelector('#journal-action-notice-text')?.textContent??'').includes(${JSON.stringify(noticeLabels[scenario])});
+              })()`);
+            } catch { return false; }
+          }, 15000);
+          triggered = true;
+          await sleep(150);
+          await checkWorkoutNotice(label);
+        }
+        assert.ok(triggered, label + " scenario triggered");
+
+        await finishWorkout();
+        await waitFor("finish notice", async () => {
+          try {
+            return await evaluate(`(()=>{
+              const dock=document.querySelector('#journal-action-dock');
+              return !!dock&&!dock.hidden&&(document.querySelector('#journal-action-notice-text')?.textContent??'').includes(${JSON.stringify(noticeLabels[scenario])});
+            })()`);
+          } catch { return false; }
+        }, 15000);
+        await checkFinishNotice(label, {storage: scenario === "storage failure", conflict: scenario === "conflict"});
+
+        if (scenario === "conflict") {
+          await evaluate("document.querySelector('#journal-action-notice').click(); true");
+          await waitFor("conflict panel open on finish", async () => await evaluate("(()=>{const p=document.querySelector('#journal-action-panel');return !!p&&!p.hidden&&p.contains(document.querySelector('#journal-status'));})()"));
+          const openedOnFinish = await evaluate(`(()=>{
+            const errors=[];
+            const screen=document.querySelector('#cga-end-screen.cga-end-summary');
+            const close=screen.querySelector('[data-cga-end-close]');
+            const head=screen.querySelector('.cga-end-head').getBoundingClientRect();
+            const cr=close.getBoundingClientRect();
+            const status=document.querySelector('#journal-status');
+            const group=document.querySelector('[aria-label="Resolve saved workout conflicts"]');
+            const dock=document.querySelector('#journal-action-dock');
+            const sr=status.getBoundingClientRect(), dr=dock.getBoundingClientRect();
+            const overlap=(a,b)=>!(a.right<=b.left+1||a.left>=b.right-1||a.bottom<=b.top+1||a.top>=b.bottom-1);
+            if(!group)errors.push('missing conflict group');
+            if(sr.width<=0||sr.height<=0)errors.push('conflict panel has no box');
+            if(overlap(sr,head)||overlap(dr,head))errors.push('conflict panel covers finish heading');
+            if(overlap(sr,cr)||overlap(dr,cr))errors.push('conflict panel covers close button');
+            const closeHit=document.elementFromPoint(cr.left+cr.width/2, cr.top+cr.height/2);
+            if(!closeHit||!(closeHit===close||close.contains(closeHit))||dock.contains(closeHit))errors.push('close button obstructed while conflict is open');
+            if(status.scrollWidth>status.clientWidth+1)errors.push('conflict panel horizontal overflow');
+            const labels=['Keep server version','Keep device version','Apply selected versions'];
+            const buttons=labels.map(label=>[...group.querySelectorAll('button')].find(b=>b.textContent===label));
+            for(const [i,b] of buttons.entries()){
+              if(!b){errors.push('missing '+labels[i]);continue;}
+              const r=b.getBoundingClientRect();
+              if(r.width<44||r.height<44)errors.push(labels[i]+' smaller than 44px: '+r.width+'x'+r.height);
+            }
+            return {errors,box:{left:sr.left,top:sr.top,width:sr.width,height:sr.height},headBottom:head.bottom};
+          })()`);
+          assert.deepEqual(openedOnFinish.errors, [], label + " conflict open on finish " + JSON.stringify(openedOnFinish));
+          console.log(`CONFLICT ON FINISH ${label} PASS: panel ${Math.round(openedOnFinish.box.width)}x${Math.round(openedOnFinish.box.height)} below heading (bottom ${Math.round(openedOnFinish.headBottom)}), close button reachable`);
+        }
+      }
+    }
+  } finally {
+    cleanup();
+  }
+});
