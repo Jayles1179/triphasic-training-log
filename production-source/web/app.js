@@ -3705,7 +3705,11 @@ function mutateCurrent() {
   const key = keyFor(state.week,state.day);
   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
   record.sets ??= {}; // Only initialize missing sets when the member explicitly edits this record.
-  if (triphasicProgram && !record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
+  // Save the plan's planned exercise choices for every program before the
+  // first journal mutation (and at Start, which mutates before it marks the
+  // workout started). Existing started/finished records and logged sets are
+  // never restamped, and the member's own saved swaps always win.
+  if (!record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
     stampPlannedExerciseDefaults(getSession(state.week,state.day,record),record);
   if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
   // 8-week cycles (2026-12-13): a day first touched under the cycle plan is
@@ -4150,7 +4154,7 @@ function selectWorkoutSwap(id,key) {
   const record = mutateCurrent();
   record.swaps ??= {};
   if (key) record.swaps[id] = key;
-  else if (triphasicProgram && getSession(state.week,state.day,record).exercises.some(exercise=>exercise.id===id && exercise.plannedSwap))
+  else if (getSession(state.week,state.day,record).exercises.some(exercise=>exercise.id===id && exercise.plannedSwap))
     record.swaps[id] = id; // Explicit restore of the original rather than re-applying the planned rotation.
   else delete record.swaps[id];
   persist();
