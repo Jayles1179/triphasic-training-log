@@ -45,7 +45,7 @@ const programs = [
   "program.js", "program-megan.js", "program-rpe.js", "program-athlete.js",
   "program-conjugate.js", "program-functional.js", "program-essentials.js",
   "program-furnace.js", "program-alloy.js", "program-ignition.js",
-  "program-cobalt.js", "program-tut.js"
+  "program-cobalt.js", "program-vise.js", "program-tut.js"
 ];
 const support = ["engine.js", "conditioning.js", "swaps.js", "progression.js", "cycles.js", "unload.js", "exercise-videos.js"];
 const allGear = {experience:"intermediate",gear:{kettlebells:true,medBalls:true,medicineBall:true,cables:true,bands:true,pullUp:true,plyoBox:true,stabilityBall:true,dipBars:true,treadmill:true},conditioningModality:"treadmill"};

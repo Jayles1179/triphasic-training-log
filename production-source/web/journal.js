@@ -141,7 +141,7 @@ function journalRecovery(base,local,remote,resets){
  }
  return {combined,conflicts};
 }
-const journalProgramNames={rpe:"RPE Training",athlete:"Athlete",furnace:"FURNACE",conjugate:"Tempered",functional:"Functional Performance",essentials:"Foundry Strength",alloy:"ALLOY",ignition:"IGNITION",cobalt:"COBALT",tut:"PULSE",triphasic:"Forged"};
+const journalProgramNames={rpe:"RPE Training",athlete:"Athlete",furnace:"FURNACE",conjugate:"Tempered",functional:"Functional Performance",essentials:"Foundry Strength",alloy:"ALLOY",ignition:"IGNITION",cobalt:"COBALT",vise:"VISE",tut:"PULSE",triphasic:"Forged"};
 function journalProgramName(value){
  const id=typeof value==="string"&&value?value:(document.querySelector('meta[name="program-id"]')?.content??(typeof programMeta!=="undefined"?programMeta?.program:"")??"");
  return journalProgramNames[id]??(id?String(id).replace(/[-_]+/g," ").replace(/\b\w/g,c=>c.toUpperCase()):"Unknown program");

@@ -161,7 +161,7 @@ check("chrome: default page (no query) opens Forged",
 for (const [program, script] of [["triphasic", "program.js"], ["rpe", "program-rpe.js"],
     ["athlete", "program-athlete.js"], ["furnace", "program-furnace.js"], ["megan", "program-megan.js"],
     ["conjugate", "program-conjugate.js"], ["functional", "program-functional.js"],
-    ["essentials", "program-essentials.js"], ["alloy", "program-alloy.js"], ["ignition", "program-ignition.js"], ["cobalt", "program-cobalt.js"]]) {
+    ["essentials", "program-essentials.js"], ["alloy", "program-alloy.js"], ["ignition", "program-ignition.js"], ["cobalt", "program-cobalt.js"], ["vise", "program-vise.js"]]) {
   const shell = await (await getControl(jason.cookie, `/control/preview/${program}`)).text();
   check(`shell: ${program} preview carries the preview-mode meta`,
     shell.includes('<meta name="preview-mode" content="control-room">'));

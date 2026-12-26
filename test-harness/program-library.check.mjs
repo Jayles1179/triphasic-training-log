@@ -41,7 +41,7 @@ execFileSync("node", ["scripts/build.mjs"], { cwd: SOURCE_DIR, stdio: "inherit" 
 const matchContext = vm.createContext({});
 vm.runInContext(read("onboarding-match.js") + "\nglobalThis.M = cgaProgramMatch;", matchContext);
 const M = matchContext.M;
-const MEMBER_IDS = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "tut"];
+const MEMBER_IDS = ["rpe", "athlete", "furnace", "conjugate", "functional", "essentials", "alloy", "ignition", "cobalt", "vise", "tut"];
 const placed = M.CATEGORIES.flatMap(category => category.programs);
 check("(a) every member template is in exactly one category", MEMBER_IDS.every(id => placed.filter(p => p === id).length === 1) && placed.length === MEMBER_IDS.length, placed.join());
 check("(a) every template states level, weekly shape, length and equipment",

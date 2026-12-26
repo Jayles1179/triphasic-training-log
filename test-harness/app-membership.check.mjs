@@ -147,7 +147,7 @@ check("not screened yet is named and shown as available after screening",
   assess.data.screeningRequired === true && assess.data.screeningStatus === "unscreened" && assess.data.reasons.some(reason => /screening/i.test(reason)));
 check("a retaken assessment replaces the recommendation, and membership includes every program (Jason, 2026-12-18)",
   database.prepare("SELECT program FROM entitlements WHERE user_id = ? ORDER BY program").all(A.account.id).map(r => r.program).join() ===
-    ["alloy", "athlete", "cobalt", "conjugate", "essentials", "functional", "furnace", "ignition", "rpe", "tut"].join() &&
+    ["alloy", "athlete", "cobalt", "conjugate", "essentials", "functional", "furnace", "ignition", "rpe", "tut", "vise"].join() &&
   database.prepare("SELECT program FROM onboarding_assessments WHERE user_id = ?").get(A.account.id).program === "functional");
 check("the assessment offers only eligible alternatives (fewer than two is allowed)",
   Array.isArray(assess.data.alternatives) && assess.data.alternatives.length <= 2 &&
@@ -353,7 +353,7 @@ if (C1) {
     .run(C1.account.id, JSON.stringify(c1Answers), JSON.stringify({ program:"conjugate" }), new Date().toISOString());
   database.prepare("INSERT INTO training_logs (user_id, data) VALUES (?, ?)")
     .run(C1.account.id, JSON.stringify({ sessions:{ "0-0":{ finished:new Date().toISOString(), note:"Tempered only" } }, conditioning:{} }));
-  for (const program of ["rpe","athlete","furnace","conjugate","functional","essentials","alloy","ignition","cobalt","tut"])
+  for (const program of ["rpe","athlete","furnace","conjugate","functional","essentials","alloy","ignition","cobalt","vise","tut"])
     database.prepare("INSERT OR IGNORE INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)").run(C1.account.id, program, new Date().toISOString());
 }
 const c1Before = C1 ? n1Snapshot(C1.account.id) : "";

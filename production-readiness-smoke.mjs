@@ -111,7 +111,7 @@ const liveAssetMatches=async(name,url)=>{
   assert.equal(text,expected,'Live asset mismatch during rollout: '+name);
   return text;
 };
-for (const name of ['app.js','trainer.js','trainer-coaching.js','onboarding-match.js','program-tut.js','conditioning.js','style.css']) {
+for (const name of ['app.js','trainer.js','trainer-coaching.js','onboarding-match.js','program-tut.js','program-vise.js','swaps.js','conditioning.js','style.css']) {
   await liveAssetMatches(name,origin+'/'+name+'?member-experience='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()));
 }
 // PWA update lifecycle (#122): live /sw.js must carry the same build ID

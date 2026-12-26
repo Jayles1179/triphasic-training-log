@@ -29,7 +29,7 @@ const videos = readFileSync(WEB + "exercise-videos.js", "utf8");
 const fresh = () => ({ sets: {}, note: "", band: "mid", cycleVersion: 1 });
 const nameOf = (c, e) => e.plannedSwap ? c.swapChoices(e).find(o => o.logKey === e.plannedSwap)?.name : e.name;
 const programs = ["program.js", "program-megan.js", "program-rpe.js", "program-athlete.js", "program-conjugate.js",
-  "program-functional.js", "program-essentials.js", "program-furnace.js", "program-alloy.js", "program-ignition.js", "program-cobalt.js", "program-tut.js"];
+  "program-functional.js", "program-essentials.js", "program-furnace.js", "program-alloy.js", "program-ignition.js", "program-cobalt.js", "program-vise.js", "program-tut.js"];
 
 for (const program of programs) {
   const c = load(program);
