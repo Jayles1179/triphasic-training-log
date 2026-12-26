@@ -369,6 +369,9 @@ test("real Chromium: PIVOT sync, deep link, confirmations, Start/Finish pathways
     let cookie = await freshMember("Pivot Recover");
     await setSession(0, 0);
     const baseline = await sessionSets();
+    await setSession(0, 1);
+    const plainNext = await sessionSets();
+    await setSession(0, 0);
     // Deep link alone never changes training state.
     await load(origin + "/?pivot=bridge");
     await waitSynced("deep link");
@@ -390,6 +393,22 @@ test("real Chromium: PIVOT sync, deep link, confirmations, Start/Finish pathways
     await confirmPivot();
     await waitFor("RECOVER saved and active", () => evaluate("!!document.querySelector('[data-pivot-kind=\"done\"]') && cgaPivot.transitionActive()"));
     assert.equal((await serverEvents()).filter(event => event.kind === "recover").length, 1, "RECOVER recorded once on the server");
+    // P3: a second phone (or cleared app data) restores the confirmed RECOVER
+    // from the server events for the next unstarted workout.
+    await setSession(0, 1);
+    const recoverNextLocal = await sessionSets();
+    await evaluate("(() => { localStorage.clear(); sessionStorage.clear(); return true; })()");
+    await load(origin + "/?device=2&week=0&day=1#workouts");
+    await waitSynced("second phone before recover start");
+    await waitFor("RECOVER restored from server events", () => evaluate("cgaPivot.transitionState()?.type === 'recover' && cgaPivot.transitionState()?.program === 'rpe'"));
+    await setSession(0, 1);
+    const recoverNextSecond = await sessionSets();
+    assert.deepEqual(recoverNextSecond.exercises, recoverNextLocal.exercises, "second phone shows the same reduced next workout");
+    assert.notDeepEqual(recoverNextSecond.exercises, plainNext.exercises, "second phone does not fall back to the original sets");
+    await setSession(0, 0);
+    const recoverRestored = await sessionSets();
+    assert.deepEqual(namedSets(recoverRestored, ["Goblet squat", "Dumbbell bench press"]),
+      [["Goblet squat", 3], ["Dumbbell bench press", 2]], "cleared app data restores the RECOVER sets");
     await load(origin + "/?week=0&day=0#workouts");
     await setSession(0, 0);
     const recoverBefore = await sessionSets();
@@ -556,6 +575,23 @@ test("real Chromium: PIVOT sync, deep link, confirmations, Start/Finish pathways
       await waitFor("PIVOT closed at " + width, () => evaluate("!document.querySelector('#cga-pivot-form, .cga-pivot-result')"));
     }
     await cdp("Emulation.setDeviceMetricsOverride", {width: 390, height: 844, deviceScaleFactor: 2, mobile: true});
+    // P3: focus returns to the "Open PIVOT" button when the window closes with
+    // Close or Escape (keyboard and screen reader access).
+    await load(origin + "/?trainer=" + Date.now() + "#trainer");
+    await waitFor("profile loaded", () => evaluate("typeof cgaAboutState !== 'undefined' && cgaAboutState.loaded === true"));
+    await waitFor("PIVOT card", () => evaluate("!!document.querySelector('[data-pivot-open]')"));
+    for (const method of ["close", "escape"]) {
+      await evaluate(`(() => { const button = document.querySelector('[data-pivot-open]'); button.focus(); button.click(); return true; })()`);
+      await waitFor("PIVOT open for " + method, () => evaluate("!!document.querySelector('[data-pivot-dialog]')"));
+      if (method === "close") await clickDom("[data-pivot-close]");
+      else await evaluate(`(() => { (document.activeElement || document).dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true})); return true; })()`);
+      await waitFor("PIVOT closed for " + method, () => evaluate("!document.querySelector('[data-pivot-dialog]')"));
+      const focus = await waitFor(method + " focus returns to Open PIVOT", async () => {
+        const current = await evaluate(`(() => { const el = document.activeElement; return { pivotOpen: !!el?.matches?.('[data-pivot-open]'), text: el?.textContent?.trim() ?? '', tag: el?.tagName ?? '' }; })()`);
+        return current.pivotOpen && current.text.includes("Open PIVOT") ? current : null;
+      }, 2000).catch(async error => { throw new Error(error.message + " active=" + JSON.stringify(await evaluate("document.activeElement?.tagName"))); });
+      assert.ok(focus.pivotOpen && focus.text.includes("Open PIVOT"), method + " returns focus to Open PIVOT: " + JSON.stringify(focus));
+    }
     kind = await openPivot("program", {minutes: 60, daysPerWeek: 4});
     assert.equal(kind, "switch", "SWITCH result for real BRIDGE confirm");
     await chooseProgram("conjugate");

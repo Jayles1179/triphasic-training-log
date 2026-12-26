@@ -517,6 +517,21 @@ const closeState = runner(`(() => {
 })()`);
 check("closing PIVOT restores focus to the opener and always closes on request",
   closeState.open === false && closeState.focused === true && closeState.opener === null);
+const fallbackFocus = runner(`(() => {
+  let focused = null;
+  const fakeButton = { isConnected: true, focus: () => { focused = "open-pivot"; } };
+  const oldQuery = document.querySelector;
+  document.querySelector = selector => selector === "[data-pivot-open]" ? fakeButton : ({ content: __uiProgram });
+  trainerState.pivot.opener = { focus: () => { focused = "detached-opener"; }, isConnected: false };
+  trainerState.pivot.open = true;
+  pivotClose();
+  document.querySelector = oldQuery;
+  return { open: trainerState.pivot.open, focused, opener: trainerState.pivot.opener };
+})()`);
+check("closing PIVOT after a re-render returns focus to the Open PIVOT button, for Close and Escape",
+  fallbackFocus.open === false && fallbackFocus.focused === "open-pivot" &&
+  trainerSource.includes('document.querySelector("[data-pivot-open]")') &&
+  trainerSource.includes('event.key === "Escape"') && trainerSource.includes("pivotClose(); return;"));
 const draftKeep = runner(`(() => {
   const oldTab = __tab; __tab = "trainer";
   trainerState.pivot.open = true; trainerState.pivot.internal = false;
@@ -1081,6 +1096,50 @@ if (bridgeLoaded) {
     deepLink.afterDeepLink === null && deepLink.cleaned === "/" && deepLink.wrongProgram === false && deepLink.fake === false &&
     deepLink.afterNoProof === null && deepLink.confirmed === true && deepLink.afterConfirmed?.type === "bridge" &&
     deepLink.afterConfirmed?.program === "cobalt");
+  // Audit P3: a second phone, or cleared app data, restores the confirmed
+  // lighter week from the stored server events. Already-started workouts keep
+  // their own record and stay unchanged.
+  bridgeVm.programMeta.program = "cobalt";
+  const eventNow = Date.now();
+  const eventUuid = i => "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa" + i;
+  const recoverEvent = {id: eventUuid(1), kind: "recover", program: "cobalt", targetProgram: null, bridge: false, unloadCarry: false,
+    confirmedAt: iso(eventNow - 2 * DAY)};
+  const staleRecoverEvent = {id: eventUuid(2), kind: "recover", program: "cobalt", targetProgram: null, bridge: false, unloadCarry: false,
+    confirmedAt: iso(eventNow - 8 * DAY)};
+  const switchBridgeEvent = {id: eventUuid(3), kind: "switch", program: "rpe", targetProgram: "cobalt", bridge: true, unloadCarry: false,
+    confirmedAt: iso(eventNow - DAY)};
+  const switchCarryEvent = {id: eventUuid(4), kind: "switch", program: "rpe", targetProgram: "cobalt", bridge: false, unloadCarry: true,
+    confirmedAt: iso(eventNow - DAY)};
+  const plainSwitchEvent = {id: eventUuid(5), kind: "switch", program: "rpe", targetProgram: "cobalt", bridge: false, unloadCarry: false,
+    confirmedAt: iso(eventNow - DAY)};
+  const otherProgramEvent = {id: eventUuid(6), kind: "recover", program: "rpe", targetProgram: null, bridge: false, unloadCarry: false,
+    confirmedAt: iso(eventNow - DAY)};
+  B.clearTransition();
+  const restoredRecover = B.restoreTransitionFromEvents([recoverEvent], eventNow);
+  const restoredRecoverState = B.transitionState(eventNow);
+  const restoredPreview = bridgeVm.getSession(0, 0, {});
+  const startedBeforeRestore = {workoutStartedAt: eventNow - DAY, cycleVersion: 1};
+  const startedSession = bridgeVm.getSession(0, 0, startedBeforeRestore);
+  B.clearTransition();
+  const restoredBridge = B.restoreTransitionFromEvents([switchBridgeEvent], eventNow);
+  const restoredBridgeState = B.transitionState(eventNow);
+  const restoredBridgePreview = bridgeVm.getSession(0, 0, {});
+  B.clearTransition();
+  const restoredCarry = B.restoreTransitionFromEvents([switchCarryEvent], eventNow);
+  const restoredCarryState = B.transitionState(eventNow);
+  B.clearTransition();
+  const expiredRestore = B.restoreTransitionFromEvents([staleRecoverEvent], eventNow);
+  const plainRestore = B.restoreTransitionFromEvents([plainSwitchEvent], eventNow);
+  const otherProgramRestore = B.restoreTransitionFromEvents([otherProgramEvent], eventNow);
+  B.clearTransition();
+  check("a second phone or cleared app data restores the confirmed RECOVER, bridge and continued lighter week from server events, without changing a started workout",
+    restoredRecover?.type === "recover" && restoredRecover.start === Date.parse(recoverEvent.confirmedAt) &&
+    restoredRecover.end - restoredRecover.start === 7 * DAY && restoredRecoverState?.program === "cobalt" &&
+    restoredPreview.recoveryAdjustment === true && restoredPreview.exercises[0].sets === 3 &&
+    startedSession.exercises[0].sets === 5 && startedSession.recoveryAdjustment !== true &&
+    restoredBridgeState?.type === "bridge" && restoredBridgePreview.bridge === true && restoredBridgePreview.exercises[0].sets === 3 &&
+    restoredCarry?.type === "unload-carry" && restoredCarryState?.type === "unload-carry" &&
+    expiredRestore === null && plainRestore === null && otherProgramRestore === null && B.transitionState(eventNow) === null);
 }
 
 finish();

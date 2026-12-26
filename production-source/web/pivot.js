@@ -733,12 +733,39 @@ const cgaPivot = (() => {
     if (!state?.program || activeProgram() !== state.program) return null;
     return state;
   }
-  function activateTransition({ type, program, now = Date.now() } = {}) {
+  function activateTransition({ type, program, now = Date.now(), start } = {}) {
     const store = storage(); if (!store) return null;
     if (!["bridge", "recover", "unload-carry"].includes(type)) return null;
-    const state = { type, program: program || null, start: toMs(now), end: toMs(now) + BRIDGE_DAYS * DAY_MS };
+    const from = Number.isFinite(Number(start)) && start != null ? Number(start) : toMs(now);
+    const state = { type, program: program || null, start: from, end: from + BRIDGE_DAYS * DAY_MS };
     try { store.setItem(transitionKey(accountName()), JSON.stringify(state)); } catch {}
     return state;
+  }
+  // The server stores every confirmed PIVOT choice. A second phone, or a
+  // device whose app data was cleared, restores the confirmed lighter week
+  // from those events for the active program. The window starts at the
+  // member's confirmation, not at this device's first load, and a workout
+  // that already started keeps its own record (checkpoint at Start).
+  function restoreTransitionFromEvents(events = [], now = Date.now()) {
+    const program = activeProgram();
+    if (!program) return null;
+    const list = programsOf(events).filter(event => event && (event.confirmedAt || event.confirmed_at))
+      .sort((a, b) => String(b.confirmedAt || b.confirmed_at).localeCompare(String(a.confirmedAt || a.confirmed_at)));
+    for (const event of list) {
+      const when = toMs(event.confirmedAt || event.confirmed_at);
+      if (!Number.isFinite(when)) continue;
+      let type = null;
+      if (event.kind === "recover" && event.program === program) type = "recover";
+      else if (event.kind === "switch" && event.targetProgram === program) {
+        if (event.bridge === true) type = "bridge";
+        else if (event.unloadCarry === true) type = "unload-carry";
+      }
+      if (!type) continue;
+      const nowMs = toMs(now);
+      if (when > nowMs + 60000 || nowMs >= when + BRIDGE_DAYS * DAY_MS) return null;
+      return activateTransition({ type, program, now: nowMs, start: when });
+    }
+    return null;
   }
   function clearTransition() {
     const store = storage(); if (!store) return;
@@ -829,7 +856,7 @@ const cgaPivot = (() => {
     prefill, normalizeInput, safetyCheck, signals, unloadStatus, loadingStreak, memberMatchContext,
     validateProgram, switchOptions, bridgePlan, recommend, triage,
     followUpState, followUpRoute, validateConfirm, followUpSubmission, dismissSubmission,
-    transitionState, activateTransition, clearTransition, bridgeState, transitionActive, transitionKey,
+    transitionState, activateTransition, restoreTransitionFromEvents, clearTransition, bridgeState, transitionActive, transitionKey,
     captureTransition, adjustmentFor, consumeSwitchRedirect, activateConfirmedSwitch
   };
 })();

@@ -45,7 +45,12 @@ function trainerRefresh(preserveInput = false) {
   // draft answers and keyboard focus stay exactly where they are.
   if (trainerState.pivot?.open && !trainerState.pivot.internal) return;
   if (preserveInput && document.activeElement?.matches("#trainer-checkin input, #trainer-checkin select, #trainer-checkin textarea")) return;
+  // A refresh that lands after PIVOT closes must not drop focus to the page.
+  const pivotButtonFocused = typeof document !== "undefined" && document.activeElement?.matches?.("[data-pivot-open]");
   render();
+  if (pivotButtonFocused && typeof document !== "undefined" && typeof document.querySelector === "function") {
+    document.querySelector("[data-pivot-open]")?.focus?.({preventScroll:true});
+  }
 }
 function pivotRender(revealConfirm = false) {
   const pivot = trainerState.pivot;
@@ -187,7 +192,13 @@ async function pivotLoad(refresh = false) {
   pivot.loading = true;
   try {
     const response = await fetch("/api/pivot", {cache:"no-store"});
-    if (response.ok) pivot.record = await response.json();
+    if (response.ok) {
+      pivot.record = await response.json();
+      if (typeof cgaPivot.restoreTransitionFromEvents === "function") {
+        const restored = cgaPivot.restoreTransitionFromEvents(pivot.record.events ?? []);
+        if (restored && typeof activeTab === "function" && activeTab() !== "trainer" && typeof renderWorkoutView === "function") renderWorkoutView();
+      }
+    }
   } catch { /* the card still works without the follow-up record */ }
   finally { pivot.loading = false; if (!pivot.open) trainerRefresh(true); }
 }
@@ -227,7 +238,23 @@ function pivotClose() {
   pivotRender();
   const opener = pivot.opener;
   pivot.opener = null;
-  if (opener && opener.isConnected !== false && typeof opener.focus === "function") opener.focus({preventScroll:true});
+  // Rendering on close replaces the view, so the captured opener can be
+  // detached. Return focus to the fresh "Open PIVOT" button instead of the
+  // page, for Close, Escape and backdrop dismissal (keyboard and screen reader).
+  if (opener && opener.isConnected !== false && typeof opener.focus === "function") {
+    opener.focus({preventScroll:true});
+    return;
+  }
+  const focusOpenButton = () => {
+    const button = typeof document !== "undefined" && typeof document.querySelector === "function"
+      ? document.querySelector("[data-pivot-open]") : null;
+    if (button && button.isConnected !== false && typeof button.focus === "function") button.focus({preventScroll:true});
+  };
+  focusOpenButton();
+  // A keyboard close removes the focused dialog during its own key event;
+  // Chromium can reset focus to the page after that event returns, so focus
+  // the fresh button once more on the next task.
+  if (typeof setTimeout === "function") setTimeout(focusOpenButton, 0);
 }
 function pivotReasonOptions(selected) {
   return Object.entries(cgaPivot.REASONS).map(([key, item]) =>

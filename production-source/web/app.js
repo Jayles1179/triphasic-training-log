@@ -5087,15 +5087,30 @@ applyDirectWorkout();
 if (typeof cgaPivot !== "undefined" && typeof cgaPivot.consumeSwitchRedirect === "function") cgaPivot.consumeSwitchRedirect();
 async function cgaBootPivotSwitch() {
   if (/[?&]preview=1/.test(location.search) || !/^https?:$/.test(location.protocol)) return;
+  let switched = false, restored = false;
   try {
     const response = await fetch("/api/pivot/switch", {credentials: "same-origin", cache: "no-store"});
     const body = await response.json();
     if (body && body.ok && typeof cgaPivot.activateConfirmedSwitch === "function") {
-      cgaPivot.activateConfirmedSwitch(body);
-      if (typeof renderWorkoutView === "function") renderWorkoutView();
-      if (typeof scheduleJournalSync === "function") scheduleJournalSync(0);
+      switched = cgaPivot.activateConfirmedSwitch(body) || switched;
     }
   } catch {}
+  // A second phone or cleared app data restores the confirmed lighter week
+  // from the stored PIVOT events. Already-started workouts keep their own
+  // snapshot (or stay unchanged if they began before the choice).
+  try {
+    const response = await fetch("/api/pivot", {credentials: "same-origin", cache: "no-store"});
+    if (response.ok) {
+      const body = await response.json();
+      if (typeof cgaPivot.restoreTransitionFromEvents === "function") {
+        restored = !!cgaPivot.restoreTransitionFromEvents(body?.events ?? []);
+      }
+    }
+  } catch {}
+  if (switched || restored) {
+    if (typeof renderWorkoutView === "function") renderWorkoutView();
+    if (switched && typeof scheduleJournalSync === "function") scheduleJournalSync(0);
+  }
 }
 cgaBootPivotSwitch();
 bootWeek = state.week;
