@@ -450,6 +450,14 @@ function cgaStartWorkout() {
     const status = sessionStatus(currentRecord());
     if (status!=="Finished" && !currentRecord().workoutStartedAt) {
       const record = mutateCurrent();
+      if (typeof cgaPivot !== "undefined" && typeof cgaPivot.captureTransition === "function") {
+        cgaPivot.captureTransition(record);
+        // Keep the adjustment's easier listed versions on this workout too:
+        // started records stop reading planned swaps, so stamp them now.
+        if (record.pivotAdjustment && typeof stampPlannedExerciseDefaults === "function") {
+          stampPlannedExerciseDefaults(getSession(state.week, state.day, record), record);
+        }
+      }
       stampPlannedWorkoutMinutes(record, currentPlannedEstimateMin(record));
       resumeWorkout(record);
       persist();
@@ -1035,7 +1043,7 @@ function eraseWorkoutRecord(record) {
   for (const field of ["finished","avgRpe","duration","workoutStartedAt",
       "workoutElapsedMs","workoutPausedAt","workoutLastActiveAt",
       "workoutAutoPaused","workoutAutoStopped","workoutPlannedMin",
-      "circuitStartedAt","circuitElapsedMs",
+      "circuitStartedAt","circuitElapsedMs","pivotAdjustment",
       "scoreRounds","scoreReps","scoreSeconds","meLift","meTopLoad",
       "meTopReps","meResult","testedMaxes"]) delete record[field];
   return record;
@@ -4690,6 +4698,7 @@ view.addEventListener("click",event=>{
     if(button.dataset.circuitTimer==="start"&&!cgaRecoveryStartAllowed())return;
     const record = mutateCurrent();
     if (button.dataset.circuitTimer==="start" && !record.circuitStartedAt) {
+      if (typeof cgaPivot !== "undefined" && typeof cgaPivot.captureTransition === "function") cgaPivot.captureTransition(record);
       record.circuitStartedAt = Date.now();
     } else if (button.dataset.circuitTimer==="pause" && record.circuitStartedAt) {
       record.circuitElapsedMs = circuitElapsedMs(record);
@@ -5075,6 +5084,35 @@ function applyDirectWorkout(){
 settleStaleWorkouts();
 applyLanding();
 applyDirectWorkout();
+if (typeof cgaPivot !== "undefined" && typeof cgaPivot.consumeSwitchRedirect === "function") cgaPivot.consumeSwitchRedirect();
+async function cgaBootPivotSwitch() {
+  if (/[?&]preview=1/.test(location.search) || !/^https?:$/.test(location.protocol)) return;
+  let switched = false, restored = false;
+  try {
+    const response = await fetch("/api/pivot/switch", {credentials: "same-origin", cache: "no-store"});
+    const body = await response.json();
+    if (body && body.ok && typeof cgaPivot.activateConfirmedSwitch === "function") {
+      switched = cgaPivot.activateConfirmedSwitch(body) || switched;
+    }
+  } catch {}
+  // A second phone or cleared app data restores the confirmed lighter week
+  // from the stored PIVOT events. Already-started workouts keep their own
+  // snapshot (or stay unchanged if they began before the choice).
+  try {
+    const response = await fetch("/api/pivot", {credentials: "same-origin", cache: "no-store"});
+    if (response.ok) {
+      const body = await response.json();
+      if (typeof cgaPivot.restoreTransitionFromEvents === "function") {
+        restored = !!cgaPivot.restoreTransitionFromEvents(body?.events ?? []);
+      }
+    }
+  } catch {}
+  if (switched || restored) {
+    if (typeof renderWorkoutView === "function") renderWorkoutView();
+    if (switched && typeof scheduleJournalSync === "function") scheduleJournalSync(0);
+  }
+}
+cgaBootPivotSwitch();
 bootWeek = state.week;
 bootDay = state.day;
 renderWorkoutView();

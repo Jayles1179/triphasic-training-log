@@ -50,8 +50,22 @@ function journalPatchExpression(base,patch) {
   }
   return expression;
 }
+// PIVOT adjustment snapshot (Refs #259, audit FAIL 8075280330). Additive and
+// closed: only known adjustment types, known programs and a valid start/end.
+const pivotAdjustmentTypes = ["bridge", "recover", "unload-carry"];
+const validPivotAdjustment = value => object(value) &&
+  Object.keys(value).length === 4 && ["type", "program", "start", "end"].every(key => Object.hasOwn(value, key)) &&
+  safeRecord(value, {
+    type:entry => pivotAdjustmentTypes.includes(entry),
+    program:entry => typeof entry === "string" &&
+      (entry === "triphasic" || entry === "megan" || MEMBER_PROGRAMS.some(program => program.id === entry)),
+    start:entry => typeof entry === "number" && Number.isFinite(entry) && entry >= 0 && entry <= 4102444800000,
+    end:entry => typeof entry === "number" && Number.isFinite(entry) && entry > 0 && entry <= 4102444800000
+  }) && value.end > value.start;
 const session = value => safeRecord(value, {
   preFlight:validPreFlight,
+  // PIVOT decision captured at Start and kept for that workout only.
+  pivotAdjustment:validPivotAdjustment,
   sets:value => dictionary(value, exerciseKeys, exercise),
   swaps:value => dictionary(value, exerciseKeys, entry => typeof entry === "string" && exerciseKeys.test(entry)),
   note:text, duration:metric, finished:date, workoutStartedAt:numeric, workoutElapsedMs:numeric, volumeVersion:numeric, cycleVersion:value => value === 1,
@@ -1052,7 +1066,18 @@ function confirmProgramPage(account,program,context,entitlements,openSlot=null){
    }
    return reason;
  }
- form.addEventListener("submit",event=>{if(refresh())event.preventDefault();});
+ form.addEventListener("submit",event=>{
+   if(refresh()){event.preventDefault();return;}
+   try{
+     const raw=sessionStorage.getItem("cga-pivot-pending-switch");
+     const value=raw?JSON.parse(raw):null;
+     const target=form.querySelector('input[name="p"]')?.value;
+     if(record(value)&&value.action==="confirm"&&value.kind==="switch"&&value.targetProgram===target){
+       const input=document.createElement("input");input.type="hidden";input.name="pivot";input.value=JSON.stringify(value);form.append(input);
+     }
+   }catch{}
+ });
+ addEventListener("pagehide",()=>{try{sessionStorage.removeItem("cga-pivot-pending-switch");}catch{}});
  addEventListener("storage",event=>{if(event.key===null||keys.includes(event.key))refresh();});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});refresh();
  })();
@@ -1093,9 +1118,36 @@ async function programsRoute(request,env,account,url){
    activity??=await accountWorkoutState(env,account,wanted);
    if(activity.targetWorkouts.some(item=>item.week===slot.week&&item.day===slot.day))openSlot=slot;
   }
+  // PIVOT records the switch, follow-up and bridge only here, after the
+  // member confirms and the program change above succeeds. A missing,
+  // invalid or stale PIVOT payload never blocks a normal program switch.
+  let pivotEntry=null;
+  const pivotRaw=form.get("pivot");
+  if(typeof pivotRaw==="string"&&pivotRaw.length<=8192){
+   try{
+    const payload=JSON.parse(pivotRaw);
+    if(payload?.action==="confirm"&&payload?.kind==="switch"&&payload?.targetProgram===wanted){
+     const context=await pivotContextFor(request,env,account);
+     if(!context.error){
+      const checked=cgaPivot.validateConfirm(payload,context,Date.now());
+      if(checked.ok&&checked.entry.kind==="switch"&&checked.entry.targetProgram===wanted&&checked.entry.program===resolved.program) pivotEntry=checked.entry;
+     }
+    }
+   }catch{}
+  }
+  if(pivotEntry) await recordPivotConfirm(env,account.id,pivotEntry);
   const cookie=PROGRAM_COOKIE+"="+wanted+"."+await sessionCookieValue(env.SESSION_SECRET,`program:${account.id}:${wanted}`)+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age="+SESSION_MAX_AGE;
-  const location=openSlot?`/?week=${openSlot.week}&day=${openSlot.day}`:"/";
-  return new Response(null,{status:303,headers:{...responseHeaders,"Location":location,"Set-Cookie":cookie}});
+  const destination=new URL(openSlot?`/?week=${openSlot.week}&day=${openSlot.day}`:"/",url);
+  const pivotType=pivotEntry?.bridge?"bridge":pivotEntry?.unloadCarry?"unload-carry":null;
+  if(pivotType) destination.searchParams.set("pivot",pivotType);
+  const location=destination.pathname+destination.search;
+  // A server-signed one-time cookie proves the switch was confirmed. The URL
+  // parameter alone never changes training state, so a deep link to
+  // /?pivot=bridge does nothing.
+  const headers=new Headers({...responseHeaders,"Location":location});
+  headers.append("Set-Cookie",cookie);
+  if(pivotType&&pivotEntry) headers.append("Set-Cookie",await pivotSwitchCookie(env.SESSION_SECRET,account.id,wanted,pivotType,pivotEntry.id));
+  return new Response(null,{status:303,headers});
  }
  const wanted=url.searchParams.get("p");
  if(wanted){
@@ -2579,6 +2631,28 @@ const worker = {
         return await achievements(request,env,userId,url,{program:resolved.program,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)});
       } catch {
         return json({error:"Achievements temporarily unavailable"}, 503);
+      }
+    }
+    if (url.pathname === "/api/pivot/switch") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (account.underage) return json({error:"Account held by the age gate"}, 403);
+      try {
+        return await pivotSwitchConsume(request, env, account, url);
+      } catch {
+        return json({ok:false}, 200);
+      }
+    }
+    if (url.pathname === "/api/pivot") {
+      if (!account) return json({error:"Sign-in required"}, 401);
+      if (previewReferer(request)) return json({error:"Control-room previews are read-only"}, 403);
+      if (account.underage) return json({error:"Account held by the age gate"}, 403);
+      // Every PIVOT write binds the page's signed-in account and session (#260).
+      if (request.method === "POST" && !await checkedAccountContext(request, env, account)) return accountContextError();
+      try {
+        return await pivotAPI(request, env, account, url);
+      } catch {
+        return json({error:"PIVOT is temporarily unavailable"}, 503);
       }
     }
     if (url.pathname === "/api/trainer" || url.pathname === "/trainer-record") {

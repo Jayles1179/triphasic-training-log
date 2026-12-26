@@ -78,7 +78,10 @@ createServer(async (incoming, outgoing) => {
     const body = method === 'GET' || method === 'HEAD' ? undefined : Readable.toWeb(incoming);
     const request = new Request(new URL(incoming.url, origin), { method, headers, body, duplex: 'half' });
     const response = await worker.fetch(request, env);
-    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    const outHeaders = Object.fromEntries(response.headers);
+    const setCookies = response.headers.getSetCookie?.() ?? [];
+    if (setCookies.length) outHeaders['set-cookie'] = setCookies;
+    outgoing.writeHead(response.status, outHeaders);
     outgoing.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {
     outgoing.writeHead(500);
