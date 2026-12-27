@@ -1,0 +1,31 @@
+name: Charter gate
+# Dot's bounce, automated (charter tracking issue #285): incomplete 4-line
+# handoff or unlabeled Codex PR gets one PUSHBACK comment naming the smallest
+# fix and a failing check; any new commit strips audit:pass. This job never
+# merges or approves. The trusted required status remains governance-guard
+# (default-branch code); silence never opens a gate.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+jobs:
+  charter-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Evaluate 4-line handoff and strip stale audit:pass
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_ACTION: ${{ github.event.action }}
+        run: node ops/charter-gate.mjs

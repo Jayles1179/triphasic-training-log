@@ -1,50 +1,44 @@
-## Summary
+<!-- Charter (#285): Dot gates this 4-line handoff before Claude sees the PR.
+     Incomplete handoff = PUSHBACK with the smallest fix. Statuses:
+     IN PROGRESS → SUBMITTED → PUSHBACK → AUDIT → MERGED → LIVE VERIFIED → LEDGERED -->
 
-<!-- What changed and why. Keep it small and independently testable. -->
+## 4-line handoff (all four required)
 
+- What changed:
+- Proof it works: <!-- build pass / Playwright-mobile check / screenshot link, tied to this exact SHA -->
+- Files touched:
+- How to test: <!-- 1-line step for Claude -->
+
+Builder: <!-- Kilo | Freebuff | Codex | Ren -->
 Refs #
 
-## Batch and ownership
+<!-- Codex PRs: exactly one label — media-asset (Ren/Claude) or dev-support
+     (Freebuff/Kilo). Unlabeled Codex PRs are bounced. -->
 
-- Change type: <!-- feature | P0 hotfix | governance | UI polish | diagnostics | docs -->
-- Batch / issue:
-- Active builder:
-- Independent auditor (opposite model):
-- Active batch lock (branch and allowed paths from docs/governance/batch-lock.json):
+## Media 4-line (Ren / Codex `media-asset` only; delete otherwise)
 
-## Scope and lanes
+- What is shipping and where:
+- iPhone preview link:
+- Rights and form-safety check:
+- How to verify on device:
+<!-- Exercise-form assets still need a Claude safety verdict on the exact hash. -->
 
-- Changed paths / real lanes (see QUEUE.md lane map):
-- No parallel module edits outside this batch: [ ]
+## Kilo pre-audit proof (Kilo PRs; delete otherwise)
 
-## Continuity checkpoint
-
-- Issue checkpoint link / assigned branch / full current remote head:
-- Remaining risk and literal next action (including audit handoff):
-- Media asset path, exact exercise key, checksum and review link (if applicable):
-- [ ] Recoverable work is pushed and the assigned issue records the handoff; no dependency on private chat or direct agent connections.
-
-## Tests on the exact commit
-
-- Commands run:
-- Result / output summary:
+- Build: Pass (date/commit)
+- Playwright: Pass (exact flows tested, mobile viewport)
+- Previously Failed Items: Fixed & verified (1-line note per item)
 
 ## Safety and $0 budget
 
-- [ ] CLAUDE.md definition of done preserved (implement -> test exact commit -> merge -> deploy -> verify production -> close -> update queue/changelog).
 - [ ] No secrets, tokens, customer data or PII in code, logs or screenshots.
-- [ ] No paid service, subscription or new SaaS introduced.
-- [ ] Existing workout templates, RPE-based autoregulation, Occupational Fatigue and Readiness Matrix, and customer training history preserved.
-- [ ] No production feature expansion or unrelated refactoring unless explicitly in this batch.
-- [ ] Deployment remains GitHub-only through the Deploy Triphasic Training Log workflow.
+- [ ] No paid service, subscription or new SaaS introduced ($0 unauthorized spend).
+- [ ] Existing workout templates, screening safeguards, persistence and customer history preserved.
+- [ ] One open PR for this builder (or Muse cleared a second / P0 rollback).
+- [ ] Only the named builder edits this PR; hand-off = clean commit + push first.
 
-## Independent audit
+## Audit and release
 
-- Independent cross-model audit evidence:
-- Confirmation: routine human approval is not required; the `main safety` ruleset requires this PR, `tests` and `governance-guard` with no bypass.
+- Claude verdict: `AUDIT-VERDICT: PASS|FAIL <exact SHA> auditor=Claude builder=<name>`
+- Any new commit voids `audit:pass`. Freebuff merges only when PASS SHA = PR head, build green, release cycle declared. No Jay review after PASS.
 - Risks and rollback:
-
-## Production verification (after merge and deploy)
-
-- Deploy workflow run:
-- Live verification:
