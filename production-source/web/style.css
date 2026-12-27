@@ -2204,3 +2204,5 @@ body.cga-dock-keyboard.cga-takeover .workout-panel>#cga-finish-bottom:not([hidde
 .cga-end-notes .cga-end-scroll{gap:8px}
 .cga-end-notes .cga-end-body{gap:8px}
 .cga-end-notes .cga-end-body>label.field{gap:4px}
+/* Tone card text AA: dark ink on the white card (Claude FAIL eb7e4378) */
+html[data-program="megan"] .workout-panel .set-card.up-next :is(.cga-effort-guided,.cga-effort-compact,.rpe-caption,.set-status,.technique summary,.technique p,.inline-demo summary,.inline-demo-label,.cga-demo-name,.cga-learn-note,.cga-learn-note p){color:#2E2235}

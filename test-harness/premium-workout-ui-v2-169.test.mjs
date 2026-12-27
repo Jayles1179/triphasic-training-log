@@ -73,10 +73,10 @@ const fixture=(program,weight)=>`<!doctype html><html data-program="${program}">
 <details class="inline-demo inline-demo--photoreal"><summary><img class="inline-demo-poster inline-demo-poster--photoreal" src="data:image/webp;base64,${photo}" alt=""><span class="inline-demo-label">View demonstration</span></summary></details>
 <div class="log-row"><label>Weight<input data-field="load" type="number" value="${weight}"></label>
 <label>Reps<input data-field="value" type="number" value="10"></label>
-<label class="cga-effort-field"><span class="field-label">RPE</span><input data-field="rpe" type="number" value="6"><span class="rpe-strip" data-rpe-zone="above" aria-hidden="true">${"<i class=\"on\"></i>".repeat(6)}${"<i></i>".repeat(4)}</span><span class="rpe-caption">≈ 4 reps left</span></label>
+<label class="cga-effort-field"><span class="field-label"><span class="cga-effort-guided">How hard did that feel? (RPE 1–10)</span></span><input data-field="rpe" type="number" value="6"><span class="rpe-strip" data-rpe-zone="above" aria-hidden="true">${"<i class=\"on\"></i>".repeat(6)}${"<i></i>".repeat(4)}</span><span class="rpe-caption">≈ 4 reps left</span></label>
 <button type="button" class="button set-done complete-set">COMPLETE SET</button></div>
 ${pickerAbove}
-<details class="technique"><summary>Technique &amp; coaching <output class="cga-modal-timer cga-live-timer" data-cga-live-timer aria-hidden="true" hidden><span data-cga-modal-timer-label></span><strong data-cga-modal-timer-time></strong></output></summary><p>Technique</p></details>
+<details class="technique"><summary>Technique &amp; coaching <output class="cga-modal-timer cga-live-timer" data-cga-live-timer aria-hidden="true" hidden><span data-cga-modal-timer-label></span><strong data-cga-modal-timer-time></strong></output></summary><p>Chest tall, knees track over toes.</p><small class="set-status">Draft saved</small></details>
 <button type="button" class="cga-skip-set">Couldn't do this set? Skip it</button>
 </div></section>${dock}<button type="button" id="cga-finish-bottom" class="button cga-finish-bottom" data-cga-finish>FINISH WORKOUT</button></section></div></div></main>
 <a class="pulse-pt-bubble" href="#trainer">Coach</a></body></html>`;
@@ -119,6 +119,12 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         checkText("complete set",d.querySelector(".complete-set"));
         checkText("coach bubble",d.querySelector(".pulse-pt-bubble"));
         checkText("rpe plain above limit",d.querySelector(".cga-rpe-plain"));
+        checkText("effort question label",d.querySelector(".cga-effort-guided"));
+        checkText("rpe caption",d.querySelector(".rpe-caption"));
+        checkText("technique summary",d.querySelector(".technique summary"));
+        checkText("technique cue",d.querySelector(".technique p"));
+        checkText("demo label",d.querySelector(".inline-demo-label"));
+        checkText("draft status",d.querySelector(".set-status"));
         const controls=d.querySelector(".cga-rest-controls");controls.hidden=false;
         d.querySelector("#stop-rest").hidden=false;
         d.querySelector("#rest-label").textContent="Rest · Barbell back squat · Set 2";
