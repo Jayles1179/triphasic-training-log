@@ -2176,3 +2176,9 @@ body.cga-dock-keyboard .workout-panel .workout-clock .cga-dock-more-panel{max-he
 html[data-program="megan"] .cga-finish-bottom{background:#9333EA;border-color:#9333EA;color:#FFFFFF}
 body.cga-takeover .workout-panel .cga-finish-bottom{flex:0 0 auto}
 body.cga-dock-keyboard .cga-finish-bottom{display:none}
+
+body.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){display:block!important;position:fixed;left:14px;right:14px;width:auto;margin:0;bottom:calc(var(--cga-dock-reserve,110px) + env(safe-area-inset-bottom,0px));z-index:44}
+body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110px) + 84px)}
+.cga-end-notes .cga-end-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.cga-end-notes .cga-end-metric{padding:6px 8px}
+.cga-end-notes .cga-end-metric strong{font-size:1rem}
