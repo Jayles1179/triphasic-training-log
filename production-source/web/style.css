@@ -2161,3 +2161,15 @@ html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel.cg
   .workout-panel .workout-clock .cga-rest-controls #cga-stop-rest{padding-inline:8px}
   .workout-panel .workout-clock .cga-dock-more>summary{min-height:44px;padding-inline:6px;font-size:.85rem}
 }
+
+/* Founder iPhone keyboard finding (Dec 27): while typing, the dock
+   collapses to one slim live time strip above the keyboard — no
+   expanded controls row obscuring the focused field. Same ticker,
+   normal dock returns when the keyboard dismisses. */
+body.cga-dock-keyboard .workout-panel .workout-clock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:4px 12px;gap:2px 10px}
+body.cga-dock-keyboard .workout-panel .workout-clock .cga-rest-controls,
+body.cga-dock-keyboard .workout-panel .workout-clock .clock-pause,
+body.cga-dock-keyboard .workout-panel .workout-clock .cga-workout-coach,
+body.cga-dock-keyboard .workout-panel .workout-clock.circuit-timer button{display:none!important}
+body.cga-dock-keyboard .workout-panel .workout-clock .banner-rest{grid-column:2}
+body.cga-dock-keyboard .workout-panel .workout-clock output{font-size:1.05rem}

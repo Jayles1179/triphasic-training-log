@@ -85,7 +85,7 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
     for(const [width,height] of [[320,568],[390,844],[430,932],[844,390]])
       for(const program of ["cobalt","megan"])
         for(const weight of ["187.5","1002.5"])
-          specs.push({width,height,program,weight,html:fixture(program,weight)});
+          specs.push({width,height,program,weight,keyboard:width===390&&program==="cobalt"&&weight==="187.5",html:fixture(program,weight)});
     const source=`<!doctype html><meta charset=utf-8><pre id="result">PENDING</pre><script>
     const specs=${JSON.stringify(specs).replaceAll("<","\\u003c")};
     Promise.all(specs.map(spec=>new Promise(resolve=>{
@@ -140,6 +140,15 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         const bg=cs(sel6).backgroundColor;
         if(bg==="rgb(163, 230, 53)"||bg==="rgb(74, 222, 128)")errors.push("above-limit RPE shown green "+bg);
         if(parseFloat(cs(d.querySelector(".rpe-caption")).fontSize)<12)errors.push("rpe caption under 12px");
+        if(spec.keyboard){
+          d.body.classList.add("cga-dock-keyboard");
+          const dockEl=d.querySelector(".workout-clock");
+          if(cs(d.querySelector(".cga-rest-controls")).display!=="none")errors.push("keyboard: rest controls still expanded");
+          if(dockEl.getBoundingClientRect().height>72)errors.push("keyboard: dock not slim "+dockEl.getBoundingClientRect().height);
+          if(cs(d.querySelector("#timer")).display==="none")errors.push("keyboard: rest time hidden");
+          const inp=d.querySelector('[data-field="rpe"]');inp.focus();
+          if(d.activeElement!==inp||inp.value!=="6")errors.push("keyboard: focused RPE value lost");
+        }
         resolve({spec:spec.width+"x"+spec.height+" "+spec.program+" "+spec.weight,errors});
       },30);
       frame.srcdoc=spec.html;document.body.appendChild(frame);

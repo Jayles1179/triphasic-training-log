@@ -3905,7 +3905,13 @@ function cgaDockViewport() {
   const bottom=Math.max(0,Math.round(window.innerHeight-(vv?.height??window.innerHeight)-(vv?.offsetTop??0)));
   document.documentElement.style.setProperty("--cga-dock-viewport",height+"px");
   document.documentElement.style.setProperty("--cga-dock-keyboard-bottom",bottom+"px");
-  document.body.classList.toggle("cga-dock-keyboard",bottom>80);
+  const keyboardOpen=bottom>80, wasOpen=document.body.classList.contains("cga-dock-keyboard");
+  document.body.classList.toggle("cga-dock-keyboard",keyboardOpen);
+  if(keyboardOpen&&!wasOpen){
+    const focused=document.activeElement;
+    if(focused&&focused.matches?.(".set-card input"))
+      setTimeout(()=>focused.scrollIntoView({block:"center",behavior:"instant"}),60);
+  }
 }
 function cgaMountTimerDock() {
   cgaDockViewport();
