@@ -70,6 +70,9 @@ def treadmill(a,b,fail):
   require(bool(supporting),phase+':stance_foot_contact',fail);stance.append(supporting)
  require(stance[0]!=stance[1],'treadmill_alternate_stance',fail)
 def slider(a,b,fail):
+ # Catalog A = bridge with knees bent, B = extend legs. Contact points
+ # are skin/support points (as for row seat), not joint centres. The
+ # shoulder/hip/knee body line uses separate bilateral joint centres.
  for phase,f in [('A',a),('B',b)]:
   for side in ('left','right'):
    disc=item(f,side+'_slider');center=vector(disc['center']);radius=num(disc['radius']);top=num(disc['top_z'])
@@ -77,13 +80,20 @@ def slider(a,b,fail):
    heel=point(f,side+'_heel')
    require(point(f,side+'_toe')[2]-heel[2]>=.025,phase+':'+side+'_toe_above_heel',fail)
    knee=point(f,side+'_knee'); bend=angle(diff(point(f,side+'_hip'),knee),diff(point(f,side+'_ankle'),knee))
-   require(bend>=150 if phase=='A' else bend<=135,phase+':'+side+'_slider_knee_phase',fail)
+   require(bend<=135 if phase=='A' else bend>=150,phase+':'+side+'_slider_knee_phase',fail)
+   hip=point(f,side+'_hip');shoulder=point(f,side+'_shoulder')
+   require(angle(diff(shoulder,hip),diff(knee,hip))>=160,phase+':'+side+'_bridge_body_line',fail)
    require(math.hypot(heel[0]-center[0],heel[1]-center[1])<=radius-.008 and abs(heel[2]-top)<=.025,phase+':'+side+'_heel_on_disc',fail)
   require(distance(item(f,'left_slider')['center'],item(f,'right_slider')['center'])>=num(item(f,'left_slider')['radius'])+num(item(f,'right_slider')['radius']),phase+':distinct_sliders',fail)
   floor=num(item(f,'floor')['surface_z'])
-  require(point(f,'pelvis_contact')[2]-floor>=.15 and point(f,'pelvis_contact')[2]-point(f,'shoulder_contact')[2]>=.10,phase+':hips_elevated',fail)
+  pelvis=point(f,'pelvis_contact');shoulder=point(f,'shoulder_contact')
+  require(abs(shoulder[2]-floor)<=.035,phase+':shoulder_floor_contact',fail)
+  require(pelvis[2]-floor>=.04,phase+':hips_elevated',fail)
+  for contact,joint in [(pelvis,'hip'),(shoulder,'shoulder')]:
+   mid=[(x+y)/2 for x,y in zip(point(f,'left_'+joint),point(f,'right_'+joint))]
+   require(math.hypot(contact[0]-mid[0],contact[1]-mid[1])<=.10 and 0<=mid[2]-contact[2]<=.20,phase+':'+joint+'_contact_consistency',fail)
  for side in ('left','right'):
-  require(distance(point(a,side+'_heel'),point(a,'pelvis_contact'))-distance(point(b,side+'_heel'),point(b,'pelvis_contact'))>=.08,'B:'+side+'_heel_drawn_in',fail)
+  require(distance(point(b,side+'_heel'),point(b,'pelvis_contact'))-distance(point(a,side+'_heel'),point(a,'pelvis_contact'))>=.08,'B:'+side+'_heel_extended',fail)
 def prone(a,b,fail):
  # Original reference reviewed at 19.0s lowered and 17.0s raised:
  # both movement phases use a near-straight T; the bent-elbow setup
@@ -126,7 +136,7 @@ if __name__=='__main__':
  try:
   raw=sys.stdin.buffer.read(131073)
   data=json.loads(raw) if len(raw)<=131072 else None
- except (ValueError,TypeError,UnicodeError):data=None
+ except (ValueError,TypeError,UnicodeError,RecursionError):data=None
  result=evaluate(data)
  print(json.dumps(result,sort_keys=True))
  sys.exit(0 if result['result']=='geometry_pass_review_required' else 2)
