@@ -256,7 +256,6 @@ try {
     doc.querySelector(".set-card.up-next")?.dataset.rowSet===learningCard.dataset.rowSet &&
     doc.querySelector(".workout-panel")?.dataset.density==="learn");
   click(doc.querySelector("[data-cga-finish]"));
-  click(doc.querySelector("[data-cga-menu-finish]"));
   await until(() => !body());
   const healthToggle = doc.querySelector("#send-apple-health");
   if (healthToggle) healthToggle.checked = false;

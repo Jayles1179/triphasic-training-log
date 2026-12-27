@@ -3103,7 +3103,6 @@ function cgaPaintEndFlow(panel) {
       finishBottom.type="button"; finishBottom.id="cga-finish-bottom";
       finishBottom.className="button cga-finish-bottom";
       finishBottom.setAttribute("data-cga-finish","");
-      finishBottom.setAttribute("data-cga-menu-finish","");
       finishBottom.textContent="FINISH WORKOUT";
       const progress=panel.querySelector("details.workout-momentum");
       if (progress) progress.before(finishBottom); else panel.append(finishBottom);
@@ -5093,6 +5092,10 @@ view.addEventListener("click",event=>{
     }
     // A repeated tap on Finish (the button becomes Reopen) must not undo the finish.
     if (currentRecord().finished && Date.now()-cgaFinishedAt<1200) return;
+    const finishKey = keyFor(state.week,state.day);
+    const wasFinished = !!currentRecord().finished;
+    const beforeFinish = state.sessions[finishKey]
+      ? JSON.parse(JSON.stringify(state.sessions[finishKey])) : null;
     const record = mutateCurrent();
     flowRestingKey = null;
     flowNextKey = null;
@@ -5174,6 +5177,22 @@ view.addEventListener("click",event=>{
     const saved = persist();
     if (!saved && typeof globalThis.cgaJournalFlagStorageFailure === "function") globalThis.cgaJournalFlagStorageFailure();
     const held = typeof globalThis.cgaJournalActionInfo === "function" && globalThis.cgaJournalActionInfo().active;
+    if (!saved && !held) {
+      // Honest save failure: roll the in-memory finish/reopen back so a
+      // retry tap re-attempts the same action instead of toggling it.
+      if (beforeFinish) {
+        for (const key of Object.keys(record)) delete record[key];
+        Object.assign(record,beforeFinish);
+      } else delete state.sessions[finishKey];
+      cgaFinishedAt = 0;
+      cgaEndStage = wasFinished ? "summary" : (cgaEndStage==="notes" ? "notes" : cgaEndStage);
+      render();
+      notify(wasFinished
+        ? "Workout could not be reopened on this device yet. Keep this tab open and tap Reopen again to retry."
+        : "Workout not saved on this device yet. Keep this tab open and tap Finish again to retry.");
+      document.querySelector("#finish")?.focus({preventScroll:true});
+      return;
+    }
     // Finish lands on the full-screen summary; Reopen clears it. The
     // save/sync/Apple Health sequence below is unchanged, and the
     // overlay covers the Finish button so a second tap cannot

@@ -413,7 +413,7 @@ html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 
 /* Card takeover: during a started workout only the timer bar, the progress bar with the Full workout button, and the current set show. */
 body.cga-takeover header.top,body.cga-takeover #screening-root,body.cga-takeover .hero,body.cga-takeover nav.tabs,body.cga-takeover main.shell>p,body.cga-takeover .workout-layout>:not(.workout-panel){display:none!important}
-body.cga-takeover:not(.cga-circuit) .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise):not(#cga-work-bar):not(.info-tip-panel){display:none!important}
+body.cga-takeover:not(.cga-circuit) .workout-panel>:not(.workout-clock):not(#cga-workout-flow):not(.exercise):not(#cga-work-bar):not(.info-tip-panel):not(#cga-finish-bottom){display:none!important}
 body.cga-takeover .workout-panel .exercise>.howto{display:none!important}
 body.cga-takeover .workout-panel .exercise>.inline-swaps{margin:2px 0 10px}
 body.cga-takeover .workout-panel .exercise>.inline-swaps .swap-fold{min-height:48px;border-color:var(--orange)}
@@ -471,7 +471,7 @@ body.cga-lookback .workout-panel{border:0;border-radius:0;padding:0 14px calc(96
 .cga-up{font-size:.78rem}
 
 /* FURNACE workout screen: the circuit clock and the round's moves take over once the clock starts. */
-body.cga-takeover.cga-circuit .workout-panel>:not(#cga-work-bar):not(.circuit-timer):not(.circuit-moves):not(.cga-next-line){display:none!important}
+body.cga-takeover.cga-circuit .workout-panel>:not(#cga-work-bar):not(.circuit-timer):not(.circuit-moves):not(.cga-next-line):not(#cga-finish-bottom){display:none!important}
 body.cga-takeover.cga-circuit .circuit-timer{margin:6px 0 12px;padding:18px 14px}
 body.cga-takeover.cga-circuit .circuit-timer output{font-size:4.2rem}
 body.cga-takeover.cga-circuit .circuit-actions .button{min-height:54px;min-width:120px;font-size:1.05rem}

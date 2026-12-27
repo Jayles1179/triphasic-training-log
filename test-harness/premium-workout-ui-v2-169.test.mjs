@@ -46,6 +46,9 @@ test("correction 1+5 unit: Workout label, -30/+30, Stop rest vs Ready, honest ef
   assert.match(app,/FINISH WORKOUT/,"bold bottom finish");
   assert.doesNotMatch(app,/End or pause this workout/,"no intermediate chooser");
   assert.match(app,/Workout summary/,"one tap to summary");
+  assert.doesNotMatch(app,/setAttribute\("data-cga-menu-finish"/,"bottom Finish has one handler attribute");
+  assert.match(app,/Workout not saved on this device yet/,"honest save-failure retry");
+  assert.match(css,/\.workout-panel>:not\(\.workout-clock\)[^}]*:not\(#cga-finish-bottom\)/,"bottom Finish visible in takeover");
 });
 
 test("correction 5 unit: -30s adjust clamps at zero, never negative",()=>{
@@ -61,7 +64,7 @@ test("correction 5 unit: -30s adjust clamps at zero, never negative",()=>{
 
 const fixture=(program,weight)=>`<!doctype html><html data-program="${program}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.replaceAll("</style","<\\/style")}</style>
 <body class="cga-takeover"><main class="shell"><div id="view"><div class="workout-layout">
-<section class="panel workout-panel cga-rest-active"><div id="cga-work-bar" class="cga-work-bar"><div class="cga-work-row"><button>Whole workout</button><strong>CGA Athletics</strong><button data-cga-settings aria-label="Workout settings">⚙</button><button>Finish</button></div></div>
+<section class="panel workout-panel cga-rest-active"><div id="cga-work-bar" class="cga-work-bar"><div class="cga-work-row"><button>Whole workout</button><strong>CGA Athletics</strong><button data-cga-settings aria-label="Workout settings">⚙</button></div></div>
 <section class="exercise"><div class="set-card up-next" data-effort-limit="5">
 <div class="cga-active-exercise-title">Barbell back squat</div>
 <div class="set-target"><strong>Set 2 of 3</strong><span class="set-kind">Weighted exercise</span></div>
@@ -75,7 +78,7 @@ const fixture=(program,weight)=>`<!doctype html><html data-program="${program}">
 ${pickerAbove}
 <details class="technique"><summary>Technique &amp; coaching <output class="cga-modal-timer cga-live-timer" data-cga-live-timer aria-hidden="true" hidden><span data-cga-modal-timer-label></span><strong data-cga-modal-timer-time></strong></output></summary><p>Technique</p></details>
 <button type="button" class="cga-skip-set">Couldn't do this set? Skip it</button>
-</div></section>${dock}</section></div></div></main>
+</div></section>${dock}<button type="button" id="cga-finish-bottom" class="button cga-finish-bottom" data-cga-finish>FINISH WORKOUT</button></section></div></div></main>
 <a class="pulse-pt-bubble" href="#trainer">Coach</a></body></html>`;
 
 test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock controls",()=>{
@@ -88,7 +91,7 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
     for(const [width,height] of [[320,568],[390,844],[430,932],[844,390]])
       for(const program of ["cobalt","megan"])
         for(const weight of ["187.5","1002.5"])
-          specs.push({width,height,program,weight,keyboard:width===390&&program==="cobalt"&&weight==="187.5",html:fixture(program,weight)});
+          specs.push({width,height,program,weight,keyboard:true,html:fixture(program,weight)});
     const source=`<!doctype html><meta charset=utf-8><pre id="result">PENDING</pre><script>
     const specs=${JSON.stringify(specs).replaceAll("<","\\u003c")};
     Promise.all(specs.map(spec=>new Promise(resolve=>{
@@ -144,13 +147,30 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         if(bg==="rgb(163, 230, 53)"||bg==="rgb(74, 222, 128)")errors.push("above-limit RPE shown green "+bg);
         if(parseFloat(cs(d.querySelector(".rpe-caption")).fontSize)<12)errors.push("rpe caption under 12px");
         if(spec.keyboard){
+          const finishBtn=d.querySelector("#cga-finish-bottom");
+          if(!finishBtn||finishBtn.textContent!=="FINISH WORKOUT")errors.push("bottom FINISH WORKOUT missing");
+          else{
+            const fr=finishBtn.getBoundingClientRect();
+            if(cs(finishBtn).display==="none")errors.push("bottom Finish hidden in takeover");
+            if(fr.height<56)errors.push("bottom Finish under 56px: "+fr.height);
+            if(parseInt(cs(finishBtn).fontWeight)<800)errors.push("bottom Finish not bold: "+cs(finishBtn).fontWeight);
+            if(fr.width<spec.width*0.7)errors.push("bottom Finish not prominent width: "+fr.width);
+          }
+          if(d.querySelector(".cga-work-row [data-cga-finish]"))errors.push("header Finish still present");
           d.body.classList.add("cga-dock-keyboard");
           const dockEl=d.querySelector(".workout-clock");
           if(cs(d.querySelector(".cga-workout-coach")).display==="none")errors.push("keyboard: Coach not operable");
           if(dockEl.getBoundingClientRect().height>120)errors.push("keyboard: dock not slim "+dockEl.getBoundingClientRect().height);
           if(cs(d.querySelector("#timer")).display==="none")errors.push("keyboard: rest time hidden");
-          const inp=d.querySelector('[data-field="rpe"]');inp.focus();
-          if(d.activeElement!==inp||inp.value!=="6")errors.push("keyboard: focused RPE value lost");
+          if(finishBtn&&cs(finishBtn).display!=="none")errors.push("keyboard: Finish should yield entry space");
+          for(const field of ["load","value","rpe"]){
+            const inp=d.querySelector('[data-field="'+field+'"]');
+            const before=inp.value; inp.focus(); inp.scrollIntoView({block:"center"});
+            const r=inp.getBoundingClientRect(),dr=dockEl.getBoundingClientRect();
+            if(d.activeElement!==inp||inp.value!==before)errors.push("keyboard: focused "+field+" value lost");
+            if(r.bottom<0||r.top>spec.height)errors.push("keyboard: "+field+" outside viewport "+r.top+".."+r.bottom);
+            if(r.bottom>dr.top&&r.top<dr.bottom)errors.push("keyboard: dock covers "+field);
+          }
         }
         resolve({spec:spec.width+"x"+spec.height+" "+spec.program+" "+spec.weight,errors});
       },30);
