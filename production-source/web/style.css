@@ -1839,6 +1839,13 @@ body.cga-modal-open{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .cga-modal-shell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%;max-height:inherit}
 .cga-modal-head{flex:0 0 auto;position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px calc(12px + env(safe-area-inset-right,0px)) 10px calc(18px + env(safe-area-inset-left,0px));background:var(--panel,#14263B);border-bottom:1px solid var(--line,#45607A);color:var(--ink,#F5F7FA)}
 .cga-modal-head h2,.cga-modal-head strong{margin:0;font-size:1.15rem;line-height:1.25;color:inherit;overflow-wrap:anywhere}
+.cga-modal-head h2,.cga-modal-head strong{min-width:0}
+.cga-modal-timer{flex:0 1 auto;margin-left:auto;display:inline-flex;align-items:baseline;gap:6px;padding:6px 10px;border:1px solid var(--line,#45607A);border-radius:999px;background:var(--panel,#14263B);color:var(--ink,#F5F7FA);white-space:nowrap;line-height:1.2}
+.cga-modal-timer[hidden]{display:none!important}
+.cga-modal-timer span{font-size:.78rem;font-weight:700;color:var(--muted,#B8CADB)}
+.cga-modal-timer strong{font-size:1.05rem;font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.cga-set-coach>summary .cga-modal-timer{margin-left:8px;padding:3px 8px;vertical-align:middle}
+@media(max-width:360px){.cga-modal-timer{gap:4px;padding:5px 8px}.cga-modal-timer span{font-size:.72rem}.cga-modal-timer strong{font-size:.98rem}}
 .cga-modal-x{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:999px;border:1px solid var(--line,#45607A);background:transparent;color:var(--ink,#F5F7FA);font:inherit;font-size:1.15rem;font-weight:800;line-height:1;cursor:pointer}
 .cga-modal-x:focus-visible,.cga-modal-gotit:focus-visible,.cga-modal-body:focus-visible{outline:3px solid var(--accent,#7CC4FF);outline-offset:2px}
 .cga-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px calc(18px + env(safe-area-inset-right,0px)) 14px calc(18px + env(safe-area-inset-left,0px));color:var(--ink,#F5F7FA);overflow-wrap:anywhere}

@@ -151,6 +151,83 @@ const cgaModalState = new WeakMap();
 const cgaOpenModals = [];
 let cgaModalScrollLock = null;
 const CGA_MODAL_FOCUS = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+// Live countdown in the shared modal header (Refs #169, Claude FAIL on
+// 67f0d469): the RPE tip / Workout settings / demo panels cover the timer
+// dock completely, so every shared .cga-modal head carries a compact
+// read-only mirror of the dock clock while a rest, timed set or FURNACE
+// circuit is active. It is painted only by the existing tickers
+// (updateTimer, syncCircuitClock, the set-timer tick via
+// cgaPaintDockSetTimer) from the already-painted dock outputs: no second
+// timer, no new state, no cues, and aria-hidden so screen readers keep
+// hearing only the dock's own labels, never a per-second duplicate.
+// Hidden when no timer is active, so
+// screening/pre-flight and idle panels are unchanged.
+function cgaLiveTimerSnapshot() {
+  if (typeof document === "undefined") return null;
+  const circuit = document.querySelector("#circuit-clock");
+  if (circuit) {
+    const dock = circuit.closest(".circuit-timer");
+    const running = !!dock?.querySelector('[data-circuit-timer="pause"]');
+    const resume = dock?.querySelector('[data-circuit-timer="start"]');
+    const paused = !!resume && /resume/i.test(resume.textContent || "");
+    const expired = !!dock?.classList.contains("circuit-expired");
+    if (!running && !paused && !expired) return null;
+    return { label: expired && !running ? "Circuit complete" : paused ? "Circuit paused" : "Circuit",
+      time: (circuit.textContent || "").trim() };
+  }
+  const dock = document.querySelector(".workout-clock:not(.circuit-timer)");
+  const label = (dock?.querySelector("#rest-label")?.textContent || "").trim();
+  const time = (dock?.querySelector("#timer")?.textContent || "").trim();
+  if (/^Rest( complete| paused)?\s*·/.test(label))
+    return { label: label.split("·")[0].trim(), time };
+  const setBox = document.querySelector(".set-card.up-next .cga-set-timer.running,.set-card.up-next .cga-set-timer.preparing")
+    || document.querySelector(".set-card:not([hidden]) .cga-set-timer.running,.set-card:not([hidden]) .cga-set-timer.preparing");
+  if (setBox) return { label: "Set timer", time: (setBox.querySelector("output")?.textContent || time).trim() };
+  if (label === "Set timer") {
+    // A paused timed set keeps its frozen countdown; a finished one does not.
+    const pausedBox = [...document.querySelectorAll(".cga-set-timer:not(.complete)")].find(box =>
+      /^Resume/.test(box.querySelector('[data-st="start"]')?.textContent || ""));
+    if (pausedBox) return { label: "Set timer paused", time };
+  }
+  return null;
+}
+function cgaPaintModalTimers() {
+  if (typeof document === "undefined") return;
+  const chips = document.querySelectorAll("[data-cga-modal-timer]");
+  if (!chips.length) return;
+  const snap = cgaLiveTimerSnapshot();
+  for (const chip of chips) {
+    chip.hidden = !snap;
+    if (!snap) continue;
+    const labelEl = chip.querySelector("[data-cga-modal-timer-label]");
+    const timeEl = chip.querySelector("[data-cga-modal-timer-time]");
+    if (labelEl && labelEl.textContent !== snap.label) labelEl.textContent = snap.label;
+    if (timeEl && timeEl.textContent !== snap.time) timeEl.textContent = snap.time;
+  }
+}
+function cgaModalTimerChip() {
+  const chip = document.createElement("output");
+  chip.className = "cga-modal-timer";
+  chip.dataset.cgaModalTimer = "";
+  chip.setAttribute("aria-hidden", "true");
+  chip.hidden = true;
+  const label = document.createElement("span");
+  label.dataset.cgaModalTimerLabel = "";
+  const time = document.createElement("strong");
+  time.dataset.cgaModalTimerTime = "";
+  chip.append(label, time);
+  return chip;
+}
+function cgaEnsureModalTimer(dialog) {
+  const head = dialog?.querySelector?.(".cga-modal-head");
+  if (!head) return;
+  if (!head.querySelector("[data-cga-modal-timer]")) {
+    const chip = cgaModalTimerChip();
+    const closer = head.querySelector(".cga-modal-x,[data-cga-modal-close]");
+    if (closer) head.insertBefore(chip, closer); else head.appendChild(chip);
+  }
+  cgaPaintModalTimers();
+}
 function cgaModalFocusable(dialog) {
   return [...dialog.querySelectorAll(CGA_MODAL_FOCUS)].filter(el =>
     !el.hidden && !el.closest("[hidden]") && el.getAttribute("aria-hidden") !== "true" &&
@@ -227,6 +304,7 @@ function cgaModalOpen(dialog, options = {}) {
   if (!dialog) return;
   cgaModalPruneOpen();
   cgaModalSetup(dialog, options);
+  cgaEnsureModalTimer(dialog);
   if (dialog.open) { const prior = cgaModalState.get(dialog); if (prior) prior.options = options; return; }
   const active = document.activeElement;
   const returnFocus = options.returnFocus ?? (active && active !== document.body ? active : null);
@@ -576,7 +654,11 @@ document.addEventListener("click",event=>{
   const open=!document.body.classList.contains("cga-coach-sheet");
   document.body.classList.toggle("cga-coach-sheet",open);
   help.open=open;
-  if (open) { cgaCoachOpener=bubble; help.querySelector("summary")?.focus({preventScroll:true}); }
+  if (open) { cgaCoachOpener=bubble;
+    const summary=help.querySelector("summary");
+    if (summary && !summary.querySelector("[data-cga-modal-timer]")) summary.appendChild(cgaModalTimerChip());
+    cgaPaintModalTimers();
+    summary?.focus({preventScroll:true}); }
   else cgaCoachOpener=null;
 },true);
 document.addEventListener("keydown",event=>{
@@ -2326,6 +2408,7 @@ function syncCircuitClock() {
       panel.classList.toggle("circuit-expired",shown.expired);
       panel.classList.toggle("circuit-flash",shown.flash);
     }
+    cgaPaintModalTimers();
   };
   update();
   if (record.circuitStartedAt) circuitTick = setInterval(update,250);
@@ -3726,7 +3809,11 @@ function mutateCurrent() {
   const key = keyFor(state.week,state.day);
   const record = state.sessions[key] ??= {sets:{},note:"",volumeVersion:3};
   record.sets ??= {}; // Only initialize missing sets when the member explicitly edits this record.
-  if (triphasicProgram && !record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
+  // Save the plan's planned exercise choices for every program before the
+  // first journal mutation (and at Start, which mutates before it marks the
+  // workout started). Existing started/finished records and logged sets are
+  // never restamped, and the member's own saved swaps always win.
+  if (!record.finished && !record.workoutStartedAt && !Object.keys(record.sets ?? {}).length)
     stampPlannedExerciseDefaults(getSession(state.week,state.day,record),record);
   if (!legacyUnload(state.week,record) && !Object.keys(record.sets).length && !record.finished) record.volumeVersion ??= 3;
   // 8-week cycles (2026-12-13): a day first touched under the cycle plan is
@@ -3782,6 +3869,7 @@ function syncWorkoutClock() {
 // is the red banner, exactly as it has always looked: visual only.
 
 globalThis.cgaPaintDockSetTimer=()=>{
+  cgaPaintModalTimers();
   const banner=view.querySelector(".workout-clock:not(.circuit-timer)");
   if(!banner||activeRest?.session===keyFor(state.week,state.day))return;
   const box=view.querySelector(".set-card.up-next .cga-set-timer")||view.querySelector(".set-card:not([hidden]) .cga-set-timer.running,.set-card:not([hidden]) .cga-set-timer.preparing");
@@ -3789,6 +3877,7 @@ globalThis.cgaPaintDockSetTimer=()=>{
   if(!output)return;
   banner.querySelector("#rest-label").textContent="Set timer";
   banner.querySelector("#timer").textContent=output.textContent;
+  cgaPaintModalTimers();
 };
 function cgaPaintDockSetTimer(){globalThis.cgaPaintDockSetTimer();}
 let cgaDockObserver=null;
@@ -3912,7 +4001,7 @@ function updateTimer() {
   if(activeRest)cgaAcceptRest(cgaRestClock.tick(activeRest,now));
   const visible = activeRest?.session===keyFor(state.week,state.day) ? activeRest : null;
   const banner = view.querySelector(".workout-clock");
-  if (!banner || banner.classList.contains("circuit-timer")) return;
+  if (!banner || banner.classList.contains("circuit-timer")) { cgaPaintModalTimers(); return; }
   paintLastSetEffort();
   banner.closest(".workout-panel")?.classList.toggle("cga-rest-active", Boolean(visible));
   const restLabel = banner.querySelector("#rest-label");
@@ -3952,6 +4041,7 @@ function updateTimer() {
   }
   banner.classList.toggle("rest-expired",Boolean(visible?.finished));
   cgaPaintDockSetTimer();
+  cgaPaintModalTimers();
   for (const card of view.querySelectorAll("[data-rest-key]")) {
     card.classList.toggle("rest-expired",restedSets.has(card.dataset.restKey));
   }
@@ -4326,7 +4416,7 @@ function selectWorkoutSwap(id,key) {
   const record = mutateCurrent();
   record.swaps ??= {};
   if (key) record.swaps[id] = key;
-  else if (triphasicProgram && getSession(state.week,state.day,record).exercises.some(exercise=>exercise.id===id && exercise.plannedSwap))
+  else if (getSession(state.week,state.day,record).exercises.some(exercise=>exercise.id===id && exercise.plannedSwap))
     record.swaps[id] = id; // Explicit restore of the original rather than re-applying the planned rotation.
   else delete record.swaps[id];
   persist();

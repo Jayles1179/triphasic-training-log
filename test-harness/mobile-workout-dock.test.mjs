@@ -151,3 +151,105 @@ test("real mobile browser: dock is separate from the exercise, with complete con
     console.log("MOBILE DOCK GEOMETRY PASS: portrait/landscape, simulated reduced keyboard viewport, Furnace idle + running single bottom clock, 44px controls, More close control and open-panel Complete Set/RPE reachability, light/dark rest tip contrast >= 4.5:1, active text contrast >= 4.5:1");
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+// Claude FAIL on 67f0d469: RPE tip / Workout settings covered the dock
+// timer digits completely (0% visible at all three sizes). The shared
+// .cga-modal head now carries a compact read-only countdown mirror painted
+// by the existing tickers. This gate opens each panel type over a running
+// rest / timed set / FURNACE circuit in real Chromium and proves the time
+// is actually visible (elementFromPoint), live-updates, and that the X,
+// focus and idle (no-timer) behaviour are unchanged.
+const modalSlice=app.slice(app.indexOf("// ---- Shared modal component"),app.indexOf("function infoPanelHTML()"));
+const modalFixture=(kind)=>`<!doctype html><html data-program="triphasic"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.replaceAll("</style","<\\/style")}</style><body class="cga-takeover"><main class="shell"><div id="view"><div class="workout-layout"><section class="panel workout-panel cga-rest-active"><div id="cga-work-bar" class="cga-work-bar"><div class="cga-work-row"><button>Workout</button><strong>Today's set</strong><button data-cga-settings aria-label="Workout settings">⚙</button><button>Finish</button></div></div>${kind==="circuit"?runningCircuitDock:dock}<section class="exercise"><div class="set-card up-next"><div class="cga-active-exercise-title">Split squat</div>${kind==="set"?`<div class="cga-set-timer running" data-set-timer="k"><output>0:42</output><button data-st="start" hidden>Start</button></div>`:""}<details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small></summary><button type="button" class="cga-coach-x" data-cga-coach-close aria-label="Close CGA Coach help">✕</button><div class="cga-coach-body"><p>Coach help</p></div></details><button class="info-tip-button" data-info-tip="rpe">i</button></div></section></section></div></div></main>
+<dialog class="cga-modal cga-settings-dialog" id="cga-settings-modal" aria-labelledby="cga-settings-title" aria-modal="true" tabindex="-1"><div class="cga-modal-shell"><div class="cga-modal-head"><h2 id="cga-settings-title">Workout settings</h2><button type="button" class="cga-modal-x" data-cga-settings-close data-cga-modal-close aria-label="Close workout settings"><span aria-hidden="true">✕</span></button></div><div class="cga-modal-body"><p>Settings body</p></div><div class="cga-modal-foot"><button type="button" class="button" data-cga-settings-close data-cga-modal-close>Close settings</button></div></div></dialog>
+<dialog class="demo-player cga-modal" id="demo-player" aria-labelledby="demo-player-title" aria-modal="true" tabindex="-1"><div class="cga-modal-shell"><div class="cga-modal-head demo-player-head"><h2 id="demo-player-title">Split squat demonstration</h2><button type="button" class="cga-modal-x demo-player-close" data-demo-close data-cga-modal-close aria-label="Close the demo"><span aria-hidden="true">✕</span></button></div><div class="cga-modal-body demo-player-body"><p>Demo</p></div><div class="cga-modal-foot"><button type="button" class="button primary cga-modal-gotit" data-demo-close data-cga-modal-close>Got it</button></div></div></dialog>
+<script>
+const infoTips={rpe:{title:"What is RPE?",body:"<p>Effort scale.</p>"}};
+let openInfoTip=null;
+const escapeHTML=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;");
+${modalSlice.replaceAll("</script","<\\/script")}
+window.__modal={cgaModalOpen,cgaModalClose,cgaOpenInfoTip,cgaCloseInfoTip,cgaPaintModalTimers,cgaModalTimerChip};
+</script></body></html>`;
+test("real mobile browser: modal header countdown actually visible over RPE tip, settings, demo and Coach at 3 sizes",()=>{
+  assert.ok(app.includes("summary.appendChild(cgaModalTimerChip())"),"Coach sheet summary must carry the countdown chip");
+  assert.ok(!/cga-modal-timer[^}]*setInterval/.test(app)&&app.includes("cgaEnsureModalTimer(dialog)"),"chip is painted by existing tickers, no new interval");
+  const browserCmd=[process.env.CHROME_PATH,"google-chrome","chromium","chromium-browser"].find(cmd=>cmd&&spawnSync(cmd,["--version"],{encoding:"utf8"}).status===0);
+  assert.ok(browserCmd,"Chrome/Chromium must be installed for the modal timer gate");
+  const dir=mkdtempSync(join(tmpdir(),"cga-modal-timer-"));
+  try{
+    const specs=[];
+    for(const [width,height] of [[320,568],[390,844],[844,390]])
+      for(const kind of ["rest","set","circuit","idle"])
+        specs.push({width,height,kind,html:modalFixture(kind==="idle"?"rest":kind)});
+    const source=`<!doctype html><meta charset=utf-8><pre id="result">PENDING</pre><script>
+    const specs=${JSON.stringify(specs).replaceAll("<","\\u003c")};
+    Promise.all(specs.map(spec=>new Promise(resolve=>{
+      const frame=document.createElement("iframe");
+      frame.style.cssText="display:block;border:0;width:"+spec.width+"px;height:"+spec.height+"px";
+      frame.onload=()=>setTimeout(()=>{
+        const d=frame.contentDocument,w=frame.contentWindow,M=w.__modal,errors=[];
+        const rect=el=>el.getBoundingClientRect();
+        const hit=el=>{const r=rect(el);const top=d.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!top&&(top===el||el.contains(top));};
+        // Seed the dock exactly as the existing tickers paint it.
+        if(spec.kind==="rest"){d.querySelector("#rest-label").textContent="Rest · Split squat";d.querySelector("#timer").textContent="1:23";}
+        if(spec.kind==="set"){d.querySelector("#rest-label").textContent="Set timer";d.querySelector("#timer").textContent="0:42";}
+        if(spec.kind==="idle"){d.querySelector("#rest-label").textContent="Rest timer";d.querySelector("#timer").textContent="0:00";}
+        const expectTime=spec.kind==="rest"?"1:23":spec.kind==="set"?"0:42":spec.kind==="circuit"?"1:23":null;
+        const checkChip=(where,chip)=>{
+          if(!chip){errors.push(where+": no countdown chip");return;}
+          if(chip.getAttribute("aria-hidden")!=="true")errors.push(where+": chip not aria-hidden");
+          if(chip.tabIndex>=0)errors.push(where+": chip is focusable");
+          if(!expectTime){if(!chip.hidden||rect(chip).width!==0)errors.push(where+": chip visible with no timer active");return;}
+          if(chip.hidden)errors.push(where+": chip hidden while timer active");
+          const time=chip.querySelector("[data-cga-modal-timer-time]");
+          if(time.textContent!==expectTime)errors.push(where+": chip time "+time.textContent+" != dock "+expectTime);
+          if(!hit(time))errors.push(where+": countdown digits covered (elementFromPoint)");
+          const r=rect(chip);
+          if(r.left<0||r.right>spec.width+1||r.top<0||r.bottom>spec.height+1)errors.push(where+": chip off-screen");
+        };
+        const panels=[];
+        if(spec.kind!=="circuit"){
+          M.cgaOpenInfoTip("rpe",d.querySelector("[data-info-tip]"));
+          panels.push(["RPE tip",d.querySelector("#cga-info-modal")]);
+        }
+        for(const [where,dlg] of panels){
+          checkChip(where,dlg.querySelector("[data-cga-modal-timer]"));
+          const x=dlg.querySelector(".cga-modal-x");
+          if(rect(x).width<44||rect(x).height<44||!hit(x))errors.push(where+": X under 44px or covered");
+          // Live update through the existing paint path (dock text + paint).
+          if(expectTime&&spec.kind==="rest"){d.querySelector("#timer").textContent="1:22";M.cgaPaintModalTimers();
+            if(dlg.querySelector("[data-cga-modal-timer-time]").textContent!=="1:22")errors.push(where+": chip did not live-update");
+            d.querySelector("#timer").textContent="1:23";M.cgaPaintModalTimers();}
+          M.cgaCloseInfoTip();
+          if(d.activeElement!==d.querySelector("[data-info-tip]"))errors.push(where+": focus not returned to trigger");
+        }
+        for(const [where,sel] of [["Workout settings","#cga-settings-modal"],["Demo","#demo-player"]]){
+          const dlg=d.querySelector(sel);
+          M.cgaModalOpen(dlg,{onDismiss:()=>M.cgaModalClose(dlg)});
+          checkChip(where,dlg.querySelector("[data-cga-modal-timer]"));
+          const x=dlg.querySelector(".cga-modal-x");
+          if(rect(x).width<44||rect(x).height<44||!hit(x))errors.push(where+": X under 44px or covered");
+          if(!dlg.contains(d.activeElement))errors.push(where+": focus not inside modal");
+          M.cgaModalClose(dlg);
+        }
+        // Coach sheet summary chip (same insertion the click handler makes).
+        const summary=d.querySelector(".cga-set-coach>summary");
+        summary.appendChild(M.cgaModalTimerChip());M.cgaPaintModalTimers();
+        d.body.classList.add("cga-coach-sheet");d.querySelector(".cga-set-coach").open=true;
+        checkChip("Coach",summary.querySelector("[data-cga-modal-timer]"));
+        resolve({width:spec.width,height:spec.height,kind:spec.kind,errors});
+      },30);
+      frame.srcdoc=spec.html;document.body.append(frame);
+    }))).then(result=>document.querySelector("#result").textContent=JSON.stringify(result));
+    </script>`;
+    const file=join(dir,"test.html");writeFileSync(file,source);
+    const result=spawnSync(browserCmd,["--headless","--no-sandbox","--disable-gpu","--disable-dev-shm-usage","--no-first-run","--virtual-time-budget=15000","--dump-dom","--user-data-dir="+join(dir,"profile"),"file://"+file],{encoding:"utf8",timeout:60000,maxBuffer:16*1024*1024});
+    assert.equal(result.status,0,result.stderr?.slice(-1500));
+    const raw=result.stdout.match(/<pre id="result">([^<]*)<\/pre>/)?.[1];
+    assert.ok(raw&&raw!=="PENDING","browser did not complete modal timer fixture");
+    const results=JSON.parse(raw);
+    assert.equal(results.length,12);
+    for(const r of results)assert.deepEqual(r.errors,[],JSON.stringify(r));
+    console.log("MODAL TIMER VISIBILITY PASS: RPE tip/settings/demo/Coach countdown elementFromPoint-visible at 320x568, 390x844, 844x390 for rest, timed set and FURNACE circuit; live update, X>=44, focus return, idle hidden");
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
