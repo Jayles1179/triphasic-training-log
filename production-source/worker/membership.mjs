@@ -367,7 +367,7 @@ async function appleNotification(request, env) {
     } catch (error) {
       // A token/owner conflict leaves the stored owner in place; the
       // notification is still recorded so Apple stops retrying.
-      if (error.status !== 409) return json({error:error.message}, error.status ?? 500);
+      if (error.status !== 409) return json({error:error.status ? error.message : "Request could not be completed."}, error.status ?? 500);
       await applyVerifiedTransaction(env, tx, renewal, null, payload.signedDate);
     }
     if (payload.notificationType === "REFUND_REVERSED") {
@@ -417,7 +417,29 @@ async function sessionPayload(env, row) {
     account:{id:row.user_id, name:row.display_name}
   };
 }
-async function appRegister(env, body) {
+const REGISTER_WINDOW_MS = 60 * 60 * 1000;
+const REGISTER_MAX_PER_WINDOW = 10;
+async function registerRateLimited(request, env, now = Date.now()) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.SESSION_SECRET) return false;
+  const key = "reg:" + await sha256B64(env.SESSION_SECRET + ":register-ip:" + ip);
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS signin_attempts (
+    client_key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, failures INTEGER NOT NULL)`).run();
+  const row = await env.DB.prepare("SELECT window_start, failures FROM signin_attempts WHERE client_key = ?").bind(key).first();
+  if (row && now - row.window_start < REGISTER_WINDOW_MS && row.failures >= REGISTER_MAX_PER_WINDOW) return true;
+  await env.DB.prepare(`INSERT INTO signin_attempts (client_key, window_start, failures) VALUES (?1, ?2, 1)
+    ON CONFLICT(client_key) DO UPDATE SET
+      failures = CASE WHEN ?2 - window_start >= ?3 THEN 1 ELSE failures + 1 END,
+      window_start = CASE WHEN ?2 - window_start >= ?3 THEN ?2 ELSE window_start END`)
+    .bind(key, now, REGISTER_WINDOW_MS).run();
+  return false;
+}
+async function appRegister(env, body, request) {
+  if (request) {
+    let limited = false;
+    try { limited = await registerRateLimited(request, env); } catch { limited = false; }
+    if (limited) return new Response(JSON.stringify({error:"Too many registration attempts. Try again later."}), {status:429, headers:{"Cache-Control":"private, no-store", "Content-Type":"application/json", "Retry-After":String(REGISTER_WINDOW_MS / 1000)}});
+  }
   const email = normalEmail(body?.email);
   const password = typeof body?.password === "string" ? body.password : "";
   const name = typeof body?.name === "string" ? body.name.trim().slice(0, 60) : "";
@@ -643,7 +665,7 @@ async function appTransactions(env, row, body) {
       return json({error:"This Apple subscription is already linked to a different CGA account."}, 409);
     }
     try { await applyVerifiedTransaction(env, tx, null, row.user_id, tx.signedDate); }
-    catch (error) { return json({error:error.message}, error.status ?? 500); }
+    catch (error) { return json({error:error.status ? error.message : "Request could not be completed."}, error.status ?? 500); }
   }
   return json({membership:await membershipFor(env, row.user_id)});
 }
@@ -744,7 +766,7 @@ async function membershipRoutes(request, env, url) {
       try { body = source ? JSON.parse(source) : {}; } catch { return withAppCors(request, json({error:"Invalid JSON"}, 400)); }
     }
     let response;
-    if (route === "register" && request.method === "POST") response = await appRegister(env, body);
+    if (route === "register" && request.method === "POST") response = await appRegister(env, body, request);
     else if (route === "login" && request.method === "POST") response = await appLogin(env, body);
     else if (route === "support" && request.method === "POST") {
       response = await supportRequest(new Request(url, {method:"POST", body:JSON.stringify(body)}), env,
