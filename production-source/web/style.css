@@ -2189,3 +2189,8 @@ body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110p
 .cga-end-notes .cga-end-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .cga-end-notes .cga-end-metric{padding:6px 8px}
 .cga-end-notes .cga-end-metric strong{font-size:1rem}
+
+.cga-end-notes .cga-end-metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.cga-end-notes .cga-end-metric{min-height:0;padding:4px 5px;border-radius:8px}
+.cga-end-notes .cga-end-metric span{font-size:.55rem}
+.cga-end-notes .cga-end-metric strong{font-size:.85rem}

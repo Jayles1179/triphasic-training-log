@@ -91,11 +91,17 @@ test("real mobile browser: dock is separate from the exercise, with complete con
           const visibleHeight=spec.keyboardHeight||spec.height;
           if(rect(exercise).bottom>rect(dock).top+1||rect(dock).bottom>visibleHeight+1)errors.push("clock covers exercise or falls below viewport");
           if(rect(dock).bottom<visibleHeight-24)errors.push("dead space below dock");
-          for(const control of dock.querySelectorAll(".cga-rest-controls>button,.cga-dock-more>summary"))if(rect(control).width<44||rect(control).height<44||rect(control).right>rect(dock).right+1)errors.push("small or overflowing rest control");
+          if(spec.keyboardHeight){
+            // Founder keyboard finding: expanded controls yield to entry;
+            // slim live strip (Workout + Rest + Coach) stays visible.
+            if(w.getComputedStyle(dock.querySelector(".cga-rest-controls")).display!=="none")errors.push("keyboard: rest controls still expanded");
+            if(rect(dock).height>120)errors.push("keyboard: dock not slim "+Math.round(rect(dock).height));
+            if(rect(dock.querySelector("#timer")).height===0)errors.push("keyboard: rest time hidden");
+          } else for(const control of dock.querySelectorAll(".cga-rest-controls>button,.cga-dock-more>summary"))if(rect(control).width<44||rect(control).height<44||rect(control).right>rect(dock).right+1)errors.push("small or overflowing rest control");
           const preview=rect(d.querySelector(".cga-rest-next-label")),weight=rect(d.querySelector(".cga-live-weight strong"));
           if(!spec.keyboardHeight&&(preview.height===0||weight.bottom>rect(exercise).bottom+1||weight.top<rect(exercise).top-1))errors.push("next set/weight not visible during rest");
           if(rect(dock).height>visibleHeight*.4)errors.push("dock consumes too much viewport");
-          const more=dock.querySelector(".cga-dock-more");more.open=true;
+          const more=dock.querySelector(".cga-dock-more");if(!spec.keyboardHeight)more.open=true;
           const panel=more.querySelector(".cga-dock-more-panel");
           const panelBg=w.getComputedStyle(panel).backgroundColor;
           for(const chip of more.querySelectorAll(".rest-chip"))if(rect(chip).width<44||rect(chip).height<44)errors.push("small quick rest control");
