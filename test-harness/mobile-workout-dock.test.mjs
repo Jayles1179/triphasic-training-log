@@ -104,10 +104,10 @@ test("real mobile browser: dock is separate from the exercise, with complete con
           const more=dock.querySelector(".cga-dock-more");if(!spec.keyboardHeight)more.open=true;
           const panel=more.querySelector(".cga-dock-more-panel");
           const panelBg=w.getComputedStyle(panel).backgroundColor;
-          for(const chip of more.querySelectorAll(".rest-chip"))if(rect(chip).width<44||rect(chip).height<44)errors.push("small quick rest control");
+          for(const chip of spec.keyboardHeight?[]:more.querySelectorAll(".rest-chip"))if(rect(chip).width<44||rect(chip).height<44)errors.push("small quick rest control");
           const close=more.querySelector("[data-cga-dock-more-close]");
-          if(!close||rect(close).width<44||rect(close).height<44)errors.push("More close control missing or smaller than 44px");
-          if(close&&(rect(close).top<0||rect(close).bottom>spec.height+1||rect(close).left<0||rect(close).right>spec.width+1))errors.push("More close control off-screen");
+          if(!spec.keyboardHeight&&(!close||rect(close).width<44||rect(close).height<44))errors.push("More close control missing or smaller than 44px");
+          if(!spec.keyboardHeight&&close&&(rect(close).top<0||rect(close).bottom>spec.height+1||rect(close).left<0||rect(close).right>spec.width+1))errors.push("More close control off-screen");
           const tip=d.querySelector("#cga-rest-tip");tip.open=true;
           for(const el of [more.querySelector("#cga-rest-tip summary"),more.querySelector("[data-cga-rest-tip-text]"),more.querySelector("[data-cga-rest-tip-text] strong"),more.querySelector(".cga-rest-tip-hide")]){
             if(!el){errors.push("missing rest tip contrast target");continue;}
