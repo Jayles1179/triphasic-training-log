@@ -94,8 +94,19 @@ function screeningCapExercise(exercise, caps) {
   }
   if (caps.rpeCap) {
     const cap = out.cap;
-    const next = (cap === null || cap === undefined || !Number.isFinite(cap))
+    let next = (cap === null || cap === undefined || !Number.isFinite(cap))
       ? caps.rpeCap : Math.min(cap, caps.rpeCap);
+    // Readiness runs before screening in the shell. It intentionally leaves
+    // uncapped bodyweight slots uncapped, carrying the ceiling for later
+    // alternatives. If screening now supplies a finite effort ceiling, it
+    // must not be higher than that readiness ceiling. Tests retain their
+    // established screening behavior and no-cap members remain untouched.
+    const isTest = out.benchmark === true ||
+      (typeof cgaIsTestExercise === "function" && cgaIsTestExercise(out));
+    const resistance = exercise.weighted || out.unit === "reps";
+    if (!isTest && resistance && Number.isFinite(next) && Number.isFinite(out.readinessAlternativeCap)) {
+      next = Math.min(next, out.readinessAlternativeCap);
+    }
     if (next !== cap) out = { ...out, cap: next, screeningCapped: true };
   }
   return out;
@@ -189,7 +200,7 @@ I completed the PAR-Q+ and these answers are true for me today.</label>
       try {
         const response = await fetch("/api/screening", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers:{"Content-Type":"application/json",...(typeof accountContextHeaders==="function"?accountContextHeaders():{})},
           body: JSON.stringify({
             birthYear: Number(dob.slice(0, 4)),
             underage: decision.underage,

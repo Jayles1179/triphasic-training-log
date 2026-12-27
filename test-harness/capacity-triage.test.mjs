@@ -112,3 +112,24 @@ test('different agent labels do not prove separate eligible capacity pools',()=>
    assert.notEqual(triage({...x,candidate:{...x.candidate,capacityEvidence:evidence}}).status,'handoff_ready');
  assert.notEqual(triage({...x,claim:{...x.claim,capacityPoolVerified:false}}).status,'handoff_ready');
 });
+
+test('reviewer aliases and 403 across issue boundaries hold until same-channel verified recovery',()=>{
+ const x=fixtures(219);
+ x.checkpoint={...x.pr,verified:true,at:a,ref:'verified-checkpoint'};
+ x.release={...x.pr,by:'Freebuff',explicit:true,at:b,checkpointRef:x.checkpoint.ref};
+ for(const [reviewer,alias] of [['ChatGPT','Muse'],['Ren+Kilo','Ren'],['Claude','Claude']]){
+  x.claim.reviewer=reviewer;
+  x.candidate={...x.pr,agent:'Codex',eligible:true,idle:true,ack:true,ackAt:c,independentReviewer:reviewer,capacityEvidence:{verified:true,available:true,poolId:'2'.repeat(64),at:c}};
+  assert.equal(triage(x).status,'handoff_ready');
+  for(const code of [401,403]) for(const issue of [219,246,undefined]){
+   const failure={issue,role:'auditor',agent:alias,source:'audit channel',code,at:a};
+   const base={...x,failures:[failure]};
+   assert.equal(triage(base).status,'audit_channel_auth_blocked',JSON.stringify({reviewer,alias,code,issue}));
+   const recovery={role:'auditor',agent:reviewer,source:'audit channel',at:b,confirmed:true,observed:true,verified:true};
+   for(const bad of [{agent:'Antigravity'},{source:'other'},{verified:false},{at:a}])
+    assert.equal(triage({...base,recoveries:[{...recovery,...bad}]}).status,'audit_channel_auth_blocked');
+   if(reviewer==='Ren+Kilo') assert.equal(triage({...base,recoveries:[{...recovery,agent:'Kilo'}]}).status,'audit_channel_auth_blocked');
+   assert.equal(triage({...base,recoveries:[recovery]}).status,'handoff_ready');
+  }
+ }
+});

@@ -107,7 +107,7 @@ function getBaseTriphasicSession(weekIndex, dayIndex, record) {
   const primerLoads = {6:[195,205], 7:[205,215], 16:[165,175], 17:[175,185]};
   const primer = contrast ? {
     ...item("squat-primer","Back squat primer",1,2,"After your warm-up, perform one fast double at RPE 6 or less. Rest 90 sec before Round 1.","reps",true),
-    low:primerLoads[n][0], high:primerLoads[n][1]
+    low:primerLoads[n][0], high:primerLoads[n][1], cap:6
   } : null;
   const effort = deload ? 6 : isPowerWeek(weekIndex) ? 7 : 8;
   const supportReps = deload ? 6 : w.phase==="Hypertrophy" ? 10 : 8;

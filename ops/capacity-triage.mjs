@@ -10,7 +10,8 @@ import { createHash } from 'node:crypto';
 const key = (...parts) => JSON.stringify(parts);
 const actors = Object.freeze({Claude:['Claude'],Freebuff:['Freebuff'],Ren:['Ren'],Kilo:['Kilo'],'Ren+Kilo':['Ren','Kilo'],Codex:['Codex'],Antigravity:['Antigravity'],ChatGPT:['ChatGPT'],Muse:['ChatGPT'],'ChatGPT/Muse':['ChatGPT']});
 const actorParts = a => typeof a === 'string' && Object.hasOwn(actors,a) ? actors[a] : null;
-const distinct = (a,b) => !!actorParts(a) && !!actorParts(b) && !actorParts(a).some(x=>actorParts(b).includes(x));
+const sameActor = (a,b) => !!actorParts(a) && !!actorParts(b) && actorParts(a).some(x=>actorParts(b).includes(x));
+const distinct = (a,b) => !!actorParts(a) && !!actorParts(b) && !sameActor(a,b);
 const date = s => typeof s === 'string' ? Date.parse(s) : NaN;
 const present = s => typeof s === 'string' && s.trim().length > 0;
 // Treat path prefixes conservatively. A single trailing slash denotes a directory;
@@ -54,13 +55,13 @@ export function triage({now, claim, pr, failures=[], recoveries=[], reviews=[], 
   // are not prerequisites for a known outage. Only newer, verified observed
   // recovery on that same channel clears it; a manual exact PASS above records
   // audit evidence, not credential repair.
-  const auditorEvidence = failures.filter(f=>(f.role==='auditor' && (f.agent===reviewer || !actorParts(f.agent))) || (f.agent===reviewer && !['auditor','builder'].includes(f.role)));
-  if (auditorEvidence.some(f=>f.role!=='auditor' || f.agent!==reviewer || !present(f.source) || !Number.isFinite(date(f.at)) || date(f.at)>date(now) || !Number.isInteger(f.code)))
+  const auditorEvidence = failures.filter(f=>(f.role==='auditor' && (sameActor(f.agent,reviewer) || !actorParts(f.agent))) || (sameActor(f.agent,reviewer) && !['auditor','builder'].includes(f.role)));
+  if (auditorEvidence.some(f=>f.role!=='auditor' || !sameActor(f.agent,reviewer) || !present(f.source) || !Number.isFinite(date(f.at)) || date(f.at)>date(now) || !Number.isInteger(f.code)))
     return hold('unknown','hold_for_verified_audit_channel');
-  const unrecoveredAuth = auditorEvidence.some(f=>f.code===401 && !recoveries.some(r=>
-    r.role==='auditor' && r.agent===reviewer && r.source===f.source && r.confirmed===true && r.observed===true && r.verified===true && fresh(r.at) && date(r.at)>date(f.at)));
+  const unrecoveredAuth = auditorEvidence.some(f=>[401,403].includes(f.code) && !recoveries.some(r=>
+    r.role==='auditor' && sameActor(r.agent,reviewer) && sameActor(r.agent,f.agent) && r.source===f.source && r.confirmed===true && r.observed===true && r.verified===true && fresh(r.at) && date(r.at)>date(f.at)));
   if (unrecoveredAuth) return hold('audit_channel_auth_blocked','hold_for_credential_restore_or_verified_existing_permitted_review_path');
-  const channelAuth = f => f.role==='auditor' && f.code===401;
+  const channelAuth = f => f.role==='auditor' && [401,403].includes(f.code);
   const evidenced = f => !channelAuth(f) && ['builder','auditor'].includes(f?.role) && f.agent === (f.role === 'builder' ? agent : reviewer) && scopeKey(f) === scope && present(f.source) && sinceAck(f.at);
   const uncertainEvidence = failures.some(f => !channelAuth(f) && f?.agent === (f.role==='builder' ? agent : reviewer)
     && f?.issue === claim.issue && !evidenced(f));

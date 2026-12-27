@@ -1,3 +1,4 @@
+import {memberFixture} from "./member-context-fixture.mjs";
 // PT-guided program switch (Jason, 2026-12-18): a member who tells the PT
 // they want a different program — mid-program or not — answers the four
 // finder questions one at a time, gets a best fit plus two alternatives, and
@@ -31,7 +32,10 @@ const ctx = vm.createContext({
   console, state: { week: 2, day: 1 }, keyFor: (w, d) => `${w}-${d}`, previewActive: () => false,
   escapeHTML: v => String(v).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;"),
   activeTab: () => "other", render: () => {},
-  document: { querySelector: () => ({ content: currentProgram }), getElementById: () => null, activeElement: null }
+  document: { querySelector: () => ({ content: currentProgram }), getElementById: () => null, activeElement: null },
+  cgaAboutState: { profile: { birthYear: new Date().getFullYear() - 30, experience: "intermediate", equipment: "full_gym",
+    goals: ["speed"], limitations: ["none"], daysPerWeek: 3, minutes: 45 } },
+  screeningState: { status: "cleared", coachCleared: false, birthYear: new Date().getFullYear() - 30, over45: false }
 });
 for (const file of ["onboarding-match.js", "trainer-coaching.js", "trainer.js"]) vm.runInContext(readFileSync(new URL(file, web), "utf8"), ctx);
 const run = code => vm.runInContext(code, ctx);
@@ -97,6 +101,22 @@ check("cancel returns the member to the coach without writing a check-in", run("
 const pivot = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit:"pivot", barrier:"none", goal:"maintain"},
   plan:{tone:"plan", action:"Change it up", why:"You asked for a change.", alternative:null}}, {exercises:[]}, {}, {})`);
 check("a 'Need a change' check-in offers the four-question program finder", pivot.includes('data-pulse-switch="start"') && pivot.includes("Find my next program"));
+const pain = run(`trainerResponse({program:"rpe", sessionKey:"0-0", profile:{fit:"pivot", barrier:"pain", goal:"maintain"},
+  plan:{tone:"stop", action:"Stop the movement that causes pain.", why:"Pain holds switching.", alternative:{program:"furnace", why:"should stay hidden"}}}, {exercises:[]}, {}, {})`);
+check("pain hides SWITCH and any added work or alternative", !pain.includes("Find my next program") && !pain.includes("data-pulse-switch=") && !pain.includes("Another program to consider") && !pain.includes("should stay hidden"));
+run(`trainerState.record.checkins = [{profile:{fit:"pivot",barrier:"pain"},plan:{tone:"stop"}}]`);
+{
+  const held = run("pulseSwitchHTML()");
+  check("a current pain check-in hides the change-programs entry and explains a new check-in clears it",
+    held.includes("paused while you report pain") && held.includes("new check-in") && !held.includes("I want to switch programs"));
+}
+run("trainerState.record.checkins = []");
+// Age and screening are used by the Coach switcher, including when unknown.
+const elder = run(`(() => { cgaAboutState.profile.birthYear = new Date().getFullYear() - 70; screeningState.status = "pending_clearance";
+  return cgaProgramMatch.quickMatch({goal:"speed",experience:"advanced",equipment:"gym",time:"more"}, trainerMatchContext()); })()`);
+check("the Coach switcher uses age and screening and never names a high-demand program for 70+ pending",
+  elder.ok && ["essentials","functional","tut","furnace"].includes(elder.program) && elder.alternatives.every(id => ["essentials","functional","tut","furnace"].includes(id)), JSON.stringify(elder));
+run(`cgaAboutState.profile.birthYear = new Date().getFullYear() - 30; screeningState.status = "cleared"`);
 check("the PULSE program name and internal id are distinct from the coach",
   run('trainerPrograms.tut') === "PULSE" && run('cgaProgramMatch.PROGRAMS.tut.name') === "PULSE" &&
   run('cgaProgramMatch.GLOSSARY.some(item => item[0] === "CGA Coach")'));
@@ -128,24 +148,25 @@ const form = (path, fields, Cookie = "") => send(path, { method: "POST", headers
 const owner = cookieOf(await form("/signin", { pin: "owner-pin" }));
 const made = await (await form("/members", { action: "create", name: "Mid Switch", program: "rpe", all: "1" }, owner)).text();
 const member = cookieOf(await form("/signin", { pin: made.match(/<strong>(\d{6})<\/strong>/)[1] }));
-const pick = async program => [member, cookieOf(await send("/programs?p=" + program, { headers: { Cookie: member } }))].join("; ");
+const fixture=memberFixture(send,origin);
+const pick = async program => {const chosen=await fixture.select(member,program);check("confirmed selection "+program,chosen.status===303);return [member,cookieOf(chosen)].join("; ");};
 const rpe = await pick("rpe");
 const midProgram = { sessions: { "0-0": { finished: "2026-12-01T18:00:00.000Z", sets: { squat: { "0": { load: 185, value: 5, rpe: 7, done: true } } } },
   "1-0": { finished: "2026-12-08T18:00:00.000Z", sets: { squat: { "0": { load: 190, value: 5, rpe: 7, done: true } } } } } };
-await send("/api/journal", { method: "PATCH", headers: { Cookie: rpe, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(midProgram) });
+check("mid-program journal fixture stored", (await fixture.journal(rpe,{method:"PATCH",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(midProgram)})).status===200);
 const before = database.prepare("SELECT data FROM training_logs WHERE user_id = '" + idOf("Mid Switch") + "'").get().data;
 const shell = await (await send("/", { headers: { Cookie: rpe } })).text();
 check("the app shell loads the finder engine the PT uses", shell.includes('<script src="onboarding-match.js?v=20261218-cobalt" defer></script>') &&
   shell.indexOf("onboarding-match.js") < shell.indexOf("trainer.js"));
-const chosen = await send("/programs?p=ignition", { headers: { Cookie: member } });
-check("the PT's switch link changes programs in one tap (signed selection, no PIN)", chosen.status === 303 && chosen.headers.get("location") === "/" && cookieOf(chosen).startsWith("triphasic_program=ignition."));
+const chosen = await fixture.select(rpe,"ignition");
+check("the PT's switch link and explicit confirmation change programs (signed selection, no PIN)", chosen.status === 303 && chosen.headers.get("location") === "/" && cookieOf(chosen).startsWith("triphasic_program=ignition."));
 const ignition = [member, cookieOf(chosen)].join("; ");
 const ignitionShell = await (await send("/", { headers: { Cookie: ignition } })).text();
 check("mid-program, the member lands in the new program", ignitionShell.includes("program-ignition.js"));
-const ignitionJournal = await (await send("/api/journal", { headers: { Cookie: ignition } })).json();
+const ignitionJournal = await (await fixture.journal(ignition)).json();
 check("the new program starts with its own empty journal", Object.keys(ignitionJournal.sessions ?? {}).length === 0);
 check("the old program's journal is untouched by the switch", database.prepare("SELECT data FROM training_logs WHERE user_id = '" + idOf("Mid Switch") + "'").get().data === before);
-const back = await (await send("/api/journal", { headers: { Cookie: await pick("rpe") } })).json();
+const back = await (await fixture.journal(await pick("rpe"))).json();
 check("switching back brings the old program's history back whole", back.sessions["1-0"]?.sets?.squat?.["0"]?.load === 190);
 
 finish();

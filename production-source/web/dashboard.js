@@ -48,11 +48,11 @@ function achievementsMerged(history) {
 }
 
 async function syncAchievements() {
-  if (previewActive() || achievementSyncing || !journalReady) return;
+  if(previewActive()||achievementSyncing||!journalReady||journalContextHeld)return;
   achievementSyncing = true;
   try {
     if (!achievementsLoaded) {
-      const response = await fetch("/api/achievements", {cache: "no-store"});
+      const response = await fetch("/api/achievements", {cache:"no-store",headers:journalContextHeaders()});
       if (!response.ok) return;
       const listed = (await response.json()).trophies ?? [];
       const have = new Set(achievementStored.map(item => item.trophyId));
@@ -64,7 +64,7 @@ async function syncAchievements() {
       .filter(trophy => !stored.has(trophy.id)).map(trophy => ({sessionKey: trophy.sessionKey, trophyId: trophy.id}));
     if (awards.length) {
       const response = await fetch("/api/achievements", {
-        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({awards: awards.slice(0, 64)})
+        method:"POST",headers:{"Content-Type":"application/json",...journalContextHeaders()},body:JSON.stringify({awards:awards.slice(0,64)})
       });
       // A refused award (the journal has not synced the finish yet) is
       // simply retried after the next journal sync.

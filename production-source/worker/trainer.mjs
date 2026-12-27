@@ -4,24 +4,38 @@ const trainerCheckinTable = `CREATE TABLE IF NOT EXISTS trainer_checkins (
   PRIMARY KEY (user_id, entry_id)
 )`;
 const trainerOption = (options, value) => typeof value === "string" && Object.hasOwn(options, value);
-const validTrainerEntry = value => object(value) && Object.keys(value).length === 12 &&
+const validTrainerEntry = value => object(value) &&
+  ((Object.keys(value).length === 12 && !Object.hasOwn(value, "illness")) ||
+    (Object.keys(value).length === 13 && Object.hasOwn(value, "illness") && ["none", "above", "below", "unknown"].includes(value.illness))) &&
   typeof value.id === "string" && /^[a-f0-9-]{36}$/.test(value.id) &&
   typeof value.program === "string" && Object.hasOwn(trainerPrograms, value.program) &&
   typeof value.sessionKey === "string" && sessionKeys.test(value.sessionKey) &&
   trainerOption(trainerFit, value.fit) && trainerOption(trainerBarrier, value.barrier) &&
   trainerOption(trainerFocus, value.focus) && trainerOption(trainerGoals, value.goal) &&
   typeof value.exerciseKey === "string" && (value.exerciseKey === "" || exerciseKeys.test(value.exerciseKey)) &&
-  Number.isInteger(value.minutes) && value.minutes >= 0 && value.minutes <= 240 &&
+  (value.minutes === null || (Number.isInteger(value.minutes) && value.minutes >= 0 && value.minutes <= 240)) &&
   ["exercise","change","direction"].every(field =>
     typeof value[field] === "string" && value[field].length <= (field === "exercise" ? 120 : 500));
 
-function trainerWorkoutSummary(program, key, entry, kind) {
+function trainerScreeningContext(account) {
+  return account?.member ? {
+    status: account.screenStatus ?? "unscreened",
+    coachCleared: !!account.coachCleared,
+    birthYear: account.birthYear ?? null,
+    over45: account.birthYear ? (new Date().getFullYear() - account.birthYear) >= 45 : false,
+    underage: !!account.underage
+  } : null;
+}
+
+function trainerWorkoutSummary(program, key, entry, kind, screening) {
   const elapsed = entry.workoutElapsedMs ?? entry.circuitElapsedMs;
   const minutes = Number(entry.duration ?? entry.minutes) || (elapsed > 0 ? Math.max(1, Math.round(elapsed / 60000)) : 0);
+  const rpeLimit = trainerPrescribedRpeLimit(program, key, entry, screening);
   const exercises = Object.entries(entry.sets ?? {}).flatMap(([id, rows]) => {
     const sets = Object.values(rows ?? {}).filter(row => row?.value !== "" && numeric(row?.value))
-      .map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? ""}));
-    return sets.length ? [{id, sets}] : [];
+      .map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? "",
+        cap:trainerSavedRpeLimit(row) ?? rpeLimit}));
+    return sets.length ? [{id, cap:rpeLimit, sets}] : [];
   });
   const score = [
     ...["Rounds","Reps","Time in seconds"].flatMap((label, index) => {
@@ -31,10 +45,11 @@ function trainerWorkoutSummary(program, key, entry, kind) {
     ...(entry.modality || entry.activity ? [entry.modality || entry.activity] : [])
   ].join(" · ");
   return {program, key, kind, date:entry.finished, minutes, exercises, score,
-    effort:Number(entry.avgRpe ?? entry.rpe) || null, band:entry.band ?? "", note:entry.note ?? ""};
+    effort:Number(entry.avgRpe ?? entry.rpe) || null, band:entry.band ?? "", note:entry.note ?? "", rpeLimit};
 }
 
 async function trainerWorkouts(env, account) {
+  const screening = trainerScreeningContext(account);
   // Member IDs and the colon-delimited journal keys are issued by the Worker.
   // Include journals of past programs even if that program is no longer assigned.
   const rows = await env.DB.prepare(
@@ -49,7 +64,7 @@ async function trainerWorkouts(env, account) {
     try { journal = JSON.parse(row.data); } catch { continue; }
     for (const [field, kind] of [["sessions","workout"], ["conditioning","conditioning"]]) {
       for (const [key, entry] of Object.entries(journal?.[field] ?? {})) {
-        if (date(entry?.finished)) workouts.push(trainerWorkoutSummary(program, key, entry, kind));
+        if (date(entry?.finished)) workouts.push(trainerWorkoutSummary(program, key, entry, kind, screening));
       }
     }
   }
@@ -71,7 +86,7 @@ async function trainerRecord(env, account) {
   return {checkins, workouts, entitlements};
 }
 
-async function trainerAPI(request, env, account, url) {
+async function trainerAPI(request,env,account,url,resolved) {
   if (request.method === "GET") return json(await trainerRecord(env, account));
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
   if (request.headers.get("Origin") !== url.origin ||
@@ -83,23 +98,31 @@ async function trainerAPI(request, env, account, url) {
   let entry;
   try { entry = JSON.parse(source); } catch { return json({error:"Invalid JSON"}, 400); }
   if (!validTrainerEntry(entry)) return json({error:"Invalid check-in fields"}, 400);
-  const resolved = account.member ? await resolveMemberProgram(request, env, account)
-    : {kind:"one", program:account.program};
-  if (resolved.kind !== "one" || entry.program !== resolved.program)
-    return json({error:"Open this program before saving a check-in."}, 409);
+  if(resolved?.kind!=="one"||entry.program!==resolved.program||!journalSlotForProgram(entry.sessionKey,resolved.program))
+    return json({error:"Open this program before saving a check-in."},409);
 
   const {fit, barrier, focus, goal, minutes} = entry;
-  const profile = {fit, barrier, focus, goal, minutes, exerciseKey:entry.exerciseKey, exercise:entry.exercise.trim(),
+  const profile = {fit, barrier, focus, goal, minutes, illness:entry.illness ?? null,
+    exerciseKey:entry.exerciseKey, exercise:entry.exercise.trim(),
     change:entry.change.trim(), direction:entry.direction.trim()};
   const workouts = await trainerWorkouts(env, account);
-  const plan = trainerPlan(profile, resolved.program, workouts);
+  let about = null;
+  try {
+    const row = await env.DB.prepare("SELECT profile FROM member_profiles WHERE user_id = ?").bind(account.id).first();
+    if (row) about = JSON.parse(row.profile);
+  } catch { /* profile table optional for a first check-in */ }
+  const screening = trainerScreeningContext(account);
+  const plan = trainerPlan(profile, resolved.program, workouts, {profile:about, screening});
   await env.DB.prepare(trainerCheckinTable).run();
   // A retry after a network interruption uses the same ID and records only once.
+  const values=[account.id,entry.id,resolved.program,entry.sessionKey,new Date().toISOString(),JSON.stringify(profile),JSON.stringify(plan)];
+  const condition=account.member?`EXISTS(SELECT 1 FROM accounts a JOIN entitlements e ON e.user_id=a.user_id
+     WHERE a.user_id=?1 AND a.session_hash=?8 AND a.disabled=0 AND a.underage=0 AND e.program=?3)`:"1";
+  if(account.member)values.push(cookieValue(request,SESSION_COOKIE));
   await env.DB.prepare(`INSERT INTO trainer_checkins
-    (user_id, entry_id, program, session_key, created_at, profile, plan) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(user_id, entry_id) DO NOTHING`)
-    .bind(account.id, entry.id, resolved.program, entry.sessionKey, new Date().toISOString(),
-      JSON.stringify(profile), JSON.stringify(plan)).run();
+    (user_id,entry_id,program,session_key,created_at,profile,plan)
+    SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE ${condition}
+    ON CONFLICT(user_id,entry_id) DO NOTHING`).bind(...values).run();
   return json(await trainerRecord(env, account));
 }
 

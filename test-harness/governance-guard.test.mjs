@@ -366,7 +366,7 @@ const T2 = "2026-12-22T10:10:00Z";
 const PR_NOT_CLAUDE = { known: true, id: null };
 const PR_CLAUDE = { known: true, id: CLAUDE_APP_ID };
 
-test("audit verdict requires the newest owner PASS for the exact head", () => {
+test("audit verdict requires an independent owner PASS without unresolved FAIL for the exact head", () => {
   const ok = evaluateAuditVerdict({ comments: [comment(verdict("PASS"))], owner: OWNER, headSha: HEAD });
   assert.equal(ok.ok, true, ok.reason);
 
@@ -395,7 +395,7 @@ test("audit verdict requires the newest owner PASS for the exact head", () => {
     owner: OWNER,
     headSha: HEAD,
   });
-  assert.equal(passAfterFail.ok, true, passAfterFail.reason);
+  assert.equal(passAfterFail.ok, false, passAfterFail.reason);
 
   for (const bad of [
     [comment(verdict("PASS", OTHER_HEAD))],
@@ -530,12 +530,12 @@ test("FAIL counts from any owner-account stamp, including comments without app d
   const audit = (comments) => evaluateAuditVerdict({ comments, owner: OWNER, headSha: HEAD, prApp: PR_NOT_CLAUDE });
 
   assert.equal(audit([pass, freebuffFail]).ok, false, "a later FAIL from Freebuff counts");
-  assert.equal(audit([failFirst, passLater]).ok, true, "a properly stamped newer PASS recovers");
+  assert.equal(audit([failFirst, passLater]).ok, false, "a properly stamped newer PASS does not revoke FAIL");
   assert.equal(audit([pass, rawNoStampFail]).ok, false, "an owner FAIL without app data still blocks");
   assert.equal(audit([pass, comment(verdict("FAIL"), "stranger", T1, T1, null)]).ok, true, "non-owner FAILs are ignored");
 });
 
-test("permanent audit-fail statuses block older PASS and malformed records block", () => {
+test("permanent audit-fail statuses block any PASS and malformed records block", () => {
   const failStatus = (description, overrides = {}) => ({ context: AUDIT_FAIL_CONTEXT, description, state: "failure", ...overrides });
   const parsed = parseAuditFailStatuses([failStatus(`FAIL ${T1}`), { context: "governance-guard", description: `FAIL ${T1}` }]);
   assert.equal(parsed.length, 1);
@@ -556,9 +556,9 @@ test("permanent audit-fail statuses block older PASS and malformed records block
 
   const older = auditStatuses([passAt(T0)], [failStatus(`FAIL ${T1}`)]);
   assert.equal(older.ok, false);
-  assert.match(older.reason, /not newer/);
-  assert.equal(auditStatuses([passAt(T1)], [failStatus(`FAIL ${T1}`)]).ok, false, "the PASS must be strictly newer than the FAIL record");
-  assert.equal(auditStatuses([passAt(T2)], [failStatus(`FAIL ${T1}`)]).ok, true, "a new properly stamped PASS after the FAIL record recovers");
+  assert.match(older.reason, /legacy status requires new head/);
+  assert.equal(auditStatuses([passAt(T1)], [failStatus(`FAIL ${T1}`)]).ok, false, "the PASS cannot revoke the FAIL record");
+  assert.equal(auditStatuses([passAt(T2)], [failStatus(`FAIL ${T1}`)]).ok, false, "a newer PASS cannot clear an identity-less legacy record");
   assert.equal(auditStatuses([passAt(T2)], [failStatus("FAIL garbage")]).ok, false, "a malformed permanent FAIL record blocks");
   assert.equal(auditStatuses([passAt(T2)], [failStatus(`FAIL ${T2}`, { state: "success" })]).ok, false, "any state with the audit-fail context counts");
   assert.equal(auditStatuses([passAt(T2)], [{ context: "governance-guard", description: `FAIL ${T2}`, state: "failure" }]).ok, true, "other status contexts do not count");
@@ -615,7 +615,7 @@ test("runPostCheck records a deleted FAIL comment as a permanent status and bloc
   assert.equal(guardPosts.at(-1).state, "failure");
 });
 
-test("runPostCheck records a FAIL read from comments even when a newer PASS succeeds", async (t) => {
+test("runPostCheck records a FAIL read from comments and a newer PASS cannot override it", async (t) => {
   const pr = openPr(1);
   const comments = [
     comment(verdict("FAIL", HEAD, "Freebuff", "Freebuff"), OWNER, T0, T0, null),
@@ -623,11 +623,11 @@ test("runPostCheck records a FAIL read from comments even when a newer PASS succ
   ];
   const posts = guardMock(t, { pr, comments, issues: { 5: plainIssue() } });
   const code = await runPostCheck({ token: "t", repo: `${OWNER}/r`, headSha: HEAD });
-  assert.equal(code, 0);
+  assert.equal(code, 1);
   const auditPosts = posts.filter((post) => post.context === AUDIT_FAIL_CONTEXT);
   assert.equal(auditPosts.length, 1, "the FAIL comment is recorded once as a permanent status");
   assert.equal(auditPosts[0].description, `FAIL ${T0}`);
-  assert.equal(posts.filter((post) => post.context === "governance-guard").at(-1).state, "success");
+  assert.equal(posts.filter((post) => post.context === "governance-guard").at(-1).state, "failure");
 });
 
 test("runPostCheck refuses a Claude-opened PR whose BUILD-CONFIRM was edited into place", async (t) => {
@@ -718,7 +718,7 @@ test("deploy gate reads every status page, blocks permanent FAIL statuses and fa
   try {
     const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
     assert.equal(result.ok, false);
-    assert.match(result.reasons.join(" "), /not newer/);
+    assert.match(result.reasons.join(" "), /legacy status requires new head/);
   } finally {
     t.mock.restoreAll();
   }
@@ -726,7 +726,7 @@ test("deploy gate reads every status page, blocks permanent FAIL statuses and fa
   deployMock(t, { lastGood: GOOD, commits: { [MAIN]: GOOD }, pulls, comments: { 7: [passAt(T2)] }, statuses: { [PR_HEAD]: [...fillers, failStatus] } });
   try {
     const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: MAIN });
-    assert.equal(result.ok, true, result.reasons.join("; "));
+    assert.equal(result.ok, false, result.reasons.join("; "));
   } finally {
     t.mock.restoreAll();
   }
@@ -750,7 +750,7 @@ test("deploy gate reads every status page, blocks permanent FAIL statuses and fa
   }
 });
 
-test("recovery PASS must come through Claude app and be newer than a permanent FAIL status", async (t) => {
+test("recovery PASS must come through Claude app and cannot override a permanent FAIL status", async (t) => {
   const GOOD = "0".repeat(40);
   const BAD_MAIN = "1".repeat(40);
   const AFTER_MAIN = "2".repeat(40);
@@ -792,8 +792,8 @@ test("recovery PASS must come through Claude app and be newer than a permanent F
   });
   try {
     const result = await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN });
-    assert.equal(result.ok, true, result.reasons.join("; "));
-    assert.ok(result.recovery);
+    assert.equal(result.ok, false, result.reasons.join("; "));
+    assert.equal(result.recovery, undefined);
   } finally {
     t.mock.restoreAll();
   }
@@ -939,7 +939,7 @@ test("deploy gate requires every first-parent commit since the last good deploy 
   }
 });
 
-test("deploy gate accepts recovery PASS naming the exact main commit and refuses unreadable history", async (t) => {
+test("deploy gate recovery PASS cannot supersede constituent FAIL and refuses unreadable history", async (t) => {
   const GOOD = "0".repeat(40);
   const BAD_MAIN = "1".repeat(40);
   const AFTER_MAIN = "2".repeat(40);
@@ -960,8 +960,8 @@ test("deploy gate accepts recovery PASS naming the exact main commit and refuses
   });
   try {
     const recovery = await verifyMainAudit({ token: "t", repo: "o/r", sha: AFTER_MAIN });
-    assert.equal(recovery.ok, true, recovery.reasons.join("; "));
-    assert.ok(recovery.recovery, "the exact main-commit PASS is recorded as recovery");
+    assert.equal(recovery.ok, false, recovery.reasons.join("; "));
+    assert.equal(recovery.recovery, undefined, "the exact main-commit PASS cannot supersede unresolved constituent FAIL");
   } finally {
     t.mock.restoreAll();
   }
@@ -1047,6 +1047,160 @@ test("deploy gate deals with PASS, FAIL and no verdict for a single merged PR", 
     } finally {
       t.mock.restoreAll();
     }
+  }
+});
+
+
+test("#268 exact-head conflicts require explicit identity-bound revocation", () => {
+  const at = (id, body, created = T0, app = CLAUDE_APP_ID, updated = created, login = OWNER) =>
+    ({ id, ...comment(body, login, created, updated, app) });
+  const fail = at(101, verdict("FAIL", HEAD, "Claude.primary"));
+  const pass = at(103, verdict("PASS", HEAD, "Claude.regression"), T2);
+  const revokeLine = (id = 101, sha = HEAD, label = "Claude.primary") =>
+    "AUDIT-REVOKE: " + id + " " + sha + " auditor=" + label + " reason=Verified withdrawn finding";
+  const revoke = (id = 102, line = revokeLine(), app = CLAUDE_APP_ID, updated = T1, login = OWNER) =>
+    at(id, line, T1, app, updated, login);
+  const audit = (comments, statuses = [], headSha = HEAD, prApp = PR_NOT_CLAUDE) =>
+    evaluateAuditVerdict({ comments, owner: OWNER, headSha, prApp, auditFailStatuses: parseAuditFailStatuses(statuses) });
+  for (const pair of [[fail, pass], [pass, fail]]) {
+    const result = audit(pair);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /FAIL IDs 101; PASS IDs 103/);
+  }
+  const earlierPass = at(100, verdict("PASS", HEAD, "Claude.regression"));
+  assert.equal(audit([earlierPass, fail]).ok, false);
+  assert.equal(audit([pass, earlierPass]).ok, true);
+  const accepted = audit([fail, revoke(), pass]);
+  assert.equal(accepted.ok, true, accepted.reason);
+  assert.deepEqual(accepted.evidence.revocations, [{ id: "102", targetId: "101", auditor: "Claude.primary", accepted: true }]);
+  for (const invalid of [
+    revoke(102, revokeLine(101, HEAD, "Claude.regression")),
+    revoke(102, revokeLine(101, HEAD, "Claude")),
+    revoke(102, revokeLine(101, HEAD, "claude.primary")),
+    revoke(102, revokeLine(101, OTHER_HEAD)),
+    revoke(102, revokeLine(101, HEAD), CODEX_APP_ID),
+    revoke(102, revokeLine(), CLAUDE_APP_ID, T2),
+    revoke(102, revokeLine(), CLAUDE_APP_ID, T1, "stranger"),
+    revoke(102, "AUDIT-REVOKE: 101 " + HEAD + " auditor=Claude.primary reason= "),
+    at(99, revokeLine(), T0),
+    { ...revoke(), performed_via_github_app: undefined },
+  ]) {
+    assert.equal(audit([fail, invalid, pass]).ok, false);
+  }
+  assert.equal(audit([fail, revoke(102, revokeLine(101, HEAD, "Owner"), null), pass]).ok, false, "null app stamp cannot prove direct human ownership");
+  assert.equal(audit([at(101, verdict("FAIL", OTHER_HEAD, "Claude.primary")), pass]).ok, true, "past head does not block");
+  assert.equal(audit([at(104, verdict("PASS", HEAD, "Claude.primary", "Claude"))]).ok, false, "same app actor family cannot self-approve");
+  assert.equal(audit([at(104, verdict("PASS", HEAD, "Claude.primary", "Claude.regression"))]).ok, false, "lane labels do not enable self-approval");
+  assert.equal(audit([pass, at(104, revokeLine(103, HEAD, "Claude.regression"), "2026-12-22T10:15:00Z")]).ok, false, "PASS's own revocation removes it");
+  assert.equal(audit([pass, at(104, revokeLine(103, HEAD, "Owner"), "2026-12-22T10:15:00Z", null)]).ok, true, "different app cannot revoke a PASS");
+  const confirm = at(90, "BUILD-CONFIRM: " + HEAD);
+  const alternatePass = at(104, verdict("PASS", HEAD, "Codex", "Claude"), T2, CODEX_APP_ID);
+  assert.equal(audit([confirm, alternatePass], [], HEAD, PR_CLAUDE).ok, true, "existing independent alternate route intact");
+  assert.equal(audit([confirm, fail, alternatePass], [], HEAD, PR_CLAUDE).ok, false, "alternate reviewer cannot override FAIL");
+});
+
+test("#268 immutable status retains every FAIL identity even after edit or deletion", async (t) => {
+  const failA = { id: 101, ...comment(verdict("FAIL", HEAD, "Claude.primary"), OWNER, T0) };
+  const failB = { id: 102, ...comment(verdict("FAIL", HEAD, "Claude.regression"), OWNER, T0) };
+  const pass = { id: 105, ...comment(verdict("PASS", HEAD, "Claude.third"), OWNER, T2) };
+  const revokeA = { id: 103, ...comment("AUDIT-REVOKE: 101 " + HEAD + " auditor=Claude.primary reason=Resolved", OWNER, T1) };
+  const revokeB = { id: 104, ...comment("AUDIT-REVOKE: 102 " + HEAD + " auditor=Claude.regression reason=Resolved", OWNER, T1) };
+  assert.equal(auditFailRecordsFromComments([failA, failB], OWNER).length, 2, "same-second independent FAILs must never deduplicate");
+  assert.deepEqual(auditFailRecordsFromEvent({ action:"edited", comment:{ ...failA, body:"removed", updated_at:T1 }, changes:{ body:{ from:failA.body } } }, OWNER), [{sha:HEAD,createdAt:T0}], "edited FAIL provenance is conservative; no timestamp-only override");
+  const statuses = [failA, failB].map((entry) => ({ context: AUDIT_FAIL_CONTEXT, description: "FAIL " + T0 + " id=" + entry.id + " auditor=" + (entry.id===101 ? "Claude.primary" : "Claude.regression") + " app=" + CLAUDE_APP_ID }));
+  const audit = (comments, extra = statuses) => evaluateAuditVerdict({ comments, owner:OWNER, headSha:HEAD, auditFailStatuses:parseAuditFailStatuses(extra) });
+  assert.equal(audit([pass]).ok, false, "deletion cannot remove FAIL");
+  const partial = audit([revokeA, pass]);
+  assert.equal(partial.ok, false);
+  assert.match(partial.reason, /FAIL IDs 102/);
+  assert.equal(audit([revokeA, revokeB, pass]).ok, true);
+  assert.equal(audit([revokeA, {...revokeB, updated_at:T2}, pass]).ok, false, "edited revocation cannot release permanent status");
+  assert.equal(audit([revokeA, revokeB, pass], [...statuses, {context:AUDIT_FAIL_CONTEXT, description:"FAIL " + T0}]).ok, false, "legacy ambiguous record requires new head");
+  const pr = openPr(1);
+  const posts = guardMock(t,{pr,comments:[failA,failB,revokeA,revokeB,pass],issues:{5:plainIssue()}});
+  const code = await runPostCheck({token:"t",repo:OWNER+"/r",headSha:HEAD});
+  assert.equal(code,0);
+  assert.deepEqual(posts.filter(p=>p.context===AUDIT_FAIL_CONTEXT).map(p=>p.description),statuses.map(s=>s.description));
+});
+
+
+test("#268 deleted or invalid revocation cannot release, and one FAIL cannot revoke another", () => {
+  const fail = {id:101,...comment(verdict("FAIL",HEAD,"Claude.primary"),OWNER,T0)};
+  const pass = {id:104,...comment(verdict("PASS",HEAD,"Claude.regression"),OWNER,T2)};
+  const revoke = {id:102,...comment("AUDIT-REVOKE: 101 " + HEAD + " auditor=Claude.primary reason=Resolved",OWNER,T1)};
+  const permanent = parseAuditFailStatuses([{context:AUDIT_FAIL_CONTEXT,description:"FAIL " + T0 + " id=101 auditor=Claude.primary app=" + CLAUDE_APP_ID}]);
+  const audit = (comments, auditFailStatuses=[])=>evaluateAuditVerdict({comments,owner:OWNER,headSha:HEAD,auditFailStatuses});
+  assert.equal(audit([fail,revoke,pass],permanent).ok,true);
+  assert.equal(audit([fail,pass],permanent).ok,false,"deleted revocation is absent from current comment history");
+  const edited = audit([fail,{...revoke,updated_at:T2},pass],permanent);
+  assert.equal(edited.ok,false);
+  assert.deepEqual(edited.evidence.revocations,[{id:"102",targetId:"101",auditor:"Claude.primary",accepted:false}]);
+  assert.equal(audit([fail,{...revoke,created_at:undefined},pass]).ok,false);
+  assert.equal(audit([{...fail,created_at:undefined},revoke,pass]).ok,false,"unknown target chronology cannot be revoked");
+  assert.equal(audit([fail,{...revoke,body:verdict("FAIL",HEAD,"Claude.primary")},pass]).ok,false,"another verdict cannot revoke");
+});
+
+test("#268 deploy gate refuses unresolved exact-main FAIL even when PR head passes", async (t) => {
+  const GOOD="0".repeat(40), MAIN="4".repeat(40), PR_HEAD="b".repeat(40);
+  const pulls={[MAIN]:[{number:7,state:"closed",merged_at:"x",base:{ref:"main"},head:{sha:PR_HEAD}}]};
+  const mainFail={id:201,...comment(verdict("FAIL",MAIN,"Claude.primary"),"o",T0)};
+  const headPass={id:202,...comment(verdict("PASS",PR_HEAD),"o",T1)};
+  const newerMainPass={id:203,...comment(verdict("PASS",MAIN,"Claude.regression"),"o",T2)};
+  for (const list of [[mainFail,headPass],[mainFail,headPass,newerMainPass]]) {
+    deployMock(t,{lastGood:GOOD,commits:{[MAIN]:GOOD},pulls,comments:{7:list}});
+    try {
+      const result=await verifyMainAudit({token:"t",repo:"o/r",sha:MAIN});
+      assert.equal(result.ok,false);
+      assert.match(result.reasons.join(" "),/FAIL IDs 201/);
+    } finally { t.mock.restoreAll(); }
+  }
+});
+
+
+test("#268 null-app provenance and invalid FAIL records cannot authorize revocation", () => {
+  const fail = {id:101,...comment(verdict("FAIL",HEAD,"Claude.primary"),OWNER,T0)};
+  const pass = {id:104,...comment(verdict("PASS",HEAD,"Claude.regression"),OWNER,T2)};
+  const revoke = {id:102,...comment("AUDIT-REVOKE: 101 " + HEAD + " auditor=Claude.primary reason=Resolved",OWNER,T1)};
+  const forgedOwner = {id:103,...comment("AUDIT-REVOKE: 101 " + HEAD + " auditor=Owner reason=Claimed owner",OWNER,T1,T1,null)};
+  const durable = [{context:AUDIT_FAIL_CONTEXT,description:"FAIL " + T0 + " id=101 auditor=Claude.primary app="+CLAUDE_APP_ID}];
+  const audit = (comments, statuses=[])=>evaluateAuditVerdict({comments,owner:OWNER,headSha:HEAD,auditFailStatuses:parseAuditFailStatuses(statuses)});
+  assert.equal(audit([fail,forgedOwner,pass]).ok,false);
+  assert.equal(audit([forgedOwner,pass],durable).ok,false,"null stamp cannot revoke a deleted FAIL");
+  assert.equal(audit([{...fail,created_at:undefined,updated_at:undefined},revoke,pass]).ok,false);
+  assert.equal(audit([{...fail,updated_at:undefined},revoke,pass]).ok,false);
+  assert.equal(audit([{...fail,performed_via_github_app:undefined},forgedOwner,pass]).ok,false);
+  assert.equal(audit([forgedOwner,pass],[{context:AUDIT_FAIL_CONTEXT,description:"FAIL "+T0+" id=101 auditor=Claude.primary app=unknown"}]).ok,false);
+  const nullFail={...fail,performed_via_github_app:null};
+  assert.equal(audit([nullFail,{...revoke,performed_via_github_app:null},pass]).ok,false,"null stamp is not an identifiable originating app for FAIL");
+  assert.equal(audit([fail,{...revoke,id:99},pass]).ok,false,"later date but earlier ID is invalid");
+  assert.deepEqual(auditFailRecordsFromComments([{...fail,created_at:undefined,updated_at:undefined}],OWNER),[{sha:HEAD,createdAt:"unknown"}]);
+});
+
+test("#268 whole-main recovery with readable history but absent PASS remains distinct from FAIL", async (t) => {
+  const GOOD="0".repeat(40), PRIOR="1".repeat(40), MAIN="2".repeat(40), PRIOR_HEAD="c".repeat(40), HEAD_NOW="b".repeat(40);
+  const pulls={
+    [PRIOR]:[{number:1,state:"closed",merged_at:"x",base:{ref:"main"},head:{sha:PRIOR_HEAD}}],
+    [MAIN]:[{number:2,state:"closed",merged_at:"x",base:{ref:"main"},head:{sha:HEAD_NOW}}]
+  };
+  const base={lastGood:GOOD,commits:{[PRIOR]:GOOD,[MAIN]:PRIOR},pulls};
+  const mainPass={id:205,...comment(verdict("PASS",MAIN),"o",T2)};
+  const priorFail={id:201,...comment(verdict("FAIL",PRIOR_HEAD,"Claude.primary"),"o",T0)};
+  const priorMainFail={id:202,...comment(verdict("FAIL",PRIOR,"Claude.primary"),"o",T0)};
+  const currentHeadFail={id:203,...comment(verdict("FAIL",HEAD_NOW,"Claude.primary"),"o",T0)};
+  const recordedFail={context:AUDIT_FAIL_CONTEXT,description:"FAIL "+T0+" id=201 auditor=Claude.primary app="+CLAUDE_APP_ID};
+  const cases=[
+    [{2:[mainPass]}, {},true],
+    [{1:[priorFail],2:[mainPass]}, {},false],
+    [{1:[priorMainFail],2:[mainPass]}, {},false],
+    [{2:[currentHeadFail,mainPass]}, {},false],
+    [{2:[mainPass]}, {[HEAD_NOW]:[recordedFail]},false],
+    [{2:[mainPass]}, {[PRIOR_HEAD]:[recordedFail]},false],
+    [{2:[mainPass]}, {[PRIOR]:[recordedFail]},false],
+  ];
+  for (const [comments,statuses,ok] of cases) {
+    deployMock(t,{...base,comments,statuses});
+    try { const result=await verifyMainAudit({token:"t",repo:"o/r",sha:MAIN});assert.equal(result.ok,ok,result.reasons.join("; ")); }
+    finally { t.mock.restoreAll(); }
   }
 });
 

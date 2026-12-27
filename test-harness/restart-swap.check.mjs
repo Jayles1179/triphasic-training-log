@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Restart day, old-plan cleanup and the Swap exercise button on the set card
 // (Jason, 2026-12-13). Drives the REAL app (served by ../local-preview.mjs
 // from the production build) in jsdom.
@@ -58,7 +59,7 @@ try {
   const doc = window.document;
   const click = el => el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
   const takeover = () => doc.body.classList.contains("cga-takeover");
-  const journal = () => nodeFetch(origin + "/api/journal", { headers: { Origin: origin } }).then(r => r.json());
+  const journal=()=>httpFixture(origin).journal("",{headers:{Origin:origin}}).then(r=>r.json());
   await until(() => doc.querySelector("#start-workout"), 8000);
 
   // --- Old-plan cleanup: a day started before 8-week cycles, nothing logged ---
@@ -107,8 +108,25 @@ try {
   click(resetInFocus());
   await until(() => /Tap again/.test(resetInFocus()?.textContent ?? ""));
   check("the first tap only arms it", !!window.eval("state").sessions["0-0"]);
+  const restWasRunning = !!window.eval("activeRest") && !window.eval("activeRest.finished");
   click(resetInFocus());
   await until(() => !window.eval("state").sessions["0-0"]);
+  check("Reset workout inside Workout settings releases the modal scroll lock",
+    !doc.body.classList.contains("cga-modal-open") && doc.body.style.top === "" && !doc.getElementById("cga-settings-modal"),
+    `locked=${doc.body.classList.contains("cga-modal-open")} top=${doc.body.style.top} dialog=${!!doc.getElementById("cga-settings-modal")}`);
+  const resetFocus = doc.activeElement;
+  const resetStart = doc.querySelector("#start-workout");
+  check("Reset workout moves focus to the visible Start workout control",
+    !!resetStart && resetFocus === resetStart && !resetStart.hidden && resetStart.textContent.trim() === "Start workout" &&
+    !resetStart.closest("[hidden]"),
+    `active=${resetFocus?.id || resetFocus?.tagName} start=${resetStart?.textContent?.trim()}`);
+  check("Reset workout from settings with a running rest clears the rest and returns the dock to idle",
+    restWasRunning && !window.eval("activeRest") && window.eval("restedSets").size === 0 &&
+    doc.querySelector("#rest-label")?.textContent === "Rest timer" && doc.querySelector("#timer")?.textContent === "0:00" &&
+    doc.querySelector("#rest-chips")?.hidden === true && doc.querySelector("#stop-rest")?.hidden === true &&
+    !doc.querySelector(".workout-panel")?.classList.contains("cga-rest-active") &&
+    !doc.querySelector(".workout-clock")?.classList.contains("rest-expired"),
+    `before=${restWasRunning} activeRest=${!!window.eval("activeRest")} restLabel=${doc.querySelector("#rest-label")?.textContent}`);
   await sleep(1500);
   const saved = await journal();
   check("the second tap clears the day here and on the server",

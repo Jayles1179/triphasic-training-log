@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Furnace UI check: drives the REAL built worker + app in jsdom, the
 // way render-diff-forge.mjs does, through the whole member flow —
@@ -55,13 +56,13 @@ async function loadApp(cookie, readySelector) {
   if (!(await until(() => (readySelector.includes("data-rpe-checkin") ? openDetailedPreflight(dom.window.document) : dom.window.document.querySelector(readySelector))))) throw new Error("no render " + readySelector);
   return dom;
 }
-const journal = async cookie => (await (await fetch(origin + "/api/journal", { headers: { Cookie: cookie } })).json()).sessions ?? {};
+const journal = async cookie => (await (await httpFixture(origin).journal(cookie)).json()).sessions ?? {};
 async function waitFor(fn, timeout = 9000, step = 50) {
   const start = Date.now();
   while (Date.now() - start < timeout) { if (await fn()) return true; await sleep(step); }
   return fn();
 }
-const patch = async (cookie, body) => fetch(origin + "/api/journal", {
+const patch = async (cookie, body) => httpFixture(origin).journal(cookie, {
   method: "PATCH", headers: { Cookie: cookie, "Content-Type": "application/json", Origin: origin },
   body: JSON.stringify(body)
 });

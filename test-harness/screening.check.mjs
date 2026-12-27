@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Member safety screening + age gate checks (Phase 1, Card 1).
 //
 // Three layers, all against the real shipped code:
@@ -180,7 +181,11 @@ async function call(path, { method = "GET", cookie, form, jsonBody } = {}) {
   let body;
   if (form) { headers["content-type"] = "application/x-www-form-urlencoded"; body = new URLSearchParams(form).toString(); }
   if (jsonBody !== undefined) { headers["content-type"] = "application/json"; body = JSON.stringify(jsonBody); }
-  const response = await fetch(origin + path, { method, headers, body, redirect: "manual" });
+  if(cookie&&(jsonBody!==undefined||form))headers.Origin=origin;
+  const init={method,headers,body,redirect:"manual"};
+  const response=cookie&&path==="/api/screening"
+    ?await httpFixture(origin).authorized(cookie,path,init,"account")
+    :await fetch(origin+path,init);
   return { status: response.status, text: await response.text(), headers: response.headers };
 }
 async function createMember(name, program) {

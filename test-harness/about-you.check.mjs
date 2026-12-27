@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // "About you" profile (master mandate §1).
 //
 //  (A) the shared rules in web/profile-rules.js: validation, metric storage,
@@ -101,7 +102,11 @@ async function call(path, { method = "GET", cookie, form, jsonBody, referer } = 
   let body;
   if (form) { headers["content-type"] = "application/x-www-form-urlencoded"; body = new URLSearchParams(form).toString(); }
   if (jsonBody !== undefined) { headers["content-type"] = "application/json"; body = JSON.stringify(jsonBody); }
-  const response = await fetch(origin + path, { method, headers, body, redirect: "manual" });
+  if(cookie&&jsonBody!==undefined)headers.Origin=origin;
+  const init={method,headers,body,redirect:"manual"};
+  const response=cookie&&(/^\/api\/(profile|screening)(?:[?]|$)/.test(path))
+    ?await httpFixture(origin).authorized(cookie,path,init,"account")
+    :await fetch(origin+path,init);
   return { status: response.status, text: await response.text(), headers: response.headers };
 }
 async function member(name, program) {
@@ -207,7 +212,7 @@ try {
   window.dispatchEvent(new window.Event("focus"));
   doc.querySelector("#cga-about-form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
   check("saving returns the member to Workouts", await until(() => window.location.hash === "#workouts" && !doc.querySelector("#cga-about-form")));
-  const live = await (await nodeFetch(appOrigin + "/api/profile")).json();
+  const live=await (await httpFixture(appOrigin).authorized("","/api/profile",{},"account")).json();
   check("the server stored the profile in metric", live.profile?.heightCm === 180.3 && live.profile?.weightKg === 81.6 && live.profile?.birthYear === 1975);
   check("the workout-page prompt goes away once answered", !doc.querySelector(".cga-about-prompt"));
   check("the readiness check-in's work tier follows the answer", window.eval("typeof cgaJobTier === 'function' ? cgaJobTier() : 3") === 3);

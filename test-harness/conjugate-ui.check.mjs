@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 // Conjugate end to end through the real worker + app shell (jsdom):
 // the station lists Conjugate and creates a member on it, the member
@@ -60,12 +61,12 @@ async function signin(pin) {
   });
   return res.headers.get("set-cookie").split(";")[0];
 }
-const patch = (cookie, body) => fetch(origin + "/api/journal", {
+const patch = (cookie, body) => httpFixture(origin).journal(cookie, {
   method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie, Origin: origin },
   body: JSON.stringify(body)
 });
 const journal = async cookie =>
-  (await (await fetch(origin + "/api/journal", { headers: { Cookie: cookie } })).json()).sessions ?? {};
+  (await (await httpFixture(origin).journal(cookie)).json()).sessions ?? {};
 
 async function loadApp(cookie, selector) {
   const nodeFetch = globalThis.fetch, nodeClone = globalThis.structuredClone;
@@ -101,10 +102,10 @@ try {
   // would, and the training flow below runs on her cleared status.
   check("the new member's shell carries the unscreened screening state",
     shell.includes('name="screening"') && shell.includes("unscreened"));
-  const screened = await (await fetch(origin + "/api/screening", {
-    method: "POST", headers: { "Content-Type": "application/json", Cookie: memberCookie },
+  const screened = await (await httpFixture(origin).authorized(memberCookie,"/api/screening", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: memberCookie, Origin: origin },
     body: JSON.stringify({ birthYear: 1990, underage: false, answers: [false, false, false, false, false, false, false], attested: true })
-  })).json();
+  },"account")).json();
   check("the member clears screening with all-no answers, so the flow below runs uncapped",
     screened.status === "cleared");
 
@@ -144,9 +145,10 @@ try {
   check("the weak point leads: RDL first with the extra set (5 sets)",
     doc.querySelectorAll("input[data-exercise='conj-rdl'][data-field='load']").length === 5);
   doc.querySelector("[data-info-tip='conj-me']").click();
-  await until(() => viewText().includes("Heavy work: you add weight set by set"));
+  await until(() => doc.querySelector("#cga-info-modal")?.textContent.includes("Heavy work: you add weight set by set"));
   check("the Max Effort explainer is the design's verbatim text",
-    viewText().includes("Heavy work: you add weight set by set until you reach the heaviest clean lift you can do today. That's what builds top-end strength."));
+    doc.querySelector("#cga-info-modal")?.textContent.includes("Heavy work: you add weight set by set until you reach the heaviest clean lift you can do today. That's what builds top-end strength."));
+  doc.querySelector("#cga-info-modal [data-cga-modal-close]")?.click();
 
   // --- Log the ramp: clean work to 295 x 3, then two misses at 315 ------------
   const setInput = (key, index, field, value) => {

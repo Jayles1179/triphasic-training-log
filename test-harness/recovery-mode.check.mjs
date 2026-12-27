@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {JSDOM} from "jsdom";
+import {mockJournalResponse} from "./mock-journal-response.mjs";
 
 export async function checkRecoveryMode(html, origin, {screened = false} = {}) {
   let remote = {sessions:{}, conditioning:{}};
@@ -15,8 +16,10 @@ export async function checkRecoveryMode(html, origin, {screened = false} = {}) {
       window.structuredClone = structuredClone;
       window.fetch = async (path, init) => {
         if (path !== "/api/journal") return new Response(null, {status:404});
-        if (init?.method === "PATCH") remote = window.mergeJournal(remote, JSON.parse(init.body));
-        return Response.json(remote);
+        return mockJournalResponse(window,remote,init,patch=>{
+          remote=window.mergeJournal(remote,patch);
+          return remote;
+        });
       };
     }
   });

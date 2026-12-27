@@ -129,17 +129,23 @@
       ],
       "slug": "alactic-rowing-sprints-7d3479da",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-alactic-rowing-sprints-7d3479da.webp",
-      "sha256": "0d49579e7e6cdef2edc79549855ca8cf647dde5eb50dd28271ad853e3ad95702",
-      "bytes": 10292,
-      "width": 960,
-      "height": 640,
+      "sha256": "d9867eccff843fc22d2582715e675444b24bbef3021b32b1f80a58c81fb69a14",
+      "bytes": 66194,
+      "width": 1200,
+      "height": 600,
       "left": "Catch",
       "right": "Finish",
       "cue": "Drive with legs first, then open the hips and pull the handle toward your ribs. Return in reverse order.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Legs close to straight at the finish, hips on the seat, shoe strapped to the plate, handle at the lower ribs.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020586635"
+      }
     },
     {
       "id": 7,
@@ -328,17 +334,23 @@
       ],
       "slug": "band-pallof-press-f13e1c32",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-band-pallof-press-f13e1c32.webp",
-      "sha256": "c069578a8e2e0058f7aa7edbd55aa10e39f38524cfe176cfd233cf9c8a854c51",
-      "bytes": 10118,
-      "width": 960,
-      "height": 640,
+      "sha256": "b963ab08bd678440c6969cf51bd2ffa493f5f0b1b21d503a2a5db5a58abd732a",
+      "bytes": 63588,
+      "width": 1200,
+      "height": 600,
       "left": "Handle close",
       "right": "Press straight out",
       "cue": "Do not let the cable or band rotate your trunk.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Band pulls sideways, arms press forward, trunk square; finish hands slightly past centre but well inside the shoulders.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020586635"
+      }
     },
     {
       "id": 16,
@@ -465,17 +477,23 @@
       ],
       "slug": "band-row-ecdcae26",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-band-row-ecdcae26.webp",
-      "sha256": "f26cad0b6f66d0dde0a311e1a15ebcc5562c328aadc8c0e64505b4d441c22b88",
-      "bytes": 11804,
-      "width": 960,
-      "height": 640,
+      "sha256": "83589f62741cb9f4d8523f603db32efe6f27ba7f14d2bf1f6bfc7ac5449dae6c",
+      "bytes": 96328,
+      "width": 1200,
+      "height": 600,
       "left": "Reach forward or down",
       "right": "Pull elbow back",
       "cue": "Maintain a steady torso; pull through the elbow and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Chest-height anchor, standing tall, arms long to elbows past the ribs; labels removed. Non-blocking: anchor slightly lower in the right frame.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020262596"
+      }
     },
     {
       "id": 22,
@@ -572,17 +590,23 @@
       ],
       "slug": "barbell-bench-press-1e520ed3",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-bench-press-1e520ed3.webp",
-      "sha256": "cc88705fa413ed4ae001902cbc20af5c7e5762681f4501d4800dd1dc31990f76",
-      "bytes": 16126,
-      "width": 960,
-      "height": 640,
+      "sha256": "e0bc93f8b4bdb809cd53853dcdd49b99784ff9fbc580f37d9bd060a4a391838f",
+      "bytes": 111508,
+      "width": 1200,
+      "height": 600,
       "left": "Lower to chest",
       "right": "Press up",
       "cue": "Lower the load with control and press above your chest without bouncing.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Blank head in both frames; bar at the chest, forearms vertical, feet planted to lockout over the shoulders.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020262596"
+      }
     },
     {
       "id": 27,
@@ -1207,17 +1231,23 @@
       ],
       "slug": "bodyweight-box-squat-c85efe7f",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-bodyweight-box-squat-c85efe7f.webp",
-      "sha256": "ac1dbab2c920cc961120cb61770074d5fe27d17b68d4bb379220927c3a1b7522",
-      "bytes": 11354,
-      "width": 960,
-      "height": 640,
+      "sha256": "586fc711b35776d4e9d8167ebad1f5cd6859e7d8abd53c8dde5008d0fcbb182d",
+      "bytes": 49154,
+      "width": 1200,
+      "height": 600,
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Stands tall in front of the box to hips back to the box, heels flat, chest up, arms forward; blank head.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8019881345"
+      }
     },
     {
       "id": 55,
@@ -1275,17 +1305,23 @@
       ],
       "slug": "bodyweight-squat-52021c0b",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-bodyweight-squat-52021c0b.webp",
-      "sha256": "5d92ae3fa73883689092e698dd97db922f4aa43155f3ecfa3dbce552a7e09065",
-      "bytes": 9980,
-      "width": 960,
-      "height": 640,
+      "sha256": "40f5b0e555760efbfefc042b598b0877207611757a6514f9f96106d3e92ffbc3",
+      "bytes": 56660,
+      "width": 1200,
+      "height": 600,
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Tall with arms forward to thighs about parallel, heels flat, chest up, knees over the feet.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020271444"
+      }
     },
     {
       "id": 58,
@@ -2998,17 +3034,23 @@
       ],
       "slug": "easy-spin-69a1038f",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 6,
       "asset": "production-source/media/cga-photo-easy-spin-69a1038f.webp",
-      "sha256": "2e708ce6aa2b0e013531c14585ad4850c7946a6622191edcdb32d9abe9f15118",
-      "bytes": 11276,
-      "width": 960,
-      "height": 640,
+      "sha256": "f465aaf403dde6d3983d6928c5425b8b18f87f500678bf5bb573f4a9c9b59f85",
+      "bytes": 125238,
+      "width": 1200,
+      "height": 600,
       "left": "Pedal down",
       "right": "Alternate legs",
       "cue": "Keep a smooth pedal stroke and follow the planned effort and recovery.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Seated in both frames, legs alternate, slight knee bend at the bottom; partly hidden far foot accepted.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020262596"
+      }
     },
     {
       "id": 133,
@@ -4791,17 +4833,23 @@
       ],
       "slug": "light-treadmill-walk-5ffa4854",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-light-treadmill-walk-5ffa4854.webp",
-      "sha256": "2d146b78b791415daa4da8a7175eefb0f034c15eb601e8f88dcc181e1845840e",
-      "bytes": 13530,
-      "width": 960,
-      "height": 640,
+      "sha256": "5a0736eee4b2470449bea597703c8addbdc4c326ddd1f35e329ea669dc495352",
+      "bytes": 81412,
+      "width": 1200,
+      "height": 600,
       "left": "First stride",
       "right": "Next stride",
       "cue": "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Flat belt, relaxed stride, opposite arm and leg, sides swap between frames.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020262596"
+      }
     },
     {
       "id": 212,
@@ -5326,17 +5374,23 @@
       ],
       "slug": "pallof-press-76481480",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 10,
       "asset": "production-source/media/cga-photo-pallof-press-76481480.webp",
-      "sha256": "6fd5497c1f74e9878959e3d5171ca63ad226f265fb6e7bed3db549030becb6f6",
-      "bytes": 10188,
-      "width": 960,
-      "height": 640,
+      "sha256": "d7a056bd10f584b05c68453064ba5e0ad462b048c9870edd8dd7ccde55efd236",
+      "bytes": 62938,
+      "width": 1200,
+      "height": 600,
       "left": "Handle close",
       "right": "Press straight out",
       "cue": "Do not let the cable or band rotate your trunk.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Front view, machine to the side, hands on the breastbone line in both frames, arms reaching to the camera, shoulders and hips square.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020586635"
+      }
     },
     {
       "id": 236,
@@ -5751,17 +5805,23 @@
       ],
       "slug": "prone-w-raise-fd498ff2",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 11,
       "asset": "production-source/media/cga-photo-prone-w-raise-fd498ff2.webp",
-      "sha256": "41526d98537ddd6b8e33ff00c599c016cac2622a260c91ee6513af4b7259d835",
-      "bytes": 11752,
-      "width": 960,
-      "height": 640,
+      "sha256": "ff3efd1fc7aa792b510be3677274cb9a185dd0eafd3685f8cc35c2fc0b7670eb",
+      "bytes": 58384,
+      "width": 1200,
+      "height": 600,
       "left": "Arms in position",
       "right": "Raise or sweep arms",
       "cue": "Lift gently from the shoulder blades without arching your back.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Face down with arms in a W on the floor to hands and forearms lifted, W kept, thumbs up, chest and head low, no back arch.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020095165"
+      }
     },
     {
       "id": 256,
@@ -7715,17 +7775,23 @@
       ],
       "slug": "steady-incline-walk-150caec7",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 14,
       "asset": "production-source/media/cga-photo-steady-incline-walk-150caec7.webp",
-      "sha256": "7df3bdc5c272de23ccc0e90df4fb3da604eda42c58dea3441991dda1d17a96e1",
-      "bytes": 13126,
-      "width": 960,
-      "height": 640,
+      "sha256": "eaa0e9648859cccc956c7ec2d55a993c2aa428ebab87068204bf461cd9a412b7",
+      "bytes": 88240,
+      "width": 1200,
+      "height": 600,
       "left": "First stride",
       "right": "Next stride",
       "cue": "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-24",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Clear incline, upright, hands off the rails, opposite arm and leg, sides swap between frames.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020262596"
+      }
     },
     {
       "id": 346,

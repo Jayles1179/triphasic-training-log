@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Reproduction + regression harness for the Triphasic Training Log "Done button" issue.
 // Drives the REAL app (served by ../local-preview.mjs from the production build)
 // inside jsdom. Run: node done-flow.test.mjs
@@ -230,7 +231,7 @@ async function functionalSuite(port) {
     check("(e) values and logged state survive timer ticks",
       field(window, 0, "load").value === "215" && statusOf(window, 0) === "Set logged");
     await until(() => synced(window));
-    const patch = await fetch(origin + "/api/journal", {
+    const patch = await httpFixture(origin).journal("", {
       method: "PATCH",
       headers: { Origin: origin, "Content-Type": "application/json" },
       body: JSON.stringify({ sessions: { "0-1": { note: "harness-probe" } } })

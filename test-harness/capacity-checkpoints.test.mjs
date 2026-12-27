@@ -158,3 +158,24 @@ test('same quota pool or missing provider capacity evidence stops checkpoint tra
  assert.equal((await h.run('handoff')).ok,false);h.patch=handoffProof(h);delete h.patch.triageInput.candidate.capacityEvidence;
  assert.equal((await h.run('handoff')).ok,false);assert.equal(h.state.owner,'Freebuff');
 });
+
+test('reducer prevents alias-hidden 401 and cross-issue or missing-issue 403 ownership transfers',async()=>{
+ for(const [reviewer,alias] of [['ChatGPT','Muse'],['Ren+Kilo','Ren'],['Claude','Claude']]) {
+  for(const code of [401,403]) for(const issue of [245,246,undefined]){
+   const h=harness({...base,reviewer});await prepare(h);
+   h.patch.reviewer.agent=reviewer;
+   h.patch.candidate.agent='Codex';h.patch.triageInput.candidate.agent='Codex';
+   h.patch.triageInput.failures=[{role:'auditor',agent:alias,issue,source:'audit channel',at:before,code}];
+   assert.equal((await h.run('handoff')).ok,false,JSON.stringify({reviewer,alias,code,issue}));
+   assert.equal(h.state.owner,'Freebuff');
+   const recovery={role:'auditor',agent:reviewer,source:'audit channel',at:time,confirmed:true,observed:true,verified:true};
+   for(const bad of [{agent:'Antigravity'},{source:'other'},{verified:false},{at:before}]){
+    h.patch.triageInput.recoveries=[{...recovery,...bad}];assert.equal((await h.run('handoff')).ok,false);
+   }
+   if(reviewer==='Ren+Kilo'){
+    h.patch.triageInput.recoveries=[{...recovery,agent:'Kilo'}];assert.equal((await h.run('handoff')).ok,false);
+   }
+   h.patch.triageInput.recoveries=[recovery];assert.equal((await h.run('handoff')).ok,true);assert.equal(h.state.owner,'Codex');
+  }
+ }
+});

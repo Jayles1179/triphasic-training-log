@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import {assertDemoOrKnownHold} from "./known-demo-hold-contract.mjs";
 const store = new Map();
 const ctx = vm.createContext({ console, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) } });
 for (const file of ["program-tut.js", "swaps.js", "exercise-videos.js", "conditioning.js", "tempo-bar.js"])
   vm.runInContext(readFileSync(new URL("../production-source/web/" + file, import.meta.url), "utf8"), ctx);
-const api = vm.runInContext("({getSession, rpeDeployPlan, rpeCheckinResult, swapChoices, journalExercises, CGATempoBar, videoFor: n => exerciseVideoURL(n)})", ctx);
+const api = vm.runInContext("({getSession, rpeDeployPlan, rpeCheckinResult, swapChoices, journalExercises, CGATempoBar, exerciseDemoHeld,exerciseDemoHolds,exerciseVideoPin,exerciseVideoURL,exerciseVideoEmbedURL,exercisePhotoFor,cgaPhotoDemonstrations,exerciseTechniqueCue,exerciseInlineDemoHTML,exerciseVideoLink,exerciseVideoButtonHTML})", ctx);
 let checks = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
 
@@ -20,13 +21,13 @@ for (let w = 0; w < 8; w++) for (const band of ["high", "mid", "low"]) {
     for (const e of s.exercises) {
       ok(/^\d+-\d+-\d+$/.test(e.tempo), `${e.name} tempo prescribed`);
       ok(e.sets >= 1 && e.sets <= 4, `${e.name} sets in range`);
-      ok(/^(https:\/\/|\/cga-(?:photo|demo|photoreal)-)/.test(api.videoFor(e.name) ?? ""), `${e.name} pinned demo`);
+      ok(assertDemoOrKnownHold(api,e.name), `${e.name} pinned demo or exact local safety hold`);
       const options = api.swapChoices(e);
       ok(options.length === 3, `${e.name} three swaps`);
       ok(options.some(o => !o.weighted), `${e.name} bodyweight fallback`);
       for (const o of options) {
         ok(o.tempo === e.tempo, `${o.name} inherits tempo`);
-        ok(/^(https:\/\/|\/cga-(?:photo|demo|photoreal)-)/.test(api.videoFor(o.name) ?? ""), `${o.name} pinned demo`);
+        ok(assertDemoOrKnownHold(api,o.name), `${o.name} pinned demo or exact local safety hold`);
       }
     }
   }
