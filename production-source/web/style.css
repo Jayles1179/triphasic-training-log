@@ -2194,3 +2194,5 @@ body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110p
 .cga-end-notes .cga-end-metric{min-height:0;padding:4px 5px;border-radius:8px}
 .cga-end-notes .cga-end-metric span{font-size:.55rem}
 .cga-end-notes .cga-end-metric strong{font-size:.85rem}
+/* Keyboard entry space: Finish yields while numeric entry is open (Refs #169) */
+body.cga-dock-keyboard.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){display:none!important}
