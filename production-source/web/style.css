@@ -2155,3 +2155,9 @@ html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .s
 html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel.cga-rest-active .set-card.up-next .cga-rest-next-label{color:#5B21B6}
 
 .workout-panel .workout-clock .cga-rest-controls #cga-stop-rest{flex:0 0 auto;white-space:nowrap;padding-inline:12px}
+@media(max-width:460px){
+  .workout-panel .workout-clock .cga-rest-controls{gap:4px}
+  .workout-panel .workout-clock .cga-rest-controls .button{min-height:44px;padding-inline:6px;font-size:.85rem}
+  .workout-panel .workout-clock .cga-rest-controls #cga-stop-rest{padding-inline:8px}
+  .workout-panel .workout-clock .cga-dock-more>summary{min-height:44px;padding-inline:6px;font-size:.85rem}
+}
