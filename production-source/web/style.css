@@ -2139,3 +2139,14 @@ html[data-program="megan"] .cga-rpe-choice[data-zone="max"][aria-pressed="true"]
 html[data-program="megan"] .cga-rpe-picker[data-above-limit="true"] .cga-rpe-choice[aria-pressed="true"]{background:#B45309;border-color:#B91C1C;color:#FFFFFF}
 html[data-program="megan"] .cga-rpe-picker[data-above-limit="true"] .cga-rpe-plain{color:#92400E}
 html[data-program="megan"] .cga-photo-image,html[data-program="megan"] .inline-demo-poster{background:#2E2235}
+.workout-panel .workout-clock .cga-rest-controls{flex-wrap:wrap}
+.workout-panel .workout-clock .cga-rest-controls .button{flex:1 1 44px;min-width:44px}
+html[data-program="megan"] .workout-panel .set-card.up-next .log-row label,
+html[data-program="megan"] .workout-panel .set-card.up-next .field-label,
+html[data-program="megan"] .workout-panel .set-card.up-next figcaption,
+html[data-program="megan"] .workout-panel .set-card.up-next .set-target .set-kind,
+html[data-program="megan"] .workout-panel .set-card.up-next .set-footer .muted{color:#4A3A5E}
+html[data-program="megan"] .workout-panel .set-card.up-next .info-tip-button,
+html[data-program="megan"] .workout-panel .set-card.up-next .cga-rest-next-label{color:#5B21B6}
+html[data-program="megan"] .workout-panel .set-card.up-next .technique summary,
+html[data-program="megan"] .workout-panel .set-card.up-next .cga-skip-set{color:#2E2235}
