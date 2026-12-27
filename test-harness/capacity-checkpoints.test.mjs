@@ -179,3 +179,28 @@ test('reducer prevents alias-hidden 401 and cross-issue or missing-issue 403 own
   }
  }
 });
+
+test('resume holds alias-hidden 429/500 and shared failures until complete actor recovery',async()=>{
+ for(const [reviewer,aliases] of [['ChatGPT',['Muse','ChatGPT/Muse']],['Ren+Kilo',['Ren','Kilo','Ren+Kilo']]]){
+  for(const agent of aliases) for(const code of [401,403,429,500]){
+   const h=harness({...base,reviewer});await prepare(h);
+   h.patch.reviewer.agent=reviewer;
+   h.patch.candidate.agent='Codex';h.patch.triageInput.candidate.agent='Codex';
+   const failure={...h.state,role:'auditor',agent,source:'audit channel',code,at:before};
+   h.patch.triageInput.failures=[failure];
+   assert.equal((await h.run('handoff')).ok,false,JSON.stringify({reviewer,agent,code}));
+   const recovery={...failure,agent:reviewer,at:time,confirmed:true,observed:true,verified:true};
+   for(const bad of [{agent:'Unknown'},{source:'other'},{verified:false},{observed:false},{at:before}]){
+    h.patch.triageInput.recoveries=[{...recovery,...bad}];assert.equal((await h.run('handoff')).ok,false);
+   }
+   if(agent==='Ren+Kilo') for(const member of ['Ren','Kilo']){
+    h.patch.triageInput.recoveries=[{...recovery,agent:member}];assert.equal((await h.run('handoff')).ok,false);
+   }
+   if(code===429||code===500){
+    h.patch.triageInput.recoveries=[];h.patch.triageInput.failures=[{...failure,issue:undefined}];assert.equal((await h.run('handoff')).ok,false);
+    h.patch.triageInput.failures=[failure];
+   }
+   h.patch.triageInput.recoveries=[recovery];assert.equal((await h.run('handoff')).ok,true);assert.equal(h.state.owner,'Codex');
+  }
+ }
+});

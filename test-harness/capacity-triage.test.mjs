@@ -133,3 +133,30 @@ test('reviewer aliases and 403 across issue boundaries hold until same-channel v
   }
  }
 });
+
+test('alias failures across startup codes and full-member recovery coverage',()=>{
+ const x=fixtures(219);
+ x.checkpoint={...x.pr,verified:true,at:a,ref:'verified-checkpoint'};
+ x.release={...x.pr,by:'Freebuff',explicit:true,at:b,checkpointRef:x.checkpoint.ref};
+ for(const [reviewer,aliases] of [['ChatGPT',['Muse','ChatGPT/Muse']],['Ren+Kilo',['Ren','Kilo','Ren+Kilo']]]){
+  x.claim.reviewer=reviewer;
+  x.candidate={...x.pr,agent:'Codex',eligible:true,idle:true,ack:true,ackAt:c,independentReviewer:reviewer,capacityEvidence:{verified:true,available:true,poolId:'2'.repeat(64),at:c}};
+  for(const agent of aliases) for(const code of [401,403,429,500]){
+   const failure={...x.pr,role:'auditor',agent,source:'audit channel',at:a,code};
+   const base={...x,failures:[failure]};
+   const status=code===429?'audit_channel_quota_limited':code===500?'unknown':'audit_channel_auth_blocked';
+   assert.equal(triage(base).status,status);
+   const recovery={...failure,agent:reviewer,at:b,confirmed:true,observed:true,verified:true};
+   for(const bad of [{agent:'Unknown'},{source:'other'},{verified:false},{observed:false},{at:a}])
+    assert.equal(triage({...base,recoveries:[{...recovery,...bad}]}).status,status);
+   if(agent==='Ren+Kilo') for(const member of ['Ren','Kilo'])
+    assert.equal(triage({...base,recoveries:[{...recovery,agent:member}]}).status,status);
+   assert.equal(triage({...base,recoveries:[recovery]}).status,'handoff_ready');
+   if(code===429||code===500){
+    assert.equal(triage({...base,failures:[{...failure,issue:undefined}]}).status,'unknown');
+    assert.equal(triage({...base,failures:[{...failure,head:'b'.repeat(40)}]}).status,'unknown');
+    assert.equal(triage({...base,failures:[{...failure,issue:246}]}).status,'handoff_ready');
+   }
+  }
+ }
+});
