@@ -2171,3 +2171,8 @@ body.cga-dock-keyboard .workout-panel .workout-clock>div:first-child span,
 body.cga-dock-keyboard .workout-panel .workout-clock .banner-rest span{font-size:.68rem}
 body.cga-dock-keyboard .workout-panel .workout-clock output{font-size:1.02rem}
 body.cga-dock-keyboard .workout-panel .workout-clock .cga-dock-more-panel{max-height:min(28dvh,170px)}
+
+.cga-finish-bottom{display:block;width:calc(100% - 28px);margin:14px auto calc(14px + env(safe-area-inset-bottom,0px));min-height:60px;font-size:1.08rem;font-weight:900;letter-spacing:.04em;border-radius:14px;background:var(--cga-v2-orange);border:2px solid var(--cga-v2-orange);color:#0B1A2B;order:90}
+html[data-program="megan"] .cga-finish-bottom{background:#9333EA;border-color:#9333EA;color:#FFFFFF}
+body.cga-takeover .workout-panel .cga-finish-bottom{flex:0 0 auto}
+body.cga-dock-keyboard .cga-finish-bottom{display:none}

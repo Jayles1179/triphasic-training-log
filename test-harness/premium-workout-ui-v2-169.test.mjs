@@ -43,6 +43,9 @@ test("correction 1+5 unit: Workout label, -30/+30, Stop rest vs Ready, honest ef
   assert.doesNotMatch(app,/Help with this set<\/small>\$\{cgaLiveTimerChipHTML/,"Coach summary must not duplicate the open-handler chip");
   assert.match(videos,/cgaLiveTimerChipHTML/,"demo panel carries live chip");
   assert.doesNotMatch(app+videos,/#111 badge|>#111</);
+  assert.match(app,/FINISH WORKOUT/,"bold bottom finish");
+  assert.doesNotMatch(app,/End or pause this workout/,"no intermediate chooser");
+  assert.match(app,/Workout summary/,"one tap to summary");
 });
 
 test("correction 5 unit: -30s adjust clamps at zero, never negative",()=>{

@@ -3002,12 +3002,7 @@ let cgaAnnouncedKey=null; // the set card most recently announced by spoken cues
 let cgaSettingsOpen=false;
 let cgaFinishedAt=0;
 function cgaBarMenusHTML(record) {
-  const finishMenu=cgaFinishMenu ? `<div class="cga-finish-menu" role="group" aria-label="Finish options">
-      <p class="cga-menu-title">End or pause this workout?</p>
-      <button type="button" class="button" data-cga-menu-pause>Pause workout<small>Keeps your sets, your place and the clock. Resume any time.</small></button>
-      <button type="button" class="button primary" data-cga-menu-finish>Finish workout<small>Review today's sets, then confirm to log the session.</small></button>
-      <button type="button" class="button" data-cga-menu-continue>Continue training</button>
-    </div>` : "";
+  const finishMenu="";
   const settings=cgaSettingsOpen ? `<dialog class="cga-modal cga-settings-dialog" id="cga-settings-modal" aria-labelledby="cga-settings-title" aria-modal="true" tabindex="-1">
     <div class="cga-modal-shell">
       <div class="cga-modal-head"><h2 id="cga-settings-title">Workout settings</h2>
@@ -3039,7 +3034,7 @@ function cgaCloseSettingsModal(restoreFocus=true){
   if (gear) gear.setAttribute("aria-expanded","false");
 }
 function cgaBarRowHTML() {
-  return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button><button type="button" class="button" data-cga-finish aria-expanded="${cgaFinishMenu}">Finish</button></div>`;
+  return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button></div>`;
 }
 
 // ---- End-of-workout screens (Jason, 2026-12-21) --------------------------
@@ -3101,6 +3096,20 @@ function cgaPaintEndFlow(panel) {
       panel.append(banner);
     }
   } else banner?.remove();
+  let finishBottom=panel.querySelector("#cga-finish-bottom");
+  if (!record.finished) {
+    if (!finishBottom) {
+      finishBottom=document.createElement("button");
+      finishBottom.type="button"; finishBottom.id="cga-finish-bottom";
+      finishBottom.className="button cga-finish-bottom";
+      finishBottom.setAttribute("data-cga-finish","");
+      finishBottom.setAttribute("data-cga-menu-finish","");
+      finishBottom.textContent="FINISH WORKOUT";
+      const progress=panel.querySelector("details.workout-momentum");
+      if (progress) progress.before(finishBottom); else panel.append(finishBottom);
+    }
+    finishBottom.hidden=!!cgaEndStage;
+  } else finishBottom?.remove();
   let screen=panel.querySelector("#cga-end-screen");
   if (!cgaEndStage) { screen?.remove(); return; }
   if (screen && screen.dataset.stage!==cgaEndStage) { screen.remove(); screen=null; }
@@ -3120,10 +3129,10 @@ function cgaPaintEndFlow(panel) {
         <div class="cga-end-head">
           <button type="button" class="button cga-end-back" data-cga-end-back aria-label="Back to workout to review or change a set"><span aria-hidden="true">←</span> Back to workout</button>
           <p class="cga-end-eyebrow">${allDone ? "✓ Workout complete" : "Finish workout"}</p>
-          <h2 id="cga-end-title" tabindex="-1">Session notes</h2>
-          <p class="cga-end-sub">${escapeHTML(session.name)} — how did it go? Notes save as you type.</p>
+          <h2 id="cga-end-title" tabindex="-1">Workout summary</h2>
+          <p class="cga-end-sub">${escapeHTML(session.name)} — review your session, add Session notes (save as you type), then confirm to log it. Back keeps everything as-is.</p>
         </div>
-        <div class="cga-end-scroll"><div class="cga-end-body"></div></div>
+        <div class="cga-end-scroll"><div class="cga-end-metrics">${cgaEndSummaryMetrics(record).metrics.map(([label,value,tone])=>`<div class="cga-end-metric" data-tone="${tone}"><span>${label}</span><strong>${escapeHTML(value)}</strong></div>`).join("")}</div><div class="cga-end-body"></div></div>
       </div>`;
     } else {
       const {summary,metrics}=cgaEndSummaryMetrics(record);
@@ -4590,9 +4599,9 @@ view.addEventListener("click",event=>{
     return;
   }
   if (button.hasAttribute("data-cga-finish")) {
-    cgaFinishMenu=!cgaFinishMenu; cgaSettingsOpen=false;
+    cgaSettingsOpen=false;
+    cgaOpenEndNotes();
     cgaApplyWorkoutFocus(false);
-    view.querySelector(cgaFinishMenu ? "[data-cga-menu-continue]" : "[data-cga-finish]")?.focus({preventScroll:true});
     return;
   }
   if (button.hasAttribute("data-cga-settings")) {
