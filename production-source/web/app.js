@@ -1220,9 +1220,9 @@ function workoutClockHTML(record) {
       <button type="button" class="button" data-rest-action="pause" aria-label="Pause rest">Pause</button>
       <button type="button" class="button" data-rest-action="reset" aria-label="Reset prescribed rest">Reset</button>
       <button type="button" class="button" data-rest-action="adjust" data-rest-delta="30000" aria-label="Add 30 seconds">+30</button>
-      <button type="button" class="button" id="cga-stop-rest" data-rest-stop>Stop rest</button>
       <button type="button" class="button clock-reset" id="stop-rest" data-rest-ready hidden>Ready</button>
       <details class="cga-dock-more"><summary>More</summary><div class="cga-dock-more-panel">
+        <button type="button" class="button" id="cga-stop-rest" data-rest-stop>Stop rest</button>
         <div class="cga-dock-more-head"><strong>Rest options</strong><button type="button" class="button cga-dock-more-close" data-cga-dock-more-close aria-label="Close rest options">Close</button></div>
         <div class="rest-chips" id="rest-chips" hidden>
           <button type="button" class="rest-chip" data-rest-chip="30">30</button>
