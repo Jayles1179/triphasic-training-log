@@ -1,0 +1,33 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
+const script=process.env.CGA_POSE_PREFLIGHT_TEST_PATH ?? fileURLToPath(new URL('../renderer/pose-preflight.py',import.meta.url));
+const make=(exercise,a,b)=>({exercise,units:'metres',axes:'X-lateral/Y-forward/Z-up',frames:[a,b],head_geometry:{kind:'featureless_rig',verified_mesh_sha256:'a'.repeat(64),facial_features:[],hair:false,ears:false}});
+const f=(points,geometry)=>({points,geometry});
+const evaluate=x=>{const p=spawnSync('python3',[script],{input:JSON.stringify(x),encoding:'utf8'});const r=JSON.parse(p.stdout);assert.equal(p.status,r.result==='hold'?2:0);return r};
+function pass(x){const r=evaluate(x);assert.equal(r.result,'geometry_pass_review_required',JSON.stringify(r));assert.equal(r.raster_face,'unknown_review_required');assert.equal(r.independent_review_required,true)}
+function fail(x,pattern){const r=evaluate(x);assert.equal(r.result,'hold');assert.match(r.failures.join(','),pattern)}
+const sides=['left','right'];
+const rowFrame=(start=false)=>f({pelvis_contact:[0,0,.4],left_hip:[-.1,0,.55],left_knee:[-.1,.4,.55],left_ankle:[-.1,start?.45:.83,start?.15:.55],right_hip:[.1,0,.55],right_knee:[.1,.4,.55],right_ankle:[.1,start?.45:.83,start?.15:.55]}, {seat:{center:[0,0,.35],half_extents:[.2,.2,.05]}});
+test('easy and steady row seat and extension',()=>{for(const key of ['Easy row','Steady row']){const x=make(key,rowFrame(true),rowFrame());pass(x);x.frames[0].points.pelvis_contact[2]=.65;fail(x,/row_seat/);x.frames[0]=rowFrame(true);x.frames[1].points.left_ankle=[-.1,.4,.2];fail(x,/knee_near_straight/)}});
+const bikeFrame=flip=>{const p={},g={};for(let i=0;i<2;i++){const side=sides[i],x=i===0?-.2:.2,y=i===flip?.2:.55;p[side+'_hand_contact']=[x,y,1.2];p[side+'_shoulder']=[x,0,1.4];g[side+'_moving_handle']={grip_center:[x,y,1.2]}}return f(p,g)};
+test('bike each moving handle and opposite phase',()=>{const x=make('Alactic bike sprints',bikeFrame(0),bikeFrame(1));pass(x);x.frames[0].points.left_hand_contact=x.frames[0].points.right_hand_contact;fail(x,/left_handle_contact/);x.frames=[bikeFrame(0),bikeFrame(0)];fail(x,/opposite_phases/)});
+const treadmillFrame=flip=>{const p={},r=8*Math.PI/180;for(let i=0;i<2;i++){const side=sides[i],x=i===0?-.12:.12,z=i===flip?0:.1;for(const [part,y] of [['heel',-.15],['toe',.1]])p[side+'_'+part]=[x,y,.2+y*Math.tan(r)+z]}return f(p,{deck:{center:[0,0,.2],incline_degrees:8,half_width:.35,half_length:.7,belt_forward_unit:[0,Math.cos(r),Math.sin(r)]}})};
+test('treadmill measured incline, belt bounds, contact',()=>{const x=make('Alactic treadmill sprints',treadmillFrame(0),treadmillFrame(1));pass(x);x.frames[0].geometry.deck.incline_degrees=0;fail(x,/incline/);x.frames[0]=treadmillFrame(0);x.frames[0].points.left_heel[0]=.5;fail(x,/inside_belt/)});
+// 0.50m torso, 0.42m thigh/shank. Solve the straight bridge
+// from shoulder joint height 0.12m to ankle height 0.08m.
+const sliderFrame=(bent=false)=>{const bend=(bent?90:25)*Math.PI/180;
+ let lo=0,hi=Math.PI/3;for(let i=0;i<60;i++){const a=(lo+hi)/2,z=.12+.92*Math.sin(a)+.42*Math.sin(a-bend);if(z>.08)hi=a;else lo=a}
+ const a=(lo+hi)/2,hy=.5*Math.cos(a),hz=.12+.5*Math.sin(a),ky=hy+.42*Math.cos(a),kz=hz+.42*Math.sin(a),ay=ky+.42*Math.cos(a-bend);
+ const p={pelvis_contact:[0,hy,hz-.08],shoulder_contact:[0,0,0]},g={floor:{surface_z:0}};
+ for(const [side,x] of [['left',-.15],['right',.15]]){p[side+'_shoulder']=[x,0,.12];p[side+'_hip']=[x,hy,hz];p[side+'_knee']=[x,ky,kz];p[side+'_ankle']=[x,ay,.08];p[side+'_heel']=[x,ay,.02];p[side+'_toe']=[x,ay+.10,.08];g[side+'_slider']={center:[x,ay,.01],radius:.08,top_z:.02}}
+ return f(p,g)
+};
+test('slider catalog phase order, both heels, contact, face metadata not raster proof',()=>{const x=make('Slider hamstring curl',sliderFrame(true),sliderFrame());pass(x);x.frames.reverse();fail(x,/slider_knee_phase/);x.frames.reverse();x.frames[1].points.right_heel[1]+=.7;fail(x,/heel_on_disc/);x.frames[1]=sliderFrame();x.frames[1].points.pelvis_contact[2]=.01;fail(x,/hips_elevated/);x.frames[1]=sliderFrame();x.frames[0].points.left_toe[2]=.01;fail(x,/toe_above_heel/);x.frames[0]=sliderFrame(true);delete x.head_geometry;fail(x,/head_geometry_unknown/)});
+test('slider realistic straight bridges pass; high or dropped hips hold in either phase',()=>{for(const index of [0,1])for(const dz of [-.15,.18,.35]){const x=make('Slider hamstring curl',sliderFrame(true),sliderFrame());const p=x.frames[index].points;p.left_hip[2]+=dz;p.right_hip[2]+=dz;p.pelvis_contact[2]+=dz;fail(x,/bridge_body_line/)}});
+test('slider shoulder contact must remain on floor; skin and joint points consistent',()=>{const x=make('Slider hamstring curl',sliderFrame(true),sliderFrame());x.frames[0].points.shoulder_contact[2]=.15;fail(x,/shoulder_floor_contact/);x.frames[0]=sliderFrame(true);x.frames[0].points.pelvis_contact[1]+=.25;fail(x,/hip_contact_consistency/)});
+const tFrame=z=>{const p={head_center:[0,.2,.43]};for(const [side,sign] of [['left',-1],['right',1]]){p[side+'_shoulder']=[sign*.15,0,.4];p[side+'_elbow']=[sign*.4,0,.4+z/2];p[side+'_wrist']=[sign*.65,0,.4+z];p[side+'_thumb_base']=[sign*.66,0,.4+z];p[side+'_thumb_tip']=[sign*.66,0,.45+z]}return f(p,{})};
+test('prone T thumb and shoulder vectors',()=>{const x=make('Prone T raise',tFrame(0),tFrame(.1));pass(x);x.frames[1].points.left_thumb_tip[2]=.3;fail(x,/thumb_up/);x.frames[1]=tFrame(.1);x.frames[1].points.left_wrist=[-.15,.5,.5];fail(x,/arm_in_T/);x.frames[1]=tFrame(.1);x.frames[0].points.left_wrist=[-.20,.29,.4];fail(x,/arm_in_T/)});
+const wallFrame=b=>{const p={};for(const [side,sign] of [['left',-1],['right',1]]){const x=sign*.16;p[side+'_palm_contact']=[x,.5,1.25];p[side+'_sole_contact']=[x,-.4,0];p[side+'_wrist']=[x,.48,1.23];p[side+'_shoulder']=[x,b?.27:-.05,b?1.3:1.23];p[side+'_elbow']=[x,b?.38:.2,b?1.15:1.23]}return f(p,{wall:{surface_y:.5},floor:{surface_z:0}})};
+test('wall fixed palms and soles',()=>{const x=make('Wall push-up',wallFrame(false),wallFrame(true));pass(x);x.frames[1].points.left_palm_contact[1]=.4;fail(x,/wall_contact/);x.frames[1]=wallFrame(true);x.frames[1].points.right_sole_contact[2]=.1;fail(x,/floor_contact/)});
+test('invalid unknown malformed geometry holds',()=>{fail(null,/invalid/);const x=make('Easy row',rowFrame(true),rowFrame());x.frames[1].points.left_knee=[0,0];fail(x,/invalid/);x.exercise='unknown';fail(x,/invalid/)});
+
+test("oversized or malformed stdin holds with exit 2",()=>{for(const input of ["{", "x".repeat(131073), "[".repeat(2000)+"]".repeat(2000)]){const r=spawnSync("python3",[script],{input,encoding:"utf8"});assert.equal(r.status,2);assert.equal(JSON.parse(r.stdout).result,"hold")}});
