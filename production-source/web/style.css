@@ -2166,10 +2166,8 @@ html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel.cg
    collapses to one slim live time strip above the keyboard — no
    expanded controls row obscuring the focused field. Same ticker,
    normal dock returns when the keyboard dismisses. */
-body.cga-dock-keyboard .workout-panel .workout-clock{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:4px 12px;gap:2px 10px}
-body.cga-dock-keyboard .workout-panel .workout-clock .cga-rest-controls,
-body.cga-dock-keyboard .workout-panel .workout-clock .clock-pause,
-body.cga-dock-keyboard .workout-panel .workout-clock .cga-workout-coach,
-body.cga-dock-keyboard .workout-panel .workout-clock.circuit-timer button{display:none!important}
-body.cga-dock-keyboard .workout-panel .workout-clock .banner-rest{grid-column:2}
-body.cga-dock-keyboard .workout-panel .workout-clock output{font-size:1.05rem}
+body.cga-dock-keyboard .workout-panel .workout-clock{padding:4px 8px;gap:2px 5px}
+body.cga-dock-keyboard .workout-panel .workout-clock>div:first-child span,
+body.cga-dock-keyboard .workout-panel .workout-clock .banner-rest span{font-size:.68rem}
+body.cga-dock-keyboard .workout-panel .workout-clock output{font-size:1.02rem}
+body.cga-dock-keyboard .workout-panel .workout-clock .cga-dock-more-panel{max-height:min(28dvh,170px)}

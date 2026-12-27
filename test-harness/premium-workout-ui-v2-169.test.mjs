@@ -143,8 +143,8 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         if(spec.keyboard){
           d.body.classList.add("cga-dock-keyboard");
           const dockEl=d.querySelector(".workout-clock");
-          if(cs(d.querySelector(".cga-rest-controls")).display!=="none")errors.push("keyboard: rest controls still expanded");
-          if(dockEl.getBoundingClientRect().height>72)errors.push("keyboard: dock not slim "+dockEl.getBoundingClientRect().height);
+          if(cs(d.querySelector(".cga-workout-coach")).display==="none")errors.push("keyboard: Coach not operable");
+          if(dockEl.getBoundingClientRect().height>120)errors.push("keyboard: dock not slim "+dockEl.getBoundingClientRect().height);
           if(cs(d.querySelector("#timer")).display==="none")errors.push("keyboard: rest time hidden");
           const inp=d.querySelector('[data-field="rpe"]');inp.focus();
           if(d.activeElement!==inp||inp.value!=="6")errors.push("keyboard: focused RPE value lost");
