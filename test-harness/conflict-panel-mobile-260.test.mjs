@@ -552,8 +552,6 @@ test("real Chromium 320 and 390: action notices during a workout and on the fini
 
     const finishWorkout = async () => {
       await evaluate("document.querySelector('[data-cga-finish]').click(); true");
-      await waitFor("finish menu", async () => await evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
-      await evaluate("document.querySelector('[data-cga-menu-finish]').click(); true");
       await waitFor("end notes screen", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-notes')"));
       await evaluate("document.querySelector('#cga-end-screen #finish')?.click(); true");
       await waitFor("end summary screen", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-summary') && !!document.querySelector('#cga-end-screen .cga-end-saved')"));
@@ -907,8 +905,6 @@ test("real Chromium 320 and 390: Session notes notice stays above the textarea a
 
     const openNotesStep = async () => {
       await evaluate("document.querySelector('[data-cga-finish]').click(); true");
-      await waitFor("finish menu", async () => await evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
-      await evaluate("document.querySelector('[data-cga-menu-finish]').click(); true");
       await waitFor("Session notes step", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-notes') && document.body.classList.contains('cga-end-notes')"));
       await sleep(120);
     };
@@ -1130,8 +1126,6 @@ async function setupA4Page(prefix) {
 
     const openNotesThenSummary = async () => {
       await evaluate("document.querySelector('[data-cga-finish]').click(); true");
-      await waitFor("finish menu", async () => await evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
-      await evaluate("document.querySelector('[data-cga-menu-finish]').click(); true");
       await waitFor("Session notes step", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-notes')"));
       await evaluate("document.querySelector('#cga-end-screen #finish').click(); true");
       await waitFor("summary screen", async () => await evaluate("!!document.querySelector('#cga-end-screen.cga-end-summary') && !!document.querySelector('#cga-end-screen .cga-end-saved')"));
