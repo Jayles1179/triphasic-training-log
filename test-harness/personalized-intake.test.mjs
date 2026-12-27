@@ -7,8 +7,9 @@ for(const name of ["onboarding-match.js","profile-rules.js"]) vm.runInContext(re
 vm.runInContext("globalThis.match=cgaProgramMatch;globalThis.rules=cgaProfileRules",context);
 const M=context.match, R=context.rules;
 const year=new Date().getFullYear();
-const profile={units:"imperial",birthYear:year-23,heightCm:185.4,weightKg:90.7,pathway:"sport",sport:"football",goals:["sport"],experience:"intermediate",jobTier:1,equipment:"full_gym",daysPerWeek:3,minutes:60};
-const match=(change={})=>M.profileMatch({...profile,...change},year);
+const profile={units:"imperial",birthYear:year-23,heightCm:185.4,weightKg:90.7,pathway:"sport",sport:"football",goals:["sport"],experience:"intermediate",jobTier:1,equipment:"full_gym",daysPerWeek:3,minutes:60,limitations:["none"]};
+const cleared={status:"cleared",coachCleared:false};
+const match=(change={},extra={})=>M.profileMatch({...profile,...change},year,{screening:cleared,...extra});
 test("qualified sport profiles map to actual programs",()=>{
  assert.equal(match().program,"athlete");
  assert.equal(match({sport:"basketball"}).program,"ignition");
@@ -34,7 +35,33 @@ test("body size is coaching context, not a load or template input",()=>{
 test("age and malformed fields cannot produce a program card",()=>{
  assert.equal(match({birthYear:year-16}).ok,false);
  assert.equal(match({birthYear:year-16}).program,null);
- for(const change of [{pathway:"unrecognized"},{sport:"none"},{minutes:13},{heightCm:400},{weightKg:-10},{equipment:"invalid"}]) assert.equal(match(change).ok,false);
+ for(const change of [{pathway:"unrecognized"},{sport:"none"},{minutes:13},{heightCm:400},{weightKg:-10},{equipment:"invalid"},{limitations:["invalid"]}]) assert.equal(match(change).ok,false);
+});
+test("limitations and screening are preserved and unknown data is conservative",()=>{
+ const knee=match({limitations:["knee"]});
+ assert.equal(knee.program,"functional");
+ assert.equal(knee.alternatives.join(),"essentials");
+ const unknown=match({limitations:undefined});
+ assert.equal(unknown.limitationsKnown,false);
+ assert.equal(unknown.program,"functional");
+ assert.ok(!unknown.alternatives.includes("ignition"));
+ const pending=match({}, {screening:{status:"pending_clearance",coachCleared:false}});
+ assert.ok(["essentials","functional","tut","furnace"].includes(pending.program));
+ assert.ok(pending.alternatives.every(id => ["essentials","functional","tut","furnace"].includes(id)));
+ const senior=match({birthYear:year-70,experience:"advanced",daysPerWeek:4,minutes:60}, {screening:{status:"pending_clearance",coachCleared:false}});
+ assert.ok(["essentials","functional","tut","furnace"].includes(senior.program));
+ assert.notEqual(senior.program,"conjugate");
+});
+test("quick finder uses the shared age and screening eligibility",()=>{
+ const answers={goal:"strength",experience:"advanced",equipment:"gym",time:"more"};
+ const known=M.quickMatch(answers,{birthYear:year-30,screening:cleared,limitations:["none"]});
+ assert.equal(known.program,"conjugate");
+ const seniorPending=M.quickMatch(answers,{birthYear:year-70,screening:{status:"pending_clearance",coachCleared:false}});
+ assert.ok(["essentials","functional","tut","furnace"].includes(seniorPending.program));
+ const minor=M.quickMatch(answers,{birthYear:year-16,screening:cleared,limitations:["none"]});
+ assert.equal(minor.ok,false);
+ assert.equal(minor.program,null);
+ assert.ok(!minor.alternatives.length);
 });
 test("profile rules save context, normalize metrics and retain legacy compatibility",()=>{
  assert.equal(R.validate(profile,year).ok,true);
@@ -42,7 +69,11 @@ test("profile rules save context, normalize metrics and retain legacy compatibil
  assert.equal(saved.sport,"football");
  assert.equal(saved.minutes,60);
  assert.equal(saved.heightCm,185.4);
+ assert.deepEqual([...saved.limitations],["none"]);
+ assert.equal(R.validate({...profile,limitations:["knee"]},year).ok,true);
+ assert.equal(R.validate({...profile,limitations:[]},year).ok,false);
  assert.equal(R.fromAssessment(profile).sport,"football");
+ assert.deepEqual([...R.fromAssessment({...profile,limitations:["knee"]}).limitations],["knee"]);
  const {pathway,sport,minutes,...legacy}=profile;
  assert.equal(R.validate(legacy,year).ok,true);
  assert.equal("pathway" in R.normalize(legacy),false);

@@ -22,7 +22,7 @@ const CGA_CACHE = CGA_CACHE_PREFIX + CGA_BUILD_ID;
 // opens offline. No HTML, no account data.
 const CGA_PRECACHE = [
   "/style.css", "/app.js", "/journal.js", "/pwa-update.js",
-  "/engine.js", "/progression.js", "/readiness.js", "/set-timer.js",
+  "/engine.js", "/progression.js", "/readiness.js", "/set-timer.js", "/persistent-rest.js",
   "/manifest.webmanifest"
 ];
 const CGA_OFFLINE_HTML = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +

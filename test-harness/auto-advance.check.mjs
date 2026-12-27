@@ -1,3 +1,4 @@
+import {httpFixture} from "./member-context-fixture.mjs";
 // Auto-advance checks (v37, Item B).
 //
 // Drives the REAL app (served by ../local-preview.mjs from the production
@@ -88,7 +89,7 @@ const finishedRecord = () => ({ sets: {}, finished: FINISHED });
 const partialRecord = () => ({ sets: { squat: { 0: { load: 100, value: 3, rpe: 7, done: true } } } });
 
 async function seed(origin, sessions) {
-  const response = await fetch(origin + "/api/journal", {
+  const response = await httpFixture(origin).journal("", {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Origin: origin },
     body: JSON.stringify({ sessions })

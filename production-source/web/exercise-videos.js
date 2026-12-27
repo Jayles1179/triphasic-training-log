@@ -551,7 +551,7 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Air squats + row": {"slug":"air-squats-row-7c909b65","left":"Bodyweight squat","right":"Steady row","cue":"Complete the listed components in order at the prescribed pace and effort.","alt":"Original CGA exercise illustration: Air squats + row. Left: Bodyweight squat. Right: Steady row."},
   "Alactic bike sprints": {"slug":"alactic-bike-sprints-56e41084","left":"Pedal down","right":"Alternate legs","cue":"Keep a smooth pedal stroke and follow the planned effort and recovery.","alt":"Original CGA exercise illustration: Alactic bike sprints. Left: Pedal down. Right: Alternate legs."},
   "Alactic bike sprints + steady ride": {"slug":"alactic-bike-sprints-steady-ride-e0b2bc8c","left":"Pedal down","right":"Alternate legs","cue":"Keep a smooth pedal stroke and follow the planned effort and recovery.","alt":"Original CGA exercise illustration: Alactic bike sprints + steady ride. Left: Pedal down. Right: Alternate legs."},
-  "Alactic rowing sprints": {"slug":"alactic-rowing-sprints-7d3479da","left":"Catch","right":"Finish","cue":"Drive with legs first, then open the hips and pull the handle toward your ribs. Return in reverse order.","alt":"Original CGA exercise illustration: Alactic rowing sprints. Left: Catch. Right: Finish."},
+  "Alactic rowing sprints": {"slug":"alactic-rowing-sprints-7d3479da","left":"Catch","right":"Finish","cue":"Drive with legs first, then open the hips and pull the handle toward your ribs. Return in reverse order.","alt":"Original CGA AI-generated photo guide: Alactic rowing sprints. Left: Catch. Right: Finish.","width":1200,"height":600},
   "Alactic rowing sprints + steady row": {"slug":"alactic-rowing-sprints-steady-row-962e9185","left":"Catch","right":"Finish","cue":"Drive with legs first, then open the hips and pull the handle toward your ribs. Return in reverse order.","alt":"Original CGA exercise illustration: Alactic rowing sprints + steady row. Left: Catch. Right: Finish."},
   "Alactic treadmill sprints": {"slug":"alactic-treadmill-sprints-382bd4e3","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Alactic treadmill sprints. Left: First stride. Right: Next stride."},
   "Alactic treadmill sprints + steady walk": {"slug":"alactic-treadmill-sprints-steady-walk-d6250498","left":"Jog","right":"Walk","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Alactic treadmill sprints + steady walk. Left: Jog. Right: Walk."},
@@ -560,18 +560,18 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Back squat primer": {"slug":"back-squat-primer-2bc3a4d6","left":"Stand tall","right":"Lower under control","cue":"Keep your feet planted, brace, and sit between your hips; stand tall again.","alt":"Original CGA AI-generated photo guide: Back squat primer. Left: Stand tall. Right: Lower under control.","width":1440,"height":960},
   "Band crunch": {"slug":"band-crunch-9abccfa8","left":"Tall trunk","right":"Curl ribs down","cue":"Move smoothly through a comfortable range; return with control.","alt":"Original CGA exercise illustration: Band crunch. Left: Tall trunk. Right: Curl ribs down."},
   "Band face pull": {"slug":"band-face-pull-931c6e8d","left":"Arms long","right":"Pull toward face","cue":"Move smoothly through a comfortable range; return with control.","alt":"Original CGA exercise illustration: Band face pull. Left: Arms long. Right: Pull toward face."},
-  "Band Pallof press": {"slug":"band-pallof-press-f13e1c32","left":"Handle close","right":"Press straight out","cue":"Do not let the cable or band rotate your trunk.","alt":"Original CGA exercise illustration: Band Pallof press. Left: Handle close. Right: Press straight out."},
+  "Band Pallof press": {"slug":"band-pallof-press-f13e1c32","left":"Handle close","right":"Press straight out","cue":"Do not let the cable or band rotate your trunk.","alt":"Original CGA AI-generated photo guide: Band Pallof press. Left: Handle close. Right: Press straight out.","width":1200,"height":600},
   "Band pull-apart": {"slug":"band-pull-apart-14e55336","left":"Band in front","right":"Pull apart","cue":"Move smoothly through a comfortable range; return with control.","alt":"Original CGA AI-generated photo guide: Band pull-apart. Left: Band in front. Right: Pull apart.","width":1440,"height":960},
   "Band pull-through": {"slug":"band-pull-through-ac308d37","left":"Hinge at hips","right":"Stand tall","cue":"Keep your spine long, push your hips back, and keep the load close.","alt":"Original CGA AI-generated photo guide: Band pull-through. Left: Hinge at hips. Right: Stand tall.","width":1440,"height":960},
   "Band pulldown": {"slug":"band-pulldown-d15945cb","left":"Reach up","right":"Pull to upper chest","cue":"Pull elbows toward your ribs without leaning back excessively.","alt":"Original CGA exercise illustration: Band pulldown. Left: Reach up. Right: Pull to upper chest."},
   "Band push-up": {"slug":"band-push-up-0845b95b","left":"Arms straight","right":"Lower chest","cue":"Keep your trunk braced as a unit and lower with control.","alt":"Original CGA exercise illustration: Band push-up. Left: Arms straight. Right: Lower chest."},
   "Band pushdown": {"slug":"band-pushdown-8e9f5ba3","left":"Elbows bent","right":"Straighten elbows","cue":"Keep your elbows near your ribs; straighten without swinging.","alt":"Original CGA exercise illustration: Band pushdown. Left: Elbows bent. Right: Straighten elbows."},
-  "Band row": {"slug":"band-row-ecdcae26","left":"Reach forward or down","right":"Pull elbow back","cue":"Maintain a steady torso; pull through the elbow and lower with control.","alt":"Original CGA exercise illustration: Band row. Left: Reach forward or down. Right: Pull elbow back."},
+  "Band row": {"slug":"band-row-ecdcae26","left":"Reach forward or down","right":"Pull elbow back","cue":"Maintain a steady torso; pull through the elbow and lower with control.","alt":"Original CGA AI-generated photo guide: Band row. Left: Reach forward or down. Right: Pull elbow back.","width":1200,"height":600},
   "Band-assisted pull-up": {"slug":"band-assisted-pull-up-8baa1c5e","left":"Hang","right":"Pull chin above bar","cue":"Pull elbows down, then lower to a controlled hang.","alt":"Original CGA exercise illustration: Band-assisted pull-up. Left: Hang. Right: Pull chin above bar."},
   "Band-assisted vertical jump or pogos": {"slug":"band-assisted-vertical-jump-or-pogos-f968d70b","left":"Load","right":"Jump tall","cue":"Use a controlled loading position, land softly, and regain balance between efforts.","alt":"Original CGA exercise illustration: Band-assisted vertical jump or pogos. Left: Load. Right: Jump tall."},
   "Band-resisted push-up": {"slug":"band-resisted-push-up-294c1d1a","left":"Arms straight","right":"Lower chest","cue":"Keep your trunk braced as a unit and lower with control.","alt":"Original CGA exercise illustration: Band-resisted push-up. Left: Arms straight. Right: Lower chest."},
   "Banded abduction": {"slug":"banded-abduction-c8b0761b","left":"Stand supported","right":"Move leg out","cue":"Move smoothly through a comfortable range; return with control.","alt":"Original CGA exercise illustration: Banded abduction. Left: Stand supported. Right: Move leg out."},
-  "Barbell bench press": {"slug":"barbell-bench-press-1e520ed3","left":"Lower to chest","right":"Press up","cue":"Lower the load with control and press above your chest without bouncing.","alt":"Original CGA exercise illustration: Barbell bench press. Left: Lower to chest. Right: Press up."},
+  "Barbell bench press": {"slug":"barbell-bench-press-1e520ed3","left":"Lower to chest","right":"Press up","cue":"Lower the load with control and press above your chest without bouncing.","alt":"Original CGA AI-generated photo guide: Barbell bench press. Left: Lower to chest. Right: Press up.","width":1200,"height":600},
   "Barbell block pull": {"slug":"barbell-block-pull-49b6b2b8","left":"Start with plates on blocks","right":"Stand tall","cue":"Keep your feet on the floor. Brace, stand tall with the bar close, then lower and reset the plates on the blocks.","alt":"Original CGA AI-generated photo guide: Barbell block pull. Left: Start with plates on blocks. Right: Stand tall.","width":1440,"height":960},
   "Barbell deadlift": {"slug":"barbell-deadlift-f4e6c3ff","left":"Set up over load","right":"Stand tall","cue":"Brace before lifting; drive through the floor with the load close.","alt":"Original CGA AI-generated photo guide: Barbell deadlift. Left: Set up over load. Right: Stand tall.","width":960,"height":640},
   "Barbell floor press": {"slug":"barbell-floor-press-640a647b","left":"Lower to chest","right":"Press up","cue":"Lower the load with control and press above your chest without bouncing.","alt":"Original CGA exercise illustration: Barbell floor press. Left: Lower to chest. Right: Press up."},
@@ -599,10 +599,10 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Bike + farmer carry": {"slug":"bike-farmer-carry-354c6d94","left":"Steady bike","right":"Farmer carry","cue":"Complete the listed components in order at the prescribed pace and effort.","alt":"Original CGA exercise illustration: Bike + farmer carry. Left: Steady bike. Right: Farmer carry."},
   "Bird dog": {"slug":"bird-dog-f6c91bdf","left":"Hands and knees","right":"Reach opposite arm and leg","cue":"Keep your trunk stable and move the limbs without rocking side to side.","alt":"Original CGA AI-generated photo guide: Bird dog. Left: Hands and knees. Right: Reach opposite arm and leg.","width":1440,"height":960},
   "Board press": {"slug":"board-press-528615d2","left":"Lower to chest","right":"Press up","cue":"Lower the load with control and press above your chest without bouncing.","alt":"Original CGA exercise illustration: Board press. Left: Lower to chest. Right: Press up."},
-  "Bodyweight box squat": {"slug":"bodyweight-box-squat-c85efe7f","left":"Stand tall","right":"Lower under control","cue":"Keep your feet planted, brace, and sit between your hips; stand tall again.","alt":"Original CGA exercise illustration: Bodyweight box squat. Left: Stand tall. Right: Lower under control."},
+  "Bodyweight box squat": {"slug":"bodyweight-box-squat-c85efe7f","left":"Stand tall","right":"Lower under control","cue":"Keep your feet planted, brace, and sit between your hips; stand tall again.","alt":"Original CGA AI-generated photo guide: Bodyweight box squat. Left: Stand tall. Right: Lower under control.","width":1200,"height":600},
   "Bodyweight reverse lunge": {"slug":"bodyweight-reverse-lunge-65969c55","left":"Stand tall","right":"Step back and lower","cue":"Keep stable foot contact on the front leg; lower with the front knee tracking over the foot.","alt":"Original CGA AI-generated photo guide: Bodyweight reverse lunge. Left: Stand tall. Right: Step back and lower.","width":1440,"height":960},
   "Bodyweight split squat": {"slug":"bodyweight-split-squat-9e85b457","left":"Set stance","right":"Lower","cue":"Keep stable foot contact on the front leg; lower with the front knee tracking over the foot.","alt":"Original CGA exercise illustration: Bodyweight split squat. Left: Set stance. Right: Lower."},
-  "Bodyweight squat": {"slug":"bodyweight-squat-52021c0b","left":"Stand tall","right":"Lower under control","cue":"Keep your feet planted, brace, and sit between your hips; stand tall again.","alt":"Original CGA exercise illustration: Bodyweight squat. Left: Stand tall. Right: Lower under control."},
+  "Bodyweight squat": {"slug":"bodyweight-squat-52021c0b","left":"Stand tall","right":"Lower under control","cue":"Keep your feet planted, brace, and sit between your hips; stand tall again.","alt":"Original CGA AI-generated photo guide: Bodyweight squat. Left: Stand tall. Right: Lower under control.","width":1200,"height":600},
   "Bodyweight squats + brisk walk": {"slug":"bodyweight-squats-brisk-walk-9312d376","left":"Bodyweight squat","right":"Brisk walking intervals","cue":"Complete the listed components in order at the prescribed pace and effort.","alt":"Original CGA exercise illustration: Bodyweight squats + brisk walk. Left: Bodyweight squat. Right: Brisk walking intervals."},
   "Box jump": {"slug":"box-jump-3c303660","left":"Load","right":"Land on box","cue":"Use a controlled loading position, land softly, and regain balance between efforts.","alt":"Original CGA AI-generated photo guide: Box jump. Left: Load. Right: Land on box.","width":1440,"height":960},
   "Box squat": {"slug":"box-squat-3bbb3606","left":"Stand tall","right":"Lower under control","cue":"Keep your feet planted, brace, and sit between your hips; stand tall again.","alt":"Original CGA exercise illustration: Box squat. Left: Stand tall. Right: Lower under control."},
@@ -677,7 +677,7 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Easy outdoor run–walk": {"slug":"easy-outdoor-runwalk-15254c41","left":"Jog","right":"Walk","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Easy outdoor run–walk. Left: Jog. Right: Walk."},
   "Easy recovery": {"slug":"easy-recovery-e9d9ed3c","left":"Easy stride","right":"Continue steadily","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Easy recovery. Left: Easy stride. Right: Continue steadily."},
   "Easy row": {"slug":"easy-row-fa2398ff","left":"Catch","right":"Finish","cue":"Drive with legs first, then open the hips and pull the handle toward your ribs. Return in reverse order.","alt":"Original CGA exercise illustration: Easy row. Left: Catch. Right: Finish."},
-  "Easy spin": {"slug":"easy-spin-69a1038f","left":"Pedal down","right":"Alternate legs","cue":"Keep a smooth pedal stroke and follow the planned effort and recovery.","alt":"Original CGA exercise illustration: Easy spin. Left: Pedal down. Right: Alternate legs."},
+  "Easy spin": {"slug":"easy-spin-69a1038f","left":"Pedal down","right":"Alternate legs","cue":"Keep a smooth pedal stroke and follow the planned effort and recovery.","alt":"Original CGA AI-generated photo guide: Easy spin. Left: Pedal down. Right: Alternate legs.","width":1200,"height":600},
   "Easy treadmill walk": {"slug":"easy-treadmill-walk-88d783b0","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Easy treadmill walk. Left: First stride. Right: Next stride."},
   "Easy walk": {"slug":"easy-walk-b3fcd89e","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA AI-generated photo guide: Easy walk. Left: First stride. Right: Next stride.","width":1200,"height":600},
   "Easy walk outdoors": {"slug":"easy-walk-outdoors-a25ff349","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Easy walk outdoors. Left: First stride. Right: Next stride."},
@@ -756,7 +756,7 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Lateral step-overs": {"slug":"lateral-step-overs-5fec62d6","left":"Place foot on step","right":"Step over to opposite side","cue":"Place the whole foot on the step and drive through it under control.","alt":"Original CGA exercise illustration: Lateral step-overs. Left: Place foot on step. Right: Step over to opposite side."},
   "Lateral two-foot hop and stick": {"slug":"lateral-two-foot-hop-and-stick-e33a7189","left":"Load on one side","right":"Land on other side","cue":"Use a controlled loading position, land softly, and regain balance between efforts.","alt":"Original CGA exercise illustration: Lateral two-foot hop and stick. Left: Load on one side. Right: Land on other side."},
   "Light suitcase carry": {"slug":"light-suitcase-carry-8bebcda4","left":"Set posture","right":"Walk tall","cue":"Keep your trunk tall and level and avoid leaning toward the load.","alt":"Original CGA exercise illustration: Light suitcase carry. Left: Set posture. Right: Walk tall."},
-  "Light treadmill walk": {"slug":"light-treadmill-walk-5ffa4854","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Light treadmill walk. Left: First stride. Right: Next stride."},
+  "Light treadmill walk": {"slug":"light-treadmill-walk-5ffa4854","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA AI-generated photo guide: Light treadmill walk. Left: First stride. Right: Next stride.","width":1200,"height":600},
   "Low alternating step taps": {"slug":"low-alternating-step-taps-5007fdd7","left":"Stand ready","right":"Step and balance","cue":"Step with control and regain balance before the next repetition.","alt":"Original CGA exercise illustration: Low alternating step taps. Left: Stand ready. Right: Step and balance."},
   "Low box jump": {"slug":"low-box-jump-9ac2961b","left":"Load","right":"Land on box","cue":"Use a controlled loading position, land softly, and regain balance between efforts.","alt":"Original CGA exercise illustration: Low box jump. Left: Load. Right: Land on box."},
   "Low dumbbell step-up": {"slug":"low-dumbbell-step-up-3000e9dd","left":"Place foot on step","right":"Stand on step","cue":"Place the whole foot on the step and drive through it under control.","alt":"Original CGA AI-generated photo guide: Low dumbbell step-up. Left: Place foot on step. Right: Stand on step.","width":1200,"height":600},
@@ -780,7 +780,7 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Norwegian 4×4 · rower": {"slug":"norwegian-44-rower-c11fc59f","left":"Catch","right":"Finish","cue":"Drive with legs first, then open the hips and pull the handle toward your ribs. Return in reverse order.","alt":"Original CGA exercise illustration: Norwegian 4×4 · rower. Left: Catch. Right: Finish."},
   "Norwegian 4×4 · treadmill": {"slug":"norwegian-44-treadmill-e319000d","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Norwegian 4×4 · treadmill. Left: First stride. Right: Next stride."},
   "One-arm dumbbell row": {"slug":"one-arm-dumbbell-row-fec410d5","left":"Arm hangs long","right":"Pull elbow back","cue":"Maintain a steady torso; pull through the elbow and lower with control.","alt":"Original CGA AI-generated photo guide: One-arm dumbbell row. Left: Arm hangs long. Right: Pull elbow back.","width":1440,"height":960},
-  "Pallof press": {"slug":"pallof-press-76481480","left":"Handle close","right":"Press straight out","cue":"Do not let the cable or band rotate your trunk.","alt":"Original CGA exercise illustration: Pallof press. Left: Handle close. Right: Press straight out."},
+  "Pallof press": {"slug":"pallof-press-76481480","left":"Handle close","right":"Press straight out","cue":"Do not let the cable or band rotate your trunk.","alt":"Original CGA AI-generated photo guide: Pallof press. Left: Handle close. Right: Press straight out.","width":1200,"height":600},
   "Paused bench press": {"slug":"paused-bench-press-04e11b8f","left":"Lower to chest","right":"Press up","cue":"Lower the load with control and press above your chest without bouncing. Pause at the prescribed position and duration.","alt":"Original CGA exercise illustration: Paused bench press. Left: Lower to chest. Right: Press up."},
   "Paused bodyweight squat": {"slug":"paused-bodyweight-squat-e7830318","left":"Stand tall","right":"Lower under control","cue":"Keep your feet planted, brace, and sit between your hips; stand tall again. Pause at the prescribed position and duration.","alt":"Original CGA exercise illustration: Paused bodyweight squat. Left: Stand tall. Right: Lower under control."},
   "Paused chest-supported row": {"slug":"paused-chest-supported-row-d641d3e5","left":"Reach forward or down","right":"Pull elbow back","cue":"Maintain a steady torso; pull through the elbow and lower with control. Pause at the prescribed position and duration.","alt":"Original CGA exercise illustration: Paused chest-supported row. Left: Reach forward or down. Right: Pull elbow back."},
@@ -800,7 +800,7 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Prone single-arm W raise": {"slug":"prone-single-arm-w-raise-583ce1b6","left":"Arms in position","right":"Raise or sweep arms","cue":"Lift gently from the shoulder blades without arching your back.","alt":"Original CGA exercise illustration: Prone single-arm W raise. Left: Arms in position. Right: Raise or sweep arms."},
   "Prone snow angel": {"slug":"prone-snow-angel-d16a4437","left":"Arms in position","right":"Raise or sweep arms","cue":"Lift gently from the shoulder blades without arching your back.","alt":"Original CGA exercise illustration: Prone snow angel. Left: Arms in position. Right: Raise or sweep arms."},
   "Prone T raise": {"slug":"prone-t-raise-a76aeed9","left":"Arms in position","right":"Raise or sweep arms","cue":"Lift gently from the shoulder blades without arching your back.","alt":"Original CGA exercise illustration: Prone T raise. Left: Arms in position. Right: Raise or sweep arms."},
-  "Prone W raise": {"slug":"prone-w-raise-fd498ff2","left":"Arms in position","right":"Raise or sweep arms","cue":"Lift gently from the shoulder blades without arching your back.","alt":"Original CGA exercise illustration: Prone W raise. Left: Arms in position. Right: Raise or sweep arms."},
+  "Prone W raise": {"slug":"prone-w-raise-fd498ff2","left":"Arms in position","right":"Raise or sweep arms","cue":"Lift gently from the shoulder blades without arching your back.","alt":"Original CGA AI-generated photo guide: Prone W raise. Left: Arms in position. Right: Raise or sweep arms.","width":1200,"height":600},
   "Prone Y raise": {"slug":"prone-y-raise-6d791b9c","left":"Arms in position","right":"Raise or sweep arms","cue":"Lift gently from the shoulder blades without arching your back.","alt":"Original CGA exercise illustration: Prone Y raise. Left: Arms in position. Right: Raise or sweep arms."},
   "Pull-up": {"slug":"pull-up-46c2adbf","left":"Hang with control","right":"Chin above bar","cue":"Pull elbows down, then lower to a controlled hang.","alt":"Original CGA AI-generated photo guide: Pull-up. Left: Hang with control. Right: Chin above bar.","width":1440,"height":960},
   "Push jerk": {"slug":"push-jerk-97a24a3d","left":"Load at shoulder","right":"Press overhead","cue":"Brace your trunk and finish with the load controlled above you.","alt":"Original CGA exercise illustration: Push jerk. Left: Load at shoulder. Right: Press overhead."},
@@ -890,7 +890,7 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Steady aerobic work": {"slug":"steady-aerobic-work-41357583","left":"Easy stride","right":"Continue steadily","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Steady aerobic work. Left: Easy stride. Right: Continue steadily."},
   "Steady bike": {"slug":"steady-bike-ab9cdf60","left":"Pedal down","right":"Alternate legs","cue":"Keep a smooth pedal stroke and follow the planned effort and recovery.","alt":"Original CGA exercise illustration: Steady bike. Left: Pedal down. Right: Alternate legs."},
   "Steady brisk walk": {"slug":"steady-brisk-walk-618d327b","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA AI-generated photo guide: Steady brisk walk. Left: First stride. Right: Next stride.","width":1200,"height":600},
-  "Steady incline walk": {"slug":"steady-incline-walk-150caec7","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA exercise illustration: Steady incline walk. Left: First stride. Right: Next stride."},
+  "Steady incline walk": {"slug":"steady-incline-walk-150caec7","left":"First stride","right":"Next stride","cue":"Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.","alt":"Original CGA AI-generated photo guide: Steady incline walk. Left: First stride. Right: Next stride.","width":1200,"height":600},
   "Steady row": {"slug":"steady-row-5a56db88","left":"Catch","right":"Finish","cue":"Drive with legs first, then open the hips and pull the handle toward your ribs. Return in reverse order.","alt":"Original CGA exercise illustration: Steady row. Left: Catch. Right: Finish."},
   "Step-back push-up burpee": {"slug":"step-back-push-up-burpee-b26be68d","left":"Hands down","right":"Step back and lower","cue":"Move from a supported squat into the plank and return to standing; use the named step-back or walk-out variation when prescribed.","alt":"Original CGA exercise illustration: Step-back push-up burpee. Left: Hands down. Right: Step back and lower."},
   "Step-up": {"slug":"step-up-f82eba1e","left":"Place foot on step","right":"Stand on step","cue":"Place the whole foot on the step and drive through it under control.","alt":"Original CGA exercise illustration: Step-up. Left: Place foot on step. Right: Stand on step."},
@@ -950,7 +950,17 @@ const cgaPhotoDemonstrations = Object.freeze({
   "Practice DB squat jump": {slug:"db-squat-jump", left:"Load", right:"Jump", cue:"Keep the weights steady at your sides, land quietly and reset.", alt:"Athlete holds a dumbbell in each hand while loading into a squat and jumping vertically."},
   "Light DB squat jump": {slug:"db-squat-jump", left:"Load", right:"Jump", cue:"Keep the weights steady at your sides, land quietly and reset.", alt:"Athlete holds a dumbbell in each hand while loading into a squat and jumping vertically."}
 });
+// Known wrong movement depiction: keep exact source bytes/provenance for the
+// correction queue, but never present this misleading guide to a member.
+// Remove the hold only after exact replacement independent approval.
+const exerciseDemoHolds = Object.freeze({
+  "Bench-supported dumbbell row": "Chest on an incline bench, feet planted. Hold one dumbbell, row your elbow toward your ribs with chest on the pad, then lower slowly. Choose a familiar alternative or skip if unsure."
+});
+function exerciseDemoHeld(name) {
+  return Object.hasOwn(exerciseDemoHolds,name);
+}
 function exercisePhotoFor(name) {
+  if (exerciseDemoHeld(name)) return null;
   return Object.hasOwn(cgaPhotoDemonstrations,name) ? cgaPhotoDemonstrations[name] : null;
 }
 function exercisePhotoGuideHTML(name, interactive = true) {
@@ -961,6 +971,7 @@ function exercisePhotoGuideHTML(name, interactive = true) {
   return `<figure class="cga-photo-guide" data-photo-exercise="${safe}">${interactive ? `<a class="cga-photo-enlarge" ${exerciseVideoAttrs(name)} aria-label="Enlarge the ${safe} demonstration">${picture}</a>` : picture}<figcaption>${exerciseVideoEscape(p.cue)}</figcaption></figure>`;
 }
 function exerciseVideoPin(name) {
+  if (exerciseDemoHeld(name)) return null;
   const photoreal = exercisePhotorealFor(name);
   if (photoreal) return {id:photoreal,start:0,kind:"photoreal"};
   const photo = exercisePhotoFor(name);
@@ -1026,6 +1037,7 @@ function exerciseVideoLink(name) {
 function exerciseVideoButtonHTML(name, compact = false) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const safe = exerciseVideoEscape(name);
+  if (exerciseDemoHeld(name)) return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="Read technique for ${safe}">Read technique</a></div>`;
   return `<div class="howto${compact ? " compact" : ""}"><a class="howto-video" ${exerciseVideoAttrs(name)} aria-label="View how to do ${safe}"><span aria-hidden="true">${exercisePhotorealFor(name) ? "▶" : exercisePhotoFor(name) ? "▧" : "▶"}</span> ${exercisePhotorealFor(name) ? "Watch demo" : exercisePhotoFor(name) ? "View poses" : "Watch how"}</a></div>`;
 }
 
@@ -1037,6 +1049,7 @@ function exerciseInlineDemoHTML(name) {
   if (exerciseVideoNotAnExercise.has(name)) return "";
   const pin = exerciseVideoPin(name);
   const safe = exerciseVideoEscape(name);
+  if (exerciseDemoHeld(name)) return `<div class="inline-demo cga-demo-placeholder" data-demo-placeholder="${safe}"><span class="cga-demo-note">Visual guide under review — follow the technique below.</span><p>${exerciseVideoEscape(exerciseTechniqueCue(name))}</p></div>`;
   if (pin?.kind === "photoreal") {
     // Poster-first, lazy: only the poster image loads with the card; the
     // video file is fetched when the member opens the demo.
@@ -1049,7 +1062,7 @@ function exerciseInlineDemoHTML(name) {
   return `<details class="inline-demo" data-inline-demo="${safe}"><summary aria-label="Watch the ${safe} demo inline"><span class="inline-demo-poster cga-demo-art" aria-hidden="true"><span class="cga-demo-brand">CGA ATHLETICS</span><span class="cga-demo-name">${safe}</span></span><span class="inline-demo-play" aria-hidden="true">▶</span><span class="inline-demo-label">View demonstration</span><small class="cga-demo-origin">${pin.kind === "local" ? "Original CGA video" : "External video · plays here"}</small></summary><div class="inline-demo-frame"></div></details>`;
 }
 function exerciseTechniqueCue(name) {
-  return exerciseVideoVariantCues[name] || "";
+  return exerciseDemoHeld(name) ? exerciseDemoHolds[name] : exerciseVideoVariantCues[name] || "";
 }
 // One player factory is used by both inline cards and the exercise-name modal.
 function exerciseMountDemo(frame, name) {
@@ -1111,12 +1124,17 @@ function exerciseVideoClose() {
   if (!dialog) return;
   const frame = dialog.querySelector(".demo-player-frame");
   exerciseStopDemo(frame);
-  if (typeof dialog.close === "function" && dialog.open) dialog.close();
-  dialog.removeAttribute("open");
-  dialog.hidden = true;
+  if (typeof cgaModalClose === "function") cgaModalClose(dialog, { restoreFocus: false });
+  else {
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    dialog.removeAttribute("open");
+    dialog.hidden = true;
+  }
   const back = exerciseVideoClose.returnFocus;
   exerciseVideoClose.returnFocus = null;
-  if (back && document.contains(back)) back.focus();
+  if (back && document.contains(back) && typeof back.focus === "function") {
+    try { back.focus({ preventScroll: true }); } catch { back.focus(); }
+  }
 }
 
 function exerciseVideoOpen(name, trigger) {
@@ -1125,20 +1143,30 @@ function exerciseVideoOpen(name, trigger) {
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "demo-player";
-    dialog.className = "demo-player";
+    dialog.className = "demo-player cga-modal";
     dialog.setAttribute("aria-labelledby", "demo-player-title");
-    dialog.innerHTML = `<div class="demo-player-head"><h2 id="demo-player-title"></h2>` +
-      `<button type="button" class="button demo-player-close" data-demo-close aria-label="Close the demo">Close</button></div>` +
-      `<p class="demo-player-cue" hidden></p><div class="demo-player-frame"></div>`;
-    dialog.addEventListener("click", event => {
-      if (event.target === dialog || event.target.closest("[data-demo-close]")) exerciseVideoClose();
-    });
-    dialog.addEventListener("cancel", event => { event.preventDefault(); exerciseVideoClose(); });
+    dialog.setAttribute("aria-modal", "true");
+    dialog.tabIndex = -1;
+    // Shared modal shell (Issue #255): fixed header + X, independently
+    // scrollable body and a fixed Got it footer with safe-area spacing.
+    dialog.innerHTML = `<div class="cga-modal-shell">` +
+      `<div class="cga-modal-head demo-player-head"><h2 id="demo-player-title"></h2>` +
+      `<button type="button" class="cga-modal-x demo-player-close" data-demo-close data-cga-modal-close aria-label="Close the demo"><span aria-hidden="true">✕</span></button></div>` +
+      `<div class="cga-modal-body demo-player-body"><p class="demo-player-cue" hidden></p><div class="demo-player-frame"></div></div>` +
+      `<div class="cga-modal-foot"><button type="button" class="button primary cga-modal-gotit" data-demo-close data-cga-modal-close>Got it</button></div>` +
+      `</div>`;
+    if (typeof cgaModalSetup === "function") cgaModalSetup(dialog, { onDismiss: exerciseVideoClose });
+    else {
+      dialog.addEventListener("click", event => {
+        if (event.target === dialog || event.target.closest("[data-demo-close]")) exerciseVideoClose();
+      });
+      dialog.addEventListener("cancel", event => { event.preventDefault(); exerciseVideoClose(); });
+    }
     document.body.appendChild(dialog);
   }
   dialog.querySelector("#demo-player-title").textContent = name;
   const cue = dialog.querySelector(".demo-player-cue");
-  cue.textContent = exerciseVideoVariantCues[name] || "";
+  cue.textContent = exerciseTechniqueCue(name);
   cue.hidden = !cue.textContent;
   const frame = dialog.querySelector(".demo-player-frame");
   exerciseStopDemo(frame);
@@ -1147,9 +1175,12 @@ function exerciseVideoOpen(name, trigger) {
   }
   exerciseVideoClose.returnFocus = trigger || null;
   dialog.hidden = false;
-  if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
-  else dialog.setAttribute("open", "");
-  dialog.querySelector("[data-demo-close]").focus();
+  if (typeof cgaModalOpen === "function") cgaModalOpen(dialog, { returnFocus: trigger || null, onDismiss: exerciseVideoClose });
+  else {
+    if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
+    else dialog.setAttribute("open", "");
+    dialog.querySelector("[data-demo-close]")?.focus();
+  }
   return true;
 }
 

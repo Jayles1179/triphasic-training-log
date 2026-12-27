@@ -22,7 +22,7 @@ function cgaAboutPreview() {
 }
 async function cgaAboutLoad() {
   try {
-    const response = await fetch("/api/profile", { credentials: "same-origin", headers: { Accept: "application/json" } });
+    const response = await fetch("/api/profile", { credentials: "same-origin", headers:{Accept:"application/json",...(typeof accountContextHeaders==="function"?accountContextHeaders():{})} });
     if (!response.ok) return;
     const body = await response.json();
     cgaAboutState.profile = body.profile ?? null;
@@ -68,7 +68,7 @@ function cgaAboutFinderAnswers() {
   return {
     goal: goalMap[p.goals?.[0]] ?? undefined,
     experience: p.experience,
-    equipment: { full_gym: "gym", home_gym: "gym", dumbbells: "dumbbells", minimal: "minimal" }[p.equipment],
+    equipment: { full_gym: "gym", home_gym: "home_gym", dumbbells: "dumbbells", minimal: "minimal" }[p.equipment],
     time: p.daysPerWeek <= 2 || (p.minutes != null && p.minutes <= 30) ? "short" : p.daysPerWeek >= 4 ? "more" : "standard"
   };
 }
@@ -122,6 +122,7 @@ function renderAboutYou() {
       <fieldset><legend>How physical is your work?</legend><div class="cga-about-choices">${[1, 2, 3].map(v => cgaAboutChoice("jobTier", v, L.jobTier[v], d.jobTier === v)).join("")}</div></fieldset>
       <fieldset><legend>Days a week you usually train</legend><div class="cga-about-days">${[1, 2, 3, 4, 5, 6, 7].map(v => cgaAboutChoice("daysPerWeek", v, String(v), d.daysPerWeek === v)).join("")}</div></fieldset>
       <fieldset><legend>Equipment you can use</legend><div class="cga-about-choices">${R.EQUIPMENT.map(v => cgaAboutChoice("equipment", v, L.equipment[v], d.equipment === v)).join("")}</div></fieldset>
+      <fieldset><legend>Any areas to work around? <small>(choose any, or None)</small></legend><div class="cga-about-choices">${["none","lower_back","knee","shoulder","hip","other"].map(v => cgaAboutChoice("limitations", v, L.limitations[v], Array.isArray(d.limitations) && d.limitations.includes(v), "checkbox")).join("")}</div></fieldset>
       <details class="cga-about-why"><summary>How CGA uses this</summary><ul>${R.profileUses.map(([k, v]) => `<li><strong>${escapeHTML(k)}.</strong> ${escapeHTML(v)}</li>`).join("")}</ul>
         <p>Your profile is private to your account, is never shown to other members, and is deleted with your account. Screening, age limits, coach clearance and effort limits always still apply.</p></details>
       <p class="cga-about-error" role="alert">${escapeHTML(cgaAboutState.error)}</p>
@@ -145,7 +146,8 @@ function cgaAboutRead(form) {
     experience: data.get("experience") ?? undefined, goals: data.getAll("goals"),
     jobTier: num("jobTier"), daysPerWeek: num("daysPerWeek"), equipment: data.get("equipment") ?? undefined,
     ...(data.get("pathway") ? {pathway:data.get("pathway"),sport:data.get("sport") || "none"} : {}),
-    ...(num("minutes") != null ? {minutes:num("minutes")} : {})
+    ...(num("minutes") != null ? {minutes:num("minutes")} : {}),
+    ...(data.getAll("limitations").filter(v => R.LIMITS.includes(v)).length ? {limitations:data.getAll("limitations").filter(v => R.LIMITS.includes(v))} : {})
   };
 }
 document.addEventListener("change", event => {
@@ -179,7 +181,7 @@ document.addEventListener("submit", async event => {
   cgaAboutState.saving = true; cgaAboutState.draft = profile;
   if (typeof render === "function") render();
   try {
-    const response = await fetch("/api/profile", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile }) });
+    const response = await fetch("/api/profile", { method: "PUT", credentials: "same-origin", headers:{"Content-Type":"application/json",...(typeof accountContextHeaders==="function"?accountContextHeaders():{})}, body: JSON.stringify({ profile }) });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || "Couldn't save. Try again.");
     cgaAboutState.profile = body.profile; cgaAboutState.draft = null; cgaAboutState.error = "";

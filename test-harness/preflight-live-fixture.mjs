@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
+import {mockJournalResponse} from "./mock-journal-response.mjs";
 export async function checkPreflightLive(html, origin) {
   let remote={sessions:{},conditioning:{}};
   let releaseFirst, firstRequest=true;
@@ -10,8 +11,10 @@ export async function checkPreflightLive(html, origin) {
     window.fetch=async (path,init)=>{
       if(path!=="/api/journal")return new Response(null,{status:404});
       if(firstRequest) { firstRequest=false; await hold; }
-      if(init?.method==="PATCH") remote=window.mergeJournal(remote,JSON.parse(init.body));
-      return Response.json(remote);
+      return mockJournalResponse(window,remote,init,patch=>{
+        remote=window.mergeJournal(remote,patch);
+        return remote;
+      });
     };
   }});
   const {window}=dom,d=window.document;

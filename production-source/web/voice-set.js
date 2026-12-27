@@ -64,16 +64,20 @@ function cgaOpenVoiceReview(card, confirm) {
   cgaCloseVoiceReview();
   const fields = [...card.querySelectorAll("input[data-field]")];
   const dialog = document.createElement("dialog");
-  dialog.className = "cga-voice-review";
+  dialog.className = "cga-voice-review cga-modal";
   dialog.setAttribute("aria-labelledby", "cga-voice-title");
-  dialog.innerHTML = `<form>
-    <h2 id="cga-voice-title">Review voice log</h2><p data-voice-set></p>
+  dialog.setAttribute("aria-modal", "true");
+  dialog.tabIndex = -1;
+  dialog.innerHTML = `<form class="cga-modal-shell">
+    <div class="cga-modal-head"><h2 id="cga-voice-title">Review voice log</h2>
+      <button type="button" class="cga-modal-x" data-voice-close aria-label="Close voice log"><span aria-hidden="true">✕</span></button></div>
+    <div class="cga-modal-body"><p data-voice-set></p>
     <p>Your browser may send speech to its recognition provider. CGA receives the set numbers only when you confirm.</p>
     <p data-voice-example></p>
     <button type="button" class="button" data-voice-listen>Start microphone</button>
     <p role="status" data-voice-status></p>
-    <div class="cga-voice-fields"></div>
-    <div class="cga-voice-actions"><button type="button" class="button" data-voice-cancel>Cancel</button>
+    <div class="cga-voice-fields"></div></div>
+    <div class="cga-voice-actions cga-modal-foot"><button type="button" class="button" data-voice-cancel>Cancel</button>
     <button type="submit" class="button primary" disabled>Confirm and log set</button></div>
   </form>`;
   const set = Number(card.dataset.rowSet) + 1;
@@ -111,7 +115,8 @@ function cgaOpenVoiceReview(card, confirm) {
     stop();
     document.removeEventListener("visibilitychange", cancelWhenHidden);
     cgaVoiceReview = null;
-    dialog.close();
+    if (typeof cgaModalClose === "function") cgaModalClose(dialog);
+    else dialog.close();
     dialog.remove();
   }
   function cancelWhenHidden() {
@@ -120,6 +125,7 @@ function cgaOpenVoiceReview(card, confirm) {
   cgaVoiceReview = dispose;
   dialog.addEventListener("cancel", event => { event.preventDefault(); dispose(); });
   dialog.querySelector("[data-voice-cancel]").addEventListener("click", dispose);
+  dialog.querySelector("[data-voice-close]")?.addEventListener("click", dispose);
   document.addEventListener("visibilitychange", cancelWhenHidden);
 
   listen.addEventListener("click", () => {
@@ -165,5 +171,6 @@ function cgaOpenVoiceReview(card, confirm) {
     if (card.isConnected) confirm(inputs);
   });
   document.body.append(dialog);
-  dialog.showModal();
+  if (typeof cgaModalOpen === "function") cgaModalOpen(dialog, { onDismiss: dispose, initialFocus: false });
+  else dialog.showModal();
 }

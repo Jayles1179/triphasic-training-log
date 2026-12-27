@@ -11,8 +11,8 @@
 // through the GitHub API.
 //
 // A merge is permitted only when every open PR into main that carries the head
-// commit passes policy AND the newest owner-account audit verdict comment for
-// the exact head commit is a valid PASS. The deploy workflow runs the same
+// commit passes policy AND a valid independent owner-account audit PASS exists for
+// the exact head commit with no unresolved FAIL. The deploy workflow runs the same
 // audit-verdict check against the merged PR for the commit on main.
 //
 // Usage in CI:
@@ -246,82 +246,111 @@ function expectedAuditorName(stamp) {
   return null;
 }
 
-// Parse the permanent failure records written as commit statuses. Any record
-// with the audit-fail context counts, from any creator, because it can only
-// block a merge. A malformed record blocks permanently (time = Infinity).
+// Audit-fail status records are append-only. Older records lack a comment ID
+// and cannot safely be matched to a revocation (two comments can share a
+// timestamp). A new, independently audited head is required in that case.
+const REVOKE_PATTERN = /^AUDIT-REVOKE:\s+([1-9]\d*)\s+([0-9a-fA-F]{40})\s+auditor=(\S+)\s+reason=(\S.*)$/;
+const RECORDED_FAIL_PATTERN = /^FAIL\s+(\S+)(?:\s+id=([1-9]\d*)\s+auditor=(\S+)\s+app=(direct|unknown|[1-9]\d*))?\s*$/;
+function commentId(value) {
+  const id = String(value ?? "");
+  return /^[1-9]\d*$/.test(id) ? id : null;
+}
+function stampKey(stamp) {
+  if (!stamp?.known) return "unknown";
+  return stamp.id === null ? "direct" : String(stamp.id);
+}
+function recordDescription(record) {
+  const basic = "FAIL " + record.createdAt;
+  if (!record.id || !record.auditor) return basic;
+  const extended = basic + " id=" + record.id + " auditor=" + record.auditor + " app=" + record.app;
+  // GitHub caps commit status descriptions at 140 characters. Never
+  // silently truncate an identity into an apparently revocable record.
+  return extended.length <= 140 ? extended : basic;
+}
 export function parseAuditFailStatuses(statuses) {
   const out = [];
   for (const status of Array.isArray(statuses) ? statuses : []) {
     if (!status || String(status.context || "") !== AUDIT_FAIL_CONTEXT) continue;
     const description = String(status.description || "");
-    const match = description.match(/^FAIL\s+(\S+)\s*$/);
+    const match = description.match(RECORDED_FAIL_PATTERN);
     const time = match ? Date.parse(match[1]) : NaN;
-    out.push({ description, time: Number.isFinite(time) ? time : Infinity, malformed: !Number.isFinite(time) });
+    const record = { description, time: Number.isFinite(time) ? time : Infinity, malformed: !Number.isFinite(time) };
+    if (match?.[2]) Object.assign(record, { id: match[2], auditor: match[3], app: match[4] });
+    out.push(record);
   }
   return out;
 }
 
-export function auditFailRecordsFromComments(comments, owner) {
+function failRecords(comments, owner) {
   const records = [];
   const seen = new Set();
   for (const comment of Array.isArray(comments) ? comments : []) {
     if ((comment?.user?.login || "") !== owner) continue;
-    const createdAt = String(comment?.created_at || "");
-    if (!createdAt) continue;
+    const createdAt = String(comment?.created_at || "unknown");
     for (const line of String(comment?.body || "").split(/\r?\n/)) {
       const match = line.trim().match(VERDICT_PATTERN);
       if (!match || match[1] !== "FAIL" || !SHA_PATTERN.test(match[2])) continue;
-      const sha = match[2].toLowerCase();
-      const key = `${sha}|${createdAt}`;
+      const record = { sha: match[2].toLowerCase(), createdAt };
+      const id = commentId(comment.id);
+      if (id && Number.isFinite(Date.parse(createdAt)) && comment.updated_at === comment.created_at) {
+        Object.assign(record, { id, auditor: match[3], app: stampKey(appStamp(comment)) });
+      }
+      const key = record.sha + "|" + recordDescription(record);
       if (seen.has(key)) continue;
       seen.add(key);
-      records.push({ sha, createdAt });
+      records.push(record);
     }
   }
   return records;
 }
-
+export function auditFailRecordsFromComments(comments, owner) {
+  return failRecords(comments, owner);
+}
 export function auditFailRecordsFromEvent(event, owner) {
   const comment = event?.comment;
   if (!comment || (comment.user?.login || "") !== owner) return [];
   if (!["created", "edited", "deleted"].includes(String(event?.action || ""))) return [];
-  const createdAt = String(comment.created_at || "");
-  if (!createdAt) return [];
-  const bodies = [String(comment.body || "")];
-  const from = event?.changes?.body?.from;
-  if (typeof from === "string") bodies.push(from);
-  else if (from && typeof from.body === "string") bodies.push(from.body);
-  const records = [];
-  const seen = new Set();
-  for (const body of bodies) {
-    for (const line of body.split(/\r?\n/)) {
-      const match = line.trim().match(VERDICT_PATTERN);
-      if (!match || match[1] !== "FAIL" || !SHA_PATTERN.test(match[2])) continue;
-      const sha = match[2].toLowerCase();
-      const key = `${sha}|${createdAt}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      records.push({ sha, createdAt });
-    }
-  }
-  return records;
+  const prior = event?.changes?.body?.from;
+  const oldBody = typeof prior === "string" ? prior : prior?.body;
+  return failRecords([
+    comment,
+    ...(typeof oldBody === "string" ? [{ ...comment, body: oldBody }] : []),
+  ], owner);
 }
 
-// Evaluate owner-account PR comments for the audit verdict on the exact head.
-// PASS must match the app stamp rules; FAIL counts from any owner-account stamp.
-// The newest valid verdict must be PASS and newer than every recorded
-// governance-audit-fail status for the head.
+function auditorMatches(auditor, expected) {
+  if (!expected) return false;
+  const label = auditor.toLowerCase();
+  return expected === "claude" ? /^claude(?:\.[a-z0-9_-]+)?$/.test(label) : label === expected;
+}
+function actorFamily(name) {
+  return /^claude(?:\.[a-z0-9_-]+)?$/i.test(name) ? "claude" : name.toLowerCase();
+}
+function afterVerdict(revoke, verdict) {
+  if (!revoke.id || !verdict.id || !Number.isFinite(revoke.time) || !Number.isFinite(verdict.time)) return false;
+  // Require both nondecreasing valid timestamp and strictly increasing
+  // unique numeric comment ID (GitHub time is second-resolution).
+  return revoke.time >= verdict.time && BigInt(revoke.id) > BigInt(verdict.id);
+}
+
+// Any valid FAIL, including a status-only historical record, remains
+// blocking until explicitly revoked. PASS never clears a FAIL. A revocation
+// must itself be a current, unedited, owner-account, exact-head comment.
+// A null app stamp is also used by Freebuff and cannot establish direct
+// human-owner provenance. It cannot revoke another label/app\'s FAIL.
 export function evaluateAuditVerdict({ comments, owner, headSha, prApp = { known: true, id: null }, auditFailStatuses = [], recovery = false }) {
   const target = String(headSha || "").toLowerCase();
   if (!SHA_PATTERN.test(target) || !owner) {
     return { ok: false, reason: "Audit verdict cannot be evaluated without a valid head commit and repository owner.", verdict: null };
   }
   if (!recovery && (!prApp || prApp.known !== true)) {
-    return { ok: false, reason: `PR app identity for head ${target.slice(0, 7)} is missing or unreadable; refusing the audit verdict.`, verdict: null };
+    return { ok: false, reason: "PR app identity for head " + target.slice(0, 7) + " is missing or unreadable; refusing the audit verdict.", verdict: null };
   }
   const prIsClaude = !recovery && prApp.id === CLAUDE_APP_ID;
   const list = Array.isArray(comments) ? comments : [];
   const verdicts = [];
+  const revokes = [];
+  const ignoredRevokes = [];
   const buildConfirms = new Set();
   let missingAppPass = false;
   let sequence = 0;
@@ -329,106 +358,101 @@ export function evaluateAuditVerdict({ comments, owner, headSha, prApp = { known
     if ((comment?.user?.login || "") !== owner) continue;
     const body = String(comment?.body || "");
     const stamp = appStamp(comment);
-    const createdMs = Date.parse(comment?.created_at || "");
-    // The app stamp shows who created a comment, not who edited it. A comment
-    // without both dates, or edited after posting, is ignored for PASS and
-    // BUILD-CONFIRM so an agent cannot edit an old Claude comment into one.
-    const edited = !comment?.created_at || !comment?.updated_at || comment.updated_at !== comment.created_at;
+    const time = Date.parse(comment?.created_at || "");
+    const id = commentId(comment?.id);
+    const edited = !comment?.created_at || !comment?.updated_at || comment.updated_at !== comment.created_at || !Number.isFinite(time);
     for (const line of body.split(/\r?\n/)) {
       const confirm = line.trim().match(/^BUILD-CONFIRM:\s*([0-9a-fA-F]{40})\s*$/);
-      if (confirm && !edited && stamp.known && stamp.id === CLAUDE_APP_ID && confirm[1].toLowerCase() === target) {
-        buildConfirms.add(target);
+      if (confirm && !edited && stamp.known && stamp.id === CLAUDE_APP_ID && confirm[1].toLowerCase() === target) buildConfirms.add(target);
+      const revoke = line.trim().match(REVOKE_PATTERN);
+      if (revoke && revoke[2].toLowerCase() === target) {
+        if (id && !edited && stamp.known) revokes.push({ id, targetId: revoke[1], auditor: revoke[3], time, app: stampKey(stamp) });
+        else ignoredRevokes.push({ id, targetId: revoke[1], auditor: revoke[3], accepted: false });
       }
       const match = line.trim().match(VERDICT_PATTERN);
       if (!match) continue;
       const [, verdict, shaRaw, auditor, builder] = match;
       const sha = shaRaw.toLowerCase();
       if (sha !== target) continue;
-      if (!auditor || !builder) continue;
-      const time = Number.isFinite(createdMs) ? createdMs : 0;
+      const entry = { verdict, sha, auditor, builder, time: edited ? Infinity : time, sequence: sequence++, app: stamp, id, stamp: stampKey(stamp) };
+      // A FAIL from any owner-account stamp blocks, including edited or
+      // missing stamp data. It cannot establish a PASS.
       if (verdict === "FAIL") {
-        // A FAIL counts from any owner-account stamp, even with equal names.
-        verdicts.push({ verdict: "FAIL", sha, auditor, builder, time, sequence: sequence++, app: stamp });
+        verdicts.push(entry);
         continue;
       }
-      const sameNames = auditor.toLowerCase() === builder.toLowerCase();
-      if (sameNames || edited) continue;
+      if (actorFamily(auditor) === actorFamily(builder) || edited) continue;
       if (!stamp.known) {
         missingAppPass = true;
         continue;
       }
-      const auditorMatches = (expected) => Boolean(expected) && auditor.toLowerCase() === expected;
       let eligible = false;
       if (recovery) {
-        // A recovery PASS naming the exact main commit must come through Claude.
-        eligible = stamp.id === CLAUDE_APP_ID && auditorMatches("claude");
+        eligible = stamp.id === CLAUDE_APP_ID && auditorMatches(auditor, "claude");
       } else if (prIsClaude) {
-        // Claude opened the PR: PASS must come from a non-Claude stamp and not name Claude.
         if (stamp.id === CLAUDE_APP_ID) continue;
         const expected = expectedAuditorName(stamp);
         if (!expected) {
           missingAppPass = true;
           continue;
         }
-        eligible = auditorMatches(expected);
+        eligible = auditorMatches(auditor, expected);
       } else {
-        // PR was not opened through Claude: PASS must come through the Claude app.
-        eligible = stamp.id === CLAUDE_APP_ID && auditorMatches("claude");
+        eligible = stamp.id === CLAUDE_APP_ID && auditorMatches(auditor, "claude");
       }
-      if (!eligible) continue;
-      verdicts.push({ verdict: "PASS", sha, auditor, builder, time, sequence: sequence++, app: stamp });
+      if (eligible) verdicts.push(entry);
     }
   }
-  if (missingAppPass) {
-    return {
-      ok: false,
-      reason: `App identity for a PASS on head ${target.slice(0, 7)} is missing, unreadable or an unrecognized stamp; refusing PASS.`,
-      verdict: null,
-    };
-  }
-  if (verdicts.length === 0) {
-    return {
-      ok: false,
-      reason: `No audit verdict for head ${target.slice(0, 7)}; an owner-account PR conversation comment line 'AUDIT-VERDICT: PASS <40-character-sha> auditor=<name> builder=<name>' is required.`,
-      verdict: null,
-    };
-  }
-  verdicts.sort((a, b) => a.time - b.time || a.sequence - b.sequence);
-  const latest = verdicts[verdicts.length - 1];
-  if (latest.verdict !== "PASS") {
-    return {
-      ok: false,
-      reason: `Newest audit verdict for head ${target.slice(0, 7)} is FAIL (auditor=${latest.auditor} builder=${latest.builder}).`,
-      verdict: latest,
-    };
-  }
-  if (!recovery && prIsClaude && !buildConfirms.has(target)) {
-    return {
-      ok: false,
-      reason: `Claude-opened PR head ${target.slice(0, 7)} requires an owner-account Claude-app line 'BUILD-CONFIRM: ${target}' before a PASS counts.`,
-      verdict: latest,
-    };
-  }
-  let latestFailTime = -Infinity;
+  // The status history cannot authorize a PASS. It can only supply additional
+  // immutable FAIL evidence, including FAILs deleted or edited out of a PR.
   for (const failure of Array.isArray(auditFailStatuses) ? auditFailStatuses : []) {
     const time = Number(failure?.time);
     if (!Number.isFinite(time)) {
-      return {
-        ok: false,
-        reason: `A recorded ${AUDIT_FAIL_CONTEXT} status for head ${target.slice(0, 7)} is unreadable; refusing PASS.`,
-        verdict: latest,
-      };
+      verdicts.push({ verdict: "FAIL", id: null, time: Infinity, auditor: "unknown", stamp: "unknown", recorded: true, malformed: true, sequence: sequence++ });
+      continue;
     }
-    if (time > latestFailTime) latestFailTime = time;
+    verdicts.push({ verdict: "FAIL", id: commentId(failure?.id), time, auditor: failure?.auditor || "unknown", stamp: failure?.app || "unknown", recorded: true, sequence: sequence++ });
   }
-  if (!(latest.time > latestFailTime)) {
-    return {
-      ok: false,
-      reason: `PASS for head ${target.slice(0, 7)} is not newer than a recorded ${AUDIT_FAIL_CONTEXT} status; a new authenticated PASS is required.`,
-      verdict: latest,
-    };
+  verdicts.sort((a, b) => a.time - b.time || a.sequence - b.sequence);
+  const evidence = { verdicts: [], revocations: [] };
+  const active = verdicts.filter((entry) => {
+    const applicable = revokes.filter((revoke) =>
+      revoke.targetId === entry.id && afterVerdict(revoke, entry) &&
+      (revoke.auditor === entry.auditor && revoke.app === entry.stamp && entry.stamp !== "unknown" &&
+       (entry.verdict === "PASS" || entry.stamp !== "direct")));
+    evidence.verdicts.push({ id: entry.id, verdict: entry.verdict, auditor: entry.auditor, recorded: Boolean(entry.recorded), revokedBy: applicable.map((item) => item.id) });
+    return applicable.length === 0;
+  });
+  evidence.revocations = [...ignoredRevokes, ...revokes.map((item) => ({
+    id: item.id, targetId: item.targetId, auditor: item.auditor,
+    accepted: evidence.verdicts.some((entry) => entry.revokedBy.includes(item.id)),
+  }))];
+  const failures = active.filter((entry) => entry.verdict === "FAIL");
+  const passes = active.filter((entry) => entry.verdict === "PASS");
+  const summary = (entries) => [...new Set(entries.map((entry) => entry.id || (entry.recorded ? "legacy-status" : "missing-id")))].join(",");
+  if (failures.length) {
+    return { ok: false, reason: (passes.length ? "Conflicting audit verdicts" : "Unresolved audit FAIL") +
+      " for " + target.slice(0, 7) + ": FAIL IDs " + summary(failures) +
+      (passes.length ? "; PASS IDs " + summary(passes) : "") +
+      (failures.some((entry) => entry.malformed) ? "; unreadable permanent status" : "") +
+      (failures.some((entry) => entry.recorded && !entry.id) ? "; legacy status requires new head" : ""),
+      verdict: failures.at(-1), evidence };
   }
-  return { ok: true, reason: "", verdict: latest };
+  if (missingAppPass) {
+    return { ok: false, reason: "App identity for a PASS on head " + target.slice(0, 7) + " is missing, unreadable or an unrecognized stamp; refusing PASS.", verdict: null, evidence };
+  }
+  if (!passes.length) {
+    return { ok: false, reason: "No audit verdict for head " + target.slice(0, 7) + "; an owner-account PR conversation comment line 'AUDIT-VERDICT: PASS <40-character-sha> auditor=<name> builder=<name>' is required.", verdict: null, evidence };
+  }
+  const latest = passes.at(-1);
+  if (!recovery && prIsClaude && !buildConfirms.has(target)) {
+    return { ok: false, reason: "Claude-opened PR head " + target.slice(0, 7) + " requires an owner-account Claude-app line 'BUILD-CONFIRM: " + target + "' before a PASS counts.", verdict: latest, evidence };
+  }
+  return { ok: true, reason: "", verdict: latest, evidence };
+}
+
+function logAuditEvidence(prNumber, headSha, audit) {
+  if (audit.evidence) console.log("Audit evidence PR #" + prNumber + " head " + headSha + ": " + JSON.stringify(audit.evidence));
 }
 
 async function github(path, token) {
@@ -514,10 +538,10 @@ async function recordAuditFailStatuses({ token, repo, records }) {
   const existingBySha = new Map();
   for (const record of Array.isArray(records) ? records : []) {
     if (!record || !SHA_PATTERN.test(record.sha || "") || !record.createdAt) continue;
-    const key = `${record.sha}|${record.createdAt}`;
+    const description = recordDescription(record);
+    const key = `${record.sha}|${description}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const description = `FAIL ${record.createdAt}`;
     let existing = existingBySha.get(record.sha);
     if (!existing) {
       try {
@@ -610,6 +634,7 @@ async function evaluatePullRequest({ token, repo, prNumber, recordFailStatuses =
   }
   const statuses = await fetchCommitStatuses(repo, headSha, token);
   const audit = evaluateAuditVerdict({ comments, owner, headSha, prApp, auditFailStatuses: parseAuditFailStatuses(statuses) });
+  logAuditEvidence(prNumber, headSha, audit);
   const reasons = [...result.reasons];
   if (!audit.ok) reasons.push(audit.reason);
   const combined = {
@@ -678,8 +703,9 @@ async function evaluateHead({ token, repo, headSha }) {
   const numbers = await openPullNumbers({ token, repo, headSha });
   if (numbers.length === 0) return { numbers, state: null, reasons: [], stale: false };
   const reasons = [];
+  const auditIds = new Set();
   for (const number of numbers) {
-    const { pr, result } = await evaluatePullRequest({ token, repo, prNumber: number, recordFailStatuses: true });
+    const { pr, result, audit } = await evaluatePullRequest({ token, repo, prNumber: number, recordFailStatuses: true });
     if ((pr.head?.sha || "") !== headSha) {
       return { numbers, state: null, reasons: [], stale: true };
     }
@@ -688,9 +714,12 @@ async function evaluateHead({ token, repo, headSha }) {
       continue;
     }
     if (!result.ok) reasons.push(...result.reasons.map((reason) => `PR #${number}: ${reason}`));
+    for (const item of audit.evidence?.verdicts || []) auditIds.add((item.verdict === "PASS" ? "P" : "F") + ":" + (item.id || "?"));
+    for (const item of audit.evidence?.revocations || []) auditIds.add("R:" + (item.id || "?"));
   }
   return {
     numbers,
+    auditIds: [...auditIds],
     state: reasons.length === 0 ? "success" : "failure",
     reasons,
     stale: false,
@@ -713,8 +742,12 @@ export async function runPostCheck({ token, repo, headSha, event = null }) {
       console.log("No open pull request into main has this head commit; no status posted.");
       return 0;
     }
+    const auditIds = evaluated.auditIds || [];
+    const shortIds = auditIds.slice(0, 4).join(",");
+    // GitHub limits a status description to 140 characters. Keep the
+    // decision and first IDs visible; the full evidence log lists all IDs.
     const description = evaluated.state === "success"
-      ? "PASS governance-guard: policy and independent audit verdict satisfy Issue #174."
+      ? "PASS governance-guard: " + (shortIds || "valid independent audit") + (auditIds.length > 4 ? " +" + (auditIds.length - 4) + " (see log)" : "")
       : `FAIL governance-guard: ${evaluated.reasons[0] || "policy or audit verdict failed."}`;
     await postStatus({ token, repo, headSha, state: evaluated.state, description });
     console.log(`Posted governance-guard ${evaluated.state} commit status on ${headSha.slice(0, 7)} for PR ${evaluated.numbers.map((n) => `#${n}`).join(", ")}.`);
@@ -792,16 +825,22 @@ export async function verifyMainAudit({ token, repo, sha }) {
       };
     }
     const pulls = currentMerged.map((entry) => ({ number: entry.number, head: entry.head?.sha || "" }));
+    let recoveryPass = null;
+    const recoveryFailures = [];
     for (const pr of currentMerged) {
       const prApp = await fetchPrApp(repo, pr.number, token);
-      if (!prApp.known) continue;
       const comments = await fetchComments(repo, pr.number, token);
       const statuses = await fetchCommitStatuses(repo, sha, token);
       const recovery = evaluateAuditVerdict({ comments, owner, headSha: sha, recovery: true, auditFailStatuses: parseAuditFailStatuses(statuses) });
-      if (recovery.ok) {
-        return { ok: true, reasons: [], pulls, recovery: { number: pr.number, verdict: recovery.verdict } };
+      logAuditEvidence(pr.number, sha, recovery);
+      // A direct-main recovery verdict is optional, but a FAIL on that
+      // exact commit is never optional, even if the PR-head chain passed.
+      if (recovery.evidence?.verdicts.some((entry) => entry.verdict === "FAIL" && entry.revokedBy.length === 0)) {
+        recoveryFailures.push("Main commit " + sha.slice(0, 7) + " PR #" + pr.number + ": " + recovery.reason);
       }
+      if (prApp.known && recovery.ok) recoveryPass = { number: pr.number, verdict: recovery.verdict };
     }
+    if (recoveryFailures.length) return { ok: false, reasons: recoveryFailures, pulls };
     const lastGoodSha = await fetchLastSuccessfulDeploy({ token, repo });
     if (!lastGoodSha) {
       return {
@@ -810,28 +849,48 @@ export async function verifyMainAudit({ token, repo, sha }) {
         pulls,
       };
     }
-    if (lastGoodSha === sha) {
-      return { ok: true, reasons: [], pulls };
-    }
-    const commits = await firstParentCommitsSince({ token, repo, sha, lastGoodSha });
+    // The last successfully deployed ancestor remains the trust boundary.
+    // Even an authenticated whole-main PASS cannot erase a constituent-head
+    // FAIL since that boundary. Re-deploying the same main SHA also checks
+    // its associated current PR heads for newly discovered FAILs.
+    const commits = lastGoodSha === sha ? [sha] : await firstParentCommitsSince({ token, repo, sha, lastGoodSha });
     const reasons = [];
+    const recoveryBlocks = [];
     for (const commitSha of commits) {
       const merged = commitSha === sha ? currentMerged : await findMergedPulls({ token, repo, sha: commitSha });
       if (merged.length === 0) {
-        reasons.push(`Commit ${commitSha.slice(0, 7)} on main has no merged pull request with an independent audit PASS.`);
+        const reason = `Commit ${commitSha.slice(0, 7)} on main has no merged pull request with an independent audit PASS.`;
+        reasons.push(reason);
+        recoveryBlocks.push(reason);
         continue;
       }
       for (const pr of merged) {
         const headSha = pr.head?.sha || "";
         const comments = await fetchComments(repo, pr.number, token);
         const prApp = await fetchPrApp(repo, pr.number, token);
+        if (commitSha !== sha && commitSha !== headSha) {
+          const mainStatuses = await fetchCommitStatuses(repo, commitSha, token);
+          const intermediate = evaluateAuditVerdict({ comments, owner, headSha: commitSha, recovery: true, auditFailStatuses: parseAuditFailStatuses(mainStatuses) });
+          logAuditEvidence(pr.number, commitSha, intermediate);
+          if (intermediate.evidence?.verdicts.some((entry) => entry.verdict === "FAIL" && entry.revokedBy.length === 0)) {
+            const reason = "Unresolved constituent main commit " + commitSha.slice(0, 7) + " PR #" + pr.number + ": " + intermediate.reason;
+            reasons.push(reason);
+            recoveryBlocks.push(reason);
+          }
+        }
         const statuses = await fetchCommitStatuses(repo, headSha, token);
         const audit = evaluateAuditVerdict({ comments, owner, headSha, prApp, auditFailStatuses: parseAuditFailStatuses(statuses) });
+        logAuditEvidence(pr.number, headSha, audit);
         if (!audit.ok) {
-          reasons.push(`Commit ${commitSha.slice(0, 7)} PR #${pr.number} head ${String(headSha).slice(0, 7)}: ${audit.reason}`);
+          const reason = `Commit ${commitSha.slice(0, 7)} PR #${pr.number} head ${String(headSha).slice(0, 7)}: ${audit.reason}`;
+          reasons.push(reason);
+          // Whole-main recovery may supply an absent PASS for readable
+          // history, but never supersede a FAIL or missing identity.
+          if (!audit.reason.startsWith("No audit verdict for head ")) recoveryBlocks.push(reason);
         }
       }
     }
+    if (recoveryPass && recoveryBlocks.length === 0) return { ok: true, reasons: [], pulls, recovery: recoveryPass };
     return { ok: reasons.length === 0, reasons, pulls };
   } catch (error) {
     return {

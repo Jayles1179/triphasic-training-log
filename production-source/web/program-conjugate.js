@@ -442,12 +442,12 @@ function conjMeExercise(row, settings) {
     : target === 1 ? "your top single" : `a top set of ${target}`;
   const detail =
     `${row.cue} Work up in sets of 3–5 at about 40 / 55 / 65 / 75% of the expected top, then ${target === 1 ? "singles" : "sets of " + target} from about 85% — jumps of 5% of the top load or less once past 90%. ` +
-    `Rest 60–90 sec between warm-up sets. Rest 2 min between sets from about 85% up. Rest 3 min before the top attempt. ` +
+    `Rest 60–90 sec between warm-up sets. Rest 2 min between sets from about 85% up. Rest 3 min before the top attempt. The timer allows 3 min for every ramp set; use Ready earlier only when recovered from a lighter warm-up set. ` +
     `Log every bar set; the day ends at ${topWord}: two misses at the same load end the work (no third try), and a grinder counts as the top set and ends it too.` +
     (row.safeties ? ` ${row.safeties}` : "") +
     conjInfoBtn("conj-topset") + conjInfoBtn("conj-ramp") + conjInfoBtn("conj-variation");
   return lift(row.id, row.name, conjRampSets(row, settings.experience), target, "reps", detail, false, null,
-    { conjMain: true, conjMe: true, conjTest: row.test === true, conjSlot: row.slot });
+    { conjMain: true, conjMe: true, conjTest: row.test === true, conjSlot: row.slot, restSeconds: 180 });
 }
 
 // ---- The DE waves (design §2) ----------------------------------------------

@@ -16,4 +16,17 @@ dialog{border-radius:var(--cga-radius-16)}
 @media(max-width:700px){header,main{padding:16px}.grid{gap:12px}.tile .actions button{min-height:44px}.exercise-row{min-width:0}.exercise-row span:nth-child(2){min-width:0;overflow-wrap:anywhere}}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.filters{grid-template-columns:1fr}.filters input{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Issue #255 shared modal dismissal standard: fixed header with visible X, independently scrollable body, fixed footer action, iPhone safe areas, both themes. */
+dialog{max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:hidden;padding:0}
+dialog[open]{display:flex;flex-direction:column}
+dialog form{display:flex;flex-direction:column;gap:0}
+.cga-modal-shell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%;max-height:inherit}
+.cga-modal-head{flex:0 0 auto;position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px calc(14px + env(safe-area-inset-right,0px)) 12px calc(18px + env(safe-area-inset-left,0px));margin-bottom:0;border-bottom:1px solid var(--border);background:var(--panel)}
+.cga-modal-head h2{margin:0;overflow-wrap:anywhere}
+.cga-modal-x{flex:0 0 auto;min-width:44px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--cga-ink,#f5f7fa);font:inherit;font-size:1.15rem;font-weight:800;line-height:1;cursor:pointer}
+.cga-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:14px calc(18px + env(safe-area-inset-right,0px)) 14px calc(18px + env(safe-area-inset-left,0px));overflow-wrap:anywhere}
+.cga-modal-foot{flex:0 0 auto;display:flex;gap:10px;padding:10px calc(18px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(18px + env(safe-area-inset-left,0px));border-top:1px solid var(--border);background:var(--panel)}
+.cga-modal-foot button{flex:1 1 auto;width:100%;min-height:48px;margin:0}
+.cga-modal-x:focus-visible,.cga-modal-foot button:focus-visible{outline:3px solid var(--cga-accent,#7CC4FF);outline-offset:2px}
+@media(max-width:600px){dialog{width:100%;max-width:none;margin:auto auto 0;border-radius:20px 20px 0 0;border-left:0;border-right:0;border-bottom:0}}
 </style></head><body><header><strong>CGA ATHLETICS / CUSTOM TRAINING</strong><a href="/">Back to programs</a></header><main><nav aria-label="Custom training"><a data-tab="library" href="/library">Library</a><a data-tab="builder" href="/builder">Builder</a><a data-tab="selector" href="/workouts">Train</a></nav><div id="view">Opening training library…</div><p id="status" role="status"></p></main><dialog id="dialog" aria-label="Exercise details"></dialog><script src="/custom-training.js" defer></script></body></html>
