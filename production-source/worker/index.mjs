@@ -521,7 +521,7 @@ const signinLockedResponse = () => new Response(signinPage(true, "Too many attem
   {status:429, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8", "Retry-After":String(SIGNIN_WINDOW_MS / 1000)}});
 
 async function signin(request, env, url) {
-  if (request.method === "GET") {
+  if (request.method === "GET" || request.method === "HEAD") {
     // Already signed in (Jason, 2026-12-14): the website's "Members —
     // enter with your PIN" door, and any bookmark or Home Screen icon
     // saved from it, opens /signin. A member whose session is still good
@@ -529,9 +529,13 @@ async function signin(request, env, url) {
     let current = null;
     try { current = await accountForRequest(request, env); } catch { current = null; }
     if (current) return new Response(null, {status:303, headers:{...responseHeaders, "Location":"/"}});
-    return new Response(signinPage(false), {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+    return new Response(request.method === "HEAD" ? null : signinPage(false), {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
   }
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return json({error:"Invalid request"}, 403);
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") return json({error:"Invalid request"}, 403);
   const candidates = ACCOUNTS.filter(account => env[account.pinEnv]);
   if (!env.SESSION_SECRET) return json({error:"Sign-in is not configured"}, 503);
   const clientKey = await signinClientKey(request, env);
@@ -2389,14 +2393,21 @@ const worker = {
       return Response.redirect("https://cgaathletics.fit/", 301);
     }
     if (url.hostname === "cgaathletics.fit") {
-      if (url.pathname === "/" && request.method === "GET") {
-        return new Response(gatewayPage, {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+      if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+        return new Response(request.method === "HEAD" ? null : gatewayPage, {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
       }
       // Public App Store pages: privacy, terms, subscription terms,
       // support (with its contact form) and account deletion help.
       const publicPage = publicPageResponse(request, env, url);
       if (publicPage) return publicPage;
       return new Response("Not found", {status:404, headers:responseHeaders});
+    }
+    if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/.well-known/security.txt") {
+      const body = "Contact: https://cgaathletics.fit/support\nCanonical: https://app.cgaathletics.fit/.well-known/security.txt\nPolicy: https://cgaathletics.fit/privacy\nPreferred-Languages: en\nExpires: 2027-12-20T23:59:59.000Z\n";
+      return new Response(request.method === "HEAD" ? null : body, {headers:{...responseHeaders, "Content-Type":"text/plain; charset=utf-8"}});
+    }
+    if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/robots.txt") {
+      return new Response(request.method === "HEAD" ? null : "User-agent: *\nDisallow: /\n", {headers:{...responseHeaders, "Content-Type":"text/plain; charset=utf-8"}});
     }
     if (url.pathname === "/signin") return signin(request, env, url);
     // Static scripts and the stylesheet are public, identical for every
@@ -2826,7 +2837,11 @@ const SECURITY_HEADERS = {
   "Strict-Transport-Security":"max-age=31536000; includeSubDomains",
   "X-Frame-Options":"SAMEORIGIN",
   "Referrer-Policy":"strict-origin-when-cross-origin",
-  "X-Content-Type-Options":"nosniff"
+  "X-Content-Type-Options":"nosniff",
+  "Content-Security-Policy":"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://www.strava.com; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'self'",
+  "Permissions-Policy":"camera=(), geolocation=(), payment=(), usb=(), microphone=(self)",
+  "Cross-Origin-Opener-Policy":"same-origin",
+  "Cross-Origin-Resource-Policy":"same-origin"
 };
 function withSecurityHeaders(response) {
   if (response.status === 101 || response.webSocket) return response;

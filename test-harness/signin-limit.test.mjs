@@ -68,5 +68,28 @@ test("security headers are on app and gateway responses", async () => {
     assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
     assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'self'/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /object-src 'none'/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /frame-ancestors 'self'/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /frame-src 'self' https:\/\/www\.youtube-nocookie\.com/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /img-src 'self' data: blob: https:/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /media-src 'self' blob: https:/);
+    assert.match(response.headers.get("content-security-policy") ?? "", /form-action 'self' https:\/\/www\.strava\.com/);
+    assert.match(response.headers.get("permissions-policy") ?? "", /camera=\(\)/);
+    assert.doesNotMatch(response.headers.get("permissions-policy") ?? "", /browsing-topics/);
+    assert.equal(response.headers.get("cross-origin-opener-policy"), "same-origin");
+    assert.equal(response.headers.get("cross-origin-resource-policy"), "same-origin");
   }
+});
+
+test("security.txt, app robots.txt, and apex HEAD probe answer 200", async () => {
+  for (const url of ["https://cgaathletics.fit/.well-known/security.txt", "https://app.cgaathletics.fit/.well-known/security.txt"]) {
+    const res = await worker.fetch(new Request(url), env);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /Contact: https:\/\/cgaathletics\.fit\/support/);
+  }
+  const appRobots = await worker.fetch(new Request("https://app.cgaathletics.fit/robots.txt"), env);
+  assert.equal(appRobots.status, 200);
+  assert.match(await appRobots.text(), /Disallow: \//);
+  assert.equal((await worker.fetch(new Request("https://cgaathletics.fit/", { method: "HEAD" }), env)).status, 200);
 });

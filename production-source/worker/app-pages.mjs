@@ -767,6 +767,7 @@ function growthReferralBody(){
 function growthPageResponse(request,env,url){
   if(!["GET","HEAD"].includes(request.method))return null;
   const reply=(body,type="text/html; charset=utf-8")=>new Response(request.method==="HEAD"?null:body,{headers:{...responseHeaders,"Content-Type":type}});
+  if(url.pathname==="/.well-known/security.txt")return reply("Contact: "+GROWTH_ORIGIN+"/support\nCanonical: "+GROWTH_ORIGIN+"/.well-known/security.txt\nPolicy: "+GROWTH_ORIGIN+"/privacy\nPreferred-Languages: en\nExpires: 2027-12-20T23:59:59.000Z\n","text/plain; charset=utf-8");
   if(url.pathname==="/robots.txt")return reply("User-agent: *\nAllow: /\nDisallow: /go/\nSitemap: "+GROWTH_ORIGIN+"/sitemap.xml\n","text/plain; charset=utf-8");
   if(url.pathname==="/sitemap.xml")return reply('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+["/","/learn",...GROWTH_PILLARS.map(p=>growthURL(p.slug)),"/subscription"].map(p=>'<url><loc>'+GROWTH_ORIGIN+p+'</loc></url>').join("")+'</urlset>',"application/xml; charset=utf-8");
   const src=growthSource(url), p=url.pathname.startsWith("/learn/")?growthPillar(url.pathname.slice(7)):null;
