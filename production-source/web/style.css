@@ -2196,3 +2196,11 @@ body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110p
 .cga-end-notes .cga-end-metric strong{font-size:.85rem}
 /* Keyboard entry space: Finish yields while numeric entry is open (Refs #169) */
 body.cga-dock-keyboard.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){display:none!important}
+/* Compact notes head so textarea clears fixed Finish at 320x568 (Refs #169) */
+.cga-end-notes .cga-end-inner{gap:8px;padding-top:calc(10px + env(safe-area-inset-top))}
+.cga-end-notes .cga-end-head{gap:2px}
+.cga-end-notes .cga-end-head h2{font-size:clamp(1.55rem,6.5vw,2.2rem)}
+.cga-end-notes .cga-end-sub{font-size:.88rem}
+.cga-end-notes .cga-end-scroll{gap:8px}
+.cga-end-notes .cga-end-body{gap:8px}
+.cga-end-notes .cga-end-body>label.field{gap:4px}
