@@ -2150,3 +2150,6 @@ html[data-program="megan"] .workout-panel .set-card.up-next .info-tip-button,
 html[data-program="megan"] .workout-panel .set-card.up-next .cga-rest-next-label{color:#5B21B6}
 html[data-program="megan"] .workout-panel .set-card.up-next .technique summary,
 html[data-program="megan"] .workout-panel .set-card.up-next .cga-skip-set{color:#2E2235}
+html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-row>label,
+html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-tile{color:#4A3A5E}
+html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel.cga-rest-active .set-card.up-next .cga-rest-next-label{color:#5B21B6}
