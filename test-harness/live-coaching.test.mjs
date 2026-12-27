@@ -62,7 +62,7 @@ vm.runInContext(app.slice(rpeStart, rpeEnd) + ";globalThis.api={cgaRpePickerHTML
 test("RPE picker: 1-10 large colored choices, prescribed vs actual, plain language", () => {
   const html = rpeCtx.api.cgaRpePickerHTML({ cap: 8 }, 0, null);
   assert.match(html, /How hard did that feel\?/);
-  assert.match(html, /Target RPE ≤ 8/);
+  assert.match(html, /Your effort limit: RPE ≤ 8/);
   assert.equal((html.match(/data-cga-rpe=/g) || []).length, 10);
   for (const zone of ["easy", "moderate", "hard", "max"]) assert.ok(html.includes(`data-zone="${zone}"`), zone);
   assert.match(html, /1 is very light · 10 is max effort/);
@@ -70,7 +70,7 @@ test("RPE picker: 1-10 large colored choices, prescribed vs actual, plain langua
   assert.match(rated, /data-cga-rpe="7"[^>]*aria-pressed="true"/);
   assert.match(rated, /You rated 7\/10/);
   const noCap = rpeCtx.api.cgaRpePickerHTML({}, 0, undefined);
-  assert.doesNotMatch(noCap, /Target RPE/);
+  assert.doesNotMatch(noCap, /effort limit/);
 });
 
 // --- Missing-data contract: every program adjustment ----------------------

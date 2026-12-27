@@ -1,0 +1,155 @@
+// Premium workout UI v2 (Refs #169): Claude review 8111995664 five
+// corrections, verified in real Chromium at 320x568 / 390x844 /
+// 430x932 / 844x390 for a dark program and Tone (megan, light).
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {spawnSync} from "node:child_process";
+import vm from "node:vm";
+
+const web=new URL("../production-source/web/",import.meta.url);
+const css=readFileSync(new URL("style.css",web),"utf8");
+const app=readFileSync(new URL("app.js",web),"utf8");
+const videos=readFileSync(new URL("exercise-videos.js",web),"utf8");
+const photo=readFileSync(new URL("cga-photo-db-split-squat.webp",web)).toString("base64");
+
+// Real dock + picker markup from app.js, not a hand copy.
+const ctx=vm.createContext({workoutPaused:()=>false,sessionStatus:()=>"In progress",elapsedText:()=>"12:34",
+  validNumber:v=>v!==""&&v!=null&&Number.isFinite(Number(v)),
+  escapeHTML:s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll('"',"&quot;")});
+vm.runInContext(app.slice(app.indexOf("function workoutClockHTML("),app.indexOf("function sessionStatus("))+";this.clock=workoutClockHTML;",ctx);
+vm.runInContext(app.slice(app.indexOf("function rpeVisual("),app.indexOf("function paintRpeHint("))+";this.picker=cgaRpePickerHTML;this.plain=cgaRpePlainText;",ctx);
+const dock=ctx.clock({workoutStartedAt:1});
+const pickerBlank=ctx.picker({cap:5},0,"");
+const pickerAbove=ctx.picker({cap:5},0,6);
+
+test("correction 1+5 unit: Workout label, -30/+30, Stop rest vs Ready, honest effort text",()=>{
+  assert.match(dock,/<span>Workout<\/span>/);
+  assert.match(dock,/data-rest-delta="-30000"[^>]*>−30</);
+  assert.match(dock,/data-rest-delta="30000"[^>]*>\+30</);
+  assert.match(dock,/data-rest-stop>Stop rest</);
+  assert.match(dock,/data-rest-ready hidden>Ready</);
+  assert.match(pickerBlank,/Your effort limit: RPE ≤ 5/);
+  assert.doesNotMatch(pickerBlank,/Safe|On target/);
+  assert.equal((pickerBlank.match(/aria-pressed="true"/g)??[]).length,0,"blank until tap");
+  assert.equal((pickerBlank.match(/data-cga-rpe=/g)??[]).length,10,"1-10 complete");
+  assert.match(pickerAbove,/data-above-limit="true"/);
+  assert.match(pickerAbove,/above your effort limit of RPE 5\. Logged honestly/);
+  assert.doesNotMatch(pickerAbove,/On target|Safe/);
+  assert.match(ctx.plain(7.5,7),/above your effort limit of RPE 7/,"half points honest");
+  assert.match(app,/data-cga-live-timer/,"Coach/technique/demo panels carry live chip");
+  assert.match(videos,/cgaLiveTimerChipHTML/,"demo panel carries live chip");
+  assert.doesNotMatch(app+videos,/#111 badge|>#111</);
+});
+
+test("correction 5 unit: -30s adjust clamps at zero, never negative",()=>{
+  const rest=readFileSync(new URL("persistent-rest.js",web),"utf8");
+  const c=vm.createContext({}); vm.runInContext(rest+";globalThis.clock=cgaRestClock;",c);
+  const clock=c.clock;
+  assert.ok(clock,"persistent rest clock exported");
+  const t0=clock.start("0-1:bench:0","0-1",20,1000000);
+  const t1=clock.mutate(t0,"adjust",1000000,-30000).timer;
+  const left=clock.remaining(t1,1000000);
+  assert.ok(left>=0&&left<=1000,"-30 from 20s clamps at the floor, never below zero: "+left);
+});
+
+const fixture=(program,weight)=>`<!doctype html><html data-program="${program}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.replaceAll("</style","<\\/style")}</style>
+<body class="cga-takeover"><main class="shell"><div id="view"><div class="workout-layout">
+<section class="panel workout-panel cga-rest-active"><div id="cga-work-bar" class="cga-work-bar"><div class="cga-work-row"><button>Whole workout</button><strong>CGA Athletics</strong><button data-cga-settings aria-label="Workout settings">⚙</button><button>Finish</button></div></div>
+<section class="exercise"><div class="set-card up-next" data-effort-limit="5">
+<div class="cga-active-exercise-title">Barbell back squat</div>
+<div class="set-target"><strong>Set 2 of 3</strong><span class="set-kind">Weighted exercise</span></div>
+<p class="set-prescription">Target · 10 reps · Rest 2–3 min</p>
+<figure class="cga-photo-guide"><img class="cga-photo-image" width="960" height="640" src="data:image/webp;base64,${photo}"><figcaption>Feet planted.</figcaption></figure>
+<details class="inline-demo inline-demo--photoreal"><summary><img class="inline-demo-poster inline-demo-poster--photoreal" src="data:image/webp;base64,${photo}" alt=""><span class="inline-demo-label">View demonstration</span></summary></details>
+<div class="log-row"><label>Weight<input data-field="load" type="number" value="${weight}"></label>
+<label>Reps<input data-field="value" type="number" value="10"></label>
+<label class="cga-effort-field"><span class="field-label">RPE</span><input data-field="rpe" type="number" value="6"><span class="rpe-strip" data-rpe-zone="above" aria-hidden="true">${"<i class=\"on\"></i>".repeat(6)}${"<i></i>".repeat(4)}</span><span class="rpe-caption">≈ 4 reps left</span></label>
+<button type="button" class="button set-done complete-set">COMPLETE SET</button></div>
+${pickerAbove}
+<details class="technique"><summary>Technique &amp; coaching <output class="cga-modal-timer cga-live-timer" data-cga-live-timer aria-hidden="true" hidden><span data-cga-modal-timer-label></span><strong data-cga-modal-timer-time></strong></output></summary><p>Technique</p></details>
+<button type="button" class="cga-skip-set">Couldn't do this set? Skip it</button>
+</div></section>${dock}</section></div></div></main>
+<a class="pulse-pt-bubble" href="#trainer">Coach</a></body></html>`;
+
+test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock controls",()=>{
+  const browser=[process.env.CHROME_PATH,"google-chrome","chromium","chromium-browser"]
+    .find(cmd=>cmd&&spawnSync(cmd,["--version"],{encoding:"utf8"}).status===0);
+  assert.ok(browser,"Chrome/Chromium must be installed for the v2 layout gate");
+  const dir=mkdtempSync(join(tmpdir(),"cga-ui-v2-"));
+  try{
+    const specs=[];
+    for(const [width,height] of [[320,568],[390,844],[430,932],[844,390]])
+      for(const program of ["cobalt","megan"])
+        for(const weight of ["187.5","1002.5"])
+          specs.push({width,height,program,weight,html:fixture(program,weight)});
+    const source=`<!doctype html><meta charset=utf-8><pre id="result">PENDING</pre><script>
+    const specs=${JSON.stringify(specs).replaceAll("<","\\u003c")};
+    Promise.all(specs.map(spec=>new Promise(resolve=>{
+      const frame=document.createElement("iframe");
+      frame.style.cssText="display:block;border:0;width:"+spec.width+"px;height:"+spec.height+"px";
+      frame.onload=()=>setTimeout(()=>{
+        const d=frame.contentDocument,w=frame.contentWindow,errors=[];
+        const cs=el=>w.getComputedStyle(el);
+        const lum=c=>{const rgb=c.match(/\\d+(?:\\.\\d+)?/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
+        const cr=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+        const bgOf=el=>{let n=el;while(n){const b=cs(n).backgroundColor;if(b&&!/rgba\\(0, 0, 0, 0\\)|transparent/.test(b))return b;n=n.parentElement}return "rgb(255,255,255)"};
+        const checkText=(name,el,min=4.5)=>{if(!el){errors.push(name+" missing");return}const r=cr(cs(el).color,bgOf(el));if(r<min)errors.push(name+" contrast "+r.toFixed(2)+" < "+min)};
+        // Correction 3: the actual weight value fits its input.
+        const load=d.querySelector('[data-field="load"]');
+        if(load.scrollWidth>load.clientWidth+1)errors.push("weight "+spec.weight+" clipped: scroll "+load.scrollWidth+" > client "+load.clientWidth);
+        if(d.documentElement.scrollWidth>spec.width+1)errors.push("page horizontal overflow "+d.documentElement.scrollWidth);
+        // Correction 4: contain, never cover.
+        for(const sel of [".cga-photo-image",".inline-demo-poster--photoreal"]){
+          const img=d.querySelector(sel);
+          if(cs(img).objectFit!=="contain")errors.push(sel+" object-fit "+cs(img).objectFit);
+        }
+        // Correction 2: AA text on dock, card, Coach, prescription, timer.
+        checkText("exercise title",d.querySelector(".cga-active-exercise-title"),3);
+        checkText("prescription",d.querySelector(".set-prescription"));
+        checkText("complete set",d.querySelector(".complete-set"));
+        checkText("coach bubble",d.querySelector(".pulse-pt-bubble"));
+        checkText("rpe plain above limit",d.querySelector(".cga-rpe-plain"));
+        const controls=d.querySelector(".cga-rest-controls");controls.hidden=false;
+        d.querySelector("#stop-rest").hidden=false;
+        d.querySelector("#rest-label").textContent="Rest · Barbell back squat · Set 2";
+        d.querySelector("#timer").textContent="1:54";
+        checkText("dock timer digits",d.querySelector("#timer"),3);
+        checkText("dock rest label",d.querySelector("#rest-label"));
+        checkText("ready button",d.querySelector("#stop-rest"));
+        checkText("stop rest button",d.querySelector("[data-rest-stop]"));
+        // Correction 1: dock present with Workout label + live rest time.
+        if(!/Workout/.test(d.querySelector(".workout-clock").textContent))errors.push("dock missing Workout label");
+        for(const sel of ["[data-rest-delta='-30000']","[data-rest-stop]","#stop-rest"]){
+          const b=d.querySelector(sel),r=b.getBoundingClientRect();
+          if(r.height<44)errors.push(sel+" under 44px tall: "+r.height);
+        }
+        // Correction 5: 2 rows of 5, above-limit selected is not green.
+        const choices=[...d.querySelectorAll(".cga-rpe-choice")];
+        if(choices.length!==10)errors.push("rpe choices "+choices.length);
+        const rows=new Set(choices.map(b=>Math.round(b.getBoundingClientRect().top)));
+        if(rows.size!==2)errors.push("rpe rows "+rows.size+" != 2");
+        const sel6=choices[5];
+        if(sel6.getAttribute("aria-pressed")!=="true")errors.push("RPE 6 not selected");
+        const bg=cs(sel6).backgroundColor;
+        if(bg==="rgb(163, 230, 53)"||bg==="rgb(74, 222, 128)")errors.push("above-limit RPE shown green "+bg);
+        if(parseFloat(cs(d.querySelector(".rpe-caption")).fontSize)<12)errors.push("rpe caption under 12px");
+        resolve({spec:spec.width+"x"+spec.height+" "+spec.program+" "+spec.weight,errors});
+      },30);
+      frame.srcdoc=spec.html;document.body.appendChild(frame);
+    }))).then(results=>{
+      document.querySelector("#result").textContent="RESULT "+JSON.stringify(results);
+    });
+    </script>`;
+    const file=join(dir,"fixture.html"); writeFileSync(file,source);
+    const run=spawnSync(browser,["--headless=new","--disable-gpu","--no-sandbox","--virtual-time-budget=20000","--dump-dom","file://"+file],
+      {encoding:"utf8",timeout:120000,maxBuffer:64*1024*1024});
+    const m=run.stdout.match(/RESULT (\[.*\])<\/pre>/s)??run.stdout.match(/RESULT (\[.*\])/s);
+    assert.ok(m,"chromium produced no result: "+run.stdout.slice(-500)+" "+run.stderr.slice(-500));
+    const results=JSON.parse(m[1].replaceAll("&quot;",'"'));
+    assert.equal(results.length,16);
+    for(const r of results) assert.deepEqual(r.errors,[],r.spec);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});

@@ -99,9 +99,9 @@ test("actual authenticated shared dock, rest lifecycle, session isolation and al
   assert.equal(d.querySelectorAll(".workout-clock").length,1,"one dock after panel dismissal");
   assert.ok(w.eval("timerTick")!==undefined,"rest ticker keeps running after panel dismissal");
   clock.value+=40000;w.eval("updateTimer()");assert.equal(readRest(w).end-clock.value,50000);
-  d.querySelector('[data-rest-action="adjust"][data-rest-delta="15000"]').click();
-  assert.equal(readRest(w).end-clock.value,65000);
-  d.querySelector('[data-rest-action="adjust"][data-rest-delta="-15000"]').click();
+  d.querySelector('[data-rest-action="adjust"][data-rest-delta="30000"]').click();
+  assert.equal(readRest(w).end-clock.value,80000);
+  d.querySelector('[data-rest-action="adjust"][data-rest-delta="-30000"]').click();
   assert.equal(readRest(w).end-clock.value,50000);
   d.querySelector("[data-workout-pause]").click();
   assert.equal(readRest(w).pauseReason,"workout");clock.value+=60000;w.eval("updateTimer()");
