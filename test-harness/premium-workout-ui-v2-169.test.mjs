@@ -129,8 +129,8 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         // Correction 5: 2 rows of 5, above-limit selected is not green.
         const choices=[...d.querySelectorAll(".cga-rpe-choice")];
         if(choices.length!==10)errors.push("rpe choices "+choices.length);
-        const rows=new Set(choices.map(b=>Math.round(b.getBoundingClientRect().top)));
-        if(rows.size!==2)errors.push("rpe rows "+rows.size+" != 2");
+        const tops=choices.map(b=>b.getBoundingClientRect().top).sort((a,b)=>a-b);const rows=tops.filter((t,i)=>i===0||t-tops[i-1]>4);
+        if(rows.length!==2)errors.push("rpe rows "+rows.length+" != 2");
         const sel6=choices[5];
         if(sel6.getAttribute("aria-pressed")!=="true")errors.push("RPE 6 not selected");
         const bg=cs(sel6).backgroundColor;
