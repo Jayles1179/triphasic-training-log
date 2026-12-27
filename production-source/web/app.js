@@ -1564,7 +1564,7 @@ function cgaSetEducationHTML(exercise,index,confirmed) {
   const cue=typeof exerciseTechniqueCue==="function" ? exerciseTechniqueCue(exercise.name) : "";
   return `<div class="cga-set-education">
     ${first ? `<div class="cga-learn-note"><strong>Learn this movement</strong><p>Watch the demonstration above and review Technique &amp; coaching before beginning.</p><p>Practice controlled, pain-free repetitions within the prescribed effort limit.</p></div>` : ""}
-    <details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small>${cgaLiveTimerChipHTML()}</summary>
+    <details class="cga-set-coach"><summary><span>Ask CGA Coach</span><small>Help with this set</small></summary>
       <button type="button" class="cga-coach-x" data-cga-coach-close aria-label="Close CGA Coach help"><span aria-hidden="true">✕</span></button>
       <div class="cga-coach-body">
         <div class="cga-coach-choices">

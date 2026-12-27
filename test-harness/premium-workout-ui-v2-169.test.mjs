@@ -39,7 +39,8 @@ test("correction 1+5 unit: Workout label, -30/+30, Stop rest vs Ready, honest ef
   assert.match(pickerAbove,/above your effort limit of RPE 5\. Logged honestly/);
   assert.doesNotMatch(pickerAbove,/On target|Safe/);
   assert.match(ctx.plain(7.5,7),/above your effort limit of RPE 7/,"half points honest");
-  assert.match(app,/data-cga-live-timer/,"Coach/technique/demo panels carry live chip");
+  assert.match(app,/data-cga-live-timer/,"technique/demo panels carry live chip");
+  assert.doesNotMatch(app,/Help with this set<\/small>\$\{cgaLiveTimerChipHTML/,"Coach summary must not duplicate the open-handler chip");
   assert.match(videos,/cgaLiveTimerChipHTML/,"demo panel carries live chip");
   assert.doesNotMatch(app+videos,/#111 badge|>#111</);
 });
@@ -131,6 +132,9 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         if(choices.length!==10)errors.push("rpe choices "+choices.length);
         const tops=choices.map(b=>b.getBoundingClientRect().top).sort((a,b)=>a-b);const rows=tops.filter((t,i)=>i===0||t-tops[i-1]>4);
         if(rows.length!==2)errors.push("rpe rows "+rows.length+" != 2");
+        for(const b of choices) if(b.getAttribute("aria-pressed")!=="true") checkText("unselected RPE "+b.textContent,b);
+        for(const b of d.querySelectorAll(".cga-rest-controls .button"))
+          if(b.scrollWidth>b.clientWidth+1)errors.push("dock label wider than button: "+b.textContent+" "+b.scrollWidth+">"+b.clientWidth);
         const sel6=choices[5];
         if(sel6.getAttribute("aria-pressed")!=="true")errors.push("RPE 6 not selected");
         const bg=cs(sel6).backgroundColor;

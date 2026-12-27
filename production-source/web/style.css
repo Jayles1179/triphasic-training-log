@@ -2101,10 +2101,10 @@ html:not([data-program="megan"]) .cga-rest-controls #stop-rest{background:var(--
    on the chosen rating, above-limit never green. */
 .cga-rpe-scale{grid-template-columns:repeat(5,minmax(0,1fr))}
 .cga-rpe-choice{min-height:52px;background:var(--cga-v2-obsidian);border:2px solid var(--cga-line);color:var(--cga-ink)}
-.cga-rpe-choice[data-zone="easy"]{border-color:#4ADE80;color:#4ADE80}
-.cga-rpe-choice[data-zone="moderate"]{border-color:#A3E635;color:#A3E635}
-.cga-rpe-choice[data-zone="hard"]{border-color:#FBBF24;color:#FBBF24}
-.cga-rpe-choice[data-zone="max"]{border-color:#F87171;color:#F87171}
+.cga-rpe-choice[data-zone="easy"]{background:var(--cga-v2-obsidian);border-color:#4ADE80;color:#4ADE80}
+.cga-rpe-choice[data-zone="moderate"]{background:var(--cga-v2-obsidian);border-color:#A3E635;color:#A3E635}
+.cga-rpe-choice[data-zone="hard"]{background:var(--cga-v2-obsidian);border-color:#FBBF24;color:#FBBF24}
+.cga-rpe-choice[data-zone="max"]{background:var(--cga-v2-obsidian);border-color:#F87171;color:#F87171}
 .cga-rpe-choice.above-limit{border-style:dashed}
 .cga-rpe-choice[aria-pressed="true"]{color:#0B1A2B;outline:3px solid var(--cga-ink);outline-offset:1px}
 .cga-rpe-choice[data-zone="easy"][aria-pressed="true"]{background:#4ADE80}
@@ -2127,10 +2127,10 @@ html[data-program="megan"] body.cga-takeover .set-card.up-next .complete-set{bac
 html[data-program="megan"] .cga-rest-controls #stop-rest{background:#9333EA;border-color:#9333EA;color:#FFFFFF}
 html[data-program="megan"] .pulse-pt-bubble,html[data-program="megan"] .cga-workout-coach{background:#9333EA;color:#FFFFFF}
 html[data-program="megan"] .cga-rpe-choice{background:#FFFFFF;color:#2E2235}
-html[data-program="megan"] .cga-rpe-choice[data-zone="easy"]{border-color:#15803D;color:#15803D}
-html[data-program="megan"] .cga-rpe-choice[data-zone="moderate"]{border-color:#4D7C0F;color:#4D7C0F}
-html[data-program="megan"] .cga-rpe-choice[data-zone="hard"]{border-color:#B45309;color:#B45309}
-html[data-program="megan"] .cga-rpe-choice[data-zone="max"]{border-color:#B91C1C;color:#B91C1C}
+html[data-program="megan"] .cga-rpe-choice[data-zone="easy"]{background:#FFFFFF;border-color:#15803D;color:#15803D}
+html[data-program="megan"] .cga-rpe-choice[data-zone="moderate"]{background:#FFFFFF;border-color:#4D7C0F;color:#4D7C0F}
+html[data-program="megan"] .cga-rpe-choice[data-zone="hard"]{background:#FFFFFF;border-color:#B45309;color:#B45309}
+html[data-program="megan"] .cga-rpe-choice[data-zone="max"]{background:#FFFFFF;border-color:#B91C1C;color:#B91C1C}
 html[data-program="megan"] .cga-rpe-choice[aria-pressed="true"]{color:#FFFFFF;outline-color:#2E2235}
 html[data-program="megan"] .cga-rpe-choice[data-zone="easy"][aria-pressed="true"]{background:#15803D}
 html[data-program="megan"] .cga-rpe-choice[data-zone="moderate"][aria-pressed="true"]{background:#4D7C0F}
@@ -2153,3 +2153,5 @@ html[data-program="megan"] .workout-panel .set-card.up-next .cga-skip-set{color:
 html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-row>label,
 html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-tile{color:#4A3A5E}
 html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel.cga-rest-active .set-card.up-next .cga-rest-next-label{color:#5B21B6}
+
+.workout-panel .workout-clock .cga-rest-controls #cga-stop-rest{flex:0 0 auto;white-space:nowrap;padding-inline:12px}
