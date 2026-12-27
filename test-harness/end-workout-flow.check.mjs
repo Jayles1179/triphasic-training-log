@@ -4,7 +4,7 @@
 // Back returns to the workout with notes intact and a Finish/session
 // notes affordance; editing a set and re-completing returns to notes;
 // Finish -> full-screen summary numbers; X closes to programs/home
-// with the session saved. Incomplete finish via the Finish menu and
+// with the session saved. Incomplete finish via FINISH WORKOUT and
 // skipping the final set are covered, plus a superset day's last set.
 //
 // Run: node end-workout-flow.check.mjs (exit 0 = all checks passed)
@@ -212,9 +212,8 @@ try {
   check("incomplete workout does not auto-open notes", !screen());
   click(window, doc.querySelector("[data-cga-finish]"));
   await sleep(100);
-  click(window, doc.querySelector("[data-cga-menu-finish]"));
   await sleep(150);
-  check("Finish menu opens the notes screen with the unfinished line",
+  check("FINISH WORKOUT opens the summary/notes screen with the unfinished line",
     !!screen() && screen().classList.contains("cga-end-notes") &&
     /not logged/.test(screen().querySelector("#cga-unfinished")?.textContent ?? ""));
   click(window, screen().querySelector("[data-cga-end-back]"));

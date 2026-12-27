@@ -412,9 +412,9 @@ assert.match(liveReset['journal.js'],/function queueJournalReset\(key\)/);
 await checkPendingResetPersistence(shellHTML, fixtureOrigin);
 assert.match(liveReset['app.js'],/queueJournalReset\(key\)/);
 // Master mandate §4/§6/§11/§13 (2026-12-19): the live app is the tested build of
-// the Finish menu, Workout settings (the only Reset), mandatory RPE and the Coach sheet.
+// the bottom Finish summary, Workout settings (the only Reset), mandatory RPE and the Coach sheet.
 const liveApp=liveReset['app.js'];
-for(const marker of ['data-cga-menu-pause>Pause workout','data-cga-menu-finish>Finish workout','data-cga-menu-continue>Continue training',
+for(const marker of ['FINISH WORKOUT','Workout summary','Back to workout',
   '${restartDayHTML(record)}','How hard did that feel? (RPE 1–10)','Date.now()-cgaFinishedAt<1200','cga-coach-sheet'])
   assert.ok(liveApp.includes(marker),'Live app.js is missing '+marker);
 verifySettingsModal(liveApp);

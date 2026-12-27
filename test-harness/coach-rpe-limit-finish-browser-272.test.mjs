@@ -213,8 +213,6 @@ test("real Chromium Finish saves the IGNITION novice active limit 6 and /api/tra
         `${key} activeExercises limit is 6 for novice: ${JSON.stringify(beforeFinish)}`);
       if (await evaluate("!!document.querySelector('[data-cga-finish]')")) {
         await tap("[data-cga-finish]");
-        await waitFor("finish menu", () => evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
-        await tap("[data-cga-menu-finish]");
       }
       await waitFor(`visible Finish button for ${key}`, () => evaluate("(() => { const el=document.querySelector('#finish'); if (!el) return false; const r=el.getBoundingClientRect(); return r.width>0 && r.height>0; })()"));
       await tap("#finish");
