@@ -722,6 +722,22 @@
       "bytes": 63588,
       "note": "Band pulls sideways, arms press forward, trunk square; finish hands slightly past centre but well inside the shoulders.",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020586635"
+    },
+    {
+      "exercise": "Suitcase hold",
+      "slug": "suitcase-hold-528d1076",
+      "sha256": "83d9daa0630e1cadbfbd4fed15e71f8ef4563962c3cf2076561d8be30cb12d55",
+      "bytes": 20596,
+      "note": "Claude independent image re-audit comment 8111996146 at 258557ffcf2e3dcc3459a6c818e90264c282dc3c: PASS. Consistent back view, no face shows. LEFT is the athlete's right hand, RIGHT the left hand. Level shoulders and hips, long arms, flat feet, plain dumbbell. The shorts mark is gone. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8111996146"
+    },
+    {
+      "exercise": "Supported single-leg calf raise",
+      "slug": "supported-single-leg-calf-raise-2679f7a4",
+      "sha256": "9f258ab9eef33d24fa76ef3cc74ee51b0b1643425d37a44200b50fc9290ab85d",
+      "bytes": 27906,
+      "note": "Claude independent image re-audit comment 8111996146 at 258557ffcf2e3dcc3459a6c818e90264c282dc3c: PASS. The face is now blank in both panels. A pixel comparison with the previous file shows no visible change outside the face, so the approved movement is intact. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8111996146"
     }
   ],
   "rejected": [
@@ -1792,10 +1808,6 @@
       "slug": "suitcase-carry-c4240900"
     },
     {
-      "exercise": "Suitcase hold",
-      "slug": "suitcase-hold-528d1076"
-    },
-    {
       "exercise": "Suitcase march",
       "slug": "suitcase-march-f002f9f1"
     },
@@ -1834,10 +1846,6 @@
     {
       "exercise": "Supported single-leg balance reach",
       "slug": "supported-single-leg-balance-reach-7884b8fe"
-    },
-    {
-      "exercise": "Supported single-leg calf raise",
-      "slug": "supported-single-leg-calf-raise-2679f7a4"
     },
     {
       "exercise": "Supported single-leg stance",
