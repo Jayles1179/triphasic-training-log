@@ -45,6 +45,8 @@ test("default module stays inactive with no bundled legal wording, approval or e
   const native = readFileSync(new URL("../ios-app/www/app.js", import.meta.url), "utf8");
   assert.match(native, /\/api\/app\/legal-acceptance/);
   assert.match(native, /legalAcceptances/);
+  assert.match(native, /error\.code === "LEGAL_ACCEPTANCE_REQUIRED"/);
+  assert.match(native, /S\.legal = await api\("\/api\/app\/legal-acceptance"\)/);
 });
 
 test("server enforces versioned acceptance, distinct consents, registration and deletion", async () => {

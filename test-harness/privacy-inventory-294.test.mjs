@@ -87,6 +87,8 @@ test("third-party hosts in shipped worker/web code are inventoried with a provid
   assert.ok([...hosts].includes("www.youtube-nocookie.com"));
   assert.ok([...hosts].includes("www.strava.com"));
   assert.match(inventory, /youtube-nocookie\.com/);
+  assert.match(inventory, /eparmedx\.com/);
+  assert.match(read("production-source/web/screening.js"), /eparmedx\.com/);
 });
 
 test("public disclosures remain unactivated and inventory records the open gaps", () => {

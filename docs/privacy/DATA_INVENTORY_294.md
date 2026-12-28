@@ -40,6 +40,7 @@ artifacts and the existing tests. GitHub is the source of truth for the issue.
 | YouTube (nocookie embed) | Optional exercise-demo video playback in an iframe created only when a member opens a third-party demo | `web/exercise-videos.js` (`youtube-nocookie.com`, local poster images, CGA original videos served first-party) | Privacy says no third-party trackers; terms say demos are provided via YouTube embedded player | PENDING: privacy should note user-initiated YouTube embed request (IP/device data to YouTube); terms should distinguish original CGA videos/local guides from third-party embeds |
 | Email (manual support replies) | Owner replies from support contact email outside the app; no automated email SDK in code | No email provider code found; `support_requests` stored in D1 | Privacy does not name an email processor | PENDING: confirm whether a business email provider processes support correspondence and add to processor list if so |
 | Analytics/ad SDKs | None | No analytics/ad packages in `ios-app/package.json`; `PrivacyInfo.xcprivacy` `NSPrivacyTracking=false` | Privacy: no third-party tracking/advertising SDKs | Matches |
+| PAR-Q+ external link (eparmedx.com) | Hyperlink to the PAR-Q+ reference page only; no app data is sent by opening it | `web/screening.js` (`PARQ_URL`); requires a user click | Privacy/Safety: PAR-Q+ screening description | External hyperlink, not a data processor; no automatic request |
 
 ## 3. Retention and deletion (code mapping)
 

@@ -622,7 +622,12 @@ app.addEventListener("submit", async event => {
   } catch (error) {
     if (event.target.id === "signup-form") {
       if (error.code === "AGE_ELIGIBILITY_REQUIRED") { S.ageToken = null; ageCheck("Your age check expired. Please answer again."); }
-      else signup(error.message);
+      else if (error.code === "LEGAL_ACCEPTANCE_REQUIRED") {
+        // A version may have changed or the earlier read may have failed:
+        // reload the current approved documents so the retry can accept them.
+        try { S.legal = await api("/api/app/legal-acceptance"); } catch {}
+        signup(error.message);
+      } else signup(error.message);
     }
     else if (event.target.id === "signin-form") signin(error.message);
     else deleteScreen(error.message);
