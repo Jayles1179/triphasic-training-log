@@ -394,13 +394,60 @@ test("a background change waits for the open panel, then redraws in place", asyn
   await size(390, 844);
 });
 
-test("a page restored from the back/forward cache hides the log until the session is confirmed", async () => {
-  await js("window.__fetch=window.fetch;window.__go=null;window.fetch=()=>new Promise(r=>{window.__go=r;});window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));1");
-  assert.equal(await js("getComputedStyle(document.querySelector('#view')).visibility"), "hidden");
-  await js("window.fetch=window.__fetch;window.__go(new Response('{}',{status:200}));1");
-  await until("shown", () => js("getComputedStyle(document.querySelector('#view')).visibility==='visible'"));
-  // Signed out elsewhere: the page reloads instead of showing the old log.
-  await js("window.__stale=1;window.fetch=()=>Promise.resolve(new Response('{}',{status:401}));window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));1");
+test("a page restored from the back/forward cache stays hidden until the session is confirmed", async () => {
+  // Anything a person could still see: every painted element outside the notice.
+  const leaked = () => js(`[...document.querySelectorAll("body *")].filter(e=>!e.closest(".cga-verify")&&e.checkVisibility({visibilityProperty:true})).length`);
+  const shown = () => js("getComputedStyle(document.querySelector('#view')).visibility==='visible'&&!document.querySelector('.cga-verify')");
+  const restore = answer => js(`window.__calls=0;window.fetch=(url,...r)=>{if(!String(url).includes("/api/journal"))return window.__fetch(url,...r);window.__calls++;return (${answer})();};
+    window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));1`);
+  const failed = () => js("!!document.querySelector('.cga-verify button:not([hidden])')");
+  await resetJournal(); await open(); await start();
+  await js("window.__fetch=window.fetch;1");
+
+  // Waiting for the answer: hidden. Confirmed: shown.
+  await restore("()=>new Promise(r=>{window.__go=r;})");
+  assert.equal(await leaked(), 0, "hidden while waiting");
+  await js("window.__go(new Response('{}',{status:200}));1");
+  await until("shown after a confirmed session", shown);
+
+  // Any other answer, or none, confirms nothing.
+  for (const answer of ["()=>Promise.resolve(new Response('{}',{status:503}))", "()=>Promise.resolve(new Response('{}',{status:500}))",
+    "()=>Promise.resolve(new Response('{}',{status:429}))", "()=>Promise.resolve(new Response('{}',{status:404}))",
+    "()=>Promise.reject(new TypeError('Failed to fetch'))"]) {
+    await restore(answer);
+    await until("retry offered: " + answer, failed);
+    assert.equal(await leaked(), 0, "still hidden after " + answer);
+    const button = await js("(() => {const r=document.querySelector('.cga-verify button').getBoundingClientRect();return [r.width,r.height];})()");
+    assert.ok(button[0] >= 44 && button[1] >= 44, "retry is a full touch target: " + button);
+    // Asks again by itself; still failing, still hidden.
+    await until("automatic retry", () => js("window.__calls>=2"), 6000);
+    await until("retry offered again", failed);
+    assert.equal(await leaked(), 0, "still hidden after a second failure");
+    await js("window.fetch=window.__fetch;1");
+    await tap(".cga-verify button");
+    await until("shown once the server confirms", shown);
+  }
+  assert.ok(await js("document.body.classList.contains('cga-takeover')"), "the running workout is still there");
+
+  // A reconnect asks at once, and an open panel is hidden too.
+  await tap("#view [data-cga-settings]");
+  await until("settings", () => js("!!document.querySelector('#cga-settings-modal[open]')"));
+  await restore("()=>Promise.reject(new TypeError('Failed to fetch'))");
+  await until("retry offered", failed);
+  assert.equal(await leaked(), 0, "open panel hidden");
+  await cdp("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27});
+  await cdp("Input.dispatchKeyEvent", {type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27});
+  const calls = await js("window.__calls");
+  await tap(".cga-verify button");
+  await until("Try again works above an open panel", () => js(`window.__calls>${calls}`), 1500);
+  await until("retry offered", failed);
+  assert.equal(await leaked(), 0, "still hidden after Escape and Try again");
+  await js("window.fetch=window.__fetch;window.dispatchEvent(new Event('online'));1");
+  await until("shown after reconnect", shown);
+  // Signed out elsewhere, found on a later try: reload instead of showing the old log.
+  await restore("()=>Promise.resolve(new Response('{}',{status:503}))");
+  await until("retry offered", failed);
+  await js("window.__stale=1;window.fetch=()=>Promise.resolve(new Response('{}',{status:401}));document.querySelector('.cga-verify button').click();1");
   await until("reloaded", () => js("window.__stale===undefined && document.readyState==='complete'"));
 });
 

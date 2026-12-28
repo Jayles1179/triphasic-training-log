@@ -203,23 +203,63 @@ function keepScroll(redraw) {
   return result;
 }
 // A page brought back from the back/forward cache may belong to someone who
-// has signed out since. Hide the log until the server confirms this session.
-window.addEventListener("pageshow", async event => {
-  if (!event.persisted) return;
-  if (typeof previewMode !== "undefined" && previewMode) return;
-  const root = document.documentElement;
-  root.classList.add("cga-verifying");
+// has signed out since. Everything on it stays hidden until the server
+// confirms this session. A server error or a lost connection confirms nothing,
+// so the page stays hidden and asks again: by itself, on reconnect, or on tap.
+const VERIFY_RETRY_MS = [2000, 5000, 15000, 30000];
+let verifying = null;
+async function confirmSession() {
+  const run = verifying;
+  if (!run || run.checking) return;
+  run.checking = true;
+  clearTimeout(run.timer);
+  run.text.textContent = "Checking your sign-in…";
+  run.retry.hidden = true;
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const deadline = setTimeout(() => controller?.abort(), 5000);
+  let response = null;
   try {
-    const response = await fetch("/api/journal", {cache: "no-store", ...(controller ? {signal: controller.signal} : {}),
+    response = await fetch("/api/journal", {cache: "no-store", ...(controller ? {signal: controller.signal} : {}),
       headers: typeof journalContextHeaders === "function" ? journalContextHeaders() : {}});
-    if (response.status === 401 || response.status === 403 || response.status === 409) { window.location.reload(); return; }
-  } catch { /* offline: this device's own saved log stays usable */ }
-  finally { clearTimeout(deadline); }
-  root.classList.remove("cga-verifying");
-  if (typeof scheduleJournalSync === "function") scheduleJournalSync(0);
+  } catch { /* no answer: not confirmed */ }
+  clearTimeout(deadline);
+  if (run !== verifying) return; // a newer restore took over
+  run.checking = false;
+  if (response && (response.redirected || [401, 403, 409].includes(response.status))) { window.location.reload(); return; }
+  if (response?.ok) {
+    verifying = null;
+    run.el.close();
+    run.el.remove();
+    document.documentElement.classList.remove("cga-verifying");
+    if (typeof scheduleJournalSync === "function") scheduleJournalSync(0);
+    return;
+  }
+  run.text.textContent = "We can’t confirm your sign-in right now. Your workout will show as soon as we can.";
+  run.retry.hidden = false;
+  run.timer = setTimeout(confirmSession, VERIFY_RETRY_MS[Math.min(run.tries++, VERIFY_RETRY_MS.length - 1)]);
+}
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) return;
+  if (typeof previewMode !== "undefined" && previewMode) return;
+  document.documentElement.classList.add("cga-verifying");
+  if (verifying) { clearTimeout(verifying.timer); verifying.el.remove(); }
+  const el = document.createElement("dialog"), text = document.createElement("p"), retry = document.createElement("button");
+  el.className = "cga-verify";
+  text.setAttribute("role", "status");
+  retry.type = "button";
+  retry.className = "button";
+  retry.textContent = "Try again";
+  retry.addEventListener("click", confirmSession);
+  el.append(text, retry);
+  document.body.append(el);
+  // A modal, so it sits above a panel that was left open. It cannot be closed.
+  el.addEventListener("cancel", event => event.preventDefault());
+  el.addEventListener("close", () => { if (verifying?.el === el) el.showModal(); });
+  el.showModal();
+  verifying = {el, text, retry, tries: 0, timer: 0, checking: false};
+  confirmSession();
 });
+window.addEventListener("online", confirmSession);
 
 // ---- Undo notifications ---------------------------------------------------
 const UNDO_MS = 8000;

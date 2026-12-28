@@ -2309,7 +2309,12 @@ p,li,small,figcaption{text-wrap:pretty}
   .cga-swipeable .cga-modal-head::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:999px;background:var(--muted);opacity:.55}
 }
 body.cga-coach-sheet .set-card.up-next .cga-set-coach>summary{touch-action:none}
-html.cga-verifying #view,html.cga-verifying .hero-stat{visibility:hidden}
+html.cga-verifying body>*,html.cga-verifying body>* *{visibility:hidden!important}
+html.cga-verifying dialog::backdrop{visibility:hidden}
+html.cga-verifying body>.cga-verify,html.cga-verifying body>.cga-verify>:not([hidden]){visibility:visible!important}
+.cga-verify{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+.cga-verify p{margin:0;max-width:32ch}
+.cga-verify .button{min-height:44px}
 
 /* iPhone keyboard: sheets and the summary end where the keyboard starts. */
 body.cga-dock-keyboard .cga-end-screen{bottom:var(--cga-dock-keyboard-bottom,0px)}
