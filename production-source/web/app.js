@@ -1419,15 +1419,24 @@ function rpeStripHTML(value,confirmed=false) {
 function cgaEffortLimit(exercise) {
   return validNumber(exercise?.cap) ? Number(exercise.cap) : null;
 }
-function cgaRpePlainText(value, limit) {
+function cgaRpePlainText(value, limit, rated=true) {
   const visual = rpeVisual(value);
   if (!visual) return "1 is very light · 10 is max effort. Half points can be typed below.";
+  if (!rated) {
+    if (limit != null && visual.number > limit)
+      return "Last set was rated " + visual.number + "/10 — above your effort limit of RPE " + limit +
+        ". Tap or type this set's effort. Nothing here recommends going above your limit.";
+    return "Last set was rated " + visual.number + "/10. Tap or type this set's effort.";
+  }
   if (limit != null && visual.number > limit)
     return "You rated " + visual.number + "/10 — above your effort limit of RPE " + limit +
       ". Logged honestly; the next set eases down. Nothing here recommends going above your limit.";
   return "You rated " + visual.number + "/10 — " + rpeCaptionText(value) + ".";
 }
-function cgaRpePickerHTML(exercise,index,value) {
+function cgaRpeIsPrefill(input) {
+  return !!input && input.dataset.cgaRpePrefill !== undefined && String(input.value) === String(input.dataset.cgaRpePrefill);
+}
+function cgaRpePickerHTML(exercise,index,value,rated=true) {
   const visual = rpeVisual(value);
   const limit = cgaEffortLimit(exercise);
   const above = visual != null && limit != null && visual.number > limit;
@@ -1436,7 +1445,7 @@ function cgaRpePickerHTML(exercise,index,value) {
     <p class="cga-rpe-question"><strong>How hard did that feel?</strong><span>${target}tap your effort</span></p>
     <div class="cga-rpe-scale">${Array.from({length:10},(_,i)=>i+1).map(n =>
       `<button type="button" class="cga-rpe-choice${limit != null && n > limit ? " above-limit" : ""}" data-cga-rpe="${n}" data-zone="${n<=4?"easy":n<=6?"moderate":n<=8?"hard":"max"}" aria-pressed="${visual != null && visual.level===n}" aria-label="RPE ${n} of 10${limit != null && n > limit ? ", above your effort limit" : ""}">${n}</button>`).join("")}</div>
-    <p class="cga-rpe-plain" aria-live="polite">${escapeHTML(cgaRpePlainText(value, limit))}</p>
+    <p class="cga-rpe-plain" aria-live="polite">${escapeHTML(cgaRpePlainText(value, limit, rated))}</p>
   </div>`;
 }
 function paintRpeHint(input,confirmed=false) {
@@ -1450,7 +1459,7 @@ function paintRpeHint(input,confirmed=false) {
     const limit = validNumber(picker.dataset.effortLimit) ? Number(picker.dataset.effortLimit) : null;
     picker.dataset.aboveLimit = String(visual != null && limit != null && visual.number > limit);
     const plain = picker.querySelector(".cga-rpe-plain");
-    if (plain) plain.textContent = cgaRpePlainText(input.value, limit);
+    if (plain) plain.textContent = cgaRpePlainText(input.value, limit, confirmed || !cgaRpeIsPrefill(input));
   }
   const label = input?.closest("label");
   if (!label) return;
@@ -4254,6 +4263,7 @@ view.addEventListener("input",event=>{
   }
   if (field.dataset.field==="rpe") {
     touchedRpeFields.add(`${keyFor(state.week,state.day)}:${field.dataset.exercise}:${field.dataset.set}`);
+    delete field.dataset.cgaRpePrefill;
   }
   const record = mutateCurrent();
   if (field.id==="notes") record.note = field.value;
@@ -4405,6 +4415,7 @@ function prefillNextCard(next) {
   if (rpeInput && !rpeBodyweightChallengeSource(exercise) && !exercise.challengeOnly && validNumber(prior.rpe) && rpeInput.value==="" &&
       !touchedRpeFields.has(touchKey) && !validNumber(held.rpe)) {
     rpeInput.value = prior.rpe;
+    rpeInput.dataset.cgaRpePrefill = String(prior.rpe);
     paintRpeHint(rpeInput);
   }
 }
@@ -4510,7 +4521,10 @@ view.addEventListener("click",event=>{
       for (const {field,input} of inputs) {
         field.value = input.value;
         if (field.dataset.field === "load") touchedLoadFields.add(touchKey);
-        if (field.dataset.field === "rpe") touchedRpeFields.add(touchKey);
+        if (field.dataset.field === "rpe") {
+          touchedRpeFields.add(touchKey);
+          delete field.dataset.cgaRpePrefill;
+        }
       }
       advanceSet(card.querySelector("[data-next-set]"));
     });
