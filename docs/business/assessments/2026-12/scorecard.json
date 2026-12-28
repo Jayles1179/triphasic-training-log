@@ -1,0 +1,34 @@
+{
+  "period": "2026-12",
+  "assessedAt": "2026-12-28",
+  "repositoryBase": "43390afd3500f8af54e1d8ed22fad32eb3fee1d4",
+  "assessor": "Claude (builder of this framework; not its auditor)",
+  "scores": {
+    "workout-flow": {"score": 4, "evidence": "Start, check-in, effort-gated set entry, timer dock and Finish button ran in Chromium emulation at 390x844. The same app files were confirmed live after deploy run 52226129536 (#169). Remaining layout friction is BV-06. No physical iPhone check."},
+    "exercise-media": {"score": 2, "evidence": "exercise-videos.js holds 394 named guides: 286 illustrations and 108 photo-style guides, plus 48 names with photoreal video. Corrections are still open in #111."},
+    "usability": {"score": 3, "evidence": "Emulation at 320, 390 and 430 px: no sideways scrolling and no script errors. 54-56 of 244 visible controls on the training page measure under 44 px in one direction."},
+    "identity": {"score": 2, "evidence": "Live sign-in still says 'Triphasic Training Log' (read 2026-12-28). Already reported in #269 and #205."},
+    "programs": {"score": 4, "evidence": "10 grantable programs in MEMBER_PROGRAMS; TEMPLATE_INVENTORY.md audits 12 templates and 1,863 rendered exercises; the live readiness check passed in run 52226129536. Program results in real members are unknown."},
+    "personalization": {"score": 4, "evidence": "Program finder, readiness check-in, effort caps and set-by-set weight guidance have passing suites and live post-deploy checks. Benefit to members is unmeasured."},
+    "outcomes": {"score": 0, "evidence": "No public review, testimonial, case study or outcome data was found."},
+    "price-value": {"score": 2, "evidence": "$7.99 sits between loggers ($2.99-$4.99) and adaptive coaching apps ($12.99-$34.99), but Boostcamp gives away structured programs. No customer has validated the price in evidence available here."},
+    "distinct": {"score": 3, "evidence": "Readiness, safety screening, coached structure and real-life work demands are combined at a low price, and all are built and tested. Each part exists elsewhere; JuggernautAI also adapts to readiness."},
+    "defensible": {"score": 1, "evidence": "Founder expertise and original media are real but copyable. No audience, data, reviews, partnership or community advantage is evidenced."},
+    "clarity": {"score": 2, "evidence": "The live homepage lists Forged Strength and Tone, which members cannot be granted, and omits ALLOY and COBALT. It says joining is in person; other pages describe an Apple subscription (#269)."},
+    "unit-economics": {"score": 2, "evidence": "The model gives a positive contribution in every scenario, but commission status, conversion and churn are assumptions."},
+    "cost-certainty": {"score": 1, "evidence": "Only the $99 a year Apple fee is documented. AI tools, domain, insurance, legal review and founder time are unknown."},
+    "revenue": {"score": 0, "evidence": "No App Store purchase path is public, so there is no observable revenue or conversion to assess."},
+    "join-path": {"score": 1, "evidence": "Guides and first-party attribution are live. No page offers a working way to start a trial, and no store link exists."},
+    "retention": {"score": 3, "evidence": "Streaks, records, check-ins, cycles and program switching are built and tested. No cohort has tested them."},
+    "delivery": {"score": 4, "evidence": "Protected branch, exact-commit audit, one deploy path, live checks and rollback anchors are in use."},
+    "launch": {"score": 1, "evidence": "The risk acknowledgment and Terms review need counsel and owner approval (#216). LLC details and insurance are unconfirmed. Apple release steps are documented, not evidenced as complete."},
+    "safety-privacy": {"score": 3, "evidence": "PAR-Q+, age hold, effort caps, account isolation tests and security headers are in place (#236). The owner-required risk acknowledgment is not active (#216)."},
+    "reliability": {"score": 3, "evidence": "The full repository suite passes. sw.js can lose offline copies because it clones a response after an async cache open; the fix is staged in #122, not on main. No installed-iPhone evidence."}
+  },
+  "gates": [
+    {"id": "G1", "type": "billing", "severity": "critical", "status": "open", "summary": "No verified way to buy. Purchase, renewal, cancellation, restore and refund have not been proven end to end with Apple Sandbox on an iPhone.", "issues": [205, 269], "clears": "Recorded Sandbox walk-through of every item in the RELEASE.md device checklist, and a public listing whose price and trial match."},
+    {"id": "G2", "type": "safety", "severity": "critical", "status": "open", "summary": "The owner made the health and exercise risk acknowledgment a mandatory pre-launch item. It is prepared but not approved or active.", "issues": [216], "clears": "Counsel-reviewed text, owner approval, activation and a live check."},
+    {"id": "G3", "type": "reliability", "severity": "critical", "status": "open", "summary": "The iPhone-first product has no recorded physical-iPhone verification, and the offline cache defect is still on main.", "issues": [122], "clears": "The staged fix audited and live, plus a dated physical-device record for install, update, offline logging and a full workout."},
+    {"id": "G4", "type": "security", "severity": "watch", "status": "open", "summary": "Security Shield stays an open pre-launch gate. No unresolved critical vulnerability was found in the records reviewed. This was not a penetration test.", "issues": [236], "clears": "#236 closed under its own acceptance criteria."}
+  ]
+}

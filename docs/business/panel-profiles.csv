@@ -1,0 +1,101 @@
+id|audience|persona|age|experience|goal|budgetUsd|platform|equipment|daysPerWeek|minutes|alternative|objection|skepticism|prefersFree
+P001|Busy working adults|Warehouse shift lead|34|returning|get strong without wrecking work shifts|10|iphone|commercial gym|3|45|YouTube workouts|time|1|0
+P002|Busy working adults|Night-shift nurse|41|novice|have energy for 12-hour shifts|12|iphone|dumbbells|2|25|walking only|fatigue|1|0
+P003|Busy working adults|Contract electrician|38|intermediate|keep strength through heavy work weeks|15|android|home rack|3|50|Hevy free|platform|1|0
+P004|Busy working adults|Retail store manager|29|novice|lose weight and feel fitter|8|android|bands|3|20|Nike Training Club|free-enough|2|1
+P005|Busy working adults|Office administrator|46|novice|ease stiffness from sitting|10|iphone|none|3|20|yoga videos|gear|1|0
+P006|Busy working adults|Delivery driver|31|returning|rebuild gym habit|6|android|budget gym|3|40|old bodybuilding split|price|2|1
+P007|Busy working adults|High-school teacher|37|intermediate|steady strength in term time|12|iphone|school weight room|3|45|spreadsheet|switching|1|0
+P008|Busy working adults|Restaurant cook|27|novice|look and feel stronger|5|android|budget gym|4|40|TikTok routines|price|2|1
+P009|Busy working adults|Utility line worker|44|intermediate|stay injury-free on the job|20|iphone|commercial gym|3|60|Fitbod|proof|2|0
+P010|Busy working adults|Call-center supervisor|52|novice|lower blood pressure safely|10|iphone|dumbbells|3|30|doctor's advice sheet|safety|1|0
+P011|Parents and caregivers|Mother of a toddler|33|returning|regain strength after childbirth|10|iphone|dumbbells|3|25|Peloton app|safety|1|0
+P012|Parents and caregivers|Father of three|42|intermediate|train during practice pick-ups|10|iphone|commercial gym|3|40|Strong app|switching|1|0
+P013|Parents and caregivers|Caregiver for a parent|55|novice|lift and move a relative safely|8|android|none|2|20|physical therapy handout|platform|1|0
+P014|Parents and caregivers|Single dad on a budget|36|returning|get back in shape cheaply|4|android|adjustable dumbbells|3|30|YouTube workouts|price|2|1
+P015|Parents and caregivers|Parent of a disabled child|45|intermediate|build back resilience for transfers|15|iphone|garage gym|3|40|own program|fatigue|1|0
+P016|Parents and caregivers|Stay-at-home mother|30|novice|tone up at home|8|iphone|bands|4|25|Instagram plans|proof|2|0
+P017|Parents and caregivers|Foster parent|48|returning|find a plan that survives chaos|10|android|kettlebells|2|30|nothing regular|time|1|0
+P018|Parents and caregivers|Working mother of twins|39|novice|two strong sessions a week|12|iphone|hotel and home|2|30|Apple Fitness+|time|1|0
+P019|Parents and caregivers|Grandmother raising kids|61|novice|keep balance and strength|8|iphone|light dumbbells|3|25|senior center class|tech|1|0
+P020|Parents and caregivers|Father new to lifting|28|novice|learn barbell basics|10|iphone|budget gym|3|50|Boostcamp free|free-enough|2|1
+P021|Recreational athletes|Pickup basketball player|32|intermediate|jump higher and last longer|12|iphone|commercial gym|3|50|Peak Strength|proof|2|0
+P022|Recreational athletes|Weekend soccer player|35|returning|avoid hamstring pulls|10|iphone|budget gym|2|40|team warm-ups|safety|1|0
+P023|Recreational athletes|Adult hockey player|40|intermediate|build power off season|15|iphone|garage gym|4|50|TrainHeroic program|switching|2|0
+P024|Recreational athletes|Recreational runner|37|novice|add strength without soreness|8|android|dumbbells|2|30|Nike Training Club|free-enough|2|1
+P025|Recreational athletes|Tennis league player|51|returning|stay quick and durable|15|iphone|commercial gym|3|40|club trainer|coach|2|0
+P026|Recreational athletes|Pickleball regular|58|novice|protect knees and shoulders|10|iphone|bands|3|25|YouTube workouts|safety|1|0
+P027|Recreational athletes|Obstacle racer|30|advanced|grip, engine and strength|20|android|functional gym|5|60|Ladder|platform|1|0
+P028|Recreational athletes|Cyclist in winter|43|intermediate|keep legs strong indoors|12|iphone|home rack|3|45|Peloton app|integration|2|0
+P029|Recreational athletes|Slow-pitch softball player|47|novice|swing harder|7|android|budget gym|2|30|nothing regular|price|2|1
+P030|Recreational athletes|Masters swimmer|54|intermediate|shoulder strength|15|iphone|commercial gym|3|40|swim coach plan|coach|2|0
+P031|Former competitive athletes|Former college linebacker|33|advanced|train hard again without a coach|25|iphone|commercial gym|4|75|JuggernautAI|depth|2|0
+P032|Former competitive athletes|Ex-Division III sprinter|29|advanced|feel explosive again|15|iphone|commercial gym|4|60|own program|depth|2|0
+P033|Former competitive athletes|Former gymnast|31|intermediate|strength without aggravating wrists|12|iphone|dumbbells|3|40|Caliber|safety|2|0
+P034|Former competitive athletes|Retired powerlifter|45|advanced|get off the maxing treadmill|20|android|home rack|4|70|Boostcamp free|platform|2|1
+P035|Former competitive athletes|High-school wrestler, now 26|26|intermediate|structure like a season|8|iphone|budget gym|5|50|Hevy free|free-enough|2|1
+P036|Former competitive athletes|Former college rower|38|returning|return after ten years off|15|iphone|rower and dumbbells|3|45|Ladder|proof|1|0
+P037|Former competitive athletes|Ex-military athlete|36|advanced|keep test-day fitness|20|android|garage gym|5|60|TrainHeroic program|platform|1|0
+P038|Former competitive athletes|Former volleyball player|34|returning|jump again after two kids|10|iphone|budget gym|3|40|class pass|time|1|0
+P039|Former competitive athletes|Ex-CrossFit competitor|32|advanced|less wear, more progress|25|iphone|functional gym|5|60|affiliate programming|depth|3|0
+P040|Former competitive athletes|Former baseball pitcher|41|returning|shoulder-friendly strength|15|iphone|commercial gym|3|50|physical therapist plan|safety|2|0
+P041|Adults over 40|Accountant at 47|47|novice|stop losing muscle|12|iphone|commercial gym|3|40|gym induction card|intimidation|1|0
+P042|Adults over 40|Postmenopausal beginner|56|novice|bone and strength health|15|iphone|dumbbells|3|30|physician advice|safety|1|0
+P043|Adults over 40|Contractor at 53|53|intermediate|keep working pain-free|10|android|home rack|3|45|own program|platform|2|0
+P044|Adults over 40|Active retiree|67|returning|stay independent|10|iphone|light dumbbells|3|30|SilverSneakers class|tech|1|0
+P045|Adults over 40|Divorced restart at 49|49|returning|feel confident again|15|iphone|budget gym|4|45|Fitbod|proof|2|0
+P046|Adults over 40|Desk engineer at 44|44|intermediate|data on progress|12|iphone|garage gym|4|50|Hevy Pro|integration|2|0
+P047|Adults over 40|Post-knee-surgery walker|62|novice|get strong safely|12|android|bands|3|25|physical therapist plan|safety|1|0
+P048|Adults over 40|Farmer at 59|59|intermediate|strength for chores|5|android|farm and kettlebells|2|30|nothing regular|price|2|1
+P049|Adults over 40|Sales director at 51|51|returning|fit training around travel|30|iphone|hotel gyms|3|35|Future coach|coach|2|0
+P050|Adults over 40|Former runner at 64|64|novice|swap mileage for strength|8|iphone|none|3|25|library books|gear|2|0
+P051|Home gym users|Garage rack owner|39|intermediate|follow a real plan at home|12|iphone|garage gym|4|60|Boostcamp free|free-enough|2|1
+P052|Home gym users|Apartment dumbbell lifter|27|novice|progress with one pair of dumbbells|8|iphone|adjustable dumbbells|4|35|Caliber free|gear|1|1
+P053|Home gym users|Kettlebell-only user|43|intermediate|stay lean and strong|10|android|kettlebells|3|30|StrongFirst app|platform|2|0
+P054|Home gym users|Peloton owner|40|returning|add strength beside rides|12|iphone|bike and dumbbells|3|30|Peloton app|integration|2|0
+P055|Home gym users|Tonal owner|46|intermediate|train off the wall too|30|iphone|smart gym|4|40|Tonal membership|integration|3|0
+P056|Home gym users|Basement cable owner|50|intermediate|joint-friendly muscle|12|iphone|home cables and rack|4|50|spreadsheet|switching|1|0
+P057|Home gym users|Resistance-band traveler|35|novice|keep going on the road|8|android|bands|3|25|Nike Training Club|free-enough|2|1
+P058|Home gym users|Minimalist with a pull-up bar|24|intermediate|bodyweight strength|0|iphone|pull-up bar|4|35|Reddit routine|price|3|1
+P059|Home gym users|Couple sharing a rack|37|returning|one plan for two people|10|iphone|garage gym|3|45|Hevy free|price|2|0
+P060|Home gym users|NordicTrack owner|52|novice|make use of the machine|15|iphone|treadmill and dumbbells|3|35|iFIT|integration|1|0
+P061|Strength enthusiasts|Early-stage powerlifter|25|intermediate|first meet total|20|iphone|commercial gym|4|80|JuggernautAI|depth|2|0
+P062|Strength enthusiasts|Conjugate fan|34|advanced|max effort and speed work|20|iphone|home rack|4|75|Boostcamp free|depth|2|1
+P063|Strength enthusiasts|Bodybuilding-focused lifter|28|advanced|visible muscle|15|android|commercial gym|5|75|RP Hypertrophy|platform|2|0
+P064|Strength enthusiasts|Data-driven lifter|31|advanced|graphs and exports|10|iphone|commercial gym|5|60|Hevy Pro|integration|3|0
+P065|Strength enthusiasts|Self-programmer|42|advanced|own every variable|0|android|garage gym|4|70|spreadsheet|price|3|1
+P066|Strength enthusiasts|Olympic lifting hobbyist|30|intermediate|clean technique|20|iphone|functional gym|4|75|weightlifting coach|coach|2|0
+P067|Strength enthusiasts|Plateaued 5x5 lifter|27|intermediate|break a stall|12|iphone|budget gym|3|60|StrongLifts|proof|1|0
+P068|Strength enthusiasts|Strongman novice|33|intermediate|carries and odd lifts|15|iphone|strongman gym|4|70|gym coach|coach|2|0
+P069|Strength enthusiasts|Lifter returning from injury|38|intermediate|safe loading limits|15|iphone|commercial gym|3|50|physical therapist plan|safety|1|0
+P070|Strength enthusiasts|Forum skeptic|36|advanced|proof before paying|10|iphone|home rack|4|60|free forum programs|proof|3|1
+P071|Beginners|First-time gym member|23|novice|know what to do on day one|8|iphone|budget gym|3|45|gym floor staff|intimidation|1|0
+P072|Beginners|Anxious starter|29|novice|train without embarrassment|10|iphone|dumbbells|2|25|YouTube workouts|intimidation|1|0
+P073|Beginners|Overwhelmed by choice|35|novice|be told which plan to follow|10|iphone|budget gym|3|40|Boostcamp free|choice|1|0
+P074|Beginners|Doctor-prompted beginner|50|novice|improve blood sugar|10|android|none|3|20|walking only|platform|1|0
+P075|Beginners|Community-college student|21|novice|build muscle for free|0|android|campus gym|4|60|TikTok routines|price|2|1
+P076|Beginners|Remote worker|32|novice|move more at home|12|iphone|bands|3|25|Apple Fitness+|free-enough|1|0
+P077|Beginners|Postpartum beginner|31|novice|start gently|10|iphone|none|3|20|maternity class|safety|1|0
+P078|Beginners|Middle-aged first-timer|45|novice|learn correct form|15|iphone|commercial gym|3|45|one-off trainer session|media|1|0
+P079|Beginners|Recent immigrant learner|38|novice|clear pictures over jargon|7|android|budget gym|3|40|translated videos|media|1|1
+P080|Beginners|Visual learner|26|novice|see every movement well|10|iphone|budget gym|3|45|Fitbod|media|2|0
+P081|Time-constrained professionals|Trial attorney|43|returning|20-minute sessions that count|30|iphone|office gym|3|25|personal trainer|coach|2|0
+P082|Time-constrained professionals|Startup founder|34|intermediate|zero planning|25|iphone|commercial gym|3|35|Fitbod|proof|2|0
+P083|Time-constrained professionals|Emergency physician|39|intermediate|train around rotating shifts|25|iphone|hospital gym|3|35|own program|fatigue|2|0
+P084|Time-constrained professionals|Consultant on planes|36|intermediate|hotel-gym plan|20|iphone|hotel gyms|3|30|Ladder|switching|2|0
+P085|Time-constrained professionals|School principal|50|returning|energy and stress relief|15|iphone|dumbbells|3|30|Peloton app|time|1|0
+P086|Time-constrained professionals|Software engineer|30|intermediate|fast logging|12|android|commercial gym|4|45|Hevy Pro|platform|2|0
+P087|Time-constrained professionals|Real-estate agent|47|novice|fit sessions between showings|15|iphone|budget gym|3|30|class pass|time|1|0
+P088|Time-constrained professionals|Finance analyst|28|intermediate|lunch-hour strength|20|iphone|office gym|4|40|Ladder|proof|2|0
+P089|Time-constrained professionals|Clinic owner|55|novice|efficient and medically sensible|25|iphone|home dumbbells|2|25|physician friend|safety|2|0
+P090|Time-constrained professionals|Graduate researcher|26|returning|evidence, not hype|5|android|campus gym|3|45|Boostcamp free|price|3|1
+P091|Structured athletic development seekers|Aspiring police recruit|24|intermediate|pass a fitness test|12|iphone|commercial gym|5|60|TrainHeroic program|proof|2|0
+P092|Structured athletic development seekers|Fire academy candidate|27|intermediate|carry, climb and recover|15|android|functional gym|5|60|academy handout|platform|1|0
+P093|Structured athletic development seekers|Adult club rugby player|31|advanced|in-season strength|20|iphone|commercial gym|4|60|Peak Strength|depth|2|0
+P094|Structured athletic development seekers|Combat-sport hobbyist|33|intermediate|power without fatigue|15|iphone|fight gym|3|40|coach's circuit|fatigue|2|0
+P095|Structured athletic development seekers|Volleyball coach who plays|37|advanced|periodized jumps|20|iphone|school weight room|4|60|own program|depth|3|0
+P096|Structured athletic development seekers|Adult track sprinter|40|advanced|strength and speed pairing|20|iphone|track and gym|4|75|sprint coach|coach|2|0
+P097|Structured athletic development seekers|Youth coach needing own plan|44|intermediate|train like I teach|10|iphone|school weight room|3|50|free federation PDFs|free-enough|2|1
+P098|Structured athletic development seekers|Triathlete|35|intermediate|strength that fits blocks|15|iphone|commercial gym|2|45|TrainingPeaks plan|integration|2|0
+P099|Structured athletic development seekers|Walk-on tryout hopeful|22|intermediate|eight-week peak|8|android|campus gym|5|75|team strength sheet|platform|2|1
+P100|Structured athletic development seekers|Ski season preparer|48|returning|legs ready by winter|15|iphone|home rack|3|45|yearly magazine plan|proof|1|0
