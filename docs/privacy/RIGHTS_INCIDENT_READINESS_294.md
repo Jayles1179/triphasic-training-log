@@ -190,11 +190,13 @@ need explicit owner authorization.
   GDPR, contractual/Apple requirements) and whether to publish an incident
   notification statement.
 - **PENDING counsel — privacy/terms updates:** Strava OAuth/token/athlete id/
-  webhook metadata/30-day revocation retry state; YouTube embeds and
-  first-party videos; processor/recipient list; backup retention; agreement
-  mechanics/versioned acceptance; legal entity and controller/processor/
-  merchant roles; Apple transaction/notification ledger retention; children/
-  age-gate wording; export scope wording.
+  webhook metadata/30-day revocation retry state, including the public
+  `/delete-account` wording for the encrypted Strava token kept up to 30 days
+  solely to finish revocation; YouTube embeds and first-party videos;
+  processor/recipient list; backup retention; agreement mechanics/versioned
+  acceptance; legal entity and controller/processor/merchant roles; Apple
+  transaction/notification ledger retention; children/age-gate wording; export
+  scope wording.
 - **PENDING counsel — rights handling:** support-mediated rights process,
   identity verification standard and response timelines.
 - **PENDING counsel — applicability:** jurisdiction analysis (NY SHIELD,
