@@ -193,7 +193,7 @@ function cgaLiveTimerSnapshot() {
 }
 function cgaPaintModalTimers() {
   if (typeof document === "undefined") return;
-  const chips = document.querySelectorAll("[data-cga-modal-timer]");
+  const chips = document.querySelectorAll("[data-cga-modal-timer],[data-cga-live-timer]");
   if (!chips.length) return;
   const snap = cgaLiveTimerSnapshot();
   for (const chip of chips) {
@@ -217,6 +217,9 @@ function cgaModalTimerChip() {
   time.dataset.cgaModalTimerTime = "";
   chip.append(label, time);
   return chip;
+}
+function cgaLiveTimerChipHTML() {
+  return `<output class="cga-modal-timer cga-live-timer" data-cga-live-timer aria-hidden="true" hidden><span data-cga-modal-timer-label></span><strong data-cga-modal-timer-time></strong></output>`;
 }
 function cgaEnsureModalTimer(dialog) {
   const head = dialog?.querySelector?.(".cga-modal-head");
@@ -889,7 +892,7 @@ function cgaLiveCoachingHTML(exercise, index, within, advice, suggestion, recomm
     weight === 0 ? "Bodyweight (0 lb)" : "Start light";
   const doseText = (exercise.sets ? exercise.sets + " sets × " : "") + dose(exercise);
   const tempoText = exercise.tempo ? "Tempo " + exercise.tempo : null;
-  const rpeText = validNumber(exercise.cap) ? "Target RPE ≤ " + exercise.cap : "Controlled, pain-free effort";
+  const rpeText = validNumber(exercise.cap) ? "Your effort limit: RPE ≤ " + exercise.cap : "Controlled, pain-free effort";
   const cue = (typeof exerciseTechniqueCue === "function" ? exerciseTechniqueCue(exercise.name) : "") ||
     cgaEffectiveDetail(exercise);
   const instruction = (cue.match(/^[^.!]+[.!]?/)?.[0] ?? "").trim();
@@ -1207,18 +1210,19 @@ function workoutClockHTML(record) {
     `<div class="clock-notice">This workout was left running, so it was paused and saved at ${elapsedText(record)}. Resume when ready, or reset it under Workout settings.</div>` :
     paused ? `<div class="clock-notice">Paused — saved. Resume any time; the clock restarts from ${elapsedText(record)}.</div>` : "";
   return `<div class="workout-clock" tabindex="-1" aria-label="Workout and rest timers">
-    <div><span>${paused && record.workoutAutoStopped ? "Workout time · auto-stopped" : paused ? "Workout time · paused" : !record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Paused" : "Workout time"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
+    <div><span>${paused && record.workoutAutoStopped ? "Workout · auto-stopped" : paused ? "Workout · paused" : !record.finished && !record.workoutStartedAt && record.workoutElapsedMs != null ? "Workout · paused" : "Workout"}</span><output id="workout-clock" aria-label="Elapsed workout time" aria-live="off">${elapsedText(record)}</output></div>
     ${!record.finished && (record.workoutStartedAt || record.workoutElapsedMs != null || sessionStatus(record)==="In progress") ? `<button type="button" class="button clock-pause" id="${record.workoutStartedAt || record.workoutElapsedMs == null ? "pause-workout" : "resume-workout"}" data-workout-pause aria-label="${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause workout" : "Resume workout"}" aria-pressed="${!record.workoutStartedAt && record.workoutElapsedMs != null}">${record.workoutStartedAt || record.workoutElapsedMs == null ? "Pause" : "Resume"}</button>` : ""}
     <div class="banner-rest"><span id="rest-label" aria-live="polite">Rest timer</span>
       <output id="timer" aria-label="Rest time remaining" aria-live="off">0:00</output></div>
     <a class="cga-workout-coach" href="#trainer" aria-label="Open CGA Coach, your in-app training guide">Coach</a>
     <div class="cga-rest-controls" hidden>
-      <button type="button" class="button" data-rest-action="adjust" data-rest-delta="-15000" aria-label="Subtract 15 seconds">−15</button>
+      <button type="button" class="button" data-rest-action="adjust" data-rest-delta="-30000" aria-label="Subtract 30 seconds">−30</button>
       <button type="button" class="button" data-rest-action="pause" aria-label="Pause rest">Pause</button>
       <button type="button" class="button" data-rest-action="reset" aria-label="Reset prescribed rest">Reset</button>
-      <button type="button" class="button" data-rest-action="adjust" data-rest-delta="15000" aria-label="Add 15 seconds">+15</button>
+      <button type="button" class="button" data-rest-action="adjust" data-rest-delta="30000" aria-label="Add 30 seconds">+30</button>
       <button type="button" class="button clock-reset" id="stop-rest" data-rest-ready hidden>Ready</button>
       <details class="cga-dock-more"><summary>More</summary><div class="cga-dock-more-panel">
+        <button type="button" class="button" id="cga-stop-rest" data-rest-stop>Stop rest</button>
         <div class="cga-dock-more-head"><strong>Rest options</strong><button type="button" class="button cga-dock-more-close" data-cga-dock-more-close aria-label="Close rest options">Close</button></div>
         <div class="rest-chips" id="rest-chips" hidden>
           <button type="button" class="rest-chip" data-rest-chip="30">30</button>
@@ -1412,14 +1416,27 @@ function rpeMeterHTML(value,confirmed=false) {
 function rpeStripHTML(value,confirmed=false) {
   return `${rpeMeterHTML(value,confirmed)}<span class="rpe-caption">${rpeVisual(value) ? rpeCaptionText(value) : ""}</span>`;
 }
+function cgaEffortLimit(exercise) {
+  return validNumber(exercise?.cap) ? Number(exercise.cap) : null;
+}
+function cgaRpePlainText(value, limit) {
+  const visual = rpeVisual(value);
+  if (!visual) return "1 is very light · 10 is max effort. Half points can be typed below.";
+  if (limit != null && visual.number > limit)
+    return "You rated " + visual.number + "/10 — above your effort limit of RPE " + limit +
+      ". Logged honestly; the next set eases down. Nothing here recommends going above your limit.";
+  return "You rated " + visual.number + "/10 — " + rpeCaptionText(value) + ".";
+}
 function cgaRpePickerHTML(exercise,index,value) {
   const visual = rpeVisual(value);
-  const target = validNumber(exercise.cap) ? "Target RPE ≤ " + exercise.cap + " · " : "";
-  return `<div class="cga-rpe-picker" role="group" aria-label="How hard did that feel? Choose RPE 1 to 10 for set ${index+1}">
+  const limit = cgaEffortLimit(exercise);
+  const above = visual != null && limit != null && visual.number > limit;
+  const target = limit != null ? "Your effort limit: RPE ≤ " + limit + " · " : "";
+  return `<div class="cga-rpe-picker" role="group" data-effort-limit="${limit ?? ""}" data-above-limit="${above}" aria-label="How hard did that feel? Choose RPE 1 to 10 for set ${index+1}">
     <p class="cga-rpe-question"><strong>How hard did that feel?</strong><span>${target}tap your effort</span></p>
     <div class="cga-rpe-scale">${Array.from({length:10},(_,i)=>i+1).map(n =>
-      `<button type="button" class="cga-rpe-choice" data-cga-rpe="${n}" data-zone="${n<=4?"easy":n<=6?"moderate":n<=8?"hard":"max"}" aria-pressed="${visual != null && visual.level===n}" aria-label="RPE ${n} of 10">${n}</button>`).join("")}</div>
-    <p class="cga-rpe-plain" aria-live="polite">${visual ? "You rated " + visual.number + "/10 — " + escapeHTML(rpeCaptionText(value)) + "." : "1 is very light · 10 is max effort. Half points can be typed below."}</p>
+      `<button type="button" class="cga-rpe-choice${limit != null && n > limit ? " above-limit" : ""}" data-cga-rpe="${n}" data-zone="${n<=4?"easy":n<=6?"moderate":n<=8?"hard":"max"}" aria-pressed="${visual != null && visual.level===n}" aria-label="RPE ${n} of 10${limit != null && n > limit ? ", above your effort limit" : ""}">${n}</button>`).join("")}</div>
+    <p class="cga-rpe-plain" aria-live="polite">${escapeHTML(cgaRpePlainText(value, limit))}</p>
   </div>`;
 }
 function paintRpeHint(input,confirmed=false) {
@@ -1430,10 +1447,10 @@ function paintRpeHint(input,confirmed=false) {
     for (const button of picker.querySelectorAll("[data-cga-rpe]")) {
       button.setAttribute("aria-pressed", String(visual != null && Number(button.dataset.cgaRpe) === visual.level));
     }
+    const limit = validNumber(picker.dataset.effortLimit) ? Number(picker.dataset.effortLimit) : null;
+    picker.dataset.aboveLimit = String(visual != null && limit != null && visual.number > limit);
     const plain = picker.querySelector(".cga-rpe-plain");
-    if (plain) plain.textContent = visual
-      ? "You rated " + visual.number + "/10 — " + rpeCaptionText(input.value) + "."
-      : "1 is very light · 10 is max effort. Half points can be typed below.";
+    if (plain) plain.textContent = cgaRpePlainText(input.value, limit);
   }
   const label = input?.closest("label");
   if (!label) return;
@@ -1442,7 +1459,8 @@ function paintRpeHint(input,confirmed=false) {
   if (caption) caption.textContent = visual ? rpeCaptionText(input.value) : "";
   const meter = label.querySelector(".rpe-strip");
   if (!meter) return;
-  meter.dataset.rpeZone = visual?.zone ?? "";
+  const cardLimit = card && validNumber(card.dataset.effortLimit) ? Number(card.dataset.effortLimit) : null;
+  meter.dataset.rpeZone = visual && cardLimit != null && visual.number > cardLimit ? "above" : visual?.zone ?? "";
   meter.classList.toggle("confirmed",confirmed && !!visual);
   meter.querySelectorAll("i").forEach((segment,i)=>segment.classList.toggle("on",i < (visual?.level ?? 0)));
 }
@@ -1676,7 +1694,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
   const setNumber = exercise.id === "broad-jump" ? "Attempt" : "Set";
   const broadJump = exerciseLogKey(exercise)==="broad-jump";
   const flowClass = restKey===flowRestingKey ? " resting" : restKey===flowNextKey ? " up-next" : "";
-  return `<div class="set-card ${confirmed || skipped ?"recorded":""}${skipped ? " cga-skipped" : ""}${(confirmed || skipped) && !flowClass ? " collapsed" : ""}${flowClass}"${pairSide ? ` data-pair="${pairSide}"` : ""} data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"
+  return `<div class="set-card ${confirmed || skipped ?"recorded":""}${skipped ? " cga-skipped" : ""}${(confirmed || skipped) && !flowClass ? " collapsed" : ""}${flowClass}"${pairSide ? ` data-pair="${pairSide}"` : ""} data-row-exercise="${exercise.id}" data-row-log-key="${exerciseLogKey(exercise)}" data-row-set="${index}"${validNumber(exercise.cap) ? ` data-effort-limit="${exercise.cap}"` : ""}
     ${rest ? `data-rest-key="${restKey}" data-rest-seconds="${rest.seconds}"
       data-rest-label="${escapeHTML(exercise.name)} · ${setNumber} ${index+1}"` : ""}>
     <span class="cga-rest-next-label">Next set</span>${pairSide ? `<div class="cga-pair-label"><span class="cga-pair-letter" aria-hidden="true">${pairSide}</span>Exercise ${pairSide}<small>${pairSide==="A" ? "then B" : "after A"}</small></div>` : ""}<div class="cga-active-exercise-title" role="heading" aria-level="4">${escapeHTML(exercise.name)}</div>
@@ -1696,7 +1714,7 @@ function logRow(exercise,index,inRound=false,advice=null,alreadyLogged=false,pai
     <button type="button" class="button set-done complete-set" data-next-set ${currentRecord().finished ? "disabled" : ""} aria-label="Complete set ${index+1} of ${exercise.name}">COMPLETE SET</button>
     </div>
     ${alreadyLogged || confirmed || skipped || currentRecord().finished ? "" : cgaRpePickerHTML(exercise,index,values.rpe)}
-    <details class="technique"><summary>Technique &amp; coaching</summary><p>${cgaEffectiveDetailHTML(exercise)}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(cgaEffectiveTempoGuidance(exercise))}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
+    <details class="technique"><summary>Technique &amp; coaching ${cgaLiveTimerChipHTML()}</summary><p>${cgaEffectiveDetailHTML(exercise)}</p>${exercise.tempoGuidance ? `<p>${escapeHTML(cgaEffectiveTempoGuidance(exercise))}</p>` : ""}${typeof exerciseTechniqueCue === "function" && exerciseTechniqueCue(exercise.name) ? `<p>${escapeHTML(exerciseTechniqueCue(exercise.name))}</p>` : ""}${exercise.tempo ? `<p>Tempo ${escapeHTML(String(exercise.tempo))} — follow the Tempo Line: lower, hold, lift.</p>` : ""}</details>
     ${cgaSetEducationHTML(exercise,index,confirmed)}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished && typeof cgaVoiceRecognition !== "undefined" && cgaVoiceRecognition ? `<button type="button" class="button cga-voice-button" data-cga-voice-set>Log by voice</button>` : ""}
     ${!confirmed && !skipped && !alreadyLogged && !currentRecord().finished ? `<button type="button" class="cga-skip-set" data-skip-set aria-label="Skip set ${index+1} of ${escapeHTML(exercise.name)}">Couldn't do this set? Skip it</button>` : ""}
@@ -2984,12 +3002,7 @@ let cgaAnnouncedKey=null; // the set card most recently announced by spoken cues
 let cgaSettingsOpen=false;
 let cgaFinishedAt=0;
 function cgaBarMenusHTML(record) {
-  const finishMenu=cgaFinishMenu ? `<div class="cga-finish-menu" role="group" aria-label="Finish options">
-      <p class="cga-menu-title">End or pause this workout?</p>
-      <button type="button" class="button" data-cga-menu-pause>Pause workout<small>Keeps your sets, your place and the clock. Resume any time.</small></button>
-      <button type="button" class="button primary" data-cga-menu-finish>Finish workout<small>Review today's sets, then confirm to log the session.</small></button>
-      <button type="button" class="button" data-cga-menu-continue>Continue training</button>
-    </div>` : "";
+  const finishMenu="";
   const settings=cgaSettingsOpen ? `<dialog class="cga-modal cga-settings-dialog" id="cga-settings-modal" aria-labelledby="cga-settings-title" aria-modal="true" tabindex="-1">
     <div class="cga-modal-shell">
       <div class="cga-modal-head"><h2 id="cga-settings-title">Workout settings</h2>
@@ -3021,7 +3034,7 @@ function cgaCloseSettingsModal(restoreFocus=true){
   if (gear) gear.setAttribute("aria-expanded","false");
 }
 function cgaBarRowHTML() {
-  return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button><button type="button" class="button" data-cga-finish aria-expanded="${cgaFinishMenu}">Finish</button></div>`;
+  return `<div class="cga-work-row"><button type="button" class="button" data-cga-lookback>Whole workout</button><strong>CGA Athletics</strong><button type="button" class="button cga-settings-btn" data-cga-settings aria-expanded="${cgaSettingsOpen}" aria-label="Workout settings">⚙</button></div>`;
 }
 
 // ---- End-of-workout screens (Jason, 2026-12-21) --------------------------
@@ -3048,8 +3061,9 @@ function cgaEndSummaryMetrics(record) {
     .filter(row=>row?.skipped).length;
   const avg=sessionAvgRpe(record);
   const duration=validNumber(record.duration) ? `${record.duration} min`
-    : record.workoutElapsedMs != null ? elapsedText(record)
-    : record.circuitElapsedMs != null ? clockText(Math.floor(record.circuitElapsedMs/1000)) : "—";
+    : record.workoutStartedAt != null || record.workoutElapsedMs != null ? elapsedText(record)
+    : record.circuitStartedAt != null || record.circuitElapsedMs != null
+      ? clockText(Math.floor(circuitElapsedMs(record)/1000)) : "—";
   const metrics=[
     ["Duration",duration,"blue"],
     ["Avg RPE",avg===null ? "—" : avg.toFixed(1),"green"],
@@ -3083,6 +3097,19 @@ function cgaPaintEndFlow(panel) {
       panel.append(banner);
     }
   } else banner?.remove();
+  let finishBottom=panel.querySelector("#cga-finish-bottom");
+  if (!record.finished) {
+    if (!finishBottom) {
+      finishBottom=document.createElement("button");
+      finishBottom.type="button"; finishBottom.id="cga-finish-bottom";
+      finishBottom.className="button cga-finish-bottom";
+      finishBottom.setAttribute("data-cga-finish","");
+      finishBottom.textContent="FINISH WORKOUT";
+      const progress=panel.querySelector("details.workout-momentum");
+      if (progress) progress.before(finishBottom); else panel.append(finishBottom);
+    }
+    finishBottom.hidden=!!cgaEndStage;
+  } else finishBottom?.remove();
   let screen=panel.querySelector("#cga-end-screen");
   if (!cgaEndStage) { screen?.remove(); return; }
   if (screen && screen.dataset.stage!==cgaEndStage) { screen.remove(); screen=null; }
@@ -3102,10 +3129,10 @@ function cgaPaintEndFlow(panel) {
         <div class="cga-end-head">
           <button type="button" class="button cga-end-back" data-cga-end-back aria-label="Back to workout to review or change a set"><span aria-hidden="true">←</span> Back to workout</button>
           <p class="cga-end-eyebrow">${allDone ? "✓ Workout complete" : "Finish workout"}</p>
-          <h2 id="cga-end-title" tabindex="-1">Session notes</h2>
-          <p class="cga-end-sub">${escapeHTML(session.name)} — how did it go? Notes save as you type.</p>
+          <h2 id="cga-end-title" tabindex="-1">Workout summary</h2>
+          <p class="cga-end-sub">${escapeHTML(session.name)} — review your session, add Session notes (save as you type), then confirm to log it. Back keeps everything as-is.</p>
         </div>
-        <div class="cga-end-scroll"><div class="cga-end-body"></div></div>
+        <div class="cga-end-scroll"><div class="cga-end-metrics">${cgaEndSummaryMetrics(record).metrics.map(([label,value,tone])=>`<div class="cga-end-metric" data-tone="${tone}"><span>${label}</span><strong>${escapeHTML(value)}</strong></div>`).join("")}</div><div class="cga-end-body"></div></div>
       </div>`;
     } else {
       const {summary,metrics}=cgaEndSummaryMetrics(record);
@@ -3887,7 +3914,13 @@ function cgaDockViewport() {
   const bottom=Math.max(0,Math.round(window.innerHeight-(vv?.height??window.innerHeight)-(vv?.offsetTop??0)));
   document.documentElement.style.setProperty("--cga-dock-viewport",height+"px");
   document.documentElement.style.setProperty("--cga-dock-keyboard-bottom",bottom+"px");
-  document.body.classList.toggle("cga-dock-keyboard",bottom>80);
+  const keyboardOpen=bottom>80, wasOpen=document.body.classList.contains("cga-dock-keyboard");
+  document.body.classList.toggle("cga-dock-keyboard",keyboardOpen);
+  if(keyboardOpen&&!wasOpen){
+    const focused=document.activeElement;
+    if(focused&&focused.matches?.(".set-card input"))
+      setTimeout(()=>focused.scrollIntoView({block:"center",behavior:"instant"}),60);
+  }
 }
 function cgaMountTimerDock() {
   cgaDockViewport();
@@ -4566,9 +4599,9 @@ view.addEventListener("click",event=>{
     return;
   }
   if (button.hasAttribute("data-cga-finish")) {
-    cgaFinishMenu=!cgaFinishMenu; cgaSettingsOpen=false;
+    cgaSettingsOpen=false;
+    cgaOpenEndNotes();
     cgaApplyWorkoutFocus(false);
-    view.querySelector(cgaFinishMenu ? "[data-cga-menu-continue]" : "[data-cga-finish]")?.focus({preventScroll:true});
     return;
   }
   if (button.hasAttribute("data-cga-settings")) {
@@ -4623,6 +4656,8 @@ view.addEventListener("click",event=>{
     cgaRestAction(button.dataset.restAction,Number(button.dataset.restDelta));
   } else if (button.dataset.restChip!==undefined) {
     retargetRest(Number(button.dataset.restChip));
+  } else if (button.dataset.restStop!==undefined) {
+    stopRest();
   } else if (button.dataset.restReady!==undefined) {
     readyRest();
   } else if (button.dataset.swapFold!==undefined) {
@@ -5058,6 +5093,10 @@ view.addEventListener("click",event=>{
     }
     // A repeated tap on Finish (the button becomes Reopen) must not undo the finish.
     if (currentRecord().finished && Date.now()-cgaFinishedAt<1200) return;
+    const finishKey = keyFor(state.week,state.day);
+    const wasFinished = !!currentRecord().finished;
+    const beforeFinish = state.sessions[finishKey]
+      ? JSON.parse(JSON.stringify(state.sessions[finishKey])) : null;
     const record = mutateCurrent();
     flowRestingKey = null;
     flowNextKey = null;
@@ -5139,6 +5178,22 @@ view.addEventListener("click",event=>{
     const saved = persist();
     if (!saved && typeof globalThis.cgaJournalFlagStorageFailure === "function") globalThis.cgaJournalFlagStorageFailure();
     const held = typeof globalThis.cgaJournalActionInfo === "function" && globalThis.cgaJournalActionInfo().active;
+    if (!saved && !held) {
+      // Honest save failure: roll the in-memory finish/reopen back so a
+      // retry tap re-attempts the same action instead of toggling it.
+      if (beforeFinish) {
+        for (const key of Object.keys(record)) delete record[key];
+        Object.assign(record,beforeFinish);
+      } else delete state.sessions[finishKey];
+      cgaFinishedAt = 0;
+      cgaEndStage = wasFinished ? "summary" : (cgaEndStage==="notes" ? "notes" : cgaEndStage);
+      render();
+      notify(wasFinished
+        ? "Workout could not be reopened on this device yet. Keep this tab open and tap Reopen again to retry."
+        : "Workout not saved on this device yet. Keep this tab open and tap Finish again to retry.");
+      document.querySelector("#finish")?.focus({preventScroll:true});
+      return;
+    }
     // Finish lands on the full-screen summary; Reopen clears it. The
     // save/sync/Apple Health sequence below is unchanged, and the
     // overlay covers the Finish button so a second tap cannot

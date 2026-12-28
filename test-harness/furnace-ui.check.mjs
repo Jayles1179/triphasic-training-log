@@ -141,8 +141,8 @@ try {
   const bar = doc.querySelector("#cga-work-bar");
   check("starting the clock turns the circuit workout screen on",
     doc.body.classList.contains("cga-takeover") && doc.body.classList.contains("cga-circuit") && !!bar && !bar.hidden);
-  check("the circuit top bar has Whole workout and Finish and names the circuit",
-    !!bar.querySelector("[data-cga-lookback]") && !!bar.querySelector("[data-cga-finish]") &&
+  check("the circuit top bar has Whole workout, no header Finish, and names the circuit",
+    !!bar.querySelector("[data-cga-lookback]") && !bar.querySelector("[data-cga-finish]") &&
     bar.querySelector(".cga-where").textContent === "Circuit 1 · Ember · 5 moves", bar.querySelector(".cga-where")?.textContent);
   check("the Next line tells the member to finish and score when the clock ends",
     /tap Finish and enter your score/.test(doc.querySelector(".cga-next-line")?.textContent ?? ""));
@@ -161,7 +161,6 @@ try {
   await until(() => doc.body.classList.contains("cga-takeover"));
   check("Back to clock returns to the workout screen", doc.body.classList.contains("cga-takeover") && !doc.querySelector("#cga-lookback"));
   doc.querySelector("[data-cga-finish]").click();
-  doc.querySelector("[data-cga-menu-finish]").click();
   await until(() => !doc.body.classList.contains("cga-takeover"));
   check("Finish leaves the workout screen for the score section",
     !doc.body.classList.contains("cga-takeover") && !doc.body.classList.contains("cga-circuit") && !!doc.querySelector('[data-score="rounds"]'));

@@ -233,8 +233,6 @@ test("Tempered actual six-rep top set survives Finish and round-trips through th
     assert.ok(before);
     if (await evaluate("!!document.querySelector('[data-cga-finish]')")) {
       await tap("[data-cga-finish]");
-      await waitFor("finish menu", () => evaluate("!!document.querySelector('[data-cga-menu-finish]')"));
-      await tap("[data-cga-menu-finish]");
     }
     await waitFor("visible Finish", () => evaluate("(() => {const el=document.querySelector('#finish');const r=el?.getBoundingClientRect();return !!r && r.width>0 && r.height>0;})()"));
     await tap("#finish");

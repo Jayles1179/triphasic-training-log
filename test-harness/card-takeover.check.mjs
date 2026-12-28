@@ -143,7 +143,7 @@ try {
 
   const bar = doc.querySelector("#cga-work-bar");
   check("the existing workout header carries the compact CGA wordmark", bar?.querySelector(".cga-work-row strong")?.textContent === "CGA Athletics");
-  check("the top bar has Whole workout and Finish", shown(bar) && !!bar.querySelector("[data-cga-lookback]") && !!bar.querySelector("[data-cga-finish]"));
+  check("the top bar has Whole workout, no header Finish; bold FINISH WORKOUT at bottom", shown(bar) && !!bar.querySelector("[data-cga-lookback]") && !bar.querySelector("[data-cga-finish]") && doc.querySelector("#cga-finish-bottom")?.textContent === "FINISH WORKOUT");
   check("the old progress box is gone (no safety warning today)", doc.querySelector("#cga-workout-flow")?.hidden === true);
   check("the top bar says where you are", /^Exercise 1 of \d+ · (Set|Attempt) 1 of \d+/.test(bar.querySelector(".cga-where")?.textContent ?? ""), bar.querySelector(".cga-where")?.textContent);
   check("a Next line sits under the card", /^Next/.test(doc.querySelector(".cga-next-line")?.textContent ?? ""));
@@ -200,12 +200,12 @@ try {
   await until(body);
   check("Resume brings the card back", body() && shownCards() === 1 && doc.querySelector("[data-workout-pause]").textContent === "Pause");
 
-  click(doc.querySelector("[data-cga-finish]"));
-  check("Finish opens Pause / Finish / Continue without leaving the card", body() && !!doc.querySelector(".cga-finish-menu [data-cga-menu-pause]") && !!doc.querySelector(".cga-finish-menu [data-cga-menu-finish]") && !!doc.querySelector(".cga-finish-menu [data-cga-menu-continue]"));
-  click(doc.querySelector("[data-cga-menu-continue]"));
-  check("Continue training closes the menu and keeps the same card", body() && !doc.querySelector(".cga-finish-menu") && shownCards() === 1);
-  click(doc.querySelector("[data-cga-finish]"));
-  click(doc.querySelector("[data-cga-menu-finish]"));
+  click(doc.querySelector("#cga-finish-bottom"));
+  check("FINISH WORKOUT opens the summary directly, no chooser", !!doc.querySelector("#cga-end-screen") && !doc.querySelector(".cga-finish-menu") && /Workout summary/.test(doc.querySelector("#cga-end-screen").textContent));
+  click(doc.querySelector("[data-cga-end-back]"));
+  await until(body);
+  check("Back from summary keeps the same card", body() && shownCards() === 1);
+  click(doc.querySelector("#cga-finish-bottom"));
   await until(() => !body());
   check("Finish leaves the card for the finish section", !body() && shownCards() === total);
   click(doc.querySelector("#start-workout"));
@@ -256,7 +256,6 @@ try {
     doc.querySelector(".set-card.up-next")?.dataset.rowSet===learningCard.dataset.rowSet &&
     doc.querySelector(".workout-panel")?.dataset.density==="learn");
   click(doc.querySelector("[data-cga-finish]"));
-  click(doc.querySelector("[data-cga-menu-finish]"));
   await until(() => !body());
   const healthToggle = doc.querySelector("#send-apple-health");
   if (healthToggle) healthToggle.checked = false;
