@@ -525,17 +525,23 @@
       ],
       "slug": "band-assisted-vertical-jump-or-pogos-f968d70b",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-band-assisted-vertical-jump-or-pogos-f968d70b.webp",
-      "sha256": "f13ece968aeeb3f6e8c614bed5002177f78a2a831d776ee07b595c380afb2937",
-      "bytes": 13508,
-      "width": 960,
-      "height": 640,
+      "sha256": "c007c034eb980911c0614a1b21a668aac1a86b1b096b7ed29ab5d3f0aa7f92ce",
+      "bytes": 30146,
+      "width": 1200,
+      "height": 600,
       "left": "Load",
       "right": "Jump tall",
       "cue": "Use a controlled loading position, land softly, and regain balance between efforts.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Batch 2 Auditor 96/100 PASS. LEFT loads with the assistance band; RIGHT jumps tall. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 24,
@@ -1356,18 +1362,19 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-box-jump-3c303660.webp",
-      "sha256": "f10489c22778941268cb1bd9e27007576b050bfc4784a8ec6fa0b578f1358110",
-      "bytes": 58354,
-      "width": 1440,
-      "height": 960,
+      "sha256": "2712da2ea7a6131e09316dccc7026d2047979a2b85339e025a1450a6fee1bdd3",
+      "bytes": 20670,
+      "width": 1200,
+      "height": 600,
       "left": "Load",
       "right": "Land on box",
       "cue": "Use a controlled loading position, land softly, and regain balance between efforts.",
       "retry": false,
       "photo_review": {
-        "date": "2026-12-20",
-        "method": "individual visual inspection",
-        "note": "Shows the unloaded position in front of the box and a two-foot landing atop the box with bent knees."
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT is the load in front of the box; RIGHT is the two-foot landing on the box. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
       }
     },
     {
@@ -2373,17 +2380,23 @@
       ],
       "slug": "dumbbell-box-squat-063d98e7",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-box-squat-063d98e7.webp",
-      "sha256": "b5d77b3cbf7ffdb8328b27fc4b13631da81d0426f5b0fb8c9dec83d3ae521bd6",
-      "bytes": 10468,
-      "width": 960,
-      "height": 640,
+      "sha256": "a5f75962c95d3f375676d74d554b11c89784783404f8729392e3b9af07685104",
+      "bytes": 32710,
+      "width": 1200,
+      "height": 600,
       "left": "Stand tall",
-      "right": "Lower under control",
+      "right": "Sit to box",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Batch 2 Auditor 99/100 PASS. LEFT stands tall with a goblet dumbbell in front of the box; RIGHT sits to the box. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 104,
@@ -2489,17 +2502,23 @@
       ],
       "slug": "dumbbell-hang-clean-8f82f701",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-hang-clean-8f82f701.webp",
-      "sha256": "aa704e100da7376e03fb9bf3166e5e406eae2cf6af0ddf86f54f5cd39369c458",
-      "bytes": 9364,
-      "width": 960,
-      "height": 640,
-      "left": "Set at hang or floor",
+      "sha256": "c12b1448d2720022ae3bfd18805ffe0a2506cadbda372863b5682dc5285d21fc",
+      "bytes": 31898,
+      "width": 1200,
+      "height": 600,
+      "left": "Hang with dumbbells",
       "right": "Receive in front rack",
       "cue": "Stand explosively, guide the load close and receive it on the shoulders.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT hangs with a dumbbell in each hand; RIGHT receives the bells in the front rack. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 109,
@@ -4231,17 +4250,23 @@
       ],
       "slug": "high-bar-back-squat-7e007312",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 8,
       "asset": "production-source/media/cga-photo-high-bar-back-squat-7e007312.webp",
-      "sha256": "8a9545f6af2c794e6692071c2b9a5625784aba11627c4b35a985743927c46f10",
-      "bytes": 10182,
-      "width": 960,
-      "height": 640,
+      "sha256": "438942854c17c81db5fb8e47eac18b885a6f1c8339ed5e82a651f6f4e5f9e22b",
+      "bytes": 34274,
+      "width": 1200,
+      "height": 600,
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT stands tall with the bar on the upper back; RIGHT lowers under control into the squat. Exact key is High-bar back squat only; Back squat and Back squat primer are unchanged. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 186,
@@ -4992,17 +5017,23 @@
       ],
       "slug": "lying-leg-curl-e4cf63f7",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-lying-leg-curl-e4cf63f7.webp",
-      "sha256": "7f4801d956ba10e75bcf5c336b940a4b7c36e3beec728f8c45931815c83fe665",
-      "bytes": 10402,
-      "width": 960,
-      "height": 640,
+      "sha256": "d18d6e2f6674cbeeb97698f07e900eeef8ad711d7f04666ecdc35fd1c80b3a42",
+      "bytes": 40102,
+      "width": 1200,
+      "height": 600,
       "left": "Legs straight",
       "right": "Curl heels up",
       "cue": "Keep your hips steady and move from the knee with control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT lies with legs straight on the curl machine; RIGHT curls the heels up. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 219,
@@ -5109,17 +5140,23 @@
       ],
       "slug": "medicine-ball-scoop-toss-43c8e051",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 9,
       "asset": "production-source/media/cga-photo-medicine-ball-scoop-toss-43c8e051.webp",
-      "sha256": "ad89ddaa72b1bbfb12e7c3ad8229794edbbe5e3d3d9768ac2d74dae77cc2202c",
-      "bytes": 8300,
-      "width": 960,
-      "height": 640,
+      "sha256": "66bb666ab2d77767c2f7a32a61b7a8693896cc56ec79efbb7e6c716b12210f42",
+      "bytes": 35600,
+      "width": 1200,
+      "height": 600,
       "left": "Load across hip",
       "right": "Drive and toss",
-      "cue": "Use a controlled loading position and make the prescribed throw into a safe, clear space.",
-      "retry": true
+      "cue": "Hinge with the ball low, then drive through your hips and scoop the ball forward into a safe, clear space.",
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT loads the ball low across the hip; RIGHT drives and tosses the ball forward. This Premier render is a sagittal scoop toss. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 224,
@@ -6977,17 +7014,23 @@
       ],
       "slug": "slider-hamstring-curl-5541de86",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 13,
       "asset": "production-source/media/cga-photo-slider-hamstring-curl-5541de86.webp",
-      "sha256": "cd09d2ff1de0de18e6c9c63b559cf243f73f858aee2c4ac5688c1e7361f8bd49",
-      "bytes": 11062,
-      "width": 960,
-      "height": 640,
+      "sha256": "ee41fb1f036a38589231ad25031f6e6996ca678a451d6c00543e3f156abbb14d",
+      "bytes": 30430,
+      "width": 1200,
+      "height": 600,
       "left": "Bridge with knees bent",
       "right": "Extend legs",
       "cue": "Keep your hips steady and move from the knee with control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Batch 2 Auditor 99/100 PASS. LEFT bridges with knees bent and heels on sliders; RIGHT extends the legs. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 309,
@@ -8666,17 +8709,23 @@
       ],
       "slug": "vertical-jump-and-stick-86f9e52e",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 16,
       "asset": "production-source/media/cga-photo-vertical-jump-and-stick-86f9e52e.webp",
-      "sha256": "d674d57d5d90068d773415934161674bc4c686c9c3fcf952b9c5fcf560d327a0",
-      "bytes": 8192,
-      "width": 960,
-      "height": 640,
+      "sha256": "0676f2bd922464edb55c50a5a5b056155ed819413bf22a545c2b8b987432ad24",
+      "bytes": 22968,
+      "width": 1200,
+      "height": 600,
       "left": "Jump",
       "right": "Land and stick",
       "cue": "Use a controlled loading position, land softly, and regain balance between efforts.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-28",
+        "method": "individual visual inspection and independent review",
+        "note": "Premier Benchmark Batch 2 Auditor 99/100 PASS. LEFT jumps tall; RIGHT lands and sticks. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+      }
     },
     {
       "id": 386,

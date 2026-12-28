@@ -15,9 +15,9 @@ vm.runInContext(read("production-source/web/exercise-videos.js") +
 const api = ctx.api;
 const manifest = JSON.parse(read("production-source/media-src/manifest.json"));
 
-test("45 assets cover 47 exact names", () => {
-  assert.equal(Object.keys(api.cgaPhotorealDemos).length, 47);
-  assert.equal(new Set(Object.values(api.cgaPhotorealDemos)).size, 45);
+test("44 assets cover 46 exact names", () => {
+  assert.equal(Object.keys(api.cgaPhotorealDemos).length, 46);
+  assert.equal(new Set(Object.values(api.cgaPhotorealDemos)).size, 44);
   assert.equal(api.cgaPhotorealDemos["Broad jump"], "standing-broad-jump");
   assert.equal(api.cgaPhotorealDemos["Benchmark — broad jump"], "standing-broad-jump");
 });
@@ -33,6 +33,13 @@ test("Dead bug uses its reviewed photo card, not the photoreal reel", () => {
   assert.equal(api.exercisePhotorealFor("Dead bug"), null);
   assert.equal(api.exerciseVideoURL("Dead bug"), "/cga-photo-dead-bug-9dbe1775.webp");
   assert.equal(api.exerciseVideoPin("Dead bug").kind, "photo");
+});
+
+test("Box jump uses its reviewed photo card, not the photoreal reel", () => {
+  assert.equal(api.exercisePhotorealFor("Box jump"), null);
+  assert.equal(api.exerciseVideoURL("Box jump"), "/cga-photo-box-jump-3c303660.webp");
+  assert.equal(api.exerciseVideoPin("Box jump").kind, "photo");
+  assert.equal(api.exercisePhotorealFor("Low box jump"), "low-box-jump");
 });
 
 test("photoreal takes precedence and never routes external", () => {
