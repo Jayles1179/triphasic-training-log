@@ -426,6 +426,8 @@ function shellFor(account, fill = {}) {
       : '<meta name="journal-account"')
     .replace('<meta name="journal-account"',()=>fill.workoutRecoveryMeta??(fill.recoveryOnly?'<meta name="workout-recovery-only" content="true">\n<meta name="journal-account"':'<meta name="journal-account"'))
     .replace("__SCREENING__", () => esc(fill.screening ?? ""))
+    .replace("__RISK_ACK__", () => esc(fill.riskAck ?? '{"active":false}'))
+    .replace("__LEGAL_ACCEPTANCE__", () => esc(fill.legalAcceptance ?? '{"active":false}'))
     .replace("__PROGRAMS_LINK__", fill.programsLink ?? "")
     .replace("__PROGRAM_ID__", account.program)
     .replace("__PROGRAM_SCRIPT__", page.script)
@@ -1121,7 +1123,7 @@ async function programsRoute(request,env,account,url){
  return finderResponse(pickerPage(account,entitlements,await recommendedProgram(env,account),await pickerWorkouts(env,account,entitlements)));
 }
 
-async function journal(request,env,userId,url,memberContext=null){
+async function journal(request,env,userId,url,memberContext=null,account=null){
  const respond=async raw=>{
   const body=raw==null?{sessions:{},conditioning:{}}:JSON.parse(raw);
   return memberContext?Response.json(body,{headers:{...responseHeaders,[JOURNAL_REVISION_HEADER]:await journalRevision(env,memberContext.scope,raw)}}):json(body);
@@ -1157,6 +1159,12 @@ async function journal(request,env,userId,url,memberContext=null){
     return json({error:"Invalid JSON"}, 400);
   }
   if (!validPatch(patch)) return json({error:"Invalid journal fields"}, 400);
+  // New-workout gates (inactive by default; #216 risk acknowledgment, #294
+  // versioned terms/privacy acceptance). Existing history and resumes pass.
+  const riskGate = await riskAckJournalStartGate(env, account, userId, patch);
+  if (riskGate) return json(riskGate, 403);
+  const legalGate = await legalAcceptanceJournalStartGate(env, account, userId, patch);
+  if (legalGate) return json(legalGate, 403);
   if(memberContext){
    if((Object.hasOwn(patch,"program")&&patch.program!==memberContext.program)||Object.keys(patch.sessions??{}).some(key=>!journalSlotForProgram(key,memberContext.program)))return json({error:"Invalid program or workout slot"},400);
    const revision=request.headers.get(JOURNAL_REVISION_HEADER);
@@ -1381,6 +1389,12 @@ async function ensureAccounts(env) {
   // access, support, cancellation and deletion rights.
   if (!haveColumn("age_eligible")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN age_eligible INTEGER NOT NULL DEFAULT 0").run();
   if (!haveColumn("adult_attested_at")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN adult_attested_at TEXT").run();
+  // Account deletion resume state (Issue #294): set when a password-confirmed
+  // deletion starts; lets a retry after a partial database failure finish
+  // with the same session even if the login row is already gone. Both are
+  // removed with the account row at the end.
+  if (!haveColumn("deletion_started_at")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN deletion_started_at TEXT").run();
+  if (!haveColumn("strava_revoke_id")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN strava_revoke_id TEXT").run();
   // Entitlements (Dec 3): the set of member templates each member
   // account has been granted — one program per purchase, granted and
   // revoked by Jason from the station. The accounts.program column
@@ -2550,6 +2564,14 @@ const worker = {
         return json({profile, updatedAt: now});
       } catch { return json({error:"Profile temporarily unavailable"}, 503); }
     }
+    if (url.pathname === "/api/risk-ack") {
+      try { return await riskAckRoute(request, env, account, url); }
+      catch { return json({error:"Acknowledgment is temporarily unavailable"}, 503); }
+    }
+    if (url.pathname === "/api/legal-acceptance") {
+      try { return await legalAcceptanceRoute(request, env, account, url); }
+      catch { return json({error:"Legal acceptance is temporarily unavailable"}, 503); }
+    }
     if (url.pathname === "/api/screening") {
       if (!account) return json({error:"Sign-in required"}, 401);
       if (!account.member) return json({error:"Screening is for member accounts"}, 403);
@@ -2587,7 +2609,7 @@ const worker = {
         const context=await checkedJournalContext(request,env,account,resolved.program);
         if(!context)return journalContextError();
         const userId=account.member?journalIdFor(account,resolved.program):account.id;
-        return await journal(request,env,userId,url,{context,scope:JSON.stringify([account.id,resolved.program]),program:resolved.program,home:account.home,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)});
+        return await journal(request,env,userId,url,{context,scope:JSON.stringify([account.id,resolved.program]),program:resolved.program,home:account.home,accountId:account.id,member:!!account.member,sessionValue:cookieValue(request,SESSION_COOKIE)},account);
       } catch {
         return json({error:"Journal temporarily unavailable"}, 503);
       }
@@ -2768,6 +2790,8 @@ const worker = {
         accountContext:await accountContextFor(request,env,account),
         movedFrom:await movedFromId(env, account.id),
         screening:screeningFillFor(account),
+        riskAck:JSON.stringify(await riskAckMetaFor(env,account)),
+        legalAcceptance:JSON.stringify(await legalAcceptanceMetaFor(env,account)),
         recoveryOnly:workoutState.otherOpen,
         workoutRecoveryMeta:recoveryMeta,
         programsLink:resolved.entitlements.length > 1

@@ -27,6 +27,8 @@ async function ensureConnected(env) {
     if (have.includes("imported_workouts")) await backfillPhaseOne(env);
     await env.DB.prepare(statements.at(-1)).run();
   }
+  // Additive: minimal encrypted Strava revocation retry state (Issue #294).
+  await env.DB.prepare(STRAVA_REVOCATIONS_TABLE).run();
   connectedEnsured = true;
 }
 // Phase 1 quick logs move into the canonical table once. The old table is
@@ -113,6 +115,29 @@ async function removeTracker(env, userId, source) {
     .bind(new Date().toISOString(), userId, source).run();
 }
 
+// Prepared tracker-side deletion statements for an account deletion batch
+// (Issue #294). Kept in the tracker module so membership code never queries
+// tracker storage directly; includes the minimal encrypted Strava revocation
+// row and removal of webhook events keyed by the athlete reference.
+async function trackerDeletionStatements(env, userId, handoff = {}, revokeId = null, now = new Date().toISOString()) {
+  const existing = new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results.map(r => r.name));
+  const has = name => existing.has(name);
+  const statements = [];
+  if (revokeId && handoff.tokenEnc && has("strava_revocations")) {
+    statements.push(env.DB.prepare(`INSERT OR IGNORE INTO strava_revocations (id, token_enc, created_at, expires_at)
+      VALUES (?, ?, ?, ?)`).bind(revokeId, handoff.tokenEnc, now,
+      new Date(Date.parse(now) + STRAVA_REVOKE_RETENTION_MS).toISOString()));
+  }
+  if (handoff.athleteRef && has("tracker_webhook_events")) {
+    statements.push(env.DB.prepare("DELETE FROM tracker_webhook_events WHERE source = 'strava' AND athlete_ref = ?").bind(handoff.athleteRef));
+  }
+  if (has("external_workouts")) statements.push(env.DB.prepare("DELETE FROM external_workouts WHERE user_id = ?").bind(userId));
+  if (has("tracker_connections")) statements.push(env.DB.prepare("DELETE FROM tracker_connections WHERE user_id = ?").bind(userId));
+  if (has("connected_sources")) statements.push(env.DB.prepare("DELETE FROM connected_sources WHERE user_id = ?").bind(userId));
+  if (has("imported_workouts")) statements.push(env.DB.prepare("DELETE FROM imported_workouts WHERE user_id = ?").bind(userId));
+  return statements;
+}
+
 // Hourly (wrangler.toml [triggers]): delete expired rows, then finish any
 // Strava work a request could not.
 async function trackerMaintenance(env, now = new Date()) {
@@ -123,6 +148,7 @@ async function trackerMaintenance(env, now = new Date()) {
     await retryStravaRevocations(env);
     await processStravaEvents(env, {limit:5, now});
   }
+  await retryStravaDeletionRevocations(env, now);
 }
 
 // The web session, or the native app's Authorization: Bearer session value.

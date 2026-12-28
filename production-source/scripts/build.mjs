@@ -67,6 +67,12 @@ const membership = await readFile(join(root, "worker", "membership.mjs"), "utf8"
 const appPages = await readFile(join(root, "worker", "app-pages.mjs"), "utf8");
 // Connected equipment and trackers: plain scripts in the bundle's scope, ahead of the worker.
 const connected = trackerBundle + (await Promise.all(["connected.mjs", "tracker-hub.mjs", "strava.mjs"].map(name => readFile(join(root, "worker", name), "utf8")))).join("\n");
+// Versioned acknowledgments (#216) and versioned legal acceptance (#294),
+// both inactive by default with no bundled legal wording.
+const riskAck = await readFile(join(root, "worker", "risk-ack.mjs"), "utf8");
+const riskAckSchema = await readFile(join(root, "drizzle", "0003_risk_acknowledgments.sql"), "utf8");
+const legalAcceptance = await readFile(join(root, "worker", "legal-acceptance.mjs"), "utf8");
+const legalAcceptanceSchema = await readFile(join(root, "drizzle", "0004_legal_acceptance.sql"), "utf8");
 // The Sunday-baselines module is pure functions over journal documents;
 // it is inlined ahead of the worker so the members station renders its
 // numbers with the very code the harness suites and the baselines
@@ -99,4 +105,4 @@ await mkdir(join(root, "dist", "server"), {recursive:true});
 // empty 304 when nothing changed — correct even if a ?v= bump is missed.
 const assetEtags = Object.fromEntries(Object.entries(assets).filter(([path]) => /\.(js|css)$/.test(path))
   .map(([path, content]) => [path, '"' + createHash("sha256").update(content).digest("hex").slice(0, 32) + '"']));
-await writeAtomic(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\nconst assetEtags = " + JSON.stringify(assetEtags) + ";\n" + baselines + "\n" + readinessBundle + "\n" + trainerCoaching + "\n" + trainerWorker + "\n" + assets["/onboarding-match.js"] + "\n" + assets["/profile-rules.js"] + "\n" + membership + "\n" + appPages + "\n" + connected + "\n" + worker);
+await writeAtomic(join(root, "dist", "server", "index.js"), "const assets = " + JSON.stringify(assets) + ";\nconst assetEtags = " + JSON.stringify(assetEtags) + ";\n" + baselines + "\n" + readinessBundle + "\n" + trainerCoaching + "\n" + trainerWorker + "\n" + assets["/onboarding-match.js"] + "\n" + assets["/profile-rules.js"] + "\n" + membership + "\n" + appPages + "\n" + connected + "\n" + "const RISK_ACK_SCHEMA = " + JSON.stringify(riskAckSchema) + ";\n" + riskAck + "\n" + "const LEGAL_ACCEPTANCE_SCHEMA = " + JSON.stringify(legalAcceptanceSchema) + ";\n" + legalAcceptance + "\n" + worker);

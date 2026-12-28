@@ -163,10 +163,72 @@ async function retryStravaRevocations(env) {
   const rows = (await env.DB.prepare("SELECT user_id FROM tracker_connections WHERE source = 'strava' AND status = 'revoking' LIMIT 1").all()).results;
   for (const row of rows) await disconnectStrava(env, row.user_id);
 }
-// Account deletion: tell Strava if we can, and never let that block deletion.
-async function forgetStrava(env, userId) {
-  try { if (stravaReady(env)) { await ensureConnected(env); await disconnectStrava(env, userId); } }
-  catch (error) { console.error("strava revoke on deletion", String(error?.message ?? error).slice(0, 200)); }
+// Minimal encrypted state kept ONLY to finish a Strava revocation after an
+// account is deleted (Issue #294). It is isolated from the deleted user: no
+// user id, athlete id, workout, health or history column. The token is the
+// same AES-GCM ciphertext already stored in tracker_connections; the row
+// expires and is discarded by the existing hourly job if Strava cannot be
+// reached, and it is deleted as soon as Strava confirms revocation.
+const STRAVA_REVOKE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+const STRAVA_REVOCATIONS_TABLE = `CREATE TABLE IF NOT EXISTS strava_revocations (
+  id TEXT PRIMARY KEY, token_enc TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0, last_attempt_at TEXT, last_error TEXT)`;
+async function stravaRevokeId(tokenEnc) {
+  const digest = await crypto.subtle.digest("SHA-256", textEncoder.encode("strava-revoke:" + tokenEnc));
+  return base64url(digest);
+}
+// Read the minimal handoff BEFORE the deletion transaction: the encrypted
+// refresh token and (for event cleanup only) the athlete reference. Only a
+// missing tracker table means "no token"; any other read failure is rethrown
+// before anything is deleted so the member can retry without losing it.
+async function stravaDeletionHandoff(env, userId) {
+  try {
+    const connection = await stravaConnection(env, "user_id", userId);
+    return {tokenEnc:connection?.refresh_token_enc ?? null, athleteRef:connection?.external_athlete_id ?? null};
+  } catch (error) {
+    if (/no such table/i.test(String(error?.message ?? ""))) return {tokenEnc:null, athleteRef:null};
+    throw error;
+  }
+}
+// Try to revoke one queued deletion token. Returns "confirmed" (Strava
+// answered OK and the retry row is gone), "pending" (row kept for the hourly
+// retry), "unavailable" (stale/unreadable credential or expired row: the
+// encrypted state is dropped, nothing else is kept) or "none".
+async function attemptStravaRevocation(env, id, now = new Date()) {
+  if (!id) return "none";
+  let row = null;
+  try { row = await env.DB.prepare("SELECT * FROM strava_revocations WHERE id = ?").bind(id).first(); }
+  catch { return "pending"; } // keep the queued retry possible on a read failure
+  if (!row) return "none";
+  if (row.expires_at <= now.toISOString()) {
+    await env.DB.prepare("DELETE FROM strava_revocations WHERE id = ?").bind(id).run();
+    return "unavailable";
+  }
+  if (!stravaReady(env)) return "pending";
+  let token = null;
+  try { token = await openToken(env, row.token_enc); } catch { token = null; } // SESSION_SECRET changed: stale, unusable
+  if (!token) {
+    await env.DB.prepare("DELETE FROM strava_revocations WHERE id = ?").bind(id).run();
+    return "unavailable";
+  }
+  if (await revokeStravaToken(env, token)) {
+    await env.DB.prepare("DELETE FROM strava_revocations WHERE id = ?").bind(id).run();
+    return "confirmed";
+  }
+  await env.DB.prepare("UPDATE strava_revocations SET attempts = attempts + 1, last_attempt_at = ?, last_error = ? WHERE id = ?")
+    .bind(now.toISOString(), "provider unavailable", id).run();
+  return "pending";
+}
+// Hourly (existing trackerMaintenance schedule): finish queued deletion
+// revocations, and discard expired or stale encrypted rows even when Strava
+// is off. No new job, no retry of deleted fitness data.
+async function retryStravaDeletionRevocations(env, now = new Date()) {
+  try { await env.DB.prepare(STRAVA_REVOCATIONS_TABLE).run(); } catch { return; }
+  const {results} = await env.DB.prepare("SELECT id FROM strava_revocations ORDER BY created_at LIMIT 20").all();
+  for (const row of results) {
+    try { await attemptStravaRevocation(env, row.id, now); }
+    catch (error) { console.error("strava revocation retry", String(error?.message ?? error).slice(0, 200)); }
+  }
 }
 
 async function stravaCallback(env, account, url) {
