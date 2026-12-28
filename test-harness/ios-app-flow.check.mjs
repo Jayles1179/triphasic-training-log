@@ -51,7 +51,7 @@ const env = {
   SESSION_SECRET: "ios-flow-secret", APPLE_TEST_ROOT_CA: chain.x5c[2]
 };
 
-async function boot({ eligible = true } = {}) {
+async function boot({ eligible = true, savedToken = null, offline = false } = {}) {
   const html = (await readFile(ROOT + "ios-app/www/index.html", "utf8"))
     .replace('<script src="onboarding-match.js"></script>', "")
     .replace('<script src="app.js"></script>', "");
@@ -62,6 +62,8 @@ async function boot({ eligible = true } = {}) {
   const w = dom.window;
   const calls = { purchase: [], review: [], manage: 0, restore: 0, notifications: [], navigations: [] };
   const prefs = new Map();
+  if (savedToken) prefs.set("cga.token", savedToken);
+  let offlineMode = offline;
   let txId = 5000;
   const native = {
     CGANative: {
@@ -100,6 +102,7 @@ async function boot({ eligible = true } = {}) {
   w.scrollTo = () => {};
   w.open = url => calls.navigations.push(url);
   w.fetch = async (url, init = {}) => {
+    if (offlineMode) throw new TypeError("Failed to fetch");
     const headers = new Headers(init.headers ?? {});
     headers.set("Origin", "capacitor://localhost");
     const response = await worker.fetch(new Request(url, { method: init.method ?? "GET", headers, body: init.body }), env);
@@ -112,7 +115,7 @@ async function boot({ eligible = true } = {}) {
   w.eval((await readFile(ROOT + "ios-app/www/onboarding-match.js", "utf8")).replace("const cgaProgramMatch =", "var cgaProgramMatch ="));
   w.eval((await readFile(ROOT + "ios-app/www/app.js", "utf8")).replace("\"use strict\";", "")
     .replace("window.location.href = url", "window.__handoff = url"));
-  return { w, d: w.document, calls, prefs, errors };
+  return { w, d: w.document, calls, prefs, errors, setOffline(value) { offlineMode = !!value; } };
 }
 const text = d => d.getElementById("app").textContent.replace(/\s+/g, " ");
 const click = (d, selector) => { const el = d.querySelector(selector); if (!el) throw new Error("missing " + selector); el.click(); };
@@ -284,6 +287,27 @@ f4.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
 await until(() => d.getElementById("buy"), 10000);
 check("retry with a fresh check succeeds and records eligibility", !!d.getElementById("buy") &&
   database.prepare("SELECT a.age_eligible FROM accounts a JOIN app_logins l ON l.user_id = a.user_id WHERE l.email = ?").get("taylor@example.com")?.age_eligible === 1);
+
+// ---- offline relaunch with a saved sign-in: signup age check must not use the old token ----
+const savedEmailUser = database.prepare("SELECT a.user_id FROM accounts a JOIN app_logins l ON l.user_id = a.user_id WHERE l.email = ?").get("taylor@example.com").user_id;
+const savedToken = prefs.get("cga.token");
+database.prepare("UPDATE accounts SET age_eligible = 0, adult_attested_at = NULL, underage = 0 WHERE user_id = ?").run(savedEmailUser);
+const savedCount = database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n;
+const offlineBoot = await boot({ savedToken, offline: true });
+({ w, d, calls, prefs, errors } = offlineBoot);
+await until(() => text(d).includes("Create my account"));
+check("offline relaunch with a saved sign-in shows welcome but keeps the old token",
+  text(d).includes("Create my account") && prefs.get("cga.token") === savedToken);
+offlineBoot.setOffline(false);
+click(d, "[data-go=signup]");
+await until(() => d.getElementById("age-yes"));
+click(d, "#age-yes");
+await until(() => d.getElementById("signup-form"));
+const afterOfflineSignup = database.prepare("SELECT age_eligible, adult_attested_at, underage FROM accounts WHERE user_id = ?").get(savedEmailUser);
+check("signup after offline relaunch gets the signup form and leaves the old account unchanged",
+  !!d.getElementById("signup-form") && !text(d).includes("Adults only") &&
+  afterOfflineSignup.age_eligible === 0 && afterOfflineSignup.adult_attested_at === null && afterOfflineSignup.underage === 0 &&
+  database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n === savedCount);
 
 // ---- legacy account: eligibility asked before any price; no retroactive record ----
 const legacyRow = database.prepare("SELECT a.user_id, a.session_hash FROM accounts a JOIN app_logins l ON l.user_id = a.user_id WHERE l.email = ?").get("taylor@example.com");

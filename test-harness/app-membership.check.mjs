@@ -508,6 +508,55 @@ check("age-held account can still contact support and delete itself", heldSuppor
   !database.prepare("SELECT 1 FROM app_logins WHERE user_id = ?").get(heldAccount.account.id) &&
   database.prepare("SELECT underage FROM accounts WHERE user_id = ?").get(kid.account.id).underage === 1);
 
+// A signed-in "under 18" answer applies the existing #264 hold and clears
+// any earlier adult attestation so a trial cannot be started.
+const signedNo = (await register({ email: "signed-no@example.test", password: "strong-pass-1", name: "No" })).data;
+const signedNoAnswer = await call("/api/app/age-eligibility", { method: "POST", token: signedNo.token, body: { eligible: false } });
+const signedNoRow = database.prepare("SELECT underage, age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(signedNo.account.id);
+check("signed-in under-18 answer applies the age-gate hold and clears the attestation",
+  signedNoAnswer.status === 200 && signedNoAnswer.data?.eligible === false && signedNoAnswer.data?.adultsOnly === true &&
+  signedNoRow.underage === 1 && signedNoRow.age_eligible === 0 && signedNoRow.adult_attested_at === null);
+const signedNoBuy = await call("/api/app/transactions", { method: "POST", token: signedNo.token,
+  body: { signedTransactions: [jws(tx({ original: "SIGNED-NO-1", token: signedNo.appAccountToken, offerType: 1 }))] } });
+check("signed-in under-18 hold blocks a new membership", signedNoBuy.status === 403 && signedNoBuy.data?.code === "AGE_GATE_HOLD");
+const signedNoSupport = await call("/api/app/support", { method: "POST", token: signedNo.token,
+  body: { contact: "signed-no@example.test", topic: "account", message: "Please help with my account." } });
+check("signed-in under-18 hold keeps support access", signedNoSupport.status === 200 && signedNoSupport.data?.ok === true);
+
+// A purchase notification that arrives while eligibility is unknown stays
+// unlinked until the member confirms; the app's retry then links it.
+const notifyReg = (await register({ email: "notify-first@example.test", password: "strong-pass-1", name: "Notify" })).data;
+database.prepare("UPDATE accounts SET age_eligible = 0, adult_attested_at = NULL WHERE user_id = ?").run(notifyReg.account.id);
+const notifyRaw = tx({ original: "NOTIFY-FIRST-1", token: notifyReg.appAccountToken, offerType: 1, signedDate: Date.now() });
+const notifyRes = await call("/api/apple/notifications", { method: "POST",
+  body: notification("SUBSCRIBED", notifyRaw, { autoRenewStatus: 1 }, { signedDate: notifyRaw.signedDate }) });
+const unlinkedSub = database.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").get("NOTIFY-FIRST-1");
+const notifyMe = await call("/api/app/me", { token: notifyReg.token });
+check("notification-first purchase with unknown eligibility is stored unlinked and grants no access",
+  notifyRes.status === 200 && notifyRes.data?.ok === true && unlinkedSub && unlinkedSub.user_id === null &&
+  notifyMe.data?.membership?.state === "none" && notifyMe.data?.membership?.entitled === false &&
+  database.prepare("SELECT age_eligible FROM accounts WHERE user_id = ?").get(notifyReg.account.id).age_eligible === 0);
+const notifyConfirm = await call("/api/app/age-eligibility", { method: "POST", token: notifyReg.token, body: { eligible: true } });
+check("signed-in confirmation records eligibility after an unlinked notification",
+  notifyConfirm.status === 200 && notifyConfirm.data?.recorded === true &&
+  database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(notifyReg.account.id).age_eligible === 1 &&
+  !!database.prepare("SELECT adult_attested_at FROM accounts WHERE user_id = ?").get(notifyReg.account.id).adult_attested_at);
+const notifyLink = await call("/api/app/transactions", { method: "POST", token: notifyReg.token,
+  body: { signedTransactions: [jws(notifyRaw)] } });
+const linkedSub = database.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").get("NOTIFY-FIRST-1");
+check("after confirmation the app links the pending purchase and grants the trial",
+  notifyLink.status === 200 && linkedSub.user_id === notifyReg.account.id &&
+  notifyLink.data?.membership?.state === "trial" && notifyLink.data?.membership?.entitled === true);
+// An already-owned subscription keeps receiving updates even if eligibility is unknown.
+database.prepare("UPDATE accounts SET age_eligible = 0, adult_attested_at = NULL WHERE user_id = ?").run(notifyReg.account.id);
+const notifyRenew = tx({ original: "NOTIFY-FIRST-1", token: notifyReg.appAccountToken, offerType: 1,
+  expires: clock + 60 * DAY, signedDate: notifyRaw.signedDate + 1000 });
+const renewRes = await call("/api/apple/notifications", { method: "POST",
+  body: notification("DID_RENEW", notifyRenew, { autoRenewStatus: 1 }, { signedDate: notifyRenew.signedDate }) });
+const renewedSub = database.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").get("NOTIFY-FIRST-1");
+check("an already-owned subscription keeps updating when eligibility is unknown",
+  renewRes.status === 200 && renewedSub.user_id === notifyReg.account.id && renewedSub.expires_at === clock + 60 * DAY);
+
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} app-membership checks passed`);
 process.exit(failed.length ? 1 : 0);

@@ -34,9 +34,9 @@ async function prefSet(key, value) {
   if (native?.Preferences) return value === null ? native.Preferences.remove({ key }) : native.Preferences.set({ key, value });
   return value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
 }
-async function api(path, { method = "GET", body } = {}) {
+async function api(path, { method = "GET", body, auth = true } = {}) {
   const headers = { "Content-Type": "application/json" };
-  if (S.token) headers.Authorization = "Bearer " + S.token;
+  if (auth && S.token) headers.Authorization = "Bearer " + S.token;
   let response;
   try {
     response = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -44,7 +44,7 @@ async function api(path, { method = "GET", body } = {}) {
     throw new Error("No connection. Check your internet and try again.");
   }
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401 && S.token && !["/api/app/login", "/api/app/delete"].includes(path)) {
+  if (response.status === 401 && auth && S.token && !["/api/app/login", "/api/app/delete"].includes(path)) {
     await signOut(false);
     throw new Error("Please sign in again.");
   }
@@ -153,7 +153,7 @@ function ageIneligible() {
 }
 async function confirmAge() {
   try {
-    const result = await api("/api/app/age-eligibility", { method: "POST", body: { eligible: true } });
+    const result = await api("/api/app/age-eligibility", { method: "POST", body: { eligible: true }, auth: false });
     if (!result?.eligible || !result.token) return ageIneligible();
     S.ageToken = result.token;
     return signup();

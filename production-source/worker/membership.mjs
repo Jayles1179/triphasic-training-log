@@ -363,8 +363,10 @@ async function appleNotification(request, env) {
     if (payload.notificationType === "REFUND_REVERSED") { delete tx.revocationDate; delete tx.revocationReason; }
     let userId = await userForAppAccountToken(env, tx.appAccountToken);
     if (userId) {
-      const owner = await env.DB.prepare("SELECT underage FROM accounts WHERE user_id = ?").bind(userId).first();
+      const owner = await env.DB.prepare("SELECT underage, age_eligible FROM accounts WHERE user_id = ?").bind(userId).first();
+      const linked = await env.DB.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").bind(original).first();
       if (owner?.underage) userId = null; // never link a membership to an age-held account
+      else if (!linked?.user_id && owner?.age_eligible !== 1) userId = null; // unknown eligibility: store unlinked until confirmed
     }
     try {
       await applyVerifiedTransaction(env, tx, renewal, userId, payload.signedDate);
@@ -452,13 +454,19 @@ async function validAgeEligibilityToken(env, token, now = Date.now()) {
 // POST /api/app/age-eligibility — neutral question: are you 18 or older?
 // Anonymous call (before registration): {eligible:true} -> signed token.
 // Signed-in call (legacy account before a new purchase): {eligible:true}
-// records age_eligible and adult_attested_at now. No date of birth or ID.
+// records age_eligible and adult_attested_at now; a signed-in "under 18"
+// answer applies the existing #264 age-gate hold and clears any attestation.
+// No date of birth or ID.
 async function appAgeEligibility(request, env, body) {
   if (request.headers.has("Authorization")) {
     const row = await appAccountForRequest(request, env);
     if (!row) return json({error:"Sign-in required"}, 401);
     if (row.underage) return json({error:"Account held by the age gate", code:"AGE_GATE_HOLD"}, 403);
-    if (body?.eligible === false) return json({eligible:false, adultsOnly:true});
+    if (body?.eligible === false) {
+      await env.DB.prepare("UPDATE accounts SET underage = 1, age_eligible = 0, adult_attested_at = NULL WHERE user_id = ?")
+        .bind(row.user_id).run();
+      return json({eligible:false, adultsOnly:true});
+    }
     if (body?.eligible !== true) return json({error:"Answer the age question to continue.", code:"AGE_UNKNOWN"}, 400);
     await env.DB.prepare("UPDATE accounts SET age_eligible = 1, adult_attested_at = ? WHERE user_id = ? AND underage = 0")
       .bind(new Date().toISOString(), row.user_id).run();
