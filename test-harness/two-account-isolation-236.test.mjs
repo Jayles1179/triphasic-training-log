@@ -342,3 +342,118 @@ test("cross-origin and non-JSON writes are refused without mutating either accou
  assert.equal(wrongType.status,403,"journal write requires application/json");
  assert.deepEqual(journalSnapshot(),before);
 });
+
+
+const finishedStamp=new Date(0).toISOString();
+const feedbackPost=(cookie,body,requestOrigin=origin)=>send("/api/product-feedback",{cookie,method:"POST",body,requestOrigin});
+const legacyFeedbackPost=(cookie,body,requestOrigin=origin)=>send("/api/feedback",{cookie,method:"POST",body,requestOrigin});
+const connectedImport=(cookie,body,requestOrigin=origin)=>send("/api/connected/import",{cookie,method:"POST",body,requestOrigin});
+const rowsOf=table=>{
+ if(!db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table))return [];
+ return db.prepare("SELECT * FROM "+table).all();
+};
+
+test("account B cannot read or change A's product feedback, legacy feedback or connected data",async()=>{
+ // A has a completed session at finishedStamp; B gets a different completed session.
+ assert.equal(JSON.parse(db.prepare("SELECT data FROM training_logs WHERE user_id=?").get(A.id).data).sessions["0-0"].finished,finishedStamp);
+ const otherFinished="1970-01-02T00:00:00.000Z";
+ db.prepare("UPDATE training_logs SET data=? WHERE user_id=?").run(JSON.stringify({sessions:{"0-0":{note:"private-B-finished",finished:otherFinished}}}),B.id);
+ // Product feedback: invitation and private comment belong to A only.
+ const invite=await feedbackPost(first,{action:"invite",sessionKey:"0-0",finishedAt:finishedStamp});
+ assert.equal(invite.status,200);
+ assert.equal((await invite.json()).show,true);
+ const aPrompt=rowsOf("feedback_prompt_state").filter(r=>r.user_id===A.id);
+ assert.equal(aPrompt.length,1);
+ const crossInvite=await feedbackPost(other,{action:"invite",sessionKey:"0-0",finishedAt:finishedStamp});
+ assert.equal(crossInvite.status,403,"B cannot use A's completed session");
+ assert.equal(rowsOf("feedback_prompt_state").filter(r=>r.user_id===B.id).length,0);
+ const aComment="Synthetic shield A private comment "+randomUUID();
+ const comment=await feedbackPost(first,{action:"comment",sessionKey:"0-0",finishedAt:finishedStamp,comment:aComment});
+ assert.equal(comment.status,200);
+ assert.equal((await comment.json()).recorded,true);
+ const aCommentRows=rowsOf("feedback_comments").filter(r=>r.user_id===A.id);
+ assert.equal(aCommentRows.length,1);assert.equal(aCommentRows[0].text,aComment);
+ const crossComment=await feedbackPost(other,{action:"comment",sessionKey:"0-0",finishedAt:finishedStamp,comment:"cross-account comment"});
+ assert.equal(crossComment.status,403);
+ assert.equal(rowsOf("feedback_comments").filter(r=>r.user_id===B.id).length,0);
+ assert.deepEqual(rowsOf("feedback_comments").filter(r=>r.user_id===A.id),aCommentRows,"B cannot alter A's private comment");
+ const bInvite=await feedbackPost(other,{action:"invite",sessionKey:"0-0",finishedAt:otherFinished});
+ assert.equal(bInvite.status,200);
+ assert.equal(rowsOf("feedback_prompt_state").filter(r=>r.user_id===B.id).length,1,"B writes only its own prompt state");
+ assert.deepEqual(rowsOf("feedback_prompt_state").filter(r=>r.user_id===A.id),aPrompt);
+ assert.equal((await send("/api/product-feedback",{cookie:other})).status,405,"no product-feedback read route");
+ // Legacy feedback: each row belongs to its own account and no read route exists.
+ const aOpinion="private-A-opinion-"+randomUUID();
+ const aLegacy=await legacyFeedbackPost(first,{answers:{feel:"Smooth"},opinion:aOpinion});
+ assert.equal(aLegacy.status,200);
+ const aRows=rowsOf("feedback").filter(r=>r.user_id===A.id);
+ assert.equal(aRows.length,1);assert.ok(aRows[0].opinion.includes(aOpinion));
+ const bLegacy=await legacyFeedbackPost(other,{answers:{},opinion:"private-B-opinion-"+randomUUID()});
+ assert.equal(bLegacy.status,200);
+ assert.deepEqual(rowsOf("feedback").filter(r=>r.user_id===A.id),aRows,"A's legacy feedback row unchanged");
+ const allFeedback=rowsOf("feedback");
+ assert.equal(allFeedback.filter(r=>r.user_id===B.id).length,1);
+ assert.ok(!JSON.stringify(allFeedback.filter(r=>r.user_id===B.id)).includes(aOpinion));
+ const legacyBefore=allFeedback.length;
+ const crossLegacy=await legacyFeedbackPost(other,{answers:{},opinion:"cross-origin"},"https://evil.invalid");
+ assert.equal(crossLegacy.status,403);
+ assert.equal(rowsOf("feedback").length,legacyBefore);
+ assert.equal((await send("/api/feedback",{cookie:other})).status,405,"no legacy feedback read route");
+ // Connected equipment: quick log and flags are scoped per account.
+ const today=new Date().toISOString().slice(0,10);
+ const externalId="shieldA-"+randomUUID().replace(/-/g,"").slice(0,20);
+ const quick=await connectedImport(first,{source:"echelon",externalId,activity:"ride",date:today,minutes:42,calories:321});
+ assert.equal(quick.status,200);
+ assert.equal((await quick.json()).status,"imported");
+ const aWorkouts=rowsOf("external_workouts").filter(r=>r.user_id===A.id);
+ assert.equal(aWorkouts.length,1);
+ const aConnected=await send("/api/connected",{cookie:first});
+ assert.equal(aConnected.status,200);
+ const aConnectedData=await aConnected.json();
+ assert.ok(aConnectedData.recent.some(r=>r.duration_s===2520&&r.calories===321),"A sees own quick log");
+ const bConnected=await send("/api/connected",{cookie:other});
+ assert.equal(bConnected.status,200);
+ const bConnectedData=await bConnected.json();
+ assert.ok(!bConnectedData.recent.some(r=>r.duration_s===2520),"B sees no A quick log");
+ assert.ok(!JSON.stringify(bConnectedData).includes(externalId),"B response contains no A external id");
+ const bImportSameId=await connectedImport(other,{source:"echelon",externalId,activity:"ride",date:today,minutes:15,calories:111});
+ assert.equal(bImportSameId.status,200);
+ assert.deepEqual(rowsOf("external_workouts").filter(r=>r.user_id===A.id),aWorkouts,"B's import cannot change A's workout row");
+ const crossImport=await connectedImport(other,{source:"echelon",externalId:"shieldB-"+randomUUID().replace(/-/g,"").slice(0,20),activity:"walk",date:today,minutes:11},"https://evil.invalid");
+ assert.equal(crossImport.status,403);
+ // Equipment flags are per account.
+ const flagA=await send("/connected",{cookie:first,method:"POST",form:{action:"flag",source:"echelon",enabled:"1"}});
+ assert.equal(flagA.status,303);
+ const flagB=await send("/connected",{cookie:other,method:"POST",form:{action:"flag",source:"peloton",enabled:"1"}});
+ assert.equal(flagB.status,303);
+ const flags=rowsOf("connected_sources");
+ assert.ok(flags.some(r=>r.user_id===A.id&&r.source==="echelon"&&r.enabled===1));
+ assert.ok(!flags.some(r=>r.user_id===A.id&&r.source==="peloton"));
+ assert.ok(flags.some(r=>r.user_id===B.id&&r.source==="peloton"&&r.enabled===1));
+ assert.ok(!flags.some(r=>r.user_id===B.id&&r.source==="echelon"));
+});
+
+test("worker logs contain no secrets, PINs, cookies, journal notes or feedback text",async()=>{
+ const messages=[];
+ const methods=["log","info","warn","error"];
+ const originals=Object.fromEntries(methods.map(m=>[m,console[m]]));
+ for(const m of methods)console[m]=(...args)=>{messages.push(args.map(a=>{try{return typeof a==="string"?a:JSON.stringify(a);}catch{return String(a);}}).join(" "));};
+ try{
+  const ctxA=await contextFor(first,"rpe"),ctxB=await contextFor(other,"rpe"),acctA=await accountContextFor(first,"rpe");
+  await send("/",{cookie:first});
+  await send("/api/journal",{cookie:first,context:ctxA});
+  await send("/api/journal",{cookie:other,context:ctxA});
+  await send("/api/profile",{cookie:other,accountContext:acctA});
+  await send("/api/connected",{cookie:first});
+  await send("/api/connected/import",{cookie:other,method:"POST",body:{source:"echelon",externalId:"log-test",activity:"ride",date:"invalid",minutes:10}});
+  await send("/api/product-feedback",{cookie:first,method:"POST",body:{action:"comment",sessionKey:"0-0",finishedAt:finishedStamp,comment:"log-redaction-probe"}});
+  await send("/api/journal",{cookie:other,context:ctxB});
+  await send("/signin",{method:"POST",form:{pin:"000000"}});
+  await new Promise(resolve=>setTimeout(resolve,20));
+ }finally{for(const m of methods)console[m]=originals[m];}
+ const text=messages.join("\n");
+ const noteA=JSON.parse(db.prepare("SELECT data FROM training_logs WHERE user_id=?").get(A.id).data).sessions["0-0"].note;
+ for(const sensitive of [env.APP_PIN,env.SESSION_SECRET,A.pin,B.pin,first,other,noteA,"private-B-finished","Synthetic shield A private comment"]){
+  assert.ok(!text.includes(String(sensitive)),"logs leaked a sensitive value");
+ }
+});
