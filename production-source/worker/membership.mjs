@@ -807,7 +807,12 @@ async function appDeleteAccount(env, row, body) {
   // saved session let a retry finish after any partial failure.
   if (typeof env.DB.batch === "function") await env.DB.batch(statements);
   else for (const statement of statements) await statement.run();
-  const stravaRevocation = await attemptStravaRevocation(env, revokeId);
+  // The account is already deleted: a failure in the post-commit Strava
+  // revoke attempt must not report the deletion as failed. The queued row
+  // stays for the hourly retry job.
+  let stravaRevocation = "pending";
+  try { stravaRevocation = await attemptStravaRevocation(env, revokeId); }
+  catch { stravaRevocation = "pending"; }
   return json({deleted:true, stravaRevocation,
     note:"Your CGA account and training records are deleted. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions."});
 }

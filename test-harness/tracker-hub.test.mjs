@@ -604,6 +604,84 @@ test("account deletion: injected DB failure rolls back atomically and a retry co
   for (const table of deletionTables) assert.equal(app.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
   assert.equal(revokeRows(app).length, 0);
 });
+test("account deletion: a failed tracker read refuses before any delete and keeps the token retryable", async () => {
+  const app = await start({ secrets: STRAVA });
+  const strava = { activities: { 555: activity() }, revoke: 503 };
+  const calls = fakeStrava(strava);
+  const made = await registeredAppAccount(app, "delete-readfail@example.test");
+  const who = { cookie: "triphasic_session=" + made.token };
+  assert.equal((await connect(app, who)).done, "strava-connected");
+  await hook(app, event());
+  assert.equal(stored(app).length, 1);
+  const realPrepare = app.env.DB.prepare;
+  let injected = false;
+  app.env.DB.prepare = function(sql) {
+    const statement = realPrepare.call(this, sql);
+    if (!injected && /^SELECT \* FROM tracker_connections\b/.test(sql)) {
+      const bound = statement.bind.bind(statement);
+      statement.bind = (...values) => {
+        const b = bound(...values);
+        b.first = async () => { injected = true; throw new Error("simulated tracker connection read failure"); };
+        return b;
+      };
+    }
+    return statement;
+  };
+  const failed = await appCall(app, "delete", { password: "long-password-1" }, made.token);
+  assert.equal(injected, true, "tracker connection read was attempted and failed");
+  assert.equal(failed.status, 503, "read failure refuses before anything is deleted");
+  assert.ok(app.db.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(made.account.id), "account remains for retry");
+  assert.ok(link(app), "tracker connection remains");
+  assert.equal(stored(app).length, 1, "fitness history remains");
+  assert.equal(calls.filter(c => c.path === "/oauth/revoke").length, 0, "no revoke call on a failed handoff");
+  assert.equal(revokeRows(app).length, 0, "no queued row before deletion commits");
+  app.env.DB.prepare = realPrepare;
+  const retry = await appCall(app, "delete", { password: "long-password-1" }, made.token);
+  assert.equal(retry.status, 200);
+  assert.equal(retry.data.deleted, true);
+  assert.equal(retry.data.stravaRevocation, "pending");
+  assert.equal(revokeRows(app).length, 1, "encrypted revoke state preserved for retry after the read recovers");
+  strava.revoke = 200;
+  const before = calls.length;
+  await app.worker.scheduled({}, app.env);
+  assert.equal(revokeRows(app).length, 0);
+  const revoke = calls.slice(before).find(c => c.path === "/oauth/revoke");
+  assert.equal(revoke?.body.token, "refresh-1");
+});
+test("account deletion: a post-commit revoke-state DB failure still reports deleted and stays queued", async () => {
+  const app = await start({ secrets: STRAVA });
+  const strava = { activities: { 555: activity() }, revoke: 503 };
+  const calls = fakeStrava(strava);
+  const made = await registeredAppAccount(app, "delete-postfail@example.test");
+  assert.equal((await connect(app, { cookie: "triphasic_session=" + made.token })).done, "strava-connected");
+  const realPrepare = app.env.DB.prepare;
+  let injected = false;
+  app.env.DB.prepare = function(sql) {
+    const statement = realPrepare.call(this, sql);
+    if (!injected && /^UPDATE strava_revocations\b/.test(sql)) {
+      const bound = statement.bind.bind(statement);
+      statement.bind = (...values) => {
+        const b = bound(...values);
+        b.run = async () => { injected = true; throw new Error("simulated revocation state update failure"); };
+        return b;
+      };
+    }
+    return statement;
+  };
+  const deleted = await appCall(app, "delete", { password: "long-password-1" }, made.token);
+  assert.equal(injected, true, "post-commit revocation state update failed");
+  assert.equal(deleted.status, 200, "completed deletion is reported as success");
+  assert.equal(deleted.data.deleted, true);
+  assert.equal(deleted.data.stravaRevocation, "pending");
+  for (const table of deletionTables) assert.equal(app.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+  assert.equal(revokeRows(app).length, 1, "queued retry row survives the post-commit failure");
+  app.env.DB.prepare = realPrepare;
+  strava.revoke = 200;
+  await app.worker.scheduled({}, app.env);
+  assert.equal(revokeRows(app).length, 0);
+  const revoke = calls.filter(c => c.path === "/oauth/revoke").at(-1);
+  assert.equal(revoke?.body.token, "refresh-1");
+});
 test("account deletion: serial-statement failure (no batch) is resumable with the same session and finishes", async () => {
   const app = await start({ secrets: STRAVA, batch: false });
   const strava = { activities: { 555: activity() } };

@@ -178,13 +178,17 @@ async function stravaRevokeId(tokenEnc) {
   return base64url(digest);
 }
 // Read the minimal handoff BEFORE the deletion transaction: the encrypted
-// refresh token and (for event cleanup only) the athlete reference. Never
-// throws on a missing tracker table.
+// refresh token and (for event cleanup only) the athlete reference. Only a
+// missing tracker table means "no token"; any other read failure is rethrown
+// before anything is deleted so the member can retry without losing it.
 async function stravaDeletionHandoff(env, userId) {
   try {
     const connection = await stravaConnection(env, "user_id", userId);
     return {tokenEnc:connection?.refresh_token_enc ?? null, athleteRef:connection?.external_athlete_id ?? null};
-  } catch { return {tokenEnc:null, athleteRef:null}; }
+  } catch (error) {
+    if (/no such table/i.test(String(error?.message ?? ""))) return {tokenEnc:null, athleteRef:null};
+    throw error;
+  }
 }
 // Try to revoke one queued deletion token. Returns "confirmed" (Strava
 // answered OK and the retry row is gone), "pending" (row kept for the hourly
@@ -194,7 +198,7 @@ async function attemptStravaRevocation(env, id, now = new Date()) {
   if (!id) return "none";
   let row = null;
   try { row = await env.DB.prepare("SELECT * FROM strava_revocations WHERE id = ?").bind(id).first(); }
-  catch { return "none"; }
+  catch { return "pending"; } // keep the queued retry possible on a read failure
   if (!row) return "none";
   if (row.expires_at <= now.toISOString()) {
     await env.DB.prepare("DELETE FROM strava_revocations WHERE id = ?").bind(id).run();
