@@ -2452,6 +2452,10 @@ const worker = {
         "Content-Type": url.pathname === "/version.json" ? "application/json" : "application/manifest+json",
         "X-Content-Type-Options": "nosniff"}});
     }
+    // Web membership consent screen and Stripe webhook (test mode only;
+    // off by default without Worker secrets).
+    const webBillingResponse = await webBillingRoutes(request, env, url);
+    if (webBillingResponse) return webBillingResponse;
     // The iOS app's API, Apple's server notifications and the app's
     // one-time training handoff.
     const membershipResponse = await membershipRoutes(request, env, url);

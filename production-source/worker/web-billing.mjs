@@ -1,0 +1,583 @@
+// --- CGA Athletics web memberships (Stripe hosted Checkout, test mode) ----
+// Concatenated into the Worker bundle ahead of worker/membership.mjs.
+//
+// Scope: hosted Checkout, signed webhooks, entitlement and a pre-consent
+// screen. $7.99/month and the 7-day trial are unchanged. Off by default:
+// without STRIPE_SECRET_KEY (sk_test_ only), STRIPE_WEBHOOK_SECRET and
+// STRIPE_PRICE_ID the routes refuse and no Checkout session is created.
+// Card data never reaches this Worker; Stripe hosts checkout and sends
+// signed events. Live keys and live-mode events are refused by design.
+// Paid access is recorded ONLY from a verified Stripe webhook signature.
+
+const WEB_PRICE_USD = 7.99;
+const WEB_TRIAL_DAYS = 7;
+const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
+
+function webBillingConfig(env) {
+  const secretKey = typeof env.STRIPE_SECRET_KEY === "string" ? env.STRIPE_SECRET_KEY.trim() : "";
+  const webhookSecret = typeof env.STRIPE_WEBHOOK_SECRET === "string" ? env.STRIPE_WEBHOOK_SECRET.trim() : "";
+  const priceId = typeof env.STRIPE_PRICE_ID === "string" ? env.STRIPE_PRICE_ID.trim() : "";
+  const testKey = secretKey.startsWith("sk_test_");
+  const liveKey = secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_");
+  const enabled = testKey && !liveKey && webhookSecret.length > 0 && priceId.length > 0;
+  return {
+    enabled,
+    mode: enabled ? "test" : null,
+    secretKey: enabled ? secretKey : "",
+    webhookSecret: enabled ? webhookSecret : "",
+    priceId: enabled ? priceId : "",
+    priceUsd: WEB_PRICE_USD,
+    trialDays: WEB_TRIAL_DAYS
+  };
+}
+
+let webBillingEnsured = false;
+async function ensureWebBilling(env) {
+  if (webBillingEnsured) return;
+  await ensureAccounts(env);
+  for (const sql of [
+    `CREATE TABLE IF NOT EXISTS web_subscriptions (
+      stripe_subscription_id TEXT PRIMARY KEY,
+      stripe_customer_id TEXT,
+      user_id TEXT,
+      price_id TEXT NOT NULL,
+      status TEXT NOT NULL,
+      environment TEXT NOT NULL CHECK (environment IN ('test')),
+      trial_start INTEGER,
+      trial_end INTEGER,
+      current_period_end INTEGER,
+      cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+      ever_trial INTEGER NOT NULL DEFAULT 0,
+      paid_periods INTEGER NOT NULL DEFAULT 0,
+      payment_failed_at INTEGER,
+      refunded_at INTEGER,
+      disputed_at INTEGER,
+      canceled_at INTEGER,
+      duplicate_of TEXT,
+      last_event_created INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL)`,
+    "CREATE INDEX IF NOT EXISTS web_subscriptions_user ON web_subscriptions (user_id)",
+    "CREATE INDEX IF NOT EXISTS web_subscriptions_customer ON web_subscriptions (stripe_customer_id)",
+    `CREATE TABLE IF NOT EXISTS web_trial_claims (
+      user_id TEXT PRIMARY KEY,
+      claimed_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS web_billing_events (
+      event_id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      created INTEGER NOT NULL,
+      received_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS web_billing_invoices (
+      invoice_id TEXT PRIMARY KEY,
+      stripe_subscription_id TEXT,
+      user_id TEXT,
+      amount_paid INTEGER NOT NULL DEFAULT 0,
+      paid_at INTEGER,
+      created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS web_billing_charges (
+      charge_id TEXT PRIMARY KEY,
+      stripe_subscription_id TEXT,
+      user_id TEXT,
+      created_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS web_billing_audit (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      action TEXT NOT NULL,
+      user_id TEXT,
+      stripe_subscription_id TEXT,
+      detail TEXT,
+      created_at TEXT NOT NULL)`
+  ]) await env.DB.prepare(sql).run();
+  webBillingEnsured = true;
+}
+
+async function webAudit(env, action, userId, subscriptionId, detail = null) {
+  try {
+    await env.DB.prepare(`INSERT INTO web_billing_audit
+      (action, user_id, stripe_subscription_id, detail, created_at) VALUES (?, ?, ?, ?, ?)`)
+      .bind(action, userId ?? null, subscriptionId ?? null, detail === null ? null : String(detail).slice(0, 200), new Date().toISOString()).run();
+  } catch { /* audit must never break billing */ }
+}
+
+// Stripe timestamps are Unix seconds; local records use milliseconds.
+const stripeMs = value => {
+  const n = Number(value ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n < 1e11 ? Math.round(n * 1000) : Math.round(n);
+};
+
+// Status mapping. Entitled states match the Apple entitlement model.
+const WEB_ENTITLED_STATES = new Set(["trial", "active", "cancelled_active"]);
+function webSubscriptionState(row, now = Date.now()) {
+  if (!row || row.duplicate_of) return "none";
+  if (row.disputed_at) return "disputed";
+  if (row.refunded_at) return "refunded";
+  const status = String(row.status ?? "");
+  const periodEnd = Number(row.current_period_end ?? 0);
+  const trialEnd = Number(row.trial_end ?? 0);
+  if (status === "past_due" || status === "unpaid") return "billing_retry";
+  if (status === "canceled" || status === "incomplete_expired") {
+    return periodEnd > now ? "cancelled_active" : "expired";
+  }
+  if (status === "incomplete") return "billing_retry";
+  if (status === "trialing" && trialEnd > now) return "trial";
+  if (status === "active" || status === "trialing") {
+    if (row.cancel_at_period_end) return periodEnd > now ? "cancelled_active" : "expired";
+    return periodEnd && periodEnd <= now ? "expired" : "active";
+  }
+  if (status === "paused") return "expired";
+  return "expired";
+}
+
+async function webMembershipFor(env, userId, now = Date.now()) {
+  const config = webBillingConfig(env);
+  if (!config.enabled || !userId) return null;
+  await ensureWebBilling(env);
+  const {results} = await env.DB.prepare(
+    "SELECT * FROM web_subscriptions WHERE user_id = ? AND environment = 'test' AND duplicate_of IS NULL ORDER BY current_period_end DESC")
+    .bind(userId).all();
+  if (!results.length) return null;
+  let best = null, bestState = "none";
+  for (const row of results) {
+    const state = webSubscriptionState(row, now);
+    if (!best || STATE_RANK[state] > STATE_RANK[bestState]) { best = row; bestState = state; }
+  }
+  return {
+    state: bestState,
+    entitled: WEB_ENTITLED_STATES.has(bestState),
+    provider: "web",
+    productId: best?.price_id ?? null,
+    environment: "Test",
+    expiresAt: best?.current_period_end ? new Date(Number(best.current_period_end)).toISOString() : null,
+    graceExpiresAt: null,
+    autoRenew: best ? !best.cancel_at_period_end : null,
+    trial: bestState === "trial",
+    cancelAtPeriodEnd: best ? !!best.cancel_at_period_end : false,
+    stripeSubscriptionId: best?.stripe_subscription_id ?? null
+  };
+}
+
+// A member can have one active web membership and cannot stack one on an
+// active Apple subscription. Returns the blocking reason, or null.
+async function webMembershipConflict(env, userId, now = Date.now()) {
+  await ensureWebBilling(env);
+  const apple = await env.DB.prepare(
+    "SELECT * FROM apple_subscriptions WHERE user_id = ? ORDER BY expires_at DESC").bind(userId).all();
+  for (const row of apple.results) {
+    if (ENTITLED_STATES.has(subscriptionState(row, now))) return "APPLE_MEMBERSHIP_ACTIVE";
+  }
+  const {results} = await env.DB.prepare(
+    "SELECT * FROM web_subscriptions WHERE user_id = ? AND duplicate_of IS NULL").bind(userId).all();
+  for (const row of results) {
+    const state = webSubscriptionState(row, now);
+    if (["trial", "active", "cancelled_active", "billing_retry"].includes(state)) return "WEB_MEMBERSHIP_ACTIVE";
+  }
+  return null;
+}
+
+async function webTrialEligible(env, userId) {
+  await ensureWebBilling(env);
+  const claimed = await env.DB.prepare("SELECT 1 AS used FROM web_trial_claims WHERE user_id = ?").bind(userId).first();
+  return !claimed;
+}
+
+async function webBillingPublic(env, userId) {
+  const config = webBillingConfig(env);
+  if (!config.enabled) return {enabled:false};
+  const conflict = await webMembershipConflict(env, userId);
+  const trialEligible = await webTrialEligible(env, userId);
+  const active = await env.DB.prepare(
+    "SELECT * FROM web_subscriptions WHERE user_id = ? AND duplicate_of IS NULL ORDER BY current_period_end DESC")
+    .bind(userId).all();
+  const current = active.results[0] ?? null;
+  return {
+    enabled:true, provider:"stripe", mode:"test",
+    priceUsd:WEB_PRICE_USD, trialDays:WEB_TRIAL_DAYS,
+    trialEligible, canStart:!conflict, blockedBy:conflict ?? null,
+    hasSubscription:active.results.length > 0,
+    subscriptionId:current?.stripe_subscription_id ?? null,
+    customerId:current?.stripe_customer_id ?? null,
+    currentState:current ? webSubscriptionState(current) : "none"
+  };
+}
+
+// ---- Stripe API (server-to-server only; test key only) -------------------
+async function stripeRequest(env, method, path, entries = [], idempotencyKey = null) {
+  const config = webBillingConfig(env);
+  if (!config.enabled) throw Object.assign(new Error("Web membership is not available yet."), {code:"BILLING_UNAVAILABLE", status:503});
+  const fetcher = typeof env.STRIPE_FETCH === "function" ? env.STRIPE_FETCH : fetch;
+  const base = String(env.STRIPE_API_BASE || "https://api.stripe.com").replace(/\/+$/, "");
+  const headers = {Authorization: "Bearer " + config.secretKey};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  let body;
+  if (method !== "GET" && method !== "DELETE") {
+    const form = new URLSearchParams();
+    for (const [key, value] of entries) {
+      if (value === undefined || value === null) continue;
+      form.append(key, String(value));
+    }
+    body = form.toString();
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+  }
+  const response = await fetcher(base + path, {method, headers, body});
+  const text = await response.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
+  if (!response.ok) {
+    const message = data?.error?.message ? String(data.error.message).slice(0, 200) : "Payment provider error";
+    throw Object.assign(new Error(message), {status:502, stripeStatus:response.status, code:data?.error?.code ?? "STRIPE_ERROR"});
+  }
+  return data;
+}
+
+async function stripeSignatureVerification(payload, header, secret, nowSeconds = Math.floor(Date.now() / 1000)) {
+  if (typeof header !== "string" || !header || !secret) return {ok:false, reason:"missing"};
+  let timestamp = null;
+  const signatures = [];
+  for (const part of header.split(",")) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).trim();
+    const value = part.slice(eq + 1).trim();
+    if (key === "t") timestamp = Number(value);
+    else if (key === "v1") signatures.push(value);
+  }
+  if (!Number.isFinite(timestamp) || timestamp <= 0 || !signatures.length) return {ok:false, reason:"format"};
+  if (Math.abs(nowSeconds - timestamp) > STRIPE_SIGNATURE_TOLERANCE_SECONDS) return {ok:false, reason:"stale"};
+  const key = await crypto.subtle.importKey("raw", textEncoder.encode(secret), {name:"HMAC", hash:"SHA-256"}, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, textEncoder.encode(`${timestamp}.${payload}`));
+  const expected = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  const valid = signatures.some(signature => constantTimeEqual(signature, expected));
+  return valid ? {ok:true} : {ok:false, reason:"signature"};
+}
+
+// ---- Webhook event processing --------------------------------------------
+async function stripeWebhook(request, env) {
+  if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+  const config = webBillingConfig(env);
+  if (!config.enabled) return json({error:"Web membership is not available yet."}, 503);
+  const source = await request.text();
+  if (source.length > 200000) return json({error:"Too large"}, 413);
+  const verified = await stripeSignatureVerification(source, request.headers.get("Stripe-Signature"), config.webhookSecret);
+  if (!verified.ok) {
+    return json({error: verified.reason === "stale" ? "Webhook timestamp is stale" : "Invalid webhook signature"}, 401);
+  }
+  let event;
+  try { event = JSON.parse(source); } catch { return json({error:"Invalid JSON"}, 400); }
+  if (!event || typeof event.id !== "string" || typeof event.type !== "string") return json({error:"Invalid event"}, 400);
+  // Test mode only. Live-mode events are refused outright.
+  if (event.livemode !== false) return json({error:"Live-mode events are not accepted in test mode"}, 400);
+  const created = Number.isFinite(Number(event.created)) ? Number(event.created) : 0;
+  await ensureWebBilling(env);
+  const seen = await env.DB.prepare("SELECT 1 AS seen FROM web_billing_events WHERE event_id = ?").bind(event.id).first();
+  if (seen) return json({ok:true, duplicate:true});
+  await processStripeEvent(env, event, created);
+  await env.DB.prepare("INSERT OR IGNORE INTO web_billing_events (event_id, event_type, created, received_at) VALUES (?, ?, ?, ?)")
+    .bind(event.id, event.type, created, new Date().toISOString()).run();
+  return json({ok:true});
+}
+
+async function stripeSubscriptionRow(env, subscriptionId) {
+  if (!subscriptionId) return null;
+  return env.DB.prepare("SELECT * FROM web_subscriptions WHERE stripe_subscription_id = ?").bind(subscriptionId).first();
+}
+async function stripeSubscriptionForObject(env, object) {
+  if (!object) return null;
+  let id = typeof object.subscription === "string" ? object.subscription
+    : typeof object.subscription === "object" ? object.subscription?.id : null;
+  if (id) return stripeSubscriptionRow(env, id);
+  if (object.object === "subscription" && object.id) return stripeSubscriptionRow(env, object.id);
+  const invoiceId = typeof object.invoice === "string" ? object.invoice : null;
+  if (invoiceId) {
+    const invoice = await env.DB.prepare("SELECT stripe_subscription_id FROM web_billing_invoices WHERE invoice_id = ?").bind(invoiceId).first();
+    if (invoice?.stripe_subscription_id) return stripeSubscriptionRow(env, invoice.stripe_subscription_id);
+  }
+  const chargeId = typeof object.charge === "string" ? object.charge : null;
+  if (chargeId) {
+    const charge = await env.DB.prepare("SELECT stripe_subscription_id FROM web_billing_charges WHERE charge_id = ?").bind(chargeId).first();
+    if (charge?.stripe_subscription_id) return stripeSubscriptionRow(env, charge.stripe_subscription_id);
+  }
+  const customer = typeof object.customer === "string" ? object.customer : object.customer?.id;
+  if (customer) {
+    return env.DB.prepare("SELECT * FROM web_subscriptions WHERE stripe_customer_id = ? AND duplicate_of IS NULL ORDER BY current_period_end DESC").bind(customer).first();
+  }
+  return null;
+}
+
+async function stripeUserEligibleForWeb(env, userId) {
+  if (!userId) return false;
+  const row = await env.DB.prepare("SELECT user_id, source, underage, age_eligible, disabled FROM accounts WHERE user_id = ?").bind(userId).first();
+  return !!(row && !row.disabled && !row.underage && row.age_eligible === 1 && row.source === "app");
+}
+
+async function processStripeEvent(env, event, created) {
+  const object = event.data?.object ?? {};
+  const now = new Date().toISOString();
+  if (event.type === "checkout.session.completed") {
+    if (object.mode !== "subscription") return;
+    const subscriptionId = typeof object.subscription === "string" ? object.subscription : object.subscription?.id;
+    if (!subscriptionId) return;
+    const userId = object.metadata?.user_id || object.client_reference_id || null;
+    const existing = await stripeSubscriptionRow(env, subscriptionId);
+    if (existing && created < Number(existing.last_event_created)) return;
+    const eligibleUser = await stripeUserEligibleForWeb(env, userId);
+    const conflict = eligibleUser ? await webMembershipConflict(env, userId) : null;
+    const linkUser = eligibleUser && (!conflict || (existing && existing.user_id === userId)) ? userId : null;
+    if (existing) {
+      if (linkUser && !existing.user_id) {
+        await env.DB.prepare("UPDATE web_subscriptions SET user_id = ?, updated_at = ? WHERE stripe_subscription_id = ?")
+          .bind(linkUser, now, subscriptionId).run();
+      }
+      return;
+    }
+    await env.DB.prepare(`INSERT INTO web_subscriptions (stripe_subscription_id, stripe_customer_id, user_id,
+        price_id, status, environment, last_event_created, created_at, updated_at)
+        VALUES (?, ?, ?, ?, 'incomplete', 'test', ?, ?, ?)`)
+      .bind(subscriptionId, typeof object.customer === "string" ? object.customer : object.customer?.id ?? null,
+        linkUser, object.metadata?.price_id || webBillingConfig(env).priceId, created, now, now).run();
+    await webAudit(env, "checkout.session.completed", linkUser, subscriptionId, conflict ?? "linked");
+    return;
+  }
+  if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+    if (!object.id) return;
+    if (object.livemode === true || object.environment === "live") return;
+    const subscriptionId = String(object.id);
+    let existing = await stripeSubscriptionRow(env, subscriptionId);
+    if (existing && created < Number(existing.last_event_created)) return;
+    const priceId = object.items?.data?.[0]?.price?.id ?? existing?.price_id ?? webBillingConfig(env).priceId;
+    const metadataUser = object.metadata?.user_id ?? null;
+    let userId = existing?.user_id ?? null;
+    if (!userId && metadataUser && await stripeUserEligibleForWeb(env, metadataUser)) {
+      const conflict = await webMembershipConflict(env, metadataUser);
+      if (!conflict) userId = metadataUser;
+    }
+    // Duplicate-payment prevention: never let a second active web subscription
+    // stack on the same account. Keep the earliest and cancel the newcomer.
+    if (userId && (!existing || existing.stripe_subscription_id !== subscriptionId)) {
+      const others = await env.DB.prepare(
+        "SELECT * FROM web_subscriptions WHERE user_id = ? AND stripe_subscription_id <> ? AND duplicate_of IS NULL")
+        .bind(userId, subscriptionId).all();
+      const activeOther = others.results.find(row => ["trial", "active", "cancelled_active", "billing_retry"].includes(webSubscriptionState(row)));
+      if (activeOther) {
+        await upsertStripeSubscription(env, object, subscriptionId, userId, priceId, created, now, activeOther.stripe_subscription_id);
+        try { await stripeRequest(env, "DELETE", `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`); } catch { /* Stripe retries: duplicate stays unentitled */ }
+        await webAudit(env, "duplicate subscription blocked", userId, subscriptionId, activeOther.stripe_subscription_id);
+        return;
+      }
+    }
+    const status = event.type === "customer.subscription.deleted" ? "canceled" : String(object.status ?? existing?.status ?? "incomplete");
+    const trialStart = stripeMs(object.trial_start) ?? existing?.trial_start ?? null;
+    const trialEnd = stripeMs(object.trial_end) ?? existing?.trial_end ?? null;
+    const periodEnd = stripeMs(object.current_period_end) ?? existing?.current_period_end ?? null;
+    const cancelAtPeriodEnd = object.cancel_at_period_end ?? existing?.cancel_at_period_end ?? false;
+    const everTrial = (existing?.ever_trial ?? 0) || (trialStart || trialEnd || status === "trialing" ? 1 : 0);
+    if (everTrial && userId && !existing?.user_id) {
+      // One trial per account: a subscription that arrives with a trial after
+      // the account already used its trial is recorded without a trial state.
+      const claimed = await env.DB.prepare("SELECT 1 AS used FROM web_trial_claims WHERE user_id = ?").bind(userId).first();
+      if (claimed && status === "trialing") {
+        // Keep the row for financial history, but do not grant a second free trial.
+        await upsertStripeSubscription(env, {...object, status:"incomplete", trial_start:null, trial_end:null}, subscriptionId, userId, priceId, created, now, null, false);
+        return;
+      }
+    }
+    await upsertStripeSubscription(env, {status, trial_start:trialStart, trial_end:trialEnd,
+      current_period_end:periodEnd, cancel_at_period_end:cancelAtPeriodEnd, customer:object.customer,
+      metadata:object.metadata, trial_used:everTrial}, subscriptionId, userId, priceId, created, now, null);
+    if (userId && everTrial && status === "trialing") {
+      await env.DB.prepare("INSERT OR IGNORE INTO web_trial_claims (user_id, claimed_at) VALUES (?, ?)").bind(userId, now).run();
+    }
+    if (event.type === "customer.subscription.deleted" && object.id) {
+      await env.DB.prepare("UPDATE web_subscriptions SET canceled_at = COALESCE(canceled_at, ?) WHERE stripe_subscription_id = ?")
+        .bind(Number(object.canceled_at ?? Math.floor(Date.now() / 1000)), subscriptionId).run();
+    }
+    return;
+  }
+  if (event.type === "invoice.paid" || event.type === "invoice.payment_failed") {
+    const subscription = await stripeSubscriptionForObject(env, object);
+    const invoiceId = object.id ? String(object.id) : null;
+    if (invoiceId) {
+      const prior = await env.DB.prepare("SELECT invoice_id FROM web_billing_invoices WHERE invoice_id = ?").bind(invoiceId).first();
+      if (prior) return;
+      await env.DB.prepare(`INSERT INTO web_billing_invoices
+        (invoice_id, stripe_subscription_id, user_id, amount_paid, paid_at, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+        .bind(invoiceId, subscription?.stripe_subscription_id ?? (typeof object.subscription === "string" ? object.subscription : null),
+          subscription?.user_id ?? null, event.type === "invoice.paid" ? Number(object.amount_paid ?? 0) : 0,
+          event.type === "invoice.paid" ? (Number(object.status_transitions?.paid_at ?? object.created ?? 0) || null) : null, now).run();
+      if (object.charge && subscription) {
+        await env.DB.prepare("INSERT OR IGNORE INTO web_billing_charges (charge_id, stripe_subscription_id, user_id, created_at) VALUES (?, ?, ?, ?)")
+          .bind(String(object.charge), subscription.stripe_subscription_id, subscription.user_id, now).run();
+      }
+    }
+    if (!subscription) return;
+    if (created < Number(subscription.last_event_created)) return;
+    if (event.type === "invoice.payment_failed") {
+      await env.DB.prepare(`UPDATE web_subscriptions SET status = 'past_due', payment_failed_at = ?, last_event_created = ?, updated_at = ?
+        WHERE stripe_subscription_id = ?`).bind(created, created, now, subscription.stripe_subscription_id).run();
+      await webAudit(env, "invoice.payment_failed", subscription.user_id, subscription.stripe_subscription_id, invoiceId);
+      return;
+    }
+    const periodEnd = stripeMs(object.lines?.data?.[0]?.period?.end ?? object.period_end) ?? subscription.current_period_end;
+    const paid = Number(object.amount_paid ?? 0) > 0 ? 1 : 0;
+    await env.DB.prepare(`UPDATE web_subscriptions SET status = CASE WHEN current_period_end IS NOT NULL AND ? < ? THEN status ELSE 'active' END,
+        current_period_end = COALESCE(?, current_period_end), paid_periods = paid_periods + ?,
+        payment_failed_at = NULL, last_event_created = ?, updated_at = ? WHERE stripe_subscription_id = ?`)
+      .bind(periodEnd ? Number(periodEnd) : 0, Date.now(), periodEnd ? Number(periodEnd) : null, paid, created, now, subscription.stripe_subscription_id).run();
+    await webAudit(env, "invoice.paid", subscription.user_id, subscription.stripe_subscription_id, invoiceId);
+    return;
+  }
+  if (event.type === "charge.refunded") {
+    const subscription = await stripeSubscriptionForObject(env, object);
+    if (!subscription || created < Number(subscription.last_event_created)) return;
+    await env.DB.prepare("UPDATE web_subscriptions SET refunded_at = COALESCE(refunded_at, ?), last_event_created = ?, updated_at = ? WHERE stripe_subscription_id = ?")
+      .bind(Number(object.created ?? Math.floor(Date.now() / 1000)), created, now, subscription.stripe_subscription_id).run();
+    await webAudit(env, "charge.refunded", subscription.user_id, subscription.stripe_subscription_id, object.id);
+    return;
+  }
+  if (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed") {
+    const subscription = await stripeSubscriptionForObject(env, object);
+    if (!subscription || created < Number(subscription.last_event_created)) return;
+    const won = event.type === "charge.dispute.closed" && object.status === "won";
+    await env.DB.prepare(`UPDATE web_subscriptions SET disputed_at = ?, last_event_created = ?, updated_at = ? WHERE stripe_subscription_id = ?`)
+      .bind(won ? null : Number(object.created ?? Math.floor(Date.now() / 1000)), created, now, subscription.stripe_subscription_id).run();
+    await webAudit(env, event.type + (won ? " won" : ""), subscription.user_id, subscription.stripe_subscription_id, object.id);
+    return;
+  }
+  // Unhandled event types are acknowledged without changing entitlement.
+}
+
+async function upsertStripeSubscription(env, object, subscriptionId, userId, priceId, created, now, duplicateOf = null, forceActive = false) {
+  const existing = await stripeSubscriptionRow(env, subscriptionId);
+  const status = forceActive ? "active" : String(object.status ?? existing?.status ?? "incomplete");
+  const trialStart = forceActive ? null : (stripeMs(object.trial_start) ?? existing?.trial_start ?? null);
+  const trialEnd = forceActive ? null : (stripeMs(object.trial_end) ?? existing?.trial_end ?? null);
+  const periodEnd = stripeMs(object.current_period_end) ?? existing?.current_period_end ?? null;
+  const cancelAtPeriodEnd = object.cancel_at_period_end === undefined ? (existing?.cancel_at_period_end ?? 0) : (object.cancel_at_period_end ? 1 : 0);
+  const everTrial = existing?.ever_trial ?? (object.trial_used ? 1 : 0);
+  const customer = typeof object.customer === "string" ? object.customer : object.customer?.id ?? existing?.stripe_customer_id ?? null;
+  const owner = duplicateOf ? userId : (userId ?? existing?.user_id ?? null);
+  if (existing) {
+    await env.DB.prepare(`UPDATE web_subscriptions SET stripe_customer_id = ?, user_id = ?, price_id = ?, status = ?,
+        environment = 'test', trial_start = ?, trial_end = ?, current_period_end = ?, cancel_at_period_end = ?,
+        ever_trial = ?, duplicate_of = ?, last_event_created = ?, updated_at = ? WHERE stripe_subscription_id = ?`)
+      .bind(customer, owner, priceId, status, trialStart, trialEnd, periodEnd, cancelAtPeriodEnd,
+        everTrial, duplicateOf, Math.max(created, Number(existing.last_event_created)), now, subscriptionId).run();
+  } else {
+    await env.DB.prepare(`INSERT INTO web_subscriptions (stripe_subscription_id, stripe_customer_id, user_id, price_id, status,
+        environment, trial_start, trial_end, current_period_end, cancel_at_period_end, ever_trial, duplicate_of,
+        last_event_created, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'test', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(subscriptionId, customer, owner, priceId, status, trialStart, trialEnd, periodEnd, cancelAtPeriodEnd,
+        everTrial, duplicateOf, created, now, now).run();
+  }
+}
+
+// ---- Checkout, consent screen, portal and cancellation -------------------
+async function appWebCheckout(request, env, row, url) {
+  const config = webBillingConfig(env);
+  if (!config.enabled) return json({error:"Web membership is not available yet.", code:"BILLING_UNAVAILABLE"}, 503);
+  if (row.underage) return json({error:"Account held by the age gate", code:"AGE_GATE_HOLD"}, 403);
+  if (row.age_eligible !== 1) return json({error:"Confirm you are 18 or older before starting a membership.", code:"AGE_ELIGIBILITY_REQUIRED"}, 403);
+  const login = await env.DB.prepare("SELECT email FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
+  if (!login?.email) return json({error:"Use an email account to start a web membership."}, 400);
+  const conflict = await webMembershipConflict(env, row.user_id);
+  if (conflict === "APPLE_MEMBERSHIP_ACTIVE") return json({error:"Your Apple membership is already active.", code:"APPLE_MEMBERSHIP_ACTIVE"}, 409);
+  if (conflict === "WEB_MEMBERSHIP_ACTIVE") return json({error:"You already have a web membership.", code:"WEB_MEMBERSHIP_ACTIVE"}, 409);
+  const trialEligible = await webTrialEligible(env, row.user_id);
+  const origin = typeof env.WEB_PUBLIC_ORIGIN === "string" && /^https:\/\//.test(env.WEB_PUBLIC_ORIGIN)
+    ? env.WEB_PUBLIC_ORIGIN.replace(/\/+$/, "") : url.origin;
+  const entries = [
+    ["mode", "subscription"],
+    ["success_url", `${origin}/subscribe?returned=1`],
+    ["cancel_url", `${origin}/subscribe?canceled=1`],
+    ["customer_email", login.email],
+    ["client_reference_id", row.user_id],
+    ["metadata[user_id]", row.user_id],
+    ["subscription_data[metadata][user_id]", row.user_id],
+    ["subscription_data[metadata][price_id]", config.priceId],
+    ["line_items[0][price]", config.priceId],
+    ["line_items[0][quantity]", "1"],
+    ["allow_promotion_codes", "false"]
+  ];
+  if (trialEligible) entries.push(["subscription_data[trial_period_days]", String(config.trialDays)]);
+  const idempotencyKey = "checkout-" + await sha256B64(`${row.user_id}:${trialEligible}:${config.priceId}`);
+  let session;
+  try {
+    session = await stripeRequest(env, "POST", "/v1/checkout/sessions", entries, idempotencyKey);
+  } catch (error) {
+    return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
+  }
+  if (!session?.url || !session?.id) return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
+  await webAudit(env, "checkout.session.created", row.user_id, session.subscription ?? null, session.id);
+  return json({url:session.url, sessionId:session.id, priceUsd:config.priceUsd, trialDays:trialEligible ? config.trialDays : 0, trialEligible});
+}
+
+// ---- Consent screen (/subscribe) and webhook route -----------------------
+function webConsentPage({ title, body }) {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0C1828"><title>${esc(title)} · CGA Athletics</title><style>${pageStyle}</style></head>
+<body><main><header><p class="eyebrow">CGA ATHLETICS</p><h1>${esc(title)}</h1>
+<nav><a href="https://cgaathletics.fit/">Home</a><a href="/">App</a><a href="https://cgaathletics.fit/support">Support</a></nav></header>
+${body}<footer><p>CGA Athletics · Where Strength Finds Purpose · cgaathletics.fit</p></footer></main></body></html>`;
+}
+
+function webConsentBody({ membership, publicInfo, returned = false, canceled = false, error = "" }) {
+  const m = membership;
+  const active = m?.provider === "web" && m?.entitled;
+  const firstCharge = m?.trial && m?.expiresAt ? new Date(m.expiresAt).toISOString().slice(0, 10) : null;
+  if (active) {
+    return `${returned ? '<div class="card"><p><strong>Checkout complete.</strong> Your membership opens as soon as Stripe confirms payment by signed webhook. This page does not grant access by itself.</p></div>' : ""}
+      <div class="card"><p><strong>CGA Athletics Membership — $${WEB_PRICE_USD.toFixed(2)} (USD) per month</strong></p>
+      <ul><li>7-day free trial for eligible new subscribers, then $${WEB_PRICE_USD.toFixed(2)} per month.</li>
+      <li>Your membership renews automatically each month unless you cancel before the renewal date.</li>
+      <li>Cancel any time from Profile in the app, or from Manage membership below. Cancelling keeps access until the end of the period you paid for.</li>
+      <li>Your current status: <strong>${esc(m.state)}</strong>${m.expiresAt ? ` · current period ends ${esc(String(m.expiresAt).slice(0, 10))}` : ""}.</li></ul></div>
+      <p>Your confirmation: $${WEB_PRICE_USD.toFixed(2)} per month, ${WEB_TRIAL_DAYS}-day free trial if applicable${firstCharge ? `, first charge ${esc(firstCharge)}` : ""}, renews monthly, cancel any time in Profile or Manage membership.</p>
+      <p>Payment is handled by Stripe. CGA Athletics never receives your card details.</p>`;
+  }
+  return `${canceled ? '<div class="card"><p>Checkout was cancelled. No charge was made.</p></div>' : ""}
+    ${error ? `<div class="card"><p role="alert">${esc(error)}</p></div>` : ""}
+    <div class="card"><p><strong>CGA Athletics Membership — $${WEB_PRICE_USD.toFixed(2)} (USD) per month</strong></p>
+    <ul><li><strong>7-day free trial</strong> for eligible new subscribers. The first charge is $${WEB_PRICE_USD.toFixed(2)} on day 8 after you start the trial (today is ${new Date().toISOString().slice(0, 10)}).</li>
+    <li>After the trial, your membership renews automatically every month at $${WEB_PRICE_USD.toFixed(2)} (USD) unless you cancel.</li>
+    <li>Cancel any time online: Profile → Manage / Cancel membership in the app, or Manage membership on this page. Cancelling is as easy as joining and keeps access until the end of the period you paid for. No cancellation fee.</li>
+    <li>Payment is handled by Stripe hosted Checkout. CGA Athletics never sees or stores your card details.</li></ul></div>
+    ${publicInfo?.blockedBy === "APPLE_MEMBERSHIP_ACTIVE" ? '<div class="card"><p>Your Apple membership is already active, so a second web membership is not offered.</p></div>' :
+      publicInfo?.blockedBy === "WEB_MEMBERSHIP_ACTIVE" ? '<div class="card"><p>You already have a web membership. Manage or cancel it in Profile.</p></div>' :
+      '<form method="post" action="/subscribe"><button type="submit">Continue to secure checkout</button></form><p>By continuing you agree to the <a href="https://cgaathletics.fit/terms">Terms</a> and <a href="https://cgaathletics.fit/subscription">Subscription terms</a>.</p>'}`;
+}
+
+async function webBillingRoutes(request, env, url) {
+  if (url.pathname === "/api/web/stripe/webhook") {
+    try { return await stripeWebhook(request, env); }
+    catch { return json({error:"Webhook processing failed"}, 500); }
+  }
+  if (url.pathname === "/subscribe") {
+    const config = webBillingConfig(env);
+    if (!config.enabled) return new Response("Not found", {status:404, headers:responseHeaders});
+    const account = await accountForRequest(request, env);
+    if (!account) return Response.redirect(new URL("/signin", url), 303);
+    if (!account.member) return new Response(webConsentPage({title:"Membership", body:"<p>Sign in with an app email account to manage a web membership.</p>"}), {status:403, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+    const row = await appAccountById(env, account.id);
+    if (!row) return Response.redirect(new URL("/signin", url), 303);
+    if (request.method === "GET" || request.method === "HEAD") {
+      const membership = await membershipFor(env, row.user_id);
+      const publicInfo = await webBillingPublic(env, row.user_id);
+      const body = webConsentBody({membership, publicInfo, returned:url.searchParams.get("returned") === "1", canceled:url.searchParams.get("canceled") === "1"});
+      return new Response(request.method === "HEAD" ? null : webConsentPage({title:"Manage your membership", body}), {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+    }
+    if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
+    const origin = request.headers.get("Origin");
+    if (origin && origin !== url.origin) return json({error:"Invalid request"}, 403);
+    const checkout = await appWebCheckout(request, env, row, url);
+    if (checkout.status !== 200) {
+      let message = "Checkout is temporarily unavailable. Try again.";
+      try { message = (await checkout.clone().json())?.error ?? message; } catch {}
+      const membership = await membershipFor(env, row.user_id);
+      const publicInfo = await webBillingPublic(env, row.user_id);
+      return new Response(webConsentPage({title:"Manage your membership", body:webConsentBody({membership, publicInfo, error:message})}), {status:checkout.status, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
+    }
+    const data = await checkout.json();
+    return new Response(null, {status:303, headers:{...responseHeaders, "Location":data.url}});
+  }
+  return null;
+}
