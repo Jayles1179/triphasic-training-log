@@ -198,6 +198,8 @@ test("a failed save retries quickly, survives a lost reply and stores one record
 });
 
 test("offline edits stay on the device and reach the server on reconnect", async () => {
+  await resetJournal(); await open(); await start(); await logSet();
+  await until("first set stored", async () => Object.values((await server()).sessions?.["0-0"]?.sets ?? {}).flatMap(Object.values).some(row => row.done));
   await network(true);
   await logSet(); await logSet();
   await until("paused notice", () => js("/Sync paused|Retrying/.test(journalStatus.textContent)"), 5000);
@@ -209,11 +211,12 @@ test("offline edits stay on the device and reach the server on reconnect", async
 });
 
 test("double taps on Complete set and Finish store one result", async () => {
+  await resetJournal(); await open(); await start();
   const first = await upNext();
   await js(`(() => {const c=document.querySelector("#view .set-card.up-next");for(const i of c.querySelectorAll("input[data-field]")){i.value=i.dataset.field==="rpe"?"6":i.dataset.field==="load"?"95":"5";i.dispatchEvent(new Event("input",{bubbles:true}));}const b=c.querySelector("[data-next-set]");b.click();b.click();})()`);
   await sleep(100);
   assert.notEqual(await upNext(), first);
-  assert.equal(await js(`Object.values(${day}.sets).flatMap(Object.values).filter(r=>r.done).length`), 4, "the second tap logs nothing");
+  assert.equal(await js(`Object.values(${day}.sets).flatMap(Object.values).filter(r=>r.done).length`), 1, "the second tap logs nothing");
   await tap("#cga-finish-bottom");
   await until("notes", () => js("document.body.classList.contains('cga-end-notes')"));
   await js("(b=>{b.click();document.querySelector('#finish')?.click();})(document.querySelector('#finish'))");
@@ -276,6 +279,29 @@ test("Undo restores the prior exercise after a swap", async () => {
   assert.equal(await names(), before);
 });
 
+test("the Undo message holds still, so a tap on Undo cannot miss", async () => {
+  // Every position the button has from the moment it can be seen.
+  const settled = async what => {
+    const seen = await js(`new Promise(done => {const tops=[],until=performance.now()+900;(function look(){
+      const b=document.querySelector(".cga-toast button");if(b)tops.push(Math.round(b.getBoundingClientRect().top));
+      performance.now()<until?requestAnimationFrame(look):done([...new Set(tops)]);})();})`);
+    assert.ok(seen.length, "message shown after " + what);
+    assert.ok(Math.max(...seen) - Math.min(...seen) <= 10, `the ${what} message moved: ${seen}`); // 10px is its entrance
+  };
+  for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
+    await size(width, height);
+    await resetJournal(); await open(); await start();
+    await js("location.hash='swaps'");
+    await until("swap choices", () => js("!!document.querySelector('[data-use-swap]:not([data-use-swap=\"\"]):not([disabled])')"));
+    await js("(b=>b.click())([...document.querySelectorAll('[data-use-swap]')].find(b=>b.dataset.useSwap&&!b.disabled&&b.getAttribute('aria-pressed')!=='true'))");
+    await until("back on the workout", () => js("activeTab()==='workouts'"));
+    await settled(`swap at ${width}`);
+    await js("document.querySelector('#view .set-card.up-next [data-skip-set]').click()");
+    await settled(`skip at ${width}`);
+  }
+  await size(390, 844);
+});
+
 test("panels follow the finger: a short pull springs back, a long pull or flick closes", async () => {
   await resetJournal(); await open(); await start();
   const openPanel = async () => { await tap("#view [data-cga-settings]"); await until("settings", () => js("!!document.querySelector('#cga-settings-modal[open]')")); await sleep(260); };
@@ -324,7 +350,7 @@ test("safety and unsaved-input panels do not swipe away", async () => {
 });
 
 test("Back closes what is open first, then asks once before leaving a running workout", async () => {
-  await until("workout running", () => js("document.body.classList.contains('cga-takeover')"));
+  await resetJournal(); await open(); await start();
   const back = async () => { await js("history.back()"); await sleep(250); };
   const here = await js("location.href");
   await tap("#view [data-cga-settings]");

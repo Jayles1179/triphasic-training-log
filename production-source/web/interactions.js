@@ -57,6 +57,7 @@ function paintScreenChange() {
 function afterRender() {
   paintScreenChange();
   dropStaleUndo();
+  toast?.move();
   fadePhotosSeen();
 }
 // Entry for shared panels. A panel that a re-render rebuilt in place was
@@ -289,8 +290,12 @@ function showToast(text, {action, onAction, valid, ms = 4000} = {}) {
   const mine = toast = {el, valid, timer: 0, place: 0};
   // Just above the timer dock and Finish, so no control or title is covered.
   // With the keyboard open that is where the member types, so it goes to the
-  // top instead. Checked again while it is up, since either can change.
+  // top instead. Checked again on every redraw and while it is up, but it only
+  // moves when it would cover something: a message that shifts just because
+  // there is room makes a tap on Undo land on whatever is underneath.
+  let used = -1, top = false, held = false;
   const place = () => {
+    if (held) return;
     const typing = document.body.classList.contains("cga-dock-keyboard");
     let edge = 0;
     for (const selector of typing
@@ -301,10 +306,16 @@ function showToast(text, {action, onAction, valid, ms = 4000} = {}) {
       if (typing && box.top < window.innerHeight / 3) edge = Math.max(edge, box.bottom);
       if (!typing && box.top > window.innerHeight / 2 && box.top < window.innerHeight) edge = Math.max(edge, window.innerHeight - box.top);
     }
+    if (typing === top && edge <= used) return;
+    used = edge;
+    top = typing;
     el.classList.toggle("cga-toast-top", typing);
     el.style.setProperty("--cga-toast-edge", Math.round(edge) + "px");
   };
+  el.addEventListener("pointerdown", () => { held = true; });
+  for (const type of ["pointerup", "pointercancel"]) el.addEventListener(type, () => setTimeout(() => { held = false; }, 350));
   place();
+  mine.move = place;
   mine.place = setInterval(place, 250);
   document.body.append(el);
   const arm = () => { clearTimeout(mine.timer); if (toast === mine) mine.timer = setTimeout(() => { if (toast === mine) hideToast(); }, ms); };
