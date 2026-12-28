@@ -18,7 +18,7 @@ artifacts and the existing tests. GitHub is the source of truth for the issue.
 | Safety screening | Cleared/pending outcome, date, attested time, coach clearance, underage hold flag; not individual answers | `accounts` screening columns | PAR-Q+ safety and effort caps | Privacy: Safety screening | Matches |
 | Training records | Sets, loads, reps, RPE, notes, duration, finished state, readiness check-ins (sleep, soreness, stress, optional HRV/RHR), achievements, trainer check-ins, conditioning entries | `training_logs` JSON, `daily_readiness_results`, `daily_readiness_checkins`, `readiness_biometrics`, `readiness_profiles`, `achievements`, `trainer_checkins` | Training log, progress, coaching | Privacy: Training records | Matches |
 | Feedback | CGA Coach survey answers; anonymous thumbs counts; private written feedback (max 500 chars, contact details redacted on submit, theme label after owner review) | `feedback`, `feedback_prompt_state`, `feedback_comments`, `feedback_answers` | Improve the product | Privacy: Feedback, How we use it | Matches; written text deleted at theme review or after 90 days |
-| Support | Contact email, topic, message, created time, optional account id, done flag | `support_requests` (`worker/membership.mjs`, `worker/app-pages.mjs`) | Answer support/privacy requests | Privacy: Feedback/Your choices | Matches |
+| Support | Contact email, topic, message, created time, optional account id, done flag | `support_requests` (`worker/membership.mjs`, `worker/app-pages.mjs`) | Answer support/privacy requests | Privacy: Feedback/Your choices | Matches when linked to the account id or the app account email (account deletion removes those rows); public messages using another contact are unlinked and remain (gap 15) |
 | Subscription | Apple original/latest transaction ids, product, environment, purchase/expiry dates, trial/paid periods, auto-renew, billing retry/grace, revocation, signed date; transaction ledger; notification log | `apple_subscriptions`, `apple_transactions`, `apple_notifications` | Verify membership, accounting/fraud | Privacy: Subscription, Retention | PENDING: notification log and transaction rows have no user id and are kept after deletion with the minimal transaction record; counsel to confirm wording covers them |
 | Connected trackers (optional) | Source, enabled flag, status, priority, external athlete/account id, scopes, encrypted access/refresh tokens, token expiry, connected/last sync times; workout summaries: source, external id, dedupe key, origin app, sport, date, start, duration, distance, calories, avg/max HR, AI restriction, expiry | `connected_sources`, `tracker_connections`, `external_workouts`, `imported_workouts` (`worker/tracker-hub.mjs`, `worker/strava.mjs`) | Show a member's workouts in the log | Privacy: Connected trackers | PENDING: privacy text describes workout summaries but not encrypted OAuth tokens, external athlete id or webhook metadata; see gaps |
 | Tracker webhooks | Source, athlete reference, object type/id, aspect, event time, received time, attempts, outcome | `tracker_webhook_events` | Process Strava events | Not described | PENDING: short-lived (technical cap 6 days) operational metadata; counsel to confirm disclosure |
@@ -130,6 +130,23 @@ approved and activated through the versioned process, not by engineering.
     `apple_notifications` are retained with no user id after deletion; counsel
     to confirm the existing "minimal record of Apple subscription transactions"
     sentence covers both.
+13. **Session duration (PENDING counsel):** sign-in sessions/cookies last up to
+    400 days (`SESSION_MAX_AGE = 34560000` seconds, `worker/index.mjs`) and
+    slide/renew on every visit. The public privacy/security text does not state
+    this session duration; reconcile with counsel without changing cookie
+    lifetime in this batch.
+14. **Coach-issued/PIN account deletion (PENDING owner):** coach-issued PIN
+    members have no app password login row and cannot use self-service deletion
+    in the app (`POST /api/app/delete` returns 401). Support-mediated deletion
+    must be documented and operated, or a separate self-service flow approved in
+    a future PR; Batch D records the same gap. No retroactive account flow was
+    added by #294.
+15. **Unlinked support messages (PENDING owner):** public `/support` messages
+    have no account id. Account deletion removes messages whose normalized
+    contact equals the deleted app-account email (case-insensitive, trimmed).
+    Messages using a different contact cannot be linked to the account and
+    remain in `support_requests` with no automated retention period; owner to set
+    a retention/deletion procedure and counsel to confirm wording.
 
 ## 6. Verification (performed in this batch)
 

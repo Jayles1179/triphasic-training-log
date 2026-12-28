@@ -545,6 +545,22 @@ test("account deletion: Strava outage keeps only minimal encrypted revoke state;
   assert.equal(retry[0].auth, "Basic " + btoa("77:client-secret"));
   for (const table of deletionTables) assert.equal(app.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
 });
+test("account deletion: removes public support messages whose contact matches the app email, leaving other contacts", async () => {
+  const app = await start();
+  const made = await registeredAppAccount(app, "delete-support@example.test");
+  const submitSupport = async contact => app.worker.fetch(new Request("https://cgaathletics.fit/support", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: "https://cgaathletics.fit" },
+    body: new URLSearchParams({ contact, topic: "privacy", message: "Synthetic deletion check" })
+  }), app.env, { waitUntil() {} });
+  assert.equal((await submitSupport("  Delete-Support@Example.TEST  ")).status, 303);
+  assert.equal((await submitSupport("someone-else@example.test")).status, 303);
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE user_id IS NULL").get().n, 2);
+  const deleted = await appCall(app, "delete", { password: "long-password-1" }, made.token);
+  assert.equal(deleted.status, 200);
+  assert.equal(deleted.data.deleted, true);
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE lower(trim(contact)) = 'delete-support@example.test'").get().n, 0, "matching public support messages are deleted");
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE contact = 'someone-else@example.test'").get().n, 1, "other contact support messages remain");
+});
 test("account deletion: expired and stale revoke state is discarded by the existing hourly cleanup", async () => {
   // Expired retry row: dropped without a provider call.
   const app = await start({ secrets: STRAVA });

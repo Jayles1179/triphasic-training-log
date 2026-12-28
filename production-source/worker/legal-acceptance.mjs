@@ -177,17 +177,26 @@ async function legalAcceptanceRecordAccepted(env, userId, accepted) {
   if (!accepted?.length) return;
   await ensureLegalAcceptance(env);
   const now = new Date().toISOString();
+  const conflict = "Approved legal document version conflicts with the stored immutable version";
+  // Refuse before inserting any acceptance when an approved version conflicts
+  // with the stored immutable document; registration then rolls back.
   for (const doc of accepted) {
-    if (!await legalAcceptanceStoreDocument(env, doc, now)) continue;
+    const existing = await env.DB.prepare(
+      "SELECT content_sha256 FROM legal_documents WHERE kind = ? AND version = ?").bind(doc.kind, doc.version).first();
+    if (existing && existing.content_sha256 !== doc.contentSha256) throw new Error(conflict);
+  }
+  for (const doc of accepted) {
+    if (!await legalAcceptanceStoreDocument(env, doc, now)) throw new Error(conflict);
     await env.DB.prepare(`INSERT OR IGNORE INTO legal_acceptances
       (user_id, kind, document_version, content_sha256, accepted_at) VALUES (?, ?, ?, ?, ?)`)
       .bind(userId, doc.kind, doc.version, doc.contentSha256, now).run();
   }
 }
 
-// Prepared gate for a member starting a NEW workout (same rule as #216):
-// resuming/editing existing history and inactive configurations are untouched.
-// Optional tracker/marketing consents are never required here.
+// Prepared gate for a member creating a NEW training record (same rule as
+// #216): any new session or conditioning entry is refused regardless of which
+// fields it contains. Editing existing history and inactive configurations are
+// untouched. Optional tracker/marketing consents are never required here.
 async function legalAcceptanceJournalStartGate(env, account, userId, patch) {
   if (!account?.member) return null;
   const config = await legalAcceptanceApprovedConfig(env);
@@ -195,18 +204,19 @@ async function legalAcceptanceJournalStartGate(env, account, userId, patch) {
   const required = config.documents.filter(doc => doc.required);
   if (!required.length) return null;
   const sessions = patch?.sessions;
-  if (!sessions || typeof sessions !== "object" || Array.isArray(sessions)) return null;
-  const started = Object.entries(sessions).filter(([, record]) =>
-    record && typeof record === "object" && !Array.isArray(record) &&
-    typeof record.workoutStartedAt === "number" && Number.isFinite(record.workoutStartedAt));
-  if (!started.length) return null;
+  const conditioning = patch?.conditioning;
+  const records = value => value && typeof value === "object" && !Array.isArray(value)
+    ? Object.entries(value).filter(([, record]) => record && typeof record === "object" && !Array.isArray(record)) : [];
+  const newSessions = records(sessions), newConditioning = records(conditioning);
+  if (!newSessions.length && !newConditioning.length) return null;
   const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
-  const prior = row ? JSON.parse(row.data) : {};
-  const priorSessions = prior?.sessions ?? {};
-  const needsCurrent = started.some(([key]) => {
-    const previous = priorSessions[key];
-    return !previous || typeof previous !== "object" || Array.isArray(previous) || !previous.workoutStartedAt;
-  });
+  let prior = {};
+  try { prior = row ? JSON.parse(row.data) : {}; } catch { prior = {}; }
+  const priorSessions = prior && typeof prior.sessions === "object" && !Array.isArray(prior.sessions) ? prior.sessions : {};
+  const priorConditioning = prior && typeof prior.conditioning === "object" && !Array.isArray(prior.conditioning) ? prior.conditioning : {};
+  const existingRecord = record => record && typeof record === "object" && !Array.isArray(record) && Object.keys(record).length > 0;
+  const needsCurrent = newSessions.some(([key]) => !existingRecord(priorSessions[key])) ||
+    newConditioning.some(([key]) => !existingRecord(priorConditioning[key]));
   if (!needsCurrent) return null;
   await ensureLegalAcceptance(env);
   const rows = (await legalAcceptanceRecordRows(env, account.id)).results;

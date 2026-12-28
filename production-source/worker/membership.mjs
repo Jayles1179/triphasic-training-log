@@ -538,6 +538,7 @@ async function appRegister(env, body, request) {
   if (legal.active) {
     try { await legalAcceptanceRecordAccepted(env, id, legal.accepted); }
     catch (error) {
+      try { await env.DB.prepare("DELETE FROM legal_acceptances WHERE user_id = ?").bind(id).run(); } catch {}
       try { await env.DB.prepare("DELETE FROM app_logins WHERE user_id = ?").bind(id).run(); } catch {}
       try { await env.DB.prepare("DELETE FROM accounts WHERE user_id = ?").bind(id).run(); } catch {}
       throw error;
@@ -790,6 +791,7 @@ async function appDeleteAccount(env, row, body) {
   }
   const existing = new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results.map(r => r.name));
   const has = name => existing.has(name);
+  const loginEmail = typeof login?.email === "string" ? login.email.trim().toLowerCase() : "";
   const range = [id, id + ":", id + ";"];
   const statements = await trackerDeletionStatements(env, id, handoff, revokeId, now);
   const specs = [
@@ -809,7 +811,9 @@ async function appDeleteAccount(env, row, body) {
     ["attribution_tokens", "DELETE FROM attribution_tokens WHERE user_id = ?", [id]],
     ["risk_acknowledgments", "DELETE FROM risk_acknowledgments WHERE user_id = ?", [id]],
     ["legal_acceptances", "DELETE FROM legal_acceptances WHERE user_id = ?", [id]],
-    ["support_requests", "DELETE FROM support_requests WHERE user_id = ?", [id]],
+    ["support_requests", loginEmail
+      ? "DELETE FROM support_requests WHERE user_id = ? OR lower(trim(contact)) = ?"
+      : "DELETE FROM support_requests WHERE user_id = ?", loginEmail ? [id, loginEmail] : [id]],
     ["entitlements", "DELETE FROM entitlements WHERE user_id = ?", [id]],
     ["member_id_aliases", "DELETE FROM member_id_aliases WHERE new_id = ? OR old_id = ?", [id, id]],
     ["apple_subscriptions", "UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],

@@ -77,28 +77,30 @@ async function riskAckMetaFor(env, account) {
   };
 }
 
-// Server-side gate for a member starting a NEW workout (Issue #216). A
-// journal PATCH that first stamps workoutStartedAt on a session which is not
-// already started in the stored journal is refused until the current approved
-// version is acknowledged. Resuming/editing existing history and inactive
-// configurations are untouched. Returns the refusal body, or null to allow.
+// Server-side gate for a member creating a NEW training record (Issue #216).
+// Any new session or conditioning entry is refused until the current approved
+// version is acknowledged, regardless of which fields it contains (a completed
+// set saved without workoutStartedAt must not bypass the gate). Editing a
+// non-empty session/conditioning record already in the stored journal, and
+// inactive configurations, are untouched. Returns the refusal body or null.
 async function riskAckJournalStartGate(env, account, userId, patch) {
   if (!account?.member) return null;
   const config = await riskAckApprovedConfig(env);
   if (!config) return null;
   const sessions = patch?.sessions;
-  if (!sessions || typeof sessions !== "object" || Array.isArray(sessions)) return null;
-  const started = Object.entries(sessions).filter(([, record]) =>
-    record && typeof record === "object" && !Array.isArray(record) &&
-    typeof record.workoutStartedAt === "number" && Number.isFinite(record.workoutStartedAt));
-  if (!started.length) return null;
+  const conditioning = patch?.conditioning;
+  const records = value => value && typeof value === "object" && !Array.isArray(value)
+    ? Object.entries(value).filter(([, record]) => record && typeof record === "object" && !Array.isArray(record)) : [];
+  const newSessions = records(sessions), newConditioning = records(conditioning);
+  if (!newSessions.length && !newConditioning.length) return null;
   const row = await env.DB.prepare("SELECT data FROM training_logs WHERE user_id = ?").bind(userId).first();
-  const prior = row ? JSON.parse(row.data) : {};
-  const priorSessions = prior?.sessions ?? {};
-  const needsCurrent = started.some(([key]) => {
-    const previous = priorSessions[key];
-    return !previous || typeof previous !== "object" || Array.isArray(previous) || !previous.workoutStartedAt;
-  });
+  let prior = {};
+  try { prior = row ? JSON.parse(row.data) : {}; } catch { prior = {}; }
+  const priorSessions = prior && typeof prior.sessions === "object" && !Array.isArray(prior.sessions) ? prior.sessions : {};
+  const priorConditioning = prior && typeof prior.conditioning === "object" && !Array.isArray(prior.conditioning) ? prior.conditioning : {};
+  const existingRecord = record => record && typeof record === "object" && !Array.isArray(record) && Object.keys(record).length > 0;
+  const needsCurrent = newSessions.some(([key]) => !existingRecord(priorSessions[key])) ||
+    newConditioning.some(([key]) => !existingRecord(priorConditioning[key]));
   if (!needsCurrent) return null;
   await ensureRiskAck(env);
   const accepted = await env.DB.prepare(

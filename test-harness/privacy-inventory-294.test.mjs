@@ -53,6 +53,8 @@ test("deletion mapping covers every member-data table in code and inventory", ()
   assert.match(membership, /typeof env\.DB\.batch === "function"/);
   assert.match(membership, /deletion_started_at/);
   assert.match(membership, /UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = \?/);
+  assert.match(membership, /DELETE FROM support_requests WHERE user_id = \? OR lower\(trim\(contact\)\) = \?/);
+  assert.match(inventory, /account deletion removes those rows/);
   assert.match(inventory, /apple_transactions.*apple_notifications.*remain with no user id/s);
   // The minimal Strava revoke-retry row must not carry user, athlete or fitness columns.
   const revokeTable = strava.match(/const STRAVA_REVOCATIONS_TABLE = `([\s\S]*?)`;/)?.[1] ?? "";
@@ -103,9 +105,14 @@ test("public disclosures remain unactivated and inventory records the open gaps"
   assert.match(inventory, /The public `\/privacy` and `\/terms` pages were \*\*not\*\* edited/);
   for (const gap of ["Strava lifecycle", "First-party vs third-party videos", "Third-party recipients",
     "Export scope", "Agreement mechanics", "Privacy notice / optional consents", "Children/age", "Backups and retention",
-    "Apple labels", "Legal applicability matrix", "Incident response"]) {
+    "Apple labels", "Legal applicability matrix", "Incident response", "Session duration",
+    "Coach-issued/PIN account deletion", "Unlinked support messages"]) {
     assert.ok(inventory.includes(gap), `gap recorded: ${gap}`);
   }
+  assert.match(inventory, /400 days/);
+  assert.match(inventory, /SESSION_MAX_AGE = 34560000/);
+  assert.match(worker, /const SESSION_MAX_AGE = 34560000/);
+  assert.match(inventory, /case-insensitive, trimmed/);
   assert.match(inventory, /PENDING counsel/);
   assert.match(inventory, /PENDING owner/);
   // No legal wording was activated by the framework.

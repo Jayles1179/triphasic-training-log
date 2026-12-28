@@ -205,6 +205,8 @@ test("server enforces versioned acceptance, distinct consents, registration and 
     const startedAt = Date.now();
     const allowedStart = await journalPatch(casey, { sessions: { "1-1": { sets: {}, workoutStartedAt: startedAt } } });
     assert.equal(allowedStart.status, 200);
+    const existingEdit = await journalPatch(casey, { sessions: { "1-1": { sets: { squat: { "0": { load: 20, value: 5, done: true } } }, note: "edit existing session without a start stamp" } } });
+    assert.equal(existingEdit.status, 200, "editing an existing session is allowed without a new acceptance");
     const blockedDrew = await journalPatch(drew, { sessions: { "1-1": { sets: {}, workoutStartedAt: Date.now() } } });
     assert.equal(blockedDrew.status, 403);
     assert.equal(JSON.parse(blockedDrew.text).code, "LEGAL_ACCEPTANCE_REQUIRED");
@@ -212,6 +214,16 @@ test("server enforces versioned acceptance, distinct consents, registration and 
     const drewHistory = await journalRead(drew);
     assert.equal(drewHistory.status, 200, "declining acceptance keeps existing history readable");
     assert.equal(Object.keys(drewHistory.body.sessions ?? {}).length, 0, "blocked start writes nothing");
+    const blockedSetOnly = await journalPatch(drew, { sessions: { "1-1": { sets: { squat: { "0": { load: 20, value: 5, done: true } } }, note: "completed set without start", finished: "2026-12-28T12:00:00.000Z" } } });
+    assert.equal(blockedSetOnly.status, 403, "new training record without a start time is refused");
+    assert.equal(JSON.parse(blockedSetOnly.text).code, "LEGAL_ACCEPTANCE_REQUIRED");
+    const setOnlyHistory = await journalRead(drew);
+    assert.equal(Object.keys(setOnlyHistory.body.sessions ?? {}).length, 0, "blocked set-only record writes nothing");
+    const blockedConditioning = await journalPatch(drew, { conditioning: { "2026-12-28": { activity: "Run", minutes: 20 } } });
+    assert.equal(blockedConditioning.status, 403, "new conditioning record is refused");
+    assert.equal(JSON.parse(blockedConditioning.text).code, "LEGAL_ACCEPTANCE_REQUIRED");
+    const conditioningHistory = await journalRead(drew);
+    assert.equal(Object.keys(conditioningHistory.body.conditioning ?? {}).length, 0, "blocked conditioning writes nothing");
 
     // Registration with active documents requires affirmative terms + privacy.
     const before = database.prepare("SELECT COUNT(*) AS n FROM accounts WHERE source = 'app'").get().n;
@@ -237,6 +249,21 @@ test("server enforces versioned acceptance, distinct consents, registration and 
       jsonBody: { kind: "terms", version: terms.version, contentSha256: terms.contentSha256, accepted: true } })).text);
     assert.equal(repeat.acceptedAt, firstAt);
     assert.equal(rowsFor(appId).filter(r => r.kind === "terms").length, 1);
+
+    // A stored version that conflicts with the approved hash aborts registration
+    // and rolls back the account, login and any acceptances.
+    const storedPrivacy = database.prepare("SELECT content_sha256 FROM legal_documents WHERE kind = 'privacy_notice' AND version = ?").get(privacy.version).content_sha256;
+    database.prepare("UPDATE legal_documents SET content_sha256 = ? WHERE kind = 'privacy_notice' AND version = ?").run("0".repeat(64), privacy.version);
+    const accountsBeforeConflict = database.prepare("SELECT COUNT(*) AS n FROM accounts WHERE source = 'app'").get().n;
+    const conflictedRegistration = await registerApp("conflict-294@example.test", "password123", { legalAcceptances: [
+      { kind: "terms", version: terms.version, contentSha256: terms.contentSha256, accepted: true },
+      { kind: "privacy_notice", version: privacy.version, contentSha256: privacy.contentSha256, accepted: true }] });
+    assert.notEqual(conflictedRegistration.status, 201, "conflicting approved version refuses registration");
+    assert.ok(conflictedRegistration.status >= 500, `registration fails closed (got ${conflictedRegistration.status})`);
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM accounts WHERE source = 'app'").get().n, accountsBeforeConflict, "failed registration rolls back the account");
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM app_logins WHERE email = 'conflict-294@example.test'").get().n, 0, "failed registration rolls back the login");
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM legal_acceptances WHERE user_id NOT IN (SELECT user_id FROM accounts)").get().n, 0, "failed registration leaves no orphan acceptance records");
+    database.prepare("UPDATE legal_documents SET content_sha256 = ? WHERE kind = 'privacy_notice' AND version = ?").run(storedPrivacy, privacy.version);
 
     // Underage holds deny new acceptance; fixed accounts are outside the member gate.
     const young = await createMember("Young Legal", "rpe");

@@ -139,6 +139,16 @@ test("worker API records exact versioned acceptance, refuses bypasses and keeps 
     assert.equal(JSON.parse(blockedStart.text).version, "test-v1");
     const afterBlocked = await journalBody(casey);
     assert.equal(Object.keys(afterBlocked.sessions ?? {}).length, 0, "blocked start writes nothing to the journal");
+    const blockedSetOnly = await journalPatch(casey, { sessions: { "1-1": { sets: { squat: { "0": { load: 20, value: 5, done: true } } }, note: "completed set without start", finished: "2026-12-28T12:00:00.000Z" } } });
+    assert.equal(blockedSetOnly.status, 403, "server refuses a new training record without a start time before acknowledgment");
+    assert.equal(JSON.parse(blockedSetOnly.text).code, "RISK_ACK_REQUIRED");
+    const afterSetOnly = await journalBody(casey);
+    assert.equal(Object.keys(afterSetOnly.sessions ?? {}).length, 0, "blocked set-only record writes nothing to the journal");
+    const blockedConditioning = await journalPatch(casey, { conditioning: { "2026-12-28": { activity: "Run", minutes: 20 } } });
+    assert.equal(blockedConditioning.status, 403, "server refuses a new conditioning record before acknowledgment");
+    assert.equal(JSON.parse(blockedConditioning.text).code, "RISK_ACK_REQUIRED");
+    const afterConditioningBlock = await journalBody(casey);
+    assert.equal(Object.keys(afterConditioningBlock.conditioning ?? {}).length, 0, "blocked conditioning writes nothing to the journal");
     const jasonStart = await journalPatch(jasonCookie, { sessions: { "1-1": { sets: {}, workoutStartedAt: Date.now() } } });
     assert.equal(jasonStart.status, 200, "fixed accounts are outside the member gate");
 
