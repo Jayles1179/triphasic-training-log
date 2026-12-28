@@ -52,8 +52,7 @@ function paintScreenChange() {
   if (first) return;
   cancelMotion();
   const layer = document.querySelector("#cga-end-screen .cga-end-inner, #cga-lookback");
-  if (layer) animate(layer, [{opacity: 0, translate: "0 14px"}, {opacity: 1, translate: "0 0"}], 200);
-  else animate(viewEl(), [{opacity: .2}, {opacity: 1}], 160);
+  animate(layer ?? viewEl(), [{opacity: .2}, {opacity: 1}], 160); // Fade only: nothing moves under a thumb.
 }
 function afterRender() {
   paintScreenChange();
