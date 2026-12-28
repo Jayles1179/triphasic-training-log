@@ -56,20 +56,26 @@ check("apex root serves 200 HTML", page.status === 200 &&
   (page.headers.get("Content-Type") ?? "").includes("text/html"));
 check("page carries the tagline", body.includes("WHERE STRENGTH FINDS PURPOSE"));
 check("page carries the badge as a data URI", body.includes("data:image/jpeg;base64,"));
-check("page names all programs, PULSE and CGA Coach",
-  body.includes("Forged Strength") && body.includes("Tone — 8-Week Program") &&
+check("page names the actual member programs, PULSE and CGA Coach",
   body.includes("Readiness Training") && body.includes("Athlete") &&
   body.includes("FURNACE") && body.includes("Tempered") &&
   body.includes("Functional Performance") && body.includes("Foundry Strength") &&
-  body.includes("<span>09</span>PULSE") && body.includes("CGA Coach") && body.includes("<span>10</span>IGNITION") && body.includes("Ten structured plans"));
-check("conjugate is card 06 (Tempered)", body.includes("<span>06</span>Tempered"));
+  body.includes("ALLOY") && body.includes("IGNITION") && body.includes("COBALT") &&
+  body.includes("<span>10</span>PULSE") && body.includes("CGA Coach") && body.includes("Ten structured plans"));
+check("unoffered programs are not advertised as member plans",
+  !body.includes("Forged Strength") && !body.includes("Tone — 8-Week Program"));
+check("conjugate is card 04 (Tempered)", body.includes("<span>04</span>Tempered"));
 const hrefs=[...body.matchAll(/href="([^"]+)"/g)].map(match=>match[1]).sort();
-const expected=["/learn","/refer","https://app.cgaathletics.fit/signin","https://cgaathletics.fit/"].sort();
-check("gateway links are exactly the public allowlist and member door",
+const expected=["/learn","/refer","/privacy","/terms","/subscription","/support","https://app.cgaathletics.fit/signin","https://cgaathletics.fit/"].sort();
+check("gateway links are the public allowlist, legal/support links and member door",
   JSON.stringify(hrefs)===JSON.stringify(expected),`found ${hrefs.join(", ")}`);
 check("the branded door remains an anchor", /<a[^>]+href="https:\/\/app\.cgaathletics\.fit\/signin"/.test(body));
 check("canonical link is metadata", body.includes('<link rel="canonical" href="https://cgaathletics.fit/">'));
-check("door reads as the member door", body.includes("Members — enter with your PIN"));
+check("door reads as the member door", body.includes("Members — sign in"));
+check("joining copy is truthful and names the supported sign-in routes",
+  body.includes("Membership is purchased in the CGA Athletics iPhone app") && body.includes("email and password"));
+check("gateway carries privacy, terms, subscription and support links",
+  ["/privacy","/terms","/subscription","/support"].every(href => body.includes(`href="${href}"`)));
 check("no workers.dev address anywhere", !body.includes("workers.dev"));
 check("no muse.ai address anywhere", !body.includes("muse.ai"));
 check("no form on the page", !body.includes("<form"));
@@ -97,7 +103,9 @@ check("app host signed-out root redirects to its sign-in",
   `got ${appRoot.status} ${appRoot.headers.get("Location")}`);
 const appSignin = await call("https://app.cgaathletics.fit/signin");
 const signinBody = await appSignin.text();
-check("app host sign-in page renders", appSignin.status === 200 && signinBody.includes("Enter your PIN"));
+check("app host sign-in page renders with CGA Athletics identity and both supported routes",
+  appSignin.status === 200 && signinBody.includes("Enter your PIN") && signinBody.includes("<h1>CGA Athletics</h1>") &&
+  !signinBody.includes("Triphasic Training Log") && signinBody.includes("Email sign-in") && signinBody.includes("Forgot password or recovery code"));
 const form = new FormData();
 form.set("pin", JASON_PIN);
 const login = await call("https://app.cgaathletics.fit/signin", { method: "POST", body: form });

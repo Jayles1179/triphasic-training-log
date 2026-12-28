@@ -92,7 +92,7 @@ const GROWTH_PILLARS = [
     "description": "Explore structured strength, power and readiness-based programming for adult athletes.",
     "audience": "Adult college athletes and experienced recreational competitors.",
     "guide": "Plan lifting around sport practice and recovery. Keep explosive work purposeful, prioritize movement quality, and use readiness and effort to guide adjustments.",
-    "program": "ATHLETE, Forged Strength and IGNITION offer different approaches to strength and power.",
+    "program": "ATHLETE, Tempered and IGNITION offer different approaches to strength and power.",
     "details": [
       [
         "What makes training sport-focused?",
@@ -759,7 +759,7 @@ function growthCards(src){
   return '<div class="growth-grid">'+GROWTH_PILLARS.map(p=>'<article class="card"><h2>'+esc(p.label)+'</h2><p>'+esc(p.audience)+'</p><a href="'+growthURL(p.slug)+growthTag(src)+'">Read the guide</a></article>').join("")+'</div>';
 }
 function growthMembership(slug,src,tag=null){
-  return '<section class="card"><h2>Explore CGA Athletics membership</h2><p>Structured programs, exercise guidance and readiness-based training. Eligible new app subscribers get a 7-day trial and then $7.99 per month in the US through Apple. Availability and eligibility are confirmed in the app.</p><a class="cta" href="/go/'+slug+esc(tag?.query??growthTag(src))+'">View membership details</a><a href="/support">Ask about joining</a></section>';
+  return '<section class="card"><h2>Explore CGA Athletics membership</h2><p>Structured programs, exercise guidance and readiness-based training. CGA Athletics membership is offered in the CGA Athletics iPhone app: create an account there, complete the adult age check and short assessment, then choose membership. Eligible new app subscribers get a 7-day free trial and then $7.99 per month in the US through Apple. Availability and eligibility are confirmed in the app.</p><a class="cta" href="/go/'+slug+esc(tag?.query??growthTag(src))+'">View membership details</a><a href="/support">Ask about joining</a></section>';
 }
 function growthReferralBody(){
   return '<p class="lead">Know someone who wants to get stronger? Share a useful training guide. No referral fees, discounts or rewards are promised.</p><div class="growth-grid">'+GROWTH_PILLARS.map(p=>'<article class="card"><h2>'+esc(p.label)+'</h2><p>'+esc(p.audience)+'</p><a href="'+growthShare(p.slug)+'">Open shareable guide</a><label>Share link<input readonly value="'+growthShare(p.slug)+'" aria-label="Share link for '+esc(p.label)+'"></label><button type="button" class="share-guide" data-share="'+growthShare(p.slug)+'">Share or copy link</button><p role="status"></p></article>').join("")+'</div><p>Only aggregate referral page and membership-link requests are counted; no individual referral reward or customer identity is tracked.</p><script>document.querySelectorAll(".share-guide").forEach(b=>b.addEventListener("click",async()=>{const u=b.dataset.share,s=b.nextElementSibling;try{if(navigator.share){await navigator.share({title:"CGA Athletics training guide",url:u});s.textContent="Share completed."}else if(navigator.clipboard){await navigator.clipboard.writeText(u);s.textContent="Link copied."}else{s.textContent="Select and copy the link above."}}catch{s.textContent="Select and copy the link above."}}));</script>';
@@ -843,7 +843,7 @@ const termsBody = `
 <h2>Accounts</h2>
 <p>Keep your password private; you are responsible for activity on your account. Give accurate information — the recommendations and safety limits depend on it. You can delete your account in the app at any time.</p>
 <h2>Subscription</h2>
-<p>Training access requires an active CGA Athletics membership purchased through Apple. See <a href="/subscription">Subscription terms</a>. Prices, the free trial and renewal are as shown at purchase and handled by Apple.</p>
+<p>Training access requires an active CGA Athletics membership. CGA Athletics membership is offered in the CGA Athletics iPhone app: create an account there, complete the adult age check and short assessment, then choose membership. See <a href="/subscription">Subscription terms</a>. For app purchases, prices, the free trial and renewal are as shown at purchase and handled by Apple.</p>
 <h2>Acceptable use</h2>
 <p>Don’t misuse the service: no attempts to access other accounts, interfere with the service, copy or resell the programs, or use it unlawfully. We may suspend accounts that do.</p>
 <h2>Content</h2>
@@ -854,7 +854,8 @@ const termsBody = `
 <p>We may update these terms; we’ll post the new version here and, for material changes, tell you in the app. Questions: <a href="/support">Support</a>.</p>`;
 
 const subscriptionBody = `
-<div class="card"><p><strong>CGA Athletics Membership — $7.99 (USD) per month</strong>, or the equivalent price Apple shows in your country.</p>
+<div class="card"><p><strong>How to join:</strong> create an account in the CGA Athletics iPhone app, complete the adult (18+) age check and short assessment, then choose the membership in the app. Membership and its free trial are not sold on this website.</p>
+<p><strong>CGA Athletics Membership — $7.99 (USD) per month</strong>, or the equivalent price Apple shows in your country.</p>
 <p>Eligible new subscribers get a <strong>7-day free trial</strong>. When the trial ends, the monthly price is charged to your Apple ID unless you cancel at least 24 hours before the trial ends.</p></div>
 <ul>
 <li>Payment is charged to your Apple ID account at confirmation of purchase (or at the end of the free trial).</li>
@@ -870,6 +871,8 @@ const subscriptionBody = `
 
 const supportBody = sent => `
 ${sent ? '<div class="card" role="status"><p><strong>Thanks — your message is in.</strong> We read every message and reply to the contact you gave, usually within two business days.</p></div>' : ""}
+<h2>Joining CGA Athletics</h2>
+<p>Create an account in the CGA Athletics iPhone app, complete the adult (18+) age check and short assessment, then choose membership in the app. Support cannot create accounts or take payment.</p>
 <h2>Common questions</h2>
 <p><strong>Restore my membership on a new phone.</strong> Sign in with your CGA email and password, then tap <em>Restore purchases</em> on the membership screen.</p>
 <p><strong>Cancel or change my subscription.</strong> In the app: <em>Profile → Manage subscription</em>, or iPhone Settings → your name → Subscriptions.</p>
