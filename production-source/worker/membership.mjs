@@ -745,43 +745,76 @@ async function appTransactions(env, row, body) {
   return json({membership:await membershipFor(env, row.user_id)});
 }
 async function appDeleteAccount(env, row, body) {
-  const login = await env.DB.prepare("SELECT * FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
-  if (!login || !constantTimeEqual(await passwordHash(String(body?.password ?? ""), login.salt), login.password_hash)) {
+  const id = row.user_id;
+  const login = await env.DB.prepare("SELECT * FROM app_logins WHERE user_id = ?").bind(id).first();
+  const account = await env.DB.prepare("SELECT user_id, deletion_started_at, strava_revoke_id FROM accounts WHERE user_id = ?").bind(id).first();
+  if (!account) return json({error:"Sign-in required"}, 401);
+  if (login) {
+    if (!constantTimeEqual(await passwordHash(String(body?.password ?? ""), login.salt), login.password_hash)) {
+      return json({error:"Enter your password to confirm."}, 401);
+    }
+  } else if (!account.deletion_started_at) {
+    // No login row and no deletion in progress: a normal refusal.
     return json({error:"Enter your password to confirm."}, 401);
   }
-  const id = row.user_id;
-  await forgetStrava(env, id);
-  const range = [id, id + ":", id + ";"];
-  const statements = [
-    ["DELETE FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
-    ["DELETE FROM achievements WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
-    ["DELETE FROM trainer_checkins WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
-    ["DELETE FROM feedback WHERE user_id = ?", [id]],
-    ["DELETE FROM feedback_prompt_state WHERE user_id = ?", [id]],
-    ["DELETE FROM feedback_comments WHERE user_id = ?", [id]],
-    ["DELETE FROM daily_readiness_results WHERE user_id = ?", [id]],
-    ["DELETE FROM daily_readiness_checkins WHERE user_id = ?", [id]],
-    ["DELETE FROM readiness_biometrics WHERE user_id = ?", [id]],
-    ["DELETE FROM readiness_profiles WHERE user_id = ?", [id]],
-    ["DELETE FROM onboarding_assessments WHERE user_id = ?", [id]],
-    ["DELETE FROM member_profiles WHERE user_id = ?", [id]],
-    ["DELETE FROM app_handoffs WHERE user_id = ?", [id]],
-    ["DELETE FROM attribution_tokens WHERE user_id = ?", [id]],
-    ["DELETE FROM external_workouts WHERE user_id = ?", [id]],
-    ["DELETE FROM tracker_connections WHERE user_id = ?", [id]],
-    ["DELETE FROM connected_sources WHERE user_id = ?", [id]],
-    ["DELETE FROM imported_workouts WHERE user_id = ?", [id]],
-    ["DELETE FROM support_requests WHERE user_id = ?", [id]],
-    ["DELETE FROM entitlements WHERE user_id = ?", [id]],
-    ["UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],
-    ["DELETE FROM app_logins WHERE user_id = ?", [id]],
-    ["DELETE FROM accounts WHERE user_id = ?", [id]]
-  ];
-  for (const [sql, values] of statements) {
-    try { await env.DB.prepare(sql).bind(...values).run(); }
-    catch (error) { if (!/no such table/.test(String(error?.message))) throw error; }
+  // Resume-safe deletion (Issue #294): a retry after a DB failure keeps the
+  // same session and finishes the remaining deletes; the account row stays
+  // until the last statement so the session remains verifiable.
+  const now = new Date().toISOString();
+  await env.DB.prepare("UPDATE accounts SET deletion_started_at = COALESCE(deletion_started_at, ?) WHERE user_id = ?").bind(now, id).run();
+  // Move the minimal encrypted Strava revoke state out of the user rows
+  // BEFORE they are deleted. No fitness history or user/athlete id is kept.
+  const handoff = await stravaDeletionHandoff(env, id);
+  let revokeId = account.strava_revoke_id ?? null;
+  if (handoff.tokenEnc) {
+    revokeId = await stravaRevokeId(handoff.tokenEnc);
+    await env.DB.prepare(STRAVA_REVOCATIONS_TABLE).run();
+    await env.DB.prepare("UPDATE accounts SET strava_revoke_id = ? WHERE user_id = ?").bind(revokeId, id).run();
   }
-  return json({deleted:true, note:"Your CGA account and training records are deleted. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions."});
+  const existing = new Set((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).results.map(r => r.name));
+  const has = name => existing.has(name);
+  const range = [id, id + ":", id + ";"];
+  const statements = await trackerDeletionStatements(env, id, handoff, revokeId, now);
+  const specs = [
+    ["training_logs", "DELETE FROM training_logs WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
+    ["achievements", "DELETE FROM achievements WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
+    ["trainer_checkins", "DELETE FROM trainer_checkins WHERE user_id = ? OR (user_id >= ? AND user_id < ?)", range],
+    ["feedback", "DELETE FROM feedback WHERE user_id = ?", [id]],
+    ["feedback_prompt_state", "DELETE FROM feedback_prompt_state WHERE user_id = ?", [id]],
+    ["feedback_comments", "DELETE FROM feedback_comments WHERE user_id = ?", [id]],
+    ["daily_readiness_results", "DELETE FROM daily_readiness_results WHERE user_id = ?", [id]],
+    ["daily_readiness_checkins", "DELETE FROM daily_readiness_checkins WHERE user_id = ?", [id]],
+    ["readiness_biometrics", "DELETE FROM readiness_biometrics WHERE user_id = ?", [id]],
+    ["readiness_profiles", "DELETE FROM readiness_profiles WHERE user_id = ?", [id]],
+    ["onboarding_assessments", "DELETE FROM onboarding_assessments WHERE user_id = ?", [id]],
+    ["member_profiles", "DELETE FROM member_profiles WHERE user_id = ?", [id]],
+    ["app_handoffs", "DELETE FROM app_handoffs WHERE user_id = ?", [id]],
+    ["attribution_tokens", "DELETE FROM attribution_tokens WHERE user_id = ?", [id]],
+    ["support_requests", "DELETE FROM support_requests WHERE user_id = ?", [id]],
+    ["entitlements", "DELETE FROM entitlements WHERE user_id = ?", [id]],
+    ["member_id_aliases", "DELETE FROM member_id_aliases WHERE new_id = ? OR old_id = ?", [id, id]],
+    ["apple_subscriptions", "UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],
+    ["app_logins", "DELETE FROM app_logins WHERE user_id = ?", [id]],
+    ["accounts", "DELETE FROM accounts WHERE user_id = ?", [id]]
+  ];
+  for (const [table, sql, values] of specs) {
+    if (!has(table)) continue;
+    statements.push(env.DB.prepare(sql).bind(...values));
+  }
+  // D1 batch is one transaction: an injected failure rolls the whole
+  // deletion back and a retry starts clean. Without batch (local mock) the
+  // statements run in order with identity last, and the resume marker + the
+  // saved session let a retry finish after any partial failure.
+  if (typeof env.DB.batch === "function") await env.DB.batch(statements);
+  else for (const statement of statements) await statement.run();
+  // The account is already deleted: a failure in the post-commit Strava
+  // revoke attempt must not report the deletion as failed. The queued row
+  // stays for the hourly retry job.
+  let stravaRevocation = "pending";
+  try { stravaRevocation = await attemptStravaRevocation(env, revokeId); }
+  catch { stravaRevocation = "pending"; }
+  return json({deleted:true, stravaRevocation,
+    note:"Your CGA account and training records are deleted. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions."});
 }
 async function supportRequest(request, env, accountId = null) {
   const source = await request.text();

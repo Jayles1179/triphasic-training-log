@@ -1378,6 +1378,12 @@ async function ensureAccounts(env) {
   // access, support, cancellation and deletion rights.
   if (!haveColumn("age_eligible")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN age_eligible INTEGER NOT NULL DEFAULT 0").run();
   if (!haveColumn("adult_attested_at")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN adult_attested_at TEXT").run();
+  // Account deletion resume state (Issue #294): set when a password-confirmed
+  // deletion starts; lets a retry after a partial database failure finish
+  // with the same session even if the login row is already gone. Both are
+  // removed with the account row at the end.
+  if (!haveColumn("deletion_started_at")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN deletion_started_at TEXT").run();
+  if (!haveColumn("strava_revoke_id")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN strava_revoke_id TEXT").run();
   // Entitlements (Dec 3): the set of member templates each member
   // account has been granted — one program per purchase, granted and
   // revoked by Jason from the station. The accounts.program column

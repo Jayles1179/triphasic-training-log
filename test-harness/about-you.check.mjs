@@ -144,7 +144,7 @@ try {
   await call("/api/screening", { method: "POST", cookie: young, jsonBody: { birthYear: year - 15, underage: true, answers: Array(7).fill(false), attested: true } });
   check("an age-gated account is refused", (await call("/api/profile", { cookie: young })).status === 403);
   const membership = readFileSync(SOURCE_DIR + "worker/membership.mjs", "utf8");
-  check("account deletion removes the profile", /\["DELETE FROM member_profiles WHERE user_id = \?", \[id\]\]/.test(membership));
+  check("account deletion removes the profile", /\["member_profiles", "DELETE FROM member_profiles WHERE user_id = \?", \[id\]\]/.test(membership));
 } finally {
   server.close();
 }
