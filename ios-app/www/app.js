@@ -17,7 +17,7 @@ const cap = window.Capacitor;
 const native = cap?.isNativePlatform?.() ? cap.Plugins : null;
 const store = native?.CGANative ?? null;
 const app = document.getElementById("app");
-const S = { token: null, me: null, product: null, answers: {}, step: 0, result: null, ageToken: null };
+const S = { token: null, me: null, product: null, answers: {}, step: 0, result: null, ageToken: null, legal: null };
 
 // ---------- small helpers ----------
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -156,11 +156,26 @@ async function confirmAge() {
     const result = await api("/api/app/age-eligibility", { method: "POST", body: { eligible: true }, auth: false });
     if (!result?.eligible || !result.token) return ageIneligible();
     S.ageToken = result.token;
+    // Versioned legal acceptance (Issue #294): inactive by default, so the
+    // response is {active:false}. When counsel/owner-approved documents are
+    // active the approved text is fetched so it can be read before an
+    // affirmative, per-kind acceptance at signup. Optional tracker/marketing
+    // consents are never bundled or pre-checked.
+    try { S.legal = await api("/api/app/legal-acceptance"); }
+    catch { S.legal = { active: false }; }
     return signup();
   } catch (error) { return ageCheck(error.message); }
 }
+const LEGAL_DOC_LABELS = { terms: "Terms of Use", privacy_notice: "Privacy notice" };
+function requiredLegalDocs() {
+  if (!S.legal?.active || !Array.isArray(S.legal.documents)) return [];
+  return S.legal.documents.filter(doc => doc?.required === true && (doc.kind === "terms" || doc.kind === "privacy_notice"));
+}
 function signup(error = "") {
   if (!S.ageToken) return ageCheck();
+  const legalDocs = requiredLegalDocs();
+  const legalFields = legalDocs.map(doc => `<details class="legal-text"><summary>Read the ${esc(LEGAL_DOC_LABELS[doc.kind] ?? doc.kind)} (version ${esc(doc.version)})</summary>${doc.text.map(line => `<p>${esc(line)}</p>`).join("")}</details>
+    <label class="check"><input type="checkbox" name="legal-${esc(doc.kind)}" value="1" required> I accept the ${esc(LEGAL_DOC_LABELS[doc.kind] ?? doc.kind)} (version ${esc(doc.version)}).</label>`).join("");
   show(`<button class="back" data-go="welcome">‹ Back</button>
   <p class="eyebrow">Step 1 of 3</p><h1 tabindex="-1">Create your account</h1>
   <p>Your account keeps your program and every workout safe — on any device.</p>
@@ -168,6 +183,7 @@ function signup(error = "") {
     <label>First name<input name="name" autocomplete="given-name" required maxlength="60"></label>
     <label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
     <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters.</small></label>
+    ${legalFields}
     ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
     <button class="button" type="submit">Create account</button>
   </form>
@@ -573,8 +589,13 @@ app.addEventListener("submit", async event => {
   button.disabled = true;
   try {
     if (event.target.id === "signup-form") {
-      const session = await api("/api/app/register", { method: "POST", body: { ...form, ageEligibilityToken: S.ageToken } });
+      const legalDocs = requiredLegalDocs();
+      const legalAcceptances = legalDocs.filter(doc => form["legal-" + doc.kind] === "1")
+        .map(doc => ({ kind: doc.kind, version: doc.version, contentSha256: doc.contentSha256, accepted: true }));
+      const accountFields = { name: form.name, email: form.email, password: form.password };
+      const session = await api("/api/app/register", { method: "POST", body: { ...accountFields, ageEligibilityToken: S.ageToken, legalAcceptances } });
       S.ageToken = null;
+      S.legal = null;
       S.token = session.token; await prefSet("cga.token", S.token);
       await refreshMe();
       await paywall();

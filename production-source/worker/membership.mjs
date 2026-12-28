@@ -505,6 +505,15 @@ async function appRegister(env, body, request) {
   if (!await validAgeEligibilityToken(env, body?.ageEligibilityToken)) {
     return json({error:"Confirm you are 18 or older to create an account.", code:"AGE_ELIGIBILITY_REQUIRED"}, 403);
   }
+  // Versioned legal acceptance (#294): inactive by default. When counsel and
+  // owner-approved documents are active, required terms/privacy documents
+  // must be affirmatively accepted in this request before the account exists;
+  // optional tracker/marketing consents are never bundled here.
+  const legal = await legalAcceptanceRegistrationRequirement(env, body?.legalAcceptances);
+  if (!legal.ok) {
+    return json({error:"Accept the current Terms of Use and Privacy notice to create an account.",
+      code:"LEGAL_ACCEPTANCE_REQUIRED", missing:legal.missing}, 400);
+  }
   const email = normalEmail(body?.email);
   const password = typeof body?.password === "string" ? body.password : "";
   const name = typeof body?.name === "string" ? body.name.trim().slice(0, 60) : "";
@@ -526,6 +535,14 @@ async function appRegister(env, body, request) {
       name, now, token, isTestEmail(email) ? 1 : 0, now).run();
   await env.DB.prepare("INSERT INTO app_logins (user_id, email, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)")
     .bind(id, email, await passwordHash(password, salt), salt, now).run();
+  if (legal.active) {
+    try { await legalAcceptanceRecordAccepted(env, id, legal.accepted); }
+    catch (error) {
+      try { await env.DB.prepare("DELETE FROM app_logins WHERE user_id = ?").bind(id).run(); } catch {}
+      try { await env.DB.prepare("DELETE FROM accounts WHERE user_id = ?").bind(id).run(); } catch {}
+      throw error;
+    }
+  }
   return json(await sessionPayload(env, await appAccountById(env, id)), 201);
 }
 async function appLogin(env, body) {
@@ -790,6 +807,8 @@ async function appDeleteAccount(env, row, body) {
     ["member_profiles", "DELETE FROM member_profiles WHERE user_id = ?", [id]],
     ["app_handoffs", "DELETE FROM app_handoffs WHERE user_id = ?", [id]],
     ["attribution_tokens", "DELETE FROM attribution_tokens WHERE user_id = ?", [id]],
+    ["risk_acknowledgments", "DELETE FROM risk_acknowledgments WHERE user_id = ?", [id]],
+    ["legal_acceptances", "DELETE FROM legal_acceptances WHERE user_id = ?", [id]],
     ["support_requests", "DELETE FROM support_requests WHERE user_id = ?", [id]],
     ["entitlements", "DELETE FROM entitlements WHERE user_id = ?", [id]],
     ["member_id_aliases", "DELETE FROM member_id_aliases WHERE new_id = ? OR old_id = ?", [id, id]],
@@ -876,6 +895,14 @@ async function membershipRoutes(request, env, url) {
     let response;
     if (route === "register" && request.method === "POST") response = await appRegister(env, body, request);
     else if (route === "age-eligibility" && request.method === "POST") response = await appAgeEligibility(request, env, body);
+    else if (route === "legal-acceptance" && (request.method === "GET" || request.method === "POST")) {
+      const legalAccount = await appAccountForRequest(request, env);
+      response = request.method === "GET"
+        ? json(await legalAcceptanceStateFor(env, legalAccount ? {id:legalAccount.user_id, member:true} : null))
+        : legalAccount
+          ? await legalAcceptanceRecord(env, {id:legalAccount.user_id, member:true, underage:!!legalAccount.underage}, body)
+          : json({error:"Sign-in required"}, 401);
+    }
     else if (route === "login" && request.method === "POST") response = await appLogin(env, body);
     else if (route === "support" && request.method === "POST") {
       response = await supportRequest(new Request(url, {method:"POST", body:JSON.stringify(body)}), env,
