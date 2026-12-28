@@ -197,7 +197,7 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         ex.scrollTop=ex.scrollHeight;
         const fr2=fin.getBoundingClientRect(),nr=nxt.getBoundingClientRect(),dr2=d.querySelector(".workout-clock").getBoundingClientRect();
         if(fr2.top<nr.bottom&&fr2.bottom>nr.top)errors.push("Finish covers Next line");
-        if(fr2.bottom>dr2.top+1)errors.push("Finish overlaps dock: "+fr2.bottom+" > "+dr2.top);
+        if(!(fr2.right<=dr2.left+1||fr2.left>=dr2.right-1||fr2.bottom<=dr2.top+1||fr2.top>=dr2.bottom-1))errors.push("Finish overlaps dock: "+JSON.stringify({finish:[fr2.left,fr2.top,fr2.right,fr2.bottom],dock:[dr2.left,dr2.top,dr2.right,dr2.bottom]}));
         if(spec.height===390){
           if(ex.getBoundingClientRect().height<110)errors.push("landscape rest card too short: "+ex.getBoundingClientRect().height+" (fault 66, main 143)");
           const notice=d.createElement("div");notice.className="clock-notice";
@@ -216,7 +216,9 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
             if(cs(finishBtn).display==="none")errors.push("bottom Finish hidden in takeover");
             if(fr.height<52)errors.push("bottom Finish under 52px: "+fr.height);
             if(parseInt(cs(finishBtn).fontWeight)<800)errors.push("bottom Finish not bold: "+cs(finishBtn).fontWeight);
-            if(fr.width<spec.width*0.7)errors.push("bottom Finish not prominent width: "+fr.width);
+            if(spec.height===390){
+              if(fr.width<120)errors.push("landscape bottom Finish too narrow: "+fr.width);
+            }else if(fr.width<spec.width*0.7)errors.push("bottom Finish not prominent width: "+fr.width);
           }
           if(d.querySelector(".cga-work-row [data-cga-finish]"))errors.push("header Finish still present");
           d.body.classList.add("cga-dock-keyboard");

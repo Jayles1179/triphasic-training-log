@@ -1952,10 +1952,10 @@ body.cga-end-summary header.top #journal-status,body.cga-end-notes header.top #j
 /* A2 (#260) mobile workout: the body is a fixed 100dvh column during a
    focused workout, so the action notice takes its own row above the workout
    and the workout panel fills the remaining height. Nothing is covered. */
-@media(max-width:600px){
-  body.cga-takeover:not(.cga-circuit)>#journal-action-dock{width:100%;padding:6px 10px 0}
-  body.journal-action-active.cga-takeover:not(.cga-circuit){display:flex;flex-direction:column}
-  body.journal-action-active.cga-takeover:not(.cga-circuit)>main.shell{flex:1 1 0;height:auto;min-height:0}
+@media(max-width:600px),(max-height:500px){
+  body.cga-takeover>#journal-action-dock{width:100%;padding:max(6px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px))}
+  body.journal-action-active.cga-takeover{display:flex;flex-direction:column}
+  body.journal-action-active.cga-takeover>main.shell{flex:1 1 0;height:auto;min-height:0}
 }
 
 /* Persistent shared workout dock (#169). The active movement remains its
@@ -2226,4 +2226,36 @@ body.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){position:stati
 body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110px) + env(safe-area-inset-bottom,0px))}
 @media(max-width:600px),(max-height:500px){
   body.cga-takeover .workout-panel.panel{padding-bottom:max(5px,env(safe-area-inset-bottom,0px))}
+}
+/* Issue #169 follow-up: landscape rest card height. FINISH WORKOUT shares
+   the dock row so the exercise region recovers the 52px row + 6px gap
+   without squeezing the top bar. */
+@media(max-height:500px){
+  body.cga-takeover:not(.cga-circuit) .workout-panel.panel{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    align-items:stretch;
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel #cga-work-bar{
+    grid-column:1/-1;grid-row:1;align-self:start;min-height:0;
+    height:auto;max-height:min(109px,30dvh);overflow:auto
+  }
+  body.cga-takeover:not(.cga-circuit) .workout-panel>.exercise:not([hidden]){grid-column:1/-1;grid-row:2}
+  body.cga-takeover:not(.cga-circuit) .workout-panel .workout-clock{grid-column:1;grid-row:3}
+  body.cga-takeover:not(.cga-circuit) .workout-panel:not(:has(>#cga-finish-bottom:not([hidden]))) .workout-clock{grid-column:1/-1}
+  body.cga-takeover:not(.cga-circuit) .workout-panel>#cga-finish-bottom:not([hidden]){
+    grid-column:2;grid-row:3;align-self:stretch;justify-self:stretch;
+    width:auto;min-width:132px;max-width:200px;margin:3px 0 0 8px;min-height:52px;
+    padding-inline:10px;white-space:nowrap;
+  }
+}
+/* Issue #169 follow-up: five summary tiles cannot fit labels at 320px.
+   Three columns keep Duration, notes and Finish on screen without shrinking type. */
+@media(max-width:340px){
+  .cga-end-notes .cga-end-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .cga-end-notes .cga-end-metric span{overflow-wrap:anywhere;letter-spacing:.02em}
+  /* Two metric rows need a shorter notes field so Duration, notes and Finish
+     stay on a 320x568 screen without scrolling. Label type stays 0.55rem. */
+  .cga-end-notes #notes{min-height:min(22dvh,140px)}
 }
