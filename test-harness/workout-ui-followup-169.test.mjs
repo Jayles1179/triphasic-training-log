@@ -372,8 +372,8 @@ test("issue 4 real Chromium: summary labels fit at 320 without shrinking type", 
       assert.equal(tile.overflow, false, tile.label + " cut off at 320");
       assert.equal(tile.font, "8.8px", tile.label + " text was shrunk to " + tile.font);
     }
-    assert.equal(measured.duration, true, "Duration tiles not visible without scrolling");
-    assert.equal(measured.notes, true, "notes field not visible without scrolling");
-    assert.equal(measured.finish, true, "Finish button not visible without scrolling");
+    assert.equal(measured.duration, true, "Duration tiles not visible without scrolling: " + JSON.stringify(measured));
+    assert.equal(measured.notes, true, "notes field not visible without scrolling: " + JSON.stringify(measured));
+    assert.equal(measured.finish, true, "Finish button not visible without scrolling: " + JSON.stringify(measured));
   });
 });

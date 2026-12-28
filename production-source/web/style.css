@@ -2255,4 +2255,7 @@ body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110p
 @media(max-width:340px){
   .cga-end-notes .cga-end-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
   .cga-end-notes .cga-end-metric span{overflow-wrap:anywhere;letter-spacing:.02em}
+  /* Two metric rows need a shorter notes field so Duration, notes and Finish
+     stay on a 320x568 screen without scrolling. Label type stays 0.55rem. */
+  .cga-end-notes #notes{min-height:min(22dvh,140px)}
 }
