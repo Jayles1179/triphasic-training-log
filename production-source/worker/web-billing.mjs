@@ -204,6 +204,8 @@ async function webBillingPublic(env, userId) {
     priceUsd:WEB_PRICE_USD, trialDays:WEB_TRIAL_DAYS,
     trialEligible, canStart:!conflict, blockedBy:conflict ?? null,
     hasSubscription:active.results.length > 0,
+    canManage:active.results.length > 0,
+    cancelAtPeriodEnd:current ? !!current.cancel_at_period_end : false,
     subscriptionId:current?.stripe_subscription_id ?? null,
     customerId:current?.stripe_customer_id ?? null,
     currentState:current ? webSubscriptionState(current) : "none"
@@ -553,6 +555,100 @@ async function appWebCheckout(request, env, row, url) {
   if (!session?.url || !session?.id) return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
   await webAudit(env, "checkout.session.created", row.user_id, session.subscription ?? null, session.id);
   return json({url:session.url, sessionId:session.id, priceUsd:config.priceUsd, trialDays:trialEligible ? config.trialDays : 0, trialEligible});
+}
+
+// ---- Customer portal, online cancellation and deletion handoff (FB-02) ----
+async function currentWebSubscription(env, userId, now = Date.now()) {
+  const {results} = await env.DB.prepare(
+    "SELECT * FROM web_subscriptions WHERE user_id = ? AND duplicate_of IS NULL").bind(userId).all();
+  let best = null, bestState = "none";
+  for (const candidate of results) {
+    const state = webSubscriptionState(candidate, now);
+    if (!best || STATE_RANK[state] > STATE_RANK[bestState]) { best = candidate; bestState = state; }
+  }
+  return best;
+}
+
+async function appWebPortal(request, env, row, url) {
+  const config = webBillingConfig(env);
+  if (!config.enabled) return json({error:"Web membership is not available yet.", code:"BILLING_UNAVAILABLE"}, 503);
+  await ensureWebBilling(env);
+  const sub = await currentWebSubscription(env, row.user_id);
+  if (!sub?.stripe_customer_id) return json({error:"No web membership was found for this account.", code:"NO_WEB_MEMBERSHIP"}, 404);
+  const origin = typeof env.WEB_PUBLIC_ORIGIN === "string" && /^https:\/\//.test(env.WEB_PUBLIC_ORIGIN)
+    ? env.WEB_PUBLIC_ORIGIN.replace(/\/+$/, "") : url.origin;
+  const entries = [["customer", sub.stripe_customer_id], ["return_url", `${origin}/subscribe`]];
+  if (env.STRIPE_PORTAL_CONFIGURATION_ID) entries.push(["configuration", env.STRIPE_PORTAL_CONFIGURATION_ID]);
+  let session;
+  try { session = await stripeRequest(env, "POST", "/v1/billing_portal/sessions", entries); }
+  catch { return json({error:"The billing portal is temporarily unavailable. Try again.", code:"PORTAL_FAILED"}, 502); }
+  if (!session?.url) return json({error:"The billing portal is temporarily unavailable. Try again.", code:"PORTAL_FAILED"}, 502);
+  await webAudit(env, "portal.session.created", row.user_id, sub.stripe_subscription_id, null);
+  return json({url:session.url});
+}
+
+async function appWebCancel(request, env, row, url) {
+  const config = webBillingConfig(env);
+  if (!config.enabled) return json({error:"Web membership is not available yet.", code:"BILLING_UNAVAILABLE"}, 503);
+  await ensureWebBilling(env);
+  const sub = await currentWebSubscription(env, row.user_id);
+  if (!sub) return json({error:"No web membership was found for this account.", code:"NO_WEB_MEMBERSHIP"}, 404);
+  const now = Date.now();
+  const state = webSubscriptionState(sub, now);
+  if (state === "cancelled_active" || sub.cancel_at_period_end) {
+    return json({cancelled:true, cancelAtPeriodEnd:true, state,
+      accessUntil:sub.current_period_end ? new Date(Number(sub.current_period_end)).toISOString() : null});
+  }
+  if (!["trial", "active", "billing_retry"].includes(state)) {
+    return json({error:"This web membership is already inactive.", code:"NOT_ACTIVE"}, 409);
+  }
+  let updated;
+  try {
+    updated = await stripeRequest(env, "POST", `/v1/subscriptions/${encodeURIComponent(sub.stripe_subscription_id)}`,
+      [["cancel_at_period_end", "true"]], `cancel-${sub.stripe_subscription_id}`);
+  } catch {
+    return json({error:"Cancellation could not be confirmed. Try again or use Manage membership.", code:"CANCEL_FAILED"}, 502);
+  }
+  if (updated?.cancel_at_period_end === false) {
+    return json({error:"Cancellation could not be confirmed. Try again or use Manage membership.", code:"CANCEL_FAILED"}, 502);
+  }
+  const periodEnd = stripePeriodEnd(updated) ?? sub.current_period_end;
+  const status = String(updated?.status ?? sub.status);
+  await env.DB.prepare(`UPDATE web_subscriptions SET status = ?, cancel_at_period_end = 1,
+      current_period_end = COALESCE(?, current_period_end), updated_at = ? WHERE stripe_subscription_id = ?`)
+    .bind(status, periodEnd, new Date().toISOString(), sub.stripe_subscription_id).run();
+  await webAudit(env, "membership.cancel.requested", row.user_id, sub.stripe_subscription_id, "period_end");
+  const refreshed = await stripeSubscriptionRow(env, sub.stripe_subscription_id);
+  return json({cancelled:true, cancelAtPeriodEnd:true, state:webSubscriptionState(refreshed, now),
+    accessUntil:periodEnd ? new Date(periodEnd).toISOString() : null});
+}
+
+// Cancel immediately before account deletion. Returns {ok:true} or
+// {ok:false, response} when the member must not lose their account yet.
+// Decide from Stripe's status: every row still open at Stripe is cancelled,
+// including disputed, refunded and duplicate rows. Only rows Stripe already
+// reports as canceled or incomplete_expired are left alone.
+async function cancelWebMembershipForDeletion(env, userId) {
+  const config = webBillingConfig(env);
+  await ensureWebBilling(env);
+  const {results} = await env.DB.prepare(
+    "SELECT * FROM web_subscriptions WHERE user_id = ?").bind(userId).all();
+  const open = results.filter(row => !["canceled", "incomplete_expired"].includes(String(row.status ?? "")));
+  if (!open.length) return {ok:true, cancelled:0};
+  if (!config.enabled) {
+    return {ok:false, response:json({error:"Your web membership could not be cancelled automatically. Contact CGA Support to cancel it before deleting your account.", code:"WEB_CANCEL_REQUIRED"}, 409)};
+  }
+  for (const row of open) {
+    try {
+      await stripeRequest(env, "DELETE", `/v1/subscriptions/${encodeURIComponent(row.stripe_subscription_id)}`);
+    } catch {
+      return {ok:false, response:json({error:"Your web membership could not be cancelled right now. Nothing was deleted — try again or contact CGA Support.", code:"WEB_CANCEL_FAILED"}, 409)};
+    }
+    await env.DB.prepare(`UPDATE web_subscriptions SET status = 'canceled', cancel_at_period_end = 1, canceled_at = ?, updated_at = ?
+        WHERE stripe_subscription_id = ?`).bind(Math.floor(Date.now() / 1000), new Date().toISOString(), row.stripe_subscription_id).run();
+    await webAudit(env, "membership.cancel.deletion", userId, row.stripe_subscription_id, "immediate");
+  }
+  return {ok:true, cancelled:open.length};
 }
 
 // ---- Consent screen (/subscribe) and webhook route -----------------------
