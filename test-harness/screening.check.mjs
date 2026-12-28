@@ -189,7 +189,7 @@ async function call(path, { method = "GET", cookie, form, jsonBody } = {}) {
   return { status: response.status, text: await response.text(), headers: response.headers };
 }
 async function createMember(name, program) {
-  const { text } = await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "create", name, program } });
+  const { text } = await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "create", adult: "1", name, program } });
   const pin = text.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
   const id = text.match(new RegExp(`Account created for ${name}`)) ? null : null;
   return pin;

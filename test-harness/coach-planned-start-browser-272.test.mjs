@@ -99,7 +99,7 @@ test("real Chromium: planned exercise list stays the same through Start for ever
     const name = `plan-${program}-${index}-${randomUUID().slice(0, 8)}@example.test`;
     const createdProgram = ["triphasic", "megan"].includes(program) ? "rpe" : program;
     const created = await send("/members", {method: "POST", cookie: owner,
-      form: {action: "create", name, program: createdProgram, all: "0"}});
+      form: {action: "create", adult: "1", name, program: createdProgram, all: "0"}});
     const html = await created.text(), pin = html.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
     assert.ok(pin, "synthetic .test account PIN issued");
     const row = db.prepare("SELECT user_id FROM accounts WHERE display_name=?").get(name);

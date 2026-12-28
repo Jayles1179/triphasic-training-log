@@ -146,7 +146,7 @@ const send = (path, options = {}) => worker.fetch(new Request(origin + path, { r
 const cookieOf = response => response.headers.getSetCookie().map(v => v.split(";")[0]).join("; ");
 const form = (path, fields, Cookie = "") => send(path, { method: "POST", headers: { Cookie, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
 const owner = cookieOf(await form("/signin", { pin: "owner-pin" }));
-const made = await (await form("/members", { action: "create", name: "Mid Switch", program: "rpe", all: "1" }, owner)).text();
+const made = await (await form("/members", { action: "create", adult: "1", name: "Mid Switch", program: "rpe", all: "1" }, owner)).text();
 const member = cookieOf(await form("/signin", { pin: made.match(/<strong>(\d{6})<\/strong>/)[1] }));
 const fixture=memberFixture(send,origin);
 const pick = async program => {const chosen=await fixture.select(member,program);check("confirmed selection "+program,chosen.status===303);return [member,cookieOf(chosen)].join("; ");};

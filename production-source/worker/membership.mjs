@@ -361,7 +361,13 @@ async function appleNotification(request, env) {
     original = String(tx.originalTransactionId);
     // A refund reversal restores access: clear the revocation Apple lifted.
     if (payload.notificationType === "REFUND_REVERSED") { delete tx.revocationDate; delete tx.revocationReason; }
-    const userId = await userForAppAccountToken(env, tx.appAccountToken);
+    let userId = await userForAppAccountToken(env, tx.appAccountToken);
+    if (userId) {
+      const owner = await env.DB.prepare("SELECT underage, age_eligible FROM accounts WHERE user_id = ?").bind(userId).first();
+      const linked = await env.DB.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").bind(original).first();
+      if (owner?.underage) userId = null; // never link a membership to an age-held account
+      else if (!linked?.user_id && owner?.age_eligible !== 1) userId = null; // unknown eligibility: store unlinked until confirmed
+    }
     try {
       await applyVerifiedTransaction(env, tx, renewal, userId, payload.signedDate);
     } catch (error) {
@@ -393,7 +399,7 @@ async function passwordHash(password, saltB64) {
 const randomB64 = size => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(size))));
 async function appAccountById(env, userId) {
   const row = await env.DB.prepare(
-    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage, session_hash, source, app_account_token, test_account FROM accounts WHERE user_id = ? AND disabled = 0")
+    "SELECT user_id, program, display_name, birth_year, screen_status, screened_at, coach_cleared, underage, age_eligible, adult_attested_at, session_hash, source, app_account_token, test_account FROM accounts WHERE user_id = ? AND disabled = 0")
     .bind(userId).first();
   return row;
 }
@@ -419,6 +425,59 @@ async function sessionPayload(env, row) {
 }
 const REGISTER_WINDOW_MS = 60 * 60 * 1000;
 const REGISTER_MAX_PER_WINDOW = 10;
+// Adult-first entry (Issue #294): a neutral yes/no age-eligibility check runs
+// before any registration field is collected and before any trial or
+// purchase offer. A passing anonymous check returns a short-lived signed
+// token (no date of birth, no ID, no stored personal data); registration
+// refuses a missing, forged, expired or negative answer. Signed-in legacy
+// accounts confirm eligibility prospectively (recorded now, never backdated)
+// before a new membership offer. Existing members keep access, support,
+// cancellation and deletion.
+const AGE_ELIGIBILITY_TTL_MS = 15 * 60 * 1000;
+async function ageEligibilityToken(env, now = Date.now()) {
+  const payload = base64url(textEncoder.encode(JSON.stringify({kind:"age-eligible", iat:now,
+    exp:now + AGE_ELIGIBILITY_TTL_MS, n:base64url(crypto.getRandomValues(new Uint8Array(12)))})));
+  return payload + "." + await sessionCookieValue(env.SESSION_SECRET, "age-eligibility:" + payload);
+}
+async function validAgeEligibilityToken(env, token, now = Date.now()) {
+  if (typeof token !== "string" || token.length > 1024 || !env.SESSION_SECRET) return false;
+  const dot = token.lastIndexOf(".");
+  if (dot <= 0 || dot === token.length - 1) return false;
+  const payload = token.slice(0, dot), signature = token.slice(dot + 1);
+  if (!constantTimeEqual(signature, await sessionCookieValue(env.SESSION_SECRET, "age-eligibility:" + payload))) return false;
+  try {
+    const data = JSON.parse(new TextDecoder().decode(b64urlToBytes(payload)));
+    return data?.kind === "age-eligible" && Number.isFinite(data.iat) && Number.isFinite(data.exp) &&
+      data.exp - data.iat === AGE_ELIGIBILITY_TTL_MS && data.exp > now;
+  } catch { return false; }
+}
+// POST /api/app/age-eligibility — neutral question: are you 18 or older?
+// Anonymous call (before registration): {eligible:true} -> signed token.
+// Signed-in call (legacy account before a new purchase): {eligible:true}
+// records age_eligible and adult_attested_at now; a signed-in "under 18"
+// answer applies the existing #264 age-gate hold and clears any attestation.
+// No date of birth or ID.
+async function appAgeEligibility(request, env, body) {
+  if (request.headers.has("Authorization")) {
+    const row = await appAccountForRequest(request, env);
+    if (!row) return json({error:"Sign-in required"}, 401);
+    if (row.underage) return json({error:"Account held by the age gate", code:"AGE_GATE_HOLD"}, 403);
+    if (body?.eligible === false) {
+      await env.DB.prepare("UPDATE accounts SET underage = 1, age_eligible = 0, adult_attested_at = NULL WHERE user_id = ?")
+        .bind(row.user_id).run();
+      return json({eligible:false, adultsOnly:true});
+    }
+    if (body?.eligible !== true) return json({error:"Answer the age question to continue.", code:"AGE_UNKNOWN"}, 400);
+    await env.DB.prepare("UPDATE accounts SET age_eligible = 1, adult_attested_at = ? WHERE user_id = ? AND underage = 0")
+      .bind(new Date().toISOString(), row.user_id).run();
+    return json({eligible:true, recorded:true});
+  }
+  if (body?.eligible === false) return json({eligible:false, adultsOnly:true});
+  if (body?.eligible !== true) return json({error:"Answer the age question to continue.", code:"AGE_UNKNOWN"}, 400);
+  const now = Date.now();
+  return json({eligible:true, token:await ageEligibilityToken(env, now),
+    expiresAt:new Date(now + AGE_ELIGIBILITY_TTL_MS).toISOString()});
+}
 async function registerRateLimited(request, env, now = Date.now()) {
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip || !env.SESSION_SECRET) return false;
@@ -440,6 +499,12 @@ async function appRegister(env, body, request) {
     try { limited = await registerRateLimited(request, env); } catch { limited = false; }
     if (limited) return new Response(JSON.stringify({error:"Too many registration attempts. Try again later."}), {status:429, headers:{"Cache-Control":"private, no-store", "Content-Type":"application/json", "Retry-After":String(REGISTER_WINDOW_MS / 1000)}});
   }
+  // Adult eligibility first: no email, name or password is processed or
+  // stored before the eligibility token is verified, and a direct route
+  // without one is refused the same way as an under-18 or unknown answer.
+  if (!await validAgeEligibilityToken(env, body?.ageEligibilityToken)) {
+    return json({error:"Confirm you are 18 or older to create an account.", code:"AGE_ELIGIBILITY_REQUIRED"}, 403);
+  }
   const email = normalEmail(body?.email);
   const password = typeof body?.password === "string" ? body.password : "";
   const name = typeof body?.name === "string" ? body.name.trim().slice(0, 60) : "";
@@ -455,10 +520,10 @@ async function appRegister(env, body, request) {
   // pin_hash must be unique and never match a real PIN: app accounts sign
   // in with email + password, so the stored value is an unusable HMAC.
   await env.DB.prepare(`INSERT INTO accounts (user_id, pin_hash, session_hash, program, display_name,
-      created_at, disabled, source, app_account_token, test_account) VALUES (?, ?, ?, '', ?, ?, 0, 'app', ?, ?)`)
+      created_at, disabled, source, app_account_token, test_account, age_eligible, adult_attested_at) VALUES (?, ?, ?, '', ?, ?, 0, 'app', ?, ?, 1, ?)`)
     .bind(id, await sessionCookieValue(env.SESSION_SECRET, "nopin:" + crypto.randomUUID()),
       await sessionCookieValue(env.SESSION_SECRET, `session:${id}:${crypto.randomUUID()}`),
-      name, now, token, isTestEmail(email) ? 1 : 0).run();
+      name, now, token, isTestEmail(email) ? 1 : 0, now).run();
   await env.DB.prepare("INSERT INTO app_logins (user_id, email, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)")
     .bind(id, email, await passwordHash(password, salt), salt, now).run();
   return json(await sessionPayload(env, await appAccountById(env, id)), 201);
@@ -641,7 +706,7 @@ async function appMe(env, row) {
   const login = await env.DB.prepare("SELECT email FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
   return json({
     account:{id:row.user_id, name:row.display_name, email:login?.email ?? null, source:row.source,
-      underage:!!row.underage, screening:row.screen_status ?? "unscreened"},
+      underage:!!row.underage, ageEligible:row.age_eligible === 1, screening:row.screen_status ?? "unscreened"},
     appAccountToken:row.app_account_token,
     membership:await membershipFor(env, row.user_id),
     homeProgram:memberProgram(row.program) ? row.program : null,
@@ -651,6 +716,11 @@ async function appMe(env, row) {
   });
 }
 async function appTransactions(env, row, body) {
+  // Membership entry: an account on the age-gate hold is never offered or
+  // granted a membership. A legacy account with unknown eligibility may still
+  // restore an existing verified purchase, but a new purchase or trial needs
+  // the explicit prospective eligibility confirmation first.
+  if (row.underage) return json({error:"Account held by the age gate", code:"AGE_GATE_HOLD"}, 403);
   const list = Array.isArray(body?.signedTransactions) ? body.signedTransactions.slice(0, 20) : [];
   if (!list.length) return json({error:"No transactions"}, 400);
   const roots = trustedAppleRoots(env);
@@ -663,6 +733,11 @@ async function appTransactions(env, row, body) {
     // belonging to someone else is never accepted.
     if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== row.app_account_token) {
       return json({error:"This Apple subscription is already linked to a different CGA account."}, 409);
+    }
+    const existing = await env.DB.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?")
+      .bind(String(tx.originalTransactionId)).first();
+    if (!row.age_eligible && !existing?.user_id) {
+      return json({error:"Confirm you are 18 or older before starting a membership.", code:"AGE_ELIGIBILITY_REQUIRED"}, 403);
     }
     try { await applyVerifiedTransaction(env, tx, null, row.user_id, tx.signedDate); }
     catch (error) { return json({error:error.status ? error.message : "Request could not be completed."}, error.status ?? 500); }
@@ -769,6 +844,7 @@ async function membershipRoutes(request, env, url) {
     }
     let response;
     if (route === "register" && request.method === "POST") response = await appRegister(env, body, request);
+    else if (route === "age-eligibility" && request.method === "POST") response = await appAgeEligibility(request, env, body);
     else if (route === "login" && request.method === "POST") response = await appLogin(env, body);
     else if (route === "support" && request.method === "POST") {
       response = await supportRequest(new Request(url, {method:"POST", body:JSON.stringify(body)}), env,

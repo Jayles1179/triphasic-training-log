@@ -37,7 +37,7 @@ async function login(pin) {
 const owner = await login(env.APP_PIN);
 const tone = await login(env.MEGAN_PIN);
 async function create(name, program) {
-  const response = await form("/members",{action:"create",name,program},owner);
+  const response = await form("/members",{action:"create", adult: "1",name,program},owner);
   const pin = (await response.text()).match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
   assert.ok(pin);
   const row = database.prepare("SELECT user_id FROM accounts WHERE display_name = ?").get(name);

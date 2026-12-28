@@ -58,7 +58,7 @@ const signIn=async pin=>{
 };
 const owner=await signIn(env.APP_PIN);
 async function member(name,all=true){
- const response=await send("/members",{method:"POST",cookie:owner,form:{action:"create",name,program:"rpe",all:all?"1":"0"}});
+ const response=await send("/members",{method:"POST",cookie:owner,form:{action:"create", adult: "1",name,program:"rpe",all:all?"1":"0"}});
  const html=await response.text(),pin=html.match(/<strong>(\d{6})<\/strong>/)?.[1];
  assert.ok(pin,"synthetic account created");
  const id=db.prepare("SELECT user_id FROM accounts WHERE display_name=?").get(name)?.user_id;

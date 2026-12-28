@@ -146,12 +146,12 @@ try {
   const jason = await signin("jason-pin");
   const station = await (await get("/members", jason)).text();
   check("(c) the station's create form offers every program, ticked by default", station.includes('name="all" value="1" checked'));
-  const created = await (await postMembers(jason, { action: "create", name: "Sam Sprint", program: "ignition", all: "1" })).text();
+  const created = await (await postMembers(jason, { action: "create", adult: "1", name: "Sam Sprint", program: "ignition", all: "1" })).text();
   const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   check("(c) a new member gets every program, with their starting program as home",
     grantsOf(idOf("Sam Sprint")).join() === sorted && database.prepare("SELECT program FROM accounts WHERE user_id = '" + idOf("Sam Sprint") + "'").get().program === "ignition");
   check("(c) the notice says every program", created.includes("with every program"));
-  await postMembers(jason, { action: "create", name: "Pat One", program: "rpe" });
+  await postMembers(jason, { action: "create", adult: "1", name: "Pat One", program: "rpe" });
   check("(c) clearing the box still creates a one-program member", grantsOf(idOf("Pat One")).join() === "rpe");
   const pat = await signin(await (async () => {
     const reissue = await (await postMembers(jason, { action: "newpin", user_id: idOf("Pat One") })).text();

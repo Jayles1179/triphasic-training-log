@@ -29,8 +29,14 @@ const call = async (path, init = {}) => {
   const r = await worker.fetch(new Request("https://app.cgaathletics.fit" + path, { ...init, headers: { "Content-Type": "application/json", Origin: "capacitor://localhost", ...(init.headers ?? {}) } }), env);
   return r.headers.get("content-type")?.includes("json") ? r.json() : r;
 };
+// Adult eligibility first: the neutral check returns the short-lived token
+// required by server registration before any contact details are stored.
+const register = async body => {
+  const age = await call("/api/app/age-eligibility", { method: "POST", body: JSON.stringify({ eligible: true }) });
+  return call("/api/app/register", { method: "POST", body: JSON.stringify({ ...body, ageEligibilityToken: age.token }) });
+};
 // demo member
-const reg = await call("/api/app/register", { method: "POST", body: JSON.stringify({ email: "demo@screens.test", password: "demo-pass-1", name: "Alex" }) });
+const reg = await register({ email: "demo@screens.test", password: "demo-pass-1", name: "Alex" });
 const auth = { Authorization: "Bearer " + reg.token };
 const now = Date.now();
 await call("/api/app/transactions", { method: "POST", headers: auth, body: JSON.stringify({ signedTransactions: [signJws({ transactionId: "1", originalTransactionId: "1", bundleId: "fit.cgaathletics.app", productId: "fit.cgaathletics.membership.monthly", purchaseDate: now - 2 * 86400000, expiresDate: now + 5 * 86400000, offerType: 1, appAccountToken: reg.appAccountToken, environment: "Sandbox", signedDate: now }, chain)] }) });
@@ -139,7 +145,7 @@ await trainScreen("04-exercise-tracking.png", "#workouts", async page => {
 // 6 Progress
 await trainScreen("06-progress.png", "#progress");
 // 7 Seven-day trial (new customer, eligible)
-const fresh = await call("/api/app/register", { method: "POST", body: JSON.stringify({ email: "new@screens.test", password: "demo-pass-2", name: "Sam" }) });
+const fresh = await register({ email: "new@screens.test", password: "demo-pass-2", name: "Sam" });
 await appScreen("07-free-week.png", fresh.token);
 // also the Profile (membership controls) for the review notes
 await appScreen("08-profile.png", reg.token, async page => { await page.evaluate(() => profile()); await page.waitForTimeout(600); });

@@ -138,7 +138,7 @@ test("a member issued after Batch 3 gets no move script", async () => {
   const owner = response.headers.get("set-cookie").split(";")[0];
   const created = await (await app("/members", { method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: owner, Origin: "https://app.cgaathletics.fit" },
-    body: new URLSearchParams({ action: "create", name: "New Nat", program: "rpe" }) })).text();
+    body: new URLSearchParams({ action: "create", adult: "1", name: "New Nat", program: "rpe" }) })).text();
   const pin = created.match(/<strong>(\d{6})<\/strong>/)[1];
   const nat = (await app("/signin", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ pin }) })).headers.get("set-cookie").split(";")[0];

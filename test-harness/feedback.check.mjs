@@ -246,7 +246,8 @@ let fbMembers = 0, fbFinishedClock = 0;
 async function fbMember() {
   fbMembers++;
   const email = `fb${fbMembers}@example.com`;
-  const reg = await wcall("/api/app/register", { method: "POST", body: { email, password: "strong-pass-1", name: "FB" } });
+  const age = await wcall("/api/app/age-eligibility", { method: "POST", body: { eligible: true } });
+  const reg = await wcall("/api/app/register", { method: "POST", body: { email, password: "strong-pass-1", name: "FB", ageEligibilityToken: age.data?.token } });
   const signin = await wcall("/signin", { method: "POST", form: { email, password: "strong-pass-1" } });
   const cookie = signin.cookies.find(c => c.startsWith("triphasic_session="))?.split(";")[0];
   const userId = db2.prepare("SELECT user_id FROM app_logins WHERE email = ?").get(email)?.user_id;

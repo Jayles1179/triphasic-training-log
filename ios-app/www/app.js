@@ -17,7 +17,7 @@ const cap = window.Capacitor;
 const native = cap?.isNativePlatform?.() ? cap.Plugins : null;
 const store = native?.CGANative ?? null;
 const app = document.getElementById("app");
-const S = { token: null, me: null, product: null, answers: {}, step: 0, result: null };
+const S = { token: null, me: null, product: null, answers: {}, step: 0, result: null, ageToken: null };
 
 // ---------- small helpers ----------
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -34,9 +34,9 @@ async function prefSet(key, value) {
   if (native?.Preferences) return value === null ? native.Preferences.remove({ key }) : native.Preferences.set({ key, value });
   return value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value);
 }
-async function api(path, { method = "GET", body } = {}) {
+async function api(path, { method = "GET", body, auth = true } = {}) {
   const headers = { "Content-Type": "application/json" };
-  if (S.token) headers.Authorization = "Bearer " + S.token;
+  if (auth && S.token) headers.Authorization = "Bearer " + S.token;
   let response;
   try {
     response = await fetch(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -44,11 +44,15 @@ async function api(path, { method = "GET", body } = {}) {
     throw new Error("No connection. Check your internet and try again.");
   }
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401 && S.token && !["/api/app/login", "/api/app/delete"].includes(path)) {
+  if (response.status === 401 && auth && S.token && !["/api/app/login", "/api/app/delete"].includes(path)) {
     await signOut(false);
     throw new Error("Please sign in again.");
   }
-  if (!response.ok) throw new Error(data.error || "Something went wrong. Try again.");
+  if (!response.ok) {
+    const error = new Error(data.error || "Something went wrong. Try again.");
+    error.code = data.code || ""; error.status = response.status;
+    throw error;
+  }
   return data;
 }
 function openExternal(url) { window.open(url, "_blank"); }
@@ -122,7 +126,41 @@ function welcome() {
   </div>
   <p class="fine">Where Strength Finds Purpose.</p>`);
 }
+// ---------- adult eligibility (Issue #294) ----------
+// A neutral yes/no check runs before the signup form is shown, so no name,
+// email or password is collected from a minor or an unknown answer, and no
+// trial or purchase offer is shown before eligibility. The server issues a
+// short-lived signed token for the registration request; no date of birth or
+// ID is collected.
+function ageCheck(error = "") {
+  show(`<button class="back" data-go="welcome">‹ Back</button>
+  <p class="eyebrow">Before you start</p>
+  <h1 tabindex="-1">Are you 18 or older?</h1>
+  <p>CGA Athletics accounts are for people 18 and older. This answer is only used to check eligibility.</p>
+  ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
+  <div class="stack">
+    <button class="button" id="age-yes">Yes, I am 18 or older</button>
+    <button class="button secondary" id="age-no">No, I am under 18</button>
+    <button class="button quiet" id="age-unsure">I’m not sure</button>
+  </div>
+  ${linksHTML()}`);
+}
+function ageIneligible() {
+  show(`<button class="back" data-go="welcome">‹ Back</button>
+  <h1 tabindex="-1">Adults only, for now</h1>
+  <p>CGA Athletics accounts and memberships are for people 18 and older. No account was created and nothing you entered was saved.</p>
+  <p><a href="${LINKS.support}" target="_blank" rel="noopener">Contact CGA Support</a></p>`);
+}
+async function confirmAge() {
+  try {
+    const result = await api("/api/app/age-eligibility", { method: "POST", body: { eligible: true }, auth: false });
+    if (!result?.eligible || !result.token) return ageIneligible();
+    S.ageToken = result.token;
+    return signup();
+  } catch (error) { return ageCheck(error.message); }
+}
 function signup(error = "") {
+  if (!S.ageToken) return ageCheck();
   show(`<button class="back" data-go="welcome">‹ Back</button>
   <p class="eyebrow">Step 1 of 3</p><h1 tabindex="-1">Create your account</h1>
   <p>Your account keeps your program and every workout safe — on any device.</p>
@@ -148,7 +186,40 @@ function signin(error = "") {
   </form>
   ${linksHTML(`<a href="${LINKS.support}" target="_blank" rel="noopener">Forgot password?</a>`)}`);
 }
+function memberAgeCheck(error = "") {
+  show(`<button class="back" data-go="profile">‹ Profile</button>
+  <p class="eyebrow">Before you continue</p>
+  <h1 tabindex="-1">Are you 18 or older?</h1>
+  <p>CGA Athletics memberships are for people 18 and older. This answer is saved with your account.</p>
+  ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
+  <div class="stack">
+    <button class="button" id="member-age-yes">Yes, I am 18 or older</button>
+    <button class="button quiet" data-go="profile">Not now</button>
+  </div>`);
+}
+async function confirmMemberAge() {
+  try {
+    await api("/api/app/age-eligibility", { method: "POST", body: { eligible: true } });
+    await refreshMe();
+    return paywall();
+  } catch (error) {
+    if (error.status === 401) return welcome();
+    toast(error.message);
+    return profile();
+  }
+}
 async function paywall({ fromProfile = false } = {}) {
+  const account = S.me?.account;
+  if (account?.underage) {
+    show(`<p class="eyebrow">Membership</p><h1 tabindex="-1">Adults only, for now</h1>
+    <p>Your account is on hold because CGA Athletics memberships are for people 18 and older. No purchase is offered here.</p>
+    <div class="spacer"></div><button class="button secondary" data-go="profile">Go to Profile</button>
+    <p class="fine"><a href="${LINKS.support}" target="_blank" rel="noopener">Contact CGA Support</a> about your account, subscription or deletion.</p>`);
+    return;
+  }
+  // Legacy account without an eligibility record: ask before any price, trial
+  // or purchase button is shown. No retroactive attestation is assumed.
+  if (account && account.ageEligible === false) return memberAgeCheck();
   show(`<p class="eyebrow">Loading membership…</p>`);
   const product = await loadProduct();
   const m = S.me?.membership;
@@ -411,7 +482,7 @@ async function profile() {
     <div class="card">
       <div class="row"><h2 style="margin:0">Membership</h2>${line.pill}</div>
       <p style="margin:8px 0 0">${esc(line.text)}</p>
-      ${m.entitled ? "" : '<button class="button" style="margin-top:12px" data-go="paywall-profile">' + (m.state === "none" ? "Start my membership" : "Reactivate membership") + "</button>"}
+      ${m.entitled || me.account.underage ? "" : '<button class="button" style="margin-top:12px" data-go="paywall-profile">' + (m.state === "none" ? "Start my membership" : "Reactivate membership") + "</button>"}
     </div>
     ${trialJourney(m)}
     <div class="card">
@@ -424,7 +495,7 @@ async function profile() {
     <div class="menu">
       ${a ? '<button data-step="0"><span>Retake assessment<small>Update your goals, schedule or equipment</small></span><span class="chev">›</span></button>' : ""}
       <button id="manage"><span>Manage Subscription<small>Change or cancel through Apple</small></span><span class="chev">›</span></button>
-      <button id="restore"><span>Restore Purchases</span><span class="chev">›</span></button>
+      ${me.account.underage ? "" : '<button id="restore"><span>Restore Purchases</span><span class="chev">›</span></button>'}
       <button id="rate"><span>⭐ Rate CGA Athletics<small>Help us improve the training experience.</small></span><span class="chev">›</span></button>
       ${native?.LocalNotifications ? `<label class="switch" style="min-height:54px;padding:10px 16px;background:var(--surface);color:var(--ink);font-size:16px">Free-week reminders<input type="checkbox" id="reminders" ${reminders ? "checked" : ""}></label>` : ""}
     </div>
@@ -465,7 +536,7 @@ app.addEventListener("click", async event => {
   if (target.dataset.pick !== undefined) return pick(target.dataset.pick);
   if (target.dataset.step !== undefined) { const n = Number(target.dataset.step); return n < 0 ? profile() : assessment(n); }
   if (go === "welcome") return welcome();
-  if (go === "signup") return signup();
+  if (go === "signup") return ageCheck();
   if (go === "signin") return signin();
   if (go === "profile") return profile();
   if (go === "paywall") return paywall();
@@ -473,6 +544,9 @@ app.addEventListener("click", async event => {
   if (go === "delete") return deleteScreen();
   switch (target.id) {
     case "next": return nextQuestion();
+    case "age-yes": return confirmAge();
+    case "age-no": case "age-unsure": return ageIneligible();
+    case "member-age-yes": return confirmMemberAge();
     case "buy": return buy();
     case "restore": return restore();
     case "train": return openTraining();
@@ -499,7 +573,8 @@ app.addEventListener("submit", async event => {
   button.disabled = true;
   try {
     if (event.target.id === "signup-form") {
-      const session = await api("/api/app/register", { method: "POST", body: form });
+      const session = await api("/api/app/register", { method: "POST", body: { ...form, ageEligibilityToken: S.ageToken } });
+      S.ageToken = null;
       S.token = session.token; await prefSet("cga.token", S.token);
       await refreshMe();
       await paywall();
@@ -519,7 +594,10 @@ app.addEventListener("submit", async event => {
         <button class="button secondary" id="manage">Manage Subscription</button><button class="button quiet" data-go="welcome">Done</button>`);
     }
   } catch (error) {
-    if (event.target.id === "signup-form") signup(error.message);
+    if (event.target.id === "signup-form") {
+      if (error.code === "AGE_ELIGIBILITY_REQUIRED") { S.ageToken = null; ageCheck("Your age check expired. Please answer again."); }
+      else signup(error.message);
+    }
     else if (event.target.id === "signin-form") signin(error.message);
     else deleteScreen(error.message);
   }
@@ -534,6 +612,7 @@ app.addEventListener("submit", async event => {
   try { await refreshMe(); } catch { /* offline: Profile retries */ }
   if (!S.me) return welcome();
   if (location.hash === "#profile") { history.replaceState(null, "", location.pathname); return profile(); }
+  if (S.me.account?.underage) return profile();
   if (S.me.membership.entitled && S.me.assessment && !S.me.assessment.underage) return profile();
   if (!S.me.membership.entitled && S.me.membership.state === "none") return paywall();
   if (!S.me.assessment) return assessment();

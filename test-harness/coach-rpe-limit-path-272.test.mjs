@@ -52,7 +52,7 @@ async function createMember(program, {screened = true, birthYear = 1990} = {}) {
   // that same synthetic in-memory account so /api/journal and /api/trainer
   // serve the real Tone program.
   const createdProgram = program === "megan" ? "rpe" : program;
-  const created = await form("/members", {action: "create", name, program: createdProgram}, owner);
+  const created = await form("/members", {action: "create", adult: "1", name, program: createdProgram}, owner);
   const html = await created.text();
   const pin = html.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
   assert.ok(pin, "member PIN issued");

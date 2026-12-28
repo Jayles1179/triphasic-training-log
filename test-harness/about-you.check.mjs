@@ -110,7 +110,7 @@ async function call(path, { method = "GET", cookie, form, jsonBody, referer } = 
   return { status: response.status, text: await response.text(), headers: response.headers };
 }
 async function member(name, program) {
-  const { text } = await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "create", name, program } });
+  const { text } = await call("/members", { method: "POST", cookie: jasonCookie, form: { action: "create", adult: "1", name, program } });
   const pin = text.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
   const response = await call("/signin", { method: "POST", form: { pin } });
   const value = (response.headers.get("set-cookie") ?? "").match(/triphasic_session=([^;]+)/)?.[1];

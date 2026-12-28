@@ -309,7 +309,7 @@ try {
 
   // (f) Home symmetry: an Athlete-first member's bare row is Athlete's.
   const created = await (await postMembers(jason.cookie,
-    { action: "create", name: "Pat Second", program: "athlete" })).text();
+    { action: "create", adult: "1", name: "Pat Second", program: "athlete" })).text();
   const patPin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   let pat = await signin(patPin);
   check("(f) the Athlete-first member writes under the bare account id",
@@ -330,7 +330,7 @@ try {
   const jasonPicker = await fetch(origin + "/programs", { headers: { Cookie: jason.cookie }, redirect: "manual" });
   check("(g) Jason's /programs folds straight back to the app",
     [302, 303].includes(jasonPicker.status) && (jasonPicker.headers.get("location") ?? "").endsWith("/"));
-  const soloCreated = await (await postMembers(jason.cookie, { action: "create", name: "Solo One" })).text();
+  const soloCreated = await (await postMembers(jason.cookie, { action: "create", adult: "1", name: "Solo One" })).text();
   const soloPin = soloCreated.match(/<strong>(\d{6})<\/strong>/)?.[1];
   const solo = await signin(soloPin);
   const soloShell = await (await getRoot(solo.cookie, programCookieFor(idOf("Solo One"), "athlete"))).text();
