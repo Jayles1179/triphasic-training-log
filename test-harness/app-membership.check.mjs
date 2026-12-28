@@ -429,6 +429,8 @@ check("N1 ambiguous records: opening the app leaves the bare journal and unset h
   database.prepare("SELECT data FROM training_logs WHERE user_id = ?").get(C3.account.id).data === c3Log);
 
 // ---- (g) deletion ----
+database.exec("CREATE TABLE IF NOT EXISTS pivot_events (user_id TEXT NOT NULL, event_id TEXT NOT NULL)");
+database.prepare("INSERT INTO pivot_events (user_id, event_id) VALUES (?, ?)").run(A.account.id, "11111111-1111-4111-8111-111111111111");
 check("delete with a wrong password is refused", (await call("/api/app/delete", { method: "POST", token: A.token, body: { password: "wrong-one" } })).status === 401);
 const del = await call("/api/app/delete", { method: "POST", token: A.token, body: { password: "strong-pass-1" } });
 check("account deletion succeeds and says Apple subscription is not cancelled", del.status === 200 && del.data.deleted && del.data.note.includes("does not cancel"));
@@ -436,7 +438,8 @@ check("deletion removes the account, login and training records",
   !database.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(A.account.id) &&
   !database.prepare("SELECT 1 FROM app_logins WHERE user_id = ?").get(A.account.id) &&
   !database.prepare("SELECT 1 FROM training_logs WHERE user_id LIKE ?").get(A.account.id + "%") &&
-  !database.prepare("SELECT 1 FROM onboarding_assessments WHERE user_id = ?").get(A.account.id));
+  !database.prepare("SELECT 1 FROM onboarding_assessments WHERE user_id = ?").get(A.account.id) &&
+  !database.prepare("SELECT 1 FROM pivot_events WHERE user_id = ?").get(A.account.id));
 check("deletion keeps the verified subscription row, unlinked", sub() && sub().user_id === null);
 check("deleted account can no longer sign in", (await call("/api/app/login", { method: "POST", body: { email: "alex@example.com", password: "strong-pass-1" } })).status === 401);
 check("the old token is dead", (await call("/api/app/me", { token: A.token })).status === 401);
