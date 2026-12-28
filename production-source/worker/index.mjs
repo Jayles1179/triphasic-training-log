@@ -2325,13 +2325,9 @@ footer a{color:var(--cga-accent)}
 </dl>
 </div>
 <div class="card">
-<h3><span>03</span>FURNACE</h3>
-<p>Total-body circuits against the clock — AMRAP, EMOM, for-time and interval formats built from light dumbbells, kettlebells, bodyweight work and jumps. The readiness check-in sets the tier, and the tier sets the clock: 20, 15 or 10 minutes. Every circuit keeps score, so when it comes around again, the mark to beat is your own.</p>
-<dl class="facts">
-<div><dt>Built around</dt><dd>The clock &amp; the score</dd></div>
-<div><dt>Sessions</dt><dd>10–20 min, 3–5 a week</dd></div>
-<div><dt>Extras</dt><dd>A different circuit every session</dd></div>
-</dl>
+<h3><span>03</span>ALLOY</h3>
+<p>Strength and fitness together over eight weeks. Each session pairs a heavy lift and power work with a short cardio finisher, plus a readiness-scaled engine day — the Norwegian 4×4 when fresh, Zone 2 when middling, an easy session when running low. Weeks 4 and 8 unload.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Hybrid strength + engine</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–55 min</dd></div><div><dt>Extras</dt><dd>Readiness-scaled engine day</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>04</span>Tempered</h3>
@@ -2343,24 +2339,28 @@ footer a{color:var(--cga-accent)}
 </dl>
 </div>
 <div class="card">
-<h3><span>05</span>Functional Performance</h3>
+<h3><span>05</span>FURNACE</h3>
+<p>Total-body circuits against the clock — AMRAP, EMOM, for-time and interval formats built from light dumbbells, kettlebells, bodyweight work and jumps. The readiness check-in sets the tier, and the tier sets the clock: 20, 15 or 10 minutes. Every circuit keeps score, so when it comes around again, the mark to beat is your own.</p>
+<dl class="facts">
+<div><dt>Built around</dt><dd>The clock &amp; the score</dd></div>
+<div><dt>Sessions</dt><dd>10–20 min, 3–5 a week</dd></div>
+<div><dt>Extras</dt><dd>A different circuit every session</dd></div>
+</dl>
+</div>
+<div class="card">
+<h3><span>06</span>COBALT</h3>
+<p>Build muscle over eight weeks with three full-body sessions where every exercise loads the muscle in its stretched position, at most three sets, and more legs and back than mirror muscles. An easy Zone 2 day supports recovery between muscle days.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Stretch-focused muscle building</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–50 min</dd></div><div><dt>Extras</dt><dd>Easy Zone 2 cardio day</dd></div></dl>
+</div>
+<div class="card">
+<h3><span>07</span>Functional Performance</h3>
 <p>Eight weeks of single-leg strength, movement quality, athletic power and trunk stability, with effort scaled to your readiness. Three full-body sessions and optional conditioning each week.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
 </div>
 <div class="card">
-<h3><span>06</span>Foundry Strength</h3>
+<h3><span>08</span>Foundry Strength</h3>
 <p>Start here if you’re new to lifting or getting back to it. Build full-body strength over eight weeks with two nonconsecutive sessions per week, an optional third, and effort scaled to your readiness.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Time-efficient strength</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 15–30 min</dd></div><div><dt>Extras</dt><dd>Optional easy conditioning</dd></div></dl>
-</div>
-<div class="card">
-<h3><span>07</span>ALLOY</h3>
-<p>Strength and fitness together over eight weeks. Each session pairs a heavy lift and power work with a short cardio finisher, plus a readiness-scaled engine day — the Norwegian 4×4 when fresh, Zone 2 when middling, an easy session when running low. Weeks 4 and 8 unload.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Hybrid strength + engine</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–55 min</dd></div><div><dt>Extras</dt><dd>Readiness-scaled engine day</dd></div></dl>
-</div>
-<div class="card">
-<h3><span>08</span>IGNITION</h3>
-<p>Develop strength and explosive intent through paired sets: a controlled strength lift followed by a speed movement, with full recovery between them. Eight weeks, readiness-scaled; weeks 4 and 8 unload.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 25–55 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>09</span>PULSE</h3>
@@ -2368,9 +2368,9 @@ footer a{color:var(--cga-accent)}
 <dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 25–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
 </div>
 <div class="card">
-<h3><span>10</span>COBALT</h3>
-<p>Build muscle over eight weeks with three full-body sessions where every exercise loads the muscle in its stretched position, at most three sets, and more legs and back than mirror muscles. An easy Zone 2 day supports recovery between muscle days.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Stretch-focused muscle building</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–50 min</dd></div><div><dt>Extras</dt><dd>Easy Zone 2 cardio day</dd></div></dl>
+<h3><span>10</span>IGNITION</h3>
+<p>Develop strength and explosive intent through paired sets: a controlled strength lift followed by a speed movement, with full recovery between them. Eight weeks, readiness-scaled; weeks 4 and 8 unload.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 25–55 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
 </div>
 <footer>
 <p class="brandline">CGA ATHLETICS</p>
