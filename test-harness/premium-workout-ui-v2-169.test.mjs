@@ -69,8 +69,8 @@ test("Claude FAIL d16b526b: summary Duration uses running elapsed, never dash",(
     clockText:sec=>Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"),
     circuitElapsedMs:r=>(r.circuitElapsedMs??0)+(r.circuitStartedAt?425000:0),dashLb:v=>String(v)});
   vm.runInContext(app.slice(app.indexOf("function cgaEndSummaryMetrics("),app.indexOf("function cgaPaintEndFlow("))+";this.metrics=cgaEndSummaryMetrics;",c);
-  assert.deepEqual(c.metrics({sets:{},workoutStartedAt:Date.now()-754000}).metrics[0],["Duration","12:34","blue"],"running workout");
-  assert.deepEqual(c.metrics({sets:{},circuitStartedAt:Date.now()-425000}).metrics[0],["Duration","7:05","blue"],"running circuit");
+  assert.equal(c.metrics({sets:{},workoutStartedAt:Date.now()-754000}).metrics[0].join("|"),"Duration|12:34|blue","running workout");
+  assert.equal(c.metrics({sets:{},circuitStartedAt:Date.now()-425000}).metrics[0].join("|"),"Duration|7:05|blue","running circuit");
   assert.equal(c.metrics({sets:{}}).metrics[0][1],"—","not started stays dash");
   assert.match(css,/html\[data-program="megan"\] \.workout-panel \.set-card\.up-next :is\(\.cga-rpe-question strong,\.cga-rpe-picker \.cga-rpe-plain,\.inline-demo \.cga-demo-origin\)\{color:#2E2235\}/,"exact Tone AA rule");
   assert.match(css,/#92400E/,"above-limit amber kept");
