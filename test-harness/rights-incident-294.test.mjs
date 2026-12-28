@@ -140,6 +140,10 @@ test("synthetic accounts: app self-service deletion, coach-issued support path, 
       contact: "rights@example.test", topic: "privacy", message: "Synthetic copy request" } });
     assert.equal(support.status, 200);
     assert.equal(database.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE user_id = ?").get(app.account.id).n, 1);
+    const publicSupport = await apexCall("/support", { method: "POST", form: {
+      contact: "  Rights@Example.TEST  ", topic: "privacy", message: "Synthetic public support" } });
+    assert.equal(publicSupport.status, 303);
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE user_id IS NULL AND lower(trim(contact)) = 'rights@example.test'").get().n, 1);
     const wrong = await call("/api/app/delete", { method: "POST", token, jsonBody: { password: "wrong-password" } });
     assert.equal(wrong.status, 401, "app deletion requires the correct password");
     assert.equal(database.prepare("SELECT COUNT(*) AS n FROM accounts WHERE user_id = ?").get(app.account.id).n, 1);
@@ -151,7 +155,7 @@ test("synthetic accounts: app self-service deletion, coach-issued support path, 
     assert.match(deletedBody.note, /does not cancel an Apple subscription/);
     assert.equal(database.prepare("SELECT COUNT(*) AS n FROM accounts WHERE user_id = ?").get(app.account.id).n, 0);
     assert.equal(database.prepare("SELECT COUNT(*) AS n FROM app_logins WHERE user_id = ?").get(app.account.id).n, 0);
-    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE user_id = ?").get(app.account.id).n, 0);
+    assert.equal(database.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE user_id = ? OR lower(trim(contact)) = 'rights@example.test'").get(app.account.id).n, 0, "linked and matching public support messages are deleted");
     assert.equal((await call("/api/app/me", { token })).status, 401, "old app token is dead after deletion");
     assert.ok(!(await call("/api/app/login", { method: "POST", jsonBody: { email: "rights@example.test", password: "password123" } })).text.includes('"token"'));
 

@@ -33,19 +33,24 @@ attribution), #269 (public catalog/joining/identity), #216 (risk acknowledgment)
 
 ### Batch D runtime findings (synthetic, in-memory D1)
 
-1. App account: support request links to `user_id`; wrong deletion password is
-   refused 401; correct password returns `deleted:true` with the Apple
-   subscription warning and `stravaRevocation:"none"` when no tracker connects;
-   old token and sign-in are dead; account, login, legal/risk rows and linked
-   support request are gone. Verified by the Batch D test.
+1. App account: support request links to `user_id`; a public support request
+   whose normalized contact matches the account email is also removed on delete
+   (Batch C fix). Wrong deletion password is refused 401; correct password
+   returns `deleted:true` with the Apple subscription warning and
+   `stravaRevocation:"none"` when no tracker connects; old token and sign-in are
+   dead; account, login, legal/risk rows and matching support requests are gone.
+   Verified by the Batch D test.
 2. Coach-issued PIN member: created with adult confirmation; can sign in and
    read the shell and journal; `/api/app/delete` with the valid cookie returns
    401 (no app login, no deletion in progress). `/delete-account` and `/support`
    are reachable and explain the support request path. This is documented as a
    reported gap, not represented as in-app self-service.
 3. Anonymous public `/support` POST stores a support request with `user_id =
-   NULL` and redirects to `/support?sent=1`. It is not linked to an account for
-   automatic deletion; owner must match, verify ownership and handle/delete it.
+   NULL` and redirects to `/support?sent=1`. It has no account id; deletion of an
+   app account removes it only when its trimmed contact matches the account
+   email (case-insensitive). A message using another contact cannot be linked
+   automatically and remains; owner must match, verify ownership and handle it
+   (inventory gap 15).
 
 ### Gaps and recommendations (do not overstate self-service)
 
@@ -194,9 +199,10 @@ need explicit owner authorization.
   `/delete-account` wording for the encrypted Strava token kept up to 30 days
   solely to finish revocation; YouTube embeds and first-party videos;
   processor/recipient list; backup retention; agreement mechanics/versioned
-  acceptance; legal entity and controller/processor/merchant roles; Apple
-  transaction/notification ledger retention; children/age-gate wording; export
-  scope wording.
+  acceptance; session duration (400-day sliding sessions, `SESSION_MAX_AGE =
+  34560000`, inventory gap 13); legal entity and controller/processor/merchant
+  roles; Apple transaction/notification ledger retention; children/age-gate
+  wording; export scope wording.
 - **PENDING counsel — rights handling:** support-mediated rights process,
   identity verification standard and response timelines.
 - **PENDING counsel — applicability:** jurisdiction analysis (NY SHIELD,
