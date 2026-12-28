@@ -278,6 +278,10 @@ let syncInFlight = false;
 // A4 (#260): a failed save or read keeps the warning in place while the next
 // attempt runs, and clears it only when the log reaches "Log synced".
 let journalSyncFailed = false;
+// A dropped connection, a busy server or a 5xx is retried soon while the page
+// is visible, then falls back to the 30-second interval (#295).
+const journalRetryDelays = [2000,5000,15000];
+let journalRetries = 0;
 let renderSyncedJournal = false;
 // Consecutive immediate re-syncs triggered by a still-dirty delta. If
 // the server keeps normalizing a field the client keeps sending, the
@@ -442,6 +446,7 @@ async function synchronizeJournal() {
     const settled = (!more && !cleared) || chainCapped;
     if (settled) {
       journalSyncFailed = false;
+      journalRetries = 0;
       journalStatus.classList.remove("journal-conflict-open","journal-action");
       journalStatus.textContent = "Log synced";
     } else {
@@ -494,6 +499,8 @@ async function synchronizeJournal() {
       "Sign in again to sync your log." : storageAvailable ?
       "Sync paused. Edits are saved on this device." : "Sync unavailable. Keep this tab open to protect unsaved edits.";
     if (responseTimedOut && !document.hidden) scheduleJournalSync(5000);
+    else if (!document.hidden && journalRetries < journalRetryDelays.length && !/^(?!429)4\d\d$/.test(error.message))
+      scheduleJournalSync(journalRetryDelays[journalRetries++]);
   } finally {
     clearTimeout(requestTimer);
     syncInFlight = false;
@@ -501,6 +508,9 @@ async function synchronizeJournal() {
 }
 function refreshSyncedJournal() {
   if (!renderSyncedJournal || document.activeElement?.matches("#view input, #view textarea, #view select, #view button, #view summary, #view a")) return;
+  // An open panel, the Coach sheet or a drag keeps its screen (#295); the
+  // redraw runs once when it closes.
+  if (globalThis.cgaInteractions?.busy()) return;
   renderSyncedJournal = false;
   const focused = document.activeElement;
   const selector = focused?.id ? "#" + CSS.escape(focused.id) :
@@ -508,7 +518,8 @@ function refreshSyncedJournal() {
       `[data-row-log-key="${CSS.escape(focused.closest(".set-card").dataset.rowLogKey)}"][data-row-set="${focused.closest(".set-card").dataset.rowSet}"] [data-next-set]` :
     focused?.dataset.week !== undefined ? '[data-week="' + focused.dataset.week + '"]' :
     focused?.dataset.day !== undefined ? '[data-day="' + focused.dataset.day + '"]' : null;
-  if (!renderWorkoutView()) renderSyncedJournal = true;
+  const redraw = globalThis.cgaInteractions?.keepScroll ?? (run => run());
+  if (!redraw(renderWorkoutView)) renderSyncedJournal = true;
   if (selector && !focused.isConnected) view.querySelector(selector)?.focus({preventScroll:true});
 }
 function importLegacyJournal() {

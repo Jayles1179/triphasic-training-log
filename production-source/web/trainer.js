@@ -319,6 +319,7 @@ function renderTrainer() {
   if (!trainerState.record) {
     if (!trainerState.loading && !trainerState.error) trainerLoad();
     return `<section class="panel"><h2>CGA Coach</h2><p role="status">${escapeHTML(trainerState.error || "Loading your training record…")}</p>
+      ${trainerState.error ? "" : globalThis.cgaInteractions?.skeleton(["line","card","title","line","line","button"]) ?? ""}
       ${trainerState.error ? '<button class="button" type="button" data-trainer-retry>Try again</button>' : ""}</section>`;
   }
   const context = `${trainerProgramId()}:${trainerKey()}`;

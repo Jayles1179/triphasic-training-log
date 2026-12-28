@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="CGA">
-<link rel="stylesheet" href="style.css?v=20261228-169fix">
+<link rel="stylesheet" href="style.css?v=20261228-295">
 <script src="__PROGRAM_SCRIPT__" defer></script>
 <script src="engine.js?v=20261217g" defer></script>
 <script src="conditioning.js?v=20261220-equipment" defer></script>
@@ -28,17 +28,18 @@
 <script src="trophies.js?v=20261217g" defer></script>
 <script src="dashboard.js?v=20261220-preflight" defer></script>
 <script src="exercise-videos.js?v=20261227-uiv2" defer></script>
-<script src="journal.js?v=20261221-rpefix" defer></script>
+<script src="journal.js?v=20261228-295" defer></script>
 <script src="onboarding-match.js?v=20261218-cobalt" defer></script>
 <script src="profile-rules.js?v=20261219-about" defer></script>
 <script src="trainer-coaching.js?v=20261225-rpelifts" defer></script>
-<script src="trainer.js?v=20261219-about" defer></script>
+<script src="trainer.js?v=20261228-295" defer></script>
 <script src="tempo-bar.js?v=20261217g" defer></script>
 <script src="set-timer.js?v=20261225-timer" defer></script>
 <script src="persistent-rest.js?v=20261225-timer" defer></script>
-<script src="about-you.js?v=20261220-preflight" defer></script>
+<script src="about-you.js?v=20261228-295" defer></script>
 <script src="voice-set.js?v=20261220-equipment" defer></script>
-<script src="app.js?v=20261228-169fix" defer></script>
+<script src="interactions.js?v=20261228-295" defer></script>
+<script src="app.js?v=20261228-295" defer></script>
 <script src="pwa-update.js?v=20261223-pwa122" defer></script>
 </head>
 <body>
@@ -47,7 +48,7 @@
 <div id="screening-root"></div>
 <section class="hero"><div class="hero-copy"><p class="eyebrow">__HERO_EYEBROW__</p><h1>__HERO_HEADING__</h1><p>__HERO_BLURB__</p></div><div class="hero-stat"><strong id="hero-count">0<span> / 24</span></strong><span>Workouts finished this cycle</span><progress id="block-progress" max="24" value="0" aria-label="Workouts finished this cycle"></progress></div></section>
 <nav class="tabs" aria-label="Training log"><a href="#workouts" data-tab="workouts">Workouts</a><a href="#conditioning" data-tab="conditioning">Conditioning</a><a href="#swaps" data-tab="swaps">Exercise Swaps</a><a href="#progress" data-tab="progress">My progress</a></nav>
-<div id="view"><section class="panel" data-workout-loading><p><strong>Loading your workout…</strong></p><p>If this screen doesn’t change, <a href="/">reload the workout</a>.</p></section></div>
+<div id="view"><section class="panel" data-workout-loading><div class="cga-skeleton cga-skeleton-week" aria-hidden="true"><i class="cga-sk cga-sk-card"></i><i class="cga-sk cga-sk-line"></i><span><i class="cga-sk"></i><i class="cga-sk"></i><i class="cga-sk"></i><i class="cga-sk"></i></span></div><div class="cga-skeleton-workout"><p><strong>Loading your workout…</strong></p><div class="cga-skeleton" aria-hidden="true"><i class="cga-sk cga-sk-title"></i><i class="cga-sk cga-sk-line"></i><i class="cga-sk cga-sk-button"></i><i class="cga-sk cga-sk-card"></i></div><p>If this screen doesn’t change, <a href="/">reload the workout</a>.</p></div></section></div>
 <p class="status" role="status" id="status"></p>
 </main>
 <a class="pulse-pt-bubble" href="#trainer" aria-label="Open CGA Coach, your in-app training guide"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.5" cy="10.5" r="1.3" fill="currentColor"/><circle cx="12" cy="10.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="10.5" r="1.3" fill="currentColor"/></svg><span>COACH</span></a>
