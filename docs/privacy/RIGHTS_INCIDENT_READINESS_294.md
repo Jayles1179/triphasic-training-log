@@ -42,7 +42,7 @@ attribution), #269 (public catalog/joining/identity), #216 (risk acknowledgment)
    read the shell and journal; `/api/app/delete` with the valid cookie returns
    401 (no app login, no deletion in progress). `/delete-account` and `/support`
    are reachable and explain the support request path. This is documented as a
-   resettable gap, not represented as in-app self-service.
+   reported gap, not represented as in-app self-service.
 3. Anonymous public `/support` POST stores a support request with `user_id =
    NULL` and redirects to `/support?sent=1`. It is not linked to an account for
    automatic deletion; owner must match, verify ownership and handle/delete it.
