@@ -113,7 +113,7 @@ try {
     const jasonCookie = await signin(S.origin, "jason-test-pin");
     const created = await (await fetch(S.origin + "/members", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jasonCookie },
-      body: new URLSearchParams({ action: "create", name: "Diff Tester", program: "athlete" }), redirect: "manual"
+      body: new URLSearchParams({ action: "create", adult: "1", name: "Diff Tester", program: "athlete" }), redirect: "manual"
     })).text();
     const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
     if (!pin) throw new Error("athlete member PIN not issued");

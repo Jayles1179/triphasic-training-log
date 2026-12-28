@@ -75,7 +75,7 @@ try {
   check("RPE stays the station default", station.includes('name="program" value="rpe" checked'));
   const created = await (await fetch(origin + "/members", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jasonCookie },
-    body: new URLSearchParams({ action: "create", name: "Fern Furnace", program: "furnace" }), redirect: "manual"
+    body: new URLSearchParams({ action: "create", adult: "1", name: "Fern Furnace", program: "furnace" }), redirect: "manual"
   })).text();
   const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   check("creating a furnace member shows a fresh PIN once", !!pin);

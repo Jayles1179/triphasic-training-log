@@ -446,7 +446,7 @@ try {
   for (const program of programs) {
     const created = await (await fetch(origin + "/members", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jason },
-      body: new URLSearchParams({ action: "create", name: `Video ${program.id}`, program: program.id }), redirect: "manual"
+      body: new URLSearchParams({ action: "create", adult: "1", name: `Video ${program.id}`, program: program.id }), redirect: "manual"
     })).text();
     const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
     if (!pin) { check(`(c) ${program.id}: member created`, false); continue; }

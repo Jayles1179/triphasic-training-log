@@ -232,7 +232,7 @@ async function start({ secrets = {}, before = () => {} } = {}) {
   const form = (path, fields, Cookie, headers = {}) => send(path, { method: "POST", headers: { Cookie, Origin: origin, "Content-Type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(fields) });
   const owner = cookieOf(await form("/signin", { pin: "owner-pin" }, ""));
   const member = async name => {
-    const page = await (await form("/members", { action: "create", name, program: "rpe", all: "1" }, owner)).text();
+    const page = await (await form("/members", { action: "create", adult: "1", name, program: "rpe", all: "1" }, owner)).text();
     const cookie = cookieOf(await form("/signin", { pin: page.match(/<strong>(\d{6})<\/strong>/)[1] }, ""));
     return { cookie, id: db.prepare("SELECT user_id FROM accounts WHERE display_name = ?").get(name).user_id };
   };
@@ -481,7 +481,8 @@ test("deleting an app account removes every tracker record", async () => {
   const app = await start({ secrets: STRAVA });
   fakeStrava({ activities: { 555: activity() } });
   const app1 = (path, body, token) => app.send("/api/app/" + path, { method: "POST", headers: { "Content-Type": "application/json", Origin: "capacitor://localhost", ...(token ? { Authorization: "Bearer " + token } : {}) }, body: JSON.stringify(body) }).then(r => r.json());
-  const made = await app1("register", { name: "Casey", email: "casey@example.com", password: "long-password-1" });
+  const eligible = await app1("age-eligibility", { eligible: true });
+  const made = await app1("register", { name: "Casey", email: "casey@example.com", password: "long-password-1", ageEligibilityToken: eligible.token });
   assert.ok(made.token, JSON.stringify(made));
   const casey = { cookie: "triphasic_session=" + made.token };
   assert.equal((await connect(app, casey)).done, "strava-connected");

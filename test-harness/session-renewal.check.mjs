@@ -110,7 +110,7 @@ try {
 
   // (d) the member's program cookie rides the same renewal
   const created = await (await call("/members", { method: "POST", cookie: jasonCookie,
-    form: { action: "create", name: "Ren Tester" } })).text();
+    form: { action: "create", adult: "1", name: "Ren Tester" } })).text();
   const memberPin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   await call("/members", { method: "POST", cookie: jasonCookie,
     form: { action: "grant", user_id: idOf("Ren Tester"), program: "athlete" } });

@@ -805,6 +805,7 @@ const underagePage = account => `<!doctype html>
 <main>
 <h1>Adults only</h1>
 <p>The birth date entered for this account puts it under 18, and CGA Athletics programs are for adults. The account is on hold — talk to Jason in person and he’ll sort it out. Nothing is wrong with your PIN.</p>
+<p>You can still <a href="https://cgaathletics.fit/support">contact CGA Support</a> about your account, subscription or deletion.</p>
 </main>
 </body>
 </html>`;
@@ -1371,6 +1372,12 @@ async function ensureAccounts(env) {
   if (!haveColumn("screened_at")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN screened_at TEXT").run();
   if (!haveColumn("coach_cleared")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN coach_cleared INTEGER NOT NULL DEFAULT 0").run();
   if (!haveColumn("underage")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN underage INTEGER NOT NULL DEFAULT 0").run();
+  // Adult eligibility (Issue #294): set only by an explicit eligibility
+  // confirmation at a trusted entry point. Existing rows default to 0 and are
+  // never back-filled: no retroactive attestation. Legacy members keep their
+  // access, support, cancellation and deletion rights.
+  if (!haveColumn("age_eligible")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN age_eligible INTEGER NOT NULL DEFAULT 0").run();
+  if (!haveColumn("adult_attested_at")) await env.DB.prepare("ALTER TABLE accounts ADD COLUMN adult_attested_at TEXT").run();
   // Entitlements (Dec 3): the set of member templates each member
   // account has been granted — one program per purchase, granted and
   // revoked by Jason from the station. The accounts.program column
@@ -1692,6 +1699,7 @@ ${notice ? `<p class="notice">${notice}</p>` : ""}
 ${MEMBER_PROGRAMS.map((program, index) => `<label><input type="radio" name="program" value="${program.id}"${index === 0 ? " checked" : ""}> ${esc(program.station)}</label>`).join("\n")}
 </div>
 <label class="check"><input type="checkbox" name="all" value="1" checked> Give access to every program (they can switch any time from “My programs”)</label>
+<label class="check"><input type="checkbox" name="adult" value="1" required> I confirm this person is 18 or older</label>
 <button type="submit">Create account &amp; issue PIN</button>
 </form>
 <h2>Member accounts</h2>
@@ -1747,12 +1755,15 @@ async function membersStation(request, env) {
     const action = form?.get("action") ?? "";
     if (action === "create") {
       const name = String(form.get("name") ?? "").trim().slice(0, 60);
+      const adultConfirmed = form?.get("adult") === "1";
       // The program picker offers the registry's templates; the first
       // is the default (and the fallback for anything unexpected). The
       // chosen program becomes the member's home program and their
       // initial entitlement.
       const program = memberProgram(String(form.get("program") ?? ""))?.id ?? MEMBER_PROGRAMS[0].id;
-      if (!name) {
+      if (!adultConfirmed) {
+        notice = "Confirm the person is 18 or older before creating an account.";
+      } else if (!name) {
         notice = "A name is needed to create an account.";
       } else {
         const existing = await env.DB.prepare("SELECT user_id FROM accounts").all();
@@ -1765,10 +1776,10 @@ async function membersStation(request, env) {
         } else {
           const createdAt = new Date().toISOString();
           await env.DB.prepare(`INSERT INTO accounts
-            (user_id, pin_hash, session_hash, program, display_name, created_at, disabled)
-            VALUES (?, ?, ?, ?, ?, ?, 0)`)
+            (user_id, pin_hash, session_hash, program, display_name, created_at, disabled, age_eligible, adult_attested_at)
+            VALUES (?, ?, ?, ?, ?, ?, 0, 1, ?)`)
             .bind(id, issued.hash, await sessionCookieValue(env.SESSION_SECRET, id),
-              program, name, createdAt).run();
+              program, name, createdAt, createdAt).run();
           await env.DB.prepare(
             "INSERT INTO entitlements (user_id, program, granted_at) VALUES (?, ?, ?)")
             .bind(id, program, createdAt).run();

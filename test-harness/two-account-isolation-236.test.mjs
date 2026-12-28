@@ -62,7 +62,7 @@ const signIn=async pin=>{
 };
 const owner=await signIn(env.APP_PIN);
 async function member(name,all=false){
- const response=await send("/members",{cookie:owner,method:"POST",form:{action:"create",name,program:"rpe",all:all?"1":"0"}});
+ const response=await send("/members",{cookie:owner,method:"POST",form:{action:"create", adult: "1",name,program:"rpe",all:all?"1":"0"}});
  assert.equal(response.status,200,"synthetic account created");
  const html=await response.text(),pin=html.match(/<strong>(\d{6})<\/strong>/)?.[1];
  assert.ok(pin,"synthetic account PIN issued");
@@ -186,7 +186,7 @@ test("owner-only routes and member administration fail closed for both members",
    const response=await send(path,{cookie});
    assert.equal(response.status,404,`${label} ${path} must be hidden`);
   }
-  const escalate=await send("/members",{cookie,method:"POST",form:{action:"create",name:"Escalation Attempt "+label,program:"rpe",all:"1"}});
+  const escalate=await send("/members",{cookie,method:"POST",form:{action:"create", adult: "1",name:"Escalation Attempt "+label,program:"rpe",all:"1"}});
   assert.equal(escalate.status,404);
   const ops=await send("/api/ops/access-check",{cookie});
   assert.equal(ops.status,403);

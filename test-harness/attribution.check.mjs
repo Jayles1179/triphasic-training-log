@@ -96,7 +96,8 @@ const navHeaders = {
   "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"
 };
 const campaignPath = "/learn/relatable-training?utm_source=ig&utm_medium=organic&utm_campaign=relatable-training&utm_content=20261221-15-minute-slot-a";
-const register = async (email, name) => (await call("/api/app/register", { method: "POST", origin: "capacitor://localhost", body: { email, password: "strong-pass-1", name } })).data;
+const ageToken = async () => (await call("/api/app/age-eligibility", { method: "POST", body: { eligible: true } })).data.token;
+const register = async (email, name) => (await call("/api/app/register", { method: "POST", origin: "capacitor://localhost", body: { email, password: "strong-pass-1", name, ageEligibilityToken: await ageToken() } })).data;
 const tokens = () => database.prepare("SELECT * FROM attribution_tokens ORDER BY created_at, token_hash").all();
 const conversions = () => database.prepare("SELECT event_type,campaign,content,slot,source,medium,conversion_id,occurred_at FROM acquisition_events WHERE event_type IN ('trial_start','paid_conversion') ORDER BY event_type, conversion_id").all();
 const postTx = (account, transaction) => call("/api/app/transactions", { method: "POST", token: account.token, body: { signedTransactions: [jws(transaction)] } });

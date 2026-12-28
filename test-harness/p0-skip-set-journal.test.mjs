@@ -43,7 +43,7 @@ test("journal sync round-trips a skipped set and keeps closed validation", async
     const owner = await signIn(env.APP_PIN);
     const created = await send("/members", { method: "POST",
       headers: { Cookie: owner, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ action: "create", name: "P0 Skip Test", program: "rpe" }) });
+      body: new URLSearchParams({ action: "create", adult: "1", name: "P0 Skip Test", program: "rpe" }) });
     const createdHtml = await created.text();
     const pin = createdHtml.match(/<strong>(\d{6})<\/strong>/)?.[1];
     assert.ok(pin, "synthetic member created");

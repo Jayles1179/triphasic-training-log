@@ -123,7 +123,7 @@ try {
       const jasonCookie = await signin(S.origin, "jason-test-pin");
       const created = await (await fetch(S.origin + "/members", { method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jasonCookie },
-        body: new URLSearchParams({ action: "create", name: "Diff Member", program }) })).text();
+        body: new URLSearchParams({ action: "create", adult: "1", name: "Diff Member", program }) })).text();
       const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
       const cookie = await signin(S.origin, pin);
       const dom = await loadApp(S.origin, cookie);

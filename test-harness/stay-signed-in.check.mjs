@@ -99,7 +99,7 @@ const grantsOf = id => database.prepare("SELECT program FROM entitlements WHERE 
 
 try {
   const jason = await signin(JASON_PIN);
-  const pin = issuedPin(await postMembers(jason.cookie, { action: "create", name: "Chris Cousin", program: "rpe" }));
+  const pin = issuedPin(await postMembers(jason.cookie, { action: "create", adult: "1", name: "Chris Cousin", program: "rpe" }));
   check("a member (RPE template) is created with a PIN", !!pin);
 
   // (a)
