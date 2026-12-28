@@ -1951,11 +1951,13 @@ body.cga-end-summary header.top #journal-status,body.cga-end-notes header.top #j
 
 /* A2 (#260) mobile workout: the body is a fixed 100dvh column during a
    focused workout, so the action notice takes its own row above the workout
-   and the workout panel fills the remaining height. Nothing is covered. */
-@media(max-width:600px){
-  body.cga-takeover:not(.cga-circuit)>#journal-action-dock{width:100%;padding:6px 10px 0}
-  body.journal-action-active.cga-takeover:not(.cga-circuit){display:flex;flex-direction:column}
-  body.journal-action-active.cga-takeover:not(.cga-circuit)>main.shell{flex:1 1 0;height:auto;min-height:0}
+   and the workout panel fills the remaining height. Nothing is covered.
+   Extended for landscape and Furnace so the whole timer dock stays on
+   screen and tappable while a sync notice shows (Refs #169). */
+@media(max-width:600px),(max-height:500px){
+  body.cga-takeover>#journal-action-dock{width:100%;padding:6px 10px 0}
+  body.journal-action-active.cga-takeover{display:flex;flex-direction:column}
+  body.journal-action-active.cga-takeover>main.shell{flex:1 1 0;height:auto;min-height:0}
 }
 
 /* Persistent shared workout dock (#169). The active movement remains its
@@ -2194,6 +2196,11 @@ body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110p
 .cga-end-notes .cga-end-metric{min-height:0;padding:4px 5px;border-radius:8px}
 .cga-end-notes .cga-end-metric span{font-size:.55rem}
 .cga-end-notes .cga-end-metric strong{font-size:.85rem}
+/* At 320 wide, five tiles cut off "Sets completed" / "Exercises".
+   Use two rows of three without shrinking the 0.55rem text (Refs #169). */
+@media(max-width:340px){
+  .cga-end-notes .cga-end-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+}
 /* Keyboard entry space: Finish yields while numeric entry is open (Refs #169) */
 body.cga-dock-keyboard.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){display:none!important}
 /* Compact notes head so textarea clears fixed Finish at 320x568 (Refs #169) */
@@ -2226,4 +2233,18 @@ body.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){position:stati
 body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110px) + env(safe-area-inset-bottom,0px))}
 @media(max-width:600px),(max-height:500px){
   body.cga-takeover .workout-panel.panel{padding-bottom:max(5px,env(safe-area-inset-bottom,0px))}
+}
+/* Landscape rest: give the exercise card back ~143px by letting
+   FINISH WORKOUT share the bottom with the dock (fixed, not in flow)
+   while remaining fully visible and tappable (Refs #169). */
+@media(max-height:500px){
+  body.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){
+    position:fixed;
+    left:14px;right:14px;width:auto;margin:0;
+    bottom:calc(var(--cga-dock-reserve,110px) + env(safe-area-inset-bottom,0px));
+    min-height:44px;z-index:44;
+  }
+  body.cga-takeover .workout-panel{
+    padding-bottom:calc(var(--cga-dock-reserve,110px) + 52px + env(safe-area-inset-bottom,0px));
+  }
 }

@@ -1419,9 +1419,11 @@ function rpeStripHTML(value,confirmed=false) {
 function cgaEffortLimit(exercise) {
   return validNumber(exercise?.cap) ? Number(exercise.cap) : null;
 }
-function cgaRpePlainText(value, limit) {
+function cgaRpePlainText(value, limit, isPrefill = false) {
   const visual = rpeVisual(value);
   if (!visual) return "1 is very light · 10 is max effort. Half points can be typed below.";
+  if (isPrefill)
+    return "Last set was " + visual.number + "/10 — tap or type to rate this set.";
   if (limit != null && visual.number > limit)
     return "You rated " + visual.number + "/10 — above your effort limit of RPE " + limit +
       ". Logged honestly; the next set eases down. Nothing here recommends going above your limit.";
@@ -1450,7 +1452,7 @@ function paintRpeHint(input,confirmed=false) {
     const limit = validNumber(picker.dataset.effortLimit) ? Number(picker.dataset.effortLimit) : null;
     picker.dataset.aboveLimit = String(visual != null && limit != null && visual.number > limit);
     const plain = picker.querySelector(".cga-rpe-plain");
-    if (plain) plain.textContent = cgaRpePlainText(input.value, limit);
+    if (plain) plain.textContent = cgaRpePlainText(input.value, limit, input.dataset.cgaPrefill === "1");
   }
   const label = input?.closest("label");
   if (!label) return;
@@ -4254,6 +4256,7 @@ view.addEventListener("input",event=>{
   }
   if (field.dataset.field==="rpe") {
     touchedRpeFields.add(`${keyFor(state.week,state.day)}:${field.dataset.exercise}:${field.dataset.set}`);
+    delete field.dataset.cgaPrefill;
   }
   const record = mutateCurrent();
   if (field.id==="notes") record.note = field.value;
@@ -4405,6 +4408,7 @@ function prefillNextCard(next) {
   if (rpeInput && !rpeBodyweightChallengeSource(exercise) && !exercise.challengeOnly && validNumber(prior.rpe) && rpeInput.value==="" &&
       !touchedRpeFields.has(touchKey) && !validNumber(held.rpe)) {
     rpeInput.value = prior.rpe;
+    rpeInput.dataset.cgaPrefill = "1";
     paintRpeHint(rpeInput);
   }
 }

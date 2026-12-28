@@ -192,8 +192,11 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         if(moreSum.scrollWidth>moreSum.clientWidth+1)errors.push("More label clipped: "+moreSum.scrollWidth+">"+moreSum.clientWidth);
         // Gap 3: Finish in layout covers nothing; Next readable at
         // end of scroll; landscape card height restored toward main.
+        // In landscape (height <=500) Finish is fixed to share the dock
+        // row so the exercise card regains height (Refs #169).
         const fin=d.querySelector("#cga-finish-bottom"),ex=d.querySelector(".exercise"),nxt=d.querySelector(".cga-next-line");
-        if(cs(fin).position!=="static")errors.push("Finish not in layout: position "+cs(fin).position);
+        const expectedPos = spec.height <= 500 ? "fixed" : "static";
+        if(cs(fin).position!==expectedPos)errors.push("Finish position "+cs(fin).position+" expected "+expectedPos);
         ex.scrollTop=ex.scrollHeight;
         const fr2=fin.getBoundingClientRect(),nr=nxt.getBoundingClientRect(),dr2=d.querySelector(".workout-clock").getBoundingClientRect();
         if(fr2.top<nr.bottom&&fr2.bottom>nr.top)errors.push("Finish covers Next line");
