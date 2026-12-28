@@ -19,6 +19,8 @@ const dictionary = (value, keys, check) => members(value, (key, entry) => keys.t
 const safeRecord = (value, fields) => members(value, (key, entry) =>
   Object.hasOwn(fields, key) && (entry === null || fields[key](entry)));
 const set = value => safeRecord(value, {load:metric, value:metric, rpe:metric, done:value=>typeof value==="boolean",
+  // "Couldn't do this set" records a skipped set; skipped is never counted as done.
+  skipped:value=>typeof value==="boolean",
   // Time Under Tension (REC-TUT-001): accumulated seconds under tension for
   // the set, written by the tempo bar. Additive; other programs never write it.
   tutSeconds:value => metric(value) && Number(value) >= 0 && Number(value) <= 3600});
