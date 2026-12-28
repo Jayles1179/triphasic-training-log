@@ -330,7 +330,7 @@ try {
   const station = await (await fetch(origin + "/members", {headers: {Cookie: jason}})).text();
   const created = await (await fetch(origin + "/members", {
     method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded", Cookie: jason},
-    body: new URLSearchParams({action: "create", name: "Load Semantics TUT", program: "tut"}), redirect: "manual"
+    body: new URLSearchParams({action: "create", adult: "1", name: "Load Semantics TUT", program: "tut"}), redirect: "manual"
   })).text();
   const tutPin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   check("ui: created a TUT member page for the goblet squat check", !!tutPin && /TUT|PULSE/i.test(station + created), tutPin ? "" : "no pin");

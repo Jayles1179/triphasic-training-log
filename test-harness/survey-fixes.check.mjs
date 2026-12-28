@@ -460,7 +460,7 @@ try {
   const createResponse = await fetch(origin + "/members", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jason.cookie },
-    body: new URLSearchParams({ action: "create", name: "Survey Athlete", program: "athlete" }),
+    body: new URLSearchParams({ action: "create", adult: "1", name: "Survey Athlete", program: "athlete" }),
     redirect: "manual"
   });
   const memberPin = (await createResponse.text()).match(/<strong>(\d{6})<\/strong>/)?.[1];
@@ -525,7 +525,7 @@ try {
   const fCreate = await fetch(origin + "/members", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: jason.cookie },
-    body: new URLSearchParams({ action: "create", name: "Survey Furnace", program: "furnace" }),
+    body: new URLSearchParams({ action: "create", adult: "1", name: "Survey Furnace", program: "furnace" }),
     redirect: "manual"
   });
   const fPin = (await fCreate.text()).match(/<strong>(\d{6})<\/strong>/)?.[1];

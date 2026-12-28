@@ -117,6 +117,10 @@ function notification(type, transaction, renewal, { subtype, uuid = randomUUID()
 }
 const answers = (extra = {}) => ({ birthYear: 1990, experience: "intermediate", goals: ["everyday"], equipment: "full_gym",
   daysPerWeek: 3, minutes: 45, limitations: ["none"], jobTier: 2, sleepHours: 7, stress: "moderate", readiness: 7, ...extra });
+const ageToken = async () => (await call("/api/app/age-eligibility", { method: "POST", body: { eligible: true } })).data?.token;
+const registerWith = async (body, token) => call("/api/app/register", { method: "POST", origin: CAP,
+  body: { ...body, ...(token === undefined ? {} : { ageEligibilityToken: token }) } });
+const register = async (body, options = {}) => registerWith(body, options.token ?? await ageToken());
 
 // ---- (a) accounts ----
 const CAP = "capacitor://localhost";
@@ -124,18 +128,41 @@ const pre = await call("/api/app/register", { method: "OPTIONS", origin: CAP });
 check("CORS preflight allows the app's capacitor:// origin", pre.status === 204 && pre.headers.get("Access-Control-Allow-Origin") === CAP);
 const evil = await call("/api/app/register", { method: "OPTIONS", origin: "https://evil.example" });
 check("CORS preflight refuses other origins", evil.status === 403);
-const reg = await call("/api/app/register", { method: "POST", origin: CAP, body: { email: "Alex@Example.com", password: "strong-pass-1", name: "Alex" } });
-check("register creates an app account and returns a bearer token", reg.status === 201 && reg.data?.token && /^[0-9a-f-]{36}$/.test(reg.data?.appAccountToken), JSON.stringify(reg.data).slice(0, 120));
+// Adult-first entry (Issue #294): the neutral check runs before any
+// registration field is accepted, and no account or email is stored without it.
+const counts = table => database.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
+const under = await call("/api/app/age-eligibility", { method: "POST", body: { eligible: false } });
+check("age check: an under-18 answer gets no token and stores nothing", under.status === 200 && under.data?.eligible === false && !under.data?.token && counts("accounts") === 0 && counts("app_logins") === 0);
+for (const body of [{}, { eligible: "yes" }, { eligible: null }]) {
+  const unknown = await call("/api/app/age-eligibility", { method: "POST", body });
+  check(`age check: unknown answer ${JSON.stringify(body.eligible)} is refused with no token`, unknown.status === 400 && unknown.data?.code === "AGE_UNKNOWN" && !unknown.data?.token);
+}
+const direct = await registerWith({ email: "direct@example.test", password: "strong-pass-1", name: "Direct" });
+check("direct registration without eligibility is refused before anything is stored", direct.status === 403 && direct.data?.code === "AGE_ELIGIBILITY_REQUIRED" && counts("accounts") === 0 && counts("app_logins") === 0);
+const forged = await registerWith({ email: "forged@example.test", password: "strong-pass-1", name: "Forged" }, "forged.signature");
+check("a forged eligibility token is refused", forged.status === 403 && forged.data?.code === "AGE_ELIGIBILITY_REQUIRED" && counts("accounts") === 0);
+const aged = async (iat, exp) => {
+  const payload = Buffer.from(JSON.stringify({ kind: "age-eligible", iat, exp, n: "test" })).toString("base64url");
+  return payload + "." + createHmac("sha256", SECRET).update("age-eligibility:" + payload).digest("base64url");
+};
+const expired = await registerWith({ email: "expired@example.test", password: "strong-pass-1", name: "Expired" }, await aged(Date.now() - 3600000, Date.now() - 3600000 + 900000));
+check("an expired eligibility token is refused (retry needs a fresh check)", expired.status === 403 && expired.data?.code === "AGE_ELIGIBILITY_REQUIRED" && counts("accounts") === 0);
+const reg = await register({ email: "Alex@Example.com", password: "strong-pass-1", name: "Alex" });
+check("register with a valid eligibility token creates an app account and returns a bearer token", reg.status === 201 && reg.data?.token && /^[0-9a-f-]{36}$/.test(reg.data?.appAccountToken), JSON.stringify(reg.data).slice(0, 120));
 check("register response carries CORS for the app", reg.headers.get("Access-Control-Allow-Origin") === CAP);
 const A = reg.data;
-check("duplicate email is refused", (await call("/api/app/register", { method: "POST", body: { email: "alex@example.com", password: "another-pass", name: "Al" } })).status === 409);
-check("short password is refused", (await call("/api/app/register", { method: "POST", body: { email: "b@example.com", password: "short", name: "B" } })).status === 400);
+check("registration records adult eligibility server-side with a timestamp",
+  database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(A.account.id).age_eligible === 1 &&
+  !!database.prepare("SELECT adult_attested_at FROM accounts WHERE user_id = ?").get(A.account.id).adult_attested_at);
+check("duplicate email is refused", (await register({ email: "alex@example.com", password: "another-pass", name: "Al" })).status === 409);
+check("short password is refused", (await register({ email: "b@example.com", password: "short", name: "B" })).status === 400);
 check("wrong password is refused", (await call("/api/app/login", { method: "POST", body: { email: "alex@example.com", password: "nope-nope" } })).status === 401);
 const login = await call("/api/app/login", { method: "POST", body: { email: " ALEX@example.com ", password: "strong-pass-1" } });
 check("right password signs in (email case-insensitive) with the same account", login.status === 200 && login.data.token === A.token && login.data.appAccountToken === A.appAccountToken);
 check("API without a token is refused", (await call("/api/app/me")).status === 401);
 let me = await call("/api/app/me", { token: A.token });
 check("new account: membership none, not entitled", me.data?.membership?.state === "none" && me.data.membership.entitled === false);
+check("new account reports ageEligible from the server", me.data?.account?.ageEligible === true && me.data?.account?.underage === false);
 
 // ---- (b) assessment ----
 check("invalid assessment is refused", (await call("/api/app/assessment", { method: "POST", token: A.token, body: { answers: { birthYear: 1990 } } })).status === 400);
@@ -156,16 +183,24 @@ check("the assessment offers only eligible alternatives (fewer than two is allow
 const ent = database.prepare("SELECT program FROM entitlements WHERE user_id = ?").all(A.account.id).map(r => r.program);
 check("assessment assigns the program (home program set once, entitlement current)", ent.includes("functional") &&
   database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(A.account.id).program === "essentials");
-const kid = (await call("/api/app/register", { method: "POST", body: { email: "kid@example.com", password: "kid-pass-123", name: "Kid" } })).data;
+const kid = (await register({ email: "kid@example.com", password: "kid-pass-123", name: "Kid" })).data;
 const kidAssess = await call("/api/app/assessment", { method: "POST", token: kid.token, body: { answers: answers({ birthYear: new Date().getFullYear() - 15 }) } });
 check("youth restriction preserved: under-18 assessment → hold, no program", kidAssess.data?.underage === true && kidAssess.data.program === null &&
   database.prepare("SELECT underage FROM accounts WHERE user_id = ?").get(kid.account.id).underage === 1);
+const kidBuy = await call("/api/app/transactions", { method: "POST", token: kid.token, body: { signedTransactions: [jws(tx({ original: "3000000000000001", token: kid.appAccountToken, offerType: 1, expires: clock + 7 * DAY, environment: "Sandbox" }))] } });
+check("age-held account cannot start a membership or record a subscription", kidBuy.status === 403 && kidBuy.data?.code === "AGE_GATE_HOLD" &&
+  !database.prepare("SELECT 1 FROM apple_subscriptions WHERE original_transaction_id = ?").get("3000000000000001"));
+const kidSupport = await call("/api/app/support", { method: "POST", token: kid.token, body: { contact: "kid@example.com", topic: "account", message: "I need help with my account." } });
+check("age-held account keeps support access", kidSupport.status === 200 && kidSupport.data?.ok === true);
+const kidShell = await call("/", { cookie: "triphasic_session=" + kid.token });
+check("age-held account on the web/PWA gets the adults-only page with a support link",
+  kidShell.status === 200 && kidShell.text.includes("Adults only") && kidShell.text.includes("https://cgaathletics.fit/support"));
 // A new app member is not screened yet: show the suitable program that is
 // available after screening. Pending clearance stays restricted, and the
 // recommendation updates once the member clears screening.
 const footballAnswers = answers({pathway:"sport", sport:"football", goals:["sport"], experience:"intermediate",
   equipment:"full_gym", daysPerWeek:3, minutes:60, jobTier:1, limitations:["none"]});
-const F = (await call("/api/app/register", { method:"POST", body:{ email:"football@example.test", password:"football-pass-1", name:"Foot" } })).data;
+const F = (await register({ email:"football@example.test", password:"football-pass-1", name:"Foot" })).data;
 const footballPre = await call("/api/app/assessment", { method:"POST", token:F.token, body:{ answers:footballAnswers } });
 check("not screened yet: a healthy intermediate football player sees Athlete as available after screening",
   footballPre.status === 200 && footballPre.data.program === "athlete" && footballPre.data.screeningRequired === true &&
@@ -283,7 +318,7 @@ const newDevice = await call("/api/app/login", { method: "POST", body: { email: 
 const restore = await call("/api/app/transactions", { method: "POST", token: newDevice.data.token, body: { signedTransactions: [jws({ ...back, signedDate: t0 + 95 })] } });
 check("restore on a new device: no second purchase, still active", restore.status === 200 && restore.data.membership.state === "active" &&
   database.prepare("SELECT COUNT(*) AS n FROM apple_subscriptions").get().n === 1);
-const B = (await call("/api/app/register", { method: "POST", body: { email: "bea@example.com", password: "bea-pass-123", name: "Bea" } })).data;
+const B = (await register({ email: "bea@example.com", password: "bea-pass-123", name: "Bea" })).data;
 const steal = await call("/api/app/transactions", { method: "POST", token: B.token, body: { signedTransactions: [jws({ ...back, signedDate: t0 + 96 })] } });
 check("another account cannot claim this subscription", steal.status === 409 && (await call("/api/app/me", { token: B.token })).data.membership.state === "none");
 const tokenless = await call("/api/app/transactions", { method: "POST", token: B.token, body: { signedTransactions: [jws({ ...back, appAccountToken: undefined, signedDate: t0 + 97 })] } });
@@ -291,6 +326,29 @@ check("…even with the account token stripped", tokenless.status === 409);
 // Sandbox purchase for B (App Review / TestFlight path) works but is not revenue
 const sb = await call("/api/app/transactions", { method: "POST", token: B.token, body: { signedTransactions: [jws(tx({ original: "2000000000000999", token: B.appAccountToken, offerType: 1, expires: clock + 7 * DAY, environment: "Sandbox" }))] } });
 check("Sandbox purchase (App Review/TestFlight) unlocks the account", sb.data?.membership?.state === "trial");
+
+// Legacy account created before eligibility existed: no retroactive
+// attestation, new purchase refused until an explicit prospective check,
+// existing verified purchase restore still works.
+const L = (await register({ email: "legacy@example.test", password: "legacy-pass-1", name: "Legacy" })).data;
+database.prepare("UPDATE accounts SET age_eligible = 0, adult_attested_at = NULL WHERE user_id = ?").run(L.account.id);
+const legacyMe = await call("/api/app/me", { token: L.token });
+check("legacy account: no retroactive attestation is invented", legacyMe.data?.account?.ageEligible === false &&
+  database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(L.account.id).age_eligible === 0);
+const legacyNew = await call("/api/app/transactions", { method: "POST", token: L.token, body: { signedTransactions: [jws(tx({ original: "2000000000000800", token: L.appAccountToken, offerType: 1, expires: clock + 7 * DAY }))] } });
+check("legacy account: a new purchase or trial is refused until eligibility is confirmed", legacyNew.status === 403 && legacyNew.data?.code === "AGE_ELIGIBILITY_REQUIRED" &&
+  !database.prepare("SELECT 1 FROM apple_subscriptions WHERE original_transaction_id = ?").get("2000000000000800"));
+const legacyConfirm = await call("/api/app/age-eligibility", { method: "POST", token: L.token, body: { eligible: true } });
+check("legacy account: signed-in confirmation records eligibility at a current timestamp", legacyConfirm.status === 200 && legacyConfirm.data?.recorded === true &&
+  database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(L.account.id).age_eligible === 1 &&
+  Date.now() - Date.parse(database.prepare("SELECT adult_attested_at FROM accounts WHERE user_id = ?").get(L.account.id).adult_attested_at) < 60000);
+const legacyBuy = await call("/api/app/transactions", { method: "POST", token: L.token, body: { signedTransactions: [jws(tx({ original: "2000000000000800", token: L.appAccountToken, offerType: 1, expires: clock + 7 * DAY }))] } });
+check("legacy account: purchase succeeds after the eligibility confirmation", legacyBuy.status === 200 && legacyBuy.data?.membership?.state === "trial");
+database.prepare("UPDATE accounts SET age_eligible = 0, adult_attested_at = NULL WHERE user_id = ?").run(L.account.id);
+const legacyRestore = await call("/api/app/transactions", { method: "POST", token: L.token, body: { signedTransactions: [jws(tx({ original: "2000000000000800", token: L.appAccountToken, offerType: 1, expires: clock + 8 * DAY, signedDate: Date.now() + 10 }))] } });
+check("legacy subscriber: restoring an existing verified purchase still works", legacyRestore.status === 200 && legacyRestore.data?.membership?.entitled === true);
+const legacyRestoreNew = await call("/api/app/transactions", { method: "POST", token: L.token, body: { signedTransactions: [jws(tx({ original: "2000000000000801", token: L.appAccountToken, expires: clock + 30 * DAY }))] } });
+check("legacy subscriber: a different new subscription is still refused", legacyRestoreNew.status === 403 && legacyRestoreNew.data?.code === "AGE_ELIGIBILITY_REQUIRED");
 
 // ---- (g) handoff, web sign-in ----
 const hand = await call("/api/app/handoff", { method: "POST", origin: CAP, token: A.token });
@@ -312,9 +370,9 @@ const subPage = await call("/subscription", { host: APEX });
 check("subscription terms state price, trial and auto-renewal", subPage.text.includes("$7.99") && subPage.text.includes("7-day free trial") && subPage.text.includes("renews automatically"));
 check("terms say it is not medical care", (await call("/terms", { host: APEX })).text.includes("not medical care"));
 const support = await call("/support", { host: APEX, method: "POST", form: { contact: "alex@example.com", topic: "subscription", message: "How do I restore?" } });
-check("support form stores a request", support.status === 303 && database.prepare("SELECT COUNT(*) AS n FROM support_requests").get().n === 1);
+check("support form stores a request", support.status === 303 && database.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE contact = ?").get("alex@example.com").n === 1);
 check("gateway root still serves; other apex paths still 404", (await call("/", { host: APEX })).status === 200 && (await call("/journal", { host: APEX })).status === 404);
-const reviewer = (await call("/api/app/register", { method: "POST", body: { email: "review@cgaathletics.fit", password: "review-pass-1", name: "Review" } })).data;
+const reviewer = (await register({ email: "review@cgaathletics.fit", password: "review-pass-1", name: "Review" })).data;
 await call("/api/app/transactions", { method: "POST", token: reviewer.token, body: { signedTransactions: [jws(tx({ original: "2000000000000777", token: reviewer.appAccountToken, expires: clock + 30 * DAY }))] } });
 const biz = await call("/control/business", { cookie: JASON });
 const metric = label => (biz.text.match(new RegExp(label.replace(/[()]/g, "\\$&") + "</th><td>([^<]*)<")) ?? [])[1];
@@ -333,9 +391,9 @@ const journalRows = id => JSON.stringify(database.prepare("SELECT user_id, data 
 const onboardingRows = id => JSON.stringify(database.prepare("SELECT answers, program, result FROM onboarding_assessments WHERE user_id = ?").get(id));
 const n1Snapshot = id => [JSON.stringify(accountProgram(id)), onboardingRows(id), journalRows(id)].join("|");
 const homeProgramAndLogs = id => JSON.stringify({ program:database.prepare("SELECT program FROM accounts WHERE user_id = ?").get(id)?.program, logs:journalRows(id) });
-let n1Tx = 2000000000000900;
+let n1Tx = 2000000000000800;
 async function n1AppMember(email, name) {
-  const reg = await call("/api/app/register", { method:"POST", body:{ email, password:"n1-pass-123", name } });
+  const reg = await register({ email, password:"n1-pass-123", name });
   const data = reg.data;
   const bought = await call("/api/app/transactions", { method:"POST", token:data.token,
     body:{ signedTransactions:[jws(tx({ original:String(++n1Tx), token:data.appAccountToken, offerType:1, expires:clock + 7 * DAY, environment:"Sandbox" }))] } });
@@ -440,6 +498,15 @@ check("deletion removes the account, login and training records",
 check("deletion keeps the verified subscription row, unlinked", sub() && sub().user_id === null);
 check("deleted account can no longer sign in", (await call("/api/app/login", { method: "POST", body: { email: "alex@example.com", password: "strong-pass-1" } })).status === 401);
 check("the old token is dead", (await call("/api/app/me", { token: A.token })).status === 401);
+// An age-held account keeps every self-service right: support and deletion.
+const heldAccount = (await register({ email: "held-minor@example.test", password: "held-pass-123", name: "Held" })).data;
+await call("/api/app/assessment", { method: "POST", token: heldAccount.token, body: { answers: answers({ birthYear: new Date().getFullYear() - 15 }) } });
+const heldSupport = await call("/api/app/support", { method: "POST", token: heldAccount.token, body: { contact: "held-minor@example.test", topic: "privacy", message: "Please help me delete my account." } });
+const heldDelete = await call("/api/app/delete", { method: "POST", token: heldAccount.token, body: { password: "held-pass-123" } });
+check("age-held account can still contact support and delete itself", heldSupport.status === 200 && heldDelete.status === 200 && heldDelete.data?.deleted === true &&
+  !database.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(heldAccount.account.id) &&
+  !database.prepare("SELECT 1 FROM app_logins WHERE user_id = ?").get(heldAccount.account.id) &&
+  database.prepare("SELECT underage FROM accounts WHERE user_id = ?").get(kid.account.id).underage === 1);
 
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} app-membership checks passed`);

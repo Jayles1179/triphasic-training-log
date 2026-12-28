@@ -67,7 +67,7 @@ test("Tempered actual six-rep top set survives Finish and round-trips through th
     const created = await (await fetch(origin + "/members", {
       method: "POST", redirect: "manual",
       headers: {"Content-Type": "application/x-www-form-urlencoded"},
-      body: new URLSearchParams({action: "create", name: `tempered-sync-${Date.now()}@example.test`, program: "conjugate"})
+      body: new URLSearchParams({action: "create", adult: "1", name: `tempered-sync-${Date.now()}@example.test`, program: "conjugate"})
     })).text();
     const pin = created.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
     assert.ok(pin, "synthetic Tempered member PIN issued");

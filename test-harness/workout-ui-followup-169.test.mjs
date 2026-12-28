@@ -137,7 +137,7 @@ async function withApp(run) {
       const created = await fetch(origin + "/members", {
         method: "POST",
         headers: {"Content-Type": "application/x-www-form-urlencoded"},
-        body: new URLSearchParams({action: "create", name: "Synthetic " + program, program}),
+        body: new URLSearchParams({action: "create", adult: "1", name: "Synthetic " + program, program}),
         redirect: "manual"
       });
       const pin = (await created.text()).match(/<strong>(\d{6})<\/strong>/)?.[1];

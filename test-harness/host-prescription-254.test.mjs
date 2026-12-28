@@ -213,7 +213,7 @@ test("actual authenticated shell effective tempo cap and RPE circuit order/rest"
       assert.ok(highCards.slice(0,highPlan[0].sets).every(c=>c.dataset.rowExercise===highPlan[0].id));
     }
     const owner=await signin(JASON_PIN);
-    const created=await (await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create",name:"Synthetic Tempered",program:"conjugate"}),redirect:"manual"})).text();
+    const created=await (await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create", adult: "1",name:"Synthetic Tempered",program:"conjugate"}),redirect:"manual"})).text();
     const pin=created.match(/<strong>(\d{6})<\/strong>/)?.[1];assert.ok(pin);
     const cookie=await signin(pin);
     const shell=await(await fetch(origin+"/",{headers:{Cookie:cookie}})).text();

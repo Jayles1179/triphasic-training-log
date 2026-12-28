@@ -70,7 +70,7 @@ test("real Chromium Finish saves the IGNITION novice active limit 6 and /api/tra
     const created = await (await fetch(origin + "/members", {
       method: "POST", redirect: "manual",
       headers: {"Content-Type": "application/x-www-form-urlencoded"},
-      body: new URLSearchParams({action: "create", name: `rpe-finish-${Date.now()}@example.test`, program: "ignition"})
+      body: new URLSearchParams({action: "create", adult: "1", name: `rpe-finish-${Date.now()}@example.test`, program: "ignition"})
     })).text();
     const pin = created.match(/their PIN is <strong>(\d{6})<\/strong>/)?.[1];
     assert.ok(pin, "synthetic IGNITION member PIN issued");

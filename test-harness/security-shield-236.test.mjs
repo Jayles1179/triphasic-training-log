@@ -56,18 +56,23 @@ test("cross-origin POST /signin is rejected 403 without burning IP lockout", asy
 });
 
 test("POST /api/app/register enforces per-IP rate limit (11th gets 429)", async () => {
+  const eligible = await worker.fetch(new Request("https://app.cgaathletics.fit/api/app/age-eligibility", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eligible: true })
+  }), env);
+  const ageEligibilityToken = (await eligible.json()).token;
+  assert.ok(ageEligibilityToken, "eligibility token issued");
   for (let i = 0; i < 10; i++) {
     const res = await worker.fetch(new Request("https://app.cgaathletics.fit/api/app/register", {
       method: "POST",
       headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.77" },
-      body: JSON.stringify({ email: `user${i}@example.test`, password: "Password123!", name: "Test" })
+      body: JSON.stringify({ email: `user${i}@example.test`, password: "Password123!", name: "Test", ageEligibilityToken })
     }), env);
     assert.equal(res.status, 201);
   }
   const blocked = await worker.fetch(new Request("https://app.cgaathletics.fit/api/app/register", {
     method: "POST",
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.77" },
-    body: JSON.stringify({ email: "user11@example.test", password: "Password123!", name: "Test" })
+    body: JSON.stringify({ email: "user11@example.test", password: "Password123!", name: "Test", ageEligibilityToken })
   }), env);
   assert.equal(blocked.status, 429);
   assert.equal(blocked.headers.get("retry-after"), "3600");

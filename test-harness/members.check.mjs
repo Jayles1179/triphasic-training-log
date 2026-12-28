@@ -136,8 +136,16 @@ try {
   check("(a) Jason's station opens with the create form",
     station.includes("Members") && station.includes('name="action" value="create"') &&
     station.includes("No member accounts yet."));
+  check("(a) the create form requires an adult confirmation (Issue #294)",
+    station.includes('name="adult"') && station.includes("I confirm this person is 18 or older"));
+  const beforeNoAdult = database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n;
+  const refusedAdult = await (await postMembers(jason.cookie, { action: "create", name: "No Adult" })).text();
+  check("(a) creating a member without the adult confirmation is refused and stores nothing",
+    refusedAdult.includes("Confirm the person is 18 or older") &&
+    !database.prepare("SELECT 1 FROM accounts WHERE display_name = ?").get("No Adult") &&
+    database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n === beforeNoAdult);
 
-  const created = await (await postMembers(jason.cookie, { action: "create", name: "Sam Carter" })).text();
+  const created = await (await postMembers(jason.cookie, { action: "create", adult: "1", name: "Sam Carter" })).text();
   const samPin = issuedPin(created);
   check("(b) creating Sam Carter shows a fresh 6-digit PIN once", !!samPin, samPin ?? "none shown");
   check("(b) the member is listed with a slug id",
@@ -148,6 +156,8 @@ try {
   check("(b) the database stores the PIN's HMAC, never the PIN",
     !!samRow && samRow.pin_hash === hmac("pin:" + samPin) && samRow.pin_hash !== samPin &&
     samRow.session_hash === hmac(idOf("Sam Carter")) && samRow.program === "rpe" && samRow.disabled === 0);
+  check("(b) the new member records the adult confirmation server-side",
+    samRow.age_eligible === 1 && !!samRow.adult_attested_at);
 
   const sam = await signin(samPin);
   check("(c) the member signs in; the cookie is HMAC of the member id",
@@ -169,7 +179,7 @@ try {
   check("(c) the RPE demo journal never shows the member's data",
     JSON.stringify(await getJournal(rpe.cookie)) === JSON.stringify({ sessions: {}, conditioning: {} }));
 
-  const namesake = await (await postMembers(jason.cookie, { action: "create", name: "Jason" })).text();
+  const namesake = await (await postMembers(jason.cookie, { action: "create", adult: "1", name: "Jason" })).text();
   const namesakePin = issuedPin(namesake);
   const namesakeSession = await signin(namesakePin);
   check("(d) a member named Jason gets a suffixed id and lands on the member account",
@@ -179,7 +189,7 @@ try {
 
   const morePins = [];
   for (const name of ["Alex One", "Blair Two", "Casey Three"]) {
-    morePins.push(issuedPin(await (await postMembers(jason.cookie, { action: "create", name })).text()));
+    morePins.push(issuedPin(await (await postMembers(jason.cookie, { action: "create", adult: "1", name })).text()));
   }
   const allPins = [samPin, namesakePin, ...morePins];
   check("(e) every issued PIN is distinct and none equals a fixed account's PIN",
@@ -219,7 +229,7 @@ try {
     station.includes('name="program" value="rpe" checked') &&
     station.includes('name="program" value="athlete"'));
   const athleteCreated = await (await postMembers(jason.cookie,
-    { action: "create", name: "Pat Athlete", program: "athlete" })).text();
+    { action: "create", adult: "1", name: "Pat Athlete", program: "athlete" })).text();
   const patPin = issuedPin(athleteCreated);
   check("(i) creating an athlete member shows a fresh PIN once", !!patPin, patPin ?? "none shown");
   const patRow = database.prepare("SELECT * FROM accounts WHERE user_id = '" + idOf("Pat Athlete") + "'").get();
@@ -245,7 +255,7 @@ try {
   check("(i) the RPE member's journal never shows the athlete member's data",
     (await getJournal(sam2.cookie)).sessions["0-0"].note === "sam was here");
   const bogus = await (await postMembers(jason.cookie,
-    { action: "create", name: "Default Dan", program: "nonsense" })).text();
+    { action: "create", adult: "1", name: "Default Dan", program: "nonsense" })).text();
   const danRow = database.prepare("SELECT * FROM accounts WHERE user_id = '" + idOf("Default Dan") + "'").get();
   check("(i) an unrecognized program value falls back to the RPE default",
     !!danRow && danRow.program === "rpe" && !!issuedPin(bogus));

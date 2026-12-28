@@ -30,7 +30,7 @@ const form = (path, fields, Cookie = "", extra = {}) => send(path, { method: "PO
   headers: { Cookie, Origin: origin, "Content-Type": "application/x-www-form-urlencoded", ...extra }, body: new URLSearchParams(fields) });
 const owner = cookieOf(await form("/signin", { pin: "owner-pin" }));
 const newMember = async name => {
-  const made = await (await form("/members", { action: "create", name, program: "rpe", all: "1" }, owner)).text();
+  const made = await (await form("/members", { action: "create", adult: "1", name, program: "rpe", all: "1" }, owner)).text();
   return cookieOf(await form("/signin", { pin: made.match(/<strong>(\d{6})<\/strong>/)[1] }));
 };
 const alex = await newMember("Alex Rider"), blair = await newMember("Blair Row");

@@ -117,7 +117,7 @@ const rpeDemo = await signin(RPE_PIN);
 
 // A real member, to prove member sessions 404 like any other account.
 const created = await (await postMembers(jason.cookie,
-  { action: "create", name: "Control Room Tester", program: "rpe" })).text();
+  { action: "create", adult: "1", name: "Control Room Tester", program: "rpe" })).text();
 const memberPin = created.match(/<strong>(\d{6})<\/strong>/)?.[1] ?? "";
 const member = await signin(memberPin);
 check("setup: member issued and signed in", member.status === 303 && memberPin.length === 6);

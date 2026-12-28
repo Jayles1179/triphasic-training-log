@@ -192,7 +192,7 @@ try {
   dynamic.window.close();
   // Reproduce the mobile report on a fresh device with an existing,
   // disjoint server history; no unobserved same-session record is overwritten.
-  const retryCreated=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:jason.cookie},body:new URLSearchParams({action:"create",name:"PF stalled retry",program:"rpe"})})).text();
+  const retryCreated=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:jason.cookie},body:new URLSearchParams({action:"create", adult: "1",name:"PF stalled retry",program:"rpe"})})).text();
   const retryPin=retryCreated.match(/<strong>(\d{6})<\/strong>/)?.[1];
   check("stalled retry fixture member exists",!!retryPin);
   const retry=(await signin(origin,retryPin)).cookie;
@@ -259,7 +259,7 @@ try {
  const station=await(await fetch(origin+"/members",{headers:{Cookie:jason.cookie}})).text();
  const programs=[...new Set([...station.matchAll(/name="program" value="([a-z0-9-]+)"/g)].map(m=>m[1]))];
  for(const program of programs) {
-  const created=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:jason.cookie},body:new URLSearchParams({action:"create",name:"PF "+program,program})})).text();
+  const created=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:jason.cookie},body:new URLSearchParams({action:"create", adult: "1",name:"PF "+program,program})})).text();
   const pin=created.match(/<strong>(\d{6})<\/strong>/)?.[1];
   if(!pin){check(program+" member",false);continue;}
   const c=(await signin(origin,pin)).cookie;

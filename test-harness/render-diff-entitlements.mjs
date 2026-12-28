@@ -67,7 +67,7 @@ try {
     const shells = [];
     for (const side of [oldS, newS]) {
       const jasonCookie = await signin(side.origin, "jason-test-pin");
-      const created = await (await postMembers(side.origin, jasonCookie, { action: "create", name, program })).text();
+      const created = await (await postMembers(side.origin, jasonCookie, { action: "create", adult: "1", name, program })).text();
       const pin = created.match(/<strong>(\d{6})<\/strong>/)?.[1];
       const cookie = await signin(side.origin, pin);
       shells.push(await (await fetch(side.origin + "/", { headers: { Cookie: cookie } })).text());

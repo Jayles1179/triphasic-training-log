@@ -30,7 +30,7 @@ const pageProof=async(cookie,name)=>{
  assert.ok(proof,"served "+name+" proof");return proof;
 };
 const createMember=async(owner,program,name="Synthetic "+program)=>{
- const html=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create",name,program}),redirect:"manual"})).text();
+ const html=await(await fetch(origin+"/members",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Cookie:owner},body:new URLSearchParams({action:"create", adult: "1",name,program}),redirect:"manual"})).text();
  const pin=html.match(/<strong>(\d{6})<\/strong>/)?.[1];assert.ok(pin,program);
  const cookie=await signin(pin);
  const screen=await(await fetch(origin+"/api/screening",{method:"POST",headers:{"Content-Type":"application/json",Cookie:cookie,Origin:origin,"X-CGA-Account-Context":await pageProof(cookie,"account-context")},body:JSON.stringify({birthYear:1990,underage:false,answers:[false,false,false,false,false,false,false],attested:true})})).json();

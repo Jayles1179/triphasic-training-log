@@ -122,6 +122,10 @@ let { w, d, calls, prefs, errors } = await boot();
 await until(() => text(d).includes("Training built around you."));
 check("welcome screen: brand promise and two clear actions", text(d).includes("STRENGTH FOR LIFE".toLowerCase()) || text(d).toLowerCase().includes("strength for life"));
 click(d, "[data-go=signup]");
+await until(() => d.getElementById("age-yes"));
+check("adult-first: signup starts with the neutral age question, no form and no purchase offer",
+  text(d).includes("Are you 18 or older?") && !d.getElementById("signup-form") && !d.getElementById("buy") && calls.purchase.length === 0);
+click(d, "#age-yes");
 await until(() => d.getElementById("signup-form"));
 const form = d.getElementById("signup-form");
 form.elements.name.value = "Jordan"; form.elements.email.value = "jordan@example.com"; form.elements.password.value = "train-hard-1";
@@ -140,6 +144,8 @@ click(d, "#buy");
 await until(() => text(d).includes("About you") && d.getElementById("answer"), 10000);
 check("purchase sends the account token to StoreKit", calls.purchase[0]?.appAccountToken && /^[0-9a-f-]{36}$/.test(calls.purchase[0].appAccountToken));
 const userId = database.prepare("SELECT user_id FROM app_logins WHERE email = ?").get("jordan@example.com").user_id;
+check("registration records adult eligibility server-side", database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(userId).age_eligible === 1 &&
+  !!database.prepare("SELECT adult_attested_at FROM accounts WHERE user_id = ?").get(userId).adult_attested_at);
 const subRow = database.prepare("SELECT * FROM apple_subscriptions WHERE user_id = ?").get(userId);
 check("server verified the StoreKit transaction: trial stored for this account", subRow?.is_trial === 1 && subRow.environment === "Sandbox");
 check("free-week reminders: opt-in scheduled at most three, none daily", calls.notifications.length > 0 && calls.notifications.length <= 3);
@@ -212,6 +218,8 @@ check("no script errors in the app page", errors.length === 0, errors.join(" | "
 ({ w, d, calls, prefs, errors } = await boot({ eligible: false }));
 await until(() => d.querySelector("[data-go=signup]"));
 click(d, "[data-go=signup]");
+await until(() => d.getElementById("age-yes"));
+click(d, "#age-yes");
 await until(() => d.getElementById("signup-form"));
 const f2 = d.getElementById("signup-form");
 f2.elements.name.value = "Sam"; f2.elements.email.value = "sam@example.com"; f2.elements.password.value = "lift-more-2";
@@ -219,6 +227,97 @@ f2.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
 await until(() => d.getElementById("buy"));
 const pay2 = text(d);
 check("ineligible: standard price, SUBSCRIBE, no free-trial promise", pay2.includes("$7.99 / month") && pay2.includes("SUBSCRIBE") && !/free week|days free/i.test(pay2));
+
+// ---- adult eligibility: under-18 and unknown answers create nothing ----
+({ w, d, calls, prefs, errors } = await boot());
+await until(() => d.querySelector("[data-go=signup]"));
+const accountsBefore = database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n;
+click(d, "[data-go=signup]");
+await until(() => d.getElementById("age-no"));
+click(d, "#age-no");
+await until(() => text(d).includes("Adults only, for now"));
+check("under-18 answer: neutral adults-only screen, no form, no account, no purchase, support link",
+  !d.getElementById("signup-form") && !d.getElementById("buy") && calls.purchase.length === 0 &&
+  text(d).includes("No account was created") && text(d).includes("Contact CGA Support") &&
+  database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n === accountsBefore);
+click(d, "[data-go=welcome]");
+await until(() => d.querySelector("[data-go=signup]"));
+click(d, "[data-go=signup]");
+await until(() => d.getElementById("age-unsure"));
+click(d, "#age-unsure");
+await until(() => text(d).includes("Adults only, for now"));
+check("unknown answer: same neutral adults-only screen, nothing stored",
+  !d.getElementById("signup-form") && !d.getElementById("buy") &&
+  database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n === accountsBefore);
+
+// ---- direct route and expired-token retry ----
+({ w, d, calls, prefs, errors } = await boot());
+await until(() => d.querySelector("[data-go=signup]"));
+w.eval("signup()");
+await until(() => d.getElementById("age-yes"));
+check("direct signup() without an eligibility check shows the age question, not the form", !d.getElementById("signup-form"));
+click(d, "#age-yes");
+await until(() => d.getElementById("signup-form"));
+// Tamper only the first registration request to simulate an expired token.
+const honestFetch = w.fetch;
+w.fetch = async (url, init = {}) => {
+  if (String(url).endsWith("/api/app/register") && !w.__tampered) {
+    w.__tampered = true;
+    const body = JSON.parse(init.body); body.ageEligibilityToken = "expired.bad";
+    init = { ...init, body: JSON.stringify(body) };
+  }
+  return honestFetch(url, init);
+};
+const f3 = d.getElementById("signup-form");
+f3.elements.name.value = "Taylor"; f3.elements.email.value = "taylor@example.com"; f3.elements.password.value = "train-hard-3";
+const beforeRetry = database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n;
+f3.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
+await until(() => d.getElementById("age-yes"));
+check("expired eligibility token: server refuses, the app asks again, no account is stored",
+  !database.prepare("SELECT 1 FROM app_logins WHERE email = ?").get("taylor@example.com") &&
+  database.prepare("SELECT COUNT(*) AS n FROM accounts").get().n === beforeRetry && text(d).includes("age check expired"));
+click(d, "#age-yes");
+await until(() => d.getElementById("signup-form"));
+const f4 = d.getElementById("signup-form");
+f4.elements.name.value = "Taylor"; f4.elements.email.value = "taylor@example.com"; f4.elements.password.value = "train-hard-3";
+f4.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
+await until(() => d.getElementById("buy"), 10000);
+check("retry with a fresh check succeeds and records eligibility", !!d.getElementById("buy") &&
+  database.prepare("SELECT a.age_eligible FROM accounts a JOIN app_logins l ON l.user_id = a.user_id WHERE l.email = ?").get("taylor@example.com")?.age_eligible === 1);
+
+// ---- legacy account: eligibility asked before any price; no retroactive record ----
+const legacyRow = database.prepare("SELECT a.user_id, a.session_hash FROM accounts a JOIN app_logins l ON l.user_id = a.user_id WHERE l.email = ?").get("taylor@example.com");
+database.prepare("UPDATE accounts SET age_eligible = 0, adult_attested_at = NULL WHERE user_id = ?").run(legacyRow.user_id);
+({ w, d, calls, prefs, errors } = await boot());
+await until(() => d.querySelector("[data-go=signin]"));
+check("legacy account starts with no invented attestation", database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(legacyRow.user_id).age_eligible === 0 &&
+  database.prepare("SELECT adult_attested_at FROM accounts WHERE user_id = ?").get(legacyRow.user_id).adult_attested_at === null);
+click(d, "[data-go=signin]");
+await until(() => d.getElementById("signin-form"));
+const legacySignin = d.getElementById("signin-form");
+legacySignin.elements.email.value = "taylor@example.com"; legacySignin.elements.password.value = "train-hard-3";
+legacySignin.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
+await until(() => d.getElementById("member-age-yes"));
+check("legacy account: no price, trial or purchase button before eligibility is confirmed",
+  text(d).includes("Are you 18 or older?") && !d.getElementById("buy") && !text(d).includes("$7.99"));
+click(d, "#member-age-yes");
+await until(() => d.getElementById("buy"), 10000);
+const legacyAfter = database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(legacyRow.user_id);
+check("legacy account: after confirmation the offer appears and eligibility is recorded now",
+  !!d.getElementById("buy") && legacyAfter.age_eligible === 1 && !!legacyAfter.adult_attested_at);
+
+// ---- age-held account: no purchase offer, but support, cancel and delete stay ----
+database.prepare("UPDATE accounts SET underage = 1 WHERE user_id = ?").run(legacyRow.user_id);
+w.eval("refreshMe().then(() => paywall())");
+await until(() => text(d).includes("Adults only, for now"));
+check("age-held account: paywall shows no purchase offer, only profile and support",
+  !d.getElementById("buy") && text(d).includes("No purchase is offered") && text(d).includes("Contact CGA Support"));
+w.eval("profile()");
+await until(() => text(d).includes("Hi, Taylor"));
+const heldProfile = text(d);
+check("age-held account keeps Manage Subscription, Support and Delete, and no purchase or restore button",
+  ["Manage Subscription", "Support", "Delete account"].every(x => heldProfile.includes(x)) &&
+  !heldProfile.includes("Start my membership") && !heldProfile.includes("Restore Purchases") && !d.getElementById("restore"));
 
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} iOS app flow checks passed`);
