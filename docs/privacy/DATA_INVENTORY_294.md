@@ -79,8 +79,11 @@ approved and activated through the versioned process, not by engineering.
 1. **Strava lifecycle (PENDING counsel)**: privacy text covers activity summary
    retention (≤7 days) and disconnect deletion. It does not yet mention encrypted
    OAuth tokens/athlete id, webhook metadata, or the 30-day minimal encrypted
-   revocation retry state after account deletion. Batch B implements the
-   technical controls; approved disclosure wording is pending.
+   revocation retry state after account deletion. The public `/delete-account`
+   deletion wording also does not yet mention that an encrypted Strava token may
+   be kept for up to 30 days solely to finish revocation. Batch B implements the
+   technical controls; approved disclosure wording is pending and was not
+   activated in this batch (Claude Batch B audit non-blocking note).
 2. **First-party vs third-party videos (PENDING counsel)**: `/terms` says
    demonstrations are provided through YouTube's embedded player. Code also
    serves original CGA videos and local photo guides first-party, and creates
