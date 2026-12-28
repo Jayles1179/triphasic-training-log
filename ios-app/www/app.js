@@ -589,6 +589,11 @@ app.addEventListener("submit", async event => {
     } else if (event.target.id === "delete-form") {
       const result = await api("/api/app/delete", { method: "POST", body: form });
       await setTrialReminders(false).catch(() => {});
+      // Clear the small client-side caches tied to the deleted account.
+      await prefSet("cga.pendingTx", null).catch(() => {});
+      await prefSet("cga.reminders", null).catch(() => {});
+      await prefSet("cga.reminders.asked", null).catch(() => {});
+      S.ageToken = null; S.me = null;
       await signOut(false);
       show(`<h1 tabindex="-1">Account deleted</h1><p>${esc(result.note)}</p><div class="spacer"></div>
         <button class="button secondary" id="manage">Manage Subscription</button><button class="button quiet" data-go="welcome">Done</button>`);
