@@ -367,7 +367,7 @@ test("account B cannot read or change A's product feedback, legacy feedback or c
  const crossInvite=await feedbackPost(other,{action:"invite",sessionKey:"0-0",finishedAt:finishedStamp});
  assert.equal(crossInvite.status,403,"B cannot use A's completed session");
  assert.equal(rowsOf("feedback_prompt_state").filter(r=>r.user_id===B.id).length,0);
- const aComment="Synthetic shield A private comment "+randomUUID();
+ const aComment="Synthetic shield A private comment "+randomUUID().replace(/\d/g,"x");
  const comment=await feedbackPost(first,{action:"comment",sessionKey:"0-0",finishedAt:finishedStamp,comment:aComment});
  assert.equal(comment.status,200);
  assert.equal((await comment.json()).recorded,true);
