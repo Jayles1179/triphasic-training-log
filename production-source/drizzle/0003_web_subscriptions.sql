@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS web_billing_invoices (
   user_id TEXT,
   amount_paid INTEGER NOT NULL DEFAULT 0,
   paid_at INTEGER,
+  outcome TEXT NOT NULL DEFAULT 'failed',
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS web_billing_charges (

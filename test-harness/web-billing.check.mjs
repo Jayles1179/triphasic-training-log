@@ -47,6 +47,9 @@ async function stripeFetch(url, init) {
   if (path === "/v1/checkout/sessions") {
     return new Response(JSON.stringify({ id: "cs_test_" + calls.length, url: "https://checkout.stripe.test/c/pay/cs_test_" + calls.length, subscription: "sub_test_1" }), { status: 200, headers: { "Content-Type": "application/json" } });
   }
+  if (path.startsWith("/v1/subscriptions/") && init?.method === "DELETE") {
+    return new Response(JSON.stringify({ id: path.split("/").pop(), status: "canceled" }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }
   return new Response(JSON.stringify({ error: { message: "unexpected Stripe call" } }), { status: 500, headers: { "Content-Type": "application/json" } });
 }
 const baseEnv = {
@@ -221,7 +224,7 @@ check("a later paid invoice recovers access (still cancelling at period end)",
   me.data.membership.state === "cancelled_active" && me.data.membership.entitled === true);
 
 // refund then refund reversal? (Stripe refunds are final here; dispute wins if open)
-await sendEvent("charge.refunded", { id: "ch_test_2", customer: "cus_test_1" });
+await sendEvent("charge.refunded", { id: "ch_test_2", customer: "cus_test_1", amount: 799, amount_refunded: 799, refunded: true });
 me = await call("/api/app/me", { token: A.token });
 check("refund → refunded, not entitled", me.data.membership.state === "refunded" && me.data.membership.entitled === false);
 await sendEvent("charge.dispute.created", { id: "dp_test_1", charge: "ch_test_2", customer: "cus_test_1" });
@@ -240,6 +243,10 @@ check("a second member's web subscription is active", me.data.membership.state =
 await sendEvent("customer.subscription.deleted", { id: SUB_B, object: "subscription", customer: "cus_test_b", status: "canceled", current_period_end: nowSec - 10, cancel_at_period_end: true, metadata: { user_id: B.account.id }, items: { data: [{ price: { id: PRICE } }] } }, { created: nowSec + 45 * 86400 });
 me = await call("/api/app/me", { token: B.token });
 check("expired after period end → expired, not entitled", me.data.membership.state === "expired" && me.data.membership.entitled === false);
+
+await sendEvent("customer.subscription.deleted", subObject({ status: "canceled", current_period_end: nowSec - 10 }));
+me = await call("/api/app/me", { token: A.token });
+check("a cancelled subscription after its period end is not entitled", me.data.membership.entitled === false);
 
 // ---- (e) one trial per account ----------------------------------------
 const secondCheckout = await call("/api/app/web/checkout", { method: "POST", origin: CAP, token: A.token, body: {} });
@@ -269,8 +276,105 @@ check("before consent the screen states price, trial length, first charge date, 
   consentPage.text.includes("$7.99") && consentPage.text.includes("7-day free trial") &&
   consentPage.text.includes("first charge") && consentPage.text.includes("renews automatically") &&
   consentPage.text.includes("Cancel any time"));
+check("the pre-consent screen does not point to a Manage membership control that is not on the page", !consentPage.text.includes("Manage membership below"));
 const signedOut = await call("/subscribe");
 check("/subscribe requires sign-in", signedOut.status === 303 && signedOut.headers.get("Location").endsWith("/signin"));
+
+// ---- (h) FB-01 audit fixes --------------------------------------------
+const C = await register("web-c@example.test", "Web C");
+const D = await register("web-d@example.test", "Web D");
+const E = await register("web-e@example.test", "Web E");
+const F = await register("web-f@example.test", "Web F");
+const G = await register("web-g@example.test", "Web G");
+check("setup: five more synthetic .test app accounts exist", [C, D, E, F, G].every(x => x?.token && x?.account?.id));
+
+// (1) out-of-order events: checkout arrived first, older subscription.created and invoice.paid follow
+{
+  const sub = "sub_test_out_of_order";
+  const T = nowSec + 9000;
+  const checkoutEvt = await sendEvent("checkout.session.completed", { id: "cs_ooo", mode: "subscription", subscription: sub, customer: "cus_ooo", client_reference_id: C.account.id, metadata: { user_id: C.account.id, price_id: PRICE } }, { created: T });
+  const createdEvt = await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_ooo", status: "trialing", trial_start: nowSec, trial_end: nowSec + 7 * 86400, cancel_at_period_end: false, metadata: { user_id: C.account.id }, items: { data: [{ price: { id: PRICE } }] } }, { created: T - 10 });
+  const invoiceEvt = await sendEvent("invoice.paid", { id: "in_ooo_trial", subscription: sub, customer: "cus_ooo", amount_paid: 0, lines: { data: [{ period: { end: nowSec + 7 * 86400 } }] } }, { created: T - 5 });
+  const row = database.prepare("SELECT status, user_id, last_event_created FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  check("out-of-order events: checkout only links the account and does not set last_event_created",
+    checkoutEvt.status === 200 && createdEvt.status === 200 && invoiceEvt.status === 200 && row.status === "trialing" && row.user_id === C.account.id && row.last_event_created === T - 5);
+  const cMe = await call("/api/app/me", { token: C.token });
+  check("out-of-order events: the paid member is not locked out", cMe.data?.membership?.state === "trial" && cMe.data.membership.entitled === true);
+  const cPage = await call("/subscribe", { cookie: "triphasic_session=" + C.token });
+  check("a $0 trial invoice keeps the trial label and first charge date", cPage.status === 200 && cPage.text.includes("Your current status: <strong>trial</strong>") && cPage.text.includes("first charge") && cPage.text.includes("7-day free trial"));
+}
+
+// (5) newer Stripe API shape: current_period_end sits on the subscription item
+{
+  const sub = "sub_test_item_period";
+  await sendEvent("checkout.session.completed", { id: "cs_item", mode: "subscription", subscription: sub, customer: "cus_item", client_reference_id: D.account.id, metadata: { user_id: D.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_item", status: "active", cancel_at_period_end: true, metadata: { user_id: D.account.id }, items: { data: [{ price: { id: PRICE }, current_period_end: nowSec + 20 * 86400 }] } });
+  const dMe = await call("/api/app/me", { token: D.token });
+  check("item-level current_period_end: a cancelled-but-paid-through member keeps access", dMe.data?.membership?.state === "cancelled_active" && dMe.data.membership.entitled === true);
+  const row = database.prepare("SELECT current_period_end FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  check("item-level current_period_end is stored", row.current_period_end === (nowSec + 20 * 86400) * 1000);
+}
+
+// (2) duplicate subscriptions are detected and cancelled
+{
+  const first = "sub_test_dup_owner";
+  const dup = "sub_test_dup_second";
+  await sendEvent("checkout.session.completed", { id: "cs_dup_first", mode: "subscription", subscription: first, customer: "cus_dup", client_reference_id: E.account.id, metadata: { user_id: E.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: first, object: "subscription", customer: "cus_dup", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: E.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  await sendEvent("checkout.session.completed", { id: "cs_dup_second", mode: "subscription", subscription: dup, customer: "cus_dup", client_reference_id: E.account.id, metadata: { user_id: E.account.id, price_id: PRICE } });
+  const deletesBefore = calls.filter(c => c.method === "DELETE").length;
+  const dupEvt = await sendEvent("customer.subscription.created", { id: dup, object: "subscription", customer: "cus_dup", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: E.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const dupRow = database.prepare("SELECT user_id, duplicate_of FROM web_subscriptions WHERE stripe_subscription_id = ?").get(dup);
+  const deletes = calls.filter(c => c.method === "DELETE" && c.url.endsWith("/v1/subscriptions/" + dup));
+  check("duplicate subscription: owner kept, flagged duplicate_of and cancelled at Stripe",
+    dupEvt.status === 200 && dupRow?.user_id === E.account.id && dupRow.duplicate_of === first && deletes.length === deletesBefore + 1);
+  const eMe = await call("/api/app/me", { token: E.token });
+  check("duplicate subscription: the first subscription stays active and the member stays entitled", eMe.data?.membership?.state === "active" && eMe.data.membership.entitled === true && eMe.data.membership.stripeSubscriptionId === first);
+  const later = await sendEvent("customer.subscription.updated", { id: dup, object: "subscription", customer: "cus_dup", status: "active", current_period_end: nowSec + 31 * 86400, cancel_at_period_end: false, metadata: { user_id: E.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const dupRowAfter = database.prepare("SELECT duplicate_of FROM web_subscriptions WHERE stripe_subscription_id = ?").get(dup);
+  check("duplicate subscription: a later event never clears duplicate_of", later.status === 200 && dupRowAfter.duplicate_of === first);
+}
+
+// (3) failed payment recovered by a retried paid invoice with the same id
+{
+  const sub = "sub_test_retry";
+  await sendEvent("checkout.session.completed", { id: "cs_retry", mode: "subscription", subscription: sub, customer: "cus_retry", client_reference_id: F.account.id, metadata: { user_id: F.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_retry", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: F.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  await sendEvent("invoice.payment_failed", { id: "in_retry_same", subscription: sub, customer: "cus_retry", amount_paid: 0 });
+  let fMe = await call("/api/app/me", { token: F.token });
+  check("failed payment puts the member in billing_retry", fMe.data?.membership?.state === "billing_retry" && fMe.data.membership.entitled === false && database.prepare("SELECT paid_periods FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub).paid_periods === 0);
+  const retryPaid = await sendEvent("invoice.paid", { id: "in_retry_same", subscription: sub, customer: "cus_retry", amount_paid: 799, charge: "ch_retry", lines: { data: [{ period: { end: nowSec + 60 * 86400 } }] } });
+  fMe = await call("/api/app/me", { token: F.token });
+  const fRow = database.prepare("SELECT status, paid_periods, payment_failed_at FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  check("a retried payment for the same invoice restores access", retryPaid.status === 200 && fMe.data?.membership?.state === "active" && fMe.data.membership.entitled === true && fRow.status === "active" && fRow.paid_periods === 1 && fRow.payment_failed_at === null);
+  const repeatPaid = await sendEvent("invoice.paid", { id: "in_retry_same", subscription: sub, customer: "cus_retry", amount_paid: 799, charge: "ch_retry", lines: { data: [{ period: { end: nowSec + 60 * 86400 } }] } });
+  const fRow2 = database.prepare("SELECT paid_periods FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  check("a repeat of the same paid invoice is ignored", repeatPaid.status === 200 && fRow2.paid_periods === 1);
+  const lateFailed = await sendEvent("invoice.payment_failed", { id: "in_retry_same", subscription: sub, customer: "cus_retry", amount_paid: 0 });
+  fMe = await call("/api/app/me", { token: F.token });
+  check("a failed notice after the invoice is paid cannot downgrade access", lateFailed.status === 200 && fMe.data.membership.state === "active");
+}
+
+// (4) partial vs full refund, recovery by a later paid invoice, checkout blocked while billing continues
+{
+  const sub = "sub_test_refund";
+  await sendEvent("checkout.session.completed", { id: "cs_refund", mode: "subscription", subscription: sub, customer: "cus_refund", client_reference_id: G.account.id, metadata: { user_id: G.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_refund", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: G.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  await sendEvent("invoice.paid", { id: "in_refund_1", subscription: sub, customer: "cus_refund", amount_paid: 799, charge: "ch_refund", lines: { data: [{ period: { end: nowSec + 30 * 86400 } }] } });
+  const partial = await sendEvent("charge.refunded", { id: "ch_refund", customer: "cus_refund", amount: 799, amount_refunded: 100, refunded: false });
+  let gMe = await call("/api/app/me", { token: G.token });
+  const gRowPartial = database.prepare("SELECT refunded_at FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  check("a partial refund does not end access", partial.status === 200 && gMe.data?.membership?.state === "active" && gMe.data.membership.entitled === true && gRowPartial.refunded_at === null);
+  const full = await sendEvent("charge.refunded", { id: "ch_refund", customer: "cus_refund", amount: 799, amount_refunded: 799, refunded: true });
+  gMe = await call("/api/app/me", { token: G.token });
+  check("a full refund ends access", full.status === 200 && gMe.data?.membership?.state === "refunded" && gMe.data.membership.entitled === false);
+  const blocked = await call("/api/app/web/checkout", { method: "POST", origin: CAP, token: G.token, body: {} });
+  check("a second checkout is blocked while Stripe still bills the refunded subscription", blocked.status === 409 && blocked.data?.code === "WEB_MEMBERSHIP_ACTIVE");
+  await sendEvent("invoice.paid", { id: "in_refund_2", subscription: sub, customer: "cus_refund", amount_paid: 799, charge: "ch_refund_2", lines: { data: [{ period: { end: nowSec + 60 * 86400 } }] } });
+  gMe = await call("/api/app/me", { token: G.token });
+  const gRowPaid = database.prepare("SELECT refunded_at, paid_periods FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  check("a later paid invoice clears the refund hold and restores access", gMe.data?.membership?.state === "active" && gMe.data.membership.entitled === true && gRowPaid.refunded_at === null && gRowPaid.paid_periods === 2);
+}
 
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} web billing checks passed`);
