@@ -733,6 +733,7 @@ async function appMe(env, row) {
     appAccountToken:row.app_account_token,
     membership:await membershipFor(env, row.user_id),
     webBilling:await webBillingPublic(env, row.user_id),
+    recovery:await recoveryStatus(env, row.user_id),
     homeProgram:memberProgram(row.program) ? row.program : null,
     recommendedProgram:recommended,
     assessment,
@@ -825,6 +826,8 @@ async function appDeleteAccount(env, row, body) {
     ["attribution_tokens", "DELETE FROM attribution_tokens WHERE user_id = ?", [id]],
     ["risk_acknowledgments", "DELETE FROM risk_acknowledgments WHERE user_id = ?", [id]],
     ["legal_acceptances", "DELETE FROM legal_acceptances WHERE user_id = ?", [id]],
+    ["recovery_codes", "DELETE FROM recovery_codes WHERE user_id = ?", [id]],
+    ["owner_password_resets", "DELETE FROM owner_password_resets WHERE user_id = ?", [id]],
     ["support_requests", loginEmail
       ? "DELETE FROM support_requests WHERE user_id = ? OR lower(trim(contact)) = ?"
       : "DELETE FROM support_requests WHERE user_id = ?", loginEmail ? [id, loginEmail] : [id]],
@@ -931,6 +934,7 @@ async function membershipRoutes(request, env, url) {
           : json({error:"Sign-in required"}, 401);
     }
     else if (route === "login" && request.method === "POST") response = await appLogin(env, body);
+    else if (route === "recover" && request.method === "POST") response = await appRecover(env, body, request);
     else if (route === "support" && request.method === "POST") {
       response = await supportRequest(new Request(url, {method:"POST", body:JSON.stringify(body)}), env,
         (await appAccountForRequest(request, env))?.user_id ?? null);
@@ -939,6 +943,7 @@ async function membershipRoutes(request, env, url) {
       if (!row) response = json({error:"Sign-in required"}, 401);
       else if (route === "me" && request.method === "GET") response = await appMe(env, row);
       else if (route === "assessment" && request.method === "POST") response = await appAssessment(env, row, body);
+      else if (route === "recovery-codes" && request.method === "POST") response = await appCreateRecoveryCodes(request, env, row, body);
       else if (route === "transactions" && request.method === "POST") response = await appTransactions(env, row, body);
       else if (route === "web/checkout" && request.method === "POST") response = await appWebCheckout(request, env, row, url);
       else if (route === "web/portal" && request.method === "POST") response = await appWebPortal(request, env, row, url);

@@ -10,6 +10,7 @@ const LINKS = {
   terms: "https://cgaathletics.fit/terms",
   privacy: "https://cgaathletics.fit/privacy",
   support: "https://cgaathletics.fit/support",
+  recover: "https://app.cgaathletics.fit/recover",
   subscription: "https://cgaathletics.fit/subscription",
   eula: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
 };
@@ -212,7 +213,7 @@ function signin(error = "") {
     ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
     <button class="button" type="submit">Sign in</button>
   </form>
-  ${linksHTML(`<a href="${LINKS.support}" target="_blank" rel="noopener">Forgot password?</a>`)}`);
+  ${linksHTML(`<a href="${LINKS.recover}" target="_blank" rel="noopener">Forgot password or recovery code?</a><a href="${LINKS.support}" target="_blank" rel="noopener">Support</a>`)}`);
 }
 function memberAgeCheck(error = "") {
   show(`<button class="back" data-go="profile">‹ Profile</button>
@@ -548,7 +549,9 @@ async function profile() {
       ${!a ? '<button class="button" data-step="0">Start my assessment</button>' : ""}
       ${a && !a.underage && !m.entitled ? '<button class="button secondary" id="record">View my training history</button>' : ""}
     </div>
+    ${me.recovery && !me.recovery.hasCodes ? `<div class="card"><p class="eyebrow" style="margin:0 0 6px">ACCOUNT RECOVERY</p><p style="margin:0 0 10px">Create one-time recovery codes so you can set a new password if you forget it. Without codes, contact Support for a verified reset.</p><button class="button secondary" id="recovery-create">Create recovery codes</button></div>` : ""}
     <div class="menu">
+      <button id="recovery-codes"><span>Recovery codes<small>${me.recovery?.hasCodes ? `${me.recovery.count} code${me.recovery.count === 1 ? "" : "s"} ready` : "Create one-time codes"}</small></span><span class="chev">›</span></button>
       ${a ? '<button data-step="0"><span>Retake assessment<small>Update your goals, schedule or equipment</small></span><span class="chev">›</span></button>' : ""}
       ${me.webBilling?.hasSubscription || m.provider === "web" ? `<button id="web-portal"><span>Manage web membership<small>Change or cancel securely through Stripe</small></span><span class="chev">›</span></button>
       ${m.canCancel ? `<button id="web-cancel"><span>Cancel web membership<small>${["refunded", "disputed"].includes(m.state) ? "Stop any future billing" : "Stay active until the period ends"}</small></span><span class="chev">›</span></button>` : ""}` : ""}
@@ -567,6 +570,24 @@ async function profile() {
     <button class="button danger" data-go="delete">Delete account</button>
     <p class="fine">Signed in as ${esc(me.account.email ?? "")}</p>
   </div>`);
+}
+function recoveryCodesScreen(codes, expiresAt) {
+  show(`<button class="back" data-go="profile">‹ Profile</button>
+  <h1 tabindex="-1">Your recovery codes</h1>
+  <p><strong>Save these codes now.</strong> They are shown once and each works once. Use one on the sign-in screen or at <a href="${LINKS.recover}" target="_blank" rel="noopener">${LINKS.recover}</a> to set a new password and sign out older sessions.</p>
+  <div class="card"><pre style="margin:0;white-space:pre-wrap;font-size:1.1rem;letter-spacing:.06em">${codes.map(esc).join("\n")}</pre></div>
+  <p class="fine">Expires ${esc(fmtDate(expiresAt))}. Creating new codes replaces any older unused codes.</p>
+  <button class="button secondary" data-go="profile">I saved my codes</button>`);
+}
+async function createRecoveryCodes() {
+  if (S.me?.recovery?.hasCodes && !window.confirm("Replace your saved recovery codes? Older unused codes will stop working.")) return;
+  const password = window.prompt("Enter your password to create new recovery codes.");
+  if (!password) return;
+  try {
+    const result = await api("/api/app/recovery-codes", { method: "POST", body: { password } });
+    await refreshMe();
+    recoveryCodesScreen(result.codes, result.expiresAt);
+  } catch (error) { toast(error.message); }
 }
 function deleteScreen(error = "") {
   show(`<button class="back" data-go="profile">‹ Profile</button>
@@ -610,6 +631,7 @@ app.addEventListener("click", async event => {
     case "web-subscribe": return webSubscribe();
     case "web-portal": return webPortal();
     case "web-cancel": return webCancel();
+    case "recovery-codes": case "recovery-create": return createRecoveryCodes();
     case "restore": return restore();
     case "train": return openTraining();
     case "record": return openTraining("record");

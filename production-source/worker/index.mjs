@@ -481,7 +481,7 @@ ${failed ? `<p class="error" role="alert">${message}</p>` : ""}
 <button type="submit">Sign in with email</button>
 </form>
 </div>
-<nav class="signin-links" aria-label="Account help"><a href="https://cgaathletics.fit/support">Support</a><a href="https://cgaathletics.fit/">Home</a></nav>
+<nav class="signin-links" aria-label="Account help"><a href="/recover">Forgot password or recovery code</a><a href="https://cgaathletics.fit/support">Support</a><a href="https://cgaathletics.fit/">Home</a></nav>
 </main>
 </body>
 </html>`;
@@ -1720,6 +1720,14 @@ ${MEMBER_PROGRAMS.map((program, index) => `<label><input type="radio" name="prog
 <label class="check"><input type="checkbox" name="adult" value="1" required> I confirm this person is 18 or older</label>
 <button type="submit">Create account &amp; issue PIN</button>
 </form>
+<h2>Password reset (email accounts)</h2>
+<form method="post" action="/members">
+<input type="hidden" name="action" value="passwordreset">
+<label>Account email<input name="email" type="email" maxlength="254" required autocomplete="off"></label>
+<label>Identity check recorded<input name="identity" type="text" maxlength="300" required minlength="3" placeholder="How you verified the member (for example, photo ID on a video call)"></label>
+<button type="submit">Issue single-use reset link</button>
+</form>
+<p>Send a reset link only after a documented identity check. It expires in 30 minutes and works once. Only its hash and your identity-check note are stored.</p>
 <h2>Member accounts</h2>
 ${members.length ? members.map(member => {
   const held = entitlements.get(member.user_id) ?? [];
@@ -1878,6 +1886,9 @@ async function membersStation(request, env) {
           .bind(id).run();
         notice = `${esc(row.display_name)}'s screening is reset — they attest again in the app, capped until then.`;
       }
+    } else if (action === "passwordreset") {
+      try { notice = await ownerIssuePasswordReset(env, form); }
+      catch { notice = "Could not issue a reset link right now."; }
     } else if (action === "newpin" || action === "disable" || action === "enable") {
       const id = String(form.get("user_id") ?? "");
       const row = await env.DB.prepare("SELECT user_id, display_name FROM accounts WHERE user_id = ?").bind(id).first();
@@ -2454,6 +2465,9 @@ const worker = {
     // off by default without Worker secrets).
     const webBillingResponse = await webBillingRoutes(request, env, url);
     if (webBillingResponse) return webBillingResponse;
+    // Account recovery pages (/recover, /recover/owner) — public pages.
+    const recoveryResponse = await accountRecoveryRoutes(request, env, url);
+    if (recoveryResponse) return recoveryResponse;
     // The iOS app's API, Apple's server notifications and the app's
     // one-time training handoff.
     const membershipResponse = await membershipRoutes(request, env, url);
