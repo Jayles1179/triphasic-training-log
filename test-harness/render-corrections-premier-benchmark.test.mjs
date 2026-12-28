@@ -2,7 +2,7 @@
 // Medicine-ball scoop toss, Box jump, High-bar back squat, Lying leg curl,
 // Dumbbell hang clean, Vertical jump and stick, Band-assisted vertical jump or
 // pogos, Dumbbell box squat and Slider hamstring curl.
-// Scoop toss is a sagittal scoop; captions follow that depiction.
+// Scoop toss loads beside the hip, then drives and tosses forward.
 // Nearby keys keep their own guides. Box jump uses the photo card, not the reel.
 // Back squat and Back squat primer stay on their existing live media.
 import test from "node:test";
@@ -18,16 +18,27 @@ const ctx = vm.createContext({ console, URLSearchParams });
 vm.runInContext(read("production-source/web/exercise-videos.js") + ";globalThis.api={exercisePhotorealFor,exerciseVideoURL,exerciseVideoEmbedURL,exerciseInlineDemoHTML,exercisePhotoFor};", ctx);
 const api = ctx.api;
 const integrated = [
-  ["Medicine-ball scoop toss", "medicine-ball-scoop-toss-43c8e051", 35600, "66bb666ab2d77767c2f7a32a61b7a8693896cc56ec79efbb7e6c716b12210f42", "Load across hip", "Drive and toss", "Hinge with the ball low, then drive through your hips and scoop the ball forward into a safe, clear space."],
+  ["Medicine-ball scoop toss", "medicine-ball-scoop-toss-43c8e051", 35600, "66bb666ab2d77767c2f7a32a61b7a8693896cc56ec79efbb7e6c716b12210f42", "Load beside hip", "Drive and toss", "Load the ball beside your hip, then drive and toss it forward into a safe, clear space."],
   ["Box jump", "box-jump-3c303660", 20670, "2712da2ea7a6131e09316dccc7026d2047979a2b85339e025a1450a6fee1bdd3", "Load", "Land on box", "Use a controlled loading position, land softly, and regain balance between efforts."],
   ["High-bar back squat", "high-bar-back-squat-7e007312", 34274, "438942854c17c81db5fb8e47eac18b885a6f1c8339ed5e82a651f6f4e5f9e22b", "Stand tall", "Lower under control", "Keep your feet planted, brace, and sit between your hips; stand tall again."],
   ["Lying leg curl", "lying-leg-curl-e4cf63f7", 40102, "d18d6e2f6674cbeeb97698f07e900eeef8ad711d7f04666ecdc35fd1c80b3a42", "Legs straight", "Curl heels up", "Keep your hips steady and move from the knee with control."],
   ["Dumbbell hang clean", "dumbbell-hang-clean-8f82f701", 31898, "c12b1448d2720022ae3bfd18805ffe0a2506cadbda372863b5682dc5285d21fc", "Hang with dumbbells", "Receive in front rack", "Stand explosively, guide the load close and receive it on the shoulders."],
   ["Vertical jump and stick", "vertical-jump-and-stick-86f9e52e", 22968, "0676f2bd922464edb55c50a5a5b056155ed819413bf22a545c2b8b987432ad24", "Jump", "Land and stick", "Use a controlled loading position, land softly, and regain balance between efforts."],
-  ["Band-assisted vertical jump or pogos", "band-assisted-vertical-jump-or-pogos-f968d70b", 30146, "c007c034eb980911c0614a1b21a668aac1a86b1b096b7ed29ab5d3f0aa7f92ce", "Load", "Jump tall", "Use a controlled loading position, land softly, and regain balance between efforts."],
-  ["Dumbbell box squat", "dumbbell-box-squat-063d98e7", 32710, "a5f75962c95d3f375676d74d554b11c89784783404f8729392e3b9af07685104", "Stand tall", "Sit to box", "Keep your feet planted, brace, and sit between your hips; stand tall again."],
-  ["Slider hamstring curl", "slider-hamstring-curl-5541de86", 30430, "ee41fb1f036a38589231ad25031f6e6996ca678a451d6c00543e3f156abbb14d", "Bridge with knees bent", "Extend legs", "Keep your hips steady and move from the knee with control."],
+  ["Band-assisted vertical jump or pogos", "band-assisted-vertical-jump-or-pogos-f968d70b", 21242, "6589be1158b43b6f3c453e63f7fa0fc7b67514ed0e44706e46a695521c9302d8", "Load", "Jump tall", "Use a controlled loading position, land softly, and regain balance between efforts."],
+  ["Dumbbell box squat", "dumbbell-box-squat-063d98e7", 20442, "ed572b22c3c2d03660a1679e9681179eebd262470deabed0b64aaa0ef80c3929", "Stand tall", "Sit to box", "Keep your feet planted, brace, and sit between your hips; stand tall again."],
+  ["Slider hamstring curl", "slider-hamstring-curl-5541de86", 26880, "a93f00d1f9c8cc3a1498664db2f42384921c1a9cf01f596de8da23e386f08732", "Bridge with knees bent", "Extend legs", "Keep your hips steady and move from the knee with control."],
 ];
+const reviewRefs = {
+  "High-bar back squat": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661",
+  "Medicine-ball scoop toss": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661",
+  "Box jump": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661",
+  "Lying leg curl": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661",
+  "Dumbbell hang clean": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661",
+  "Vertical jump and stick": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661",
+  "Band-assisted vertical jump or pogos": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8134474388",
+  "Dumbbell box squat": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8134474388",
+  "Slider hamstring curl": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8132049016"
+};
 const superseded = [
   "9bfa1635a8f847792c9c68575cf65e8c79b53a873adf29457a3e99eb3f3b83cc",
   "e96c1ba430d90eb18c5e8c593d13c0e566611265e66c4d0085a2a30f6a4b82bb",
@@ -47,7 +58,7 @@ test("approved Premier Benchmark renders: exact keys, hashes, labels and alt tex
     assert.equal(entry.left, left, name);
     assert.equal(entry.right, right, name);
     assert.equal(entry.cue, cue, name);
-    assert.match(entry.photo_review.review_ref, /issues\/111/, name);
+    assert.equal(entry.photo_review.review_ref, reviewRefs[name], name); assert.doesNotMatch(entry.photo_review.note, /Lloyd\/Auditor|\d+\/100|sagittal|Hinge with the ball low/, name);
     const guide = api.exercisePhotoFor(name);
     assert.equal(guide.slug, slug, name);
     assert.equal(guide.left, left, name);
@@ -72,7 +83,7 @@ test("approved Premier Benchmark renders: exact keys, hashes, labels and alt tex
     const approved = review.approved_for_staging.find((r) => r.exercise === name);
     assert.ok(approved, name);
     assert.equal(approved.sha256, sha, name);
-    assert.equal(approved.bytes, bytes, name);
+    assert.equal(approved.bytes, bytes, name); assert.equal(approved.review_ref, reviewRefs[name], name); assert.deepEqual([approved.width, approved.height], [1200, 600], name); assert.doesNotMatch(approved.note, /Lloyd\/Auditor|\d+\/100|sagittal|Hinge with the ball low/, name);
     assert.ok(!review.remaining_procedural.some((r) => r.exercise === name), name);
   }
 });

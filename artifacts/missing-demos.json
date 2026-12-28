@@ -528,8 +528,8 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 1,
       "asset": "production-source/media/cga-photo-band-assisted-vertical-jump-or-pogos-f968d70b.webp",
-      "sha256": "c007c034eb980911c0614a1b21a668aac1a86b1b096b7ed29ab5d3f0aa7f92ce",
-      "bytes": 30146,
+      "sha256": "6589be1158b43b6f3c453e63f7fa0fc7b67514ed0e44706e46a695521c9302d8",
+      "bytes": 21242,
       "width": 1200,
       "height": 600,
       "left": "Load",
@@ -538,9 +538,9 @@
       "retry": true,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Batch 2 Auditor 96/100 PASS. LEFT loads with the assistance band; RIGHT jumps tall. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT loads with the assistance band; RIGHT jumps tall. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8134474388"
       }
     },
     {
@@ -1372,9 +1372,9 @@
       "retry": false,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT is the load in front of the box; RIGHT is the two-foot landing on the box. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT loads in front of the box; RIGHT lands two-footed on the box. Natural human face authorized. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
       }
     },
     {
@@ -2383,8 +2383,8 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-box-squat-063d98e7.webp",
-      "sha256": "a5f75962c95d3f375676d74d554b11c89784783404f8729392e3b9af07685104",
-      "bytes": 32710,
+      "sha256": "ed572b22c3c2d03660a1679e9681179eebd262470deabed0b64aaa0ef80c3929",
+      "bytes": 20442,
       "width": 1200,
       "height": 600,
       "left": "Stand tall",
@@ -2393,9 +2393,9 @@
       "retry": true,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Batch 2 Auditor 99/100 PASS. LEFT stands tall with a goblet dumbbell in front of the box; RIGHT sits to the box. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT stands tall holding dumbbells in front of the box; RIGHT sits to the box. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8134474388"
       }
     },
     {
@@ -2515,9 +2515,9 @@
       "retry": false,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT hangs with a dumbbell in each hand; RIGHT receives the bells in the front rack. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT hangs with a dumbbell in each hand; RIGHT receives the bells in the front rack. Natural human face authorized. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
       }
     },
     {
@@ -4263,9 +4263,9 @@
       "retry": true,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT stands tall with the bar on the upper back; RIGHT lowers under control into the squat. Exact key is High-bar back squat only; Back squat and Back squat primer are unchanged. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT stands tall with the bar on the upper back; RIGHT lowers under control into the squat. Natural human face authorized. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
       }
     },
     {
@@ -5030,9 +5030,9 @@
       "retry": false,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT lies with legs straight on the curl machine; RIGHT curls the heels up. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT lies with legs straight on the curl machine; RIGHT curls the heels up. Natural human face authorized. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
       }
     },
     {
@@ -5147,15 +5147,15 @@
       "bytes": 35600,
       "width": 1200,
       "height": 600,
-      "left": "Load across hip",
+      "left": "Load beside hip",
       "right": "Drive and toss",
-      "cue": "Hinge with the ball low, then drive through your hips and scoop the ball forward into a safe, clear space.",
+      "cue": "Load the ball beside your hip, then drive and toss it forward into a safe, clear space.",
       "retry": true,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Lloyd/Auditor PASS (97-99/100). LEFT loads the ball low across the hip; RIGHT drives and tosses the ball forward. This Premier render is a sagittal scoop toss. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS, image only. LEFT loads the ball beside the hip; RIGHT drives and tosses forward. Natural human face authorized. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
       }
     },
     {
@@ -7017,8 +7017,8 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 13,
       "asset": "production-source/media/cga-photo-slider-hamstring-curl-5541de86.webp",
-      "sha256": "ee41fb1f036a38589231ad25031f6e6996ca678a451d6c00543e3f156abbb14d",
-      "bytes": 30430,
+      "sha256": "a93f00d1f9c8cc3a1498664db2f42384921c1a9cf01f596de8da23e386f08732",
+      "bytes": 26880,
       "width": 1200,
       "height": 600,
       "left": "Bridge with knees bent",
@@ -7027,9 +7027,9 @@
       "retry": false,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Batch 2 Auditor 99/100 PASS. LEFT bridges with knees bent and heels on sliders; RIGHT extends the legs. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT bridges with knees bent and heels on sliders; RIGHT extends the legs. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8132049016"
       }
     },
     {
@@ -8722,9 +8722,9 @@
       "retry": false,
       "photo_review": {
         "date": "2026-12-28",
-        "method": "individual visual inspection and independent review",
-        "note": "Premier Benchmark Batch 2 Auditor 99/100 PASS. LEFT jumps tall; RIGHT lands and sticks. Baked-in START/FINISH panel text is present; the app still overlays pose captions below the image. File is a static 1200x600 WebP and the recomputed SHA-256 matches the approved hash.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111"
+        "method": "Claude independent exact-hash verdict",
+        "note": "Claude exact-hash PASS. LEFT jumps tall; RIGHT lands and sticks. Natural human face authorized. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
       }
     },
     {
