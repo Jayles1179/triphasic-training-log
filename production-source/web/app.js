@@ -3061,8 +3061,9 @@ function cgaEndSummaryMetrics(record) {
     .filter(row=>row?.skipped).length;
   const avg=sessionAvgRpe(record);
   const duration=validNumber(record.duration) ? `${record.duration} min`
-    : record.workoutElapsedMs != null ? elapsedText(record)
-    : record.circuitElapsedMs != null ? clockText(Math.floor(record.circuitElapsedMs/1000)) : "—";
+    : record.workoutStartedAt != null || record.workoutElapsedMs != null ? elapsedText(record)
+    : record.circuitStartedAt != null || record.circuitElapsedMs != null
+      ? clockText(Math.floor(circuitElapsedMs(record)/1000)) : "—";
   const metrics=[
     ["Duration",duration,"blue"],
     ["Avg RPE",avg===null ? "—" : avg.toFixed(1),"green"],

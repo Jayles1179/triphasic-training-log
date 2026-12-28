@@ -2206,3 +2206,24 @@ body.cga-dock-keyboard.cga-takeover .workout-panel>#cga-finish-bottom:not([hidde
 .cga-end-notes .cga-end-body>label.field{gap:4px}
 /* Tone card text AA: dark ink on the white card (Claude FAIL eb7e4378) */
 html[data-program="megan"] .workout-panel .set-card.up-next :is(.cga-effort-guided,.cga-effort-compact,.rpe-caption,.set-status,.technique summary,.technique p,.inline-demo summary,.inline-demo-label,.cga-demo-name,.cga-learn-note,.cga-learn-note p){color:#2E2235}
+
+/* Claude FAIL d16b526b fixes (Refs #169): exact tested CSS. */
+/* 1. Tone white-card text AA (keep #92400E above-limit colour). */
+html[data-program="megan"] .workout-panel .set-card.up-next :is(.cga-rpe-question strong,.cga-rpe-picker .cga-rpe-plain,.inline-demo .cga-demo-origin){color:#2E2235}
+html[data-program="megan"] .workout-panel .set-card.up-next .cga-rpe-picker[data-above-limit="true"] .cga-rpe-plain{color:#92400E}
+/* 2. Resting dock at 320px: one controls row, <=106px like main;
+   keyboard slim dock rules above are untouched. */
+@media(max-width:340px){
+  .workout-panel .workout-clock .cga-rest-controls{flex-wrap:nowrap}
+  .workout-panel .workout-clock .cga-rest-controls .button,
+  .workout-panel .workout-clock .cga-rest-controls #cga-stop-rest,
+  .workout-panel .workout-clock .cga-rest-controls .cga-dock-more>summary{padding-inline:2px;font-size:.75rem}
+}
+/* 3. FINISH WORKOUT in layout, never floating over the workout:
+   the Next line stays readable at the end of the scroll and the
+   landscape rest card regains height (no fixed-overlay reserve). */
+body.cga-takeover .workout-panel>#cga-finish-bottom:not([hidden]){position:static;flex:0 0 auto;width:auto;margin:6px 0 0;min-height:52px}
+body.cga-takeover .workout-panel{padding-bottom:calc(var(--cga-dock-reserve,110px) + env(safe-area-inset-bottom,0px))}
+@media(max-width:600px),(max-height:500px){
+  body.cga-takeover .workout-panel.panel{padding-bottom:max(5px,env(safe-area-inset-bottom,0px))}
+}
