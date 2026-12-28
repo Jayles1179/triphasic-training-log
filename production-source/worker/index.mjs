@@ -21,7 +21,10 @@ const safeRecord = (value, fields) => members(value, (key, entry) =>
 const set = value => safeRecord(value, {load:metric, value:metric, rpe:metric, done:value=>typeof value==="boolean",
   // Time Under Tension (REC-TUT-001): accumulated seconds under tension for
   // the set, written by the tempo bar. Additive; other programs never write it.
-  tutSeconds:value => metric(value) && Number(value) >= 0 && Number(value) <= 3600});
+  tutSeconds:value => metric(value) && Number(value) >= 0 && Number(value) <= 3600,
+  // "Couldn't do this set": stored with done:false and never counted. Without
+  // it here the server refused every later save of that workout (#295).
+  skipped:value => value === true});
 const exercise = value => dictionary(value, setKeys, set);
 const preFlightZones = ["Recover","Manage","Steady","Sharp","Go"];
 const preFlightTags = ["Low Sleep","Sore / Beat Up","Work Shift","Short on Time"];
@@ -1328,8 +1331,11 @@ async function feedback(request, env, userId, url) {
   }
   if (!validFeedback(body)) return json({error:"Invalid feedback fields"}, 400);
   await env.DB.prepare(FEEDBACK_TABLE).run();
-  await env.DB.prepare("INSERT INTO feedback (user_id, created_at, answers, opinion) VALUES (?, ?, ?, ?)")
-    .bind(userId, new Date().toISOString(), JSON.stringify(body.answers), (body.opinion ?? "").trim()).run();
+  // A double tap or a retry after a lost reply is one submission (#295).
+  const answers = JSON.stringify(body.answers), opinion = (body.opinion ?? "").trim();
+  await env.DB.prepare(`INSERT INTO feedback (user_id, created_at, answers, opinion) SELECT ?, ?, ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM feedback WHERE user_id = ? AND answers = ? AND opinion = ? AND created_at > ?)`)
+    .bind(userId, new Date().toISOString(), answers, opinion, userId, answers, opinion, new Date(Date.now() - 600000).toISOString()).run();
   return json({ok:true});
 }
 

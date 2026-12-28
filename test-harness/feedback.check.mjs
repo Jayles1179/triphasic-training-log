@@ -113,6 +113,9 @@ try {
     rows.length === 1 && rows[0].user_id === "jason" && rows[0].opinion === "Love the tiers." &&
     JSON.stringify(JSON.parse(rows[0].answers)) === JSON.stringify(full));
 
+  const repeats = await Promise.all([1, 2].map(() => postFeedback(jason, { answers: full, opinion: "Love the tiers." })));
+  check("(b) a double tap or retry is confirmed but stored once", repeats.every(r => r.status === 200) && storedRows().length === 1);
+
   check("(b) an opinion-only submission is accepted",
     (await postFeedback(megan, { answers: {}, opinion: "The fold was hard to find" })).status === 200);
   rows = storedRows();

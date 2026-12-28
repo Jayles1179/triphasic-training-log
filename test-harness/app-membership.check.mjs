@@ -212,6 +212,11 @@ check("after refused attempts: still no membership", me.data.membership.state ==
 // ---- (d) lifecycle ----
 const buy = await call("/api/app/transactions", { method: "POST", origin: CAP, token: A.token, body: { signedTransactions: [jws(trialTx)] } });
 check("verified trial purchase → state trial, entitled", buy.status === 200 && buy.data.membership.state === "trial" && buy.data.membership.entitled, JSON.stringify(buy.data));
+const boughtRow = () => JSON.stringify(database.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").all(ORIG).map(({ updated_at, ...row }) => row));
+const firstPurchase = boughtRow();
+const buyAgain = await Promise.all([1, 2].map(() => call("/api/app/transactions", { method: "POST", origin: CAP, token: A.token, body: { signedTransactions: [jws(trialTx)] } })));
+check("the same purchase sent again (twice at once) changes nothing", buyAgain.every(r => r.status === 200 && r.data.membership.state === "trial") &&
+  boughtRow() === firstPurchase && database.prepare("SELECT COUNT(*) AS n FROM apple_subscriptions WHERE original_transaction_id = ?").get(ORIG).n === 1);
 home = await call("/", { cookie: cookieA });
 check("trial: '/' opens the member's home program shell, not a changed recommendation", home.text.includes("program-essentials.js") && !home.text.includes("program-functional.js"));
 check("trial: 'My programs' is offered, since membership includes every program", home.text.includes('href="/programs"'));
@@ -222,8 +227,14 @@ check("trial: the program library lists every category with the latest recommend
 const fixture=memberFixture((path,init)=>worker.fetch(new Request(APP+path,init),env),APP);
 check("trial: journal API open", (await fixture.journal(cookieA)).status===200);
 // log a workout while entitled
-const patch=await fixture.journal(cookieA,{method:"PATCH",headers:{Origin:APP,"Content-Type":"application/json"},body:JSON.stringify({sessions:{"0-0":{finished:new Date().toISOString(),note:"first"}}})});
+const finishBody=JSON.stringify({sessions:{"0-0":{finished:new Date().toISOString(),note:"first"}}});
+const patch=await fixture.journal(cookieA,{method:"PATCH",headers:{Origin:APP,"Content-Type":"application/json"},body:finishBody});
 check("trial: a workout is logged", patch.status === 200);
+const refinish=await Promise.all([1,2].map(()=>fixture.journal(cookieA,{method:"PATCH",headers:{Origin:APP,"Content-Type":"application/json"},body:finishBody})));
+const storedLog=await (await fixture.journal(cookieA)).json();
+check("finishing the same workout again (twice at once) stores one finish", refinish.every(r=>r.status===200||r.status===409) &&
+  Object.keys(storedLog.sessions).length===1 && storedLog.sessions["0-0"].finished===JSON.parse(finishBody).sessions["0-0"].finished && storedLog.sessions["0-0"].note==="first",
+  refinish.map(r=>r.status).join());
 me = await call("/api/app/me", { token: A.token });
 check("me reports completed workouts (for the review prompt)", me.data.completedWorkouts === 1);
 
@@ -313,6 +324,11 @@ check("subscription terms state price, trial and auto-renewal", subPage.text.inc
 check("terms say it is not medical care", (await call("/terms", { host: APEX })).text.includes("not medical care"));
 const support = await call("/support", { host: APEX, method: "POST", form: { contact: "alex@example.com", topic: "subscription", message: "How do I restore?" } });
 check("support form stores a request", support.status === 303 && database.prepare("SELECT COUNT(*) AS n FROM support_requests").get().n === 1);
+const supportForm = message => call("/support", { host: APEX, method: "POST", form: { contact: "alex@example.com", topic: "subscription", message } });
+const supportAgain = await Promise.all([1, 2].map(() => supportForm("How do I restore?")));
+check("the same support request sent again is stored once and still confirmed", supportAgain.every(r => r.status === 303) && database.prepare("SELECT COUNT(*) AS n FROM support_requests").get().n === 1);
+await supportForm("A different question");
+check("a different support request is still stored", database.prepare("SELECT COUNT(*) AS n FROM support_requests").get().n === 2);
 check("gateway root still serves; other apex paths still 404", (await call("/", { host: APEX })).status === 200 && (await call("/journal", { host: APEX })).status === 404);
 const reviewer = (await call("/api/app/register", { method: "POST", body: { email: "review@cgaathletics.fit", password: "review-pass-1", name: "Review" } })).data;
 await call("/api/app/transactions", { method: "POST", token: reviewer.token, body: { signedTransactions: [jws(tx({ original: "2000000000000777", token: reviewer.appAccountToken, expires: clock + 30 * DAY }))] } });
