@@ -61,7 +61,7 @@ check("page names the actual member programs, PULSE and CGA Coach",
   body.includes("FURNACE") && body.includes("Tempered") &&
   body.includes("Functional Performance") && body.includes("Foundry Strength") &&
   body.includes("ALLOY") && body.includes("IGNITION") && body.includes("COBALT") &&
-  body.includes("<span>10</span>PULSE") && body.includes("CGA Coach") && body.includes("Ten structured plans"));
+  body.includes("<span>09</span>PULSE") && body.includes("<span>10</span>COBALT") && body.includes("CGA Coach") && body.includes("Ten structured plans"));
 check("unoffered programs are not advertised as member plans",
   !body.includes("Forged Strength") && !body.includes("Tone — 8-Week Program"));
 check("conjugate is card 04 (Tempered)", body.includes("<span>04</span>Tempered"));

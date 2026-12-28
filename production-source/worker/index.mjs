@@ -2363,14 +2363,14 @@ footer a{color:var(--cga-accent)}
 <dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 25–55 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
 </div>
 <div class="card">
-<h3><span>09</span>COBALT</h3>
-<p>Build muscle over eight weeks with three full-body sessions where every exercise loads the muscle in its stretched position, at most three sets, and more legs and back than mirror muscles. An easy Zone 2 day supports recovery between muscle days.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Stretch-focused muscle building</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–50 min</dd></div><div><dt>Extras</dt><dd>Easy Zone 2 cardio day</dd></div></dl>
-</div>
-<div class="card">
-<h3><span>10</span>PULSE</h3>
+<h3><span>09</span>PULSE</h3>
 <p>Eight weeks of controlled strength training. An on-screen Tempo Line guides every lowering, pause and lift so you can focus on movement quality rather than watching the clock.</p>
 <dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 25–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
+</div>
+<div class="card">
+<h3><span>10</span>COBALT</h3>
+<p>Build muscle over eight weeks with three full-body sessions where every exercise loads the muscle in its stretched position, at most three sets, and more legs and back than mirror muscles. An easy Zone 2 day supports recovery between muscle days.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Stretch-focused muscle building</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–50 min</dd></div><div><dt>Extras</dt><dd>Easy Zone 2 cardio day</dd></div></dl>
 </div>
 <footer>
 <p class="brandline">CGA ATHLETICS</p>
