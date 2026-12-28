@@ -66,7 +66,8 @@ function afterModalOpen(dialog) {
   const again = performance.now() - (closedAt.get(dialog.id || dialog.className) ?? -1e4) < 60;
   resetSheet(dialog);
   dialog.classList.toggle("cga-swipeable", swipeable(dialog));
-  if (!again) animate(dialog, [{opacity: 0, translate: "0 28px"}, {opacity: 1, translate: "0 0"}], 200);
+  // Fade in place: a sliding panel would move its buttons out from under a fast tap.
+  if (!again) animate(dialog, [{opacity: 0}, {opacity: 1}], 160);
 }
 function afterModalClose(dialog) {
   closedAt.set(dialog.id || dialog.className, performance.now());
@@ -397,11 +398,22 @@ window.addEventListener("popstate", () => {
 });
 // Only a member's own tap may add the entry (browsers skip others on Back).
 document.addEventListener("click", () => setTimeout(syncHistory, 0));
-window.addEventListener("beforeunload", event => {
-  if (typeof previewMode !== "undefined" && previewMode) return;
-  const sync = globalThis.cgaJournalSyncState?.();
-  if (sync?.storageUnavailable && (sync.dirty || sync.pendingResets)) { event.preventDefault(); event.returnValue = ""; }
-});
+// Warn before leaving only while edits exist nowhere but in this tab. The
+// listener is attached just for that time: a permanent one makes the browser
+// ask this page before every navigation, which delays all of them.
+const warnUnsaved = event => { event.preventDefault(); event.returnValue = ""; };
+let warning = false;
+function syncLeaveWarning() {
+  const sync = typeof previewMode !== "undefined" && previewMode ? null : globalThis.cgaJournalSyncState?.();
+  const needed = !!sync?.storageUnavailable && !!(sync.dirty || sync.pendingResets);
+  if (needed === warning) return;
+  warning = needed;
+  window[needed ? "addEventListener" : "removeEventListener"]("beforeunload", warnUnsaved);
+}
+for (const type of ["click", "input", "change"]) document.addEventListener(type, () => setTimeout(syncLeaveWarning, 0));
+const journalLine = document.querySelector("#journal-status");
+if (journalLine && typeof MutationObserver === "function")
+  new MutationObserver(syncLeaveWarning).observe(journalLine, {childList: true, characterData: true, subtree: true});
 
 // ---- Keyboard -------------------------------------------------------------
 // app.js scrolls to the field when the keyboard opens. This keeps the next

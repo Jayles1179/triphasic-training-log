@@ -89,10 +89,15 @@ async function swipe(from, dy, {steps = 8, pause = 12, hold = 0, end = "touchEnd
   if (end) await cdp("Input.dispatchTouchEvent", {type: end, touchPoints: []});
 }
 const center = selector => js(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,top:r.top,h:r.height};})()`);
+// Pre-Flight opens a moment after Start; some previews go straight in.
+async function skipPreflight(skip) {
+  const state = await until("Pre-Flight or the workout", () => js("document.querySelector('#cga-preflight[open]')?'check':document.body.classList.contains('cga-takeover')?'running':''"));
+  if (state === "check") await skip();
+  await until("workout running", () => js("document.body.classList.contains('cga-takeover')&&!document.querySelector('#cga-preflight[open]')"));
+}
 async function start() {
   await tap("#start-workout");
-  if (await js("!!document.querySelector('#cga-preflight[open]')")) await tap("[data-preflight-skip]");
-  await until("workout running", () => js("document.body.classList.contains('cga-takeover')"));
+  await skipPreflight(() => tap("[data-preflight-skip]"));
 }
 const upNext = () => js("(c=>c&&c.dataset.rowLogKey+':'+c.dataset.rowSet)(document.querySelector('#view .set-card.up-next'))");
 async function logSet() {
@@ -356,6 +361,21 @@ test("Back behaves normally when nothing is open, and following a link is not a 
   assert.equal(await js("location.hash"), "#progress", "the link was followed");
 });
 
+test("leaving warns only while edits exist nowhere but in this tab", async () => {
+  await resetJournal();
+  // Count this app's own listeners from the first script on.
+  const watch = await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `(() => {window.__leave=0;const add=window.addEventListener,remove=window.removeEventListener;
+    window.addEventListener=function(t,...r){if(t==="beforeunload")window.__leave++;return add.call(this,t,...r);};
+    window.removeEventListener=function(t,...r){if(t==="beforeunload")window.__leave--;return remove.call(this,t,...r);};})()`});
+  await open(); await start(); await logSet();
+  assert.equal(await js("window.__leave"), 0, "a normal workout never delays navigation");
+  await js("globalThis.__sync=globalThis.cgaJournalSyncState;globalThis.cgaJournalSyncState=()=>({...globalThis.__sync(),storageUnavailable:true,dirty:true});document.body.click();1");
+  await until("warning on", () => js("window.__leave===1"));
+  await js("globalThis.cgaJournalSyncState=globalThis.__sync;document.body.click();1");
+  await until("warning off", () => js("window.__leave===0"));
+  await cdp("Page.removeScriptToEvaluateOnNewDocument", {identifier: watch.identifier});
+});
+
 test("a background change waits for the open panel, then redraws in place", async () => {
   await resetJournal(); await open(); await start();
   await until("saved", async () => (await server()).sessions?.["0-0"]);
@@ -460,9 +480,8 @@ test("every control is at least 44px and clear of the iPhone safe areas in all 1
       await open("/control/preview/" + id + "?band=high");
       assert.deepEqual(await js(small), [], `${id} before the workout at ${width}`);
       await js("(document.querySelector('#start-workout')||document.querySelector('[data-circuit-timer=start]')).click()");
-      await sleep(60);
-      await js("document.querySelector('#cga-preflight[open] [data-preflight-skip]')?.click()");
-      await sleep(80);
+      await skipPreflight(() => js("document.querySelector('#cga-preflight[open] [data-preflight-skip]').click()"));
+      await sleep(220);
       assert.deepEqual(await js(small), [], `${id} during the workout at ${width}`);
       assert.deepEqual(await js(unsafe.replaceAll("INSET.left", inset.left).replaceAll("INSET.right", inset.right).replaceAll("INSET.top", inset.top).replaceAll("INSET.bottom", inset.bottom)), [], `${id} safe area at ${width}`);
       assert.ok(await js("document.documentElement.scrollWidth<=innerWidth"), `${id} overflows at ${width}`);
