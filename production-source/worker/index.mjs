@@ -460,6 +460,8 @@ input{color:#f5f7fa;background:#102236;border:1px solid #7993AC;border-radius:5p
 button{width:100%;min-height:47px;border-radius:6px;border:1px solid #7CC4FF;background:#7CC4FF;color:#0B1A2B;font:inherit;font-weight:750;cursor:pointer}
 .app-signin{margin-top:18px;border-top:1px solid #45607A;padding-top:14px;color:#B8CADB;font-size:.92rem}
 .app-signin summary{cursor:pointer;margin-bottom:12px}
+.signin-links{margin:16px 0 0;padding-top:12px;border-top:1px solid #45607A;display:flex;flex-wrap:wrap;gap:12px;font-size:.9rem}
+.signin-links a{color:#7CC4FF}
 </style>
 </head>
 <body>
@@ -479,7 +481,7 @@ ${failed ? `<p class="error" role="alert">${message}</p>` : ""}
 <button type="submit">Sign in with email</button>
 </form>
 </div>
-<nav class="signin-links" aria-label="Account help"><a href="/recover">Forgot password or recovery code</a><a href="https://cgaathletics.fit/support">Support</a><a href="https://cgaathletics.fit/">Home</a></nav>
+<nav class="signin-links" aria-label="Account help"><a href="https://cgaathletics.fit/support">Support</a><a href="https://cgaathletics.fit/">Home</a></nav>
 </main>
 </body>
 </html>`;
@@ -2311,7 +2313,7 @@ footer a{color:var(--cga-accent)}
 <p>Training that adjusts to the day you’re having. Before each session you rate how ready you feel — high, mid, or low — and the workout scales to match: heavier lifts swap for lighter ones, loads and rest times shift, and the effort cap keeps you honest. Same plan, three gears.</p>
 <dl class="facts">
 <div><dt>Built around</dt><dd>How you feel that day</dd></div>
-<div><dt>Sessions</dt><dd>30–60 min, scaled</dd></div>
+<div><dt>Sessions</dt><dd>3–4 a week · 45–60 min, scaled</dd></div>
 <div><dt>Extras</dt><dd>Loads adjust set by set</dd></div>
 </dl>
 </div>
@@ -2320,21 +2322,21 @@ footer a{color:var(--cga-accent)}
 <p>Readiness-based power &amp; strength for adult athletes in sport — college competitors and experienced adults. Olympic lifts and jumps are sprinkled through total-body sessions, the same readiness check-in scales each day, and the power work stays capped so speed and positions never turn into grinding.</p>
 <dl class="facts">
 <div><dt>Built around</dt><dd>Power &amp; athleticism</dd></div>
-<div><dt>Sessions</dt><dd>3–4 a week, 30–60 min</dd></div>
+<div><dt>Sessions</dt><dd>3–4 a week · 60 min</dd></div>
 <div><dt>Extras</dt><dd>Optional conditioning day</dd></div>
 </dl>
 </div>
 <div class="card">
 <h3><span>03</span>ALLOY</h3>
 <p>Strength and fitness together over eight weeks. Each session pairs a heavy lift and power work with a short cardio finisher, plus a readiness-scaled engine day — the Norwegian 4×4 when fresh, Zone 2 when middling, an easy session when running low. Weeks 4 and 8 unload.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Hybrid strength + engine</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–55 min</dd></div><div><dt>Extras</dt><dd>Readiness-scaled engine day</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Hybrid strength + engine</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 45–60 min</dd></div><div><dt>Extras</dt><dd>Readiness-scaled engine day</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>04</span>Tempered</h3>
 <p>Heavy days and speed days in the same week, for experienced lifters. The heavy lift changes every week — a box squat, a floor press, a deadlift variation — so it never goes stale, and the speed work is waved off your tested bests. The accessories are programmed like they matter, because here they do most of the work.</p>
 <dl class="facts">
 <div><dt>Built around</dt><dd>Heavy + speed barbell work</dd></div>
-<div><dt>Sessions</dt><dd>4 a week, under an hour</dd></div>
+<div><dt>Sessions</dt><dd>4–5 a week · 60+ min</dd></div>
 <div><dt>Extras</dt><dd>Optional extra work day</dd></div>
 </dl>
 </div>
@@ -2350,12 +2352,12 @@ footer a{color:var(--cga-accent)}
 <div class="card">
 <h3><span>06</span>COBALT</h3>
 <p>Build muscle over eight weeks with three full-body sessions where every exercise loads the muscle in its stretched position, at most three sets, and more legs and back than mirror muscles. An easy Zone 2 day supports recovery between muscle days.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Stretch-focused muscle building</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 30–50 min</dd></div><div><dt>Extras</dt><dd>Easy Zone 2 cardio day</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Stretch-focused muscle building</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 40–55 min</dd></div><div><dt>Extras</dt><dd>Easy Zone 2 cardio day</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>07</span>Functional Performance</h3>
 <p>Eight weeks of single-leg strength, movement quality, athletic power and trunk stability, with effort scaled to your readiness. Three full-body sessions and optional conditioning each week.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 45 min</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>08</span>Foundry Strength</h3>
@@ -2365,12 +2367,12 @@ footer a{color:var(--cga-accent)}
 <div class="card">
 <h3><span>09</span>PULSE</h3>
 <p>Eight weeks of controlled strength training. An on-screen Tempo Line guides every lowering, pause and lift so you can focus on movement quality rather than watching the clock.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 25–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 30–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>10</span>IGNITION</h3>
 <p>Develop strength and explosive intent through paired sets: a controlled strength lift followed by a speed movement, with full recovery between them. Eight weeks, readiness-scaled; weeks 4 and 8 unload.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 25–55 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 45–60 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
 </div>
 <footer>
 <p class="brandline">CGA ATHLETICS</p>

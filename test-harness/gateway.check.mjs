@@ -65,6 +65,30 @@ check("page names the actual member programs, PULSE and CGA Coach",
 check("unoffered programs are not advertised as member plans",
   !body.includes("Forged Strength") && !body.includes("Tone — 8-Week Program"));
 check("conjugate is card 04 (Tempered)", body.includes("<span>04</span>Tempered"));
+// Session lengths on the gateway cards must match the app's program library.
+const appProgramLibrary = await readFile(SOURCE_DIR + "web/onboarding-match.js", "utf8");
+const appMinutes = id => appProgramLibrary.match(new RegExp(id + ":\\{[^}]*minutes:\"([^\"]+)\""))?.[1] ?? "";
+const minutesToken = value => value.match(/(?:\d+–\d+|\d+)\+? min/)?.[0] ?? "";
+const cardAt = label => {
+  const start = body.indexOf(label);
+  return start < 0 ? "" : body.slice(start, body.indexOf('<div class="card">', start));
+};
+for (const [label, id] of [
+  ["<h3><span>01</span>Readiness Training</h3>", "rpe"],
+  ["<h3><span>02</span>Athlete</h3>", "athlete"],
+  ["<h3><span>03</span>ALLOY</h3>", "alloy"],
+  ["<h3><span>04</span>Tempered</h3>", "conjugate"],
+  ["<h3><span>05</span>FURNACE</h3>", "furnace"],
+  ["<h3><span>06</span>COBALT</h3>", "cobalt"],
+  ["<h3><span>07</span>Functional Performance</h3>", "functional"],
+  ["<h3><span>08</span>Foundry Strength</h3>", "essentials"],
+  ["<h3><span>09</span>PULSE</h3>", "tut"],
+  ["<h3><span>10</span>IGNITION</h3>", "ignition"]
+]) {
+  const token = minutesToken(appMinutes(id));
+  check(`gateway card ${id} session length matches onboarding-match.js (${appMinutes(id)})`,
+    !!token && cardAt(label).includes(token));
+}
 const hrefs=[...body.matchAll(/href="([^"]+)"/g)].map(match=>match[1]).sort();
 const expected=["/learn","/refer","/privacy","/terms","/subscription","/support","https://app.cgaathletics.fit/signin","https://cgaathletics.fit/"].sort();
 check("gateway links are the public allowlist, legal/support links and member door",
@@ -105,7 +129,10 @@ const appSignin = await call("https://app.cgaathletics.fit/signin");
 const signinBody = await appSignin.text();
 check("app host sign-in page renders with CGA Athletics identity and both supported routes",
   appSignin.status === 200 && signinBody.includes("Enter your PIN") && signinBody.includes("<h1>CGA Athletics</h1>") &&
-  !signinBody.includes("Triphasic Training Log") && signinBody.includes("Email sign-in") && signinBody.includes("Forgot password or recovery code"));
+  !signinBody.includes("Triphasic Training Log") && signinBody.includes("Email sign-in"));
+check("sign-in help links point only at live pages (no /recover on this PR)",
+  !signinBody.includes('href="/recover"') && signinBody.includes("https://cgaathletics.fit/support") &&
+  signinBody.includes("https://cgaathletics.fit/"));
 const form = new FormData();
 form.set("pin", JASON_PIN);
 const login = await call("https://app.cgaathletics.fit/signin", { method: "POST", body: form });
