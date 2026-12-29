@@ -41,16 +41,74 @@ const APP = "https://app.cgaathletics.fit";
 const APEX = "https://cgaathletics.fit";
 const CAP = "capacitor://localhost";
 const calls = [];
+let failStripeDelete = false;
+let failSubscriptionCancel = false;
+let failCheckoutExpire = false;
+// Stateful Stripe stub: keeps subscription state, Checkout session state and
+// replays the first answer for an Idempotency-Key (500 included), as Stripe
+// does for at least 24 hours.
+const stripeSubscriptions = new Map();
+const stripeCheckoutSessions = new Map();
+const idempotentResponses = new Map();
+function stripeSubscriptionState(id) {
+  if (!stripeSubscriptions.has(id)) stripeSubscriptions.set(id, {
+    id, object: "subscription", status: "active", cancel_at_period_end: false,
+    current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400
+  });
+  return stripeSubscriptions.get(id);
+}
 async function stripeFetch(url, init) {
   calls.push({ url: String(url), method: init?.method ?? "GET", headers: init?.headers ?? {}, body: init?.body ?? null });
   const path = new URL(String(url)).pathname;
-  if (path === "/v1/checkout/sessions") {
-    return new Response(JSON.stringify({ id: "cs_test_" + calls.length, url: "https://checkout.stripe.test/c/pay/cs_test_" + calls.length, subscription: "sub_test_1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+  const key = init?.headers?.["Idempotency-Key"] ?? null;
+  if (key && idempotentResponses.has(key)) {
+    const cached = idempotentResponses.get(key);
+    return new Response(cached.body, { status: cached.status, headers: { "Content-Type": "application/json" } });
+  }
+  const json = (value, status = 200) => {
+    const body = JSON.stringify(value);
+    if (key) idempotentResponses.set(key, { body, status });
+    return new Response(body, { status, headers: { "Content-Type": "application/json" } });
+  };
+  if (path === "/v1/checkout/sessions" && init?.method === "POST") {
+    const id = "cs_test_" + (calls.length);
+    stripeCheckoutSessions.set(id, { id, status: "open" });
+    return json({ id, url: "https://checkout.stripe.test/c/pay/" + id, subscription: "sub_test_1" });
+  }
+  if (path === "/v1/billing_portal/sessions") {
+    return json({ id: "bps_test_1", url: "https://billing.stripe.test/session/bps_test_1" });
+  }
+  if (path.startsWith("/v1/checkout/sessions/") && init?.method === "GET") {
+    const id = decodeURIComponent(path.slice("/v1/checkout/sessions/".length));
+    const session = stripeCheckoutSessions.get(id);
+    if (!session) return json({ error: { message: "No such checkout session", code: "resource_missing" } }, 404);
+    return json({ id, object: "checkout.session", status: session.status });
+  }
+  if (path.startsWith("/v1/checkout/sessions/") && path.endsWith("/expire") && init?.method === "POST") {
+    const id = decodeURIComponent(path.slice("/v1/checkout/sessions/".length, - "/expire".length));
+    if (failCheckoutExpire) return json({ error: { message: "Stripe is temporarily unavailable" } }, 503);
+    const session = stripeCheckoutSessions.get(id);
+    if (!session) return json({ error: { message: "No such checkout session", code: "resource_missing" } }, 404);
+    if (session.status === "open") session.status = "expired";
+    return json({ id, object: "checkout.session", status: session.status });
+  }
+  if (path.startsWith("/v1/subscriptions/") && init?.method === "POST") {
+    const id = decodeURIComponent(path.slice("/v1/subscriptions/".length));
+    if (failSubscriptionCancel) return json({ error: { message: "Stripe is temporarily unavailable" } }, 503);
+    const state = stripeSubscriptionState(id);
+    const form = new URLSearchParams(String(init?.body ?? ""));
+    if (form.has("cancel_at_period_end")) state.cancel_at_period_end = form.get("cancel_at_period_end") === "true";
+    return json({ ...state, object: "subscription" });
   }
   if (path.startsWith("/v1/subscriptions/") && init?.method === "DELETE") {
-    return new Response(JSON.stringify({ id: path.split("/").pop(), status: "canceled" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    if (failStripeDelete) return json({ error: { message: "Stripe is temporarily unavailable" } }, 503);
+    const id = decodeURIComponent(path.slice("/v1/subscriptions/".length));
+    const state = stripeSubscriptionState(id);
+    state.status = "canceled";
+    state.cancel_at_period_end = true;
+    return json({ ...state, object: "subscription" });
   }
-  return new Response(JSON.stringify({ error: { message: "unexpected Stripe call" } }), { status: 500, headers: { "Content-Type": "application/json" } });
+  return json({ error: { message: "unexpected Stripe call" } }, 500);
 }
 const baseEnv = {
   DB: {
@@ -375,6 +433,240 @@ check("setup: five more synthetic .test app accounts exist", [C, D, E, F, G].eve
   const gRowPaid = database.prepare("SELECT refunded_at, paid_periods FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
   check("a later paid invoice clears the refund hold and restores access", gMe.data?.membership?.state === "active" && gMe.data.membership.entitled === true && gRowPaid.refunded_at === null && gRowPaid.paid_periods === 2);
 }
+
+// ---- FB-02: portal, online cancellation, duplicate prevention, deletion --
+const portal = await call("/api/app/web/portal", { method: "POST", origin: CAP, token: A.token, body: {} });
+const portalCall = calls.at(-1);
+const portalForm = new URLSearchParams(String(portalCall.body));
+check("manage membership opens the Stripe customer portal for this account's customer", portal.status === 200 &&
+  portal.data?.url === "https://billing.stripe.test/session/bps_test_1" &&
+  String(portalCall.url).endsWith("/v1/billing_portal/sessions") && portalForm.get("customer") === "cus_test_2" &&
+  portalForm.get("return_url") === APP + "/subscribe");
+const cancelCallsBefore = calls.length;
+const cancelOne = await call("/api/app/web/cancel", { method: "POST", origin: CAP, token: A.token, body: {} });
+const cancelStripe = calls.at(-1);
+check("cancel asks Stripe to cancel at period end and keeps access through the paid period", cancelOne.status === 200 &&
+  cancelOne.data?.cancelled === true && cancelOne.data?.cancelAtPeriodEnd === true &&
+  String(cancelStripe.url).endsWith("/v1/subscriptions/sub_test_2") && cancelStripe.method === "POST" &&
+  new URLSearchParams(String(cancelStripe.body)).get("cancel_at_period_end") === "true");
+me = await call("/api/app/me", { token: A.token });
+check("after online cancellation the membership is cancelled_active and still entitled",
+  me.data.membership.state === "cancelled_active" && me.data.membership.entitled === true && me.data.membership.autoRenew === false);
+const cancelAgain = await call("/api/app/web/cancel", { method: "POST", token: A.token, body: {} });
+check("a repeated cancel is idempotent and makes no second Stripe call", cancelAgain.status === 200 &&
+  cancelAgain.data?.cancelled === true && calls.length === cancelCallsBefore + 1);
+const portalNone = await call("/api/app/web/portal", { method: "POST", token: B.token, body: {} });
+check("portal is refused when the account has no web membership", portalNone.status === 404 && portalNone.data?.code === "NO_WEB_MEMBERSHIP");
+
+// FB-02 audit: a failed duplicate cancellation answers an error so Stripe retries;
+// never clear duplicate_of on a later event.
+const K = await register("web-k@example.test", "Web K");
+const SUB_K1 = "sub_k1", SUB_K2 = "sub_k2";
+await sendEvent("checkout.session.completed", { id: "cs_k1", mode: "subscription", subscription: SUB_K1, customer: "cus_k1", client_reference_id: K.account.id, metadata: { user_id: K.account.id, price_id: PRICE } });
+await sendEvent("customer.subscription.created", { id: SUB_K1, object: "subscription", customer: "cus_k1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: K.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+const dupObj = { id: SUB_K2, object: "subscription", customer: "cus_k2", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: K.account.id }, items: { data: [{ price: { id: PRICE } }] } };
+const dupEventId = "evt_dup_fail_retry", dupCreated = eventCreated();
+failStripeDelete = true;
+const dupFail = await sendEvent("customer.subscription.created", dupObj, { id: dupEventId, created: dupCreated });
+const kRowFail = database.prepare("SELECT user_id, duplicate_of FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_K2);
+check("a failed duplicate cancellation answers an error so Stripe retries and keeps duplicate_of",
+  dupFail.status === 500 && kRowFail?.user_id === K.account.id && kRowFail.duplicate_of === SUB_K1 &&
+  !database.prepare("SELECT 1 FROM web_billing_events WHERE event_id = ?").get(dupEventId));
+failStripeDelete = false;
+const dupRetry = await sendEvent("customer.subscription.created", dupObj, { id: dupEventId, created: dupCreated });
+const kRowRetry = database.prepare("SELECT user_id, duplicate_of FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_K2);
+const kMe = await call("/api/app/me", { token: K.token });
+check("the retried duplicate cancellation succeeds and the first subscription stays active",
+  dupRetry.status === 200 && kRowRetry.user_id === K.account.id && kRowRetry.duplicate_of === SUB_K1 &&
+  kMe.data?.membership?.state === "active" && kMe.data.membership.stripeSubscriptionId === SUB_K1 &&
+  calls.some(c => c.method === "DELETE" && String(c.url).endsWith("/v1/subscriptions/" + SUB_K2)));
+const dupLater = await sendEvent("customer.subscription.updated", dupObj, {});
+const kRowLater = database.prepare("SELECT duplicate_of FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_K2);
+check("a later event for the duplicate never clears duplicate_of", dupLater.status === 200 && kRowLater.duplicate_of === SUB_K1);
+
+// account deletion cancels the web membership first, or stops with a clear message
+const I = await register("web-i@example.test", "Web I");
+const SUB_I = "sub_i1";
+await sendEvent("checkout.session.completed", { id: "cs_i1", mode: "subscription", subscription: SUB_I, customer: "cus_i1", client_reference_id: I.account.id, metadata: { user_id: I.account.id, price_id: PRICE } });
+await sendEvent("customer.subscription.created", { id: SUB_I, object: "subscription", customer: "cus_i1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: I.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+failStripeDelete = true;
+const deleteFail = await call("/api/app/delete", { method: "POST", token: I.token, body: { password: "strong-pass-123" } });
+check("when Stripe cannot cancel, deletion stops with a clear message and deletes nothing", deleteFail.status === 409 &&
+  deleteFail.data?.code === "WEB_CANCEL_FAILED" &&
+  database.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(I.account.id) &&
+  database.prepare("SELECT user_id FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_I).user_id === I.account.id);
+failStripeDelete = false;
+const deleteOk = await call("/api/app/delete", { method: "POST", token: I.token, body: { password: "strong-pass-123" } });
+const iRow = database.prepare("SELECT user_id, status FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_I);
+check("deletion cancels the web membership at Stripe, deletes the account and keeps an unlinked record",
+  deleteOk.status === 200 && deleteOk.data?.deleted === true && deleteOk.data.note.includes("web membership was cancelled") &&
+  !database.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(I.account.id) && iRow.user_id === null && iRow.status === "canceled");
+check("deletion clears the deleted account id from web billing audit rows",
+  database.prepare("SELECT COUNT(*) AS n FROM web_billing_audit WHERE user_id = ?").get(I.account.id).n === 0);
+
+// FB-02 audit: deletion decides from Stripe's status — refunded, duplicate and disputed rows are cancelled;
+// already-canceled rows are left alone; audit, invoice and charge rows lose the account link.
+const L = await register("web-l@example.test", "Web L");
+const SUB_L1 = "sub_l1", SUB_L2 = "sub_l2", SUB_L3 = "sub_l3";
+await sendEvent("customer.subscription.created", { id: SUB_L3, object: "subscription", customer: "cus_l3", status: "canceled", current_period_end: nowSec - 10, cancel_at_period_end: true, metadata: { user_id: L.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+await sendEvent("checkout.session.completed", { id: "cs_l1", mode: "subscription", subscription: SUB_L1, customer: "cus_l1", client_reference_id: L.account.id, metadata: { user_id: L.account.id, price_id: PRICE } });
+await sendEvent("customer.subscription.created", { id: SUB_L1, object: "subscription", customer: "cus_l1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: L.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+await sendEvent("invoice.paid", { id: "in_l1", subscription: SUB_L1, customer: "cus_l1", amount_paid: 799, charge: "ch_l1", lines: { data: [{ period: { end: nowSec + 30 * 86400 } }] } });
+await sendEvent("customer.subscription.created", { id: SUB_L2, object: "subscription", customer: "cus_l2", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: L.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+await sendEvent("charge.refunded", { id: "ch_l1", customer: "cus_l1", amount: 799, amount_refunded: 799, refunded: true });
+const lMe = await call("/api/app/me", { token: L.token });
+check("setup: the refunded subscription is not entitled and the duplicate row stays flagged",
+  lMe.data?.membership?.entitled === false &&
+  database.prepare("SELECT refunded_at FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_L1)?.refunded_at !== null &&
+  database.prepare("SELECT duplicate_of FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_L2)?.duplicate_of === SUB_L1);
+const deletesBeforeL = calls.filter(c => c.method === "DELETE").length;
+const deleteL = await call("/api/app/delete", { method: "POST", token: L.token, body: { password: "strong-pass-123" } });
+const lDeleted = calls.slice(deletesBeforeL).filter(c => c.method === "DELETE").map(c => String(c.url));
+const lRows = database.prepare("SELECT stripe_subscription_id, user_id, status FROM web_subscriptions WHERE stripe_subscription_id IN (?, ?, ?)").all(SUB_L1, SUB_L2, SUB_L3);
+check("deletion cancels refunded and duplicate subscriptions by Stripe status and skips already-canceled rows",
+  deleteL.status === 200 && deleteL.data?.deleted === true &&
+  lRows.every(row => row.user_id === null && row.status === "canceled") &&
+  lDeleted.some(u => u.endsWith("/v1/subscriptions/" + SUB_L1)) && lDeleted.some(u => u.endsWith("/v1/subscriptions/" + SUB_L2)) &&
+  !lDeleted.some(u => u.endsWith("/v1/subscriptions/" + SUB_L3)));
+check("deletion clears the deleted account id from web billing audit, invoice and charge rows",
+  database.prepare("SELECT COUNT(*) AS n FROM web_billing_audit WHERE user_id = ?").get(L.account.id).n === 0 &&
+  database.prepare("SELECT COUNT(*) AS n FROM web_billing_invoices WHERE user_id = ?").get(L.account.id).n === 0 &&
+  database.prepare("SELECT COUNT(*) AS n FROM web_billing_charges WHERE user_id = ?").get(L.account.id).n === 0 &&
+  !database.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(L.account.id));
+
+const M = await register("web-m@example.test", "Web M");
+const SUB_M1 = "sub_m1";
+await sendEvent("checkout.session.completed", { id: "cs_m1", mode: "subscription", subscription: SUB_M1, customer: "cus_m1", client_reference_id: M.account.id, metadata: { user_id: M.account.id, price_id: PRICE } });
+await sendEvent("customer.subscription.created", { id: SUB_M1, object: "subscription", customer: "cus_m1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: M.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+await sendEvent("invoice.paid", { id: "in_m1", subscription: SUB_M1, customer: "cus_m1", amount_paid: 799, charge: "ch_m1", lines: { data: [{ period: { end: nowSec + 30 * 86400 } }] } });
+await sendEvent("charge.dispute.created", { id: "dp_m1", charge: "ch_m1", customer: "cus_m1" });
+const mMe = await call("/api/app/me", { token: M.token });
+check("setup: the disputed subscription is not entitled", mMe.data?.membership?.state === "disputed" && mMe.data.membership.entitled === false);
+const deletesBeforeM = calls.filter(c => c.method === "DELETE").length;
+const deleteM = await call("/api/app/delete", { method: "POST", token: M.token, body: { password: "strong-pass-123" } });
+check("deletion cancels a disputed subscription that Stripe still bills",
+  deleteM.status === 200 && deleteM.data?.deleted === true &&
+  calls.slice(deletesBeforeM).some(c => c.method === "DELETE" && String(c.url).endsWith("/v1/subscriptions/" + SUB_M1)) &&
+  database.prepare("SELECT user_id, status FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB_M1)?.status === "canceled");
+
+// with billing off, deletion refuses to leave a paying subscription behind
+const offDeleteEnv = { ...baseEnv };
+delete offDeleteEnv.STRIPE_SECRET_KEY; delete offDeleteEnv.STRIPE_WEBHOOK_SECRET; delete offDeleteEnv.STRIPE_PRICE_ID;
+const J = await register("web-j@example.test", "Web J");
+await sendEvent("checkout.session.completed", { id: "cs_j1", mode: "subscription", subscription: "sub_j1", customer: "cus_j1", client_reference_id: J.account.id, metadata: { user_id: J.account.id, price_id: PRICE } });
+await sendEvent("customer.subscription.created", { id: "sub_j1", object: "subscription", customer: "cus_j1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: J.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+const deleteNoConfig = await call("/api/app/delete", { env: offDeleteEnv, method: "POST", token: J.token, body: { password: "strong-pass-123" } });
+check("an active web membership with billing off stops deletion instead of leaving a paying deleted account",
+  deleteNoConfig.status === 409 && deleteNoConfig.data?.code === "WEB_CANCEL_REQUIRED" &&
+  !!database.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(J.account.id));
+
+// ---- FB-02 audit fixes: replay-safe cancel, refunded cancel, deleted-account billing ----
+// (1) cancel, resume in the Stripe portal, cancel again: no shared idempotency key
+{
+  const N = await register("web-n@example.test", "Web N");
+  const sub = "sub_n1";
+  await sendEvent("checkout.session.completed", { id: "cs_n1", mode: "subscription", subscription: sub, customer: "cus_n1", client_reference_id: N.account.id, metadata: { user_id: N.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_n1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: N.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const firstCancel = await call("/api/app/web/cancel", { method: "POST", origin: CAP, token: N.token, body: {} });
+  const firstCancelCall = calls.at(-1);
+  // Resume in the Stripe customer portal: Stripe clears the flag and its webhook updates our row.
+  stripeSubscriptionState(sub).cancel_at_period_end = false;
+  await sendEvent("customer.subscription.updated", { id: sub, object: "subscription", customer: "cus_n1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: N.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const secondCancel = await call("/api/app/web/cancel", { method: "POST", origin: CAP, token: N.token, body: {} });
+  const nRow = database.prepare("SELECT cancel_at_period_end FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  const cancelPosts = calls.filter(c => c.method === "POST" && String(c.url).endsWith("/v1/subscriptions/" + sub));
+  check("cancel, portal resume, cancel again: each cancel reaches Stripe and actually sets cancel_at_period_end",
+    firstCancel.status === 200 && secondCancel.status === 200 && firstCancelCall.headers?.["Idempotency-Key"] === undefined &&
+    cancelPosts.length === 2 && cancelPosts.every(c => c.headers?.["Idempotency-Key"] === undefined) &&
+    stripeSubscriptionState(sub).cancel_at_period_end === true && nRow.cancel_at_period_end === 1);
+}
+
+// (2) one Stripe 500 on the first cancel must not be replayed on retry
+{
+  const O = await register("web-o@example.test", "Web O");
+  const sub = "sub_o1";
+  await sendEvent("checkout.session.completed", { id: "cs_o1", mode: "subscription", subscription: sub, customer: "cus_o1", client_reference_id: O.account.id, metadata: { user_id: O.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_o1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: O.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  failSubscriptionCancel = true;
+  const failedCancel = await call("/api/app/web/cancel", { method: "POST", origin: CAP, token: O.token, body: {} });
+  failSubscriptionCancel = false;
+  const retryCancel = await call("/api/app/web/cancel", { method: "POST", origin: CAP, token: O.token, body: {} });
+  const cancelPosts = calls.filter(c => c.method === "POST" && String(c.url).endsWith("/v1/subscriptions/" + sub));
+  check("a Stripe 500 on cancel is not replayed: the retry reaches Stripe and cancels",
+    failedCancel.status === 502 && failedCancel.data?.code === "CANCEL_FAILED" && retryCancel.status === 200 && retryCancel.data?.cancelled === true &&
+    cancelPosts.length === 2 && stripeSubscriptionState(sub).cancel_at_period_end === true);
+}
+
+// (3) a refunded subscription still open at Stripe can be cancelled in the app
+{
+  const P = await register("web-p@example.test", "Web P");
+  const sub = "sub_p1";
+  await sendEvent("checkout.session.completed", { id: "cs_p1", mode: "subscription", subscription: sub, customer: "cus_p1", client_reference_id: P.account.id, metadata: { user_id: P.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_p1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: P.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  await sendEvent("invoice.paid", { id: "in_p1", subscription: sub, customer: "cus_p1", amount_paid: 799, charge: "ch_p1", lines: { data: [{ period: { end: nowSec + 30 * 86400 } }] } });
+  await sendEvent("charge.refunded", { id: "ch_p1", customer: "cus_p1", amount: 799, amount_refunded: 799, refunded: true });
+  let pMe = await call("/api/app/me", { token: P.token });
+  const canBefore = pMe.data?.membership?.state === "refunded" && pMe.data.membership.entitled === false &&
+    pMe.data.membership.canCancel === true && pMe.data.webBilling?.canCancel === true;
+  const deletesBeforeP = calls.filter(c => c.method === "DELETE").length;
+  const refundCancel = await call("/api/app/web/cancel", { method: "POST", origin: CAP, token: P.token, body: {} });
+  const pRow = database.prepare("SELECT status, cancel_at_period_end FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  pMe = await call("/api/app/me", { token: P.token });
+  check("a refunded subscription still open at Stripe can be cancelled in the app and then allows a new checkout",
+    canBefore && refundCancel.status === 200 && refundCancel.data?.cancelled === true &&
+    calls.slice(deletesBeforeP).some(c => c.method === "DELETE" && String(c.url).endsWith("/v1/subscriptions/" + sub)) &&
+    pRow.status === "canceled" && pRow.cancel_at_period_end === 1 &&
+    pMe.data?.membership?.entitled === false && pMe.data?.webBilling?.canStart === true);
+}
+
+// (4) deletion expires open Checkout sessions; a later payment cannot bill a deleted account
+{
+  const Q = await register("web-q@example.test", "Web Q");
+  const qCheckout = await call("/api/app/web/checkout", { method: "POST", origin: CAP, token: Q.token, body: {} });
+  const sessionId = qCheckout.data?.sessionId;
+  const qDelete = await call("/api/app/delete", { method: "POST", token: Q.token, body: { password: "strong-pass-123" } });
+  check("deletion expires an open Checkout session before the account is removed",
+    qCheckout.status === 200 && qDelete.status === 200 && qDelete.data?.deleted === true &&
+    stripeCheckoutSessions.get(sessionId)?.status === "expired");
+  const sub = "sub_q1";
+  const evtId = "evt_q_checkout", createdQ = eventCreated();
+  const qCheckoutObj = { id: "cs_q1", mode: "subscription", subscription: sub, customer: "cus_q1", client_reference_id: Q.account.id, metadata: { user_id: Q.account.id, price_id: PRICE } };
+  failStripeDelete = true;
+  const qHookFail = await sendEvent("checkout.session.completed", qCheckoutObj, { id: evtId, created: createdQ });
+  const qRowBefore = database.prepare("SELECT status FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  failStripeDelete = false;
+  const qHookRetry = await sendEvent("checkout.session.completed", qCheckoutObj, { id: evtId, created: createdQ });
+  const qSubHook = await sendEvent("customer.subscription.created", { id: sub, object: "subscription", customer: "cus_q1", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: Q.account.id }, items: { data: [{ price: { id: PRICE } }] } }, { created: createdQ + 10 });
+  const qInvoice = await sendEvent("invoice.paid", { id: "in_q1", subscription: sub, customer: "cus_q1", amount_paid: 799, lines: { data: [{ period: { end: nowSec + 30 * 86400 } }] } }, { created: createdQ + 20 });
+  const qRow = database.prepare("SELECT status, user_id, cancel_at_period_end FROM web_subscriptions WHERE stripe_subscription_id = ?").get(sub);
+  check("a payment event after account deletion cancels at Stripe and fails until Stripe confirms; later events cannot reactivate it",
+    qHookFail.status === 500 && !qRowBefore && qHookRetry.status === 200 && qSubHook.status === 200 && qInvoice.status === 200 &&
+    qRow?.user_id === null && qRow.status === "canceled" && qRow.cancel_at_period_end === 1 &&
+    calls.some(c => c.method === "DELETE" && String(c.url).endsWith("/v1/subscriptions/" + sub)));
+}
+
+// (5) deletion stops when an open Checkout session cannot be expired
+{
+  const R = await register("web-r@example.test", "Web R");
+  const rCheckout = await call("/api/app/web/checkout", { method: "POST", origin: CAP, token: R.token, body: {} });
+  failCheckoutExpire = true;
+  const rDeleteFail = await call("/api/app/delete", { method: "POST", token: R.token, body: { password: "strong-pass-123" } });
+  const rExistsAfterFail = !!database.prepare("SELECT 1 FROM accounts WHERE user_id = ?").get(R.account.id);
+  failCheckoutExpire = false;
+  const rDeleteOk = await call("/api/app/delete", { method: "POST", token: R.token, body: { password: "strong-pass-123" } });
+  check("when an open Checkout session cannot be expired, deletion stops and deletes nothing; a retry succeeds",
+    rCheckout.status === 200 && rDeleteFail.status === 409 && rDeleteFail.data?.code === "WEB_CANCEL_FAILED" &&
+    rExistsAfterFail && rDeleteOk.status === 200 && rDeleteOk.data?.deleted === true &&
+    stripeCheckoutSessions.get(rCheckout.data.sessionId)?.status === "expired");
+}
+
+// Profile UI hooks exist for web membership management and cancellation
+const appShell = await readFile(new URL("../ios-app/www/app.js", import.meta.url), "utf8");
+check("app Profile exposes web membership management and cancellation",
+  appShell.includes("web-portal") && appShell.includes("web-cancel") && appShell.includes("web-subscribe") &&
+  appShell.includes("Cancel web membership"));
+check("app Profile shows cancel for open refunded/disputed rows and stops the misleading subscribe-again text",
+  appShell.includes("m.canCancel") && appShell.includes("Cancel it to stop future billing"));
 
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} web billing checks passed`);

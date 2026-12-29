@@ -100,6 +100,18 @@ async function quietSync() {
 }
 function membershipLine(m) {
   if (!m) return { pill: "", text: "" };
+  if (m.provider === "web") {
+    switch (m.state) {
+      case "trial": return { pill: '<span class="pill ok">FREE TRIAL</span>', text: `Your free week runs until ${fmtDate(m.expiresAt)}. ${m.autoRenew ? "Then it renews monthly at $7.99 unless you cancel." : "Renewal is off — access continues until then."}` };
+      case "active": return { pill: '<span class="pill ok">ACTIVE</span>', text: `Renews ${fmtDate(m.expiresAt)} at $7.99/month.` };
+      case "cancelled_active": return { pill: '<span class="pill">CANCELLED</span>', text: `Renewal is off. Your access continues until ${fmtDate(m.expiresAt)}.` };
+      case "billing_retry": return { pill: '<span class="pill warn">PAYMENT ISSUE</span>', text: "Training is paused until Stripe can renew your membership. Update your payment method in Manage membership, or cancel your web membership." };
+      case "refunded": return { pill: '<span class="pill">REFUNDED</span>', text: m.canCancel ? "This web membership was refunded and is still open at Stripe. Cancel it to stop future billing." : "This web membership was refunded. Your training history is saved — you can subscribe again any time." };
+      case "disputed": return { pill: '<span class="pill">PAYMENT DISPUTE</span>', text: m.canCancel ? "This web membership has an open payment dispute. Cancel it to stop future billing, or contact Support." : "This web membership has an open payment dispute. Contact Support if you need help." };
+      case "expired": return { pill: '<span class="pill">ENDED</span>', text: "Your web membership has ended. Your training history is saved — reactivate any time." };
+      default: return { pill: '<span class="pill">NOT ACTIVE</span>', text: "Start your membership to open your training." };
+    }
+  }
   switch (m.state) {
     case "trial": return { pill: '<span class="pill ok">FREE TRIAL</span>', text: `Your free week runs until ${fmtDate(m.expiresAt)}. ${m.autoRenew ? "Then it renews monthly unless you cancel." : "Renewal is off — access continues until then."}` };
     case "active": return { pill: '<span class="pill ok">ACTIVE</span>', text: `Renews ${fmtDate(m.expiresAt)}.` };
@@ -267,7 +279,35 @@ async function paywall({ fromProfile = false } = {}) {
     <button class="button quiet" id="restore">Restore Purchases</button>
     ${fromProfile ? "" : '<button class="button quiet" data-go="profile">Maybe later</button>'}
   </div>
+  ${S.me?.webBilling?.enabled && S.me.webBilling.canStart ? `<button class="button secondary" id="web-subscribe">Subscribe on the web</button>
+  <p class="fine" style="margin:0">Secure Stripe checkout: $7.99/month after a 7-day free trial for eligible new subscribers. Manage or cancel any time from Profile.</p>` : ""}
   ${linksHTML(`<a href="${LINKS.eula}" target="_blank" rel="noopener">Terms of Use (EULA)</a><button id="manage">Manage Subscription</button>`)}`);
+}
+async function webSubscribe() {
+  const button = document.getElementById("web-subscribe");
+  if (button) { button.disabled = true; button.textContent = "Opening secure checkout…"; }
+  try {
+    const { url } = await api("/api/app/web/checkout", { method: "POST", body: {} });
+    openExternal(url);
+    toast("Finish in your browser. Access opens only after Stripe confirms payment.");
+  } catch (error) {
+    toast(error.message);
+    await paywall();
+  }
+}
+async function webPortal() {
+  try { const { url } = await api("/api/app/web/portal", { method: "POST", body: {} }); openExternal(url); }
+  catch (error) { toast(error.message); }
+}
+async function webCancel() {
+  const stopNow = ["refunded", "disputed"].includes(S.me?.membership?.state);
+  if (!window.confirm(stopNow ? "Cancel the remaining Stripe subscription? Future billing stops now." : "Cancel your web membership? You keep access until the end of the period you paid for.")) return;
+  try {
+    const result = await api("/api/app/web/cancel", { method: "POST", body: {} });
+    await refreshMe();
+    toast(result.accessUntil ? `Cancelled. Access continues until ${fmtDate(result.accessUntil)}.` : "Cancelled.");
+    profile();
+  } catch (error) { toast(error.message); }
 }
 async function buy() {
   const button = document.getElementById("buy");
@@ -510,7 +550,9 @@ async function profile() {
     </div>
     <div class="menu">
       ${a ? '<button data-step="0"><span>Retake assessment<small>Update your goals, schedule or equipment</small></span><span class="chev">›</span></button>' : ""}
-      <button id="manage"><span>Manage Subscription<small>Change or cancel through Apple</small></span><span class="chev">›</span></button>
+      ${me.webBilling?.hasSubscription || m.provider === "web" ? `<button id="web-portal"><span>Manage web membership<small>Change or cancel securely through Stripe</small></span><span class="chev">›</span></button>
+      ${m.canCancel ? `<button id="web-cancel"><span>Cancel web membership<small>${["refunded", "disputed"].includes(m.state) ? "Stop any future billing" : "Stay active until the period ends"}</small></span><span class="chev">›</span></button>` : ""}` : ""}
+      ${m.provider === "web" ? "" : '<button id="manage"><span>Manage Subscription<small>Change or cancel through Apple</small></span><span class="chev">›</span></button>'}
       ${me.account.underage ? "" : '<button id="restore"><span>Restore Purchases</span><span class="chev">›</span></button>'}
       <button id="rate"><span>⭐ Rate CGA Athletics<small>Help us improve the training experience.</small></span><span class="chev">›</span></button>
       ${native?.LocalNotifications ? `<label class="switch" style="min-height:54px;padding:10px 16px;background:var(--surface);color:var(--ink);font-size:16px">Free-week reminders<input type="checkbox" id="reminders" ${reminders ? "checked" : ""}></label>` : ""}
@@ -530,6 +572,7 @@ function deleteScreen(error = "") {
   show(`<button class="back" data-go="profile">‹ Profile</button>
   <h1 tabindex="-1">Delete your account</h1>
   <p>This permanently deletes your CGA account, assessment, workout history, readiness check-ins and feedback. It can’t be undone.</p>
+  ${S.me?.webBilling?.hasSubscription ? '<div class="card brand"><p style="margin:0;color:var(--ink)"><strong>Your web membership is cancelled before your account is deleted.</strong> If Stripe cannot confirm the cancellation, nothing is deleted and you will be told.</p></div>' : ''}
   <div class="card brand"><p style="margin:0;color:var(--ink)"><strong>Deleting your account does not cancel your Apple subscription.</strong> To stop being charged, cancel it in Manage Subscription first.</p>
   <button class="button secondary" style="margin-top:12px" id="manage">Manage Subscription</button></div>
   <form class="stack" id="delete-form" style="margin-top:16px">
@@ -564,6 +607,9 @@ app.addEventListener("click", async event => {
     case "age-no": case "age-unsure": return ageIneligible();
     case "member-age-yes": return confirmMemberAge();
     case "buy": return buy();
+    case "web-subscribe": return webSubscribe();
+    case "web-portal": return webPortal();
+    case "web-cancel": return webCancel();
     case "restore": return restore();
     case "train": return openTraining();
     case "record": return openTraining("record");

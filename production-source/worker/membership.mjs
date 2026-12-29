@@ -781,6 +781,14 @@ async function appDeleteAccount(env, row, body) {
     // No login row and no deletion in progress: a normal refusal.
     return json({error:"Enter your password to confirm."}, 401);
   }
+  // Expire any open Checkout session before anything is deleted, so a later
+  // payment cannot create a subscription for a gone account.
+  const webExpire = await expireOpenCheckoutSessionsForDeletion(env, id);
+  if (!webExpire.ok) return webExpire.response;
+  // A web membership is cancelled with Stripe before anything is deleted.
+  // If Stripe cannot confirm, nothing is deleted and the member is told.
+  const webCancel = await cancelWebMembershipForDeletion(env, id);
+  if (!webCancel.ok) return webCancel.response;
   // Resume-safe deletion (Issue #294): a retry after a DB failure keeps the
   // same session and finishes the remaining deletes; the account row stays
   // until the last statement so the session remains verifiable.
@@ -823,6 +831,13 @@ async function appDeleteAccount(env, row, body) {
     ["entitlements", "DELETE FROM entitlements WHERE user_id = ?", [id]],
     ["member_id_aliases", "DELETE FROM member_id_aliases WHERE new_id = ? OR old_id = ?", [id, id]],
     ["apple_subscriptions", "UPDATE apple_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],
+    ["web_subscriptions", "UPDATE web_subscriptions SET user_id = NULL WHERE user_id = ?", [id]],
+    // Audit and financial web-billing rows keep their records but lose the
+    // deleted account link (no personal identifier retained).
+    ["web_billing_audit", "UPDATE web_billing_audit SET user_id = NULL WHERE user_id = ?", [id]],
+    ["web_billing_invoices", "UPDATE web_billing_invoices SET user_id = NULL WHERE user_id = ?", [id]],
+    ["web_billing_charges", "UPDATE web_billing_charges SET user_id = NULL WHERE user_id = ?", [id]],
+    ["web_trial_claims", "DELETE FROM web_trial_claims WHERE user_id = ?", [id]],
     ["app_logins", "DELETE FROM app_logins WHERE user_id = ?", [id]],
     ["accounts", "DELETE FROM accounts WHERE user_id = ?", [id]]
   ];
@@ -842,8 +857,10 @@ async function appDeleteAccount(env, row, body) {
   let stravaRevocation = "pending";
   try { stravaRevocation = await attemptStravaRevocation(env, revokeId); }
   catch { stravaRevocation = "pending"; }
-  return json({deleted:true, stravaRevocation,
-    note:"Your CGA account and training records are deleted. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions."});
+  const note = webCancel.cancelled > 0
+    ? "Your CGA account and training records are deleted. Your web membership was cancelled. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions."
+    : "Your CGA account and training records are deleted. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions.";
+  return json({deleted:true, stravaRevocation, note});
 }
 async function supportRequest(request, env, accountId = null) {
   const source = await request.text();
@@ -924,6 +941,8 @@ async function membershipRoutes(request, env, url) {
       else if (route === "assessment" && request.method === "POST") response = await appAssessment(env, row, body);
       else if (route === "transactions" && request.method === "POST") response = await appTransactions(env, row, body);
       else if (route === "web/checkout" && request.method === "POST") response = await appWebCheckout(request, env, row, url);
+      else if (route === "web/portal" && request.method === "POST") response = await appWebPortal(request, env, row, url);
+      else if (route === "web/cancel" && request.method === "POST") response = await appWebCancel(request, env, row, url);
       else if (route === "handoff" && request.method === "POST") response = await appHandoffCreate(env, row, url.origin);
       else if (route === "delete" && request.method === "POST") response = await appDeleteAccount(env, row, body);
       else response = json({error:"Not found"}, 404);
