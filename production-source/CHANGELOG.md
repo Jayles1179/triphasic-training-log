@@ -1,3 +1,10 @@
+## 2026-12-28 · Performance Graphite pilot for FORGED (Issue #298)
+
+- **Palette:** FORGED pre-workout and active-workout shell move from washed-out blue to Performance Graphite — Onyx `#090D13` page, `#121A23` raised panels, Graphite `#18212C` cards, `#384553` separators, `#68798B` functional boundaries, Platinum `#F4F7FA` text, `#AAB8C8` muted, Ignition `#FF601C` primary/progress with dark ink, Iron Blue `#269FD9` sparingly for secondary info/focus, `#45D18A` success, `#FFC857` warning, `#FF7777` danger. Subtle existing-CSS directional gradient only; no new asset, font or dependency ($0).
+- **Scope:** every new rule is scoped to `html[data-program="triphasic"]`; the Worker now stamps that attribute and theme-color `#090D13` on the FORGED shell only. Other program identities and light COBALT/TONE surfaces keep their existing tokens.
+- **Unchanged:** layout/geometry, typography, timers, keyboard/dock/Finish behaviour, RPE/logging, demo aspect ratio, navigation/selection semantics, reduced motion, training logic, data and caching rules.
+- **Tests:** new `performance-graphite-298.test.mjs` (scoped-token + contrast floors, computed FORGED surfaces at 320/390/430/landscape, 11-program non-spill smoke, active-workout dock/Finish/RPE/demo/keyboard geometry). Physical iPhone unverified.
+
 ## 2026-12-28 · Premium interaction standard v1.0 (Issue #295)
 
 - **Bug found and fixed:** skipping a set ("Couldn't do this set") made the server refuse every later save of that workout with HTTP 400, so the log stayed on "Sync paused". The Worker now accepts the `skipped: true` mark the app has always written. A skipped set still never counts as done.

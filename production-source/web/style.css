@@ -2349,3 +2349,299 @@ body.cga-takeover:has(>#journal-action-dock:not([hidden])) main.shell .workout-p
 .cga-about fieldset{min-width:0}
 .cga-about input[type=number]{min-width:0;width:100%}
 .cga-about-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* ===== Issue #298: Performance Graphite pilot (FORGED only) =====
+   Scoped to html[data-program="triphasic"] (FORGED). Colour only: no
+   geometry, typography, motion, timer, keyboard, dock, Finish, RPE or
+   demo-aspect change. Other programs (incl. light COBALT/TONE surfaces
+   and html[data-program="megan"]) keep their existing tokens because
+   every rule below carries the FORGED scope. */
+html[data-program="triphasic"]{
+  color-scheme:dark;
+  --cga-paper:#090D13;--paper:#090D13;
+  --cga-surface:#121A23;--panel:#121A23;
+  --cga-raised:#18212C;--cga-elevated:#18212C;--cga-elegant-surface:#121A23;--cga-elegant-elevated:#18212C;--cga-elegant-ground:#090D13;--cga-ground:#090D13;
+  --cga-line:#384553;--line:#384553;--cga-boundary:#68798B;
+  --cga-ink:#F4F7FA;--ink:#F4F7FA;
+  --cga-muted:#AAB8C8;--muted:#AAB8C8;
+  --cga-accent:#FF601C;--orange:#FF601C;--cga-brand:#FF601C;--cga-elegant-accent:#FF601C;
+  --accent:#269FD9;--cga-onAccent:#090D13;
+  --cga-success:#45D18A;--green:#45D18A;--cga-readiness:#45D18A;
+  --cga-fatigue:#FFC857;--cga-danger:#FF7777;--cga-adaptation:#269FD9;
+  --cga-coach:#269FD9;--cga-coach-surface:#121A23;--cga-coach-line:#68798B;
+  --cga-v2-obsidian:#090D13;--cga-v2-orange:#FF601C;--cga-v2-orange-soft:#FF601C;
+  --field-bg:#121A23;
+  background-color:#090D13;color:#F4F7FA;
+}
+html[data-program="triphasic"] body{
+  background-color:#090D13;color:#F4F7FA;
+  background-image:linear-gradient(180deg,#121A23 0,#090D13 340px);
+  background-repeat:no-repeat;
+}
+html[data-program="triphasic"] .top{background:#090D13;color:#F4F7FA;border-bottom:1px solid #384553}
+html[data-program="triphasic"] .brand-light,
+html[data-program="triphasic"] .local{color:#AAB8C8}
+html[data-program="triphasic"] .mark i{background:#FF601C}
+html[data-program="triphasic"] .hero{
+  background-color:#18212C;color:#F4F7FA;
+  background-image:linear-gradient(135deg,#18212C 0%,#121A23 72%);
+}
+html[data-program="triphasic"] .hero .eyebrow{color:#FF601C}
+html[data-program="triphasic"] .eyebrow{color:#269FD9}
+html[data-program="triphasic"] .hero p:last-child,
+html[data-program="triphasic"] .hero-stat,
+html[data-program="triphasic"] .hero-stat strong span{color:#AAB8C8}
+html[data-program="triphasic"] .hero-stat{border-left-color:#68798B}
+html[data-program="triphasic"] .hero-stat strong{color:#F4F7FA}
+html[data-program="triphasic"] progress{background:#384553;accent-color:#FF601C}
+html[data-program="triphasic"] progress::-webkit-progress-bar{background:#384553}
+html[data-program="triphasic"] progress::-webkit-progress-value{background:#FF601C}
+html[data-program="triphasic"] .tabs{border-bottom-color:#384553}
+html[data-program="triphasic"] .tabs a{color:#AAB8C8}
+html[data-program="triphasic"] .tabs a[aria-current]{color:#F4F7FA;border-color:#FF601C}
+html[data-program="triphasic"] .panel{background:#121A23;border-color:#384553;color:#F4F7FA}
+html[data-program="triphasic"] .set-card,
+html[data-program="triphasic"] .metric{background:#18212C;border-color:#384553}
+html[data-program="triphasic"] .week:hover,
+html[data-program="triphasic"] .day:hover,
+html[data-program="triphasic"] .week-plan .day:hover{background:#18212C}
+html[data-program="triphasic"] .week[aria-pressed="true"],
+html[data-program="triphasic"] .day[aria-pressed="true"],
+html[data-program="triphasic"] .week-plan .day[aria-pressed=true]{
+  background:#18212C;border-color:#FF601C;box-shadow:inset 0 -3px #FF601C;color:#F4F7FA;
+}
+html[data-program="triphasic"] .week b{color:#FF601C}
+html[data-program="triphasic"] .badge{border-color:#68798B;color:#AAB8C8}
+html[data-program="triphasic"] .badge.done{background:#121A23;border-color:#45D18A;color:#45D18A}
+html[data-program="triphasic"] .notice{background:#121A23;border-left-color:#FF601C;color:#F4F7FA}
+html[data-program="triphasic"] input,
+html[data-program="triphasic"] textarea,
+html[data-program="triphasic"] select{
+  background:#121A23;border-color:#68798B;color:#F4F7FA;
+}
+html[data-program="triphasic"] input[aria-invalid="true"],
+html[data-program="triphasic"] textarea[aria-invalid="true"]{border-color:#FF7777}
+html[data-program="triphasic"] input::placeholder,
+html[data-program="triphasic"] textarea::placeholder{color:#AAB8C8}
+html[data-program="triphasic"] .button{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .primary,
+html[data-program="triphasic"] .button.primary,
+html[data-program="triphasic"] .workout-start.primary,
+html[data-program="triphasic"] #cga-finish-bottom{
+  background:#FF601C;border-color:#FF601C;color:#090D13;
+}
+html[data-program="triphasic"] button:disabled,
+html[data-program="triphasic"] .button:disabled{color:#AAB8C8;border-color:#384553}
+html[data-program="triphasic"] :focus-visible{outline-color:#269FD9}
+html[data-program="triphasic"] .status{color:#269FD9}
+html[data-program="triphasic"] .workout-clock{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .workout-clock span{color:#AAB8C8}
+html[data-program="triphasic"] .workout-clock output{color:#F4F7FA}
+html[data-program="triphasic"] body.cga-takeover .workout-panel{
+  background-image:linear-gradient(180deg,#090D13,#090D13 220px);
+}
+html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next,
+html[data-program="triphasic"] .workout-panel .cga-live-coach,
+html[data-program="triphasic"] .workout-panel .cga-rpe-picker,
+html[data-program="triphasic"] .cga-end-screen{
+  --ink:#F4F7FA;--muted:#AAB8C8;--accent:#269FD9;--green:#45D18A;
+  --field-bg:#121A23;--panel:#18212C;--line:#384553;--paper:#090D13;
+}
+html[data-program="triphasic"] .pulse-layout{
+  --pulse-ground:#090D13;--pulse-surface:#121A23;--pulse-card:#18212C;
+  --pulse-blue:#269FD9;--pulse-green:#45D18A;--pulse-amber:#FFC857;
+}
+html[data-program="triphasic"] .hub{
+  --hub-bg:#090D13;--hub-card:#18212C;--hub-line:#384553;--hub-ink:#F4F7FA;
+  --hub-muted:#AAB8C8;--hub-orange:#FF601C;--hub-green:#45D18A;
+  --hub-amber:#FFC857;--hub-blue:#269FD9;
+}
+@media(prefers-color-scheme:light){
+  html[data-program="triphasic"]{color-scheme:dark}
+  html[data-program="triphasic"] body{background-color:#090D13;color:#F4F7FA}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-program="triphasic"] .hero,
+  html[data-program="triphasic"] body{background-image:none}
+}
+
+/* ===== Issue #298 completion: FORGED graphite on every remaining surface.
+   Colour only (no geometry, typography or motion). Every selector carries
+   html[data-program="triphasic"], so no other program or light TONE changes.
+   Covers: week selector and days, active set card, whole-workout list
+   inputs/notes, set rail, Coach/RPE panels, demo chrome, the dock's
+   rest-expired warning and the finish notes/summary screens with feedback. */
+html[data-program="triphasic"] .cga-end-screen{
+  background:radial-gradient(120% 70% at 50% -10%,#18212C 0%,#090D13 55%,#05090D 100%);
+  color:#F4F7FA;
+  --ink:#F4F7FA;--muted:#AAB8C8;--line:#384553;--panel:#121A23;--paper:#090D13;--field-bg:#121A23;--accent:#269FD9;--green:#45D18A;--orange:#FF601C;--cga-onAccent:#090D13;
+  --cga-paper:#090D13;--cga-surface:#121A23;--cga-raised:#18212C;--cga-line:#384553;--cga-ink:#F4F7FA;--cga-muted:#AAB8C8;--cga-brand:#FF601C;--cga-accent:#FF601C;
+}
+html[data-program="triphasic"] .cga-end-screen .cga-end-eyebrow{color:#FF601C}
+html[data-program="triphasic"] .cga-end-screen .cga-end-sub{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .cga-end-back,
+html[data-program="triphasic"] .cga-end-screen .cga-end-close{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-notes #notes{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .finish-row>*{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-program="triphasic"] .cga-end-screen .finish-row .field,
+html[data-program="triphasic"] .cga-end-screen .avg-rpe-box,
+html[data-program="triphasic"] .cga-end-screen .volume-box{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .finish-row input{background:#090D13;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .avg-rpe-value,
+html[data-program="triphasic"] .cga-end-screen .volume-value{color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .cga-unfinished{color:#FFC857}
+html[data-program="triphasic"] .cga-end-screen .health-export,
+html[data-program="triphasic"] .cga-end-screen .circuit-score{background:#121A23;border-color:#68798B}
+html[data-program="triphasic"] .cga-end-screen .actions{background:linear-gradient(180deg,transparent,#090D13 38%)}
+html[data-program="triphasic"] .cga-end-screen #finish{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553;border-top-color:#FF601C}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric[data-tone="green"]{border-top-color:#45D18A}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric[data-tone="orange"]{border-top-color:#FFC857}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric span{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric strong{color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .cga-end-note,
+html[data-program="triphasic"] .cga-end-screen .session-recap{background:#121A23;border-color:#384553;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .cga-end-note span{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .cga-end-saved{color:#45D18A}
+html[data-program="triphasic"] .cga-end-screen .cga-end-return{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-fb{background:#121A23;border-color:#384553}
+html[data-program="triphasic"] .cga-fb-q{color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-dismiss{background:transparent;border-color:#68798B;color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-btn{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-note{color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-status{color:#45D18A}
+html[data-program="triphasic"] .cga-fb-write{background:transparent;color:#FF601C}
+html[data-program="triphasic"] .cga-fb-dialog{background:#121A23;border-color:#68798B}
+html[data-program="triphasic"] .cga-fb-dialog-head{background:#121A23;border-bottom-color:#384553}
+html[data-program="triphasic"] .cga-fb-title{color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-x{background:transparent;border-color:#68798B;color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-prompt{color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-label,
+html[data-program="triphasic"] .cga-fb-count{color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-text{background:#090D13;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-warning{color:#FFC857}
+html[data-program="triphasic"] .cga-fb-dialog-status{color:#45D18A}
+html[data-program="triphasic"] .cga-fb-actions{background:#121A23;border-top-color:#384553}
+html[data-program="triphasic"] .cga-fb-send{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-fb-cancel{background:transparent;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-thanks{color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen :focus-visible{outline-color:#269FD9}
+html[data-program="triphasic"] .training-phases>summary.week-nav-trigger{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .training-phases summary .week-nav-week{color:#FF601C}
+html[data-program="triphasic"] .training-phases summary .week-nav-phase{color:#AAB8C8}
+html[data-program="triphasic"] .training-phases summary .week-nav-action{color:#269FD9}
+html[data-program="triphasic"] .week-plan .day{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .week-plan .day[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .week-plan .day[data-status="Finished"] .week-nav-status-icon{border-left-color:#45D18A;border-bottom-color:#45D18A}
+html[data-program="triphasic"] .week-plan .day[aria-pressed="true"] .week-nav-status-icon{border-color:currentColor}
+html[data-program="triphasic"] .day{border-color:#68798B}
+html[data-program="triphasic"] .week:not([aria-pressed="true"]):hover,
+html[data-program="triphasic"] .day:not([aria-pressed="true"]):hover,
+html[data-program="triphasic"] .week-plan .day:not([aria-pressed="true"]):hover{background:#18212C}
+html[data-program="triphasic"] .week[aria-pressed="true"]:hover,
+html[data-program="triphasic"] .day[aria-pressed="true"]:hover{background:#18212C;border-color:#FF601C;box-shadow:inset 0 -3px #FF601C;color:#F4F7FA}
+html[data-program="triphasic"] .week-plan .day[aria-pressed="true"]:hover{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{background:linear-gradient(165deg,#18212C 0%,#18212C 45%,#121A23 100%);border-color:#384553}
+html[data-program="triphasic"] .workout-panel .set-card.recorded{border-left-color:rgba(34,197,94,.55)}
+html[data-program="triphasic"] .workout-clock.rest-expired{background:#57262E;border-color:#FF8790;color:#F4F7FA}
+html[data-program="triphasic"] .workout-clock.rest-expired span{color:#F4F7FA}
+html[data-program="triphasic"] .set-card.rest-expired,
+html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next.rest-expired{background:#42242D;border-color:#FF8790}
+html[data-program="triphasic"] .set-card.rest-expired .set-prescription{color:#FFC857}
+html[data-program="triphasic"] body.cga-takeover .cga-progress>span,
+html[data-program="triphasic"] .workout-panel.cga-active .cga-progress>span{background:#384553}
+html[data-program="triphasic"] body.cga-takeover .cga-progress>span>i,
+html[data-program="triphasic"] .workout-panel.cga-active .cga-progress>span>i{background:#FF601C}
+html[data-program="triphasic"] body.cga-takeover .cga-progress>span.here,
+html[data-program="triphasic"] .workout-panel.cga-active .cga-progress>span.here{outline-color:#FF601C}
+html[data-program="triphasic"] .cga-live-why summary{color:#FF601C}
+html[data-program="triphasic"] .cga-live-hint{color:#AAB8C8}
+html[data-program="triphasic"] .cga-live-coach{background:linear-gradient(160deg,#18212C,#121A23 62%,#090D13)}
+html[data-program="triphasic"] .cga-rpe-picker{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-program="triphasic"] .cga-rpe-question span{color:#AAB8C8}
+html[data-program="triphasic"] .cga-rpe-choice[aria-pressed="true"]{outline-color:#269FD9}
+html[data-program="triphasic"] .superset-note{background:#18212C;border-left-color:#FF601C;color:#F4F7FA}
+html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .notice{background:#121A23;color:#F4F7FA}
+html[data-program="triphasic"] .pair-tag{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .rest-chip{border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .workout-panel .set-card .log-row input,
+html[data-program="triphasic"] body.cga-takeover .set-card.up-next input,
+html[data-program="triphasic"] .log-tile-value{background:linear-gradient(170deg,#18212C,#121A23);border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .workout-panel .set-card .complete-set{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-demo-brand{color:#FF601C}
+html[data-program="triphasic"] .inline-demo-label{color:#FF601C}
+html[data-program="triphasic"] .inline-demo-play{background:linear-gradient(160deg,#FF8A55,#FF601C);color:#090D13;box-shadow:0 12px 28px rgba(255,96,28,.4),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-program="triphasic"] .inline-demo-poster.cga-demo-art,
+html[data-program="triphasic"] .cga-demo-placeholder{background:radial-gradient(90% 120% at 85% 0%,rgba(255,96,28,.22) 0%,transparent 55%),linear-gradient(150deg,#18212C 0%,#090D13 70%)}
+html[data-program="triphasic"] .cga-demo-name{color:#F4F7FA}
+html[data-program="triphasic"] .cga-dense,
+html[data-program="triphasic"] .cga-density{background:linear-gradient(165deg,#18212C,#121A23)}
+html[data-program="triphasic"] .cga-preflight{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-head h2{color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-head p{color:#AAB8C8}
+html[data-program="triphasic"] .cga-preflight-close{background:#18212C;color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-zone{background:#18212C}
+html[data-program="triphasic"] .cga-preflight-zone p{color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-endpoints,
+html[data-program="triphasic"] .cga-preflight-context-inner p,
+html[data-program="triphasic"] .cga-preflight-details summary{color:#AAB8C8}
+html[data-program="triphasic"] .cga-preflight-tags button{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-tags button[aria-pressed="true"]{background:#18212C;border-color:#FF601C;color:#F4F7FA;box-shadow:inset 0 0 0 1px #FF601C}
+html[data-program="triphasic"] .cga-preflight-start{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-preflight-skip{color:#AAB8C8}
+html[data-program="triphasic"] .cga-preflight-details{border-top-color:#384553}
+html[data-program="triphasic"] .cga-preflight :focus-visible,
+html[data-program="triphasic"] .cga-preflight-pill:focus-visible{outline-color:#269FD9}
+html[data-program="triphasic"] .phase-group{--phase-color:#FF601C;--phase-bg:#18212C}
+html[data-program="triphasic"] .phase-group[data-phase="strength"]{--phase-color:#45D18A;--phase-bg:#18212C}
+html[data-program="triphasic"] .phase-group[data-phase="power"]{--phase-color:#269FD9;--phase-bg:#18212C}
+html[data-program="triphasic"] .phase-group[data-phase="unloading"]{--phase-color:#AAB8C8;--phase-bg:#121A23}
+html[data-program="triphasic"] .phase-week{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .phase-week[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .momentum{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-program="triphasic"] .momentum-stat{background:#121A23;border-color:#384553}
+html[data-program="triphasic"] .momentum-stat strong{color:#F4F7FA}
+html[data-program="triphasic"] .momentum-stat small{color:#AAB8C8}
+html[data-program="triphasic"] .momentum-prs li strong{color:#090D13}
+html[data-program="triphasic"] .members-link{color:#269FD9}
+html[data-program="triphasic"] .cga-preflight .cga-preflight-head{background:#121A23;border-bottom-color:#384553}
+html[data-program="triphasic"] .cga-preflight .cga-preflight-foot{background:#121A23;border-top-color:#384553}
+html[data-program="triphasic"] .cga-preflight-pill{background:#18212C;border-color:#68798B}
+html[data-program="triphasic"] #journal-status.journal-conflict-open{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] #journal-status.journal-conflict-open .journal-choice-warning{color:#F4F7FA}
+html[data-program="triphasic"] .journal-version-summary p.journal-exercise-line{border-left-color:#FF601C}
+html[data-program="triphasic"] #journal-status.journal-conflict-open button{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] #journal-status.journal-conflict-open button[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] #journal-status.journal-conflict-open a{color:#269FD9}
+html[data-program="triphasic"] #journal-action-dock #journal-status{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] #journal-action-dock #journal-status.journal-action a{color:#269FD9}
+html[data-program="triphasic"] #journal-action-notice:focus-visible{outline-color:#269FD9}
+html[data-program="triphasic"] .tb-focus{background:#090D13;color:#F4F7FA}
+html[data-program="triphasic"] .tb-focus-count{color:#FF601C}
+html[data-program="triphasic"] .tb-focus-meta{color:#AAB8C8}
+html[data-program="triphasic"] .tb-focus-line{background:#FF601C;box-shadow:0 0 18px 6px rgba(255,96,28,.55),0 0 64px 22px rgba(255,96,28,.22)}
+html[data-program="triphasic"] .tb-focus-paused .tb-focus-line{background:#F4F7FA;box-shadow:0 0 18px 6px rgba(244,247,250,.4),0 0 64px 22px rgba(244,247,250,.16)}
+html[data-program="triphasic"] .tb-focus-controls .tb-btn{color:#F4F7FA;border-color:#68798B}
+html[data-program="triphasic"] .choice{border-color:#68798B}
+html[data-program="triphasic"] .choice button[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .inline-swap-options .button[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .set-done,
+html[data-program="triphasic"] .rpe-setup-buttons .button[aria-pressed="true"],
+html[data-program="triphasic"] .rpe-checkin .button[aria-pressed="true"],
+html[data-program="triphasic"] .rpe-fatigue .button[aria-pressed="true"]{background:#18212C;border-color:#FF601C;color:#F4F7FA}
+html[data-program="triphasic"] .pulse-switch-card{background:#121A23;border-color:#384553}
+html[data-program="triphasic"] .screening-banner{background:#18212C;border-left-color:#FF601C;color:#F4F7FA}
+html[data-program="triphasic"] .screening-banner button{color:#090D13}
+html[data-program="triphasic"] .screening-form label{color:#AAB8C8}
+html[data-program="triphasic"] .screening-form input[type="date"]{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .screening-q{border-color:#384553}
+html[data-program="triphasic"] .screening-q legend,
+html[data-program="triphasic"] .screening-q label,
+html[data-program="triphasic"] .screening-attest{color:#F4F7FA}
+html[data-program="triphasic"] .risk-ack{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .risk-ack p{color:#AAB8C8}
+html[data-program="triphasic"] .risk-ack .risk-ack-kicker{color:#FF601C}
+html[data-program="triphasic"] .risk-ack .risk-ack-check{background:#18212C;border-color:#68798B}
+html[data-program="triphasic"] .risk-ack .risk-ack-check input{accent-color:#FF601C}
+html[data-program="triphasic"] .risk-ack .risk-ack-error{color:#FF8790}
+html[data-program="triphasic"] .risk-ack .risk-ack-note{color:#AAB8C8}

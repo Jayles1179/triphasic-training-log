@@ -233,7 +233,7 @@ const PROGRAM_PAGES = {
     eyebrow:"8-WEEK TRAINING CYCLES", heading:"Strength &amp; Power",
     blurb:"Eccentric, isometric and concentric phases, then power, an unload and a retest — repeated in 8-week cycles with fresh accessories.",
     brand:'FORGED<span class="brand-light"> TRAINING</span>', brandLabel:"Forged Training workouts",
-    themeColor:"#0C1828", attrs:""},
+    themeColor:"#090D13", attrs:' data-program="triphasic"'},
   megan:{script:"program-megan.js", title:"Megan's Training Log",
     description:"Log and progress your 8-week toning and strength program.",
     eyebrow:"8-WEEK TRAINING PLAN", heading:"Tone & Strength",
@@ -397,8 +397,9 @@ async function accountForRequest(request, env) {
 // front end reads them from the meta tags), and the program script tag
 // and page text point at the account's program. The theme hook is part
 // of the same fill: each program names its browser theme-color, and
-// Megan's shell alone carries data-program="megan" on <html>, which is
-// what her light theme in style.css scopes to. The header brand is part
+// Megan's shell carries data-program="megan" (her light theme scope)
+// and FORGED carries data-program="triphasic" (Performance Graphite
+// pilot, #298); other programs carry no data-program attribute. The header brand is part
 // of the fill too (RPE v3): the RPE shell's brand reads "RPE TRAINING";
 // Megan's fill carries the original brand markup, so her shell stays
 // byte for byte what it was; Jason's fill carries the FORGED brand

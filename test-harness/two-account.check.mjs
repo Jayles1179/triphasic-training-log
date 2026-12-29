@@ -167,10 +167,12 @@ const patchJournal = (origin, cookie, body) => httpFixture(origin).journal(cooki
     check("(b2) Megan's shell carries the theme hook + her theme-color",
       /<html lang="en" data-program="megan">/.test(meganShell) &&
       /name="theme-color" content="#9333ea"/.test(meganShell));
-    check("(b2) Jason's shell has no theme hook and uses the CGA navy theme-color",
-      !jasonShell.includes("data-program") &&
-      /name="theme-color" content="#0C1828"/.test(jasonShell) &&
-      /<html lang="en">/.test(jasonShell));
+    // Issue #298: FORGED (Jason's shell) now carries the graphite pilot hook
+    // data-program="triphasic" and the Onyx theme-color #090D13. The other
+    // programs keep the old navy hook-free shell until their own stage.
+    check("(b2) Jason's shell carries the FORGED graphite theme hook + Onyx theme-color",
+      /<html lang="en" data-program="triphasic">/.test(jasonShell) &&
+      /name="theme-color" content="#090D13"/.test(jasonShell));
     check("(b2) header brand: Jason's shell reads FORGED TRAINING (v30), Megan's keeps the original brand markup",
       jasonShell.includes('FORGED<span class="brand-light"> TRAINING</span>') &&
       !jasonShell.includes('TRIPHASIC<span class="brand-light">') &&
@@ -181,9 +183,10 @@ const patchJournal = (origin, cookie, body) => httpFixture(origin).journal(cooki
     // Jason's shell, rebuilt as expected: rebuild the expected shell
     // from the repo tree's template with the worker's Jason fills. (The
     // mirror tracks the shipped repo, so its template now carries the
-    // __THEME_COLOR__ / __HTML_ATTRS__ placeholders too; Jason's fills are
-    // the pre-theme values — no attribute, the dark theme color — which is
-    // exactly the invariant: the theme adds nothing to his page. RPE v3
+    // __THEME_COLOR__ / __HTML_ATTRS__ placeholders too; since Issue #298
+    // Jason's fills are the FORGED Performance Graphite pilot values —
+    // data-program="triphasic" and the Onyx theme color #090D13 — and the
+    // invariant still holds byte for byte. RPE v3
     // adds the brand placeholders to the same chain, and v30 renames his
     // program inside the same fills — title, brand, brand label and hero
     // blurb — so the invariant covers the header too: his shell is byte
@@ -192,10 +195,10 @@ const patchJournal = (origin, cookie, body) => httpFixture(origin).journal(cooki
     try {
       const template = await readFile(new URL("../repo/production-source/web/index.html", import.meta.url), "utf8");
       v23Shell = template
-        .replace("__HTML_ATTRS__", "")
+        .replace("__HTML_ATTRS__", ' data-program="triphasic"')
         .replace("__BRAND_LABEL__", "Forged Training workouts")
         .replace("__BRAND__", 'FORGED<span class="brand-light"> TRAINING</span>')
-        .replace("__THEME_COLOR__", "#0C1828")
+        .replace("__THEME_COLOR__", "#090D13")
         .replace("__JOURNAL_ACCOUNT__", "jason")
         .replace("__PROGRAM_ID__", "triphasic")
         .replace("__PROGRAM_SCRIPT__", "program.js")
