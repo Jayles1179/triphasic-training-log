@@ -300,8 +300,12 @@ async function webPortal() {
   try { const { url } = await api("/api/app/web/portal", { method: "POST", body: {} }); openExternal(url); }
   catch (error) { toast(error.message); }
 }
+function webCancelStopsNow(m) {
+  return ["refunded", "disputed"].includes(m?.state) ||
+    (m?.state === "billing_retry" && ["past_due", "unpaid"].includes(String(m?.stripeStatus ?? "")));
+}
 async function webCancel() {
-  const stopNow = ["refunded", "disputed"].includes(S.me?.membership?.state);
+  const stopNow = webCancelStopsNow(S.me?.membership);
   if (!window.confirm(stopNow ? "Cancel the remaining Stripe subscription? Future billing stops now." : "Cancel your web membership? You keep access until the end of the period you paid for.")) return;
   try {
     const result = await api("/api/app/web/cancel", { method: "POST", body: {} });
@@ -554,7 +558,7 @@ async function profile() {
       <button id="recovery-codes"><span>Recovery codes<small>${me.recovery?.hasCodes ? `${me.recovery.count} code${me.recovery.count === 1 ? "" : "s"} ready` : "Create one-time codes"}</small></span><span class="chev">›</span></button>
       ${a ? '<button data-step="0"><span>Retake assessment<small>Update your goals, schedule or equipment</small></span><span class="chev">›</span></button>' : ""}
       ${me.webBilling?.hasSubscription || m.provider === "web" ? `<button id="web-portal"><span>Manage web membership<small>Change or cancel securely through Stripe</small></span><span class="chev">›</span></button>
-      ${m.canCancel ? `<button id="web-cancel"><span>Cancel web membership<small>${["refunded", "disputed"].includes(m.state) ? "Stop any future billing" : "Stay active until the period ends"}</small></span><span class="chev">›</span></button>` : ""}` : ""}
+      ${m.canCancel ? `<button id="web-cancel"><span>Cancel web membership<small>${webCancelStopsNow(m) ? "Stop any future billing" : "Stay active until the period ends"}</small></span><span class="chev">›</span></button>` : ""}` : ""}
       ${m.provider === "web" ? "" : '<button id="manage"><span>Manage Subscription<small>Change or cancel through Apple</small></span><span class="chev">›</span></button>'}
       ${me.account.underage ? "" : '<button id="restore"><span>Restore Purchases</span><span class="chev">›</span></button>'}
       <button id="rate"><span>⭐ Rate CGA Athletics<small>Help us improve the training experience.</small></span><span class="chev">›</span></button>

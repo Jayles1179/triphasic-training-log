@@ -841,6 +841,7 @@ async function appDeleteAccount(env, row, body) {
     ["web_billing_invoices", "UPDATE web_billing_invoices SET user_id = NULL WHERE user_id = ?", [id]],
     ["web_billing_charges", "UPDATE web_billing_charges SET user_id = NULL WHERE user_id = ?", [id]],
     ["web_trial_claims", "DELETE FROM web_trial_claims WHERE user_id = ?", [id]],
+    ["web_checkout_attempts", "DELETE FROM web_checkout_attempts WHERE user_id = ?", [id]],
     ["app_logins", "DELETE FROM app_logins WHERE user_id = ?", [id]],
     ["accounts", "DELETE FROM accounts WHERE user_id = ?", [id]]
   ];
