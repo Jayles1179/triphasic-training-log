@@ -497,6 +497,12 @@ async function processStripeEvent(env, event, created) {
       await env.DB.prepare("UPDATE web_subscriptions SET payment_failed_at = NULL WHERE stripe_subscription_id = ?")
         .bind(subscriptionId).run();
     }
+    // Any past_due or unpaid subscription update marks the failed payment,
+    // so a Stripe-initiated cancellation cannot reopen access at the old end.
+    if (status === "past_due" || status === "unpaid") {
+      await env.DB.prepare("UPDATE web_subscriptions SET payment_failed_at = COALESCE(payment_failed_at, ?) WHERE stripe_subscription_id = ?")
+        .bind(created, subscriptionId).run();
+    }
     if (userId && everTrial && status === "trialing") {
       await env.DB.prepare("INSERT OR IGNORE INTO web_trial_claims (user_id, claimed_at) VALUES (?, ?)").bind(userId, now).run();
     }
@@ -675,14 +681,22 @@ async function webCheckoutAttempt(env, userId) {
     .bind(userId, "checkout-" + crypto.randomUUID(), now, now).run();
   return env.DB.prepare("SELECT * FROM web_checkout_attempts WHERE user_id = ?").bind(userId).first();
 }
-async function rotateWebCheckoutAttempt(env, userId) {
+async function rotateWebCheckoutAttempt(env, userId, expectedKey) {
   const now = new Date().toISOString();
-  const attemptKey = "checkout-" + crypto.randomUUID();
-  await env.DB.prepare(`INSERT INTO web_checkout_attempts (user_id, attempt_key, session_id, session_url, created_at, updated_at)
-      VALUES (?, ?, NULL, NULL, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET attempt_key = excluded.attempt_key, session_id = NULL, session_url = NULL, updated_at = excluded.updated_at`)
-    .bind(userId, attemptKey, now, now).run();
-  return attemptKey;
+  const currentKey = expectedKey || (await webCheckoutAttempt(env, userId))?.attempt_key || null;
+  const newKey = "checkout-" + crypto.randomUUID();
+  if (currentKey) {
+    // Replace the old key only if it is still stored. A simultaneous request
+    // that already rotated wins; read back and share its key so both use one
+    // Stripe Idempotency-Key instead of creating two Checkout sessions.
+    await env.DB.prepare(`UPDATE web_checkout_attempts
+        SET attempt_key = ?, session_id = NULL, session_url = NULL, updated_at = ?
+        WHERE user_id = ? AND attempt_key = ?`)
+      .bind(newKey, now, userId, currentKey).run();
+  }
+  const stored = await env.DB.prepare("SELECT attempt_key FROM web_checkout_attempts WHERE user_id = ?")
+    .bind(userId).first();
+  return stored?.attempt_key ?? newKey;
 }
 async function recordWebCheckoutAttemptSession(env, userId, sessionId, sessionUrl) {
   await env.DB.prepare("UPDATE web_checkout_attempts SET session_id = ?, session_url = ?, updated_at = ? WHERE user_id = ?")
@@ -734,9 +748,9 @@ async function appWebCheckout(request, env, row, url) {
         return json({error:"Your payment is being confirmed. Refresh in a moment to see your membership.", code:"CHECKOUT_CONFIRMING"}, 409);
       }
     }
-    attemptKey = await rotateWebCheckoutAttempt(env, row.user_id);
+    attemptKey = await rotateWebCheckoutAttempt(env, row.user_id, attemptKey);
   }
-  if (!attemptKey) attemptKey = await rotateWebCheckoutAttempt(env, row.user_id);
+  if (!attemptKey) attemptKey = await rotateWebCheckoutAttempt(env, row.user_id, attempt?.attempt_key ?? null);
   const entries = [
     ["mode", "subscription"],
     ["success_url", `${origin}/subscribe?returned=1`],
@@ -755,11 +769,11 @@ async function appWebCheckout(request, env, row, url) {
   try {
     session = await stripeRequest(env, "POST", "/v1/checkout/sessions", entries, attemptKey);
   } catch (error) {
-    try { await rotateWebCheckoutAttempt(env, row.user_id); } catch { /* keep the key if D1 is unavailable */ }
+    try { await rotateWebCheckoutAttempt(env, row.user_id, attemptKey); } catch { /* keep the key if D1 is unavailable */ }
     return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
   }
   if (!session?.url || !session?.id) {
-    try { await rotateWebCheckoutAttempt(env, row.user_id); } catch { /* keep the key if D1 is unavailable */ }
+    try { await rotateWebCheckoutAttempt(env, row.user_id, attemptKey); } catch { /* keep the key if D1 is unavailable */ }
     return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
   }
   await recordWebCheckoutAttemptSession(env, row.user_id, session.id, session.url);

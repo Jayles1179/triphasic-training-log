@@ -46,6 +46,7 @@ let failSubscriptionCancel = false;
 let failCheckoutExpire = false;
 let failCheckoutCreate = false;
 let checkoutExpireGone = false;
+let checkoutGetBarrier = null;
 // Stateful Stripe stub: keeps subscription state, Checkout session state and
 // replays the first answer for an Idempotency-Key (500 included), as Stripe
 // does for at least 24 hours.
@@ -84,6 +85,11 @@ async function stripeFetch(url, init) {
   }
   if (path.startsWith("/v1/checkout/sessions/") && init?.method === "GET") {
     const id = decodeURIComponent(path.slice("/v1/checkout/sessions/".length));
+    if (checkoutGetBarrier && id === checkoutGetBarrier.id) {
+      const arrived = ++checkoutGetBarrier.arrived;
+      if (arrived >= checkoutGetBarrier.target) checkoutGetBarrier.release();
+      if (arrived <= checkoutGetBarrier.target) await checkoutGetBarrier.promise;
+    }
     const session = stripeCheckoutSessions.get(id);
     if (!session) return json({ error: { message: "No such checkout session", code: "resource_missing" } }, 404);
     return json({ id, object: "checkout.session", status: session.status, url: session.url, subscription: session.subscription ?? null });
@@ -833,8 +839,8 @@ delete offBlockEnv.STRIPE_SECRET_KEY; delete offBlockEnv.STRIPE_WEBHOOK_SECRET; 
   const s11Before = database.prepare("SELECT payment_failed_at FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB11);
   const cancel11 = await call("/api/app/web/cancel", { method: "POST", origin: CAP, token: S11.token, body: {} });
   const s11Row = database.prepare("SELECT status, cancel_at_period_end, payment_failed_at FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB11);
-  check("cancelling a past_due subscription sets the failed-payment marker even without invoice.payment_failed",
-    s11Me.data?.membership?.state === "billing_retry" && s11Before?.payment_failed_at === null && cancel11.status === 200 &&
+  check("a past_due subscription update sets the failed-payment marker without invoice.payment_failed and cancel keeps it closed",
+    s11Me.data?.membership?.state === "billing_retry" && s11Before?.payment_failed_at !== null && cancel11.status === 200 &&
     cancel11.data?.state === "expired" && s11Row.status === "canceled" && s11Row.payment_failed_at !== null);
   await sendEvent("customer.subscription.deleted", { id: SUB11, object: "subscription", customer: "cus_s11", status: "canceled", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: true, metadata: { user_id: S11.account.id }, items: { data: [{ price: { id: PRICE } }] } });
   s11Me = await call("/api/app/me", { token: S11.token });
@@ -876,6 +882,73 @@ delete offBlockEnv.STRIPE_SECRET_KEY; delete offBlockEnv.STRIPE_WEBHOOK_SECRET; 
       new URLSearchParams(String(c.body)).get("cancel_at_period_end") === "true") &&
     !calls13.some(c => c.method === "DELETE" && String(c.url).endsWith("/v1/subscriptions/" + SUB13)) &&
     s13Row.status === "incomplete" && s13Row.cancel_at_period_end === 1);
+}
+// (1) simultaneous requests after an expired Checkout conditionally rotate once and share one new key/session
+{
+  const S14 = await register("web-expired-concurrent@example.test", "Web Expired Concurrent");
+  const beforeExpiredFirst = calls.length;
+  const firstExpiredConcurrent = await call("/api/app/web/checkout", { method: "POST", origin: CAP, token: S14.token, body: {} });
+  const oldExpiredSession = firstExpiredConcurrent.data?.sessionId;
+  const oldExpiredKey = calls.slice(beforeExpiredFirst)
+    .find(c => c.method === "POST" && String(c.url).endsWith("/v1/checkout/sessions"))?.headers?.["Idempotency-Key"];
+  stripeCheckoutSessions.get(oldExpiredSession).status = "expired";
+  let releaseGet;
+  const barrier = {
+    id: oldExpiredSession, target: 2, arrived: 0,
+    promise: new Promise(resolve => { releaseGet = resolve; }),
+    release: () => releaseGet()
+  };
+  const barrierTimer = setTimeout(() => barrier.release(), 1000);
+  checkoutGetBarrier = barrier;
+  const beforeExpiredConcurrent = calls.length;
+  const [expiredA, expiredB] = await Promise.all([
+    call("/api/app/web/checkout", { method: "POST", origin: CAP, token: S14.token, body: {} }),
+    call("/api/app/web/checkout", { method: "POST", origin: CAP, token: S14.token, body: {} })
+  ]);
+  clearTimeout(barrierTimer);
+  checkoutGetBarrier = null;
+  const expiredConcurrentCreates = calls.slice(beforeExpiredConcurrent)
+    .filter(c => c.method === "POST" && String(c.url).endsWith("/v1/checkout/sessions"));
+  const expiredConcurrentKeys = expiredConcurrentCreates.map(c => c.headers?.["Idempotency-Key"]);
+  const s14Row = database.prepare("SELECT attempt_key, session_id FROM web_checkout_attempts WHERE user_id = ?").get(S14.account.id);
+  check("simultaneous requests after an expired Checkout conditionally rotate once and share one new key and session",
+    firstExpiredConcurrent.status === 200 && barrier.arrived >= 2 && expiredA.status === 200 && expiredB.status === 200 &&
+    expiredA.data?.sessionId === expiredB.data?.sessionId && expiredA.data?.sessionId !== oldExpiredSession &&
+    expiredConcurrentCreates.length >= 1 && expiredConcurrentKeys.every(key => typeof key === "string" && key.length > 0 &&
+      key !== oldExpiredKey && key === expiredConcurrentKeys[0]) &&
+    s14Row?.attempt_key === expiredConcurrentKeys[0] && s14Row?.session_id === expiredA.data?.sessionId);
+}
+// (2) a past_due subscription update marks the failed payment before Stripe's own cancellation
+{
+  const S15 = await register("web-pastdue-stripe-cancel@example.test", "Web Pastdue Stripe Cancel");
+  const SUB15 = "sub_pastdue_stripe_cancel_1";
+  await sendEvent("checkout.session.completed", { id: "cs_pastdue_stripe_cancel_1", mode: "subscription", subscription: SUB15, customer: "cus_s15", client_reference_id: S15.account.id, metadata: { user_id: S15.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: SUB15, object: "subscription", customer: "cus_s15", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: S15.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  await sendEvent("customer.subscription.updated", { id: SUB15, object: "subscription", customer: "cus_s15", status: "past_due", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: S15.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const s15BeforeDelete = database.prepare("SELECT status, payment_failed_at FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB15);
+  const s15MeBefore = await call("/api/app/me", { token: S15.token });
+  await sendEvent("customer.subscription.deleted", { id: SUB15, object: "subscription", customer: "cus_s15", status: "canceled", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: true, metadata: { user_id: S15.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const s15Me = await call("/api/app/me", { token: S15.token });
+  check("a past_due subscription update sets payment_failed_at and Stripe's own cancellation cannot reopen access",
+    s15MeBefore.data?.membership?.state === "billing_retry" && s15BeforeDelete?.status === "past_due" &&
+    s15BeforeDelete.payment_failed_at !== null && s15Me.data?.membership?.state === "expired" &&
+    s15Me.data.membership.entitled === false);
+}
+// (2b) an unpaid subscription update marks the failed payment before Stripe's own cancellation
+{
+  const S16 = await register("web-unpaid-stripe-cancel@example.test", "Web Unpaid Stripe Cancel");
+  const SUB16 = "sub_unpaid_stripe_cancel_1";
+  await sendEvent("checkout.session.completed", { id: "cs_unpaid_stripe_cancel_1", mode: "subscription", subscription: SUB16, customer: "cus_s16", client_reference_id: S16.account.id, metadata: { user_id: S16.account.id, price_id: PRICE } });
+  await sendEvent("customer.subscription.created", { id: SUB16, object: "subscription", customer: "cus_s16", status: "active", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: S16.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  await sendEvent("customer.subscription.updated", { id: SUB16, object: "subscription", customer: "cus_s16", status: "unpaid", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: false, metadata: { user_id: S16.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const s16BeforeDelete = database.prepare("SELECT status, payment_failed_at FROM web_subscriptions WHERE stripe_subscription_id = ?").get(SUB16);
+  const s16MeBefore = await call("/api/app/me", { token: S16.token });
+  await sendEvent("customer.subscription.deleted", { id: SUB16, object: "subscription", customer: "cus_s16", status: "canceled", current_period_end: nowSec + 30 * 86400, cancel_at_period_end: true, metadata: { user_id: S16.account.id }, items: { data: [{ price: { id: PRICE } }] } });
+  const s16Me = await call("/api/app/me", { token: S16.token });
+  check("an unpaid subscription update sets payment_failed_at and Stripe's own cancellation cannot reopen access",
+    s16MeBefore.data?.membership?.state === "billing_retry" && s16BeforeDelete?.status === "unpaid" &&
+    s16BeforeDelete.payment_failed_at !== null && s16Me.data?.membership?.state === "expired" &&
+    s16Me.data.membership.entitled === false);
 }
 
 // Profile UI hooks exist for web membership management and cancellation
