@@ -78,7 +78,8 @@ test("third-party hosts in shipped worker/web code are inventoried with a provid
   const allowed = {
     "cgaathletics.fit": "first-party", "app.cgaathletics.fit": "first-party",
     "www.strava.com": "Strava", "www.youtube-nocookie.com": "YouTube", "www.youtube.com": "YouTube",
-    "www.apple.com": "Apple", "reportaproblem.apple.com": "Apple", "eparmedx.com": "PAR-Q+ external link"
+    "www.apple.com": "Apple", "reportaproblem.apple.com": "Apple", "eparmedx.com": "PAR-Q+ external link",
+    "api.stripe.com": "Stripe"
   };
   for (const host of hosts) {
     assert.ok(Object.hasOwn(allowed, host), `external host ${host} must be added to the inventory mapping`);

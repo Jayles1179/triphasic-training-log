@@ -238,7 +238,7 @@ function subscriptionState(row, now = Date.now()) {
   if (row.billing_retry) return "billing_retry";
   return "expired";
 }
-const STATE_RANK = {trial:6, active:6, grace:5, cancelled_active:5, billing_retry:3, expired:2, revoked:1, none:0};
+const STATE_RANK = {trial:6, active:6, grace:5, cancelled_active:5, billing_retry:3, expired:2, revoked:1, refunded:1, disputed:1, none:0};
 async function membershipFor(env, userId, now = Date.now()) {
   await ensureMembership(env);
   const {results} = await env.DB.prepare(
@@ -248,8 +248,13 @@ async function membershipFor(env, userId, now = Date.now()) {
     const state = subscriptionState(row, now);
     if (!best || STATE_RANK[state] > STATE_RANK[bestState]) { best = row; bestState = state; }
   }
+  const web = await webMembershipFor(env, userId, now);
+  if (web && web.state !== "none" && (!best || STATE_RANK[web.state] > STATE_RANK[bestState])) {
+    return {...web, entitled:ENTITLED_STATES.has(web.state) || WEB_ENTITLED_STATES.has(web.state)};
+  }
   return {
     state:bestState, entitled:ENTITLED_STATES.has(bestState),
+    provider:best ? "apple" : null,
     productId:best?.product_id ?? null, environment:best?.environment ?? null,
     expiresAt:best?.expires_at ? new Date(best.expires_at).toISOString() : null,
     graceExpiresAt:best?.grace_expires_at ? new Date(best.grace_expires_at).toISOString() : null,
@@ -727,6 +732,7 @@ async function appMe(env, row) {
       underage:!!row.underage, ageEligible:row.age_eligible === 1, screening:row.screen_status ?? "unscreened"},
     appAccountToken:row.app_account_token,
     membership:await membershipFor(env, row.user_id),
+    webBilling:await webBillingPublic(env, row.user_id),
     homeProgram:memberProgram(row.program) ? row.program : null,
     recommendedProgram:recommended,
     assessment,
@@ -917,6 +923,7 @@ async function membershipRoutes(request, env, url) {
       else if (route === "me" && request.method === "GET") response = await appMe(env, row);
       else if (route === "assessment" && request.method === "POST") response = await appAssessment(env, row, body);
       else if (route === "transactions" && request.method === "POST") response = await appTransactions(env, row, body);
+      else if (route === "web/checkout" && request.method === "POST") response = await appWebCheckout(request, env, row, url);
       else if (route === "handoff" && request.method === "POST") response = await appHandoffCreate(env, row, url.origin);
       else if (route === "delete" && request.method === "POST") response = await appDeleteAccount(env, row, body);
       else response = json({error:"Not found"}, 404);
