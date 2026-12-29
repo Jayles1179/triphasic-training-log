@@ -2645,3 +2645,319 @@ html[data-program="triphasic"] .risk-ack .risk-ack-check{background:#18212C;bord
 html[data-program="triphasic"] .risk-ack .risk-ack-check input{accent-color:#FF601C}
 html[data-program="triphasic"] .risk-ack .risk-ack-error{color:#FF8790}
 html[data-program="triphasic"] .risk-ack .risk-ack-note{color:#AAB8C8}
+
+/* ===== Issue #299: Performance Graphite app-wide (dark programs) =====
+   Extends the #298 FORGED pilot tokens to the other ten dark programs via
+   html[data-theme="graphite-dark"], stamped by the Worker together with
+   data-program="<id>" in PROGRAM_PAGES. Each dark program keeps a distinct
+   vivid accent (--cga-accent, never all-orange); the rules below mirror the
+   audited #298 FORGED block with the primary as var(--cga-accent), dark ink
+   #090D13 on accent fills, Iron Blue #269FD9 for focus/secondary, and the
+   same success/warning/danger semantics. FORGED keeps its triphasic scope;
+   light TONE (html[data-program="megan"]) is never stamped and no rule below
+   reaches it. Colour only: no geometry, typography, motion, timer, keyboard,
+   dock, Finish, RPE or demo-aspect change. */
+html[data-theme="graphite-dark"]{
+  color-scheme:dark;
+  --cga-paper:#090D13;--paper:#090D13;
+  --cga-surface:#121A23;--panel:#121A23;
+  --cga-raised:#18212C;--cga-elevated:#18212C;--cga-elegant-surface:#121A23;--cga-elegant-elevated:#18212C;--cga-elegant-ground:#090D13;--cga-ground:#090D13;
+  --cga-line:#384553;--line:#384553;--cga-boundary:#68798B;
+  --cga-ink:#F4F7FA;--ink:#F4F7FA;
+  --cga-muted:#AAB8C8;--muted:#AAB8C8;
+  --cga-accent:#269FD9;--orange:#269FD9;--cga-brand:#269FD9;--cga-elegant-accent:#269FD9;
+  --accent:#269FD9;--cga-onAccent:#090D13;
+  --cga-success:#45D18A;--green:#45D18A;--cga-readiness:#45D18A;
+  --cga-fatigue:#FFC857;--cga-danger:#FF7777;--cga-adaptation:#269FD9;
+  --cga-coach:#269FD9;--cga-coach-surface:#121A23;--cga-coach-line:#68798B;
+  --cga-v2-obsidian:#090D13;--cga-v2-orange:#269FD9;--cga-v2-orange-soft:#269FD9;
+  --field-bg:#121A23;
+  background-color:#090D13;color:#F4F7FA;
+}
+
+html[data-program="rpe"]{--cga-accent:#2DD4BF;--orange:#2DD4BF;--cga-brand:#2DD4BF;--cga-elegant-accent:#2DD4BF;--cga-v2-orange:#2DD4BF;--cga-v2-orange-soft:#2DD4BF}
+html[data-program="athlete"]{--cga-accent:#B5E048;--orange:#B5E048;--cga-brand:#B5E048;--cga-elegant-accent:#B5E048;--cga-v2-orange:#B5E048;--cga-v2-orange-soft:#B5E048}
+html[data-program="furnace"]{--cga-accent:#FF7A59;--orange:#FF7A59;--cga-brand:#FF7A59;--cga-elegant-accent:#FF7A59;--cga-v2-orange:#FF7A59;--cga-v2-orange-soft:#FF7A59}
+html[data-program="functional"]{--cga-accent:#3ECF8E;--orange:#3ECF8E;--cga-brand:#3ECF8E;--cga-elegant-accent:#3ECF8E;--cga-v2-orange:#3ECF8E;--cga-v2-orange-soft:#3ECF8E}
+html[data-program="essentials"]{--cga-accent:#E8A15C;--orange:#E8A15C;--cga-brand:#E8A15C;--cga-elegant-accent:#E8A15C;--cga-v2-orange:#E8A15C;--cga-v2-orange-soft:#E8A15C}
+html[data-program="alloy"]{--cga-accent:#56CCF2;--orange:#56CCF2;--cga-brand:#56CCF2;--cga-elegant-accent:#56CCF2;--cga-v2-orange:#56CCF2;--cga-v2-orange-soft:#56CCF2}
+html[data-program="ignition"]{--cga-accent:#FFD166;--orange:#FFD166;--cga-brand:#FFD166;--cga-elegant-accent:#FFD166;--cga-v2-orange:#FFD166;--cga-v2-orange-soft:#FFD166}
+html[data-program="cobalt"]{--cga-accent:#5B8CFF;--orange:#5B8CFF;--cga-brand:#5B8CFF;--cga-elegant-accent:#5B8CFF;--cga-v2-orange:#5B8CFF;--cga-v2-orange-soft:#5B8CFF}
+html[data-program="tut"]{--cga-accent:#F472B6;--orange:#F472B6;--cga-brand:#F472B6;--cga-elegant-accent:#F472B6;--cga-v2-orange:#F472B6;--cga-v2-orange-soft:#F472B6}
+html[data-program="conjugate"]{--cga-accent:#8B9DFF;--orange:#8B9DFF;--cga-brand:#8B9DFF;--cga-elegant-accent:#8B9DFF;--cga-v2-orange:#8B9DFF;--cga-v2-orange-soft:#8B9DFF}
+html[data-program="megan"]{--paper:#FAF8FC;--panel:#FFFFFF;--ink:#2E2235;--muted:#75658A;--orange:#9333EA;--accent:#9333EA;--cga-onAccent:#FFFFFF;--field-bg:#FFFFFF}
+html[data-theme="graphite-dark"] body{
+  background-color:#090D13;color:#F4F7FA;
+  background-image:linear-gradient(180deg,#121A23 0,#090D13 340px);
+  background-repeat:no-repeat;
+}
+html[data-theme="graphite-dark"] .top{background:#090D13;color:#F4F7FA;border-bottom:1px solid #384553}
+html[data-theme="graphite-dark"] .brand-light,
+html[data-theme="graphite-dark"] .local{color:#AAB8C8}
+html[data-theme="graphite-dark"] .mark i{background:var(--cga-accent)}
+html[data-theme="graphite-dark"] .hero{
+  background-color:#18212C;color:#F4F7FA;
+  background-image:linear-gradient(135deg,#18212C 0%,#121A23 72%);
+}
+html[data-theme="graphite-dark"] .hero .eyebrow{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .eyebrow{color:#269FD9}
+html[data-theme="graphite-dark"] .hero p:last-child,
+html[data-theme="graphite-dark"] .hero-stat,
+html[data-theme="graphite-dark"] .hero-stat strong span{color:#AAB8C8}
+html[data-theme="graphite-dark"] .hero-stat{border-left-color:#68798B}
+html[data-theme="graphite-dark"] .hero-stat strong{color:#F4F7FA}
+html[data-theme="graphite-dark"] progress{background:#384553;accent-color:var(--cga-accent)}
+html[data-theme="graphite-dark"] progress::-webkit-progress-bar{background:#384553}
+html[data-theme="graphite-dark"] progress::-webkit-progress-value{background:var(--cga-accent)}
+html[data-theme="graphite-dark"] .tabs{border-bottom-color:#384553}
+html[data-theme="graphite-dark"] .tabs a{color:#AAB8C8}
+html[data-theme="graphite-dark"] .tabs a[aria-current]{color:#F4F7FA;border-color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .panel{background:#121A23;border-color:#384553;color:#F4F7FA}
+html[data-theme="graphite-dark"] .set-card,
+html[data-theme="graphite-dark"] .metric{background:#18212C;border-color:#384553}
+html[data-theme="graphite-dark"] .week:hover,
+html[data-theme="graphite-dark"] .day:hover,
+html[data-theme="graphite-dark"] .week-plan .day:hover{background:#18212C}
+html[data-theme="graphite-dark"] .week[aria-pressed="true"],
+html[data-theme="graphite-dark"] .day[aria-pressed="true"],
+html[data-theme="graphite-dark"] .week-plan .day[aria-pressed=true]{
+  background:#18212C;border-color:var(--cga-accent);box-shadow:inset 0 -3px var(--cga-accent);color:#F4F7FA;
+}
+html[data-theme="graphite-dark"] .week b{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .badge{border-color:#68798B;color:#AAB8C8}
+html[data-theme="graphite-dark"] .badge.done{background:#121A23;border-color:#45D18A;color:#45D18A}
+html[data-theme="graphite-dark"] .notice{background:#121A23;border-left-color:var(--cga-accent);color:#F4F7FA}
+html[data-theme="graphite-dark"] input,
+html[data-theme="graphite-dark"] textarea,
+html[data-theme="graphite-dark"] select{
+  background:#121A23;border-color:#68798B;color:#F4F7FA;
+}
+html[data-theme="graphite-dark"] input[aria-invalid="true"],
+html[data-theme="graphite-dark"] textarea[aria-invalid="true"]{border-color:#FF7777}
+html[data-theme="graphite-dark"] input::placeholder,
+html[data-theme="graphite-dark"] textarea::placeholder{color:#AAB8C8}
+html[data-theme="graphite-dark"] .button{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .primary,
+html[data-theme="graphite-dark"] .button.primary,
+html[data-theme="graphite-dark"] .workout-start.primary,
+html[data-theme="graphite-dark"] #cga-finish-bottom{
+  background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13;
+}
+html[data-theme="graphite-dark"] button:disabled,
+html[data-theme="graphite-dark"] .button:disabled{color:#AAB8C8;border-color:#384553}
+html[data-theme="graphite-dark"] :focus-visible{outline-color:#269FD9}
+html[data-theme="graphite-dark"] .status{color:#269FD9}
+html[data-theme="graphite-dark"] .workout-clock{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .workout-clock span{color:#AAB8C8}
+html[data-theme="graphite-dark"] .workout-clock output{color:#F4F7FA}
+html[data-theme="graphite-dark"] body.cga-takeover .workout-panel{
+  background-image:linear-gradient(180deg,#090D13,#090D13 220px);
+}
+html[data-theme="graphite-dark"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next,
+html[data-theme="graphite-dark"] .workout-panel .cga-live-coach,
+html[data-theme="graphite-dark"] .workout-panel .cga-rpe-picker,
+html[data-theme="graphite-dark"] .cga-end-screen{
+  --ink:#F4F7FA;--muted:#AAB8C8;--accent:#269FD9;--green:#45D18A;
+  --field-bg:#121A23;--panel:#18212C;--line:#384553;--paper:#090D13;
+}
+html[data-theme="graphite-dark"] .pulse-layout{
+  --pulse-ground:#090D13;--pulse-surface:#121A23;--pulse-card:#18212C;
+  --pulse-blue:#269FD9;--pulse-green:#45D18A;--pulse-amber:#FFC857;
+}
+html[data-theme="graphite-dark"] .hub{
+  --hub-bg:#090D13;--hub-card:#18212C;--hub-line:#384553;--hub-ink:#F4F7FA;
+  --hub-muted:#AAB8C8;--hub-orange:var(--cga-accent);--hub-green:#45D18A;
+  --hub-amber:#FFC857;--hub-blue:#269FD9;
+}
+@media(prefers-color-scheme:light){
+  html[data-theme="graphite-dark"]{color-scheme:dark}
+  html[data-theme="graphite-dark"] body{background-color:#090D13;color:#F4F7FA}
+}
+@media(prefers-reduced-motion:reduce){
+  html[data-theme="graphite-dark"] .hero,
+  html[data-theme="graphite-dark"] body{background-image:none}
+}
+
+/* ===== Issue #298 completion: FORGED graphite on every remaining surface.
+   Colour only (no geometry, typography or motion). Every selector carries
+   html[data-theme="graphite-dark"], so no other program or light TONE changes.
+   Covers: week selector and days, active set card, whole-workout list
+   inputs/notes, set rail, Coach/RPE panels, demo chrome, the dock's
+   rest-expired warning and the finish notes/summary screens with feedback. */
+html[data-theme="graphite-dark"] .cga-end-screen{
+  background:radial-gradient(120% 70% at 50% -10%,#18212C 0%,#090D13 55%,#05090D 100%);
+  color:#F4F7FA;
+  --ink:#F4F7FA;--muted:#AAB8C8;--line:#384553;--panel:#121A23;--paper:#090D13;--field-bg:#121A23;--accent:#269FD9;--green:#45D18A;--cga-onAccent:#090D13;
+  --cga-paper:#090D13;--cga-surface:#121A23;--cga-raised:#18212C;--cga-line:#384553;--cga-ink:#F4F7FA;--cga-muted:#AAB8C8;
+}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-eyebrow{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-sub{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-back,
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-close{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-end-notes #notes{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-end-screen .finish-row>*{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-theme="graphite-dark"] .cga-end-screen .finish-row .field,
+html[data-theme="graphite-dark"] .cga-end-screen .avg-rpe-box,
+html[data-theme="graphite-dark"] .cga-end-screen .volume-box{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-end-screen .finish-row input{background:#090D13;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-end-screen .avg-rpe-value,
+html[data-theme="graphite-dark"] .cga-end-screen .volume-value{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-unfinished{color:#FFC857}
+html[data-theme="graphite-dark"] .cga-end-screen .health-export,
+html[data-theme="graphite-dark"] .cga-end-screen .circuit-score{background:#121A23;border-color:#68798B}
+html[data-theme="graphite-dark"] .cga-end-screen .actions{background:linear-gradient(180deg,transparent,#090D13 38%)}
+html[data-theme="graphite-dark"] .cga-end-screen #finish{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-metric{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553;border-top-color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-metric[data-tone="green"]{border-top-color:#45D18A}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-metric[data-tone="orange"]{border-top-color:#FFC857}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-metric span{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-metric strong{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-note,
+html[data-theme="graphite-dark"] .cga-end-screen .session-recap{background:#121A23;border-color:#384553;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-note span{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-saved{color:#45D18A}
+html[data-theme="graphite-dark"] .cga-end-screen .cga-end-return{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .cga-fb{background:#121A23;border-color:#384553}
+html[data-theme="graphite-dark"] .cga-fb-q{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-fb-dismiss{background:transparent;border-color:#68798B;color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-fb-btn{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-fb-note{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-fb-status{color:#45D18A}
+html[data-theme="graphite-dark"] .cga-fb-write{background:transparent;color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .cga-fb-dialog{background:#121A23;border-color:#68798B}
+html[data-theme="graphite-dark"] .cga-fb-dialog-head{background:#121A23;border-bottom-color:#384553}
+html[data-theme="graphite-dark"] .cga-fb-title{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-fb-x{background:transparent;border-color:#68798B;color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-fb-prompt{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-fb-label,
+html[data-theme="graphite-dark"] .cga-fb-count{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-fb-text{background:#090D13;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-fb-warning{color:#FFC857}
+html[data-theme="graphite-dark"] .cga-fb-dialog-status{color:#45D18A}
+html[data-theme="graphite-dark"] .cga-fb-actions{background:#121A23;border-top-color:#384553}
+html[data-theme="graphite-dark"] .cga-fb-send{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .cga-fb-cancel{background:transparent;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-fb-thanks{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-end-screen :focus-visible{outline-color:#269FD9}
+html[data-theme="graphite-dark"] .training-phases>summary.week-nav-trigger{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .training-phases summary .week-nav-week{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .training-phases summary .week-nav-phase{color:#AAB8C8}
+html[data-theme="graphite-dark"] .training-phases summary .week-nav-action{color:#269FD9}
+html[data-theme="graphite-dark"] .week-plan .day{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .week-plan .day[aria-pressed="true"]{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .week-plan .day[data-status="Finished"] .week-nav-status-icon{border-left-color:#45D18A;border-bottom-color:#45D18A}
+html[data-theme="graphite-dark"] .week-plan .day[aria-pressed="true"] .week-nav-status-icon{border-color:currentColor}
+html[data-theme="graphite-dark"] .day{border-color:#68798B}
+html[data-theme="graphite-dark"] .week:not([aria-pressed="true"]):hover,
+html[data-theme="graphite-dark"] .day:not([aria-pressed="true"]):hover,
+html[data-theme="graphite-dark"] .week-plan .day:not([aria-pressed="true"]):hover{background:#18212C}
+html[data-theme="graphite-dark"] .week[aria-pressed="true"]:hover,
+html[data-theme="graphite-dark"] .day[aria-pressed="true"]:hover{background:#18212C;border-color:var(--cga-accent);box-shadow:inset 0 -3px var(--cga-accent);color:#F4F7FA}
+html[data-theme="graphite-dark"] .week-plan .day[aria-pressed="true"]:hover{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{background:linear-gradient(165deg,#18212C 0%,#18212C 45%,#121A23 100%);border-color:#384553}
+html[data-theme="graphite-dark"] .workout-panel .set-card.recorded{border-left-color:rgba(34,197,94,.55)}
+html[data-theme="graphite-dark"] .workout-clock.rest-expired{background:#57262E;border-color:#FF8790;color:#F4F7FA}
+html[data-theme="graphite-dark"] .workout-clock.rest-expired span{color:#F4F7FA}
+html[data-theme="graphite-dark"] .set-card.rest-expired,
+html[data-theme="graphite-dark"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next.rest-expired{background:#42242D;border-color:#FF8790}
+html[data-theme="graphite-dark"] .set-card.rest-expired .set-prescription{color:#FFC857}
+html[data-theme="graphite-dark"] body.cga-takeover .cga-progress>span,
+html[data-theme="graphite-dark"] .workout-panel.cga-active .cga-progress>span{background:#384553}
+html[data-theme="graphite-dark"] body.cga-takeover .cga-progress>span>i,
+html[data-theme="graphite-dark"] .workout-panel.cga-active .cga-progress>span>i{background:var(--cga-accent)}
+html[data-theme="graphite-dark"] body.cga-takeover .cga-progress>span.here,
+html[data-theme="graphite-dark"] .workout-panel.cga-active .cga-progress>span.here{outline-color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .cga-live-why summary{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .cga-live-hint{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-live-coach{background:linear-gradient(160deg,#18212C,#121A23 62%,#090D13)}
+html[data-theme="graphite-dark"] .cga-rpe-picker{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-theme="graphite-dark"] .cga-rpe-question span{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-rpe-choice[aria-pressed="true"]{outline-color:#269FD9}
+html[data-theme="graphite-dark"] .superset-note{background:#18212C;border-left-color:var(--cga-accent);color:#F4F7FA}
+html[data-theme="graphite-dark"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .notice{background:#121A23;color:#F4F7FA}
+html[data-theme="graphite-dark"] .pair-tag{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .rest-chip{border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .workout-panel .set-card .log-row input,
+html[data-theme="graphite-dark"] body.cga-takeover .set-card.up-next input,
+html[data-theme="graphite-dark"] .log-tile-value{background:linear-gradient(170deg,#18212C,#121A23);border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .workout-panel .set-card .complete-set{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .cga-demo-brand{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .inline-demo-label{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .inline-demo-play{background:linear-gradient(160deg,#FF8A55,var(--cga-accent));color:#090D13;box-shadow:0 12px 28px color-mix(in srgb,var(--cga-accent) 40%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-theme="graphite-dark"] .inline-demo-poster.cga-demo-art,
+html[data-theme="graphite-dark"] .cga-demo-placeholder{background:radial-gradient(90% 120% at 85% 0%,color-mix(in srgb,var(--cga-accent) 22%,transparent) 0%,transparent 55%),linear-gradient(150deg,#18212C 0%,#090D13 70%)}
+html[data-theme="graphite-dark"] .cga-demo-name{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-dense,
+html[data-theme="graphite-dark"] .cga-density{background:linear-gradient(165deg,#18212C,#121A23)}
+html[data-theme="graphite-dark"] .cga-preflight{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-preflight-head h2{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-preflight-head p{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-preflight-close{background:#18212C;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-preflight-zone{background:#18212C}
+html[data-theme="graphite-dark"] .cga-preflight-zone p{color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-preflight-endpoints,
+html[data-theme="graphite-dark"] .cga-preflight-context-inner p,
+html[data-theme="graphite-dark"] .cga-preflight-details summary{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-preflight-tags button{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .cga-preflight-tags button[aria-pressed="true"]{background:#18212C;border-color:var(--cga-accent);color:#F4F7FA;box-shadow:inset 0 0 0 1px var(--cga-accent)}
+html[data-theme="graphite-dark"] .cga-preflight-start{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .cga-preflight-skip{color:#AAB8C8}
+html[data-theme="graphite-dark"] .cga-preflight-details{border-top-color:#384553}
+html[data-theme="graphite-dark"] .cga-preflight :focus-visible,
+html[data-theme="graphite-dark"] .cga-preflight-pill:focus-visible{outline-color:#269FD9}
+html[data-theme="graphite-dark"] .phase-group{--phase-color:var(--cga-accent);--phase-bg:#18212C}
+html[data-theme="graphite-dark"] .phase-group[data-phase="strength"]{--phase-color:#45D18A;--phase-bg:#18212C}
+html[data-theme="graphite-dark"] .phase-group[data-phase="power"]{--phase-color:#269FD9;--phase-bg:#18212C}
+html[data-theme="graphite-dark"] .phase-group[data-phase="unloading"]{--phase-color:#AAB8C8;--phase-bg:#121A23}
+html[data-theme="graphite-dark"] .phase-week{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .phase-week[aria-pressed="true"]{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .momentum{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-theme="graphite-dark"] .momentum-stat{background:#121A23;border-color:#384553}
+html[data-theme="graphite-dark"] .momentum-stat strong{color:#F4F7FA}
+html[data-theme="graphite-dark"] .momentum-stat small{color:#AAB8C8}
+html[data-theme="graphite-dark"] .momentum-prs li strong{color:#090D13}
+html[data-theme="graphite-dark"] .members-link{color:#269FD9}
+html[data-theme="graphite-dark"] .cga-preflight .cga-preflight-head{background:#121A23;border-bottom-color:#384553}
+html[data-theme="graphite-dark"] .cga-preflight .cga-preflight-foot{background:#121A23;border-top-color:#384553}
+html[data-theme="graphite-dark"] .cga-preflight-pill{background:#18212C;border-color:#68798B}
+html[data-theme="graphite-dark"] #journal-status.journal-conflict-open{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] #journal-status.journal-conflict-open .journal-choice-warning{color:#F4F7FA}
+html[data-theme="graphite-dark"] .journal-version-summary p.journal-exercise-line{border-left-color:var(--cga-accent)}
+html[data-theme="graphite-dark"] #journal-status.journal-conflict-open button{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] #journal-status.journal-conflict-open button[aria-pressed="true"]{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] #journal-status.journal-conflict-open a{color:#269FD9}
+html[data-theme="graphite-dark"] #journal-action-dock #journal-status{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] #journal-action-dock #journal-status.journal-action a{color:#269FD9}
+html[data-theme="graphite-dark"] #journal-action-notice:focus-visible{outline-color:#269FD9}
+html[data-theme="graphite-dark"] .tb-focus{background:#090D13;color:#F4F7FA}
+html[data-theme="graphite-dark"] .tb-focus-count{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .tb-focus-meta{color:#AAB8C8}
+html[data-theme="graphite-dark"] .tb-focus-line{background:var(--cga-accent);box-shadow:0 0 18px 6px color-mix(in srgb,var(--cga-accent) 55%,transparent),0 0 64px 22px color-mix(in srgb,var(--cga-accent) 22%,transparent)}
+html[data-theme="graphite-dark"] .tb-focus-paused .tb-focus-line{background:#F4F7FA;box-shadow:0 0 18px 6px rgba(244,247,250,.4),0 0 64px 22px rgba(244,247,250,.16)}
+html[data-theme="graphite-dark"] .tb-focus-controls .tb-btn{color:#F4F7FA;border-color:#68798B}
+html[data-theme="graphite-dark"] .choice{border-color:#68798B}
+html[data-theme="graphite-dark"] .choice button[aria-pressed="true"]{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .inline-swap-options .button[aria-pressed="true"]{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .set-done,
+html[data-theme="graphite-dark"] .rpe-setup-buttons .button[aria-pressed="true"],
+html[data-theme="graphite-dark"] .rpe-checkin .button[aria-pressed="true"],
+html[data-theme="graphite-dark"] .rpe-fatigue .button[aria-pressed="true"]{background:#18212C;border-color:var(--cga-accent);color:#F4F7FA}
+html[data-theme="graphite-dark"] .pulse-switch-card{background:#121A23;border-color:#384553}
+html[data-theme="graphite-dark"] .screening-banner{background:#18212C;border-left-color:var(--cga-accent);color:#F4F7FA}
+html[data-theme="graphite-dark"] .screening-banner button{color:#090D13}
+html[data-theme="graphite-dark"] .screening-form label{color:#AAB8C8}
+html[data-theme="graphite-dark"] .screening-form input[type="date"]{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .screening-q{border-color:#384553}
+html[data-theme="graphite-dark"] .screening-q legend,
+html[data-theme="graphite-dark"] .screening-q label,
+html[data-theme="graphite-dark"] .screening-attest{color:#F4F7FA}
+html[data-theme="graphite-dark"] .risk-ack{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-theme="graphite-dark"] .risk-ack p{color:#AAB8C8}
+html[data-theme="graphite-dark"] .risk-ack .risk-ack-kicker{color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .risk-ack .risk-ack-check{background:#18212C;border-color:#68798B}
+html[data-theme="graphite-dark"] .risk-ack .risk-ack-check input{accent-color:var(--cga-accent)}
+html[data-theme="graphite-dark"] .risk-ack .risk-ack-error{color:#FF8790}
+html[data-theme="graphite-dark"] .risk-ack .risk-ack-note{color:#AAB8C8}
+html[data-theme="graphite-dark"] body.cga-takeover .set-card.up-next .complete-set{background:var(--cga-accent);border-color:var(--cga-accent);color:#090D13}
+html[data-theme="graphite-dark"] .cga-workout-coach{color:#090D13}
+html[data-theme="graphite-dark"] .cga-rest-controls #stop-rest{color:#090D13}

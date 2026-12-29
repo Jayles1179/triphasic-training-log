@@ -195,7 +195,10 @@ log('LIVE TRACKER HUB: trackers and priority page, import scripts, signed-out im
 // Distinct CGA identity on the exact authenticated app, member and public pages.
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
-assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
+// Issue #299: the signed-in smoke account opens RPE, now stamped
+// data-program="rpe" data-theme="graphite-dark" with Onyx theme-color.
+assert.match(shellHTML,/name="theme-color" content="#090D13"/);
+assert.match(shellHTML,/<html lang="en" data-program="rpe" data-theme="graphite-dark">/);
 assert.ok(shellHTML.includes(assetPath('style.css')));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);

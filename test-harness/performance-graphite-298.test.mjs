@@ -36,7 +36,8 @@ const lum = hex => {
   return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
 };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-const graphite = css.slice(css.indexOf("Issue #298: Performance Graphite"));
+const i298 = css.indexOf("Issue #298: Performance Graphite"), i299 = css.indexOf("Issue #299: Performance Graphite");
+const graphite = css.slice(css.lastIndexOf("/*", i298), css.lastIndexOf("/*", i299));
 
 test("graphite tokens are FORGED-scoped and meet contrast floors", () => {
   assert.ok(graphite.length > 500, "graphite block present");
@@ -150,13 +151,24 @@ test("FORGED computed surfaces are graphite with ignition primary at iPhone size
   }
 });
 
-test("other programs keep their identity (no graphite spill)", async () => {
+test("other programs keep their identity (no FORGED triphasic spill)", async () => {
+  // Issue #299 stamps the ten other dark programs with data-theme="graphite-dark"
+  // and their own data-program; they never take the FORGED (triphasic) scope
+  // or Ignition. Light TONE (megan) keeps its light surfaces.
   await size(390, 844);
   for (const id of ["megan", "cobalt", "rpe", "athlete", "furnace", "conjugate",
     "functional", "essentials", "alloy", "tut", "ignition"]) {
     await open("/control/preview/" + id + "?band=high");
-    assert.notEqual(await js("document.documentElement.dataset.program"), "triphasic", id);
-    assert.notEqual((await computed("body")).bg, "rgb(9, 13, 19)", id + " body not onyx");
+    const state = await js("({program:document.documentElement.dataset.program,theme:document.documentElement.dataset.theme||null})");
+    assert.equal(state.program, id, id + " keeps its own program hook");
+    assert.notEqual(state.program, "triphasic", id);
+    if (id === "megan") {
+      assert.equal(state.theme, null, "TONE has no dark theme hook");
+      assert.notEqual((await computed("body")).bg, "rgb(9, 13, 19)", "TONE body stays light");
+    } else {
+      assert.equal(state.theme, "graphite-dark", id + " carries the #299 dark theme hook");
+      assert.equal((await computed("body")).bg, "rgb(9, 13, 19)", id + " body graphite-dark");
+    }
     assert.ok(await js("document.documentElement.scrollWidth<=innerWidth"), id + " overflow");
   }
 });
@@ -427,11 +439,11 @@ test("sync notice, tempo overlay, selected options, switch card, screening and r
   assert.deepEqual(r.ackCheck, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(104, 121, 139)"});
   assert.equal(r.ackErr.color, "rgb(255, 135, 144)", "error state distinct");
   assert.equal(r.ackNote.color, "rgb(170, 184, 200)");
-  // Other programs keep their own dialog/pill colours.
-  await open("/control/preview/rpe?band=high");
+  // Light TONE (never stamped with #299's graphite-dark) keeps its own dialog/pill colours.
+  await open("/control/preview/megan?band=high");
   const other = await js(`(() => {const h=document.createElement('div');h.innerHTML='<div class="risk-ack"></div><button class="cga-preflight-pill">x</button>';document.body.appendChild(h);const a=getComputedStyle(h.querySelector('.risk-ack')).backgroundColor;const p=getComputedStyle(h.querySelector('.cga-preflight-pill')).backgroundColor;h.remove();return {a,p};})()`);
-  assert.equal(other.a, "rgb(20, 38, 59)", "risk-ack unchanged outside FORGED");
-  assert.equal(other.p, "rgb(24, 38, 57)", "preflight pill unchanged outside FORGED");
+  assert.equal(other.a, "rgb(20, 38, 59)", "risk-ack unchanged in light TONE");
+  assert.equal(other.p, "rgb(24, 38, 57)", "preflight pill unchanged in light TONE");
 });
 
 test("no page error was thrown in any scenario", () => assert.deepEqual(pageErrors, []));

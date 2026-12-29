@@ -149,14 +149,15 @@ const patchJournal = (origin, cookie, body) => httpFixture(origin).journal(cooki
       /<script src="program-megan\.js" defer>/.test(meganShell) &&
       /<title>Megan's Training Log<\/title>/.test(meganShell));
     const rpeShell = await (await fetch(origin + "/", { headers: { Cookie: rpe.cookie } })).text();
-    check("(b) RPE shell: account + program + script, standard theme (no hook)",
+    // Issue #299: RPE is one of the ten dark programs now stamped with
+    // data-program="rpe" data-theme="graphite-dark" and Onyx theme-color.
+    check("(b) RPE shell: account + program + script, graphite-dark theme hook",
       /name="journal-account" content="rpe"/.test(rpeShell) &&
       /name="program-id" content="rpe"/.test(rpeShell) &&
       /<script src="program-rpe\.js" defer>/.test(rpeShell) &&
       /<title>RPE Training Log<\/title>/.test(rpeShell) &&
-      !rpeShell.includes("data-program") &&
-      /name="theme-color" content="#0C1828"/.test(rpeShell) &&
-      /<html lang="en">/.test(rpeShell));
+      /<html lang="en" data-program="rpe" data-theme="graphite-dark">/.test(rpeShell) &&
+      /name="theme-color" content="#090D13"/.test(rpeShell));
 
     check("(b) Only the RPE workout uses the Relatable Training heading",
       rpeShell.includes('<p class="eyebrow">RELATABLE TRAINING</p><h1>Strength That Adapts</h1>') &&
