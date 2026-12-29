@@ -446,7 +446,7 @@ const signinPage = (failed, message = "That PIN didn't match. Try again.") => `<
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0C1828">
-<title>Sign in · Triphasic Training Log</title>
+<title>Sign in · CGA Athletics</title>
 <style>
 :root{color-scheme:dark;font:16px/1.48 system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
@@ -460,24 +460,28 @@ input{color:#f5f7fa;background:#102236;border:1px solid #7993AC;border-radius:5p
 button{width:100%;min-height:47px;border-radius:6px;border:1px solid #7CC4FF;background:#7CC4FF;color:#0B1A2B;font:inherit;font-weight:750;cursor:pointer}
 .app-signin{margin-top:18px;border-top:1px solid #45607A;padding-top:14px;color:#B8CADB;font-size:.92rem}
 .app-signin summary{cursor:pointer;margin-bottom:12px}
+.signin-links{margin:16px 0 0;padding-top:12px;border-top:1px solid #45607A;display:flex;flex-wrap:wrap;gap:12px;font-size:.9rem}
+.signin-links a{color:#7CC4FF}
 </style>
 </head>
 <body>
 <main>
-<h1>Triphasic Training Log</h1>
-<p>Enter your PIN to open your training log.</p>
+<h1>CGA Athletics</h1>
+<p>Enter your PIN, or sign in with the email and password you created in the CGA Athletics app.</p>
 ${failed ? `<p class="error" role="alert">${message}</p>` : ""}
 <form method="post" action="/signin">
 <label>PIN<input name="pin" type="password" autocomplete="current-password" required autofocus></label>
 <button type="submit">Sign in</button>
 </form>
-<details class="app-signin"><summary>Signed up in the CGA Athletics app?</summary>
+<div class="app-signin">
+<p><strong>Email sign-in</strong> — for accounts created in the CGA Athletics app.</p>
 <form method="post" action="/signin">
 <label>Email<input name="email" type="email" autocomplete="username" required></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button type="submit">Sign in with email</button>
 </form>
-</details>
+</div>
+<nav class="signin-links" aria-label="Account help"><a href="https://cgaathletics.fit/support">Support</a><a href="https://cgaathletics.fit/">Home</a></nav>
 </main>
 </body>
 </html>`;
@@ -2281,6 +2285,8 @@ h2{font-size:1.4rem;letter-spacing:-.025em;margin:32px 0 8px}
 footer{color:var(--cga-muted);margin-top:40px;padding-top:20px;border-top:1px solid var(--cga-line);font-size:.85rem}
 footer .brandline{color:var(--cga-ink);font-weight:700;letter-spacing:.08em;margin:0 0 4px}
 footer p{margin:0}
+footer nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+footer a{color:var(--cga-accent)}
 @media(max-width:520px){.facts{grid-template-columns:1fr;gap:10px}.card{padding:16px}.member-entry{padding:16px}}
 @media(min-width:760px){body{padding:40px 32px 56px}.hero{padding-top:36px}.member-entry{max-width:620px}.door{max-width:390px}}
 </style>
@@ -2295,47 +2301,43 @@ footer p{margin:0}
 </section>
 <section class="member-entry">
 <h2>Already a member?</h2>
-<p class="member-note">Your PIN is your key. It opens your own program and your own training journal — and nothing else.</p>
-<a class="door" href="https://app.cgaathletics.fit/signin">Members — enter with your PIN</a>
-<p class="member-note">No PIN? Programs are set up in person — there’s no sign-up on this page.</p>
+<p class="member-note">Sign in at the CGA Athletics app with your PIN, or with the email and password you created in the app. Your sign-in opens your own program and training journal.</p>
+<a class="door" href="https://app.cgaathletics.fit/signin">Members — sign in</a>
+<p class="member-note">New to CGA? Membership is purchased in the CGA Athletics iPhone app after the adult age check and short assessment. This page does not take sign-ups or payment.</p>
 </section>
 <section class="member-entry"><h2>Find strength that fits your life</h2><p class="member-note">New to CGA? Explore free training guides for your goals, schedule and experience.</p><a class="door" href="/learn">Explore training guides</a><p><a style="color:var(--cga-accent)" href="/refer">Share CGA with a friend</a></p></section>
 <h2>The training on offer</h2>
-<p class="intro">Ten structured plans, from your first strength workout to athletic performance. Your next session is ready when you are. CGA Coach helps you review adjustments when time, equipment or recovery get in the way.</p>
+<p class="intro">Ten structured plans available to CGA Athletics members, from your first strength workout to athletic performance. Your next session is ready when you are. CGA Coach helps you review adjustments when time, equipment or recovery get in the way.</p>
 <div class="card">
-<h3><span>01</span>Forged Strength</h3>
-<p>The barbell program. Squat, bench press, and deadlift are trained in phases — first slow and controlled, then explosive, then heavy — so each block builds on the one before it. Accessories are paired up and alternated set by set, and a built-in rest timer keeps the session moving.</p>
-<dl class="facts">
-<div><dt>Built around</dt><dd>Barbell lifts</dd></div>
-<div><dt>Structure</dt><dd>Multi-week blocks</dd></div>
-<div><dt>Extras</dt><dd>Treadmill conditioning day</dd></div>
-</dl>
-</div>
-<div class="card">
-<h3><span>02</span>Tone — 8-Week Program</h3>
-<p>An eight-week plan for toning up and losing weight. Lifting days rotate between strength, muscle-building, and faster metabolic work, every session closes with a core finisher, and the final week unloads and retests where you started. All low-impact — no jumping.</p>
-<dl class="facts">
-<div><dt>Built around</dt><dd>Toning &amp; weight loss</dd></div>
-<div><dt>Sessions</dt><dd>3–4 a week, 30–45 min</dd></div>
-<div><dt>Extras</dt><dd>Treadmill day each week</dd></div>
-</dl>
-</div>
-<div class="card">
-<h3><span>03</span>Readiness Training</h3>
+<h3><span>01</span>Readiness Training</h3>
 <p>Training that adjusts to the day you’re having. Before each session you rate how ready you feel — high, mid, or low — and the workout scales to match: heavier lifts swap for lighter ones, loads and rest times shift, and the effort cap keeps you honest. Same plan, three gears.</p>
 <dl class="facts">
 <div><dt>Built around</dt><dd>How you feel that day</dd></div>
-<div><dt>Sessions</dt><dd>30–60 min, scaled</dd></div>
+<div><dt>Sessions</dt><dd>3–4 a week · 45–60 min, scaled</dd></div>
 <div><dt>Extras</dt><dd>Loads adjust set by set</dd></div>
 </dl>
 </div>
 <div class="card">
-<h3><span>04</span>Athlete</h3>
+<h3><span>02</span>Athlete</h3>
 <p>Readiness-based power &amp; strength for adult athletes in sport — college competitors and experienced adults. Olympic lifts and jumps are sprinkled through total-body sessions, the same readiness check-in scales each day, and the power work stays capped so speed and positions never turn into grinding.</p>
 <dl class="facts">
 <div><dt>Built around</dt><dd>Power &amp; athleticism</dd></div>
-<div><dt>Sessions</dt><dd>3–4 a week, 30–60 min</dd></div>
+<div><dt>Sessions</dt><dd>3–4 a week · 60 min</dd></div>
 <div><dt>Extras</dt><dd>Optional conditioning day</dd></div>
+</dl>
+</div>
+<div class="card">
+<h3><span>03</span>ALLOY</h3>
+<p>Strength and fitness together over eight weeks. Each session pairs a heavy lift and power work with a short cardio finisher, plus a readiness-scaled engine day — the Norwegian 4×4 when fresh, Zone 2 when middling, an easy session when running low. Weeks 4 and 8 unload.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Hybrid strength + engine</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 45–60 min</dd></div><div><dt>Extras</dt><dd>Readiness-scaled engine day</dd></div></dl>
+</div>
+<div class="card">
+<h3><span>04</span>Tempered</h3>
+<p>Heavy days and speed days in the same week, for experienced lifters. The heavy lift changes every week — a box squat, a floor press, a deadlift variation — so it never goes stale, and the speed work is waved off your tested bests. The accessories are programmed like they matter, because here they do most of the work.</p>
+<dl class="facts">
+<div><dt>Built around</dt><dd>Heavy + speed barbell work</dd></div>
+<div><dt>Sessions</dt><dd>4–5 a week · 60+ min</dd></div>
+<div><dt>Extras</dt><dd>Optional extra work day</dd></div>
 </dl>
 </div>
 <div class="card">
@@ -2348,18 +2350,14 @@ footer p{margin:0}
 </dl>
 </div>
 <div class="card">
-<h3><span>06</span>Tempered</h3>
-<p>Heavy days and speed days in the same week, for experienced lifters. The heavy lift changes every week — a box squat, a floor press, a deadlift variation — so it never goes stale, and the speed work is waved off your tested bests. The accessories are programmed like they matter, because here they do most of the work.</p>
-<dl class="facts">
-<div><dt>Built around</dt><dd>Heavy + speed barbell work</dd></div>
-<div><dt>Sessions</dt><dd>4 a week, under an hour</dd></div>
-<div><dt>Extras</dt><dd>Optional extra work day</dd></div>
-</dl>
+<h3><span>06</span>COBALT</h3>
+<p>Build muscle over eight weeks with three full-body sessions where every exercise loads the muscle in its stretched position, at most three sets, and more legs and back than mirror muscles. An easy Zone 2 day supports recovery between muscle days.</p>
+<dl class="facts"><div><dt>Built around</dt><dd>Stretch-focused muscle building</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 40–55 min</dd></div><div><dt>Extras</dt><dd>Easy Zone 2 cardio day</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>07</span>Functional Performance</h3>
 <p>Eight weeks of single-leg strength, movement quality, athletic power and trunk stability, with effort scaled to your readiness. Three full-body sessions and optional conditioning each week.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Movement quality &amp; athleticism</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 45 min</dd></div><div><dt>Extras</dt><dd>Low-impact alternatives</dd></div></dl>
 </div>
 <div class="card">
 <h3><span>08</span>Foundry Strength</h3>
@@ -2369,17 +2367,17 @@ footer p{margin:0}
 <div class="card">
 <h3><span>09</span>PULSE</h3>
 <p>Eight weeks of controlled strength training. An on-screen Tempo Line guides every lowering, pause and lift so you can focus on movement quality rather than watching the clock.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 25–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Tempo &amp; time under tension</dd></div><div><dt>Sessions</dt><dd>2–3 a week · 30–45 min</dd></div><div><dt>Extras</dt><dd>Tempo bar on every set</dd></div></dl>
 </div>
-
 <div class="card">
 <h3><span>10</span>IGNITION</h3>
 <p>Develop strength and explosive intent through paired sets: a controlled strength lift followed by a speed movement, with full recovery between them. Eight weeks, readiness-scaled; weeks 4 and 8 unload.</p>
-<dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 25–55 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
+<dl class="facts"><div><dt>Built around</dt><dd>Strength + power</dd></div><div><dt>Sessions</dt><dd>3–4 a week · 45–60 min</dd></div><div><dt>Extras</dt><dd>Grounded alternatives</dd></div></dl>
 </div>
 <footer>
 <p class="brandline">CGA ATHLETICS</p>
 <p>cgaathletics.fit</p>
+<nav aria-label="Legal and support"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/subscription">Subscription</a><a href="/support">Support</a></nav>
 </footer>
 </main>
 </body>
