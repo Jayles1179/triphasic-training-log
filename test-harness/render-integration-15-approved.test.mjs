@@ -64,13 +64,13 @@ const integrated = [
   ["Band-resisted push-up", "band-resisted-push-up-294c1d1a", 21474, "5e00194045d2caea26a46743de2d5b40985e54f7bdefd171eba1156b1474bd88", "Arms straight", "Lower chest", "Keep the band flat across your upper back, brace your trunk as a unit, and lower with control.", "8139359871", "2026-12-28"],
   ["Fast standing march", "fast-standing-march-9b31eeaf", 24850, "a24f85dbc16d5658393847de70b3a061ce638f59db376a6e45e65a1e0a47b54d", "Raise one knee", "Alternate", "Stay tall and move within a steady, comfortable range; drive the opposite arm forward.", "8137396498", "2026-12-28"],
   ["Cable pushdown", "cable-pushdown-ff0b2cd7", 26850, "11eafd0e78d371c05cca1dfc5d42006f923c4c5a1a60829b7f2fd6338ff6e655", "Elbows bent", "Straighten elbows", "Keep your elbows near your ribs; straighten without swinging.", "8137396498", "2026-12-28"],
-  ["Dumbbell lateral lunge", "dumbbell-lateral-lunge-20021567", 37322, "1eabf5bb269ab834cc1fb023a080ca36c9bcb3c4d5ec84ca94adb2ec567514ea", "Stand", "Sit into side lunge", "Hold one dumbbell in each hand. Shift your hips over the bending leg and keep the opposite leg long.", "8167345868", "2026-12-28"],
+  ["Dumbbell lateral lunge", "dumbbell-lateral-lunge-20021567", 37322, "1eabf5bb269ab834cc1fb023a080ca36c9bcb3c4d5ec84ca94adb2ec567514ea", "Stand", "Sit into side lunge", "Hold one dumbbell in each hand and log the weight of one. Shift your hips over the bending leg and keep the opposite leg long.", "8167345868", "2026-12-28"],
   ["Suitcase carry", "suitcase-carry-c4240900", 24530, "70a5b45678766b0589929e859aea61b6e9dcae8f09f046b27344646e021223fc", "Set posture", "Walk tall", "Hold one dumbbell in one hand; keep your trunk tall and level and avoid leaning toward the load.", "8167345868", "2026-12-28"],
   ["Walk-out burpee", "walk-out-burpee-c4392282", 22716, "af6c898a3d90c7581478caf81bd0373dec3bd90807c892027851fb3842ba5f2e", "Hinge and plant hands", "Walk out to plank", "Move from a supported squat into the plank and return to standing; use the named step-back or walk-out variation when prescribed.", "8167345868", "2026-12-28"],
   ["Mobility flow", "mobility-flow-eeae4491", 22296, "7c0219f09fea8923d21fe2c504e614173884a6fb1ac859bd9d160b2c42c79b11", "Half-kneeling hip-flexor reach", "Reach up gently", "Move slowly through a half-kneeling hip-flexor reach; keep the ribs down and do not force a backbend.", "8167345868", "2026-12-28"],
   ["Supported single-leg balance reach", "supported-single-leg-balance-reach-7884b8fe", 23764, "42ba439a70e73cdef2d8397d0be9ac57d2d8bd35d452658204d1e8f2c6d459b1", "Balance on one leg", "Reach", "Use support if needed and keep your standing knee soft.", "8167345868", "2026-12-28"],
   ["Alactic treadmill sprints", "alactic-treadmill-sprints-382bd4e3", 29254, "6c6cbc132fb63208b077fef5bdd0dfc06b81fab5afb42cd80decf173bf554c38", "First stride", "Next stride", "Set the treadmill grade to 12–15%. Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.", "8167345868", "2026-12-28"],
-  ["Brisk walking intervals", "brisk-walking-intervals-dc05d5dd", 23288, "5d747f88db6139a874930239ed7f5f34ebc45846dc45354fabeda595294532e4", "First stride", "Next stride", "Set the treadmill grade your workout prescribes; sprint intervals use 12–15%. Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.", "8167345868", "2026-12-28"],
+  ["Brisk walking intervals", "brisk-walking-intervals-dc05d5dd", 23288, "5d747f88db6139a874930239ed7f5f34ebc45846dc45354fabeda595294532e4", "First stride", "Next stride", "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.", "8167345868", "2026-12-28"],
   ["Lateral two-foot hop and stick", "lateral-two-foot-hop-and-stick-e33a7189", 41422, "c91dc88059ced053ea17485827f21db0e764b03f5b024756a50a071d527383c5", "Load on one side", "Land on other side", "Use a controlled loading position, land softly, and regain balance between efforts.", "8174811019", "2026-12-29"],
 ];
 const FAILED_HOP = "7d865abee53015338de5f92cbe88a8aaaca6f0fa2f687607c929677de5912df2";
@@ -148,19 +148,25 @@ test("Bench-supported dumbbell row lifts the #256 hold here with the approved re
   assert.match(api.exerciseVideoButtonHTML(row), /View poses/);
 });
 
-test("Mobility flow names the half-kneeling hip-flexor reach and the treadmill cards carry the grade cue", () => {
+test("Mobility flow names the half-kneeling hip-flexor reach and only the sprint card carries the grade cue", () => {
   const mobility = api.exercisePhotoFor("Mobility flow");
   assert.match(mobility.alt, /half-kneeling hip-flexor reach/i);
   assert.match(mobility.cue, /half-kneeling hip-flexor reach/i);
-  for (const name of ["Alactic treadmill sprints", "Brisk walking intervals"]) {
-    const guide = api.exercisePhotoFor(name);
-    assert.match(guide.cue, /grade/i, name);
-    assert.match(guide.cue, /12–15%/, name);
-  }
+  const sprint = api.exercisePhotoFor("Alactic treadmill sprints");
+  assert.match(sprint.cue, /grade/i);
+  assert.match(sprint.cue, /12–15%/);
+  const brisk = api.exercisePhotoFor("Brisk walking intervals");
+  assert.equal(brisk.cue, "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.");
+  assert.doesNotMatch(brisk.cue, /sprint/i);
+  assert.doesNotMatch(brisk.cue, /12–15%/);
   assert.match(read("production-source/web/engine.js"), /Set the grade to 12–15%/);
 });
 
-test("Dumbbell lateral lunge logs per hand consistently in Functional and every cycle rotation list", () => {
+test("Dumbbell lateral lunge logs per hand and tells the member to log the weight of one dumbbell", () => {
+  const lunge = api.exercisePhotoFor("Dumbbell lateral lunge");
+  assert.match(lunge.cue, /Hold one dumbbell in each hand and log the weight of one\./);
+  const lungeHtml = api.exerciseInlineDemoHTML("Dumbbell lateral lunge");
+  assert.match(lungeHtml, /Hold one dumbbell in each hand and log the weight of one\./);
   const support = ["engine.js", "conditioning.js", "swaps.js", "progression.js", "cycles.js", "unload.js"];
   const functionalCtx = vm.createContext({ console, structuredClone, Date, Math, JSON, Intl, URLSearchParams });
   vm.runInContext([read("production-source/web/program-functional.js"), ...support.map((f) => read("production-source/web/" + f))].join("\n;\n"), functionalCtx);

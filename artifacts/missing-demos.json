@@ -1504,7 +1504,7 @@
       "height": 600,
       "left": "First stride",
       "right": "Next stride",
-      "cue": "Set the treadmill grade your workout prescribes; sprint intervals use 12–15%. Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.",
+      "cue": "Move smoothly at the prescribed effort; use the workout timer for the prescribed intervals.",
       "retry": false,
       "photo_review": {
         "date": "2026-12-28",
@@ -2647,7 +2647,7 @@
       "height": 600,
       "left": "Stand",
       "right": "Sit into side lunge",
-      "cue": "Hold one dumbbell in each hand. Shift your hips over the bending leg and keep the opposite leg long.",
+      "cue": "Hold one dumbbell in each hand and log the weight of one. Shift your hips over the bending leg and keep the opposite leg long.",
       "retry": false,
       "photo_review": {
         "date": "2026-12-28",
