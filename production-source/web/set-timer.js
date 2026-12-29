@@ -50,7 +50,7 @@ function cgaSetTimerSave(key, timer) {
   } catch {}
 }
 function cgaSetTimerFresh(target, sides) {
-  return { target, sides, side: 1, startedAt: null, elapsedMs: 0, prepUntil: null, results: [], done: false };
+  return { target, sides, side: 1, startedAt: null, elapsedMs: 0, prepUntil: null, prepRemainingMs: null, results: [], done: false };
 }
 // Elapsed work time on the current side, excluding the get-ready countdown.
 function cgaSetTimerElapsed(timer, now = Date.now()) {
@@ -165,7 +165,7 @@ function cgaPaintSetTimer(box, now = Date.now()) {
   pause.hidden = !running;
   box.querySelector('[data-st="done"]').hidden = !!timer.done;
   box.querySelector(".cga-set-timer-label").textContent = timer.done ? "Time held" : "Set timer";
-  start.textContent = timer.elapsedMs > 0 ? "Resume" : timer.sides === 2 && timer.side === 2 ? "Start right side" : "Start";
+  start.textContent = timer.elapsedMs > 0 || timer.prepRemainingMs > 0 ? "Resume" : timer.sides === 2 && timer.side === 2 ? "Start right side" : "Start";
   // Cues at the 10-second mark and at zero, once per side.
   const marks = cgaSetTimerAnnounced.get(key) ?? new Set();
   const sideTag = timer.side + ":";
@@ -196,7 +196,7 @@ function cgaPaintSetTimer(box, now = Date.now()) {
 // Ends the current side at `ms` of work. Two-sided sets move to the right side;
 // the last side marks the timer done. Returns the new state.
 function cgaSetTimerFinishSide(key, timer, ms) {
-  const next = { ...timer, results: [...(timer.results ?? []), Math.max(0, Math.round(ms / 1000))], startedAt: null, prepUntil: null, elapsedMs: 0 };
+  const next = { ...timer, results: [...(timer.results ?? []), Math.max(0, Math.round(ms / 1000))], startedAt: null, prepUntil: null, prepRemainingMs: null, elapsedMs: 0 };
   if (next.sides === 2 && next.side === 1) next.side = 2;
   else next.done = true;
   cgaSetTimerSave(key, next);
@@ -236,18 +236,33 @@ document.addEventListener("click", event => {
   const now = Date.now();
   const action = button.dataset.st;
   if (action === "start" && !timer.startedAt && !timer.done) {
-    const prep = box.querySelector("[data-st-prep]")?.checked && timer.elapsedMs === 0;
-    timer = { ...timer, startedAt: now, prepUntil: prep ? now + CGA_PREP_MS : null };
-    cgaSetTimerAnnounced.set(key, new Set([...(cgaSetTimerAnnounced.get(key) ?? [])].filter(mark => !mark.startsWith(timer.side + ":"))));
-    if (prep) cgaSpeak(`Get ready. ${cgaSetTimerSideLabel(timer) || box.dataset.name}. ${target} seconds.`.replace(/(\d+) seconds/, (_, n) => n >= 120 ? Math.round(n / 60) + " minutes" : n + " seconds"));
-    else { cgaSpeak("Go"); }
+    // A resume is not a fresh start: it keeps the cue marks already
+    // announced (Go / ten seconds never repeat) and, when paused during
+    // the get-ready countdown, continues that countdown where it froze
+    // instead of restarting a full five seconds (Refs #304 KI-02).
+    const savedPrep = Number(timer.prepRemainingMs);
+    const resuming = timer.elapsedMs > 0 || (Number.isFinite(savedPrep) && savedPrep > 0);
+    const prepMs = timer.elapsedMs === 0 && box.querySelector("[data-st-prep]")?.checked
+      ? (Number.isFinite(savedPrep) && savedPrep > 0 ? Math.min(savedPrep, CGA_PREP_MS) : CGA_PREP_MS)
+      : null;
+    timer = { ...timer, startedAt: now, prepUntil: prepMs ? now + prepMs : null, prepRemainingMs: null };
+    if (!resuming) {
+      cgaSetTimerAnnounced.set(key, new Set([...(cgaSetTimerAnnounced.get(key) ?? [])].filter(mark => !mark.startsWith(timer.side + ":"))));
+      if (prepMs) cgaSpeak(`Get ready. ${cgaSetTimerSideLabel(timer) || box.dataset.name}. ${target} seconds.`.replace(/(\d+) seconds/, (_, n) => n >= 120 ? Math.round(n / 60) + " minutes" : n + " seconds"));
+      else cgaSpeak("Go");
+    }
   } else if (action === "pause" && timer.startedAt) {
-    timer = { ...timer, elapsedMs: cgaSetTimerElapsed(timer, now), startedAt: null, prepUntil: null };
+    const preparing = timer.prepUntil && now < timer.prepUntil;
+    timer = { ...timer, elapsedMs: cgaSetTimerElapsed(timer, now), startedAt: null, prepUntil: null,
+      prepRemainingMs: preparing ? timer.prepUntil - now : null };
   } else if (action === "reset") {
     timer = cgaSetTimerFresh(target, sides);
     cgaSetTimerAnnounced.delete(key);
     box.querySelector(".cga-set-timer-status").textContent = "";
   } else if (action === "done" && !timer.done) {
+    // During the get-ready countdown no work has happened yet: Done must
+    // not record a zero-second side or advance to the other side.
+    if (timer.prepUntil && now < timer.prepUntil) { cgaPaintSetTimer(box, now); return; }
     // Early (or on-time) completion: record the actual time worked on this side.
     timer = cgaSetTimerFinishSide(key, timer, cgaSetTimerElapsed(timer, now));
     if (timer.done) cgaSetTimerWriteResult(box, timer);
