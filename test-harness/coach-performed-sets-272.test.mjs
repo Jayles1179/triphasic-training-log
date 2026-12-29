@@ -121,13 +121,38 @@ const overLimitSet = {load: 100, value: 5, rpe: 9};
 
 test("(a) a skipped set with a typed value and RPE above the limit is not counted and does not produce the caution", async () => {
   const cookie = await createMember();
+  // The app's sessionRpeSummary would save avgRpe 9 for two RPE-9 rows, including skipped ones.
   await saveSessions(cookie, {
-    "4-0": workoutEntry({sets: {"0": {...overLimitSet, skipped: true}, "1": {...overLimitSet, skipped: true}}}),
-    "5-0": workoutEntry({sets: {"0": {...overLimitSet, skipped: true}, "1": {...overLimitSet, skipped: true}}})
+    "4-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet, skipped: true}, "1": {...overLimitSet, skipped: true}}}),
+    "5-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet, skipped: true}, "1": {...overLimitSet, skipped: true}}})
   });
   const {record, plan} = await readPlan(cookie);
   assert.equal(record.workouts.length, 2, "finished sessions still listed");
   assert.ok(record.workouts.every(workout => workout.exercises.length === 0), "skipped sets are not counted in the workout summary");
+  assert.ok(record.workouts.every(workout => workout.effort === null), "the saved average from skipped sets is discarded when no performed set has an effort");
+  assertQuiet(plan);
+});
+
+test("(a mixed) one performed set and two skipped high-effort sets use only the performed set's effort", async () => {
+  const cookie = await createMember();
+  const mixed = {
+    "0": {load: 100, value: 5, rpe: 7, done: true},
+    "1": {load: 100, value: 5, rpe: 9.5, skipped: true},
+    "2": {load: 100, value: 5, rpe: 9.5, skipped: true}
+  };
+  // The app would save Math.round(((7 + 9.5 + 9.5) / 3) * 10) / 10 = 8.7.
+  await saveSessions(cookie, {
+    "4-0": workoutEntry({avgRpe: 8.7, sets: mixed}),
+    "5-0": workoutEntry({avgRpe: 8.7, sets: mixed})
+  });
+  const {record, plan} = await readPlan(cookie);
+  assert.equal(record.workouts.length, 2);
+  for (const workout of record.workouts) {
+    assert.equal(workout.exercises.length, 1);
+    assert.equal(workout.exercises[0].sets.length, 1, "only the done set is counted");
+    assert.equal(workout.exercises[0].sets[0].rpe, 7);
+    assert.equal(workout.effort, 7, "effort comes from the performed set, not the skipped rows");
+  }
   assertQuiet(plan);
 });
 
@@ -146,14 +171,15 @@ test("(b) an unconfirmed (done:false) set in an unfinished workout is not counte
 test("(c) a done:true set is still counted and the #272 RPE-limit caution still fires", async () => {
   const cookie = await createMember();
   await saveSessions(cookie, {
-    "4-0": workoutEntry({sets: {"0": {...overLimitSet, done: true}, "1": {...overLimitSet, done: true}}}),
-    "5-0": workoutEntry({sets: {"0": {...overLimitSet, done: true}, "1": {...overLimitSet, done: true}}})
+    "4-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet, done: true}, "1": {...overLimitSet, done: true}}}),
+    "5-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet, done: true}, "1": {...overLimitSet, done: true}}})
   });
   const {record, plan} = await readPlan(cookie);
   assert.equal(record.workouts.length, 2);
   for (const workout of record.workouts) {
     assert.equal(workout.exercises.length, 1, "performed exercise present");
     assert.equal(workout.exercises[0].sets.length, 2, "both done:true sets counted");
+    assert.equal(workout.effort, 9, "saved effort is kept when every rated set is performed");
   }
   assertCaution(plan);
 });
@@ -161,14 +187,15 @@ test("(c) a done:true set is still counted and the #272 RPE-limit caution still 
 test("(d) a finished older workout whose rows have no done flag is still counted", async () => {
   const cookie = await createMember();
   await saveSessions(cookie, {
-    "4-0": workoutEntry({sets: {"0": {...overLimitSet}, "1": {...overLimitSet}}}),
-    "5-0": workoutEntry({sets: {"0": {...overLimitSet}, "1": {...overLimitSet}}})
+    "4-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet}, "1": {...overLimitSet}}}),
+    "5-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet}, "1": {...overLimitSet}}})
   });
   const {record, plan} = await readPlan(cookie);
   assert.equal(record.workouts.length, 2);
   for (const workout of record.workouts) {
     assert.equal(workout.exercises.length, 1, "legacy finished exercise present");
     assert.equal(workout.exercises[0].sets.length, 2, "legacy rows without done are counted");
+    assert.equal(workout.effort, 9, "legacy saved effort is kept");
   }
   assertCaution(plan);
 });
@@ -176,11 +203,12 @@ test("(d) a finished older workout whose rows have no done flag is still counted
 test("(e) an explicit done:false row in a finished workout is not counted", async () => {
   const cookie = await createMember();
   await saveSessions(cookie, {
-    "4-0": workoutEntry({sets: {"0": {...overLimitSet, done: false}, "1": {...overLimitSet, done: false}}}),
-    "5-0": workoutEntry({sets: {"0": {...overLimitSet, done: false}, "1": {...overLimitSet, done: false}}})
+    "4-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet, done: false}, "1": {...overLimitSet, done: false}}}),
+    "5-0": workoutEntry({avgRpe: 9, sets: {"0": {...overLimitSet, done: false}, "1": {...overLimitSet, done: false}}})
   });
   const {record, plan} = await readPlan(cookie);
   assert.equal(record.workouts.length, 2, "finished sessions still listed");
   assert.ok(record.workouts.every(workout => workout.exercises.length === 0), "explicit done:false rows are not counted");
+  assert.ok(record.workouts.every(workout => workout.effort === null), "the saved average from done:false sets is discarded when no performed set has an effort");
   assertQuiet(plan);
 });

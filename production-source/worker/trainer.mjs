@@ -31,14 +31,25 @@ function trainerWorkoutSummary(program, key, entry, kind, screening) {
   const elapsed = entry.workoutElapsedMs ?? entry.circuitElapsedMs;
   const minutes = Number(entry.duration ?? entry.minutes) || (elapsed > 0 ? Math.max(1, Math.round(elapsed / 60000)) : 0);
   const rpeLimit = trainerPrescribedRpeLimit(program, key, entry, screening);
+  const counts = row => !row?.skipped && (row?.done === true || (entry.finished && row?.done !== false));
+  const rated = row => numeric(row?.rpe) && Number(row.rpe) > 0;
+  let ratedLeftOut = false;
   const exercises = Object.entries(entry.sets ?? {}).flatMap(([id, rows]) => {
-    const sets = Object.values(rows ?? {}).filter(row =>
-      !row?.skipped && (row?.done === true || (entry.finished && row?.done !== false)) &&
-      row?.value !== "" && numeric(row?.value))
-      .map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? "",
-        cap:trainerSavedRpeLimit(row) ?? rpeLimit}));
+    const sets = Object.values(rows ?? {}).filter(row => {
+      if (counts(row) && row?.value !== "" && numeric(row?.value)) return true;
+      if (rated(row)) ratedLeftOut = true;
+      return false;
+    }).map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? "",
+      cap:trainerSavedRpeLimit(row) ?? rpeLimit}));
     return sets.length ? [{id, cap:rpeLimit, sets}] : [];
   });
+  const savedEffort = Number(entry.avgRpe ?? entry.rpe) || null;
+  let effort = savedEffort;
+  if (ratedLeftOut) {
+    const efforts = exercises.flatMap(exercise => exercise.sets).map(set => Number(set.rpe))
+      .filter(rpe => Number.isFinite(rpe) && rpe > 0);
+    effort = efforts.length ? Math.round((efforts.reduce((total, rpe) => total + rpe, 0) / efforts.length) * 10) / 10 : null;
+  }
   const score = [
     ...["Rounds","Reps","Time in seconds"].flatMap((label, index) => {
       const value = entry[["scoreRounds","scoreReps","scoreSeconds"][index]];
@@ -47,7 +58,7 @@ function trainerWorkoutSummary(program, key, entry, kind, screening) {
     ...(entry.modality || entry.activity ? [entry.modality || entry.activity] : [])
   ].join(" · ");
   return {program, key, kind, date:entry.finished, minutes, exercises, score,
-    effort:Number(entry.avgRpe ?? entry.rpe) || null, band:entry.band ?? "", note:entry.note ?? "", rpeLimit};
+    effort, band:entry.band ?? "", note:entry.note ?? "", rpeLimit};
 }
 
 async function trainerWorkouts(env, account) {
