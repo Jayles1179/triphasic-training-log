@@ -105,9 +105,9 @@ function membershipLine(m) {
       case "trial": return { pill: '<span class="pill ok">FREE TRIAL</span>', text: `Your free week runs until ${fmtDate(m.expiresAt)}. ${m.autoRenew ? "Then it renews monthly at $7.99 unless you cancel." : "Renewal is off — access continues until then."}` };
       case "active": return { pill: '<span class="pill ok">ACTIVE</span>', text: `Renews ${fmtDate(m.expiresAt)} at $7.99/month.` };
       case "cancelled_active": return { pill: '<span class="pill">CANCELLED</span>', text: `Renewal is off. Your access continues until ${fmtDate(m.expiresAt)}.` };
-      case "billing_retry": return { pill: '<span class="pill warn">PAYMENT ISSUE</span>', text: "Training is paused until Stripe can renew your membership. Update your payment method in Manage membership." };
-      case "refunded": return { pill: '<span class="pill">REFUNDED</span>', text: "This web membership was refunded. Your training history is saved — you can subscribe again any time." };
-      case "disputed": return { pill: '<span class="pill">PAYMENT DISPUTE</span>', text: "This web membership has an open payment dispute. Contact Support if you need help." };
+      case "billing_retry": return { pill: '<span class="pill warn">PAYMENT ISSUE</span>', text: "Training is paused until Stripe can renew your membership. Update your payment method in Manage membership, or cancel your web membership." };
+      case "refunded": return { pill: '<span class="pill">REFUNDED</span>', text: m.canCancel ? "This web membership was refunded and is still open at Stripe. Cancel it to stop future billing." : "This web membership was refunded. Your training history is saved — you can subscribe again any time." };
+      case "disputed": return { pill: '<span class="pill">PAYMENT DISPUTE</span>', text: m.canCancel ? "This web membership has an open payment dispute. Cancel it to stop future billing, or contact Support." : "This web membership has an open payment dispute. Contact Support if you need help." };
       case "expired": return { pill: '<span class="pill">ENDED</span>', text: "Your web membership has ended. Your training history is saved — reactivate any time." };
       default: return { pill: '<span class="pill">NOT ACTIVE</span>', text: "Start your membership to open your training." };
     }
@@ -300,7 +300,8 @@ async function webPortal() {
   catch (error) { toast(error.message); }
 }
 async function webCancel() {
-  if (!window.confirm("Cancel your web membership? You keep access until the end of the period you paid for.")) return;
+  const stopNow = ["refunded", "disputed"].includes(S.me?.membership?.state);
+  if (!window.confirm(stopNow ? "Cancel the remaining Stripe subscription? Future billing stops now." : "Cancel your web membership? You keep access until the end of the period you paid for.")) return;
   try {
     const result = await api("/api/app/web/cancel", { method: "POST", body: {} });
     await refreshMe();
@@ -550,7 +551,7 @@ async function profile() {
     <div class="menu">
       ${a ? '<button data-step="0"><span>Retake assessment<small>Update your goals, schedule or equipment</small></span><span class="chev">›</span></button>' : ""}
       ${me.webBilling?.hasSubscription || m.provider === "web" ? `<button id="web-portal"><span>Manage web membership<small>Change or cancel securely through Stripe</small></span><span class="chev">›</span></button>
-      ${["trial", "active", "billing_retry"].includes(m.state) && !m.cancelAtPeriodEnd ? '<button id="web-cancel"><span>Cancel web membership<small>Stay active until the period ends</small></span><span class="chev">›</span></button>' : ""}` : ""}
+      ${m.canCancel ? `<button id="web-cancel"><span>Cancel web membership<small>${["refunded", "disputed"].includes(m.state) ? "Stop any future billing" : "Stay active until the period ends"}</small></span><span class="chev">›</span></button>` : ""}` : ""}
       ${m.provider === "web" ? "" : '<button id="manage"><span>Manage Subscription<small>Change or cancel through Apple</small></span><span class="chev">›</span></button>'}
       ${me.account.underage ? "" : '<button id="restore"><span>Restore Purchases</span><span class="chev">›</span></button>'}
       <button id="rate"><span>⭐ Rate CGA Athletics<small>Help us improve the training experience.</small></span><span class="chev">›</span></button>

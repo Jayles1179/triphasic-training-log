@@ -781,6 +781,10 @@ async function appDeleteAccount(env, row, body) {
     // No login row and no deletion in progress: a normal refusal.
     return json({error:"Enter your password to confirm."}, 401);
   }
+  // Expire any open Checkout session before anything is deleted, so a later
+  // payment cannot create a subscription for a gone account.
+  const webExpire = await expireOpenCheckoutSessionsForDeletion(env, id);
+  if (!webExpire.ok) return webExpire.response;
   // A web membership is cancelled with Stripe before anything is deleted.
   // If Stripe cannot confirm, nothing is deleted and the member is told.
   const webCancel = await cancelWebMembershipForDeletion(env, id);
