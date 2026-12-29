@@ -13,7 +13,7 @@
 //  (f) journals, membership, screening and age holds are unchanged;
 //  (g) the sign-in page links to recovery, support and home.
 // Run: node account-recovery.check.mjs
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -39,6 +39,7 @@ database.exec(await readFile(SOURCE_DIR + "drizzle/0000_training_logs.sql", "utf
 const SECRET = "account-recovery-test-secret";
 const APP = "https://app.cgaathletics.fit";
 const CAP = "capacitor://localhost";
+let failRecoveryInsertAt = 0;
 const env = {
   DB: {
     prepare(sql) {
@@ -46,9 +47,27 @@ const env = {
       const wrap = values => ({
         first: async () => statement.get(...values) ?? null,
         run: async () => statement.run(...values),
-        all: async () => ({ results: statement.all(...values) })
+        all: async () => ({ results: statement.all(...values) }),
+        _exec: () => {
+          if (/^INSERT INTO recovery_codes/i.test(sql.trim()) && failRecoveryInsertAt > 0) {
+            failRecoveryInsertAt--;
+            if (failRecoveryInsertAt === 0) throw new Error("injected recovery insert failure");
+          }
+          return statement.run(...values);
+        }
       });
       return { bind: (...values) => wrap(values), ...wrap([]) };
+    },
+    batch(statements) {
+      database.exec("BEGIN");
+      try {
+        const output = statements.map(statement => statement._exec ? statement._exec() : statement.run());
+        database.exec("COMMIT");
+        return output;
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
     }
   },
   APP_PIN: "jason-recovery-pin",
@@ -114,13 +133,15 @@ const wrongPasswordCodes = await call("/api/app/recovery-codes", { method: "POST
 check("creating recovery codes requires the account password", noPasswordCodes.status === 401 && wrongPasswordCodes.status === 401 &&
   database.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ?").get(A.account.id).n === 0);
 const created = await call("/api/app/recovery-codes", { method: "POST", origin: CAP, token: A.token, body: { password: "old-pass-123" } });
-check("creating recovery codes returns ten one-time codes and an expiry", created.status === 200 &&
+check("creating recovery codes returns ten one-time 16-character codes and an expiry", created.status === 200 &&
   Array.isArray(created.data?.codes) && created.data.codes.length === 10 &&
-  created.data.codes.every(code => /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code)) && !!created.data.expiresAt);
+  created.data.codes.every(code => /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code)) && !!created.data.expiresAt);
 const codeRows = database.prepare("SELECT code_hash, salt FROM recovery_codes WHERE user_id = ?").all(A.account.id);
 const plainCodes = created.data.codes;
-check("recovery codes are stored only as salted hashes with one salt per code set", codeRows.length === 10 &&
+const codeHashFor = (code, salt) => createHash("sha256").update(salt + ":" + code.replace(/-/g, "")).digest("base64url");
+check("recovery codes are stored only as salted SHA-256 hashes with one salt per code set", codeRows.length === 10 &&
   codeRows.every(row => !plainCodes.some(code => row.code_hash.includes(code) || row.code_hash.includes(code.replace("-", "")) || row.salt === code)) &&
+  codeRows.every(row => plainCodes.some(code => codeHashFor(code, row.salt) === row.code_hash)) &&
   new Set(codeRows.map(row => row.code_hash)).size === 10 && new Set(codeRows.map(row => row.salt)).size === 1);
 meA = await call("/api/app/me", { token: A.token });
 check("the status only reports that codes exist, never the codes", meA.data?.recovery?.hasCodes === true && meA.data.recovery.count === 10 &&
@@ -139,23 +160,23 @@ const wrong = await call("/api/app/recover", { method: "POST", ip: "203.0.113.11
 const wrongHashes = deriveBitsCount;
 check("unknown email and wrong code return the same generic refusal", unknown.status === 400 && wrong.status === 400 &&
   unknown.data?.error === wrong.data?.error && unknown.data.error === "That recovery code is not valid.");
-check("unknown email and an account with ten codes each run exactly one PBKDF2 hash", unknownHashes === 1 && wrongHashes === 1);
+check("unknown email and an account with ten codes run no PBKDF2 hash (salted SHA-256 only)", unknownHashes === 0 && wrongHashes === 0);
 const bCreate = await call("/api/app/recovery-codes", { method: "POST", token: B.token, body: { password: "old-pass-123" } });
 deriveBitsCount = 0;
 const crossAccount = await call("/api/app/recover", { method: "POST", ip: "203.0.113.13", body: { email: "recovery-b@example.test", code: plainCodes[1], newPassword: "new-pass-456" } });
 const crossHashes = deriveBitsCount;
 check("a code from another account is refused with the same generic answer", bCreate.status === 200 && crossAccount.status === 400 &&
   crossAccount.data?.error === unknown.data.error);
-check("an account with ten codes still runs exactly one PBKDF2 hash", bCreate.data?.codes?.length === 10 && crossHashes === 1);
+check("an account with ten codes still runs no PBKDF2 hash", bCreate.data?.codes?.length === 10 && crossHashes === 0);
 const N = await register("recovery-nocodes@example.test", "Recovery NoCodes");
 deriveBitsCount = 0;
 const noCodes = await call("/api/app/recover", { method: "POST", ip: "203.0.113.15", body: { email: "recovery-nocodes@example.test", code: plainCodes[2], newPassword: "new-pass-456" } });
-check("an account with no recovery codes runs the same single hash and the same generic refusal",
-  noCodes.status === 400 && noCodes.data?.error === unknown.data.error && deriveBitsCount === 1);
+check("an account with no recovery codes runs no PBKDF2 hash and the same generic refusal",
+  noCodes.status === 400 && noCodes.data?.error === unknown.data.error && deriveBitsCount === 0);
 deriveBitsCount = 0;
 const shortPw = await call("/api/app/recover", { method: "POST", ip: "203.0.113.16", body: { email: "recovery-b@example.test", code: bCreate.data.codes[0], newPassword: "short" } });
 check("a valid code with a too-short new password says the password is too short, not the code",
-  shortPw.status === 400 && shortPw.data?.error === "Use a password of at least 8 characters." && deriveBitsCount === 1 &&
+  shortPw.status === 400 && shortPw.data?.error === "Use a password of at least 8 characters." && deriveBitsCount === 0 &&
   database.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ?").get(B.account.id).n === 10);
 
 // expired code
@@ -284,6 +305,60 @@ check("account deletion removes recovery codes and owner reset records", zCodes.
   zCountsBefore.codes === 10 && zCountsBefore.resets === 1 && zDelete.status === 200 && zDelete.data?.deleted === true &&
   database.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE user_id = ?").get(Z.account.id).n === 0 &&
   database.prepare("SELECT COUNT(*) AS n FROM owner_password_resets WHERE user_id = ?").get(Z.account.id).n === 0);
+
+// ---- FB-03 audit: atomic code replacement, no PBKDF2 loop, reset kills handoffs ----
+{
+  const Y = await register("recovery-atomic@example.test", "Recovery Atomic");
+  const yFirst = await call("/api/app/recovery-codes", { method: "POST", token: Y.token, body: { password: "old-pass-123" } });
+  const oldHashes = database.prepare("SELECT code_hash FROM recovery_codes WHERE user_id = ? ORDER BY code_hash").all(Y.account.id).map(row => row.code_hash);
+  failRecoveryInsertAt = 4;
+  const yFail = await call("/api/app/recovery-codes", { method: "POST", token: Y.token, body: { password: "old-pass-123" } });
+  failRecoveryInsertAt = 0;
+  const afterFail = database.prepare("SELECT code_hash FROM recovery_codes WHERE user_id = ? ORDER BY code_hash").all(Y.account.id).map(row => row.code_hash);
+  const yMe = await call("/api/app/me", { token: Y.token });
+  const yRetry = await call("/api/app/recovery-codes", { method: "POST", token: Y.token, body: { password: "old-pass-123" } });
+  check("a failed code replacement keeps the old set intact and returns no new codes",
+    yFirst.status === 200 && yFail.status >= 500 && !yFail.data?.codes &&
+    afterFail.length === 10 && JSON.stringify(afterFail) === JSON.stringify(oldHashes) &&
+    yMe.data?.recovery?.hasCodes === true && yMe.data.recovery.count === 10 &&
+    yRetry.status === 200 && yRetry.data?.codes?.length === 10);
+}
+{
+  const T = await register("recovery-race@example.test", "Recovery Race");
+  const [t1, t2] = await Promise.all([
+    call("/api/app/recovery-codes", { method: "POST", token: T.token, body: { password: "old-pass-123" } }),
+    call("/api/app/recovery-codes", { method: "POST", token: T.token, body: { password: "old-pass-123" } })
+  ]);
+  const raceRows = database.prepare("SELECT code_hash, salt FROM recovery_codes WHERE user_id = ?").all(T.account.id);
+  const matchesSet = codes => Array.isArray(codes) && raceRows.length === 10 &&
+    raceRows.every(row => codes.some(code => codeHashFor(code, row.salt) === row.code_hash));
+  check("two simultaneous code replacements leave exactly one working set of ten codes",
+    t1.status === 200 && t2.status === 200 && raceRows.length === 10 &&
+    ((matchesSet(t1.data?.codes) && !matchesSet(t2.data?.codes)) || (matchesSet(t2.data?.codes) && !matchesSet(t1.data?.codes))));
+}
+{
+  const H = await register("recovery-handoff@example.test", "Recovery Handoff");
+  const hHandoff = await call("/api/app/handoff", { method: "POST", token: H.token, body: {} });
+  const hCodes = await call("/api/app/recovery-codes", { method: "POST", token: H.token, body: { password: "old-pass-123" } });
+  const hRecover = await call("/api/app/recover", { method: "POST", ip: "203.0.113.40", body: { email: "recovery-handoff@example.test", code: hCodes.data.codes[0], newPassword: "handoff-new-pass-1" } });
+  const hUrl = new URL(hHandoff.data.url);
+  const hRedeem = await call(hUrl.pathname + hUrl.search);
+  check("a handoff link made before a recovery-code reset cannot sign in after it",
+    hHandoff.status === 200 && hRecover.status === 200 && hRedeem.status === 303 &&
+    (hRedeem.headers.get("Location") ?? "").endsWith("/signin") && !hRedeem.headers.get("Set-Cookie"));
+}
+{
+  const HH = await register("recovery-handoff-owner@example.test", "Recovery Handoff Owner");
+  const hhHandoff = await call("/api/app/handoff", { method: "POST", token: HH.token, body: {} });
+  const hhIssue = await call("/members", { cookie: jason, method: "POST", form: { action: "passwordreset", email: "recovery-handoff-owner@example.test", identity: "ID check handoff" } });
+  const hhToken = hhIssue.text.match(/\/recover\/owner\?token=([A-Za-z0-9_-]+)/)?.[1];
+  const hhReset = await call("/recover/owner", { method: "POST", form: { token: hhToken, newPassword: "owner-handoff-pass-1" } });
+  const hhUrl = new URL(hhHandoff.data.url);
+  const hhRedeem = await call(hhUrl.pathname + hhUrl.search);
+  check("a handoff link made before an owner reset cannot sign in after it",
+    hhHandoff.status === 200 && !!hhToken && hhReset.status === 200 && hhRedeem.status === 303 &&
+    (hhRedeem.headers.get("Location") ?? "").endsWith("/signin") && !hhRedeem.headers.get("Set-Cookie"));
+}
 
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} account recovery checks passed`);

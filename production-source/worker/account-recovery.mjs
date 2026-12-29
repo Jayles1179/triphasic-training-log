@@ -1,8 +1,8 @@
 // --- Account recovery for email accounts (Issue #306, LAUNCH 90) ----------
 // Concatenated into the Worker bundle ahead of worker/membership.mjs.
 //
-// A signed-in member creates one-time recovery codes (shown once, stored
-// only as salted PBKDF2 hashes). A valid code sets a new password, works
+// A signed-in member creates one-time recovery codes (shown once, 16 random
+// characters, stored only as salted SHA-256 hashes). A valid code sets a new password, works
 // once, clears sign-in lockouts and rotates the session secret so every
 // older session is signed out. Journals, membership, screening and age
 // holds are not touched. A member with no code can contact support; the
@@ -46,15 +46,17 @@ async function ensureRecovery(env) {
 }
 
 function recoveryCodeRandom() {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
   let out = "";
   for (const byte of bytes) out += RECOVERY_ALPHABET[byte % RECOVERY_ALPHABET.length];
-  return out.slice(0, 4) + "-" + out.slice(4);
+  return out.slice(0, 4) + "-" + out.slice(4, 8) + "-" + out.slice(8, 12) + "-" + out.slice(12);
 }
 const normalRecoveryCode = value => typeof value === "string"
   ? value.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+// 16 random characters (80 bits) have enough entropy for a fast salted
+// SHA-256 hash; PBKDF2 is kept for passwords only.
 async function recoveryCodeHash(code, salt) {
-  return passwordHash(normalRecoveryCode(code), salt);
+  return sha256B64(salt + ":" + normalRecoveryCode(code));
 }
 async function recoveryStatus(env, userId) {
   await ensureRecovery(env);
@@ -67,9 +69,11 @@ async function recoveryStatus(env, userId) {
 }
 
 // POST /api/app/recovery-codes (signed in, password confirmed). Shows new
-// codes once; any older unused codes are replaced. One salt per code set:
-// a recover attempt then runs exactly one PBKDF2 hash and compares it to
-// the stored hashes.
+// codes once; any older unused codes are replaced. All codes are built
+// before the old set is touched, and the delete plus ten inserts run in one
+// DB.batch, so a failure or a second request cannot destroy the old set or
+// leave more than ten codes. One salt per code set: a recover attempt runs
+// exactly one salted SHA-256 hash and compares it to the stored hashes.
 async function appCreateRecoveryCodes(request, env, row, body) {
   if (request.method !== "POST") return json({error:"Method not allowed"}, 405);
   await ensureRecovery(env);
@@ -82,15 +86,17 @@ async function appCreateRecoveryCodes(request, env, row, body) {
   const createdAt = new Date(now).toISOString();
   const expiresAt = now + RECOVERY_CODE_TTL_MS;
   const salt = randomB64(16);
-  await env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?").bind(row.user_id).run();
   const codes = [];
+  const statements = [env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?").bind(row.user_id)];
   for (let i = 0; i < RECOVERY_CODE_COUNT; i++) {
     const code = recoveryCodeRandom();
     const hash = await recoveryCodeHash(code, salt);
-    await env.DB.prepare("INSERT INTO recovery_codes (code_hash, user_id, salt, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
-      .bind(hash, row.user_id, salt, expiresAt, createdAt).run();
+    statements.push(env.DB.prepare("INSERT INTO recovery_codes (code_hash, user_id, salt, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(hash, row.user_id, salt, expiresAt, createdAt));
     codes.push(code);
   }
+  if (typeof env.DB.batch === "function") await env.DB.batch(statements);
+  else for (const statement of statements) await statement.run();
   return json({codes, expiresAt:new Date(expiresAt).toISOString(),
     note:"Save these codes now. They are shown once and each works once."});
 }
@@ -135,24 +141,31 @@ async function clearRecoveryAccountLimit(env, accountKey, now = Date.now()) {
 const recoverySourceKey = (request, env) => recoveryRateKey(env, "ip", request.headers.get("CF-Connecting-IP") ?? "");
 
 // Shared password change for a recovery code or an owner-issued reset.
-// Only the login password, lockout counters, recovery codes and the session
-// secret change. Journals, membership, screening and age holds are kept.
+// Only the login password, lockout counters, handoff links, recovery codes
+// and the session secret change, all in one DB.batch. Journals, membership,
+// screening and age holds are kept.
 async function applyPasswordReset(env, userId, newPassword) {
   const salt = randomB64(16);
   const hash = await passwordHash(newPassword, salt);
   const now = new Date().toISOString();
-  await env.DB.prepare("UPDATE app_logins SET password_hash = ?, salt = ?, failed_attempts = 0, locked_until = 0 WHERE user_id = ?")
-    .bind(hash, salt, userId).run();
-  // Rotate the session secret value: every older cookie and bearer token is
-  // now dead. Nothing else on the account changes.
-  await env.DB.prepare("UPDATE accounts SET session_hash = ? WHERE user_id = ?")
-    .bind(await sessionCookieValue(env.SESSION_SECRET, `session:${userId}:${crypto.randomUUID()}`), userId).run();
-  // A used password invalidates all recovery codes until the member makes
-  // a fresh set.
-  await env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?").bind(userId).run();
-  // Any other unused owner-issued reset links are cancelled after a reset.
-  await env.DB.prepare("UPDATE owner_password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL")
-    .bind(now, userId).run();
+  const sessionHash = await sessionCookieValue(env.SESSION_SECRET, `session:${userId}:${crypto.randomUUID()}`);
+  const statements = [
+    env.DB.prepare("UPDATE app_logins SET password_hash = ?, salt = ?, failed_attempts = 0, locked_until = 0 WHERE user_id = ?")
+      .bind(hash, salt, userId),
+    // Rotate the session secret value: every older cookie and bearer token is
+    // now dead. Nothing else on the account changes.
+    env.DB.prepare("UPDATE accounts SET session_hash = ? WHERE user_id = ?").bind(sessionHash, userId),
+    // A handoff link made before the reset must not sign in after it.
+    env.DB.prepare("DELETE FROM app_handoffs WHERE user_id = ?").bind(userId),
+    // A used password invalidates all recovery codes until the member makes
+    // a fresh set.
+    env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?").bind(userId),
+    // Any other unused owner-issued reset links are cancelled after a reset.
+    env.DB.prepare("UPDATE owner_password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL")
+      .bind(now, userId)
+  ];
+  if (typeof env.DB.batch === "function") await env.DB.batch(statements);
+  else for (const statement of statements) await statement.run();
 }
 
 const recoveryBadCode = () => json({error:"That recovery code is not valid."}, 400);
@@ -187,9 +200,9 @@ async function appRecover(env, body, request) {
   const codes = login
     ? (await env.DB.prepare("SELECT * FROM recovery_codes WHERE user_id = ? AND used_at IS NULL").bind(login.user_id).all()).results
     : [];
-  // One salt per code set: exactly one PBKDF2 hash per attempt (including
-  // unknown emails and accounts with no codes), then compare that single
-  // hash against the stored hashes.
+  // One salt per code set: exactly one salted SHA-256 hash per attempt
+  // (including unknown emails and accounts with no codes), then compare
+  // that single hash against the stored hashes.
   const salt = codes[0]?.salt ?? randomB64(16);
   const hash = await recoveryCodeHash(code || "x", salt);
   let matched = null;
@@ -259,7 +272,7 @@ function recoveryFormPage({ error = "", message = "" } = {}) {
     <p>Use one of the recovery codes you saved from Profile. Each code works once and signs out your older sessions. Your training history, membership and screening stay as they are.</p>
     <form method="post" action="/recover" class="card">
       <label>Email<input name="email" type="email" autocomplete="username" required></label>
-      <label>Recovery code<input name="code" type="text" autocomplete="one-time-code" required placeholder="XXXX-XXXX"></label>
+      <label>Recovery code<input name="code" type="text" autocomplete="one-time-code" required placeholder="XXXX-XXXX-XXXX-XXXX"></label>
       <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters.</small></label>
       <button type="submit">Set new password</button>
     </form>
