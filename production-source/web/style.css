@@ -2604,3 +2604,44 @@ html[data-program="triphasic"] .momentum-stat strong{color:#F4F7FA}
 html[data-program="triphasic"] .momentum-stat small{color:#AAB8C8}
 html[data-program="triphasic"] .momentum-prs li strong{color:#090D13}
 html[data-program="triphasic"] .members-link{color:#269FD9}
+html[data-program="triphasic"] .cga-preflight .cga-preflight-head{background:#121A23;border-bottom-color:#384553}
+html[data-program="triphasic"] .cga-preflight .cga-preflight-foot{background:#121A23;border-top-color:#384553}
+html[data-program="triphasic"] .cga-preflight-pill{background:#18212C;border-color:#68798B}
+html[data-program="triphasic"] #journal-status.journal-conflict-open{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] #journal-status.journal-conflict-open .journal-choice-warning{color:#F4F7FA}
+html[data-program="triphasic"] .journal-version-summary p.journal-exercise-line{border-left-color:#FF601C}
+html[data-program="triphasic"] #journal-status.journal-conflict-open button{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] #journal-status.journal-conflict-open button[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] #journal-status.journal-conflict-open a{color:#269FD9}
+html[data-program="triphasic"] #journal-action-dock #journal-status{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] #journal-action-dock #journal-status.journal-action a{color:#269FD9}
+html[data-program="triphasic"] #journal-action-notice:focus-visible{outline-color:#269FD9}
+html[data-program="triphasic"] .tb-focus{background:#090D13;color:#F4F7FA}
+html[data-program="triphasic"] .tb-focus-count{color:#FF601C}
+html[data-program="triphasic"] .tb-focus-meta{color:#AAB8C8}
+html[data-program="triphasic"] .tb-focus-line{background:#FF601C;box-shadow:0 0 18px 6px rgba(255,96,28,.55),0 0 64px 22px rgba(255,96,28,.22)}
+html[data-program="triphasic"] .tb-focus-paused .tb-focus-line{background:#F4F7FA;box-shadow:0 0 18px 6px rgba(244,247,250,.4),0 0 64px 22px rgba(244,247,250,.16)}
+html[data-program="triphasic"] .tb-focus-controls .tb-btn{color:#F4F7FA;border-color:#68798B}
+html[data-program="triphasic"] .choice{border-color:#68798B}
+html[data-program="triphasic"] .choice button[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .inline-swap-options .button[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .set-done,
+html[data-program="triphasic"] .rpe-setup-buttons .button[aria-pressed="true"],
+html[data-program="triphasic"] .rpe-checkin .button[aria-pressed="true"],
+html[data-program="triphasic"] .rpe-fatigue .button[aria-pressed="true"]{background:#18212C;border-color:#FF601C;color:#F4F7FA}
+html[data-program="triphasic"] .pulse-switch-card{background:#121A23;border-color:#384553}
+html[data-program="triphasic"] .screening-banner{background:#18212C;border-left-color:#FF601C;color:#F4F7FA}
+html[data-program="triphasic"] .screening-banner button{color:#090D13}
+html[data-program="triphasic"] .screening-form label{color:#AAB8C8}
+html[data-program="triphasic"] .screening-form input[type="date"]{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .screening-q{border-color:#384553}
+html[data-program="triphasic"] .screening-q legend,
+html[data-program="triphasic"] .screening-q label,
+html[data-program="triphasic"] .screening-attest{color:#F4F7FA}
+html[data-program="triphasic"] .risk-ack{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .risk-ack p{color:#AAB8C8}
+html[data-program="triphasic"] .risk-ack .risk-ack-kicker{color:#FF601C}
+html[data-program="triphasic"] .risk-ack .risk-ack-check{background:#18212C;border-color:#68798B}
+html[data-program="triphasic"] .risk-ack .risk-ack-check input{accent-color:#FF601C}
+html[data-program="triphasic"] .risk-ack .risk-ack-error{color:#FF8790}
+html[data-program="triphasic"] .risk-ack .risk-ack-note{color:#AAB8C8}

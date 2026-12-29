@@ -311,6 +311,8 @@ test("selected-day hover, Pre-Flight sheet, week picker and progress panels are 
   const pre = await js(`(() => {
     const pick=(s,props)=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
     return {sheet: pick('.cga-preflight', ['backgroundColor','borderTopColor']),
+      head: pick('.cga-preflight .cga-preflight-head', ['backgroundColor','borderBottomColor']),
+      foot: pick('.cga-preflight .cga-preflight-foot', ['backgroundColor','borderTopColor']),
       close: pick('.cga-preflight-close', ['backgroundColor','color']),
       h2: pick('.cga-preflight-head h2', ['color']), p: pick('.cga-preflight-head p', ['color']),
       zone: pick('.cga-preflight-zone', ['backgroundColor']),
@@ -320,6 +322,8 @@ test("selected-day hover, Pre-Flight sheet, week picker and progress panels are 
       skip: pick('.cga-preflight-skip', ['color'])};
   })()`);
   assert.deepEqual(pre.sheet, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(104, 121, 139)"}, "preflight sheet graphite");
+  assert.deepEqual(pre.head, {backgroundColor: "rgb(18, 26, 35)", borderBottomColor: "rgb(56, 69, 83)"}, "preflight header graphite");
+  assert.deepEqual(pre.foot, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(56, 69, 83)"}, "preflight footer graphite");
   assert.deepEqual(pre.close, {backgroundColor: "rgb(24, 33, 44)", color: "rgb(244, 247, 250)"});
   assert.equal(pre.h2.color, "rgb(244, 247, 250)");
   assert.equal(pre.p.color, "rgb(170, 184, 200)");
@@ -343,6 +347,91 @@ test("selected-day hover, Pre-Flight sheet, week picker and progress panels are 
   assert.equal(prog.span.color, "rgb(38, 159, 217)");
   assert.equal(prog.strong.color, "rgb(244, 247, 250)");
   assert.deepEqual(prog.weekly, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(56, 69, 83)"}, "last-7-days tiles graphite");
+});
+
+test("sync notice, tempo overlay, selected options, switch card, screening and risk dialog are graphite", async () => {
+  await size(390, 844);
+  await open("/control/preview/triphasic?band=high");
+  // Classes the preview flow does not reach are mounted under the real FORGED document
+  // (real stylesheets, html[data-program="triphasic"]) and read through getComputedStyle.
+  const r = await js(`(() => {
+    const host=document.createElement('div'); host.innerHTML=\`
+      <button type="button" class="cga-preflight-pill" data-color="amber">Steady · 6/10</button>
+      <div class="journal-version-summary"><p class="journal-exercise-line">x</p></div>
+      <div id="journal-action-dock"><div id="journal-status" class="journal-action">sync <a href="#">Retry</a></div></div>
+      <div id="journal-status" class="journal-conflict-open"><button>Keep</button><button aria-pressed="true">Use</button><a href="#">Details</a><p class="journal-choice-warning">Careful</p></div>
+      <div class="tb-focus"><span class="tb-focus-count">3</span><div class="tb-focus-meta">m</div><div class="tb-focus-line"></div><div class="tb-focus-controls"><button class="tb-btn">Pause</button></div></div>
+      <div class="tb-focus tb-focus-paused"><div class="tb-focus-line"></div></div>
+      <div class="conditioning-choices"><div class="choice"><p>c</p><button aria-pressed="true">Pick</button></div></div>
+      <div class="inline-swap-options"><button class="button" aria-pressed="true">Swap</button></div>
+      <div class="pulse-switch-card"><h3>card</h3></div>
+      <div class="screening-banner"><p>Notice</p><button>Review</button></div>
+      <form class="screening-form"><label>Date <input type="date" value="2026-12-29"></label></form>
+      <div class="screening-q"><fieldset><legend>Q</legend><label>Yes</label></fieldset></div>
+      <div class="risk-ack"><p class="risk-ack-kicker">K</p><p>Body</p><label class="risk-ack-check"><input type="checkbox"> I agree</label><p class="risk-ack-error">Err</p><p class="risk-ack-note">Note</p></div>\`;
+    document.body.appendChild(host);
+    const pick=(s,props)=>{const el=host.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
+    const out={
+      pill: pick('.cga-preflight-pill', ['backgroundColor','borderTopColor','color']),
+      jline: pick('.journal-exercise-line', ['borderLeftColor']),
+      jstatus: pick('#journal-action-dock #journal-status', ['backgroundColor','borderTopColor','color']),
+      jlink: pick('#journal-action-dock #journal-status a', ['color']),
+      conflict: pick('#journal-status.journal-conflict-open', ['backgroundColor','borderTopColor','color']),
+      cbtn: pick('#journal-status.journal-conflict-open button:not([aria-pressed])', ['backgroundColor','borderTopColor','color']),
+      cbtnSel: pick('#journal-status.journal-conflict-open button[aria-pressed="true"]', ['backgroundColor','borderTopColor','color']),
+      clink: pick('#journal-status.journal-conflict-open a', ['color']),
+      cwarn: pick('#journal-status.journal-conflict-open .journal-choice-warning', ['color']),
+      tbf: pick('.tb-focus', ['backgroundColor','color']),
+      tbcount: pick('.tb-focus-count', ['color']),
+      tbmeta: pick('.tb-focus-meta', ['color']),
+      tbbtn: pick('.tb-focus-controls .tb-btn', ['color','borderTopColor']),
+      tbpaused: pick('.tb-focus-paused .tb-focus-line', ['backgroundColor']),
+      choiceBtn: pick('.choice button[aria-pressed="true"]', ['backgroundColor','borderTopColor','color']),
+      swapBtn: pick('.inline-swap-options .button[aria-pressed="true"]', ['backgroundColor','borderTopColor','color']),
+      switchCard: pick('.pulse-switch-card', ['backgroundColor','borderTopColor']),
+      banner: pick('.screening-banner', ['backgroundColor','borderLeftColor','color']),
+      bannerBtn: pick('.screening-banner button', ['color']),
+      date: pick('.screening-form input[type="date"]', ['backgroundColor','borderTopColor','color']),
+      ack: pick('.risk-ack', ['backgroundColor','borderTopColor','color']),
+      ackKicker: pick('.risk-ack .risk-ack-kicker', ['color']),
+      ackP: pick('.risk-ack p:not(.risk-ack-kicker):not(.risk-ack-error):not(.risk-ack-note)', ['color']),
+      ackCheck: pick('.risk-ack .risk-ack-check', ['backgroundColor','borderTopColor']),
+      ackErr: pick('.risk-ack .risk-ack-error', ['color']),
+      ackNote: pick('.risk-ack .risk-ack-note', ['color'])
+    };
+    host.remove(); return out;
+  })()`);
+  assert.deepEqual(r.pill, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(251, 191, 102)"}, "readiness pill graphite with readiness colour kept");
+  assert.equal(r.jline.borderLeftColor, "rgb(255, 96, 28)");
+  assert.deepEqual(r.jstatus, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"}, "sync notice graphite");
+  assert.equal(r.jlink.color, "rgb(38, 159, 217)");
+  assert.deepEqual(r.conflict, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"}, "conflict panel graphite");
+  assert.deepEqual(r.cbtn, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"});
+  assert.deepEqual(r.cbtnSel, {backgroundColor: "rgb(255, 96, 28)", borderTopColor: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)"});
+  assert.equal(r.clink.color, "rgb(38, 159, 217)");
+  assert.equal(r.cwarn.color, "rgb(244, 247, 250)");
+  assert.deepEqual(r.tbf, {backgroundColor: "rgb(9, 13, 19)", color: "rgb(244, 247, 250)"}, "tempo overlay onyx");
+  assert.equal(r.tbcount.color, "rgb(255, 96, 28)");
+  assert.equal(r.tbmeta.color, "rgb(170, 184, 200)");
+  assert.deepEqual(r.tbbtn, {color: "rgb(244, 247, 250)", borderTopColor: "rgb(104, 121, 139)"});
+  assert.equal(r.tbpaused.backgroundColor, "rgb(244, 247, 250)", "paused tempo line stays distinct");
+  assert.deepEqual(r.choiceBtn, {backgroundColor: "rgb(255, 96, 28)", borderTopColor: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)"});
+  assert.deepEqual(r.swapBtn, {backgroundColor: "rgb(255, 96, 28)", borderTopColor: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)"});
+  assert.deepEqual(r.switchCard, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(56, 69, 83)"});
+  assert.deepEqual(r.banner, {backgroundColor: "rgb(24, 33, 44)", borderLeftColor: "rgb(255, 96, 28)", color: "rgb(244, 247, 250)"});
+  assert.equal(r.bannerBtn.color, "rgb(9, 13, 19)");
+  assert.deepEqual(r.date, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"});
+  assert.deepEqual(r.ack, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"}, "risk-ack dialog graphite");
+  assert.equal(r.ackKicker.color, "rgb(255, 96, 28)");
+  assert.equal(r.ackP.color, "rgb(170, 184, 200)");
+  assert.deepEqual(r.ackCheck, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(104, 121, 139)"});
+  assert.equal(r.ackErr.color, "rgb(255, 135, 144)", "error state distinct");
+  assert.equal(r.ackNote.color, "rgb(170, 184, 200)");
+  // Other programs keep their own dialog/pill colours.
+  await open("/control/preview/rpe?band=high");
+  const other = await js(`(() => {const h=document.createElement('div');h.innerHTML='<div class="risk-ack"></div><button class="cga-preflight-pill">x</button>';document.body.appendChild(h);const a=getComputedStyle(h.querySelector('.risk-ack')).backgroundColor;const p=getComputedStyle(h.querySelector('.cga-preflight-pill')).backgroundColor;h.remove();return {a,p};})()`);
+  assert.equal(other.a, "rgb(20, 38, 59)", "risk-ack unchanged outside FORGED");
+  assert.equal(other.p, "rgb(24, 38, 57)", "preflight pill unchanged outside FORGED");
 });
 
 test("no page error was thrown in any scenario", () => assert.deepEqual(pageErrors, []));
