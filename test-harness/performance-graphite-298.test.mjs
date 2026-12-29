@@ -280,4 +280,69 @@ test("finish notes and summary screens are graphite (no old navy)", async () => 
   if (summary.fb) assert.deepEqual({bg: summary.fb.backgroundColor, border: summary.fb.borderTopColor}, {bg: "rgb(18, 26, 35)", border: "rgb(56, 69, 83)"});
 });
 
+test("selected-day hover, Pre-Flight sheet, week picker and progress panels are graphite", async () => {
+  await size(390, 844);
+  await open("/control/preview/triphasic?band=high");
+  await cdp("DOM.enable"); await cdp("CSS.enable");
+  const {root} = await cdp("DOM.getDocument", {depth: 0});
+  const {nodeId} = await cdp("DOM.querySelector", {nodeId: root.nodeId, selector: '.week-plan .day[aria-pressed="true"]'});
+  assert.ok(nodeId, "selected day node");
+  await cdp("CSS.forcePseudoState", {nodeId, forcedPseudoClasses: ["hover"]});
+  const hovered = await js(`(() => {const el=document.querySelector('.week-plan .day[aria-pressed="true"]');const s=getComputedStyle(el);return {bg:s.backgroundColor,color:s.color,border:s.borderTopColor};})()`);
+  await cdp("CSS.forcePseudoState", {nodeId, forcedPseudoClasses: []});
+  assert.deepEqual(hovered, {bg: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)", border: "rgb(255, 96, 28)"}, "selected day keeps ignition on hover");
+  // Week picker, open.
+  await js("document.querySelector('.week-nav-trigger').click()");
+  await until("week picker open", () => js("(() => {const g=document.querySelector('.phase-group');return g && g.checkVisibility();})()"));
+  const picker = await js(`(() => {
+    const pick=(s,props)=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
+    return {group: pick('.phase-group', ['backgroundColor','borderTopColor']),
+      selected: pick('.phase-week[aria-pressed="true"]', ['backgroundColor','borderTopColor','color']),
+      week: pick('.phase-week:not([aria-pressed="true"])', ['backgroundColor','borderTopColor','color'])};
+  })()`);
+  assert.deepEqual(picker.group, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(255, 96, 28)"}, "phase group graphite");
+  assert.deepEqual(picker.selected, {backgroundColor: "rgb(255, 96, 28)", borderTopColor: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)"}, "selected week ignition");
+  assert.deepEqual(picker.week, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"}, "unselected week graphite");
+  // Pre-Flight Check sheet (first screen after Start workout).
+  await open("/control/preview/triphasic?band=high");
+  await js("document.querySelector('#start-workout').click()");
+  await until("preflight", () => js("!!document.querySelector('#cga-preflight[open]')"));
+  await sleep(120);
+  const pre = await js(`(() => {
+    const pick=(s,props)=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
+    return {sheet: pick('.cga-preflight', ['backgroundColor','borderTopColor']),
+      close: pick('.cga-preflight-close', ['backgroundColor','color']),
+      h2: pick('.cga-preflight-head h2', ['color']), p: pick('.cga-preflight-head p', ['color']),
+      zone: pick('.cga-preflight-zone', ['backgroundColor']),
+      zoneP: pick('.cga-preflight-zone p', ['color']),
+      tag: pick('.cga-preflight-tags button', ['backgroundColor','borderTopColor','color']),
+      start: pick('.cga-preflight-start', ['backgroundColor','borderTopColor','color']),
+      skip: pick('.cga-preflight-skip', ['color'])};
+  })()`);
+  assert.deepEqual(pre.sheet, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(104, 121, 139)"}, "preflight sheet graphite");
+  assert.deepEqual(pre.close, {backgroundColor: "rgb(24, 33, 44)", color: "rgb(244, 247, 250)"});
+  assert.equal(pre.h2.color, "rgb(244, 247, 250)");
+  assert.equal(pre.p.color, "rgb(170, 184, 200)");
+  assert.equal(pre.zone.backgroundColor, "rgb(24, 33, 44)");
+  assert.equal(pre.zoneP.color, "rgb(244, 247, 250)");
+  if (pre.tag) assert.deepEqual(pre.tag, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"});
+  assert.deepEqual(pre.start, {backgroundColor: "rgb(255, 96, 28)", borderTopColor: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)"}, "Start Session ignition");
+  assert.equal(pre.skip.color, "rgb(170, 184, 200)");
+  // My progress tab: momentum strip and "Your last 7 days" tiles.
+  await open("/control/preview/triphasic?band=high#progress");
+  await until("progress panels", () => js("!!document.querySelector('.momentum') && !!document.querySelector('.weekly-report .momentum-stat')"));
+  const prog = await js(`(() => {
+    const pick=(s,props)=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
+    return {momentum: pick('.momentum', ['backgroundImage']),
+      stat: pick('.momentum-stat', ['backgroundColor','borderTopColor']),
+      span: pick('.momentum-stat span', ['color']), strong: pick('.momentum-stat strong', ['color']),
+      weekly: pick('.weekly-report .momentum-stat', ['backgroundColor','borderTopColor'])};
+  })()`);
+  assert.ok(prog.momentum.backgroundImage.includes("rgb(24, 33, 44)") && prog.momentum.backgroundImage.includes("rgb(18, 26, 35)") && !prog.momentum.backgroundImage.includes("rgb(30, 52, 75)"), "momentum graphite: " + prog.momentum.backgroundImage);
+  assert.deepEqual(prog.stat, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(56, 69, 83)"});
+  assert.equal(prog.span.color, "rgb(38, 159, 217)");
+  assert.equal(prog.strong.color, "rgb(244, 247, 250)");
+  assert.deepEqual(prog.weekly, {backgroundColor: "rgb(18, 26, 35)", borderTopColor: "rgb(56, 69, 83)"}, "last-7-days tiles graphite");
+});
+
 test("no page error was thrown in any scenario", () => assert.deepEqual(pageErrors, []));

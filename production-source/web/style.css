@@ -2535,9 +2535,12 @@ html[data-program="triphasic"] .week-plan .day[aria-pressed="true"]{background:#
 html[data-program="triphasic"] .week-plan .day[data-status="Finished"] .week-nav-status-icon{border-left-color:#45D18A;border-bottom-color:#45D18A}
 html[data-program="triphasic"] .week-plan .day[aria-pressed="true"] .week-nav-status-icon{border-color:currentColor}
 html[data-program="triphasic"] .day{border-color:#68798B}
-html[data-program="triphasic"] .week:hover,
-html[data-program="triphasic"] .day:hover,
-html[data-program="triphasic"] .week-plan .day:hover{background:#18212C}
+html[data-program="triphasic"] .week:not([aria-pressed="true"]):hover,
+html[data-program="triphasic"] .day:not([aria-pressed="true"]):hover,
+html[data-program="triphasic"] .week-plan .day:not([aria-pressed="true"]):hover{background:#18212C}
+html[data-program="triphasic"] .week[aria-pressed="true"]:hover,
+html[data-program="triphasic"] .day[aria-pressed="true"]:hover{background:#18212C;border-color:#FF601C;box-shadow:inset 0 -3px #FF601C;color:#F4F7FA}
+html[data-program="triphasic"] .week-plan .day[aria-pressed="true"]:hover{background:#FF601C;border-color:#FF601C;color:#090D13}
 html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{background:linear-gradient(165deg,#18212C 0%,#18212C 45%,#121A23 100%);border-color:#384553}
 html[data-program="triphasic"] .workout-panel .set-card.recorded{border-left-color:rgba(34,197,94,.55)}
 html[data-program="triphasic"] .workout-clock.rest-expired{background:#57262E;border-color:#FF8790;color:#F4F7FA}
@@ -2573,3 +2576,31 @@ html[data-program="triphasic"] .cga-demo-placeholder{background:radial-gradient(
 html[data-program="triphasic"] .cga-demo-name{color:#F4F7FA}
 html[data-program="triphasic"] .cga-dense,
 html[data-program="triphasic"] .cga-density{background:linear-gradient(165deg,#18212C,#121A23)}
+html[data-program="triphasic"] .cga-preflight{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-head h2{color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-head p{color:#AAB8C8}
+html[data-program="triphasic"] .cga-preflight-close{background:#18212C;color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-zone{background:#18212C}
+html[data-program="triphasic"] .cga-preflight-zone p{color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-endpoints,
+html[data-program="triphasic"] .cga-preflight-context-inner p,
+html[data-program="triphasic"] .cga-preflight-details summary{color:#AAB8C8}
+html[data-program="triphasic"] .cga-preflight-tags button{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-preflight-tags button[aria-pressed="true"]{background:#18212C;border-color:#FF601C;color:#F4F7FA;box-shadow:inset 0 0 0 1px #FF601C}
+html[data-program="triphasic"] .cga-preflight-start{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-preflight-skip{color:#AAB8C8}
+html[data-program="triphasic"] .cga-preflight-details{border-top-color:#384553}
+html[data-program="triphasic"] .cga-preflight :focus-visible,
+html[data-program="triphasic"] .cga-preflight-pill:focus-visible{outline-color:#269FD9}
+html[data-program="triphasic"] .phase-group{--phase-color:#FF601C;--phase-bg:#18212C}
+html[data-program="triphasic"] .phase-group[data-phase="strength"]{--phase-color:#45D18A;--phase-bg:#18212C}
+html[data-program="triphasic"] .phase-group[data-phase="power"]{--phase-color:#269FD9;--phase-bg:#18212C}
+html[data-program="triphasic"] .phase-group[data-phase="unloading"]{--phase-color:#AAB8C8;--phase-bg:#121A23}
+html[data-program="triphasic"] .phase-week{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .phase-week[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .momentum{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-program="triphasic"] .momentum-stat{background:#121A23;border-color:#384553}
+html[data-program="triphasic"] .momentum-stat strong{color:#F4F7FA}
+html[data-program="triphasic"] .momentum-stat small{color:#AAB8C8}
+html[data-program="triphasic"] .momentum-prs li strong{color:#090D13}
+html[data-program="triphasic"] .members-link{color:#269FD9}
