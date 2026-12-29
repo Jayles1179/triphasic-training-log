@@ -437,7 +437,7 @@ function fpSession(anchor,ctx,band){
   add(settings.gear.cables&&!low?weighted("fp-pallof","Cable Pallof press",n,8,true,false,"B",fpPair):core("B"),"accessory");
  }else{
   add(press(primary,reps,"A"),"main",true);add(row(primary,"A"));
-  add(low?body("fp-supported","Supported split squat",n,8,true,"B",fpPair):weighted("fp-lateral","Dumbbell lateral lunge",n,8,true,false,"B",fpPair),"accessory");
+  add(low?body("fp-supported","Supported split squat",n,8,true,"B",fpPair):weighted("fp-lateral","Dumbbell lateral lunge",n,8,true,true,"B",fpPair),"accessory");
   add(ham(n,"B"),"accessory");add(core("B"),"accessory");
  }
  if(!low) add(lift("fp-carry","Suitcase carry",n,30,"ft","Walk tall without leaning. Use one dumbbell; log distance per side. Rest 60 sec.",true,cap),"finisher");

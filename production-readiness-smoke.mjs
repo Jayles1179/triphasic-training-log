@@ -336,7 +336,7 @@ for(let i=0;i<guidePaths.length;i+=12) await Promise.all(guidePaths.slice(i,i+12
 const realisticGuides=guideManifest.entries.filter(entry=>entry.source==="original AI-generated photorealistic two-phase exercise demonstration");
 assert.ok(realisticGuides.length>0);
 for(const entry of realisticGuides) {
-  if(verifiedHolds.has(entry.exercise)) continue; // exact reviewed non-media hold only
+  if(verifiedHolds.has(entry.exercise)) continue; // safety holds are empty after the approved #111 replacement
   const realCard=vm.runInContext('exerciseInlineDemoHTML('+JSON.stringify(entry.exercise)+')',guidanceContext);
   if (realCard.includes('inline-demo--photoreal')) continue; // Tranche 1 reel supersedes the photo guide
   assert.ok(realCard.includes('/cga-photo-'+entry.slug+'.webp'),entry.exercise);
@@ -345,6 +345,7 @@ for(const entry of realisticGuides) {
 }
 log('LIVE REALISTIC EXERCISE CARDS: '+realisticGuides.filter(entry=>!verifiedHolds.has(entry.exercise)).length+' exact-name photo guides or primary reels verified');
 log('LIVE ORIGINAL GUIDE COVERAGE: '+originalGuideNames.length+' exact names, '+guidePaths.length+' unique first-party media assets byte-identical, '+verifiedHolds.size+' exact reviewed safety hold(s), zero unexpected missing guides');
+assert.equal(verifiedHolds.size,0,'No demonstration safety hold is expected after the approved #111 replacement');
 for(const name of verifiedHolds) log('LIVE SAFETY HOLD: '+name+' — technique-only, no media or external link');
 {
 }

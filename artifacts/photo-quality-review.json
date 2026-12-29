@@ -824,6 +824,126 @@
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8132049016",
       "width": 1200,
       "height": 600
+    },
+    {
+      "exercise": "Acceleration wall drive",
+      "slug": "acceleration-wall-drive-913ebb21",
+      "sha256": "88dc6a942a1da61a2592cd3c97434e843af25b774845473daec3f786fc0cdbcc",
+      "bytes": 70632,
+      "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8136618032; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
+    },
+    {
+      "exercise": "Heel tap dead bug",
+      "slug": "heel-tap-dead-bug-122f77ee",
+      "sha256": "220f876753334740bae89ffa82a7e97fde6366d03658eed72bfd09e886658d72",
+      "bytes": 62294,
+      "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8136618032; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
+    },
+    {
+      "exercise": "Bench-supported dumbbell row",
+      "slug": "bench-supported-dumbbell-row-878fe61a",
+      "sha256": "1951a6e93bca7727463b6741eecbdea279bc1cc516fb5d143eae2c245d548f17",
+      "bytes": 63908,
+      "note": "Claude exact-hash PASS. Lifts the #256 technique-only safety hold with this approved replacement; movement audit 8136618032; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
+    },
+    {
+      "exercise": "Goblet carry",
+      "slug": "goblet-carry-a1cf1199",
+      "sha256": "58f29a185961ed413e8908f3098ddeed5fac8a3215c8e4eaf2904233b9f5fb48",
+      "bytes": 53042,
+      "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8136618032; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137495661"
+    },
+    {
+      "exercise": "Band-resisted push-up",
+      "slug": "band-resisted-push-up-294c1d1a",
+      "sha256": "5e00194045d2caea26a46743de2d5b40985e54f7bdefd171eba1156b1474bd88",
+      "bytes": 21474,
+      "note": "Claude exact-hash PASS after the band path correction; one flat band across the shoulder blades; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8139359871"
+    },
+    {
+      "exercise": "Fast standing march",
+      "slug": "fast-standing-march-9b31eeaf",
+      "sha256": "a24f85dbc16d5658393847de70b3a061ce638f59db376a6e45e65a1e0a47b54d",
+      "bytes": 24850,
+      "note": "Claude exact-hash PASS. Side view with arm and leg swapping sides; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137396498"
+    },
+    {
+      "exercise": "Cable pushdown",
+      "slug": "cable-pushdown-ff0b2cd7",
+      "sha256": "11eafd0e78d371c05cca1dfc5d42006f923c4c5a1a60829b7f2fd6338ff6e655",
+      "bytes": 26850,
+      "note": "Claude exact-hash PASS. Bar travels from upper chest to thighs with elbows near the ribs; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8137396498"
+    },
+    {
+      "exercise": "Dumbbell lateral lunge",
+      "slug": "dumbbell-lateral-lunge-20021567",
+      "sha256": "1eabf5bb269ab834cc1fb023a080ca36c9bcb3c4d5ec84ca94adb2ec567514ea",
+      "bytes": 37322,
+      "note": "Claude exact-hash PASS. One dumbbell in each hand in both panels; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8167345868"
+    },
+    {
+      "exercise": "Suitcase carry",
+      "slug": "suitcase-carry-c4240900",
+      "sha256": "70a5b45678766b0589929e859aea61b6e9dcae8f09f046b27344646e021223fc",
+      "bytes": 24530,
+      "note": "Claude exact-hash PASS. One dumbbell in the same hand in both panels; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8167345868"
+    },
+    {
+      "exercise": "Walk-out burpee",
+      "slug": "walk-out-burpee-c4392282",
+      "sha256": "af6c898a3d90c7581478caf81bd0373dec3bd90807c892027851fb3842ba5f2e",
+      "bytes": 22716,
+      "note": "Claude exact-hash PASS. Hinge with palms and feet flat, then a straight plank with hands under the shoulders; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8167345868"
+    },
+    {
+      "exercise": "Mobility flow",
+      "slug": "mobility-flow-eeae4491",
+      "sha256": "7c0219f09fea8923d21fe2c504e614173884a6fb1ac859bd9d160b2c42c79b11",
+      "bytes": 22296,
+      "note": "Claude exact-hash PASS. Shows the half-kneeling hip-flexor reach, one of the six prescribed moves; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8167345868"
+    },
+    {
+      "exercise": "Supported single-leg balance reach",
+      "slug": "supported-single-leg-balance-reach-7884b8fe",
+      "sha256": "42ba439a70e73cdef2d8397d0be9ac57d2d8bd35d452658204d1e8f2c6d459b1",
+      "bytes": 23764,
+      "note": "Claude exact-hash PASS. Same standing leg, support hand and chair in both panels; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8167345868"
+    },
+    {
+      "exercise": "Alactic treadmill sprints",
+      "slug": "alactic-treadmill-sprints-382bd4e3",
+      "sha256": "6c6cbc132fb63208b077fef5bdd0dfc06b81fab5afb42cd80decf173bf554c38",
+      "bytes": 29254,
+      "note": "Claude exact-hash PASS. Stride changes sides with opposite arms and hands off the rails; treadmill grade cue added; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8167345868"
+    },
+    {
+      "exercise": "Brisk walking intervals",
+      "slug": "brisk-walking-intervals-dc05d5dd",
+      "sha256": "5d747f88db6139a874930239ed7f5f34ebc45846dc45354fabeda595294532e4",
+      "bytes": 23288,
+      "note": "Claude exact-hash PASS. Near leg leads then trails with the opposite arm and one foot always down; treadmill grade cue added; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8167345868"
+    },
+    {
+      "exercise": "Lateral two-foot hop and stick",
+      "slug": "lateral-two-foot-hop-and-stick-e33a7189",
+      "sha256": "c91dc88059ced053ea17485827f21db0e764b03f5b024756a50a071d527383c5",
+      "bytes": 41422,
+      "note": "Claude exact-hash PASS on the corrected file. Background streaks removed with athlete and pose unchanged; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8174811019"
     }
   ],
   "rejected": [
@@ -850,10 +970,6 @@
   ],
   "remaining_procedural": [
     {
-      "exercise": "Acceleration wall drive",
-      "slug": "acceleration-wall-drive-913ebb21"
-    },
-    {
       "exercise": "Aerobic run–walk",
       "slug": "aerobic-runwalk-cc51f345"
     },
@@ -872,10 +988,6 @@
     {
       "exercise": "Alactic rowing sprints + steady row",
       "slug": "alactic-rowing-sprints-steady-row-962e9185"
-    },
-    {
-      "exercise": "Alactic treadmill sprints",
-      "slug": "alactic-treadmill-sprints-382bd4e3"
     },
     {
       "exercise": "Alactic treadmill sprints + steady walk",
@@ -910,10 +1022,6 @@
       "slug": "band-assisted-pull-up-8baa1c5e"
     },
     {
-      "exercise": "Band-resisted push-up",
-      "slug": "band-resisted-push-up-294c1d1a"
-    },
-    {
       "exercise": "Banded abduction",
       "slug": "banded-abduction-c8b0761b"
     },
@@ -940,10 +1048,6 @@
     {
       "exercise": "Below-knee hang power clean",
       "slug": "below-knee-hang-power-clean-4ce5359f"
-    },
-    {
-      "exercise": "Bench-supported dumbbell row",
-      "slug": "bench-supported-dumbbell-row-878fe61a"
     },
     {
       "exercise": "Benchmark — broad jump",
@@ -1018,10 +1122,6 @@
       "slug": "brisk-walk-bodyweight-squats-1ac8529e"
     },
     {
-      "exercise": "Brisk walking intervals",
-      "slug": "brisk-walking-intervals-dc05d5dd"
-    },
-    {
       "exercise": "Broad jump",
       "slug": "broad-jump-2e48b517"
     },
@@ -1052,10 +1152,6 @@
     {
       "exercise": "Cable lift",
       "slug": "cable-lift-8845a2e1"
-    },
-    {
-      "exercise": "Cable pushdown",
-      "slug": "cable-pushdown-ff0b2cd7"
     },
     {
       "exercise": "Cable reverse fly",
@@ -1124,10 +1220,6 @@
     {
       "exercise": "Dumbbell hang high pull",
       "slug": "dumbbell-hang-high-pull-2e5c289b"
-    },
-    {
-      "exercise": "Dumbbell lateral lunge",
-      "slug": "dumbbell-lateral-lunge-20021567"
     },
     {
       "exercise": "Dumbbell lateral step-up",
@@ -1242,10 +1334,6 @@
       "slug": "fast-squat-to-calf-raise-f5718db3"
     },
     {
-      "exercise": "Fast standing march",
-      "slug": "fast-standing-march-9b31eeaf"
-    },
-    {
       "exercise": "Fast wall push-up",
       "slug": "fast-wall-push-up-f2d5eae6"
     },
@@ -1264,10 +1352,6 @@
     {
       "exercise": "Gentle treadmill walk",
       "slug": "gentle-treadmill-walk-6148f93f"
-    },
-    {
-      "exercise": "Goblet carry",
-      "slug": "goblet-carry-a1cf1199"
     },
     {
       "exercise": "Goblet lateral lunge",
@@ -1334,10 +1418,6 @@
       "slug": "heel-tap-20e12904"
     },
     {
-      "exercise": "Heel tap dead bug",
-      "slug": "heel-tap-dead-bug-122f77ee"
-    },
-    {
       "exercise": "Heel walk",
       "slug": "heel-walk-4903779c"
     },
@@ -1394,10 +1474,6 @@
       "slug": "lateral-step-overs-5fec62d6"
     },
     {
-      "exercise": "Lateral two-foot hop and stick",
-      "slug": "lateral-two-foot-hop-and-stick-e33a7189"
-    },
-    {
       "exercise": "Light suitcase carry",
       "slug": "light-suitcase-carry-8bebcda4"
     },
@@ -1436,10 +1512,6 @@
     {
       "exercise": "Medicine-ball wall throw",
       "slug": "medicine-ball-wall-throw-1f001da0"
-    },
-    {
-      "exercise": "Mobility flow",
-      "slug": "mobility-flow-eeae4491"
     },
     {
       "exercise": "Mountain climbers",
@@ -1862,10 +1934,6 @@
       "slug": "step-ups-engine-7ee4db3e"
     },
     {
-      "exercise": "Suitcase carry",
-      "slug": "suitcase-carry-c4240900"
-    },
-    {
       "exercise": "Suitcase march",
       "slug": "suitcase-march-f002f9f1"
     },
@@ -1900,10 +1968,6 @@
     {
       "exercise": "Supported reverse lunge",
       "slug": "supported-reverse-lunge-ce6d4438"
-    },
-    {
-      "exercise": "Supported single-leg balance reach",
-      "slug": "supported-single-leg-balance-reach-7884b8fe"
     },
     {
       "exercise": "Supported single-leg stance",
@@ -1968,10 +2032,6 @@
     {
       "exercise": "Tuck jump",
       "slug": "tuck-jump-72737802"
-    },
-    {
-      "exercise": "Walk-out burpee",
-      "slug": "walk-out-burpee-c4392282"
     },
     {
       "exercise": "Wall balls + row",
