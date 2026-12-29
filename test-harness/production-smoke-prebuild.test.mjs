@@ -113,20 +113,20 @@ test('parallel harness consumes prebuilt bundle; atomic publication never expose
 });
 
 
-test('#256 exact held demo, manifest inventory, and served bytes remain fail-closed',async()=>{
+test('#256 lifted hold: manifest inventory and served bytes remain fail-closed',async()=>{
   const video=assets['/exercise-videos.js'];
   const context=source=>{const ctx=vm.createContext({console,URLSearchParams});vm.runInContext(source,ctx);return ctx;};
   const manifest=JSON.parse(await readFile(new URL('../artifacts/missing-demos.json',import.meta.url),'utf8'));
   const actual=verifyGuideCatalog(context(video),assets,manifest.entries);
-  assert.equal(actual.verifiedHolds.size,1);
-  assert.ok(actual.verifiedHolds.has('Bench-supported dumbbell row'));
+  assert.equal(actual.verifiedHolds.size,0);
+  assert.ok(actual.guidePaths.includes('/cga-photo-bench-supported-dumbbell-row-878fe61a.webp'));
   const missing=video.replace(/^  "Acceleration wall drive": \{[^\n]+\},\n/m,'');
   assert.notEqual(missing,video);
   assert.throws(()=>verifyGuideCatalog(context(missing),assets,manifest.entries),/guide count differs/);
   assert.throws(()=>verifyGuideCatalog(context(missing),{...assets,'/exercise-videos.js':missing},manifest.entries),/missing manifest guide/);
-  const unheld=video.replace(/const exerciseDemoHolds = Object.freeze\(\{[\s\S]*?\}\);/,'const exerciseDemoHolds = Object.freeze({});');
-  assert.notEqual(unheld,video);
-  assert.throws(()=>verifyGuideCatalog(context(unheld),assets,manifest.entries),/reviewed safety hold removed/);
+  const withHold=video.replace('const exerciseDemoHolds = Object.freeze({});','const exerciseDemoHolds = Object.freeze({"Bench-supported dumbbell row":"unreviewed"});');
+  assert.notEqual(withHold,video);
+  assert.throws(()=>verifyGuideCatalog(context(withHold),assets,manifest.entries),/Unreviewed demonstration hold/);
   const path=actual.guidePaths.find(path=>path.endsWith('.webp'));
   const exact=await readFile(new URL('../production-source/web'+path,import.meta.url)).catch(error=>{
     if(error.code!=='ENOENT')throw error;
@@ -135,7 +135,9 @@ test('#256 exact held demo, manifest inventory, and served bytes remain fail-clo
   const ok=new Response(exact,{headers:{'Content-Type':'image/webp'}});
   verifyGuideAsset(path,ok,exact,exact);
   assert.throws(()=>verifyGuideAsset(path,new Response(null,{status:404}),Buffer.alloc(0),exact));
-  assert.throws(()=>verifyGuideAsset(path,ok,Buffer.from('wrong bytes'),exact));
+  // Use tiny buffers for the byte-mismatch case: a full-size Buffer diff in
+  // assert.deepEqual can exhaust memory when a large asset differs.
+  assert.throws(()=>verifyGuideAsset(path,new Response(Buffer.from('served'),{headers:{'Content-Type':'image/webp'}}),Buffer.from('served'),Buffer.from('expected')));
   assert.throws(()=>verifyGuideAsset(path,new Response(exact,{headers:{'Content-Type':'text/plain'}}),exact,exact));
 });
 

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {assertDemoOrKnownHold} from './test-harness/known-demo-hold-contract.mjs';
 
 // The actual build embeds its Workers Assets map as a JSON literal. Read only
 // the map (never evaluate the Worker) to bind deployed versions to this build.
@@ -101,25 +100,18 @@ export function verifyGuideCatalog(context,builtAssets,manifestEntries=[]) {
   assert.equal(originalGuideNames.length,expectedNames.length,'Served guide count differs from built source inventory');
   assert.deepEqual([...originalGuideNames].sort(),[...expectedNames].sort(),'Served guide names differ from built source inventory');
   const heldNames=Object.keys(api.exerciseDemoHolds);
-  // The identified unsafe bytes must not be exposed by simply clearing a flag.
-  // A future replacement requires independent exact-asset approval AND an
-  // explicit update of this smoke contract in that reviewed replacement PR.
-  assert.deepEqual(heldNames,['Bench-supported dumbbell row'],'Unreviewed demonstration hold or reviewed safety hold removed before approved replacement');
+  // The #256 Bench-supported dumbbell row hold was lifted with the independently
+  // approved replacement image. No guide may be held now; every exact guide
+  // must expose its reviewed photo or photoreal media.
+  assert.deepEqual(heldNames,[],'Unreviewed demonstration hold present after the approved replacement');
   const verifiedHolds=new Set();
   const uniqueGuidePaths=new Set();
   for(const name of originalGuideNames) {
     const html=api.exerciseInlineDemoHTML(name);
     assert.doesNotMatch(html,/External video|youtube/);
     const path=api.exerciseVideoURL(name);
-    if(path===null) {
-      // Only the positive exact #111/#256 hold contract permits a null path.
-      assert.ok(name==='Bench-supported dumbbell row'&&api.exerciseDemoHeld(name),name+': missing demonstration path');
-      assertDemoOrKnownHold(api,name);
-      verifiedHolds.add(name);
-      continue;
-    }
     assert.ok(!api.exerciseDemoHeld(name),name+': held demonstration still exposes media');
-    assert.equal(typeof path,'string',name+': invalid demonstration path');
+    assert.equal(typeof path,'string',name+': missing demonstration path');
     if(path.startsWith('/cga-photoreal-')) {
       assert.match(path,/^\/cga-photoreal-[a-z0-9-]+\.mp4$/,name);
       assert.match(html,/inline-demo--photoreal/,name);
