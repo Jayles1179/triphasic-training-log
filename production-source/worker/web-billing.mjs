@@ -12,6 +12,8 @@
 const WEB_PRICE_USD = 7.99;
 const WEB_TRIAL_DAYS = 7;
 const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
+// A hosted Checkout Session cannot stay open longer than 24 hours.
+const WEB_CHECKOUT_SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function webBillingConfig(env) {
   const secretKey = typeof env.STRIPE_SECRET_KEY === "string" ? env.STRIPE_SECRET_KEY.trim() : "";
@@ -62,6 +64,13 @@ async function ensureWebBilling(env) {
     `CREATE TABLE IF NOT EXISTS web_trial_claims (
       user_id TEXT PRIMARY KEY,
       claimed_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS web_checkout_attempts (
+      user_id TEXT PRIMARY KEY,
+      attempt_key TEXT NOT NULL,
+      session_id TEXT,
+      session_url TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS web_billing_events (
       event_id TEXT PRIMARY KEY,
       event_type TEXT NOT NULL,
@@ -131,6 +140,9 @@ function webSubscriptionState(row, now = Date.now()) {
   const trialEnd = Number(row.trial_end ?? 0);
   if (status === "past_due" || status === "unpaid") return "billing_retry";
   if (status === "canceled" || status === "incomplete_expired") {
+    // A failed payment keeps training closed even if a cancellation event
+    // still carries the old period end.
+    if (status === "incomplete_expired" || row.payment_failed_at) return "expired";
     return periodEnd > now ? "cancelled_active" : "expired";
   }
   if (status === "incomplete") return "billing_retry";
@@ -202,11 +214,20 @@ async function webTrialEligible(env, userId) {
   return !claimed;
 }
 
-async function webBillingPublic(env, userId) {
+async function webBillingPublic(env, userId, options = {}) {
   const config = webBillingConfig(env);
   if (!config.enabled) return {enabled:false};
   const conflict = await webMembershipConflict(env, userId);
   const trialEligible = await webTrialEligible(env, userId);
+  let blockedBy = conflict;
+  if (!blockedBy && options.checkCheckout) {
+    try {
+      const inspection = await inspectRecentCheckoutSessions(env, userId);
+      if (inspection.confirming) blockedBy = "PAYMENT_CONFIRMING";
+    } catch {
+      blockedBy = "CHECKOUT_UNAVAILABLE";
+    }
+  }
   const active = await env.DB.prepare(
     "SELECT * FROM web_subscriptions WHERE user_id = ? AND duplicate_of IS NULL ORDER BY current_period_end DESC")
     .bind(userId).all();
@@ -215,7 +236,7 @@ async function webBillingPublic(env, userId) {
   return {
     enabled:true, provider:"stripe", mode:"test",
     priceUsd:WEB_PRICE_USD, trialDays:WEB_TRIAL_DAYS,
-    trialEligible, canStart:!conflict, blockedBy:conflict ?? null,
+    trialEligible, canStart:!blockedBy, blockedBy:blockedBy ?? null,
     hasSubscription:active.results.length > 0,
     canManage:active.results.length > 0,
     canCancel:current ? webCancelAvailable(current, currentState) : false,
@@ -470,6 +491,12 @@ async function processStripeEvent(env, event, created) {
     await upsertStripeSubscription(env, {status, trial_start:trialStart, trial_end:trialEnd,
       current_period_end:periodEnd, cancel_at_period_end:cancelAtPeriodEnd, customer:object.customer,
       metadata:object.metadata, trial_used:everTrial}, subscriptionId, userId, priceId, created, now, null);
+    // A newer Stripe update that says active clears an older failed-payment
+    // marker even when the older invoice.paid event was dropped as stale.
+    if (status === "active") {
+      await env.DB.prepare("UPDATE web_subscriptions SET payment_failed_at = NULL WHERE stripe_subscription_id = ?")
+        .bind(subscriptionId).run();
+    }
     if (userId && everTrial && status === "trialing") {
       await env.DB.prepare("INSERT OR IGNORE INTO web_trial_claims (user_id, claimed_at) VALUES (?, ?)").bind(userId, now).run();
     }
@@ -599,6 +626,68 @@ async function upsertStripeSubscription(env, object, subscriptionId, userId, pri
 }
 
 // ---- Checkout, consent screen, portal and cancellation -------------------
+function webCheckoutSessionTooOld(createdAt, now = Date.now()) {
+  const created = Date.parse(String(createdAt ?? ""));
+  return Number.isFinite(created) && now - created >= WEB_CHECKOUT_SESSION_MAX_AGE_MS;
+}
+async function recentCheckoutSessionRows(env, userId) {
+  const {results} = await env.DB.prepare(`SELECT detail, MAX(created_at) AS created_at FROM web_billing_audit
+      WHERE user_id = ? AND action = 'checkout.session.created' AND detail IS NOT NULL
+      GROUP BY detail ORDER BY MAX(id) DESC LIMIT 100`).bind(userId).all();
+  return results.filter(row => String(row.detail ?? "").startsWith("cs_"));
+}
+// Read the recent Checkout sessions this account started. A still-open
+// session is reused for a double submission; a completed session whose
+// subscription has not reached our webhook yet means payment is confirming.
+async function inspectRecentCheckoutSessions(env, userId, now = Date.now()) {
+  const rows = await recentCheckoutSessionRows(env, userId);
+  let openSession = null;
+  let confirming = false;
+  for (const row of rows) {
+    if (webCheckoutSessionTooOld(row.created_at, now)) continue;
+    let session;
+    try {
+      session = await stripeRequest(env, "GET", `/v1/checkout/sessions/${encodeURIComponent(String(row.detail))}`);
+    } catch (error) {
+      if (error?.stripeStatus === 404) continue;
+      throw error;
+    }
+    if (session?.status === "open") {
+      if (!openSession && session.id) openSession = session;
+      continue;
+    }
+    if (session?.status === "complete") {
+      const subscriptionId = typeof session.subscription === "string" ? session.subscription
+        : session.subscription?.id ?? null;
+      const recorded = subscriptionId ? await stripeSubscriptionRow(env, subscriptionId) : null;
+      if (!recorded) confirming = true;
+    }
+  }
+  return {openSession, confirming};
+}
+// The Checkout attempt lives in D1 so simultaneous requests (even on
+// different Worker isolates) use the same Stripe Idempotency-Key. A new key is
+// started only after a Stripe error, an expired session or a closed old one.
+async function webCheckoutAttempt(env, userId) {
+  const now = new Date().toISOString();
+  await env.DB.prepare(`INSERT OR IGNORE INTO web_checkout_attempts
+      (user_id, attempt_key, session_id, session_url, created_at, updated_at) VALUES (?, ?, NULL, NULL, ?, ?)`)
+    .bind(userId, "checkout-" + crypto.randomUUID(), now, now).run();
+  return env.DB.prepare("SELECT * FROM web_checkout_attempts WHERE user_id = ?").bind(userId).first();
+}
+async function rotateWebCheckoutAttempt(env, userId) {
+  const now = new Date().toISOString();
+  const attemptKey = "checkout-" + crypto.randomUUID();
+  await env.DB.prepare(`INSERT INTO web_checkout_attempts (user_id, attempt_key, session_id, session_url, created_at, updated_at)
+      VALUES (?, ?, NULL, NULL, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET attempt_key = excluded.attempt_key, session_id = NULL, session_url = NULL, updated_at = excluded.updated_at`)
+    .bind(userId, attemptKey, now, now).run();
+  return attemptKey;
+}
+async function recordWebCheckoutAttemptSession(env, userId, sessionId, sessionUrl) {
+  await env.DB.prepare("UPDATE web_checkout_attempts SET session_id = ?, session_url = ?, updated_at = ? WHERE user_id = ?")
+    .bind(sessionId, sessionUrl, new Date().toISOString(), userId).run();
+}
 async function appWebCheckout(request, env, row, url) {
   const config = webBillingConfig(env);
   if (!config.enabled) return json({error:"Web membership is not available yet.", code:"BILLING_UNAVAILABLE"}, 503);
@@ -606,12 +695,48 @@ async function appWebCheckout(request, env, row, url) {
   if (row.age_eligible !== 1) return json({error:"Confirm you are 18 or older before starting a membership.", code:"AGE_ELIGIBILITY_REQUIRED"}, 403);
   const login = await env.DB.prepare("SELECT email FROM app_logins WHERE user_id = ?").bind(row.user_id).first();
   if (!login?.email) return json({error:"Use an email account to start a web membership."}, 400);
+  const origin = typeof env.WEB_PUBLIC_ORIGIN === "string" && /^https:\/\//.test(env.WEB_PUBLIC_ORIGIN)
+    ? env.WEB_PUBLIC_ORIGIN.replace(/\/+$/, "") : url.origin;
   const conflict = await webMembershipConflict(env, row.user_id);
   if (conflict === "APPLE_MEMBERSHIP_ACTIVE") return json({error:"Your Apple membership is already active.", code:"APPLE_MEMBERSHIP_ACTIVE"}, 409);
   if (conflict === "WEB_MEMBERSHIP_ACTIVE") return json({error:"You already have a web membership.", code:"WEB_MEMBERSHIP_ACTIVE"}, 409);
   const trialEligible = await webTrialEligible(env, row.user_id);
-  const origin = typeof env.WEB_PUBLIC_ORIGIN === "string" && /^https:\/\//.test(env.WEB_PUBLIC_ORIGIN)
-    ? env.WEB_PUBLIC_ORIGIN.replace(/\/+$/, "") : url.origin;
+  const attempt = await webCheckoutAttempt(env, row.user_id);
+  let inspection;
+  try { inspection = await inspectRecentCheckoutSessions(env, row.user_id); }
+  catch { return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502); }
+  if (inspection.confirming) {
+    return json({error:"Your payment is being confirmed. Refresh in a moment to see your membership.", code:"CHECKOUT_CONFIRMING"}, 409);
+  }
+  if (inspection.openSession) {
+    const open = inspection.openSession;
+    const openUrl = (typeof open.url === "string" && open.url) ? open.url
+      : (attempt?.session_id === open.id ? attempt.session_url : null);
+    if (!openUrl) return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
+    return json({url:openUrl, sessionId:open.id, priceUsd:config.priceUsd, trialDays:trialEligible ? config.trialDays : 0, trialEligible});
+  }
+  let attemptKey = attempt?.attempt_key ?? null;
+  if (attempt?.session_id) {
+    let prior = null;
+    try {
+      prior = await stripeRequest(env, "GET", `/v1/checkout/sessions/${encodeURIComponent(attempt.session_id)}`);
+    } catch (error) {
+      if (error?.stripeStatus !== 404) return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
+    }
+    const priorUrl = (typeof prior?.url === "string" && prior.url) ? prior.url : attempt.session_url;
+    if (prior?.status === "open" && prior?.id && typeof priorUrl === "string" && priorUrl) {
+      return json({url:priorUrl, sessionId:prior.id, priceUsd:config.priceUsd, trialDays:trialEligible ? config.trialDays : 0, trialEligible});
+    }
+    if (prior?.status === "complete") {
+      const subscriptionId = typeof prior.subscription === "string" ? prior.subscription : prior.subscription?.id ?? null;
+      const recorded = subscriptionId ? await stripeSubscriptionRow(env, subscriptionId) : null;
+      if (!recorded) {
+        return json({error:"Your payment is being confirmed. Refresh in a moment to see your membership.", code:"CHECKOUT_CONFIRMING"}, 409);
+      }
+    }
+    attemptKey = await rotateWebCheckoutAttempt(env, row.user_id);
+  }
+  if (!attemptKey) attemptKey = await rotateWebCheckoutAttempt(env, row.user_id);
   const entries = [
     ["mode", "subscription"],
     ["success_url", `${origin}/subscribe?returned=1`],
@@ -626,14 +751,18 @@ async function appWebCheckout(request, env, row, url) {
     ["allow_promotion_codes", "false"]
   ];
   if (trialEligible) entries.push(["subscription_data[trial_period_days]", String(config.trialDays)]);
-  const idempotencyKey = "checkout-" + await sha256B64(`${row.user_id}:${trialEligible}:${config.priceId}`);
   let session;
   try {
-    session = await stripeRequest(env, "POST", "/v1/checkout/sessions", entries, idempotencyKey);
+    session = await stripeRequest(env, "POST", "/v1/checkout/sessions", entries, attemptKey);
   } catch (error) {
+    try { await rotateWebCheckoutAttempt(env, row.user_id); } catch { /* keep the key if D1 is unavailable */ }
     return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
   }
-  if (!session?.url || !session?.id) return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
+  if (!session?.url || !session?.id) {
+    try { await rotateWebCheckoutAttempt(env, row.user_id); } catch { /* keep the key if D1 is unavailable */ }
+    return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
+  }
+  await recordWebCheckoutAttemptSession(env, row.user_id, session.id, session.url);
   await webAudit(env, "checkout.session.created", row.user_id, session.subscription ?? null, session.id);
   return json({url:session.url, sessionId:session.id, priceUsd:config.priceUsd, trialDays:trialEligible ? config.trialDays : 0, trialEligible});
 }
@@ -676,12 +805,16 @@ async function appWebCancel(request, env, row, url) {
   if (!sub) return json({error:"No web membership was found for this account.", code:"NO_WEB_MEMBERSHIP"}, 404);
   const now = Date.now();
   const state = webSubscriptionState(sub, now);
-  if (state === "refunded" || state === "disputed") {
+  const failureState = state === "billing_retry" && ["past_due", "unpaid"].includes(String(sub.status ?? ""));
+  if (state === "refunded" || state === "disputed" || failureState) {
     if (!webStripeOpen(sub)) {
       return json({cancelled:true, cancelAtPeriodEnd:true, state, accessUntil:null});
     }
     // Refunded and disputed subscriptions can still be open at Stripe and
-    // renew. Stop them immediately, as deletion does.
+    // renew. A past_due or unpaid subscription can still collect the overdue
+    // amount at the period end. Stop all of them immediately, as deletion does.
+    // An incomplete subscription (also shown as billing_retry) keeps the
+    // cancel-at-period-end path because the member may just have paid.
     try {
       await stripeRequest(env, "DELETE", `/v1/subscriptions/${encodeURIComponent(sub.stripe_subscription_id)}`);
     } catch (error) {
@@ -689,15 +822,26 @@ async function appWebCancel(request, env, row, url) {
         return json({error:"Cancellation could not be confirmed. Try again or use Manage membership.", code:"CANCEL_FAILED"}, 502);
       }
     }
-    await env.DB.prepare(`UPDATE web_subscriptions SET status = 'canceled', cancel_at_period_end = 1,
-        canceled_at = COALESCE(canceled_at, ?), updated_at = ? WHERE stripe_subscription_id = ?`)
-      .bind(Math.floor(Date.now() / 1000), new Date().toISOString(), sub.stripe_subscription_id).run();
+    if (failureState) {
+      // Mark the failed-payment state here too: a past_due update can arrive
+      // before the invoice.payment_failed event, or that event may not arrive.
+      // Training stays paused after a later cancelled event with a future end.
+      await env.DB.prepare(`UPDATE web_subscriptions SET status = 'canceled', cancel_at_period_end = 1,
+          payment_failed_at = COALESCE(payment_failed_at, ?), canceled_at = COALESCE(canceled_at, ?), updated_at = ?,
+          current_period_end = CASE WHEN current_period_end IS NULL OR current_period_end > ? THEN ? ELSE current_period_end END
+          WHERE stripe_subscription_id = ?`)
+        .bind(Math.floor(now / 1000), Math.floor(now / 1000), new Date(now).toISOString(), now, now, sub.stripe_subscription_id).run();
+    } else {
+      await env.DB.prepare(`UPDATE web_subscriptions SET status = 'canceled', cancel_at_period_end = 1,
+          canceled_at = COALESCE(canceled_at, ?), updated_at = ? WHERE stripe_subscription_id = ?`)
+        .bind(Math.floor(now / 1000), new Date(now).toISOString(), sub.stripe_subscription_id).run();
+    }
     await webAudit(env, "membership.cancel.requested", row.user_id, sub.stripe_subscription_id, "immediate");
     const refreshed = await stripeSubscriptionRow(env, sub.stripe_subscription_id);
     return json({cancelled:true, cancelAtPeriodEnd:true, state:webSubscriptionState(refreshed, now), accessUntil:null});
   }
   if (state === "cancelled_active" || sub.cancel_at_period_end) {
-    const accessUntil = state === "billing_retry" || !WEB_ENTITLED_STATES.has(state) || !sub.current_period_end
+    const accessUntil = !WEB_ENTITLED_STATES.has(state) || !sub.current_period_end
       ? null : new Date(Number(sub.current_period_end)).toISOString();
     return json({cancelled:true, cancelAtPeriodEnd:true, state, accessUntil});
   }
@@ -735,10 +879,12 @@ async function appWebCancel(request, env, row, url) {
 async function expireOpenCheckoutSessionsForDeletion(env, userId) {
   const config = webBillingConfig(env);
   await ensureWebBilling(env);
-  const {results} = await env.DB.prepare(`SELECT detail FROM web_billing_audit
-      WHERE user_id = ? AND action = 'checkout.session.created' AND detail IS NOT NULL
-      GROUP BY detail ORDER BY MAX(id) DESC LIMIT 100`).bind(userId).all();
-  const ids = results.map(row => String(row.detail ?? "")).filter(id => id.startsWith("cs_"));
+  const now = Date.now();
+  const rows = await recentCheckoutSessionRows(env, userId);
+  // Skip sessions too old to be open: with billing off, a Checkout Session
+  // from weeks ago must never block account deletion for good.
+  const ids = rows.map(row => String(row.detail ?? ""))
+    .filter((id, index) => !webCheckoutSessionTooOld(rows[index].created_at, now));
   if (!ids.length) return {ok:true, expired:0};
   if (!config.enabled) {
     return {ok:false, response:json({error:"Your open checkout could not be expired automatically. Contact CGA Support before deleting your account.", code:"WEB_CANCEL_REQUIRED"}, 409)};
@@ -747,12 +893,16 @@ async function expireOpenCheckoutSessionsForDeletion(env, userId) {
   for (const id of new Set(ids)) {
     let session;
     try { session = await stripeRequest(env, "GET", `/v1/checkout/sessions/${encodeURIComponent(id)}`); }
-    catch {
+    catch (error) {
+      // A 404 means Stripe no longer has this session (for example after a
+      // key change): treat it as gone and continue deletion.
+      if (error?.stripeStatus === 404) continue;
       return {ok:false, response:json({error:"Your open checkout could not be expired right now. Nothing was deleted — try again or contact CGA Support.", code:"WEB_CANCEL_FAILED"}, 409)};
     }
     if (session?.status !== "open") continue;
     try { await stripeRequest(env, "POST", `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`); }
-    catch {
+    catch (error) {
+      if (error?.stripeStatus === 404) continue;
       return {ok:false, response:json({error:"Your open checkout could not be expired right now. Nothing was deleted — try again or contact CGA Support.", code:"WEB_CANCEL_FAILED"}, 409)};
     }
     expired++;
@@ -823,7 +973,9 @@ function webConsentBody({ membership, publicInfo, returned = false, canceled = f
     <li>After the trial, your membership renews automatically every month at $${WEB_PRICE_USD.toFixed(2)} (USD) unless you cancel.</li>
     <li>Cancel any time online: Profile → Manage / Cancel membership in the app, or on this page. Cancelling is as easy as joining and keeps access until the end of the period you paid for. No cancellation fee.</li>
     <li>Payment is handled by Stripe hosted Checkout. CGA Athletics never sees or stores your card details.</li></ul></div>
-    ${publicInfo?.blockedBy === "APPLE_MEMBERSHIP_ACTIVE" ? '<div class="card"><p>Your Apple membership is already active, so a second web membership is not offered.</p></div>' :
+    ${publicInfo?.blockedBy === "PAYMENT_CONFIRMING" ? '<div class="card"><p>Your payment is being confirmed. Refresh in a moment to see your membership.</p></div>' :
+      publicInfo?.blockedBy === "CHECKOUT_UNAVAILABLE" ? '<div class="card"><p>Checkout is temporarily unavailable. Try again.</p></div>' :
+      publicInfo?.blockedBy === "APPLE_MEMBERSHIP_ACTIVE" ? '<div class="card"><p>Your Apple membership is already active, so a second web membership is not offered.</p></div>' :
       publicInfo?.blockedBy === "WEB_MEMBERSHIP_ACTIVE" ? '<div class="card"><p>You already have a web membership. Manage or cancel it in Profile.</p></div>' :
       '<form method="post" action="/subscribe"><button type="submit">Continue to secure checkout</button></form><p>By continuing you agree to the <a href="https://cgaathletics.fit/terms">Terms</a> and <a href="https://cgaathletics.fit/subscription">Subscription terms</a>.</p>'}`;
 }
@@ -843,7 +995,7 @@ async function webBillingRoutes(request, env, url) {
     if (!row) return Response.redirect(new URL("/signin", url), 303);
     if (request.method === "GET" || request.method === "HEAD") {
       const membership = await membershipFor(env, row.user_id);
-      const publicInfo = await webBillingPublic(env, row.user_id);
+      const publicInfo = await webBillingPublic(env, row.user_id, {checkCheckout:true});
       const body = webConsentBody({membership, publicInfo, returned:url.searchParams.get("returned") === "1", canceled:url.searchParams.get("canceled") === "1"});
       return new Response(request.method === "HEAD" ? null : webConsentPage({title:"Manage your membership", body}), {headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
     }
@@ -855,7 +1007,7 @@ async function webBillingRoutes(request, env, url) {
       let message = "Checkout is temporarily unavailable. Try again.";
       try { message = (await checkout.clone().json())?.error ?? message; } catch {}
       const membership = await membershipFor(env, row.user_id);
-      const publicInfo = await webBillingPublic(env, row.user_id);
+      const publicInfo = await webBillingPublic(env, row.user_id, {checkCheckout:true});
       return new Response(webConsentPage({title:"Manage your membership", body:webConsentBody({membership, publicInfo, error:message})}), {status:checkout.status, headers:{...responseHeaders, "Content-Type":"text/html; charset=utf-8"}});
     }
     const data = await checkout.json();

@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS web_trial_claims (
   user_id TEXT PRIMARY KEY,
   claimed_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS web_checkout_attempts (
+  user_id TEXT PRIMARY KEY,
+  attempt_key TEXT NOT NULL,
+  session_id TEXT,
+  session_url TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS web_billing_events (
   event_id TEXT PRIMARY KEY,
   event_type TEXT NOT NULL,
