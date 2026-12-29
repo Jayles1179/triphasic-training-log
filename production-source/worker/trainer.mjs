@@ -32,7 +32,9 @@ function trainerWorkoutSummary(program, key, entry, kind, screening) {
   const minutes = Number(entry.duration ?? entry.minutes) || (elapsed > 0 ? Math.max(1, Math.round(elapsed / 60000)) : 0);
   const rpeLimit = trainerPrescribedRpeLimit(program, key, entry, screening);
   const exercises = Object.entries(entry.sets ?? {}).flatMap(([id, rows]) => {
-    const sets = Object.values(rows ?? {}).filter(row => row?.value !== "" && numeric(row?.value))
+    const sets = Object.values(rows ?? {}).filter(row =>
+      !row?.skipped && (row?.done === true || (entry.finished && row?.done !== false)) &&
+      row?.value !== "" && numeric(row?.value))
       .map(row => ({value:row.value, load:row.load ?? "", rpe:row.rpe ?? "",
         cap:trainerSavedRpeLimit(row) ?? rpeLimit}));
     return sets.length ? [{id, cap:rpeLimit, sets}] : [];
