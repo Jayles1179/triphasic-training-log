@@ -277,7 +277,8 @@ test("real Chromium 375 and 390: conflict review wraps full summaries, one row p
         const [keepServer,keep,apply]=buttons;
         if(keep&&apply){await reveal(keep);keep.click();if(apply.disabled)errors.push('Keep device version did not enable Apply');}
         if(keepServer&&apply){await reveal(keepServer);keepServer.click();if(apply.disabled)errors.push('Keep server version did not enable Apply');}
-        const theme=document.documentElement.getAttribute('data-program')??'dark';
+        const rawProgram=document.documentElement.getAttribute('data-program');
+        const theme=(!rawProgram||rawProgram==='triphasic')?'dark':rawProgram;
         if(theme!==${JSON.stringify(expectedTheme)})errors.push('wrong theme '+theme);
         return {errors,W,H,theme,panelBox:{left:pr.left,top:pr.top,width:pr.width,height:pr.height},buttons:labels};
       })()`);
@@ -289,7 +290,7 @@ test("real Chromium 375 and 390: conflict review wraps full summaries, one row p
     await cdp("Network.clearBrowserCookies");
     await cdp("Page.navigate", {url: origin + "/"});
     await waitFor("app shell at 320", async () => (await evaluate("document.readyState")) === "complete" &&
-      await evaluate("!!document.querySelector('#journal-status') && !document.documentElement.hasAttribute('data-program')"));
+      await evaluate("!!document.querySelector('#journal-status') && (!document.documentElement.hasAttribute('data-program') || document.documentElement.getAttribute('data-program')==='triphasic')"));
     await evaluate(`(()=>{localStorage.setItem(${JSON.stringify(cacheKey)}, ${JSON.stringify(JSON.stringify(cache))});return true;})()`);
     await cdp("Page.reload", {ignoreCache: true});
     await checkConflict320("320x568 dark", "dark");

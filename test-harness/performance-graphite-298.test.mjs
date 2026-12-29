@@ -140,6 +140,12 @@ test("FORGED computed surfaces are graphite with ignition primary at iPhone size
     const primary = await computed("#start-workout, .workout-start.primary, .button.primary");
     assert.equal(primary.bg, "rgb(255, 96, 28)", `ignition primary at ${width}`);
     assert.equal(primary.color, "rgb(9, 13, 19)", `dark ink on ignition at ${width}`);
+    const week = await js(`(() => {const g=s=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);return {bg:st.backgroundColor,color:st.color,border:st.borderTopColor};};return {trigger:g('.week-nav-trigger'),week:g('.week-nav-week'),action:g('.week-nav-action'),day:g('.week-plan .day:not([aria-pressed="true"])'),selected:g('.week-plan .day[aria-pressed="true"]')};})()`);
+    assert.deepEqual(week.trigger, {bg: "rgb(24, 33, 44)", color: "rgb(244, 247, 250)", border: "rgb(104, 121, 139)"}, `week selector at ${width}`);
+    assert.equal(week.week.color, "rgb(255, 96, 28)", `week label ignition at ${width}`);
+    assert.equal(week.action.color, "rgb(38, 159, 217)", `week action iron blue at ${width}`);
+    assert.deepEqual(week.day, {bg: "rgb(18, 26, 35)", color: "rgb(244, 247, 250)", border: "rgb(104, 121, 139)"}, `unselected day at ${width}`);
+    assert.deepEqual(week.selected, {bg: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)", border: "rgb(255, 96, 28)"}, `selected day at ${width}`);
     assert.ok(await js("document.documentElement.scrollWidth<=innerWidth"), `no overflow at ${width}x${height}`);
   }
 });
@@ -184,6 +190,34 @@ test("active FORGED workout keeps dock, Finish, RPE, demo and keyboard geometry"
     assert.equal(state.rpe, true, `RPE field at ${width}`);
     if (state.demoFit) assert.equal(state.demoFit, "contain", `demo contain at ${width}`);
     assert.equal(state.overflow, false, `no overflow at ${width}`);
+    const theme = await js(`(() => {
+      const pick=(s,props)=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
+      return {
+        card: pick('#view .set-card.up-next', ['backgroundImage']),
+        presc: pick('.set-prescription', ['color']),
+        logTile: pick('.log-tile-value, #view .set-card.up-next input', ['backgroundImage']),
+        railHere: pick('.cga-progress span.here', ['outlineColor']),
+        railBar: pick('.cga-progress span i', ['backgroundColor']),
+        why: pick('.cga-live-why summary', ['color']),
+        finish: pick('#cga-finish-bottom', ['backgroundColor', 'color'])
+      };
+    })()`);
+    assert.ok(theme.card.backgroundImage.includes("rgb(24, 33, 44)") && !theme.card.backgroundImage.includes("rgb(29, 48, 70)"), `set card graphite at ${width}: ${theme.card.backgroundImage}`);
+    assert.equal(theme.presc.color, "rgb(255, 96, 28)", `prescription ignition at ${width}`);
+    assert.ok(theme.logTile.backgroundImage.includes("rgb(24, 33, 44)") && !theme.logTile.backgroundImage.includes("rgb(36, 59, 83)"), `log tile graphite at ${width}: ${theme.logTile.backgroundImage}`);
+    if (theme.railHere) assert.equal(theme.railHere.outlineColor, "rgb(255, 96, 28)", `set rail marker at ${width}`);
+    if (theme.railBar) assert.equal(theme.railBar.backgroundColor, "rgb(255, 96, 28)", `set rail fill at ${width}`);
+    if (theme.why) assert.equal(theme.why.color, "rgb(255, 96, 28)", `why-this-weight at ${width}`);
+    assert.deepEqual(theme.finish, {backgroundColor: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)"}, `Finish ignition at ${width}`);
+    const expired = await js(`(() => {
+      const clock=document.querySelector('.workout-clock'); const card=document.querySelector('#view .set-card.up-next');
+      clock.classList.add('rest-expired'); card.classList.add('rest-expired');
+      const c=getComputedStyle(clock), k=getComputedStyle(card), p=getComputedStyle(card.querySelector('.set-prescription'));
+      const r={clockBg:c.backgroundColor,clockBorder:c.borderTopColor,cardBg:k.backgroundColor,cardBorder:k.borderTopColor,presc:p.color};
+      clock.classList.remove('rest-expired'); card.classList.remove('rest-expired');
+      return r;
+    })()`);
+    assert.deepEqual(expired, {clockBg: "rgb(87, 38, 46)", clockBorder: "rgb(255, 135, 144)", cardBg: "rgb(66, 36, 45)", cardBorder: "rgb(255, 135, 144)", presc: "rgb(255, 200, 87)"}, `rest-expired warning at ${width}`);
     if (keyboard) {
       await js("document.querySelector('#view .set-card.up-next input[data-field=\"rpe\"]').focus();window.__keyboard(" + keyboard + ");1");
       await sleep(120);
@@ -193,6 +227,57 @@ test("active FORGED workout keeps dock, Finish, RPE, demo and keyboard geometry"
       await js("document.activeElement.blur();window.__keyboard(0);1");
     }
   }
+});
+
+test("finish notes and summary screens are graphite (no old navy)", async () => {
+  await size(390, 844);
+  await open("/control/preview/triphasic?band=high");
+  await js("document.querySelector('#start-workout').click()");
+  await until("workout or preflight", () => js(
+    "document.querySelector('#cga-preflight[open]') ? 'check' : document.body.classList.contains('cga-takeover') ? 'running' : ''"));
+  if (await js("!!document.querySelector('#cga-preflight[open]')"))
+    await js("document.querySelector('[data-preflight-skip]').click()");
+  await until("running", () => js("document.body.classList.contains('cga-takeover')"));
+  await sleep(220);
+  await js("document.querySelector('#cga-finish-bottom').click()");
+  await until("end notes", () => js("document.body.classList.contains('cga-end-notes') && !!document.querySelector('.cga-end-screen')"));
+  const notes = await js(`(() => {
+    const pick=(s,props)=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
+    return {
+      screen: pick('.cga-end-screen', ['backgroundImage', 'color']),
+      notes: pick('#notes', ['backgroundColor', 'borderTopColor']),
+      finish: pick('#finish', ['backgroundImage', 'backgroundColor', 'color']),
+      row: pick('.cga-end-notes .finish-row>*', ['backgroundImage', 'borderTopColor']),
+      back: pick('.cga-end-back', ['backgroundColor', 'borderTopColor'])
+    };
+  })()`);
+  assert.ok(notes.screen.backgroundImage.includes("rgb(24, 33, 44)") && !notes.screen.backgroundImage.includes("rgb(30, 52, 75)"), "finish ground graphite: " + notes.screen.backgroundImage);
+  assert.deepEqual({bg: notes.notes.backgroundColor, border: notes.notes.borderTopColor}, {bg: "rgb(18, 26, 35)", border: "rgb(104, 121, 139)"});
+  assert.deepEqual({bg: notes.finish.backgroundColor, color: notes.finish.color, img: notes.finish.backgroundImage}, {bg: "rgb(255, 96, 28)", color: "rgb(9, 13, 19)", img: "none"});
+  assert.ok(notes.row.backgroundImage.includes("rgb(24, 33, 44)") && !notes.row.backgroundImage.includes("rgb(34, 58, 86)"), "finish row graphite: " + notes.row.backgroundImage);
+  assert.equal(notes.row.borderTopColor, "rgb(56, 69, 83)");
+  assert.deepEqual(notes.back, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(104, 121, 139)"});
+  await js("(() => {const d=document.querySelector('#duration'); if(!d) return false; d.value='30'; d.dispatchEvent(new Event('input',{bubbles:true})); d.dispatchEvent(new Event('change',{bubbles:true})); return true;})()");
+  await js("document.querySelector('#finish').click()");
+  await until("end summary", () => js("document.body.classList.contains('cga-end-summary') && !!document.querySelector('.cga-end-summary')"));
+  const summary = await js(`(() => {
+    const pick=(s,props)=>{const el=document.querySelector(s);if(!el)return null;const st=getComputedStyle(el);const o={};for(const p of props)o[p]=st[p];return o;};
+    return {
+      close: pick('.cga-end-close', ['backgroundColor', 'borderTopColor', 'color']),
+      metric: pick('.cga-end-metric', ['backgroundImage', 'borderTopColor']),
+      span: pick('.cga-end-metric span', ['color']),
+      note: pick('.cga-end-note, .cga-end-summary .session-recap', ['backgroundColor', 'borderTopColor', 'color']),
+      saved: pick('.cga-end-saved', ['color']),
+      fb: pick('.cga-fb', ['backgroundColor', 'borderTopColor'])
+    };
+  })()`);
+  assert.deepEqual(summary.close, {backgroundColor: "rgb(24, 33, 44)", borderTopColor: "rgb(104, 121, 139)", color: "rgb(244, 247, 250)"});
+  assert.ok(summary.metric.backgroundImage.includes("rgb(24, 33, 44)") && !summary.metric.backgroundImage.includes("rgb(34, 58, 86)"), "metric graphite: " + summary.metric.backgroundImage);
+  assert.ok(["rgb(255, 96, 28)", "rgb(69, 209, 138)", "rgb(255, 200, 87)"].includes(summary.metric.borderTopColor), "metric tone: " + summary.metric.borderTopColor);
+  assert.equal(summary.span.color, "rgb(170, 184, 200)");
+  assert.ok(summary.note && summary.note.backgroundColor === "rgb(18, 26, 35)" && summary.note.borderTopColor === "rgb(56, 69, 83)", "note graphite: " + JSON.stringify(summary.note));
+  if (summary.saved) assert.equal(summary.saved.color, "rgb(69, 209, 138)");
+  if (summary.fb) assert.deepEqual({bg: summary.fb.backgroundColor, border: summary.fb.borderTopColor}, {bg: "rgb(18, 26, 35)", border: "rgb(56, 69, 83)"});
 });
 
 test("no page error was thrown in any scenario", () => assert.deepEqual(pageErrors, []));

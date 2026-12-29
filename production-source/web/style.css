@@ -2464,3 +2464,112 @@ html[data-program="triphasic"] .hub{
   html[data-program="triphasic"] .hero,
   html[data-program="triphasic"] body{background-image:none}
 }
+
+/* ===== Issue #298 completion: FORGED graphite on every remaining surface.
+   Colour only (no geometry, typography or motion). Every selector carries
+   html[data-program="triphasic"], so no other program or light TONE changes.
+   Covers: week selector and days, active set card, whole-workout list
+   inputs/notes, set rail, Coach/RPE panels, demo chrome, the dock's
+   rest-expired warning and the finish notes/summary screens with feedback. */
+html[data-program="triphasic"] .cga-end-screen{
+  background:radial-gradient(120% 70% at 50% -10%,#18212C 0%,#090D13 55%,#05090D 100%);
+  color:#F4F7FA;
+  --ink:#F4F7FA;--muted:#AAB8C8;--line:#384553;--panel:#121A23;--paper:#090D13;--field-bg:#121A23;--accent:#269FD9;--green:#45D18A;--orange:#FF601C;--cga-onAccent:#090D13;
+  --cga-paper:#090D13;--cga-surface:#121A23;--cga-raised:#18212C;--cga-line:#384553;--cga-ink:#F4F7FA;--cga-muted:#AAB8C8;--cga-brand:#FF601C;--cga-accent:#FF601C;
+}
+html[data-program="triphasic"] .cga-end-screen .cga-end-eyebrow{color:#FF601C}
+html[data-program="triphasic"] .cga-end-screen .cga-end-sub{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .cga-end-back,
+html[data-program="triphasic"] .cga-end-screen .cga-end-close{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-notes #notes{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .finish-row>*{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-program="triphasic"] .cga-end-screen .finish-row .field,
+html[data-program="triphasic"] .cga-end-screen .avg-rpe-box,
+html[data-program="triphasic"] .cga-end-screen .volume-box{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .finish-row input{background:#090D13;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .avg-rpe-value,
+html[data-program="triphasic"] .cga-end-screen .volume-value{color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .cga-unfinished{color:#FFC857}
+html[data-program="triphasic"] .cga-end-screen .health-export,
+html[data-program="triphasic"] .cga-end-screen .circuit-score{background:#121A23;border-color:#68798B}
+html[data-program="triphasic"] .cga-end-screen .actions{background:linear-gradient(180deg,transparent,#090D13 38%)}
+html[data-program="triphasic"] .cga-end-screen #finish{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553;border-top-color:#FF601C}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric[data-tone="green"]{border-top-color:#45D18A}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric[data-tone="orange"]{border-top-color:#FFC857}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric span{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .cga-end-metric strong{color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .cga-end-note,
+html[data-program="triphasic"] .cga-end-screen .session-recap{background:#121A23;border-color:#384553;color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen .cga-end-note span{color:#AAB8C8}
+html[data-program="triphasic"] .cga-end-screen .cga-end-saved{color:#45D18A}
+html[data-program="triphasic"] .cga-end-screen .cga-end-return{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-fb{background:#121A23;border-color:#384553}
+html[data-program="triphasic"] .cga-fb-q{color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-dismiss{background:transparent;border-color:#68798B;color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-btn{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-note{color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-status{color:#45D18A}
+html[data-program="triphasic"] .cga-fb-write{background:transparent;color:#FF601C}
+html[data-program="triphasic"] .cga-fb-dialog{background:#121A23;border-color:#68798B}
+html[data-program="triphasic"] .cga-fb-dialog-head{background:#121A23;border-bottom-color:#384553}
+html[data-program="triphasic"] .cga-fb-title{color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-x{background:transparent;border-color:#68798B;color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-prompt{color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-label,
+html[data-program="triphasic"] .cga-fb-count{color:#AAB8C8}
+html[data-program="triphasic"] .cga-fb-text{background:#090D13;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-warning{color:#FFC857}
+html[data-program="triphasic"] .cga-fb-dialog-status{color:#45D18A}
+html[data-program="triphasic"] .cga-fb-actions{background:#121A23;border-top-color:#384553}
+html[data-program="triphasic"] .cga-fb-send{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-fb-cancel{background:transparent;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .cga-fb-thanks{color:#F4F7FA}
+html[data-program="triphasic"] .cga-end-screen :focus-visible{outline-color:#269FD9}
+html[data-program="triphasic"] .training-phases>summary.week-nav-trigger{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .training-phases summary .week-nav-week{color:#FF601C}
+html[data-program="triphasic"] .training-phases summary .week-nav-phase{color:#AAB8C8}
+html[data-program="triphasic"] .training-phases summary .week-nav-action{color:#269FD9}
+html[data-program="triphasic"] .week-plan .day{background:#121A23;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .week-plan .day[aria-pressed="true"]{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .week-plan .day[data-status="Finished"] .week-nav-status-icon{border-left-color:#45D18A;border-bottom-color:#45D18A}
+html[data-program="triphasic"] .week-plan .day[aria-pressed="true"] .week-nav-status-icon{border-color:currentColor}
+html[data-program="triphasic"] .day{border-color:#68798B}
+html[data-program="triphasic"] .week:hover,
+html[data-program="triphasic"] .day:hover,
+html[data-program="triphasic"] .week-plan .day:hover{background:#18212C}
+html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{background:linear-gradient(165deg,#18212C 0%,#18212C 45%,#121A23 100%);border-color:#384553}
+html[data-program="triphasic"] .workout-panel .set-card.recorded{border-left-color:rgba(34,197,94,.55)}
+html[data-program="triphasic"] .workout-clock.rest-expired{background:#57262E;border-color:#FF8790;color:#F4F7FA}
+html[data-program="triphasic"] .workout-clock.rest-expired span{color:#F4F7FA}
+html[data-program="triphasic"] .set-card.rest-expired,
+html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next.rest-expired{background:#42242D;border-color:#FF8790}
+html[data-program="triphasic"] .set-card.rest-expired .set-prescription{color:#FFC857}
+html[data-program="triphasic"] body.cga-takeover .cga-progress>span,
+html[data-program="triphasic"] .workout-panel.cga-active .cga-progress>span{background:#384553}
+html[data-program="triphasic"] body.cga-takeover .cga-progress>span>i,
+html[data-program="triphasic"] .workout-panel.cga-active .cga-progress>span>i{background:#FF601C}
+html[data-program="triphasic"] body.cga-takeover .cga-progress>span.here,
+html[data-program="triphasic"] .workout-panel.cga-active .cga-progress>span.here{outline-color:#FF601C}
+html[data-program="triphasic"] .cga-live-why summary{color:#FF601C}
+html[data-program="triphasic"] .cga-live-hint{color:#AAB8C8}
+html[data-program="triphasic"] .cga-live-coach{background:linear-gradient(160deg,#18212C,#121A23 62%,#090D13)}
+html[data-program="triphasic"] .cga-rpe-picker{background:linear-gradient(160deg,#18212C,#121A23);border-color:#384553}
+html[data-program="triphasic"] .cga-rpe-question span{color:#AAB8C8}
+html[data-program="triphasic"] .cga-rpe-choice[aria-pressed="true"]{outline-color:#269FD9}
+html[data-program="triphasic"] .superset-note{background:#18212C;border-left-color:#FF601C;color:#F4F7FA}
+html[data-program="triphasic"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .notice{background:#121A23;color:#F4F7FA}
+html[data-program="triphasic"] .pair-tag{background:#18212C;border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .rest-chip{border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .workout-panel .set-card .log-row input,
+html[data-program="triphasic"] body.cga-takeover .set-card.up-next input,
+html[data-program="triphasic"] .log-tile-value{background:linear-gradient(170deg,#18212C,#121A23);border-color:#68798B;color:#F4F7FA}
+html[data-program="triphasic"] .workout-panel .set-card .complete-set{background:#FF601C;border-color:#FF601C;color:#090D13}
+html[data-program="triphasic"] .cga-demo-brand{color:#FF601C}
+html[data-program="triphasic"] .inline-demo-label{color:#FF601C}
+html[data-program="triphasic"] .inline-demo-play{background:linear-gradient(160deg,#FF8A55,#FF601C);color:#090D13;box-shadow:0 12px 28px rgba(255,96,28,.4),inset 0 1px 0 rgba(255,255,255,.35)}
+html[data-program="triphasic"] .inline-demo-poster.cga-demo-art,
+html[data-program="triphasic"] .cga-demo-placeholder{background:radial-gradient(90% 120% at 85% 0%,rgba(255,96,28,.22) 0%,transparent 55%),linear-gradient(150deg,#18212C 0%,#090D13 70%)}
+html[data-program="triphasic"] .cga-demo-name{color:#F4F7FA}
+html[data-program="triphasic"] .cga-dense,
+html[data-program="triphasic"] .cga-density{background:linear-gradient(165deg,#18212C,#121A23)}
