@@ -100,6 +100,8 @@ try {
   let row = journalState(window).sessions["0-0"].sets.squat["0"];
   check("skipping records skipped, not done", row.skipped === true && row.done === false, JSON.stringify(row));
   check("the skipped card is passed over and says so", squatRow(window, 0).classList.contains("cga-skipped") && /skipped — not counted as done/.test(squatRow(window, 0).textContent));
+  // The server used to refuse the skipped mark, which paused every later save (#295).
+  check("the server stores the skipped set", await until(() => synced(window), 6000));
   const unfinished = doc.querySelector("#cga-unfinished");
   check("the finish section names the skipped and unlogged sets", !unfinished.hidden && /1 skipped/.test(unfinished.textContent) && /not logged/.test(unfinished.textContent), unfinished.textContent);
   const stats = window.eval(`JSON.stringify({n: statsSessionSummary(keyFor(state.week,state.day), currentRecord(), statsDefaultContext()).completedSets})`);

@@ -1,3 +1,15 @@
+## 2026-12-28 · Premium interaction standard v1.0 (Issue #295)
+
+- **Bug found and fixed:** skipping a set ("Couldn't do this set") made the server refuse every later save of that workout with HTTP 400, so the log stayed on "Sync paused". The Worker now accepts the `skipped: true` mark the app has always written. A skipped set still never counts as done.
+- **Saving:** a dropped connection, busy server or 5xx is retried after 2, 5 and 15 seconds while the app is visible, then every 30 seconds as before. A change from another device waits while a panel, the Coach sheet or a drag is in use, then redraws in place. A page restored by the browser's back/forward cache stays hidden until the session is confirmed; a server error or lost connection keeps it hidden and retries.
+- **Undo:** skipping a set, swapping an exercise and resetting a workout offer Undo for 8 seconds. It is withdrawn if the record changes, or on another day, program or account.
+- **One stored result:** an identical feedback or support submission within 10 minutes is stored once. New tests repeat a workout finish, an App Store purchase, feedback and support twice at once; notifications and achievements were already covered.
+- **Native feel:** set and screen transitions of 200 ms or less that stop on touch (panels fade in place, so a fast tap never misses a moving button); swipe down to close information panels, Workout settings, the demo and the Coach sheet (never Pre-Flight, voice review or feedback); Back closes what is open first and asks once before leaving a running workout.
+- **iPhone layout:** workout controls and the page header clear the status bar in the installed app; every control is at least 44×44 px in all 12 programs; with the keyboard open the field, rest time, Session notes and Finish stay visible.
+- **Finish:** loading shapes that match the layout, photo fade-in and "Try again", next exercise photo loaded ahead (never with Save-Data), tabular numbers, balanced headings, and one scale for corners and motion. About you no longer runs past the edge of its panel on phones.
+- **Unchanged:** prescriptions, progression, safety limits, timers, stored record shape, database schema, caching rules, dependencies and cost. Reduced motion turns all new movement off.
+- **Tests:** new `premium-interaction-295.test.mjs` (real Chromium, 320×568, 390×844, 430×932 and 844×390). Physical iPhone unverified.
+
 ## 2026-12-27 · Premium workout UI v2 (Issue #169, Claude review 8111995664)
 
 - **Hierarchy:** navy/obsidian/orange focused workout (large exercise title, orange prescription, compact set rail, thumb-first logging, single timer dock + Coach); Tone keeps its own light purple theme. Existing Finish/settings/swap/skip/edit/technique/voice/tempo controls and bodyweight/timed/per-side/paired/circuit/paused/finished/sync-error/landscape behaviour are reused unchanged; all values stay live.

@@ -93,7 +93,7 @@ function cgaAboutChoice(name, value, label, checked, type = "radio") {
   return `<label class="cga-about-choice"><input type="${type}" name="${name}" value="${escapeHTML(String(value))}" ${checked ? "checked" : ""}><span>${escapeHTML(label)}</span></label>`;
 }
 function renderAboutYou() {
-  if (!cgaAboutState.loaded) return `<section class="panel"><h2>About you</h2><p>Loading your profile…</p></section>`;
+  if (!cgaAboutState.loaded) return `<section class="panel"><h2>About you</h2><p role="status">Loading your profile…</p>${globalThis.cgaInteractions?.skeleton(["title","field","title","field","field","button"]) ?? ""}</section>`;
   const d = cgaAboutDraft();
   const R = cgaProfileRules, L = R.LABELS;
   const metric = d.units === "metric";

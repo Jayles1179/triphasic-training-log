@@ -41,6 +41,12 @@ deterministic safety panel must satisfy all of the following.
    feedback `div[role=dialog]` keeps its own focus trap and backdrop, and the
    standalone custom-training page uses native dialog containment with the
    shared CSS shell.
+   *Swipe down (Issue #295)* is an extra way to close, never the only one. It
+   applies to information panels, Workout settings, the exercise demo and the
+   Coach sheet, starts from the header or from content already scrolled to the
+   top, springs back below the threshold, and can be caught mid-movement.
+   Panels that hold a safety decision or unsaved input (Pre-Flight, voice
+   review, feedback) do not swipe away. *Back* closes the top panel first.
 4. **Proper iPhone safe-area spacing.** Dialogs, headers, bodies and fixed
    footers include `env(safe-area-inset-top)`, `env(safe-area-inset-bottom)`,
    `env(safe-area-inset-left)` and `env(safe-area-inset-right)`. Phone layout

@@ -26,7 +26,7 @@ check("mobile widths guarded", style.includes("@media(max-width:430px)") && styl
 check("universal cards visible pre-start (defect 2026-12-17)", app.includes("let cgaPreviewExpanded = true") && style.includes(".workout-panel.cga-preview:not(.cga-preview-expanded) .set-card{display:block}"));
 check("header/tabs/day overflow guards", style.includes("overflow-x:hidden") && style.includes(".tabs{flex-wrap:nowrap;overflow-x:auto") && style.includes("grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"));
 check("PT bubble clear of controls + safe-area", style.includes("env(safe-area-inset-bottom)") && style.includes(".pulse-pt-bubble{bottom:calc(118px"));
-check("cache-busting asset version", index.includes("app.js?v=20261228-169fix") && index.includes("style.css?v=20261228-169fix"));
+check("cache-busting asset version", index.includes("app.js?v=20261228-295") && index.includes("style.css?v=20261228-295"));
 check("single loaded font stack", style.includes('body,.pulse-panel,.pulse-layout .pulse-title h2{font-family:system-ui'));
 check("readable label minimum + 48px targets", style.includes("font-size:max(.8rem,12.8px)") && style.includes(".button,.tabs a,.day,.swap-fold{min-height:48px}"));
 check("single How-hard label (8:03 PM screenshot)", (app.match(/How hard did that feel\? \(RPE 1–10\)/g) ?? []).length === 1 && style.includes(".rpe-caption:empty{display:none}"));
@@ -35,7 +35,7 @@ check("embedded CGA demo area, no third-party thumbnail", videos.includes("cga-d
 check("next line + vertical progress outside focus", app.includes("cga-work-bar-compact") && style.includes(".workout-panel .cga-next-line{display:flex") && style.includes(".workout-panel.cga-active .cga-progress,body.cga-takeover .cga-progress{position:fixed"));
 check("PT bubble above timer dock", style.includes("bottom:calc(118px + env(safe-area-inset-bottom))"));
 check("technique heading tightened", style.includes(".technique summary{font-size:.95rem"));
-check("elegant depth tokens + shadows (9:30 PM)", style.includes("--cga-elegant-elevated:var(--cga-raised)") && style.includes("box-shadow:0 24px 48px") && style.includes("border-radius:22px"));
+check("elegant depth tokens + shadows (9:30 PM)", style.includes("--cga-elegant-elevated:var(--cga-raised)") && style.includes("box-shadow:0 24px 48px") && style.includes("border-radius:var(--cga-radius-20)"));
 check("rail gutter no-clip", style.includes("--cga-rail-gutter:26px") && style.includes("padding-left:calc(var(--cga-rail-gutter)"));
 check("single exercise title in card", !app.includes("swapLink(exercise)} · ${setNumber}") && app.includes('class="set-prescription"'));
 check("large full-width demo area", style.includes("aspect-ratio:16/9") && style.includes(".inline-demo-poster.cga-demo-art{display:flex"));

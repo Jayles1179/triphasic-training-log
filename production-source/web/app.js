@@ -323,6 +323,7 @@ function cgaModalOpen(dialog, options = {}) {
       dialog.querySelector("[data-cga-modal-close]") || cgaModalFocusable(dialog)[0] || dialog;
     try { target.focus({ preventScroll: true }); } catch { try { target.focus(); } catch {} }
   }
+  globalThis.cgaInteractions?.afterModalOpen(dialog);
 }
 function cgaModalClose(dialog, options = {}) {
   if (!dialog) return;
@@ -342,6 +343,7 @@ function cgaModalClose(dialog, options = {}) {
       try { back.focus({ preventScroll: true }); } catch { try { back.focus(); } catch {} }
     }
   }
+  globalThis.cgaInteractions?.afterModalClose(dialog);
 }
 function cgaCloseInfoTip(options = {}) {
   const dialog = document.getElementById("cga-info-modal");
@@ -3375,6 +3377,7 @@ function cgaRestartable(record) {
 function cgaRestartDay() {
   const key=keyFor(state.week,state.day);
   if (!cgaRestartable(state.sessions[key])) return;
+  const offerUndo=globalThis.cgaInteractions?.undoReset();
   if (activeRest?.session===key) stopRest();
   for (const rest of [...restedSets]) if (rest.startsWith(key+":")) restedSets.delete(rest);
   try {
@@ -3402,12 +3405,13 @@ function cgaRestartDay() {
   render();
   notify("Day restarted — it now uses the current plan. Tap Start workout when you're ready.");
   window.scrollTo?.(0,0);
+  offerUndo?.();
 }
 function restartDayHTML(record) {
   if (!cgaRestartable(record)) return "";
   const armed=cgaRestartArmed===keyFor(state.week,state.day);
   return `<div class="restart-day"><button type="button" class="button${armed ? " danger" : ""}" data-restart-day>${armed ? "Tap again to reset this workout" : "Reset workout"}</button>
-    <small>${armed ? "Clears the clock and every set logged today. This can't be undone." : "Clears this workout's clock and logged sets so you can start it fresh. Your other workouts and history are kept."}</small></div>`;
+    <small>${armed ? "Clears the clock and every set logged today. You can undo it for a few seconds." : "Clears this workout's clock and logged sets so you can start it fresh. Your other workouts and history are kept."}</small></div>`;
 }
 // One-time cleanup (Jason, 2026-12-13): a day whose clock was started under
 // the old plan (before 8-week cycles stamped cycleVersion) but that has
@@ -3693,6 +3697,7 @@ function cgaApplyWorkoutFocus(scroll=false) {
     }
   }
   cgaPaintEndFlow(panel);
+  globalThis.cgaInteractions?.afterFocus(next,focus);
 }
 
 // Tempo Bar tool (REC-TUT-001): exercises carrying a prescribed tempo get a
@@ -3789,6 +3794,7 @@ function render() {
   // that renders under an open modal must not freeze the page.
   cgaModalPruneOpen();
   cgaModalUnlockScroll();
+  globalThis.cgaInteractions?.afterRender();
 }
 // The journal must start even if the view fails to boot. A render error
 // must not turn an otherwise successful journal sync into a sync error.
@@ -3823,6 +3829,7 @@ function renderWorkoutView() {
     const fallback = view.querySelector("[data-workout-loading]");
     if (fallback) {
       fallback.querySelector("strong").textContent = "Workout didn’t load.";
+      for (const shape of fallback.querySelectorAll(".cga-skeleton")) shape.remove();
       const link = fallback.querySelector("a");
       if (link) {
         link.href = cgaFreshReloadURL();
@@ -4457,6 +4464,7 @@ function updateNextSet(card) {
   }
 }
 function selectWorkoutSwap(id,key) {
+  const offerUndo = globalThis.cgaInteractions?.undoSwap(id);
   const record = mutateCurrent();
   record.swaps ??= {};
   if (key) record.swaps[id] = key;
@@ -4464,6 +4472,7 @@ function selectWorkoutSwap(id,key) {
     record.swaps[id] = id; // Explicit restore of the original rather than re-applying the planned rotation.
   else delete record.swaps[id];
   persist();
+  offerUndo?.();
 }
 // Only a tap on the summary is the member's choice (a panel that renders
 // open also fires "toggle", which must not count as one).
@@ -4541,12 +4550,14 @@ view.addEventListener("click",event=>{
       notify("Tap Reset again to erase this workout — logged sets and time will be cleared.");
       setTimeout(() => { if (!eraseArmed(key)) render(); }, ERASE_ARM_MS + 50);
     } else {
+      const offerUndo=globalThis.cgaInteractions?.undoReset();
       eraseWorkoutRecord(mutateCurrent());
       if (activeRest?.session===key) stopRest();
       persist();
       if (typeof scheduleJournalSync==="function") scheduleJournalSync(0);
       render();
       notify("Workout erased. Start again when ready.");
+      offerUndo?.();
     }
     return;
   }
@@ -5055,6 +5066,7 @@ view.addEventListener("click",event=>{
     if (!left) cgaApplyWorkoutFocus(true);
   } else if (button.hasAttribute("data-skip-set") || button.hasAttribute("data-unskip-set")) {
     const card = button.closest(".set-card");
+    const offerUndo = button.hasAttribute("data-skip-set") ? globalThis.cgaInteractions?.undoSkip(card) : null;
     const record = mutateCurrent();
     const rows = record.sets[card.dataset.rowLogKey] ??= {};
     const row = rows[card.dataset.rowSet] ??= {};
@@ -5080,6 +5092,7 @@ view.addEventListener("click",event=>{
         cgaApplyWorkoutFocus(false);
       }
     }
+    offerUndo?.();
     if (button.hasAttribute("data-unskip-set")) view.querySelector(`[data-row-log-key="${CSS.escape(card.dataset.rowLogKey)}"][data-row-set="${card.dataset.rowSet}"] input[data-field]`)?.focus({preventScroll:true});
   } else if (button.hasAttribute("data-next-set")) {
     const fixing=cgaFixKey && flowCardKey(button.closest(".set-card"))===cgaFixKey;

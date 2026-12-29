@@ -64,6 +64,12 @@ test("journal sync round-trips a skipped set and keeps closed validation", async
     assert.equal(stored.load, "135");
     assert.equal(stored.value, "5");
 
+    // The live contract is a boolean: an explicit false must keep saving too (Refs #295).
+    const cleared = await patch({ sessions: { "0-0": { sets: { "back-squat": {
+      "0": { load: "135", value: "5", done: true, skipped: false }
+    } } } } });
+    assert.equal(cleared.status, 200, "skipped:false saves through /api/journal");
+
     for (const skipped of ["yes", 1]) {
       const invalid = await patch({ sessions: { "0-0": { sets: { "back-squat": {
         "1": { load: "135", value: "5", done: true, skipped }

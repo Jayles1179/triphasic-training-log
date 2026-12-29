@@ -1343,8 +1343,11 @@ async function feedback(request, env, userId, url) {
   }
   if (!validFeedback(body)) return json({error:"Invalid feedback fields"}, 400);
   await env.DB.prepare(FEEDBACK_TABLE).run();
-  await env.DB.prepare("INSERT INTO feedback (user_id, created_at, answers, opinion) VALUES (?, ?, ?, ?)")
-    .bind(userId, new Date().toISOString(), JSON.stringify(body.answers), (body.opinion ?? "").trim()).run();
+  // A double tap or a retry after a lost reply is one submission (#295).
+  const answers = JSON.stringify(body.answers), opinion = (body.opinion ?? "").trim();
+  await env.DB.prepare(`INSERT INTO feedback (user_id, created_at, answers, opinion) SELECT ?, ?, ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM feedback WHERE user_id = ? AND answers = ? AND opinion = ? AND created_at > ?)`)
+    .bind(userId, new Date().toISOString(), answers, opinion, userId, answers, opinion, new Date(Date.now() - 600000).toISOString()).run();
   return json({ok:true});
 }
 

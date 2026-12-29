@@ -402,7 +402,7 @@ log('LIVE CGA original videos: 4 byte-identical MP4 clips; all 6 former placehol
 // restates the tempo written in the live program text, without inventing one.
 verifyShellVersions(shellHTML,builtAssets);
 const liveReset={};
-for(const name of ['app.js','journal.js','program.js']){
+for(const name of ['app.js','journal.js','program.js','interactions.js']){
   const asset=await request(origin+'/'+name+'?reset='+encodeURIComponent(process.env.GITHUB_SHA??Date.now()),{headers:{'Cache-Control':'no-cache'}});
   assert.equal(asset.status,200);
   liveReset[name]=await asset.text();

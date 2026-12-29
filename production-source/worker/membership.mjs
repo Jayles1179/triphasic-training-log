@@ -877,8 +877,10 @@ async function supportRequest(request, env, accountId = null) {
   const message = String(body.message ?? "").trim().slice(0, 4000);
   if (!contact || !message) return json({error:"Add a way to reach you and a message."}, 400);
   await ensureMembership(env);
-  await env.DB.prepare("INSERT INTO support_requests (created_at, user_id, contact, topic, message) VALUES (?, ?, ?, ?, ?)")
-    .bind(new Date().toISOString(), accountId, contact, topic, message).run();
+  // A double tap or a retry after a lost reply is one request (#295).
+  await env.DB.prepare(`INSERT INTO support_requests (created_at, user_id, contact, topic, message) SELECT ?, ?, ?, ?, ?
+    WHERE NOT EXISTS (SELECT 1 FROM support_requests WHERE user_id IS ? AND contact = ? AND topic = ? AND message = ? AND created_at > ?)`)
+    .bind(new Date().toISOString(), accountId, contact, topic, message, accountId, contact, topic, message, new Date(Date.now() - 600000).toISOString()).run();
   return json({ok:true});
 }
 
