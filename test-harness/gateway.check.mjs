@@ -130,8 +130,8 @@ const signinBody = await appSignin.text();
 check("app host sign-in page renders with CGA Athletics identity and both supported routes",
   appSignin.status === 200 && signinBody.includes("Enter your PIN") && signinBody.includes("<h1>CGA Athletics</h1>") &&
   !signinBody.includes("Triphasic Training Log") && signinBody.includes("Email sign-in"));
-check("sign-in help links point only at live pages (no /recover on this PR)",
-  !signinBody.includes('href="/recover"') && signinBody.includes("https://cgaathletics.fit/support") &&
+check("sign-in help links point to recovery, support and home",
+  signinBody.includes('href="/recover"') && signinBody.includes("https://cgaathletics.fit/support") &&
   signinBody.includes("https://cgaathletics.fit/"));
 const form = new FormData();
 form.set("pin", JASON_PIN);
