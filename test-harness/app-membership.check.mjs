@@ -297,7 +297,10 @@ check("auto-renew back on → active", (await state()).state === "active");
 
 // expiry: the paid period ends in the past
 const lapsed = tx({ original: ORIG, token: A.appAccountToken, purchase: clock - 40 * DAY, expires: clock - DAY, signedDate: t0 + 40 });
-database.prepare("UPDATE apple_subscriptions SET expires_at = ? WHERE original_transaction_id = ?").run(clock - DAY, ORIG); // the period has run out
+// the periods have run out: rewind the stored transactions (Issue #311 keeps
+// one row per period) and the summary row the old checks read
+database.prepare("UPDATE apple_transactions SET expires_at = ? WHERE original_transaction_id = ?").run(clock - DAY, ORIG);
+database.prepare("UPDATE apple_subscriptions SET expires_at = ? WHERE original_transaction_id = ?").run(clock - DAY, ORIG);
 await call("/api/apple/notifications", { method: "POST", body: notification("DID_FAIL_TO_RENEW", lapsed, { autoRenewStatus: 1, isInBillingRetryPeriod: true }, { signedDate: t0 + 40 }) });
 ms = await state();
 check("failed payment, no grace → billing retry, not entitled", ms.state === "billing_retry" && !ms.entitled);
