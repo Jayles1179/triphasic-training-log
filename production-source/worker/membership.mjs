@@ -880,7 +880,7 @@ const SUPPORT_MAX_PER_WINDOW = 10;
 async function supportSourceKey(request, env) {
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip || !env.SESSION_SECRET) return null;
-  return sessionCookieValue(env.SESSION_SECRET, "support-ip:" + ip);
+  return sessionCookieValue(env.SESSION_SECRET, "support-ip:" + (rateLimitAddress(ip) ?? ip.trim().toLowerCase()));
 }
 async function supportSourceLimited(env, key, now = Date.now()) {
   if (!key) return {limited:false, retryAfter:0};
