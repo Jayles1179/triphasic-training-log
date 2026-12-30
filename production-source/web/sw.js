@@ -127,6 +127,20 @@ self.addEventListener("message", event => {
     .catch(() => { if (replyPort) replyPort.postMessage({type: "CGA_ACTIVATION_DEFERRED", blockers: ["unknown-state"]}); }));
 });
 
+// Keep an opportunistic runtime cache write alive without delaying the
+// online response or letting an unavailable cache hold the worker forever.
+function cgaRuntimeCacheWrite(request, copy) {
+  let expired = false;
+  let timer;
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(() => { expired = true; resolve(null); }, 5000);
+  });
+  const write = Promise.resolve().then(() => caches.open(CGA_CACHE))
+    .then(cache => expired ? null : cache.put(request, copy))
+    .catch(() => null);
+  return Promise.race([write, timeout]).finally(() => clearTimeout(timer));
+}
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -149,11 +163,22 @@ self.addEventListener("fetch", event => {
   // at the same URL are served immediately — builds can never mix. The
   // cache is ONLY the offline fallback (ignoreSearch there so precached
   // unversioned paths answer ?v= requests offline).
-  event.respondWith(fetch(request).then(response => {
-    if (cgaResponseCacheable(response))
-      caches.open(CGA_CACHE).then(cache => cache.put(request, response.clone())).catch(() => null);
+  let cacheWrite = Promise.resolve(null);
+  const online = fetch(request).then(response => {
+    if (cgaResponseCacheable(response)) {
+      try {
+        // Clone before returning the response: the page can consume its
+        // body before the asynchronous cache is opened.
+        cacheWrite = cgaRuntimeCacheWrite(request, response.clone());
+      } catch (error) { /* caching cannot interrupt an online response */ }
+    }
     return response;
-  }).catch(() => caches.open(CGA_CACHE)
+  });
+  event.respondWith(online.catch(() => caches.open(CGA_CACHE)
     .then(cache => cache.match(request, {ignoreSearch: true}))
     .then(cached => cached || new Response("", {status: 504, statusText: "Offline"}))));
+  // Register the lifetime promise synchronously during the fetch event.
+  // The cache task is separate from the response, bounded, and best effort.
+  if (typeof event.waitUntil === "function")
+    event.waitUntil(online.then(() => cacheWrite, () => null));
 });
