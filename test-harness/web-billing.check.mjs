@@ -53,6 +53,18 @@ let checkoutGetBarrier = null;
 const stripeSubscriptions = new Map();
 const stripeCheckoutSessions = new Map();
 const idempotentResponses = new Map();
+// Issue #305 follow-up: while a Checkout create with an Idempotency-Key is
+// still running, Stripe refuses another request with the same key using the
+// error code idempotency_key_in_use. The refusal is not cached.
+const checkoutCreateInFlight = new Set();
+let checkoutCreateHold = null;
+function holdNextCheckoutCreate() {
+  let enteredResolve, releaseResolve;
+  const entered = new Promise(resolve => { enteredResolve = resolve; });
+  const gate = new Promise(resolve => { releaseResolve = resolve; });
+  checkoutCreateHold = async () => { checkoutCreateHold = null; enteredResolve(); await gate; };
+  return { entered, release: () => releaseResolve() };
+}
 function stripeSubscriptionState(id) {
   if (!stripeSubscriptions.has(id)) stripeSubscriptions.set(id, {
     id, object: "subscription", status: "active", cancel_at_period_end: false,
@@ -74,11 +86,20 @@ async function stripeFetch(url, init) {
     return new Response(body, { status, headers: { "Content-Type": "application/json" } });
   };
   if (path === "/v1/checkout/sessions" && init?.method === "POST") {
-    if (failCheckoutCreate) return json({ error: { message: "Stripe is temporarily unavailable" } }, 500);
-    const id = "cs_test_" + (calls.length);
-    const url = "https://checkout.stripe.test/c/pay/" + id;
-    stripeCheckoutSessions.set(id, { id, status: "open", url, subscription: "sub_test_1" });
-    return json({ id, url, subscription: "sub_test_1" });
+    if (key && checkoutCreateInFlight.has(key)) {
+      return new Response(JSON.stringify({ error: { message: "This object cannot be accessed right now because another API request or Stripe process is currently accessing it. If you see this error, wait a moment and try again.", type: "invalid_request_error", code: "idempotency_key_in_use" } }), { status: 400, headers: { "Content-Type": "application/json" } });
+    }
+    if (key) checkoutCreateInFlight.add(key);
+    try {
+      if (checkoutCreateHold) { const hold = checkoutCreateHold; checkoutCreateHold = null; await hold(key); }
+      if (failCheckoutCreate) return json({ error: { message: "Stripe is temporarily unavailable" } }, 500);
+      const id = "cs_test_" + (calls.length);
+      const url = "https://checkout.stripe.test/c/pay/" + id;
+      stripeCheckoutSessions.set(id, { id, status: "open", url, subscription: "sub_test_1" });
+      return json({ id, url, subscription: "sub_test_1" });
+    } finally {
+      if (key) checkoutCreateInFlight.delete(key);
+    }
   }
   if (path === "/v1/billing_portal/sessions") {
     return json({ id: "bps_test_1", url: "https://billing.stripe.test/session/bps_test_1" });
@@ -949,6 +970,53 @@ delete offBlockEnv.STRIPE_SECRET_KEY; delete offBlockEnv.STRIPE_WEBHOOK_SECRET; 
     s16MeBefore.data?.membership?.state === "billing_retry" && s16BeforeDelete?.status === "unpaid" &&
     s16BeforeDelete.payment_failed_at !== null && s16Me.data?.membership?.state === "expired" &&
     s16Me.data.membership.entitled === false);
+}
+
+// (1e) Issue #305 follow-up: three and four overlapping checkout requests must
+// keep one Idempotency-Key and open at most one Checkout session. The first
+// request stays in flight while the others arrive; Stripe refuses the same key
+// with idempotency_key_in_use until the first one finishes.
+async function overlappingCheckoutCheck(email, name, extraRequests) {
+  const S = await register(email, name);
+  const before = calls.length;
+  const sessionsBefore = new Set(stripeCheckoutSessions.keys());
+  const hold = holdNextCheckoutCreate();
+  const firstPromise = call("/api/app/web/checkout", { method: "POST", origin: CAP, token: S.token, body: {} });
+  await hold.entered;
+  const second = await call("/api/app/web/checkout", { method: "POST", origin: CAP, token: S.token, body: {} });
+  const later = await Promise.all(Array.from({ length: extraRequests }, () =>
+    call("/api/app/web/checkout", { method: "POST", origin: CAP, token: S.token, body: {} })));
+  hold.release();
+  const first = await firstPromise;
+  const after = await call("/api/app/web/checkout", { method: "POST", origin: CAP, token: S.token, body: {} });
+  const creates = calls.slice(before).filter(c => c.method === "POST" && String(c.url).endsWith("/v1/checkout/sessions") && !c.url.includes("checkout.stripe.test"));
+  const keys = creates.map(c => c.headers?.["Idempotency-Key"]);
+  const newSessions = [...stripeCheckoutSessions.keys()].filter(id => !sessionsBefore.has(id));
+  const row = database.prepare("SELECT attempt_key, session_id FROM web_checkout_attempts WHERE user_id = ?").get(S.account.id);
+  return { S, requests: [first, second, ...later], after, creates, keys, newSessions, row };
+}
+{
+  const r3 = await overlappingCheckoutCheck("web-overlap3@example.test", "Web Overlap 3", 1);
+  const [first3, second3, third3] = r3.requests;
+  const retries3 = [second3, third3];
+  check("three overlapping checkout requests keep one key and open one Checkout session; the extra requests get a clear try-again response",
+    r3.newSessions.length === 1 && first3.status === 200 && first3.data?.sessionId === r3.newSessions[0] &&
+    retries3.every(r => r.status === 409 && r.data?.code === "CHECKOUT_IN_PROGRESS" && /try again/i.test(String(r.data?.error ?? ""))) &&
+    r3.creates.length >= 1 && r3.keys.every(k => typeof k === "string" && k.length > 0 && k === r3.keys[0]) &&
+    r3.row?.attempt_key === r3.keys[0] && r3.row?.session_id === first3.data?.sessionId &&
+    r3.after.status === 200 && r3.after.data?.sessionId === first3.data?.sessionId &&
+    [...stripeCheckoutSessions.keys()].filter(id => id === r3.after.data?.sessionId).length === 1);
+}
+{
+  const r4 = await overlappingCheckoutCheck("web-overlap4@example.test", "Web Overlap 4", 2);
+  const [first4, second4, third4, fourth4] = r4.requests;
+  const retries4 = [second4, third4, fourth4];
+  check("four overlapping checkout requests keep one key and open one Checkout session; the extra requests get a clear try-again response",
+    r4.newSessions.length === 1 && first4.status === 200 && first4.data?.sessionId === r4.newSessions[0] &&
+    retries4.every(r => r.status === 409 && r.data?.code === "CHECKOUT_IN_PROGRESS" && /try again/i.test(String(r.data?.error ?? ""))) &&
+    r4.creates.length >= 1 && r4.keys.every(k => typeof k === "string" && k.length > 0 && k === r4.keys[0]) &&
+    r4.row?.attempt_key === r4.keys[0] && r4.row?.session_id === first4.data?.sessionId &&
+    r4.after.status === 200 && r4.after.data?.sessionId === first4.data?.sessionId);
 }
 
 // Profile UI hooks exist for web membership management and cancellation

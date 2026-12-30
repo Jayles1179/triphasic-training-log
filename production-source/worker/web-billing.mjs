@@ -769,6 +769,14 @@ async function appWebCheckout(request, env, row, url) {
   try {
     session = await stripeRequest(env, "POST", "/v1/checkout/sessions", entries, attemptKey);
   } catch (error) {
+    // Stripe refuses a second request with the same Idempotency-Key while the
+    // first is still in flight (idempotency_key_in_use). Keep the key: rotating
+    // it here would let a third overlapping request open a second Checkout
+    // session for the same member intent. Ask the member to try again; the
+    // next request reuses this key and Stripe's in-flight answer.
+    if (error?.code === "idempotency_key_in_use") {
+      return json({error:"Checkout is already starting. Try again in a moment.", code:"CHECKOUT_IN_PROGRESS"}, 409);
+    }
     try { await rotateWebCheckoutAttempt(env, row.user_id, attemptKey); } catch { /* keep the key if D1 is unavailable */ }
     return json({error:"Checkout is temporarily unavailable. Try again.", code:"CHECKOUT_FAILED"}, 502);
   }
