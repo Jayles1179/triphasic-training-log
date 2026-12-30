@@ -551,20 +551,28 @@ async function appRegister(env, body, request) {
   }
   return json(await sessionPayload(env, await appAccountById(env, id)), 201);
 }
-async function appLogin(env, body) {
+async function appLogin(env, body, request = null) {
   const email = normalEmail(body?.email);
   const password = typeof body?.password === "string" ? body.password : "";
+  // Same per-source limit as web sign-in (Issue #310): one hashed client key
+  // and one counter in signin_attempts, so misses on either route count
+  // together. A limiter database error fails open so a correct password works.
+  let sourceKey = null;
+  try { sourceKey = request ? await signinClientKey(request, env) : null; } catch { sourceKey = null; }
+  let sourceLocked = false;
+  try { sourceLocked = await signinLocked(env, sourceKey); } catch { sourceLocked = false; }
+  if (sourceLocked) return new Response(JSON.stringify({error:"Too many attempts. Try again in 15 minutes."}),
+    {status:429, headers:{"Cache-Control":"private, no-store", "Content-Type":"application/json", "Retry-After":String(SIGNIN_WINDOW_MS / 1000)}});
   const login = await env.DB.prepare("SELECT * FROM app_logins WHERE email = ?").bind(email).first();
-  const fail = () => json({error:"That email and password don’t match."}, 401);
+  const fail = async () => {
+    try { await recordSigninFailure(env, sourceKey); } catch {}
+    return json({error:"That email and password don’t match."}, 401);
+  };
   if (!login) { await passwordHash(password || "x", randomB64(16)); return fail(); }
-  if (login.locked_until > Date.now()) return json({error:"Too many attempts. Try again in 15 minutes."}, 429);
-  if (!constantTimeEqual(await passwordHash(password, login.salt), login.password_hash)) {
-    const attempts = login.failed_attempts + 1;
-    await env.DB.prepare("UPDATE app_logins SET failed_attempts = ?, locked_until = ? WHERE user_id = ?")
-      .bind(attempts >= 10 ? 0 : attempts, attempts >= 10 ? Date.now() + 15 * 60000 : 0, login.user_id).run();
-    return fail();
-  }
-  await env.DB.prepare("UPDATE app_logins SET failed_attempts = 0, locked_until = 0 WHERE user_id = ?").bind(login.user_id).run();
+  // No account-wide lockout: wrong passwords for a victim's email must not
+  // block the member, and a 429 must not reveal that an email has an account.
+  // Guessing is bounded by the per-source limit checked above.
+  if (!constantTimeEqual(await passwordHash(password, login.salt), login.password_hash)) return fail();
   const row = await appAccountById(env, login.user_id);
   if (!row) return fail();
   return json(await sessionPayload(env, row));
@@ -573,13 +581,10 @@ async function appLogin(env, body) {
 async function appWebLogin(env, email, password) {
   await ensureMembership(env);
   const login = await env.DB.prepare("SELECT * FROM app_logins WHERE email = ?").bind(normalEmail(email)).first();
-  if (!login || login.locked_until > Date.now()) return null;
-  if (!constantTimeEqual(await passwordHash(String(password), login.salt), login.password_hash)) {
-    const attempts = login.failed_attempts + 1;
-    await env.DB.prepare("UPDATE app_logins SET failed_attempts = ?, locked_until = ? WHERE user_id = ?")
-      .bind(attempts >= 10 ? 0 : attempts, attempts >= 10 ? Date.now() + 15 * 60000 : 0, login.user_id).run();
-    return null;
-  }
+  if (!login) { await passwordHash(String(password) || "x", randomB64(16)); return null; }
+  // No account-wide lockout: the web sign-in route applies the shared
+  // per-source limit and records the miss under the same client key.
+  if (!constantTimeEqual(await passwordHash(String(password), login.salt), login.password_hash)) return null;
   const row = await appAccountById(env, login.user_id);
   return row ? {sessionHash:row.session_hash, userId:row.user_id} : null;
 }
@@ -866,7 +871,51 @@ async function appDeleteAccount(env, row, body) {
     : "Your CGA account and training records are deleted. Deleting your account does not cancel an Apple subscription — manage or cancel it in Settings › Apple ID › Subscriptions.";
   return json({deleted:true, stravaRevocation, note});
 }
+// Public support form: per-source limit (hashed client key, fixed window, no
+// raw IP) and same-origin enforcement (Issue #310). Uses the shared
+// signin_attempts table under its own "support-ip:" key so support messages
+// can never affect sign-in limits. A limiter database error fails open.
+const SUPPORT_WINDOW_MS = 15 * 60 * 1000;
+const SUPPORT_MAX_PER_WINDOW = 10;
+async function supportSourceKey(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!ip || !env.SESSION_SECRET) return null;
+  return sessionCookieValue(env.SESSION_SECRET, "support-ip:" + ip);
+}
+async function supportSourceLimited(env, key, now = Date.now()) {
+  if (!key) return {limited:false, retryAfter:0};
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS signin_attempts (
+    client_key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, failures INTEGER NOT NULL)`).run();
+  const row = await env.DB.prepare("SELECT window_start, failures FROM signin_attempts WHERE client_key = ?").bind(key).first();
+  if (row && now - row.window_start < SUPPORT_WINDOW_MS && row.failures >= SUPPORT_MAX_PER_WINDOW)
+    return {limited:true, retryAfter:Math.max(1, Math.ceil((row.window_start + SUPPORT_WINDOW_MS - now) / 1000))};
+  return {limited:false, retryAfter:0};
+}
+async function recordSupportMessage(env, key, now = Date.now()) {
+  if (!key) return;
+  await env.DB.prepare(`INSERT INTO signin_attempts (client_key, window_start, failures) VALUES (?1, ?2, 1)
+    ON CONFLICT(client_key) DO UPDATE SET
+      failures = CASE WHEN ?2 - window_start >= ?3 THEN 1 ELSE failures + 1 END,
+      window_start = CASE WHEN ?2 - window_start >= ?3 THEN ?2 ELSE window_start END`)
+    .bind(key, now, SUPPORT_WINDOW_MS).run();
+  await env.DB.prepare("DELETE FROM signin_attempts WHERE window_start < ?").bind(now - 24 * 60 * 60 * 1000).run();
+}
+function supportCrossSite(request, url) {
+  const origin = request.headers.get("Origin");
+  const appOrigin = url.pathname.startsWith("/api/app/") && !!origin && APP_ORIGINS.has(origin);
+  if (origin && origin !== url.origin && !appOrigin) return true;
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (!appOrigin && fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") return true;
+  return false;
+}
 async function supportRequest(request, env, accountId = null) {
+  if (supportCrossSite(request, new URL(request.url))) return json({error:"Invalid request"}, 403);
+  let sourceKey = null;
+  try { sourceKey = await supportSourceKey(request, env); } catch { sourceKey = null; }
+  let sourceLimit = {limited:false, retryAfter:0};
+  try { sourceLimit = await supportSourceLimited(env, sourceKey); } catch { sourceLimit = {limited:false, retryAfter:0}; }
+  if (sourceLimit.limited) return new Response(JSON.stringify({error:"Too many messages. Try again later."}),
+    {status:429, headers:{"Content-Type":"application/json", "Cache-Control":"private, no-store", "Retry-After":String(sourceLimit.retryAfter)}});
   const source = await request.text();
   if (source.length > 8000) return json({error:"Message is too long."}, 413);
   let body = {};
@@ -879,9 +928,12 @@ async function supportRequest(request, env, accountId = null) {
   if (!contact || !message) return json({error:"Add a way to reach you and a message."}, 400);
   await ensureMembership(env);
   // A double tap or a retry after a lost reply is one request (#295).
-  await env.DB.prepare(`INSERT INTO support_requests (created_at, user_id, contact, topic, message) SELECT ?, ?, ?, ?, ?
+  const inserted = await env.DB.prepare(`INSERT INTO support_requests (created_at, user_id, contact, topic, message) SELECT ?, ?, ?, ?, ?
     WHERE NOT EXISTS (SELECT 1 FROM support_requests WHERE user_id IS ? AND contact = ? AND topic = ? AND message = ? AND created_at > ?)`)
     .bind(new Date().toISOString(), accountId, contact, topic, message, accountId, contact, topic, message, new Date(Date.now() - 600000).toISOString()).run();
+  if ((inserted?.meta?.changes ?? inserted?.changes ?? 1) > 0) {
+    try { await recordSupportMessage(env, sourceKey); } catch {}
+  }
   return json({ok:true});
 }
 
@@ -936,10 +988,12 @@ async function membershipRoutes(request, env, url) {
           ? await legalAcceptanceRecord(env, {id:legalAccount.user_id, member:true, underage:!!legalAccount.underage}, body)
           : json({error:"Sign-in required"}, 401);
     }
-    else if (route === "login" && request.method === "POST") response = await appLogin(env, body);
+    else if (route === "login" && request.method === "POST") response = await appLogin(env, body, request);
     else if (route === "recover" && request.method === "POST") response = await appRecover(env, body, request);
     else if (route === "support" && request.method === "POST") {
-      response = await supportRequest(new Request(url, {method:"POST", body:JSON.stringify(body)}), env,
+      const supportHeaders = new Headers(request.headers);
+      supportHeaders.delete("content-length");
+      response = await supportRequest(new Request(url, {method:"POST", body:JSON.stringify(body), headers:supportHeaders}), env,
         (await appAccountForRequest(request, env))?.user_id ?? null);
     } else {
       const row = await appAccountForRequest(request, env);

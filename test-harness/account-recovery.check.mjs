@@ -225,12 +225,14 @@ check("journals, membership, screening and age holds are unchanged by a reset",
 const meNew = await call("/api/app/me", { token: newLogin.data.token });
 check("membership still reads as active after the reset", meNew.data?.membership?.state === "active" && meNew.data.membership.entitled === true);
 
-// ---- lockout is cleared, never permanent --------------------------------
+// ---- Issue #310: no account-wide lockout; guessing is limited per source --
+// A legacy failed_attempts/locked_until row (written by the old code) must no
+// longer block the member's correct password, and a recovery reset still works.
 database.prepare("UPDATE app_logins SET failed_attempts = 10, locked_until = ? WHERE user_id = ?").run(Date.now() + 15 * 60000, R.account.id);
-check("a locked account cannot sign in", (await loginWith("recovery-rate@example.test", "old-pass-123")).status === 429);
+check("a legacy account lock row no longer blocks the member's correct password", (await loginWith("recovery-rate@example.test", "old-pass-123")).status === 200);
 const rRecover = await call("/api/app/recover", { method: "POST", ip: "203.0.113.22",
   body: { email: "recovery-rate@example.test", code: rCodes.data.codes[0], newPassword: "new-pass-456" } });
-check("a valid recovery code clears the sign-in lockout", rRecover.status === 200 &&
+check("a valid recovery code still resets the password after a legacy lock row", rRecover.status === 200 &&
   (await loginWith("recovery-rate@example.test", "new-pass-456")).status === 200);
 
 // ---- (e) owner tool reset ----------------------------------------------
