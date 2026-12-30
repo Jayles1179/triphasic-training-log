@@ -498,10 +498,54 @@ ${failed ? `<p class="error" role="alert">${message}</p>` : ""}
 const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
 const SIGNIN_MAX_FAILURES = 10;
 let signinTableEnsured = false;
+// Issue #310 audit FAIL: one ordinary IPv6 connection can use a whole /64,
+// so IPv6 sources are grouped by /64 before hashing. IPv4 stays per address;
+// IPv4-mapped IPv6 (::ffff:a.b.c.d) is treated as that IPv4 address.
+// Returns null for input that is not an IP address.
+function rateLimitAddress(value) {
+  if (typeof value !== "string") return null;
+  let ip = value.trim().toLowerCase();
+  if (!ip) return null;
+  if (ip.startsWith("[") && ip.endsWith("]")) ip = ip.slice(1, -1);
+  const zone = ip.indexOf("%");
+  if (zone !== -1) ip = ip.slice(0, zone);
+  const ipv4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const parts = ipv4.slice(1).map(Number);
+    if (parts.some(part => part > 255)) return null;
+    return parts.join(".");
+  }
+  if (!ip.includes(":")) return null;
+  const dotted = ip.match(/^(.*:)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (dotted) {
+    const quad = dotted[2].split(".").map(Number);
+    if (quad.some(part => part > 255)) return null;
+    ip = dotted[1] + ((quad[0] << 8) | quad[1]).toString(16) + ":" + ((quad[2] << 8) | quad[3]).toString(16);
+  }
+  const halves = ip.split("::");
+  if (halves.length > 2) return null;
+  const parse = text => text === "" ? [] : text.split(":").map(group => /^[0-9a-f]{1,4}$/.test(group) ? parseInt(group, 16) : NaN);
+  const left = parse(halves[0]);
+  const right = halves.length === 2 ? parse(halves[1]) : [];
+  if ([...left, ...right].some(Number.isNaN)) return null;
+  let groups;
+  if (halves.length === 2) {
+    const missing = 8 - left.length - right.length;
+    if (missing < 1) return null;
+    groups = [...left, ...Array(missing).fill(0), ...right];
+  } else {
+    if (left.length !== 8) return null;
+    groups = left;
+  }
+  if (groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0xffff) {
+    return [groups[6] >> 8, groups[6] & 255, groups[7] >> 8, groups[7] & 255].join(".");
+  }
+  return "ipv6:" + groups.slice(0, 4).map(group => group.toString(16).padStart(4, "0")).join(":") + "::/64";
+}
 async function signinClientKey(request, env) {
   const ip = request.headers.get("CF-Connecting-IP");
   if (!ip || !env.SESSION_SECRET) return null;
-  return sessionCookieValue(env.SESSION_SECRET, "signin-ip:" + ip);
+  return sessionCookieValue(env.SESSION_SECRET, "signin-ip:" + (rateLimitAddress(ip) ?? ip.trim().toLowerCase()));
 }
 async function ensureSigninTable(env) {
   if (signinTableEnsured) return;
