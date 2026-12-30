@@ -163,6 +163,85 @@ test("REFUND_REVERSED restores only the period it names (both arrival orders)", 
   }
 });
 
+async function deletedAccountPurchase(label, { purchase = now - 5 * DAY, expires = now + 25 * DAY } = {}) {
+  const a = await newAccount(`r-${label}-a@example.test`);
+  const b = await newAccount(`r-${label}-b@example.test`);
+  const orig = `311-R-${label}`;
+  const purchaseTx = makeTx({ id: `${orig}-tx1`, original: orig, token: a.appAccountToken, purchase, expires, signedDate: now + 100 });
+  const bought = await call("/api/app/transactions", { method: "POST", token: a.token, body: { signedTransactions: [jws(purchaseTx)] } });
+  assert.equal(bought.status, 200, `${label}: synthetic purchase failed: ` + bought.text.slice(0, 120));
+  const del = await call("/api/app/delete", { method: "POST", token: a.token, body: { password: "strong-pass-311" } });
+  assert.equal(del.status, 200, `${label}: synthetic account deletion failed`);
+  assert.equal(database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get(orig).user_id, null);
+  return { a, b, orig, purchaseTx };
+}
+
+test("restore after deletion: the first restore succeeds for the new account", async () => {
+  const { b, orig, purchaseTx } = await deletedAccountPurchase("first");
+  const restoreTx = { ...purchaseTx, signedDate: now + 2000 };
+  const restored = await call("/api/app/transactions", { method: "POST", token: b.token, body: { signedTransactions: [jws(restoreTx)] } });
+  assert.equal(restored.status, 200, "the deleted subscriber's new account must be able to restore");
+  assert.equal(restored.data.membership.entitled, true);
+  assert.equal(database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get(orig).user_id, b.account.id);
+});
+
+test("restore after deletion: the same account can send the same purchase again", async () => {
+  const { b, orig, purchaseTx } = await deletedAccountPurchase("repeat");
+  const first = await call("/api/app/transactions", { method: "POST", token: b.token, body: { signedTransactions: [jws({ ...purchaseTx, signedDate: now + 2000 })] } });
+  assert.equal(first.status, 200);
+  const again = await call("/api/app/transactions", { method: "POST", token: b.token, body: { signedTransactions: [jws({ ...purchaseTx, signedDate: now + 2500 })] } });
+  assert.equal(again.status, 200, "sending the same restored purchase again must not return 409");
+  assert.equal(again.data.membership.entitled, true);
+  assert.equal(new Date(again.data.membership.expiresAt).getTime(), purchaseTx.expiresDate);
+  assert.equal(database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get(orig).user_id, b.account.id);
+});
+
+test("restore after deletion: the same account's app can send a renewal the server missed", async () => {
+  const { a, b, orig, purchaseTx } = await deletedAccountPurchase("renewal");
+  const first = await call("/api/app/transactions", { method: "POST", token: b.token, body: { signedTransactions: [jws({ ...purchaseTx, signedDate: now + 2000 })] } });
+  assert.equal(first.status, 200);
+  const renewalTx = makeTx({ id: `${orig}-tx2`, original: orig, token: a.appAccountToken,
+    purchase: now - 5 * DAY, expires: now + 55 * DAY, signedDate: now + 3000 });
+  const renewed = await call("/api/app/transactions", { method: "POST", token: b.token, body: { signedTransactions: [jws(renewalTx)] } });
+  assert.equal(renewed.status, 200, "the app's restore route must accept a missed renewal with the old token");
+  assert.equal(renewed.data.membership.entitled, true);
+  assert.equal(new Date(renewed.data.membership.expiresAt).getTime(), now + 55 * DAY, "access must run to the renewed date");
+});
+
+test("restore after deletion: a first restore with two periods succeeds in either order", async () => {
+  for (const order of ["older-first", "newer-first"]) {
+    const { a, b, orig } = await deletedAccountPurchase(`two-${order}`, { purchase: now - 40 * DAY, expires: now - 10 * DAY });
+    const older = makeTx({ id: `${orig}-tx1`, original: orig, token: a.appAccountToken, purchase: now - 40 * DAY, expires: now - 10 * DAY, signedDate: now + 2500 });
+    const newer = makeTx({ id: `${orig}-tx2`, original: orig, token: a.appAccountToken, purchase: now - 10 * DAY, expires: now + 20 * DAY, signedDate: now + 2600 });
+    const list = order === "older-first" ? [older, newer] : [newer, older];
+    const restored = await call("/api/app/transactions", { method: "POST", token: b.token, body: { signedTransactions: list.map(jws) } });
+    assert.equal(restored.status, 200, `${order}: a first restore with two periods must not return 409`);
+    assert.equal(restored.data.membership.entitled, true);
+    assert.equal(new Date(restored.data.membership.expiresAt).getTime(), now + 20 * DAY, `${order}: access runs to the newest period end`);
+  }
+});
+
+test("a later expiry on the same transaction extends access (both arrival orders)", async () => {
+  for (const order of ["original-then-extended", "extended-then-original"]) {
+    const acct = await newAccount(`ext-${order}@example.test`);
+    const orig = `311-EXT-${order}`;
+    const original = makeTx({ id: `${orig}-tx1`, original: orig, token: acct.appAccountToken, purchase: now - 5 * DAY, expires: now + 10 * DAY, signedDate: now + 100 });
+    const extended = makeTx({ id: `${orig}-tx1`, original: orig, token: acct.appAccountToken, purchase: original.purchaseDate, expires: now + 40 * DAY, signedDate: now + 2000 });
+    if (order === "original-then-extended") {
+      assert.equal((await sendNotification("SUBSCRIBED", original, { autoRenewStatus: 1 }, { signedDate: now + 100 })).status, 200);
+      assert.equal(new Date((await membership(acct.token)).expiresAt).getTime(), now + 10 * DAY);
+      assert.equal((await sendNotification("RENEWAL_EXTENDED", extended, { autoRenewStatus: 1 }, { signedDate: now + 2000 })).status, 200);
+    } else {
+      assert.equal((await sendNotification("RENEWAL_EXTENDED", extended, { autoRenewStatus: 1 }, { signedDate: now + 2000 })).status, 200);
+      assert.equal((await sendNotification("SUBSCRIBED", original, { autoRenewStatus: 1 }, { signedDate: now + 100 })).status, 200);
+    }
+    const m = await membership(acct.token);
+    assert.equal(m.state, "active", order);
+    assert.equal(m.entitled, true, order);
+    assert.equal(new Date(m.expiresAt).getTime(), now + 40 * DAY, `${order}: the later expiry on the same transaction must be kept`);
+  }
+});
+
 test("after account deletion the subscriber can restore to a new account; another account still cannot claim it", async () => {
   for (const order of ["delete-then-restore", "delete-notify-then-restore"]) {
     const a = await newAccount(`d4a-${order}@example.test`);

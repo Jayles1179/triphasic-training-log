@@ -331,6 +331,7 @@ async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
       (transaction_id, original_transaction_id, offer_type, purchase_date, expires_at, environment, recorded_at, revoked_at, revocation_reason, signed_date)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(transaction_id) DO UPDATE SET
+      expires_at = CASE WHEN excluded.signed_date >= apple_transactions.signed_date THEN excluded.expires_at ELSE apple_transactions.expires_at END,
       revoked_at = CASE WHEN excluded.signed_date >= apple_transactions.signed_date THEN excluded.revoked_at ELSE apple_transactions.revoked_at END,
       revocation_reason = CASE WHEN excluded.signed_date >= apple_transactions.signed_date THEN excluded.revocation_reason ELSE apple_transactions.revocation_reason END,
       signed_date = MAX(apple_transactions.signed_date, excluded.signed_date)`).bind(txId, original,
@@ -811,12 +812,14 @@ async function appTransactions(env, row, body) {
       .bind(String(tx.originalTransactionId)).first();
     if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== row.app_account_token) {
       // Restore after account deletion (Issue #311): the stored subscription is
-      // unlinked (user_id NULL) and the purchase token belongs to no current
-      // account. A subscription still linked to another account, or a token
-      // owned by another live account, stays refused.
+      // unlinked (user_id NULL), or it is already linked to this same account
+      // after a first restore, and the purchase token belongs to no other live
+      // account. A subscription linked to another account, or a token owned by
+      // another live account, stays refused.
       const tokenOwner = await userForAppAccountToken(env, tx.appAccountToken);
       const unlinked = existing && !existing.user_id;
-      if (!unlinked || (tokenOwner && tokenOwner !== row.user_id)) {
+      const linkedToCaller = existing && existing.user_id === row.user_id;
+      if (!(unlinked || linkedToCaller) || (tokenOwner && tokenOwner !== row.user_id)) {
         return json({error:"This Apple subscription is already linked to a different CGA account."}, 409);
       }
     }

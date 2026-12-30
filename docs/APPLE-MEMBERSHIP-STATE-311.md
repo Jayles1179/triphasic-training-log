@@ -28,11 +28,17 @@ adds a credential. Billing stays as it is.
 - **Restore after account deletion.** Deleting an account keeps the subscription
   row and sets `user_id` to NULL (existing behavior). `POST /api/app/transactions`
   now accepts a transaction whose `appAccountToken` differs from the caller's
-  token only when the stored subscription is unlinked (`user_id` NULL) and the
-  old token belongs to no live account. A subscription still linked to another
-  account, or a token owned by another live account, still returns 409. The new
-  account links the still-active purchase to itself; a third account is then
-  refused.
+  token when the old token belongs to no live account and the stored
+  subscription is unlinked (`user_id` NULL) or already linked to the calling
+  account. The second case lets the same account restore again, send a renewal
+  the server missed, or restore several periods in one request. A subscription
+  still linked to another account, or a token owned by another live account,
+  still returns 409. The new account links the still-active purchase to itself;
+  a third account is then refused.
+- **Later expiry on the same transaction.** A `RENEWAL_EXTENDED` (or any newer
+  signed copy) with the same `transactionId` and a later `expiresDate` updates
+  the stored period's `expires_at`. The update uses the same `signed_date` guard
+  as the refund fields, so an older signed copy cannot shorten the period.
 - **Legacy rows.** On first use, a subscription that was revoked under the old
   single-flag model has that flag copied onto the transaction recorded as
   `latest_transaction_id`. New writes always keep the per-transaction state.
