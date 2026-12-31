@@ -44,7 +44,7 @@ Connect after Apple enrollment and the app record exist.
 - **Description:** full text in `listing.md` (HOW IT WORKS, WHAT'S INCLUDED,
   SAFETY FIRST, MEMBERSHIP, Terms and Privacy links, "Where Strength Finds
   Purpose.").
-- **Keywords:** `strength,training,workout,lifting,coach,fitness,program,RPE,readiness,conditioning,gym,personal trainer`
+- **Keywords:** `strength,training,workout,lifting,fitness,program,RPE,readiness,conditioning,gym,personal trainer` (97 of 100 chars; "coach" removed on the dry-run check because the list was 103 chars)
 - **Support URL:** https://cgaathletics.fit/support
 - **Marketing URL:** https://cgaathletics.fit
 - **Privacy Policy URL:** https://cgaathletics.fit/privacy

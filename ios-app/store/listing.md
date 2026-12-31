@@ -54,7 +54,7 @@ Where Strength Finds Purpose.
 
 ## Keywords (100 max)
 
-strength,training,workout,lifting,coach,fitness,program,RPE,readiness,conditioning,gym,personal trainer
+strength,training,workout,lifting,fitness,program,RPE,readiness,conditioning,gym,personal trainer
 
 ## URLs
 
