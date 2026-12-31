@@ -34,13 +34,14 @@ Everything that can be built, tested and deployed without Apple account access i
 9. **TestFlight pipeline secrets** — App Store Connect → Users and Access → Integrations → App Store Connect API → generate a key with **App Manager** role. In GitHub (repo Settings → Environments → create `app-store`, then add secrets): `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (full contents of the .p8), `APPLE_TEAM_ID`. Then Actions → *iOS app build* → Run workflow → tick *upload_to_testflight*. The job signs with automatic signing and uploads; build number = run number.
 9a. **HealthKit capability** — automatic signing adds HealthKit to the App ID from `App/App.entitlements`; if App Store Connect asks, enable HealthKit on `fit.cgaathletics.app`. App Privacy: CGA saves its own workouts to Health and, only after the member taps Connect on Connected equipment, reads workouts with distance, calories and heart rate. Those summaries are stored with the account, so Health and Fitness stay declared as collected and linked (listing.md).
 10. **Device testing (TestFlight + Sandbox)** — Settings → App Store → Sandbox Account on the iPhone. Walk the checklist below.
-11. **App Review demo account** — `approot@cgaathletics.fit` exists (an `@cgaathletics.fit` app account). Enter its email and password in App Review Information; the password is not stored in this repository. Reviewers purchase with their own Sandbox account.
+11. **App Review demo account** — create `approot@cgaathletics.fit` in the app; it does not exist yet. Mark it as a test account by hand (`accounts.test_account = 1`) so Sandbox purchases work (the automatic `@cgaathletics.fit` shortcut is being removed in #311). Reviewers sign in with this demo account only and purchase with their own Sandbox account; the app refuses Sandbox purchases for accounts that are not test accounts. Enter its email and password in App Review Information; the password is not stored in this repository.
+11a. **Android web testers** — the web site has no sign-up page (`/join`, `/signup`, `/register` return 404). Create each Android tester account in the Members station, give the tester their PIN privately, and grant access through the Members station.
 12. **App Privacy, age rating, listing, screenshots** — from `ios-app/store/listing.md`; screenshots from `ios-app/store/screenshots/appstore/`.
 13. **Submit** the version and the subscription together for review. After approval, release, then confirm the public App Store page and a real download.
 
 ## Device test checklist (TestFlight, Sandbox)
 
-Sandbox renews monthly subscriptions every 5 minutes, up to 12 times — lifecycle can be walked in an hour.
+App Store Sandbox renews monthly subscriptions every 5 minutes, up to 12 times — lifecycle can be walked in an hour. In TestFlight, subscriptions renew every day, up to 6 times a week, whatever their real length, so tester access can end around Day 7. Plan the last survey before Day 7.
 
 - [ ] Create account → paywall shows the price from the App Store and "7 days free"
 - [ ] START MY FREE WEEK → Apple sheet → trial active (Profile: FREE TRIAL), assessment opens

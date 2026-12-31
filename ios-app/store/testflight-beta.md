@@ -80,38 +80,67 @@ trial when eligible, then $7.99/month.
 5. Check your progress and next workout.
 6. Find subscription and cancellation information (do not cancel a real
    subscription).
-7. Complete the one-minute survey on Day 1, after your first workout and on
-   Day 7.
+7. Complete the one-minute survey when the owner asks (see "TestFlight
+   renewal and survey timing" below).
 
 This build uses Apple's Sandbox for purchases. No real charge is made.
 Production billing stays off.
+
+#### TestFlight renewal and survey timing
+
+- **TestFlight subscriptions renew fast.** Apple's TestFlight renewal rate
+  renews a TestFlight subscription every day (up to 6 times a week),
+  whatever its real length. See
+  https://developer.apple.com/help/app-store-connect/test-a-beta-version/subscription-renewal-rate-in-testflight.
+  A tester's paid access can therefore expire around Day 7, when the last
+  survey is due. Tell testers this. Plan for it: ask for the last survey
+  before Day 7 (for example Day 5–6), or restore the tester's access through
+  the owner's Members station control if it expires first.
+- **Survey timing is an owner decision.** The plan asks all eight survey
+  questions three times. On Day 1 most testers cannot answer all questions
+  yet (no workout done, no progress seen). The approved survey record
+  (#307 comment `8262650531`) sets the questions but not the timing. The
+  owner must confirm when testers answer (for example Day 1 after first
+  sign-in, after the first workout, and on Day 5–6), and tell testers.
 
 ### Testing instructions for testers
 
 1. Install TestFlight on your iPhone (iOS 16 or later).
 2. Accept the CGA Founding Members invite and install CGA Athletics.
 3. Sign in or create an account with the CGA email you gave the owner. The
-   owner must authorize this account before you test purchases.
+   owner must designate this account before you test purchases. Only a
+   designated account can buy in TestFlight; other accounts are refused.
 4. When you tap START MY FREE WEEK, Apple's Sandbox sheet appears. Confirm with
    the Sandbox account. The subscription is a Sandbox test purchase and costs
-   nothing.
+   nothing. In TestFlight the subscription renews every day (up to 6 times a
+   week), whatever its real length, so your test access may end around Day 7.
+   This is normal for TestFlight and is not a fault.
 5. After the assessment, tap Start my first workout. Answer the PAR-Q+ safety
    screening honestly.
 6. Do the same tasks all testers do: join, choose a program, finish a first
    workout, log a set offline (turn on Airplane Mode for one set, then turn it
    off), and find cancellation without cancelling.
-7. Complete the short survey on Day 1, after your first workout and on Day 7.
+7. Complete the short survey when the owner asks. The owner will confirm the
+   dates; do not wait until Day 7, because TestFlight access may end around
+   then.
 8. Report a problem in the app (Support) or to the owner. Do not share your
    password. Do not post personal or health details in a public place.
 
 ### App Review Information
 
-- **Demo account:** `approot@cgaathletics.fit` (exists). The password is
-  entered by the owner in App Store Connect only and is not stored in this
+- **Demo account:** `approot@cgaathletics.fit`. This account does not exist
+  yet: a read-only production check on Dec 31 found no app login on
+  `cgaathletics.fit`. The owner must create it and designate it by hand
+  (`accounts.test_account = 1`) before App Review. The password is entered
+  by the owner in App Store Connect only and is not stored in this
   repository.
 - **Review notes:** use `ios-app/store/listing.md` → "Review notes". The
-  reviewer signs in with the demo account (or creates an account), then sees
-  the auto-renewable subscription "CGA Membership — Monthly"
+  reviewer must sign in with the demo account only. They do not create a new
+  account: App Review purchases use Apple's Sandbox, and an account without
+  `test_account = 1` gets HTTP 403 `SANDBOX_NOT_ALLOWED`. The owner
+  designates the demo account by hand because the automatic
+  `@cgaathletics.fit` shortcut is being removed in #311. After sign-in the
+  reviewer sees the auto-renewable subscription "CGA Membership — Monthly"
   (`fit.cgaathletics.membership.monthly`) with a 1-week free introductory
   offer, buys through their Sandbox account, completes the assessment, and
   opens training after the PAR-Q+ screening. Profile contains Manage
@@ -172,6 +201,8 @@ signup can claim that suffix and become Sandbox-eligible without owner
 approval. The Dec 31 audit record (#311 comment 8246793670) requires this to
 be reconciled before Sandbox beta access: remove the automatic suffix-based
 designation and keep only explicit owner designation, with a synthetic test.
+Because of this, the owner must designate the App Review demo account and
+each iPhone tester account by hand.
 Open PR #331 owns `membership.mjs` and
 `test-harness/apple-sandbox-gating-311.test.mjs`, so this change must be made
 in #311 after #331 lands (or by #331's builder). Do not activate Sandbox beta
@@ -179,8 +210,11 @@ purchases for testers until this is fixed and verified.
 
 ### Android web users (web beta plan)
 
-- The two Android testers use the existing web app in a browser. They create
-  or sign in with an existing CGA web account.
+- The two Android testers use the existing web app in a browser. The web
+  site has no sign-up page (`/join`, `/signup` and `/register` return 404),
+  so testers cannot create their own account. The owner creates each Android
+  tester account in the Members station and gives the tester their PIN
+  privately.
 - The owner gives each designated web tester access through the existing
   Members station (the existing `all_access` / program entitlement control,
   owner-only). No checkout and no charge are involved.
@@ -207,6 +241,16 @@ purchases for testers until this is fixed and verified.
   survey is not embedded in the app. No new survey platform, automation or
   cost. Private answers stay with the owner; only anonymous aggregates go to
   GitHub.
+
+### Survey timing (owner decision)
+
+- The approved record (#307 comment `8262650531`) does not set when testers
+  answer, and it asks all eight questions three times. Most questions cannot
+  be answered on Day 1. The owner must confirm the three survey points before
+  testers start. Suggestion: (a) Day 1 after first sign-in, (b) after the
+  first workout, (c) Day 5–6, not Day 7, because TestFlight access can end
+  around Day 7 from the daily renewal rate.
+- Log any missed survey point as missing data with its count.
 
 ### Measurement rules
 
@@ -274,16 +318,23 @@ interim raw data.
    secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`.
 9. **App Privacy, age rating, listing, screenshots:** from `listing.md` and
    section 2 above.
-10. **App Review demo account:** confirm `approot@cgaathletics.fit` works and
-    enter its password in App Store Connect only.
+10. **App Review demo account:** create `approot@cgaathletics.fit` in the
+    app (it does not exist yet), mark it `accounts.test_account = 1` by hand
+    (the automatic `@cgaathletics.fit` shortcut is being removed in #311),
+    confirm it can sign in and buy in Sandbox, and enter its password in
+    App Store Connect only.
 11. **TestFlight:** create external group `CGA Founding Members`; upload the
     build (workflow dispatch with `upload_to_testflight = true`); submit for
     Beta App Review; add the eight iPhone testers only after approval and the
     legal, insurance, safety and reliability gates pass.
-12. **Testers:** designate each iPhone tester account
-    (`accounts.test_account = 1`) and grant each Android web tester access
-    through the existing Members station before they start.
-13. **Legal, insurance, safety:** attorney-approved risk documentation and
+12. **Survey timing:** confirm the three survey points and tell testers
+    (Day 5–6 for the last one, because TestFlight access may end around
+    Day 7). Write the choice into this file in a reviewed PR.
+13. **Testers:** create each iPhone tester account if needed and designate
+    it by hand (`accounts.test_account = 1`); create each Android web tester
+    account in the Members station, give the tester the PIN privately, and
+    grant access through the Members station before they start.
+14. **Legal, insurance, safety:** attorney-approved risk documentation and
     liability insurance active before any external tester starts.
 
 ## 8. Open items / dependencies
