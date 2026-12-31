@@ -239,7 +239,7 @@ const PROGRAM_PAGES = {
     eyebrow:"8-WEEK TRAINING PLAN", heading:"Tone & Strength",
     blurb:"Foundation, build and peak, then unload — three lifting days plus treadmill work.",
     brand:'TRIPHASIC<span class="brand-light"> / TRAINING LOG</span>', brandLabel:"Triphasic workouts",
-    themeColor:"#9333ea", attrs:' data-program="megan"'},
+    themeColor:"#090D13", attrs:' data-program="megan" data-theme="graphite-dark"'},
   rpe:{script:"program-rpe.js", title:"RPE Training Log",
     description:"Full-body strength training that adjusts to how you feel each day.",
     eyebrow:"RELATABLE TRAINING", heading:"Strength That Adapts",
@@ -396,10 +396,11 @@ async function accountForRequest(request, env) {
 // The app shell for one account: its id and program are injected (the
 // front end reads them from the meta tags), and the program script tag
 // and page text point at the account's program. The theme hook is part
-// of the same fill: each program names its browser theme-color, and
-// Megan's shell carries data-program="megan" (her light theme scope)
-// and FORGED carries data-program="triphasic" (Performance Graphite
-// pilot, #298); other programs carry no data-program attribute. The header brand is part
+// of the same fill: each program names its browser theme-color. FORGED
+// carries data-program="triphasic" (Performance Graphite pilot, #298);
+// TONE and the ten other programs carry data-program="<id>"
+// data-theme="graphite-dark" (shared Performance Graphite foundation,
+// #299; TONE uses Iron Blue #269FD9). The header brand is part
 // of the fill too (RPE v3): the RPE shell's brand reads "RPE TRAINING";
 // Megan's fill carries the original brand markup, so her shell stays
 // byte for byte what it was; Jason's fill carries the FORGED brand

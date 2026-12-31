@@ -181,10 +181,9 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 
 /* First-client survey fixes (all programs): the traffic-light set flow,
    the rest chips, the info "i" explainers and the Optional slot tag.
-   Both flow colors ride theme variables so Megan's light theme (the
-   scoped section below) re-points them to her palette; her resting red
-   matches her rest-expired red, and her up-next green is her success
-   green on a pale green wash. */
+   Both flow colors ride theme variables so each program's theme tokens
+   (FORGED #298 and the shared Performance Graphite foundation #299,
+   including TONE) supply its resting red and up-next green. */
 :root{--set-resting:#ff8790;--set-resting-bg:#42242d;--set-next:#a3dfb8;--set-next-bg:#22382c}
 .set-card.resting{border-color:var(--set-resting);background:var(--set-resting-bg)}
 .set-card.up-next{border-color:var(--set-next);background:var(--set-next-bg);box-shadow:0 0 0 1px var(--set-next)}
@@ -210,69 +209,9 @@ input::placeholder,textarea::placeholder{color:#a6b2c4;opacity:1}
 .rpe-strip[data-rpe-zone="red"]{--rpe-lamp:#f87171}
 .rpe-strip i.on{background:var(--rpe-lamp,#7993AC);opacity:.72}
 .rpe-strip.confirmed i.on{opacity:1;box-shadow:0 0 7px var(--rpe-lamp,#7993AC)}
-html[data-program="megan"] .rpe-strip[data-rpe-zone="green"]{--rpe-lamp:#15803d}
-html[data-program="megan"] .rpe-strip[data-rpe-zone="yellow"]{--rpe-lamp:#b77908}
-html[data-program="megan"] .rpe-strip[data-rpe-zone="red"]{--rpe-lamp:#dc2626}
 .rpe-caption{font-size:.78rem;color:var(--muted);line-height:1.25}
 .optional-tag{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:var(--cga-radius-8);font-size:.72rem;font-weight:800;padding:1px 7px;letter-spacing:.06em;vertical-align:2px}
-html[data-program="megan"]{--set-resting:#f87171;--set-resting-bg:#fef2f2;--set-next:#15803d;--set-next-bg:#e6f6ec}
-html[data-program="megan"] .rest-chip{border-color:#e9d5ff}
-html[data-program="megan"] .rest-chip.ready{border-color:#f9a8d4;color:#fbcfe8}
 
-/* Megan's light theme (program "megan" v2). Every rule below is scoped to
-   html[data-program="megan"], an attribute the worker puts on Megan's
-   served shell only — Jason's shell carries no such attribute, so none of
-   this can reach his dark theme. The palette: lavender-white background,
-   white surfaces, deep plum text, purple primary (#9333ea, white text on
-   it is 5.4:1) with pink (#ec4899 family) as the secondary accent. The
-   base sheet's variables are re-pointed first; the hard-coded dark
-   surfaces and pressed states from the base rules are then re-declared
-   with light values under the same scope. Functional signals stay
-   functional: success uses a deeper green that reads on white, and the
-   rest-timer expiry keeps a light red treatment. */
-html[data-program="megan"]{color-scheme:light;--field-bg:#ffffff;--ink:#2e2235;--muted:#75658a;--paper:#faf8fc;--panel:#ffffff;--line:#ded1ec;--orange:#9333ea;--accent:#9333ea;--green:#15803d}
-html[data-program="megan"] .top{background:#ffffff;color:var(--ink);border-bottom:1px solid var(--line)}
-html[data-program="megan"] .brand-light,html[data-program="megan"] .local{color:var(--muted)}
-html[data-program="megan"] .mark i:nth-child(2){background:#ec4899}
-html[data-program="megan"] .mark i:nth-child(3){background:#c084fc}
-html[data-program="megan"] .hero{background:linear-gradient(130deg,#f3eef9 0%,#fbe9f4 100%);color:var(--ink)}
-html[data-program="megan"] .hero:after{background:repeating-linear-gradient(120deg,transparent 0 23px,#7e22ce12 24px 25px,transparent 26px 38px)}
-html[data-program="megan"] .hero .eyebrow{color:#be185d}
-html[data-program="megan"] .hero p:last-child{color:#65517a}
-html[data-program="megan"] .hero-stat{border-left-color:#d9c7ee;color:#65517a}
-html[data-program="megan"] .hero-stat strong{color:var(--ink)}
-html[data-program="megan"] .hero-stat strong span{color:#65517a}
-html[data-program="megan"] progress{background:#e7dcf5}
-html[data-program="megan"] progress::-webkit-progress-bar{background:#e7dcf5}
-html[data-program="megan"] .week:hover,html[data-program="megan"] .day:hover,html[data-program="megan"] .week-plan .day:hover{background:#f3eef9}
-html[data-program="megan"] .week-plan .day{background:#ffffff}
-html[data-program="megan"] .week[aria-pressed="true"],html[data-program="megan"] .day[aria-pressed="true"]{background:#f1e7fc;border-color:#c084fc}
-html[data-program="megan"] .week-plan .day[aria-pressed=true]{background:#f1e7fc;border-color:#a855f7;box-shadow:inset 0 -3px #a855f7}
-html[data-program="megan"] .optional-day[aria-pressed=true]{background:#f1e7fc;border-color:#a855f7}
-html[data-program="megan"] .badge.done{background:#e6f6ec}
-html[data-program="megan"] .notice{background:#f3eef9;color:var(--ink)}
-html[data-program="megan"] input,html[data-program="megan"] textarea,html[data-program="megan"] select{border-color:#c4aede}
-html[data-program="megan"] input[aria-invalid="true"]{border-color:#dc2626}
-html[data-program="megan"] input::placeholder,html[data-program="megan"] textarea::placeholder{color:#a08bb5}
-html[data-program="megan"] .button{border-color:#c4aede}
-html[data-program="megan"] .primary{color:#ffffff}
-html[data-program="megan"] .month-grid .button[aria-pressed=true]{color:#ffffff}
-html[data-program="megan"] :focus-visible{outline-color:#a855f7}
-html[data-program="megan"] .set-card{background:#ffffff}
-html[data-program="megan"] .set-card:focus-within{border-color:#a855f7}
-html[data-program="megan"] .set-done{background:#f1e7fc;border-color:#c084fc}
-html[data-program="megan"] .choice button[aria-pressed=true]{background:#f1e7fc;border-color:#c084fc}
-html[data-program="megan"] .inline-swap-options .button[aria-pressed=true]{background:#f1e7fc}
-html[data-program="megan"] .phase-group{--phase-color:#f9a8d4;--phase-bg:#fdf2f8}
-html[data-program="megan"] .phase-group[data-phase="strength"]{--phase-color:#c084fc;--phase-bg:#faf5ff}
-html[data-program="megan"] .phase-group[data-phase="power"]{--phase-color:#f0abfc;--phase-bg:#fdf4ff}
-html[data-program="megan"] .phase-group[data-phase="unloading"]{--phase-color:#c9bfe0;--phase-bg:#f1eef7}
-html[data-program="megan"] .prescription strong{color:var(--ink)}
-html[data-program="megan"] .workout-clock{background:#7e22ce;color:#ffffff}
-html[data-program="megan"] .workout-clock span{color:#e9d5ff}
-html[data-program="megan"] .workout-clock.rest-expired{background:#fef2f2;border-color:#f87171;color:var(--ink)}
-html[data-program="megan"] .workout-clock.rest-expired span{color:#991b1b}
-html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-color:#f87171}
 
 /* RPE template surfaces (readiness picker, band banner, setup panel).
    New classes only — rendered solely by the rpe program's pages. */
@@ -327,7 +266,6 @@ html[data-program="megan"] .set-card.rest-expired{background:#fef2f2;border-colo
 .finish-row .duration{max-width:none;margin-top:0}
 .avg-rpe-box{display:grid;gap:4px;background:none;border:0;padding:0;text-align:left;color:var(--muted);font-size:.84rem}
 .avg-rpe-value{display:flex;align-items:center;color:var(--ink);background:var(--field-bg);border:1px solid #7993AC;border-radius:var(--cga-radius-8);padding:8px;min-height:43px;font-size:1rem;font-variant-numeric:tabular-nums}
-html[data-program="megan"] .avg-rpe-value{border-color:#c4aede}
 .avg-rpe-breakdown{border:1px solid var(--line);border-radius:var(--cga-radius-8);padding:10px 12px;margin-top:10px;max-width:330px}
 .avg-rpe-breakdown p{margin:3px 0}
 .metric small{display:block;color:var(--muted);margin-top:2px}
@@ -652,21 +590,14 @@ body.cga-takeover .set-card.up-next{border-radius:var(--cga-radius-12)}
 .set-card .set-done{border-radius:var(--cga-radius-8)}
 .circuit-timer:not(.circuit-expired){background:var(--cga-raised);color:var(--cga-ink)}
 .circuit-timer .circuit-structure{color:var(--cga-muted)}
-html:not([data-program="megan"]) .workout-clock:not(.rest-expired){background:var(--cga-raised)}
-html:not([data-program="megan"]) .pulse-layout{
+html:not([data-program="megan"]) .workout-clock:not(.rest-expired),html[data-program="megan"][data-theme="graphite-dark"] .workout-clock:not(.rest-expired){background:var(--cga-raised)}
+html:not([data-program="megan"]) .pulse-layout,html[data-program="megan"][data-theme="graphite-dark"] .pulse-layout{
   --pulse-ground:var(--cga-paper);--pulse-surface:var(--cga-surface);
   --pulse-card:var(--cga-raised);--pulse-coach:var(--cga-coach)
 }
-html:not([data-program="megan"]) .pulse-layout .panel{border-color:var(--cga-line)}
-html:not([data-program="megan"]) .pulse-layout .pulse-title h2{font-family:system-ui,-apple-system,sans-serif;font-weight:800;letter-spacing:-.04em}
-html:not([data-program="megan"]) .pulse-layout .pulse-apply{color:var(--cga-onAccent)}
-/* Tone keeps its established light palette and semantic colors, using the
-   same hierarchy, component radii, typography and mobile spacing. */
-html[data-program="megan"] .hero{background:#f3eef9}
-html[data-program="megan"] .hero:after{background:none}
-html[data-program="megan"] .button.primary,html[data-program="megan"] .workout-start.primary{
-  background:var(--orange);border-color:var(--orange);color:#fff
-}
+html:not([data-program="megan"]) .pulse-layout .panel,html[data-program="megan"][data-theme="graphite-dark"] .pulse-layout .panel{border-color:var(--cga-line)}
+html:not([data-program="megan"]) .pulse-layout .pulse-title h2,html[data-program="megan"][data-theme="graphite-dark"] .pulse-layout .pulse-title h2{font-family:system-ui,-apple-system,sans-serif;font-weight:800;letter-spacing:-.04em}
+html:not([data-program="megan"]) .pulse-layout .pulse-apply,html[data-program="megan"][data-theme="graphite-dark"] .pulse-layout .pulse-apply{color:var(--cga-onAccent)}
 @media(max-width:760px){
   .exercise h3{font-size:1.125rem}
   body.cga-takeover .exercise h3{font-size:1.5rem}
@@ -688,9 +619,7 @@ body.cga-takeover .cga-work-row .button{min-height:44px;padding-inline:9px}
 body.cga-takeover:not(.cga-circuit) .workout-panel .exercise h3{font-size:clamp(1.5rem,5.9vw,1.75rem);letter-spacing:-.035em}
 body.cga-takeover .set-card.up-next{padding:14px 12px}
 body.cga-takeover .set-card.up-next .set-done{grid-column:1/-1;width:100%;min-height:56px;border-radius:var(--cga-radius-8)}
-html:not([data-program="megan"]) body.cga-takeover .set-card.up-next .set-done{background:var(--cga-brand);border-color:var(--cga-brand);color:#0B1A2B}
-html[data-program="megan"] body.cga-takeover .set-card.up-next .set-done{color:#fff}
-html[data-program="megan"] body.cga-takeover .cga-work-bar::before{opacity:.09}
+html:not([data-program="megan"]) body.cga-takeover .set-card.up-next .set-done,html[data-program="megan"][data-theme="graphite-dark"] body.cga-takeover .set-card.up-next .set-done{background:var(--cga-brand);border-color:var(--cga-brand);color:var(--cga-onAccent)}
 body.cga-takeover .workout-clock .banner-rest output{font-size:1.45rem;font-weight:850;letter-spacing:-.025em}
 @media(max-width:460px){body.cga-takeover .set-card.up-next .log-row:not(.loadless){grid-template-columns:repeat(3,minmax(0,1fr))}body.cga-takeover .set-card.up-next .log-row.loadless{grid-template-columns:minmax(0,1fr)}}
 
@@ -714,7 +643,7 @@ body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-target>strong{fon
 body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-target>span{font-size:.875rem;line-height:1.35}
 body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card input{min-height:44px;font-size:1rem;font-variant-numeric:tabular-nums}
 body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card .set-done{min-height:44px;border-radius:var(--cga-radius-8)}
-html:not([data-program="megan"]) body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card:not(.recorded) .set-done:not(:disabled){background:var(--cga-brand);border-color:var(--cga-brand);color:var(--cga-onAccent)}
+html:not([data-program="megan"]) body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card:not(.recorded) .set-done:not(:disabled),html[data-program="megan"][data-theme="graphite-dark"] body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-card:not(.recorded) .set-done:not(:disabled){background:var(--cga-brand);border-color:var(--cga-brand);color:var(--cga-onAccent)}
 body:not(.cga-takeover):not(.cga-lookback) .workout-panel .set-footer{font-size:.8rem;margin-top:4px}
 body:not(.cga-takeover):not(.cga-lookback) .workout-panel .workout-clock output{font-size:1.2rem}
 @media(max-width:460px){
@@ -727,12 +656,12 @@ body:not(.cga-takeover):not(.cga-lookback) .workout-panel .workout-clock output{
 
 /* CGA Pulse v2 — focused, high-contrast coaching surfaces. */
 html .pulse-layout .pulse-panel{border:1px solid var(--cga-coach-line);border-top:4px solid var(--pulse-coach)}
-html .pulse-layout .pulse-title h2{font-size:clamp(2.1rem,8vw,3rem);font-weight:900;color:#fff;letter-spacing:-.045em}
+html:not([data-program="megan"]) .pulse-layout .pulse-title h2,html[data-program="megan"][data-theme="graphite-dark"] .pulse-layout .pulse-title h2{font-size:clamp(2.1rem,8vw,3rem);font-weight:900;color:#fff;letter-spacing:-.045em}
 html .pulse-layout .pulse-kicker{color:var(--pulse-coach);font-weight:850;letter-spacing:.13em}
 html .pulse-layout .pulse-mark{width:48px;height:48px;border-radius:12px;background:var(--cga-coach);color:var(--cga-onAccent);display:grid;place-items:center;font-size:1.7rem;flex:none}
 html .pulse-layout .pulse-tile{background:var(--pulse-card);border-color:#526079;color:#f5f7fa}
 html .pulse-layout .pulse-tile:has(input:checked){background:var(--cga-coach-surface);border:2px solid var(--pulse-coach);color:#fff;box-shadow:inset 0 0 0 1px var(--cga-coach-line)}
-html .pulse-layout .pulse-apply{background:var(--pulse-coach);border-color:var(--pulse-coach);color:#0B1A2B;font-weight:900}
+html:not([data-program="megan"]) .pulse-layout .pulse-apply,html[data-program="megan"][data-theme="graphite-dark"] .pulse-layout .pulse-apply{background:var(--pulse-coach);border-color:var(--pulse-coach);color:var(--cga-onAccent);font-weight:900}
 html .pulse-layout .trainer-response{border-left:4px solid var(--pulse-coach);background:var(--pulse-surface);color:#f5f7fa}
 html .pulse-layout .trainer-response[data-coaching-tone="recovery"]{border-left-color:var(--pulse-amber)}
 html .pulse-layout .trainer-response[data-coaching-tone="stop"]{border-left-color:#ff998a}
@@ -747,8 +676,6 @@ html .pulse-layout .trainer-response[data-coaching-tone="stop"]{border-left-colo
 .trainer-evidence-card p{margin:0;line-height:1.45;color:#e1e7ef}
 .trainer-program-priority{padding-left:10px;border-left:2px solid var(--pulse-blue)}
 .trainer-program-priority strong{display:block;color:var(--pulse-blue);font-size:.8rem;margin-bottom:3px}
-html[data-program="megan"] .pulse-layout .panel{color:#f5f7fa;background:var(--pulse-surface)}
-html[data-program="megan"] .pulse-layout .pulse-apply{background:var(--pulse-coach);color:#0B1A2B}
 .tabs a[data-tab="trainer"]{color:var(--accent);font-weight:850}
 /* Tempo Bar tool (REC-TUT-001) */
 .tempo-bar{margin:8px 0 4px}
@@ -1023,9 +950,6 @@ body{padding-bottom:var(--cga-dock-clearance)}
   .inline-demo-poster.cga-demo-art{width:100%;height:auto}
   .set-target>strong{font-size:1.15rem}
 }
-html[data-program="megan"] .workout-panel .set-card{background:linear-gradient(165deg,#ffffff,#faf5ff);box-shadow:0 18px 38px rgba(147,51,234,.14),inset 0 1px 0 #fff}
-html[data-program="megan"] .inline-demo-poster.cga-demo-art,html[data-program="megan"] .cga-demo-placeholder{background:linear-gradient(150deg,#f3eef9,#fbe9f4)}
-html[data-program="megan"] .cga-demo-name{color:#2e2235}
 
 /* Compact, touch-first week navigation — shared by every workout template. */
 .week-plan{padding:12px;display:grid;gap:10px}
@@ -1060,13 +984,6 @@ html[data-program="megan"] .cga-demo-name{color:#2e2235}
 .week-nav-selected-status[data-status="Finished"]{color:var(--green)}
 .week-nav-selected-status[data-status="In progress"]{color:var(--accent)}
 .week-nav-trigger:focus-visible,.week-plan .day:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-html[data-program="megan"] .training-phases > summary.week-nav-trigger{background:#f6eefc;border-color:#8050ae}
-html[data-program="megan"] .training-phases summary .week-nav-week,html[data-program="megan"] .training-phases summary .week-nav-action{color:#713aa1}
-html[data-program="megan"] .training-phases summary .week-nav-phase{color:#4f5f93}
-html[data-program="megan"] .week-plan .day[aria-pressed="true"]{background:#713aa1;color:white;border-color:#713aa1;box-shadow:none}
-html[data-program="megan"] .day[data-status="Finished"]:not([aria-pressed="true"]) .week-nav-status-icon{border-color:#237344}
-html[data-program="megan"] .week-nav-selected-status[data-status="Finished"]{color:#237344}
-html[data-program="megan"] .week-nav-selected-status[data-status="In progress"]{color:#713aa1}
 /* Momentum — the accountability loop (2026-12-18): streak, this week,
    check-ins, personal records and the next milestone at a glance. */
 .momentum{background:linear-gradient(160deg,#1E344B,#1E344B);border:1px solid var(--line);border-radius:var(--cga-radius-16);padding:14px;margin:0 0 16px}
@@ -1107,12 +1024,6 @@ button.pulse-skip{background:none;border:0;cursor:pointer}
 .workout-panel .trainer-workout-link,.workout-panel .trainer-in-workout{background:var(--cga-coach-surface);border-color:var(--cga-coach-line);color:var(--cga-coach);box-shadow:none}
 .workout-panel .trainer-workout-link span{color:#d7dce5}
 @media(max-width:350px){.workout-panel .trainer-workout-link span{display:block;font-size:.72rem}}
-/* Keep the lighter Tone template legible while using the shared layout. */
-html[data-program="megan"] .workout-panel .trainer-workout-link{background:#f6eefd;border-color:#9333ea;color:#713aa1}
-html[data-program="megan"] .workout-panel .trainer-workout-link span{color:#514461}
-html[data-program="megan"] .momentum{background:#f6eefd}
-html[data-program="megan"] .momentum-stat{background:#fff;border-color:#ded1ec}
-html[data-program="megan"] .momentum-prs li strong{color:#fff}
 html .pulse-layout .pulse-today>summary{color:#f5f7fa}
 html .pulse-layout .pulse-today>summary::after{color:var(--pulse-coach)}
 
@@ -1198,16 +1109,10 @@ body:has(.last-set-effort:not([hidden])) .pulse-pt-bubble{bottom:calc(154px + en
 
 /* CGA visual identity v6 — midnight navy / glacier blue / lavender Coach.
    Colors convey purpose: blue = action, lavender = coaching; green/yellow/red
-   remain training feedback. Tone retains its existing light-purple variant. */
+   remain training feedback. TONE uses the shared Performance Graphite
+   foundation with its Iron Blue #269FD9 accent (Issue #299). */
 .workout-panel .set-card .complete-set{background:var(--cga-brand);border-color:var(--cga-brand);color:var(--cga-onAccent)}
 .tb-focus-controls .tb-main{color:var(--cga-onAccent)}
-html[data-program="megan"] body{background:var(--paper)}
-html[data-program="megan"] .workout-panel .set-card .complete-set{background:#9333ea;border-color:#9333ea;color:#fff}
-html[data-program="megan"] .workout-panel .trainer-in-workout{background:#f6eefd;border-color:#9333ea;color:#713aa1}
-html[data-program="megan"] .training-phases summary .week-nav-week,
-html[data-program="megan"] .training-phases summary .week-nav-action{color:#713aa1}
-html[data-program="megan"] .training-phases > summary.week-nav-trigger{background:#f6eefd;border-color:#9333ea}
-html[data-program="megan"] .training-phases summary .week-nav-phase{color:#65517a}
 
 /* Exercise-specific tempo (Refs #54): read-only, compact, glacier-blue. */
 .cga-tempo-banner{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:6px 0 10px;padding:7px 10px;border:1px solid var(--cga-line);border-left:3px solid var(--cga-accent);border-radius:8px;background:var(--cga-raised);color:var(--cga-ink);font-size:.84rem;line-height:1.3}
@@ -1215,9 +1120,6 @@ html[data-program="megan"] .training-phases summary .week-nav-phase{color:#65517
 .cga-tempo-phase small{color:var(--cga-muted);font-size:.74rem}
 .cga-tempo-phase strong{font-weight:800}
 body:not(.cga-takeover) .set-card.recorded .cga-tempo-banner{display:none}
-html[data-program="megan"] .cga-tempo-banner{background:var(--panel);border-color:var(--line);border-left-color:var(--accent);color:var(--ink)}
-html[data-program="megan"] .cga-tempo-label{color:var(--accent)}
-html[data-program="megan"] .cga-tempo-phase small{color:var(--muted)}
 /* Weekly progress report (mandate priority 4). */
 .weekly-report h2{margin:0 0 12px}
 .weekly-report h3{margin:16px 0 6px;font-size:.95rem}
@@ -1283,8 +1185,6 @@ body.cga-takeover .cga-work-row strong{text-align:left}
 .set-card[data-pair] .cga-active-exercise-title{color:var(--ink)}
 .set-card[data-pair].collapsed .cga-pair-label{margin:0 0 2px;font-size:.78rem}
 .set-card[data-pair].collapsed .cga-pair-letter{width:22px;height:22px;font-size:.8rem}
-html[data-program="megan"] .set-card[data-pair],html[data-program="megan"] .cga-pair-heading[data-pair]{--pair:#1D6FB8;--pair-ink:#fff}
-html[data-program="megan"] .set-card[data-pair="B"],html[data-program="megan"] .cga-pair-heading[data-pair="B"]{--pair:#7E22CE}
 /* Exercise set timer (master mandate §10): its own clock on every timed card. */
 .cga-set-timer{display:grid;grid-template-columns:1fr;gap:8px;margin:6px 0 10px;padding:10px 12px;border:1px solid var(--cga-line,#45607A);border-radius:var(--cga-radius-16);background:var(--field-bg,#102236)}
 .cga-set-timer-face{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -1603,9 +1503,6 @@ body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{
   --field-bg:#14263B;--panel:#1D3046;--line:#7993AC;
   color:var(--ink);color-scheme:dark;
 }
-html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{
-  --accent:#D8BCFF;
-}
 body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-row>label,
 body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-tile{
   color:var(--ink);
@@ -1616,16 +1513,6 @@ body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next input::plac
 body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .notice{
   background:#263E56;color:var(--ink);
 }
-html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair]{
-  --pair:#A5D8FF;--pair-ink:#0B1A2B;
-}
-html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair="B"]{--pair:#D8BCFF}
-html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair="C"]{--pair:#F2A7D0}
-html[data-program="megan"] body.cga-takeover .set-card.up-next[data-pair="D"]{--pair:#9FE3F0}
-html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .set-card.up-next :is(.inline-demo-poster.cga-demo-art,.cga-demo-placeholder){
-  background:linear-gradient(150deg,#29415A,#14263B);
-}
-html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .set-card.up-next .cga-demo-name{color:var(--ink)}
 .workout-panel .cga-live-coach,.workout-panel .cga-rpe-picker{
   --ink:#F5F7FA;--muted:#D7E3F0;--accent:#A5D8FF;
 }
@@ -2063,8 +1950,8 @@ body.cga-end-notes .workout-panel .workout-clock,body.cga-end-summary .workout-p
    pairing below is AA >=4.5:1, large/non-text >=3:1, both themes. */
 :root{--cga-v2-obsidian:#0A0C0F;--cga-v2-orange:#FF7A29;--cga-v2-orange-soft:#FFB27A}
 @media(prefers-color-scheme:light){
-  html:not([data-program="megan"]){color-scheme:dark}
-  html:not([data-program="megan"]) body{background:var(--cga-paper);color:var(--cga-ink)}
+  html{color-scheme:dark}
+  html body{background:var(--cga-paper);color:var(--cga-ink)}
 }
 body.cga-takeover .workout-panel{background:linear-gradient(180deg,var(--cga-v2-obsidian),var(--cga-paper) 220px)}
 body.cga-takeover .workout-panel .exercise h3,body.cga-takeover .cga-active-exercise-title{font-size:clamp(1.65rem,7vw,2.1rem);font-weight:900;letter-spacing:-.035em;line-height:1.08;color:var(--cga-ink)}
@@ -2073,13 +1960,13 @@ body.cga-takeover .set-card.up-next{background:var(--cga-surface);border:1px sol
 body.cga-takeover .set-target{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 body.cga-takeover .set-target>strong{background:var(--cga-raised);border:1px solid var(--cga-line);border-radius:999px;padding:4px 12px;color:var(--cga-ink)}
 body.cga-takeover .set-target .set-kind{color:var(--cga-muted);font-size:.85rem}
-html:not([data-program="megan"]) body.cga-takeover .set-card.up-next .complete-set{background:var(--cga-v2-orange);border-color:var(--cga-v2-orange);color:#0B1A2B;min-height:60px;font-size:1.08rem;font-weight:900;letter-spacing:.02em}
-html:not([data-program="megan"]) .workout-clock:not(.rest-expired){background:var(--cga-v2-obsidian);color:var(--cga-ink);border-color:var(--cga-line)}
-html:not([data-program="megan"]) .workout-clock span{color:var(--cga-muted)}
+html:not([data-program="megan"]) body.cga-takeover .set-card.up-next .complete-set,html[data-program="megan"][data-theme="graphite-dark"] body.cga-takeover .set-card.up-next .complete-set{background:var(--cga-v2-orange);border-color:var(--cga-v2-orange);color:var(--cga-onAccent);min-height:60px;font-size:1.08rem;font-weight:900;letter-spacing:.02em}
+html:not([data-program="megan"]) .workout-clock:not(.rest-expired),html[data-program="megan"][data-theme="graphite-dark"] .workout-clock:not(.rest-expired){background:var(--cga-v2-obsidian);color:var(--cga-ink);border-color:var(--cga-line)}
+html:not([data-program="megan"]) .workout-clock span,html[data-program="megan"][data-theme="graphite-dark"] .workout-clock span{color:var(--cga-muted)}
 .workout-clock #timer,.workout-clock #workout-clock{font-variant-numeric:tabular-nums}
 .workout-clock #timer{font-size:1.4rem;font-weight:900}
 .cga-rest-controls .button{min-height:48px;min-width:52px;font-weight:800}
-html:not([data-program="megan"]) .cga-rest-controls #stop-rest{background:var(--cga-v2-orange);border-color:var(--cga-v2-orange);color:#0B1A2B}
+html:not([data-program="megan"]) .cga-rest-controls #stop-rest,html[data-program="megan"][data-theme="graphite-dark"] .cga-rest-controls #stop-rest{background:var(--cga-v2-orange);border-color:var(--cga-v2-orange);color:var(--cga-onAccent)}
 .cga-live-timer{margin-left:auto}
 /* Correction 3: real weights (187.5, 1002.5) fit at 320/390/430 —
    Weight+Reps share row one, RPE+Complete row two, thumb-first. */
@@ -2117,43 +2004,8 @@ html:not([data-program="megan"]) .cga-rest-controls #stop-rest{background:var(--
 .cga-rpe-plain,.rpe-caption{font-size:.8rem}
 .rpe-strip[data-rpe-zone="above"]{--rpe-lamp:#FBBF24}
 /* Tone keeps its own theme with AA pairings. */
-html[data-program="megan"] body.cga-takeover .workout-panel{background:linear-gradient(180deg,#F3EEF9,#FAF8FC 220px)}
-html[data-program="megan"] body.cga-takeover .workout-panel .exercise h3,html[data-program="megan"] body.cga-takeover .cga-active-exercise-title{color:#2E2235}
-html[data-program="megan"] body.cga-takeover .set-prescription{color:#5B21B6}
-html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next{background:linear-gradient(165deg,#FFFFFF,#FAF5FF);border-color:#C4AEDE;box-shadow:0 18px 40px rgba(46,34,53,.16)}
-html[data-program="megan"] .cga-rpe-picker{background:linear-gradient(160deg,#FFFFFF,#F3EEF9);border-color:#C4AEDE;color:#2E2235}
-html[data-program="megan"] .cga-rpe-question span{color:#5B21B6}
-html[data-program="megan"] body.cga-takeover .set-target>strong{background:#F1E7FC;border-color:#C4AEDE;color:#2E2235}
-html[data-program="megan"] body.cga-takeover .set-card.up-next .complete-set{background:#9333EA;border-color:#9333EA;color:#FFFFFF}
-html[data-program="megan"] .cga-rest-controls #stop-rest{background:#9333EA;border-color:#9333EA;color:#FFFFFF}
-html[data-program="megan"] .pulse-pt-bubble,html[data-program="megan"] .cga-workout-coach{background:#9333EA;color:#FFFFFF}
-html[data-program="megan"] .cga-rpe-choice{background:#FFFFFF;color:#2E2235}
-html[data-program="megan"] .cga-rpe-choice[data-zone="easy"]{background:#FFFFFF;border-color:#15803D;color:#15803D}
-html[data-program="megan"] .cga-rpe-choice[data-zone="moderate"]{background:#FFFFFF;border-color:#4D7C0F;color:#4D7C0F}
-html[data-program="megan"] .cga-rpe-choice[data-zone="hard"]{background:#FFFFFF;border-color:#B45309;color:#B45309}
-html[data-program="megan"] .cga-rpe-choice[data-zone="max"]{background:#FFFFFF;border-color:#B91C1C;color:#B91C1C}
-html[data-program="megan"] .cga-rpe-choice[aria-pressed="true"]{color:#FFFFFF;outline-color:#2E2235}
-html[data-program="megan"] .cga-rpe-choice[data-zone="easy"][aria-pressed="true"]{background:#15803D}
-html[data-program="megan"] .cga-rpe-choice[data-zone="moderate"][aria-pressed="true"]{background:#4D7C0F}
-html[data-program="megan"] .cga-rpe-choice[data-zone="hard"][aria-pressed="true"]{background:#B45309}
-html[data-program="megan"] .cga-rpe-choice[data-zone="max"][aria-pressed="true"]{background:#B91C1C}
-html[data-program="megan"] .cga-rpe-picker[data-above-limit="true"] .cga-rpe-choice[aria-pressed="true"]{background:#B45309;border-color:#B91C1C;color:#FFFFFF}
-html[data-program="megan"] .cga-rpe-picker[data-above-limit="true"] .cga-rpe-plain{color:#92400E}
-html[data-program="megan"] .cga-photo-image,html[data-program="megan"] .inline-demo-poster{background:#2E2235}
 .workout-panel .workout-clock .cga-rest-controls{flex-wrap:wrap}
 .workout-panel .workout-clock .cga-rest-controls .button{flex:1 1 44px;min-width:44px}
-html[data-program="megan"] .workout-panel .set-card.up-next .log-row label,
-html[data-program="megan"] .workout-panel .set-card.up-next .field-label,
-html[data-program="megan"] .workout-panel .set-card.up-next figcaption,
-html[data-program="megan"] .workout-panel .set-card.up-next .set-target .set-kind,
-html[data-program="megan"] .workout-panel .set-card.up-next .set-footer .muted{color:#4A3A5E}
-html[data-program="megan"] .workout-panel .set-card.up-next .info-tip-button,
-html[data-program="megan"] .workout-panel .set-card.up-next .cga-rest-next-label{color:#5B21B6}
-html[data-program="megan"] .workout-panel .set-card.up-next .technique summary,
-html[data-program="megan"] .workout-panel .set-card.up-next .cga-skip-set{color:#2E2235}
-html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-row>label,
-html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel .set-card.up-next .log-tile{color:#4A3A5E}
-html[data-program="megan"] body.cga-takeover:not(.cga-circuit) .workout-panel.cga-rest-active .set-card.up-next .cga-rest-next-label{color:#5B21B6}
 
 .workout-panel .workout-clock .cga-rest-controls #cga-stop-rest{flex:0 0 auto;white-space:nowrap;padding-inline:12px}
 @media(max-width:460px){
@@ -2174,7 +2026,6 @@ body.cga-dock-keyboard .workout-panel .workout-clock output{font-size:1.02rem}
 body.cga-dock-keyboard .workout-panel .workout-clock .cga-dock-more-panel{max-height:min(28dvh,170px)}
 
 .cga-finish-bottom{display:block;width:calc(100% - 28px);margin:14px auto calc(14px + env(safe-area-inset-bottom,0px));min-height:60px;font-size:1.08rem;font-weight:900;letter-spacing:.04em;border-radius:var(--cga-radius-16);background:var(--cga-v2-orange);border:2px solid var(--cga-v2-orange);color:#0B1A2B;order:90}
-html[data-program="megan"] .cga-finish-bottom{background:#9333EA;border-color:#9333EA;color:#FFFFFF}
 body.cga-takeover .workout-panel .cga-finish-bottom{flex:0 0 auto}
 .cga-end-notes .cga-end-metric{min-height:72px;border-radius:12px;gap:3px}
 .cga-end-notes .cga-end-metric span{font-size:.62rem;letter-spacing:.04em}
@@ -2205,13 +2056,8 @@ body.cga-dock-keyboard.cga-takeover .workout-panel>#cga-finish-bottom:not([hidde
 .cga-end-notes .cga-end-scroll{gap:8px}
 .cga-end-notes .cga-end-body{gap:8px}
 .cga-end-notes .cga-end-body>label.field{gap:4px}
-/* Tone card text AA: dark ink on the white card (Claude FAIL eb7e4378) */
-html[data-program="megan"] .workout-panel .set-card.up-next :is(.cga-effort-guided,.cga-effort-compact,.rpe-caption,.set-status,.technique summary,.technique p,.inline-demo summary,.inline-demo-label,.cga-demo-name,.cga-learn-note,.cga-learn-note p){color:#2E2235}
-
 /* Claude FAIL d16b526b fixes (Refs #169): exact tested CSS. */
-/* 1. Tone white-card text AA (keep #92400E above-limit colour). */
-html[data-program="megan"] .workout-panel .set-card.up-next :is(.cga-rpe-question strong,.cga-rpe-picker .cga-rpe-plain,.inline-demo .cga-demo-origin){color:#2E2235}
-html[data-program="megan"] .workout-panel .set-card.up-next .cga-rpe-picker[data-above-limit="true"] .cga-rpe-plain{color:#92400E}
+/* 1. (Tone white-card override retired by #299: TONE is shared graphite now.) */
 /* 2. Resting dock at 320px: one controls row, <=106px like main;
    keyboard slim dock rules above are untouched. */
 @media(max-width:340px){
@@ -2353,9 +2199,9 @@ body.cga-takeover:has(>#journal-action-dock:not([hidden])) main.shell .workout-p
 /* ===== Issue #298: Performance Graphite pilot (FORGED only) =====
    Scoped to html[data-program="triphasic"] (FORGED). Colour only: no
    geometry, typography, motion, timer, keyboard, dock, Finish, RPE or
-   demo-aspect change. Other programs (incl. light COBALT/TONE surfaces
-   and html[data-program="megan"]) keep their existing tokens because
-   every rule below carries the FORGED scope. */
+   demo-aspect change. Other programs, including TONE, use the shared
+   Performance Graphite foundation in the #299 block below because every
+   rule here carries the FORGED scope. */
 html[data-program="triphasic"]{
   color-scheme:dark;
   --cga-paper:#090D13;--paper:#090D13;
@@ -2646,17 +2492,17 @@ html[data-program="triphasic"] .risk-ack .risk-ack-check input{accent-color:#FF6
 html[data-program="triphasic"] .risk-ack .risk-ack-error{color:#FF8790}
 html[data-program="triphasic"] .risk-ack .risk-ack-note{color:#AAB8C8}
 
-/* ===== Issue #299: Performance Graphite app-wide (dark programs) =====
-   Extends the #298 FORGED pilot tokens to the other ten dark programs via
-   html[data-theme="graphite-dark"], stamped by the Worker together with
-   data-program="<id>" in PROGRAM_PAGES. Each dark program keeps a distinct
-   vivid accent (--cga-accent, never all-orange); the rules below mirror the
-   audited #298 FORGED block with the primary as var(--cga-accent), dark ink
-   #090D13 on accent fills, Iron Blue #269FD9 for focus/secondary, and the
-   same success/warning/danger semantics. FORGED keeps its triphasic scope;
-   light TONE (html[data-program="megan"]) is never stamped and no rule below
-   reaches it. Colour only: no geometry, typography, motion, timer, keyboard,
-   dock, Finish, RPE or demo-aspect change. */
+/* ===== Issue #299: Performance Graphite app-wide (every program) =====
+   Extends the #298 FORGED pilot tokens to the ten other dark programs and to
+   TONE (megan) via html[data-theme="graphite-dark"], stamped by the Worker
+   together with data-program="<id>" in PROGRAM_PAGES. Each dark program keeps
+   a distinct vivid accent (--cga-accent, never all-orange); TONE uses Iron
+   Blue #269FD9 for its accent treatment and has no legacy light shell. The
+   rules below mirror the audited #298 FORGED block with the primary as
+   var(--cga-accent), dark ink #090D13 on accent fills, Iron Blue #269FD9 for
+   focus/secondary, and the same success/warning/danger semantics. FORGED
+   keeps its triphasic scope. Colour only: no geometry, typography, motion,
+   timer, keyboard, dock, Finish, RPE or demo-aspect change. */
 html[data-theme="graphite-dark"]{
   color-scheme:dark;
   --cga-paper:#090D13;--paper:#090D13;
@@ -2685,7 +2531,7 @@ html[data-program="ignition"]{--cga-accent:#FFD166;--orange:#FFD166;--cga-brand:
 html[data-program="cobalt"]{--cga-accent:#5B8CFF;--orange:#5B8CFF;--cga-brand:#5B8CFF;--cga-elegant-accent:#5B8CFF;--cga-v2-orange:#5B8CFF;--cga-v2-orange-soft:#5B8CFF}
 html[data-program="tut"]{--cga-accent:#F472B6;--orange:#F472B6;--cga-brand:#F472B6;--cga-elegant-accent:#F472B6;--cga-v2-orange:#F472B6;--cga-v2-orange-soft:#F472B6}
 html[data-program="conjugate"]{--cga-accent:#8B9DFF;--orange:#8B9DFF;--cga-brand:#8B9DFF;--cga-elegant-accent:#8B9DFF;--cga-v2-orange:#8B9DFF;--cga-v2-orange-soft:#8B9DFF}
-html[data-program="megan"]{--paper:#FAF8FC;--panel:#FFFFFF;--ink:#2E2235;--muted:#75658A;--orange:#9333EA;--accent:#9333EA;--cga-onAccent:#FFFFFF;--field-bg:#FFFFFF}
+html[data-program="megan"]{--cga-accent:#269FD9;--orange:#269FD9;--cga-brand:#269FD9;--cga-elegant-accent:#269FD9;--cga-v2-orange:#269FD9;--cga-v2-orange-soft:#269FD9}
 html[data-theme="graphite-dark"] body{
   background-color:#090D13;color:#F4F7FA;
   background-image:linear-gradient(180deg,#121A23 0,#090D13 340px);

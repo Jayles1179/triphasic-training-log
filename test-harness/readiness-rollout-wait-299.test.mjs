@@ -43,7 +43,7 @@ test('#299 readiness wait retries past the old Worker page and accepts the new p
     if(staleServed) return response;
     staleServed=true;
     const html=await response.text();
-    assert.ok(html.includes('style.css?v=20261228-299'),'built shell carries the #299 style pin');
+    assert.ok(html.includes('style.css?v=20261231-299'),'built shell carries the #299 style pin');
     const stale=html
       .replace(/<html lang="en"[^>]*>/,'<html lang="en">')
       .replace(/name="theme-color" content="#[0-9A-Fa-f]+"/,'name="theme-color" content="#0C1828"')

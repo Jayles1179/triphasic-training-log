@@ -9,9 +9,10 @@ import { openDetailedPreflight } from "./preflight-test-helpers.mjs";
 //      unchanged from the single-account worker;
 //  (b) the shell: Jason's page carries account jason / program triphasic /
 //      program.js; Megan's carries megan / megan / program-megan.js;
-//  (b2) the theme hook: Megan's shell alone carries data-program="megan"
-//      on <html> plus her purple theme-color, Jason's carries neither and
-//      is byte-identical to the pre-theme shell (reconstructed from the
+//  (b2) the theme hook: Issue #299 puts TONE (megan) on the shared graphite
+//      foundation with data-program="megan" data-theme="graphite-dark" and
+//      Onyx theme-color #090D13; Jason's carries the FORGED hook and is
+//      byte-identical to the pre-theme shell (reconstructed from the
 //      repo tree's template with the worker's Jason fills, when that tree
 //      is readable). RPE v3 adds the header brand to the same per-program
 //      fill: Megan's shell keeps the original brand markup, Jason's
@@ -165,9 +166,9 @@ const patchJournal = (origin, cookie, body) => httpFixture(origin).journal(cooki
       !jasonShell.includes("<h1>Strength That Adapts</h1>") &&
       !meganShell.includes("<h1>Strength That Adapts</h1>"));
 
-    check("(b2) Megan's shell carries the theme hook + her theme-color",
-      /<html lang="en" data-program="megan">/.test(meganShell) &&
-      /name="theme-color" content="#9333ea"/.test(meganShell));
+    check("(b2) Megan's shell carries the TONE graphite-dark theme hook + Onyx theme-color",
+      /<html lang="en" data-program="megan" data-theme="graphite-dark">/.test(meganShell) &&
+      /name="theme-color" content="#090D13"/.test(meganShell));
     // Issue #298: FORGED (Jason's shell) now carries the graphite pilot hook
     // data-program="triphasic" and the Onyx theme-color #090D13. The other
     // programs keep the old navy hook-free shell until their own stage.
