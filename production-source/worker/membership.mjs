@@ -209,7 +209,8 @@ async function ensureMembership(env) {
     "CREATE INDEX IF NOT EXISTS apple_subscriptions_user ON apple_subscriptions (user_id)",
     `CREATE TABLE IF NOT EXISTS apple_transactions (
       transaction_id TEXT PRIMARY KEY, original_transaction_id TEXT NOT NULL, offer_type INTEGER,
-      purchase_date INTEGER, expires_at INTEGER, environment TEXT NOT NULL, recorded_at TEXT NOT NULL)`,
+      purchase_date INTEGER, expires_at INTEGER, environment TEXT NOT NULL, recorded_at TEXT NOT NULL,
+      revoked_at INTEGER, revocation_reason INTEGER, signed_date INTEGER NOT NULL DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS apple_notifications (
       notification_uuid TEXT PRIMARY KEY, notification_type TEXT NOT NULL, subtype TEXT,
       original_transaction_id TEXT, environment TEXT, received_at TEXT NOT NULL)`,
@@ -225,6 +226,18 @@ async function ensureMembership(env) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, user_id TEXT,
       contact TEXT NOT NULL, topic TEXT NOT NULL, message TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)`
   ]) await env.DB.prepare(sql).run();
+  // Issue #311: refunds are tracked per transaction. Add the columns to a
+  // pre-existing table and carry a legacy subscription refund flag over to the
+  // transaction it recorded as latest.
+  const txColumns = (await env.DB.prepare("PRAGMA table_info(apple_transactions)").all()).results.map(row => row.name);
+  if (!txColumns.includes("revoked_at")) await env.DB.prepare("ALTER TABLE apple_transactions ADD COLUMN revoked_at INTEGER").run();
+  if (!txColumns.includes("revocation_reason")) await env.DB.prepare("ALTER TABLE apple_transactions ADD COLUMN revocation_reason INTEGER").run();
+  if (!txColumns.includes("signed_date")) await env.DB.prepare("ALTER TABLE apple_transactions ADD COLUMN signed_date INTEGER NOT NULL DEFAULT 0").run();
+  await env.DB.prepare(`UPDATE apple_transactions
+      SET revoked_at = (SELECT s.revoked_at FROM apple_subscriptions s WHERE s.latest_transaction_id = apple_transactions.transaction_id),
+          revocation_reason = (SELECT s.revocation_reason FROM apple_subscriptions s WHERE s.latest_transaction_id = apple_transactions.transaction_id)
+      WHERE revoked_at IS NULL
+        AND transaction_id IN (SELECT latest_transaction_id FROM apple_subscriptions WHERE revoked_at IS NOT NULL)`).run();
   membershipEnsured = true;
 }
 
@@ -239,12 +252,42 @@ function subscriptionState(row, now = Date.now()) {
   return "expired";
 }
 const STATE_RANK = {trial:6, active:6, grace:5, cancelled_active:5, billing_retry:3, expired:2, revoked:1, refunded:1, disputed:1, none:0};
+// Effective Apple period from per-transaction rows (Issue #311). Each
+// transaction is one period. A refund belongs only to the transaction Apple
+// names. Access comes from the newest period (highest expires_at) that is not
+// refunded; when the newest period is refunded and no older unrefunded period
+// is still active, the subscription reads as revoked.
+function effectiveApplePeriod(row, periods, now = Date.now()) {
+  if (!Array.isArray(periods) || !periods.length) return row;
+  const ordered = [...periods].sort((a, b) => Number(b.expires_at ?? 0) - Number(a.expires_at ?? 0));
+  const newest = ordered[0];
+  const activeUnrefunded = ordered.find(period => !period.revoked_at && Number(period.expires_at ?? 0) > now);
+  let effective = null;
+  if (!newest.revoked_at) effective = newest;
+  else if (activeUnrefunded) effective = activeUnrefunded;
+  if (!effective) {
+    return {...row, revoked_at:newest.revoked_at, revocation_reason:newest.revocation_reason ?? null,
+      latest_transaction_id:newest.transaction_id,
+      expires_at:Number(newest.expires_at ?? 0) || row.expires_at,
+      is_trial:newest.offer_type === 1 ? 1 : 0};
+  }
+  return {...row, revoked_at:null, revocation_reason:null,
+    latest_transaction_id:effective.transaction_id,
+    expires_at:Number(effective.expires_at ?? 0) || row.expires_at,
+    is_trial:effective.offer_type === 1 ? 1 : 0};
+}
 async function membershipFor(env, userId, now = Date.now()) {
   await ensureMembership(env);
   const {results} = await env.DB.prepare(
     "SELECT * FROM apple_subscriptions WHERE user_id = ? ORDER BY expires_at DESC").bind(userId).all();
   let best = null, bestState = "none";
-  for (const row of results) {
+  for (const stored of results) {
+    let row = stored;
+    try {
+      const {results:periods} = await env.DB.prepare(
+        "SELECT * FROM apple_transactions WHERE original_transaction_id = ? ORDER BY expires_at DESC").bind(stored.original_transaction_id).all();
+      row = effectiveApplePeriod(stored, periods, now);
+    } catch { row = stored; }
     const state = subscriptionState(row, now);
     if (!best || STATE_RANK[state] > STATE_RANK[bestState]) { best = row; bestState = state; }
   }
@@ -264,55 +307,68 @@ async function membershipFor(env, userId, now = Date.now()) {
 }
 
 // Apply one verified transaction (and, when Apple sent it, the verified
-// renewal info) to the stored subscription. Out-of-order deliveries are
-// harmless: older signed data never overwrites newer.
+// renewal info) to the stored subscription. Periods are kept per transaction
+// (Issue #311): a refund applies only to the transaction it names, and
+// access comes from the newest period that is not refunded. Out-of-order
+// deliveries are harmless: older signed data never overwrites newer.
 async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
   if (tx.bundleId !== APP_BUNDLE_ID) throw Object.assign(new Error("Wrong app"), {status:400});
   if (tx.productId !== MEMBERSHIP_PRODUCT_ID) throw Object.assign(new Error("Unknown product"), {status:400});
   const original = String(tx.originalTransactionId);
+  const txId = String(tx.transactionId);
   const environment = tx.environment === "Production" ? "Production" : "Sandbox";
   const now = new Date().toISOString();
-  await env.DB.prepare(`INSERT OR IGNORE INTO apple_transactions
-    (transaction_id, original_transaction_id, offer_type, purchase_date, expires_at, environment, recorded_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(String(tx.transactionId), original, tx.offerType ?? null,
-    tx.purchaseDate ?? null, tx.expiresDate ?? null, environment, now).run();
-  const counts = await env.DB.prepare(`SELECT
-      SUM(CASE WHEN offer_type = 1 THEN 1 ELSE 0 END) AS trials,
-      SUM(CASE WHEN offer_type IS NULL OR offer_type <> 1 THEN 1 ELSE 0 END) AS paid
-    FROM apple_transactions WHERE original_transaction_id = ?`).bind(original).first();
-  const existing = await env.DB.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").bind(original).first();
   const stamp = Number(signedDate ?? tx.signedDate ?? 0);
+  const existing = await env.DB.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").bind(original).first();
   if (existing && existing.user_id && userId && existing.user_id !== userId) {
     throw Object.assign(new Error("This Apple subscription is already linked to a different CGA account."), {status:409});
   }
   const owner = userId ?? existing?.user_id ?? null;
+  // Keep one row per period. Refund state lives on the transaction Apple names
+  // (a refund notification carries revocationDate on that transaction); an
+  // older signed copy never clears a newer refund or reversal.
+  await env.DB.prepare(`INSERT INTO apple_transactions
+      (transaction_id, original_transaction_id, offer_type, purchase_date, expires_at, environment, recorded_at, revoked_at, revocation_reason, signed_date)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(transaction_id) DO UPDATE SET
+      expires_at = CASE WHEN excluded.signed_date >= apple_transactions.signed_date THEN excluded.expires_at ELSE apple_transactions.expires_at END,
+      revoked_at = CASE WHEN excluded.signed_date >= apple_transactions.signed_date THEN excluded.revoked_at ELSE apple_transactions.revoked_at END,
+      revocation_reason = CASE WHEN excluded.signed_date >= apple_transactions.signed_date THEN excluded.revocation_reason ELSE apple_transactions.revocation_reason END,
+      signed_date = MAX(apple_transactions.signed_date, excluded.signed_date)`).bind(txId, original,
+    tx.offerType ?? null, tx.purchaseDate ?? null, tx.expiresDate ?? null, environment, now,
+    tx.revocationDate ?? null, tx.revocationReason ?? null, stamp).run();
+  const counts = await env.DB.prepare(`SELECT
+      SUM(CASE WHEN offer_type = 1 THEN 1 ELSE 0 END) AS trials,
+      SUM(CASE WHEN offer_type IS NULL OR offer_type <> 1 THEN 1 ELSE 0 END) AS paid
+    FROM apple_transactions WHERE original_transaction_id = ?`).bind(original).first();
   const isNewer = !existing || stamp >= Number(existing.signed_date) ||
     Number(tx.expiresDate ?? 0) > Number(existing.expires_at ?? 0);
-  if (existing && !isNewer) {
-    if (owner !== existing.user_id) {
-      await env.DB.prepare("UPDATE apple_subscriptions SET user_id = ?, updated_at = ? WHERE original_transaction_id = ?")
-        .bind(owner, now, original).run();
-    }
-    await attributionConversion(env, original, tx, owner);
-    return;
-  }
-  const latestExpires = Math.max(Number(tx.expiresDate ?? 0), Number(existing?.expires_at ?? 0)) || null;
-  const latestIsThis = Number(tx.expiresDate ?? 0) >= Number(existing?.expires_at ?? 0);
-  const row = {
+  const {results:periods} = await env.DB.prepare(
+    "SELECT * FROM apple_transactions WHERE original_transaction_id = ? ORDER BY expires_at DESC, purchase_date DESC").bind(original).all();
+  const meta = existing && !isNewer ? {
+    user_id:owner, product_id:existing.product_id, environment:existing.environment,
+    latest_transaction_id:existing.latest_transaction_id, purchase_date:existing.purchase_date,
+    expires_at:existing.expires_at, is_trial:existing.is_trial,
+    ever_trial:Number(counts?.trials ?? 0) > 0 ? 1 : (existing.ever_trial ?? 0),
+    paid_periods:Number(counts?.paid ?? 0),
+    auto_renew:existing.auto_renew, billing_retry:existing.billing_retry,
+    grace_expires_at:existing.grace_expires_at, revoked_at:existing.revoked_at,
+    revocation_reason:existing.revocation_reason, signed_date:existing.signed_date
+  } : {
     user_id:owner, product_id:tx.productId, environment,
-    latest_transaction_id:latestIsThis ? String(tx.transactionId) : existing.latest_transaction_id,
+    latest_transaction_id:existing?.latest_transaction_id ?? txId,
     purchase_date:existing?.purchase_date ?? tx.originalPurchaseDate ?? tx.purchaseDate ?? null,
-    expires_at:latestExpires,
-    is_trial:latestIsThis ? (tx.offerType === 1 ? 1 : 0) : existing.is_trial,
+    expires_at:existing?.expires_at ?? null,
+    is_trial:existing?.is_trial ?? 0,
     ever_trial:Number(counts?.trials ?? 0) > 0 ? 1 : (existing?.ever_trial ?? 0),
     paid_periods:Number(counts?.paid ?? 0),
     auto_renew:renewal ? (renewal.autoRenewStatus === 1 ? 1 : 0) : (existing?.auto_renew ?? 1),
     billing_retry:renewal ? (renewal.isInBillingRetryPeriod ? 1 : 0) : (existing?.billing_retry ?? 0),
     grace_expires_at:renewal ? (renewal.gracePeriodExpiresDate ?? null) : (existing?.grace_expires_at ?? null),
-    revoked_at:tx.revocationDate ?? null,
-    revocation_reason:tx.revocationReason ?? null,
-    signed_date:Math.max(stamp, Number(existing?.signed_date ?? 0)), updated_at:now
+    revoked_at:existing?.revoked_at ?? null, revocation_reason:existing?.revocation_reason ?? null,
+    signed_date:Math.max(stamp, Number(existing?.signed_date ?? 0))
   };
+  const row = effectiveApplePeriod(meta, periods, Date.now());
   await env.DB.prepare(`INSERT INTO apple_subscriptions (original_transaction_id, user_id, product_id,
       environment, latest_transaction_id, purchase_date, expires_at, is_trial, ever_trial, paid_periods,
       auto_renew, billing_retry, grace_expires_at, revoked_at, revocation_reason, signed_date, updated_at)
@@ -328,7 +384,7 @@ async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
     .bind(original, row.user_id, row.product_id, row.environment, row.latest_transaction_id,
       row.purchase_date, row.expires_at, row.is_trial, row.ever_trial, row.paid_periods, row.auto_renew,
       row.billing_retry, row.grace_expires_at, row.revoked_at, row.revocation_reason, row.signed_date,
-      row.updated_at).run();
+      now).run();
   await attributionConversion(env, original, tx, row.user_id);
 }
 async function userForAppAccountToken(env, token) {
@@ -380,10 +436,6 @@ async function appleNotification(request, env) {
       // notification is still recorded so Apple stops retrying.
       if (error.status !== 409) return json({error:error.status ? error.message : "Request could not be completed."}, error.status ?? 500);
       await applyVerifiedTransaction(env, tx, renewal, null, payload.signedDate);
-    }
-    if (payload.notificationType === "REFUND_REVERSED") {
-      await env.DB.prepare("UPDATE apple_subscriptions SET revoked_at = NULL, revocation_reason = NULL WHERE original_transaction_id = ?")
-        .bind(original).run();
     }
   }
   await env.DB.prepare(`INSERT OR IGNORE INTO apple_notifications
@@ -761,11 +813,21 @@ async function appTransactions(env, row, body) {
     // The purchase must carry this account's token — or, for a restore of
     // a purchase made before the token existed, no token at all. A token
     // belonging to someone else is never accepted.
-    if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== row.app_account_token) {
-      return json({error:"This Apple subscription is already linked to a different CGA account."}, 409);
-    }
     const existing = await env.DB.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?")
       .bind(String(tx.originalTransactionId)).first();
+    if (tx.appAccountToken && tx.appAccountToken.toLowerCase() !== row.app_account_token) {
+      // Restore after account deletion (Issue #311): the stored subscription is
+      // unlinked (user_id NULL), or it is already linked to this same account
+      // after a first restore, and the purchase token belongs to no other live
+      // account. A subscription linked to another account, or a token owned by
+      // another live account, stays refused.
+      const tokenOwner = await userForAppAccountToken(env, tx.appAccountToken);
+      const unlinked = existing && !existing.user_id;
+      const linkedToCaller = existing && existing.user_id === row.user_id;
+      if (!(unlinked || linkedToCaller) || (tokenOwner && tokenOwner !== row.user_id)) {
+        return json({error:"This Apple subscription is already linked to a different CGA account."}, 409);
+      }
+    }
     if (!row.age_eligible && !existing?.user_id) {
       return json({error:"Confirm you are 18 or older before starting a membership.", code:"AGE_ELIGIBILITY_REQUIRED"}, 403);
     }
