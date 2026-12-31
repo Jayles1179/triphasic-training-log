@@ -2250,17 +2250,23 @@
       ],
       "slug": "decline-push-up-4aeb8698",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 4,
       "asset": "production-source/media/cga-photo-decline-push-up-4aeb8698.webp",
-      "sha256": "60e858bfdbc21f928a959cda7ffa0b51a4dab6d769b84b7ff96e9727fe45d0e7",
-      "bytes": 11144,
-      "width": 960,
-      "height": 640,
+      "sha256": "6c3bc84ab8c28d2cb6b9928c575536593077ccd47b77255073f3c4c97d569454",
+      "bytes": 20942,
+      "width": 1200,
+      "height": 600,
       "left": "Arms straight",
       "right": "Lower chest",
       "cue": "Keep your trunk braced as a unit and lower with control.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-31",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8234459031; static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8234459031"
+      }
     },
     {
       "id": 97,
@@ -2715,17 +2721,23 @@
       ],
       "slug": "dumbbell-pullover-ba471250",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 5,
       "asset": "production-source/media/cga-photo-dumbbell-pullover-ba471250.webp",
-      "sha256": "99a0fe3f1f68f19f07e6436d8b8792b34f3bc6ad31662a73f5a12029cab1ab11",
-      "bytes": 12696,
-      "width": 960,
-      "height": 640,
+      "sha256": "4ea0f9057d8e3048f0692715db351bd061113fb279853a969748ef3cb57880df",
+      "bytes": 23254,
+      "width": 1200,
+      "height": 600,
       "left": "Load over chest",
       "right": "Lower behind head",
       "cue": "Keep ribs down and elbows slightly bent; return the weight over your chest.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2026-12-31",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8234459031; static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8234459031"
+      }
     },
     {
       "id": 116,
@@ -3893,17 +3905,23 @@
       ],
       "slug": "half-kneeling-cable-pallof-press-9e256638",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 7,
       "asset": "production-source/media/cga-photo-half-kneeling-cable-pallof-press-9e256638.webp",
-      "sha256": "cb6b14a5646c1b663ee93e15093ca9afaf41e24387470fc0e08660b85d906972",
-      "bytes": 10320,
-      "width": 960,
-      "height": 640,
+      "sha256": "becaef0b905147a1a7c498dc807cd164e8f5f903fb07d3cb6786d098e0d0a2b9",
+      "bytes": 29656,
+      "width": 1200,
+      "height": 600,
       "left": "Handle close",
       "right": "Press straight out",
       "cue": "Do not let the cable or band rotate your trunk.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2026-12-31",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8234459031; static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8234459031"
+      }
     },
     {
       "id": 168,

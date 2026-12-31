@@ -944,6 +944,30 @@
       "bytes": 41422,
       "note": "Claude exact-hash PASS on the corrected file. Background streaks removed with athlete and pose unchanged; static 1200x600 WebP.",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8174811019"
+    },
+    {
+      "exercise": "Half-kneeling cable Pallof press",
+      "slug": "half-kneeling-cable-pallof-press-9e256638",
+      "sha256": "becaef0b905147a1a7c498dc807cd164e8f5f903fb07d3cb6786d098e0d0a2b9",
+      "bytes": 29656,
+      "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8234459031; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8234459031"
+    },
+    {
+      "exercise": "Dumbbell pullover",
+      "slug": "dumbbell-pullover-ba471250",
+      "sha256": "4ea0f9057d8e3048f0692715db351bd061113fb279853a969748ef3cb57880df",
+      "bytes": 23254,
+      "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8234459031; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8234459031"
+    },
+    {
+      "exercise": "Decline push-up",
+      "slug": "decline-push-up-4aeb8698",
+      "sha256": "6c3bc84ab8c28d2cb6b9928c575536593077ccd47b77255073f3c4c97d569454",
+      "bytes": 20942,
+      "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8234459031; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8234459031"
     }
   ],
   "rejected": [
@@ -1194,10 +1218,6 @@
       "slug": "db-reverse-lunge-69d273b2"
     },
     {
-      "exercise": "Decline push-up",
-      "slug": "decline-push-up-4aeb8698"
-    },
-    {
       "exercise": "Diagonal step and stick",
       "slug": "diagonal-step-and-stick-bd00f307"
     },
@@ -1224,10 +1244,6 @@
     {
       "exercise": "Dumbbell lateral step-up",
       "slug": "dumbbell-lateral-step-up-561b5b3c"
-    },
-    {
-      "exercise": "Dumbbell pullover",
-      "slug": "dumbbell-pullover-ba471250"
     },
     {
       "exercise": "Dumbbell push press",
@@ -1376,10 +1392,6 @@
     {
       "exercise": "Half-kneeling cable lift",
       "slug": "half-kneeling-cable-lift-1e0820f5"
-    },
-    {
-      "exercise": "Half-kneeling cable Pallof press",
-      "slug": "half-kneeling-cable-pallof-press-9e256638"
     },
     {
       "exercise": "Half-kneeling cable rotation",
