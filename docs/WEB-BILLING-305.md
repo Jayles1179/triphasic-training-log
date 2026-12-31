@@ -69,6 +69,24 @@ same branch with regression checks in `web-billing-findings-305.test.mjs`:
 webhook endpoint to API version `2026-12-16.endive`. The webhook refuses any
 other `api_version`, so an unpinned endpoint would return 400 for every event.
 
+## Audit corrections on ed15a441 (2026-12-31)
+
+The third #331 audit found late-event and failed-lookup gaps in dispute and
+failed-payment handling. Fixed on the same branch with regression checks F8a
+to F8e in `web-billing-findings-305.test.mjs`:
+
+- Dispute events apply the dispute's current Stripe status, not the event
+  snapshot. A late `charge.dispute.created` cannot reopen a closed dispute;
+  `won` and `warning_closed` both clear the hold.
+- `resolveStripePayment` ignores only a 404 charge lookup. Other errors return
+  500 so Stripe retries instead of losing a charge-only dispute.
+- A late `invoice.payment_failed` for a different invoice keeps the fetched
+  Stripe subscription status when that fetch succeeded.
+- The dispute hold is recomputed from all of the subscription's payment rows,
+  so winning one of two open disputes keeps the hold.
+- `0006_web_billing_corrections.sql` now also adds
+  `web_subscriptions.last_checked_at` (the Worker already adds it at runtime).
+
 ## Legal wording flagged for Matt
 
 Trial copy (signed-in consent page `/subscribe`): "7-day free trial for eligible

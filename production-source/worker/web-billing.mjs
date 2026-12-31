@@ -432,7 +432,12 @@ async function resolveStripePayment(env, object) {
         paymentIntentId = fromCharge;
         row = await findStripePaymentRow(env, null, fromCharge);
       }
-    } catch { /* fall back to the subscription lookup below */ }
+    } catch (error) {
+      // Ignore only a 404 (charge not found). Any other error returns 500 so
+      // Stripe retries instead of the dispute or refund being lost (#305).
+      if (error?.stripeStatus !== 404) throw error;
+      /* fall back to the subscription lookup below */
+    }
   }
   return {row, chargeId: ref.chargeId, paymentIntentId};
 }
@@ -467,6 +472,20 @@ async function fetchStripeSubscription(env, subscriptionId) {
     if (!subscription || subscription.object === "subscription" && subscription.livemode === true) return null;
     if (subscription?.environment === "live") return null;
     return subscription;
+  } catch (error) {
+    if (error?.stripeStatus === 404) return null;
+    throw error;
+  }
+}
+// Fetch the dispute's current Stripe status. A late or replayed event snapshot
+// must not reopen a closed dispute, and both won and warning_closed clear the
+// hold (#305 audit findings 1 and 2).
+async function fetchStripeDispute(env, disputeId) {
+  if (!disputeId) return null;
+  try {
+    const dispute = await stripeRequest(env, "GET", `/v1/disputes/${encodeURIComponent(disputeId)}`);
+    if (dispute?.livemode === true) return null;
+    return dispute;
   } catch (error) {
     if (error?.stripeStatus === 404) return null;
     throw error;
@@ -830,9 +849,14 @@ async function processStripeEvent(env, event, created) {
       return;
     }
     if (event.type === "invoice.payment_failed") {
-      await env.DB.prepare(`UPDATE web_subscriptions SET status = 'past_due', payment_failed_at = COALESCE(payment_failed_at, ?),
-          last_event_created = MAX(last_event_created, ?), updated_at = ? WHERE stripe_subscription_id = ?`)
-        .bind(created, created, now, subscription.stripe_subscription_id).run();
+      // When the subscription fetch succeeded, its status is authoritative:
+      // a late payment_failed for a different, older invoice must not
+      // overwrite Stripe's current active state (#305 audit finding 4).
+      if (!fetched) {
+        await env.DB.prepare(`UPDATE web_subscriptions SET status = 'past_due', payment_failed_at = COALESCE(payment_failed_at, ?),
+            last_event_created = MAX(last_event_created, ?), updated_at = ? WHERE stripe_subscription_id = ?`)
+          .bind(created, created, now, subscription.stripe_subscription_id).run();
+      }
       await webAudit(env, "invoice.payment_failed", subscription.user_id, subscription.stripe_subscription_id, invoiceId);
       await saveInvoiceOutcome(subscription.user_id);
       return;
@@ -926,16 +950,32 @@ async function processStripeEvent(env, event, created) {
         subscriptionId: subscription?.stripe_subscription_id ?? null, userId: subscription?.user_id ?? null, now});
     }
     if (!paymentRow && !subscription) return;
-    const won = event.type === "charge.dispute.closed" && object.status === "won";
-    const disputedAt = won ? null : (stripeMs(object.created) ?? Date.now());
+    // Apply the dispute's current Stripe status, not the event snapshot: a late
+    // created event cannot reopen a closed dispute, and warning_closed (an
+    // inquiry with no chargeback) clears the hold like won (#305 findings 1, 2).
+    const disputeId = object.id ? String(object.id) : null;
+    const fetchedDispute = await fetchStripeDispute(env, disputeId);
+    const disputeStatus = String(fetchedDispute?.status ?? object.status ?? "");
+    const cleared = disputeStatus === "won" || disputeStatus === "warning_closed";
+    const disputedAt = cleared ? null : (stripeMs(fetchedDispute?.created ?? object.created) ?? Date.now());
     if (paymentRow) {
       await env.DB.prepare("UPDATE web_billing_charges SET disputed_at = ? WHERE charge_id = ?")
         .bind(disputedAt, paymentRow.charge_id).run();
     }
     if (!subscription) return;
+    const subscriptionId = subscription.stripe_subscription_id;
+    // The hold comes from all of the subscription's payment rows, so winning
+    // one dispute keeps the hold while another dispute is still open.
+    let hold = null;
+    const linkedRows = await stripePaymentRowsFor(env, subscriptionId);
+    for (const linked of linkedRows) {
+      if (linked.disputed_at !== null && linked.disputed_at !== undefined) hold = Math.max(hold ?? 0, Number(linked.disputed_at));
+    }
+    const paymentLinked = paymentRow && linkedRows.some(linked => linked.charge_id === paymentRow.charge_id);
+    if (disputedAt !== null && !paymentLinked) hold = Math.max(hold ?? 0, Number(disputedAt));
     await env.DB.prepare(`UPDATE web_subscriptions SET disputed_at = ?, last_event_created = MAX(last_event_created, ?), updated_at = ? WHERE stripe_subscription_id = ?`)
-      .bind(disputedAt, created, now, subscription.stripe_subscription_id).run();
-    await webAudit(env, event.type + (won ? " won" : ""), subscription.user_id, subscription.stripe_subscription_id, object.id);
+      .bind(hold, created, now, subscriptionId).run();
+    await webAudit(env, event.type + (cleared ? " cleared" : ""), subscription.user_id, subscriptionId, object.id);
     return;
   }
   // Unhandled event types are acknowledged without changing entitlement.

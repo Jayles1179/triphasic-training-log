@@ -155,6 +155,10 @@ async function stripeFetch(url, init) {
     if (!charge) return json({ error: { message: "No such charge", code: "resource_missing" } }, 404);
     return json({ ...charge, object: "charge" });
   }
+  if (path.startsWith("/v1/disputes/") && (init?.method ?? "GET") === "GET") {
+    // No stored dispute state here: the worker falls back to the event object.
+    return json({ error: { message: "No such dispute", code: "resource_missing" } }, 404);
+  }
   if (path === "/v1/invoice_payments" && (init?.method ?? "GET") === "GET") {
     const invoice = new URL(String(url)).searchParams.get("invoice");
     return json({ object: "list", data: invoicePaymentsByInvoice.get(invoice) ?? [] });

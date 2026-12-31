@@ -12,4 +12,5 @@ ALTER TABLE web_billing_charges ADD COLUMN refunded_amount INTEGER NOT NULL DEFA
 ALTER TABLE web_billing_charges ADD COLUMN disputed_at INTEGER;
 CREATE INDEX IF NOT EXISTS web_billing_charges_payment_intent ON web_billing_charges (payment_intent_id);
 CREATE INDEX IF NOT EXISTS web_billing_charges_subscription ON web_billing_charges (stripe_subscription_id);
+ALTER TABLE web_subscriptions ADD COLUMN last_checked_at TEXT;
 ALTER TABLE apple_subscriptions ADD COLUMN last_checked_at INTEGER;

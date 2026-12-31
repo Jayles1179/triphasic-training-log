@@ -33,6 +33,7 @@ let dbQueries = 0;
 let failNext = null;
 const authSubs = new Map();
 const charges = new Map();
+const disputes = new Map();
 const invoicePayments = new Map();
 let portalSessionCount = 0;
 
@@ -71,6 +72,12 @@ async function stripeFetch(url, init = {}) {
     const charge = charges.get(id);
     if (!charge) return json({ error: { message: "No such charge", code: "resource_missing" } }, 404);
     return json({ id, object: "charge", ...charge });
+  }
+  if (path.startsWith("/v1/disputes/") && method === "GET") {
+    const id = decodeURIComponent(path.slice("/v1/disputes/".length));
+    const dispute = disputes.get(id);
+    if (!dispute) return json({ error: { message: "No such dispute", code: "resource_missing" } }, 404);
+    return json({ ...dispute, object: "dispute" });
   }
   if (path === "/v1/invoice_payments" && method === "GET") {
     const invoice = u.searchParams.get("invoice");
@@ -142,6 +149,12 @@ async function sendEvent(type, object, { created = nowSec + 100 + (++eventSeq) *
         if (periodEnd) sub.current_period_end = periodEnd;
         authSubs.set(subId, sub);
       }
+    } else if (type.startsWith("charge.dispute.") && object?.id) {
+      // Live Stripe dispute state. A dispute that is already closed never
+      // reopens, so a late created event cannot roll it back.
+      const prior = disputes.get(object.id);
+      const closed = prior && ["won", "warning_closed", "lost"].includes(String(prior.status ?? ""));
+      if (!closed) disputes.set(object.id, { ...object });
     }
   }
   const payload = JSON.stringify({ id, object: "event", api_version: apiVersion, type, created, livemode, data: { object } });
@@ -548,6 +561,93 @@ const E1 = nowSec + 1 * DAY, E2 = nowSec + 31 * DAY;
   check("F6 8 rows that error in Stripe do not starve the ninth row: it is checked and reconciled within 24 hourly runs",
     ninthChecked && ninthState === "active/entitled=true" && row(s9)?.status === "active",
     `checked=${ninthChecked} state=${ninthState}`);
+}
+
+// ---- 8. Audit findings on ed15a441 (disputes, failed lookups, late failure) ----
+// 8a: dispute won arrives before dispute created; reconciliation must not keep the hold.
+{
+  const m = await mk("late-won"), s = "sub_probe_8a";
+  await startSubscription(m, s, { periodEnd: E2 });
+  pay("in_probe_8a", "pi_probe_8a");
+  await sendEvent("invoice.paid", invoice("in_probe_8a", s, m.account.id, { periodEnd: E2 }));
+  const d = { id: "dp_probe_8a", object: "dispute", charge: "ch_probe_8a", payment_intent: "pi_probe_8a", created: nowSec - DAY };
+  const closed = await sendEvent("charge.dispute.closed", { ...d, status: "won" });
+  const created = await sendEvent("charge.dispute.created", { ...d, status: "needs_response" }, { created: nowSec - DAY });
+  authActive(s, m, E2);
+  for (let i = 0; i < 24; i++) await worker.scheduled({}, env);
+  const after = await st(m);
+  check("F8a a late dispute created event cannot reopen a won dispute; the member stays active after 24 hourly runs",
+    closed.status === 200 && created.status === 200 && after === "active/entitled=true" && !row(s)?.disputed_at,
+    `http ${closed.status}/${created.status} ${after} disputed_at=${!!row(s)?.disputed_at}`);
+}
+// 8b: an inquiry closed with no chargeback (warning_closed) clears the hold.
+{
+  const m = await mk("inquiry"), s = "sub_probe_8b";
+  await startSubscription(m, s, { periodEnd: E2 });
+  pay("in_probe_8b", "pi_probe_8b");
+  await sendEvent("invoice.paid", invoice("in_probe_8b", s, m.account.id, { periodEnd: E2 }));
+  const d = { id: "dp_probe_8b", object: "dispute", charge: "ch_probe_8b", payment_intent: "pi_probe_8b", created: nowSec - DAY };
+  const open = await sendEvent("charge.dispute.created", { ...d, status: "warning_needs_response" });
+  const before = await st(m);
+  const closed = await sendEvent("charge.dispute.closed", { ...d, status: "warning_closed" });
+  const after = await st(m);
+  check("F8b a dispute inquiry closed with warning_closed lifts the hold like won",
+    open.status === 200 && closed.status === 200 && before === "disputed/entitled=false" && after === "active/entitled=true" && !row(s)?.disputed_at,
+    `${before} -> ${after}`);
+}
+// 8c: a failed charge lookup returns 500 so Stripe retries the dispute.
+{
+  const m = await mk("charge-fail"), s = "sub_probe_8c";
+  await startSubscription(m, s, { periodEnd: E2 });
+  pay("in_probe_8c", "pi_probe_8c");
+  await sendEvent("invoice.paid", invoice("in_probe_8c", s, m.account.id, { periodEnd: E2 }));
+  charges.set("ch_probe_8c", { payment_intent: "pi_probe_8c" });
+  const c = { id: "dp_probe_8c", object: "dispute", charge: "ch_probe_8c", payment_intent: null, created: nowSec - DAY };
+  failNext = u => u.includes("/v1/charges/");
+  const first = await sendEvent("charge.dispute.created", c, { id: "evt_probe_8c" });
+  failNext = null;
+  const retry = await sendEvent("charge.dispute.created", c, { id: "evt_probe_8c" });
+  const after = await st(m);
+  check("F8c a failed charge lookup returns 500, and the retry records the charge-only dispute",
+    first.status === 500 && retry.status === 200 && after === "disputed/entitled=false",
+    `http ${first.status}/${retry.status} ${after}`);
+}
+// 8d: a late invoice.payment_failed for an older invoice keeps Stripe's active state.
+{
+  const m = await mk("late-failed"), s = "sub_probe_8d";
+  await startSubscription(m, s, { periodEnd: E2 });
+  pay("in_probe_8d", "pi_probe_8d");
+  await sendEvent("invoice.paid", invoice("in_probe_8d", s, m.account.id, { periodEnd: E2 }));
+  authActive(s, m, E2);
+  const before = await st(m);
+  const failed = await sendEvent("invoice.payment_failed",
+    { ...invoice("in_probe_8d_old", s, m.account.id, { amount: 0, periodEnd: E1 }), amount_paid: 0 },
+    { created: nowSec - DAY, authoritative: false });
+  const after = await st(m);
+  check("F8d a late invoice.payment_failed for a different older invoice keeps Stripe's fetched active state",
+    before === "active/entitled=true" && failed.status === 200 && after === "active/entitled=true" && row(s)?.status === "active",
+    `${before} -> ${after} status=${row(s)?.status}`);
+}
+// 8e: winning one of two open disputes keeps the hold; winning the second lifts it.
+{
+  const m = await mk("two-disputes"), s = "sub_probe_8e";
+  await startSubscription(m, s, { periodEnd: E2 });
+  pay("in_probe_8e_1", "pi_probe_8e_1");
+  pay("in_probe_8e_2", "pi_probe_8e_2");
+  await sendEvent("invoice.paid", invoice("in_probe_8e_1", s, m.account.id, { periodStart: nowSec - 60 * DAY, periodEnd: nowSec - 30 * DAY }));
+  await sendEvent("invoice.paid", invoice("in_probe_8e_2", s, m.account.id, { periodStart: nowSec - 30 * DAY, periodEnd: E2 }));
+  const d1 = { id: "dp_probe_8e_1", object: "dispute", charge: "ch_probe_8e_1", payment_intent: "pi_probe_8e_1", created: nowSec - 2 * DAY };
+  const d2 = { id: "dp_probe_8e_2", object: "dispute", charge: "ch_probe_8e_2", payment_intent: "pi_probe_8e_2", created: nowSec - DAY };
+  await sendEvent("charge.dispute.created", { ...d1, status: "needs_response" });
+  await sendEvent("charge.dispute.created", { ...d2, status: "needs_response" });
+  const both = await st(m);
+  await sendEvent("charge.dispute.closed", { ...d1, status: "won" });
+  const afterOne = await st(m);
+  await sendEvent("charge.dispute.closed", { ...d2, status: "won" });
+  const afterBoth = await st(m);
+  check("F8e winning one of two open disputes keeps the hold, and winning the second lifts it",
+    both === "disputed/entitled=false" && afterOne === "disputed/entitled=false" && afterBoth === "active/entitled=true",
+    `${both} -> ${afterOne} -> ${afterBoth}`);
 }
 
 const failed = results.filter(r => !r.pass);
