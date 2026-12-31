@@ -2961,5 +2961,7 @@ export default {
   async scheduled(controller, env) {
     await trackerMaintenance(env);
     try { await reconcileAppleMemberships(env); } catch { /* never break the maintenance job */ }
+    // Bounded missed-webhook catch-up for test-mode web memberships (Refs #305).
+    try { await reconcileWebMemberships(env); } catch { /* never break the maintenance job */ }
   }
 };

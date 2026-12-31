@@ -508,3 +508,51 @@ test("renewal reconciliation fails closed on invalid signatures and API errors",
   assert.equal(m.state, "expired");
   assert.equal(m.entitled, false);
 });
+
+test("reconciliation rotates by last-checked time so stuck billing-retry rows cannot starve others", async () => {
+  database.prepare("UPDATE apple_subscriptions SET auto_renew = 0").run();
+  const seeded = [];
+  for (let i = 0; i < 6; i++) {
+    seeded.push(await expiredSubscription(`recon-311-starve-${i}@example.com`, "Production", `RECON-STARVE-${i}`));
+  }
+  // Five rows stuck in billing retry with older expiry; the sixth is a normal
+  // missed renewal with a newer expiry that the old expires_at ordering starved.
+  for (let i = 0; i < 5; i++) {
+    database.prepare("UPDATE apple_subscriptions SET billing_retry = 1, expires_at = ? WHERE original_transaction_id = ?")
+      .run(now - 2 * DAY + i * 1000, seeded[i].orig);
+  }
+  database.prepare("UPDATE apple_subscriptions SET billing_retry = 0, expires_at = ? WHERE original_transaction_id = ?")
+    .run(now - DAY, seeded[5].orig);
+  const sixth = seeded[5];
+  const renewed = makeTx({ id: "RECON-STARVE-5-tx2", original: sixth.orig, token: sixth.account.appAccountToken,
+    purchase: now - DAY, expires: now + 30 * DAY, signedDate: now + 2000 });
+  const byTx = new Map(seeded.slice(0, 5).map(s => [s.tx.transactionId, { orig: s.orig, tx: s.tx }]));
+  byTx.set(sixth.tx.transactionId, { orig: sixth.orig, tx: renewed });
+  const responder = async href => {
+    const txId = decodeURIComponent(href.split("/").pop());
+    const entry = byTx.get(txId);
+    if (!entry) return new Response("{}", { status: 200 });
+    return new Response(JSON.stringify({
+      environment: "Production", bundleId: BUNDLE,
+      data: [{ subscriptionGroupIdentifier: "group-1", lastTransactions: [{
+        originalTransactionId: entry.orig, status: 1,
+        signedTransactionInfo: jws(entry.tx), signedRenewalInfo: jws({ autoRenewStatus: 1, signedDate: now + 2000 })
+      }] }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const keys = { APPLE_APP_STORE_SERVER_ISSUER_ID: "issuer-311", APPLE_APP_STORE_SERVER_KEY_ID: "KEY311",
+    APPLE_APP_STORE_SERVER_PRIVATE_KEY: TEST_KEY_PEM };
+  const calls1 = withStorekitFetch(responder);
+  try { await worker.scheduled({}, { ...env, ...keys }); } finally { globalThis.fetch = realFetch; }
+  assert.equal(calls1.length, 4, "first run checks one full batch");
+  assert.ok(!calls1.some(c => c.url.includes(sixth.tx.transactionId)), "the sixth row (newer expiry) is not in the first batch");
+  const calls2 = withStorekitFetch(responder);
+  try { await worker.scheduled({}, { ...env, ...keys }); } finally { globalThis.fetch = realFetch; }
+  assert.equal(calls2.length, 4, "second run checks a full rotated batch");
+  assert.ok(calls2.some(c => c.url.includes(sixth.tx.transactionId)), "the sixth row is checked on the next hourly run");
+  const m = await membership(sixth.account.token);
+  assert.equal(m.state, "active", "the missed renewal of the sixth member is applied");
+  assert.equal(m.entitled, true);
+  const checked = seeded.filter(s => database.prepare("SELECT last_checked_at FROM apple_subscriptions WHERE original_transaction_id = ?").get(s.orig)?.last_checked_at != null).length;
+  assert.ok(checked >= 5, `at least five rows recorded a check (got ${checked})`);
+});
