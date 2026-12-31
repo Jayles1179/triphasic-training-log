@@ -22,13 +22,14 @@ const rogue = makeChain("rogue-");
 const BUNDLE = "fit.cgaathletics.app";
 const PRODUCT = "fit.cgaathletics.membership.monthly";
 const SECRET = "issue-311-sandbox-secret";
+let dbQueries = 0;
 const env = {
   DB: { prepare(sql) {
     const statement = database.prepare(sql);
     const wrap = values => ({
-      first: async () => statement.get(...values) ?? null,
-      run: async () => statement.run(...values),
-      all: async () => ({ results: statement.all(...values) })
+      first: async () => { dbQueries++; return statement.get(...values) ?? null; },
+      run: async () => { dbQueries++; return statement.run(...values); },
+      all: async () => { dbQueries++; return { results: statement.all(...values) }; }
     });
     return { bind: (...values) => wrap(values), ...wrap([]) };
   } },
@@ -81,10 +82,14 @@ const sendNotification = (type, tx, renewal, options) =>
   call("/api/apple/notifications", { method: "POST", body: notification(type, tx, renewal, options) });
 const membership = async token => (await call("/api/app/me", { token })).data.membership;
 const testFlag = id => database.prepare("SELECT test_account FROM accounts WHERE user_id = ?").get(id).test_account;
+// Synthetic fixture: an owner-approved explicit designation.
+const designate = id => database.prepare("UPDATE accounts SET test_account = 1 WHERE user_id = ?").run(id);
 
 test("designated test and App Review accounts get Sandbox access", async () => {
   const tester = await newAccount("sandbox-311-test@example.test");
-  assert.equal(testFlag(tester.account.id), 1);
+  assert.equal(testFlag(tester.account.id), 0, "a *.test address is not automatically designated");
+  designate(tester.account.id);
+  assert.equal(testFlag(tester.account.id), 1, "an explicit designation marks a test account");
   const trial = await call("/api/app/transactions", { method: "POST", token: tester.token, body: { signedTransactions: [jws(makeTx({ id: "SB-TEST-1", original: "SB-TEST-ORIG-1", token: tester.appAccountToken, offer: 1, expires: now + 7 * DAY, environment: "Sandbox" }))] } });
   assert.equal(trial.status, 200);
   assert.equal(trial.data.membership.state, "trial");
@@ -96,6 +101,40 @@ test("designated test and App Review accounts get Sandbox access", async () => {
   assert.equal(paid.status, 200);
   assert.equal(paid.data.membership.state, "active");
   assert.equal(paid.data.membership.entitled, true);
+});
+
+test("a self-registered *.test address gets no automatic test status or Sandbox access", async () => {
+  const stranger = await newAccount("stranger@anything.test");
+  assert.equal(testFlag(stranger.account.id), 0);
+  const refused = await call("/api/app/transactions", { method: "POST", token: stranger.token, body: { signedTransactions: [jws(makeTx({ id: "SB-STRANGER-1", original: "SB-STRANGER-ORIG-1", token: stranger.appAccountToken, offer: 1, expires: now + 7 * DAY, environment: "Sandbox" }))] } });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.data.code, "SANDBOX_NOT_ALLOWED");
+  const m = await membership(stranger.token);
+  assert.equal(m.state, "none");
+  assert.equal(m.entitled, false);
+  const row = database.prepare("SELECT environment, user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get("SB-STRANGER-ORIG-1");
+  assert.equal(row.environment, "Sandbox");
+  assert.equal(row.user_id, null);
+});
+
+test("a Sandbox item does not stop a Production purchase in the same request (both orders)", async () => {
+  for (const order of ["sandbox-then-production", "production-then-sandbox"]) {
+    const acct = await newAccount(`batch-${order}@example.com`);
+    assert.equal(testFlag(acct.account.id), 0);
+    const sandboxTx = makeTx({ id: `SB-BATCH-${order}`, original: `SB-BATCH-ORIG-${order}`, token: acct.appAccountToken, offer: 1, expires: now + 7 * DAY, environment: "Sandbox", signedDate: now + 100 });
+    const productionTx = makeTx({ id: `PROD-BATCH-${order}`, original: `PROD-BATCH-ORIG-${order}`, token: acct.appAccountToken, expires: now + 30 * DAY, signedDate: now + 200 });
+    const list = order === "sandbox-then-production" ? [jws(sandboxTx), jws(productionTx)] : [jws(productionTx), jws(sandboxTx)];
+    const first = await call("/api/app/transactions", { method: "POST", token: acct.token, body: { signedTransactions: list } });
+    assert.equal(first.status, 200, `${order}: ${first.text.slice(0, 120)}`);
+    assert.equal(first.data.membership.state, "active", order);
+    assert.equal(first.data.membership.entitled, true, order);
+    assert.equal(database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get(`PROD-BATCH-ORIG-${order}`).user_id, acct.account.id, order);
+    assert.equal(database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get(`SB-BATCH-ORIG-${order}`).user_id, null, `${order}: Sandbox item stays recorded unlinked`);
+    const retry = await call("/api/app/transactions", { method: "POST", token: acct.token, body: { signedTransactions: list } });
+    assert.equal(retry.status, 200, `${order}: retry of the same list must succeed`);
+    assert.equal(retry.data.membership.state, "active", order);
+    assert.equal(retry.data.membership.entitled, true, order);
+  }
 });
 
 test("ordinary production account does not get access from a Sandbox transaction", async () => {
@@ -134,6 +173,7 @@ test("ordinary production account does not get access from a Sandbox notificatio
 
 test("a Sandbox row linked to an ordinary account fails closed on read and is unlinked when seen", async () => {
   const tester = await newAccount("sandbox-311-legacy-tester@example.test");
+  designate(tester.account.id);
   const ordinary = await newAccount("sandbox-311-legacy-ordinary@example.com");
   const tx = makeTx({ id: "SB-LEGACY-1", original: "SB-LEGACY-ORIG-1", token: tester.appAccountToken, offer: 1, expires: now + 7 * DAY, environment: "Sandbox" });
   const bought = await call("/api/app/transactions", { method: "POST", token: tester.token, body: { signedTransactions: [jws(tx)] } });
@@ -232,8 +272,9 @@ function verifyApiToken(init, { issuer, keyId }) {
     { key: publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(sig, "base64url"));
   assert.equal(ok, true, "App Store Server API token signature");
 }
-async function expiredSubscription(email, environment, id) {
+async function expiredSubscription(email, environment, id, { designate: markTest = false } = {}) {
   const account = await newAccount(email);
+  if (markTest) designate(account.account.id);
   const tx = makeTx({ id: id + "-tx1", original: id + "-orig", token: account.appAccountToken,
     offer: 1, purchase: now - 40 * DAY, expires: now - DAY, environment, signedDate: now + 500 });
   const bought = await call("/api/app/transactions", { method: "POST", token: account.token, body: { signedTransactions: [jws(tx)] } });
@@ -293,7 +334,7 @@ test("renewal reconciliation applies a synthetic Apple-signed renewal when the k
 });
 
 test("a Sandbox status response unlocks a designated test account only", async () => {
-  const { account, orig } = await expiredSubscription("recon-311-sandbox@example.test", "Sandbox", "RECON-SB");
+  const { account, orig } = await expiredSubscription("recon-311-sandbox@example.test", "Sandbox", "RECON-SB", { designate: true });
   const renewed = makeTx({ id: "RECON-SB-tx2", original: orig, token: account.appAccountToken,
     offer: 1, purchase: now - DAY, expires: now + 7 * DAY, environment: "Sandbox", signedDate: now + 2000 });
   const calls = withStorekitFetch(async href => {
@@ -342,6 +383,89 @@ test("a Sandbox status response unlocks a designated test account only", async (
   const om = await membership(ordinary.token);
   assert.equal(om.state, "none");
   assert.equal(om.entitled, false);
+});
+
+test("an account deleted during an open status check is not relinked and a new account can restore", async () => {
+  const { account: a, orig } = await expiredSubscription("recon-311-deleted@example.com", "Production", "RECON-DELETED");
+  const renewed = makeTx({ id: "RECON-DELETED-tx2", original: orig, token: a.appAccountToken,
+    purchase: now - DAY, expires: now + 30 * DAY, signedDate: now + 2000 });
+  let deletedDuringRequest = false;
+  withStorekitFetch(async href => {
+    if (!deletedDuringRequest && href.endsWith("/RECON-DELETED-tx1")) {
+      deletedDuringRequest = true;
+      const del = await call("/api/app/delete", { method: "POST", token: a.token, body: { password: "strong-pass-311" } });
+      assert.equal(del.status, 200, "delete during the status check failed");
+      assert.equal(database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get(orig).user_id, null);
+    }
+    return new Response(JSON.stringify({
+      environment: "Production", bundleId: BUNDLE,
+      data: [{ subscriptionGroupIdentifier: "group-1", lastTransactions: [{
+        originalTransactionId: orig, status: 1,
+        signedTransactionInfo: jws(renewed), signedRenewalInfo: jws({ autoRenewStatus: 1, signedDate: now + 2000 })
+      }] }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  try {
+    await worker.scheduled({}, { ...env,
+      APPLE_APP_STORE_SERVER_ISSUER_ID: "issuer-311",
+      APPLE_APP_STORE_SERVER_KEY_ID: "KEY311",
+      APPLE_APP_STORE_SERVER_PRIVATE_KEY: TEST_KEY_PEM });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.equal(deletedDuringRequest, true);
+  const row = database.prepare("SELECT user_id, expires_at FROM apple_subscriptions WHERE original_transaction_id = ?").get(orig);
+  assert.equal(row.user_id, null, "the open status check must not relink the deleted account");
+  assert.equal(row.expires_at, now + 30 * DAY);
+  const b = await newAccount("recon-311-deleted-new@example.com");
+  const restored = await call("/api/app/transactions", { method: "POST", token: b.token, body: { signedTransactions: [jws({ ...renewed, signedDate: now + 3000 })] } });
+  assert.equal(restored.status, 200, "restore to the new account failed: " + restored.text.slice(0, 120));
+  assert.equal(restored.data.membership.entitled, true);
+  assert.equal(database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get(orig).user_id, b.account.id);
+  database.prepare("UPDATE apple_subscriptions SET auto_renew = 0 WHERE original_transaction_id = ?").run(orig);
+});
+
+test("an hourly reconciliation batch fits the Free-plan D1 query cap", async () => {
+  database.prepare("UPDATE apple_subscriptions SET auto_renew = 0").run();
+  const seeded = [];
+  for (let i = 0; i < 6; i++) {
+    const s = await expiredSubscription(`recon-311-cap-${i}@example.com`, "Production", `RECON-CAP-${i}`);
+    const renewed = makeTx({ id: `RECON-CAP-${i}-tx2`, original: s.orig, token: s.account.appAccountToken,
+      purchase: now - DAY, expires: now + (30 + i) * DAY, signedDate: now + 2000 });
+    seeded.push({ ...s, renewed });
+  }
+  const byTx = new Map(seeded.map(s => [s.tx.transactionId, s]));
+  // Baseline: the same scheduled invocation with the reconciliation job inactive.
+  dbQueries = 0;
+  await worker.scheduled({}, env);
+  const baseline = dbQueries;
+  const calls = withStorekitFetch(async href => {
+    const s = byTx.get(decodeURIComponent(href.split("/").pop()));
+    if (!s) return new Response("{}", { status: 200 });
+    return new Response(JSON.stringify({
+      environment: "Production", bundleId: BUNDLE,
+      data: [{ subscriptionGroupIdentifier: "group-1", lastTransactions: [{
+        originalTransactionId: s.orig, status: 1,
+        signedTransactionInfo: jws(s.renewed), signedRenewalInfo: jws({ autoRenewStatus: 1, signedDate: now + 2000 })
+      }] }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  dbQueries = 0;
+  try {
+    await worker.scheduled({}, { ...env,
+      APPLE_APP_STORE_SERVER_ISSUER_ID: "issuer-311",
+      APPLE_APP_STORE_SERVER_KEY_ID: "KEY311",
+      APPLE_APP_STORE_SERVER_PRIVATE_KEY: TEST_KEY_PEM });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const total = dbQueries;
+  assert.equal(calls.length, 4, `a full batch of 4 status checks runs (fetched ${calls.length})`);
+  assert.ok(total <= 50, `scheduled run used ${total} D1 queries (baseline ${baseline}); Free-plan cap is 50`);
+  for (const c of calls) {
+    const s = byTx.get(decodeURIComponent(c.url.split("/").pop()));
+    assert.equal(database.prepare("SELECT expires_at FROM apple_subscriptions WHERE original_transaction_id = ?").get(s.orig).expires_at, s.renewed.expiresDate);
+  }
 });
 
 test("renewal reconciliation fails closed on invalid signatures and API errors", async () => {

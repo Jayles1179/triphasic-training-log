@@ -81,9 +81,12 @@ async function sendTransactions(list) {
     if (S.me) S.me.membership = result.membership;
     return result.membership;
   } catch (error) {
-    // Keep it for the next launch; Apple's server notification also
-    // reaches the CGA server independently.
-    if (!/already linked/.test(error.message)) await prefSet("cga.pendingTx", JSON.stringify(all.slice(-20)));
+    // A Sandbox-only request is refused for an ordinary account and can never
+    // succeed on retry, so drop it instead of blocking later purchases.
+    // Other failures stay for the next launch; Apple's server notification
+    // also reaches the CGA server independently.
+    if (error.code === "SANDBOX_NOT_ALLOWED") await prefSet("cga.pendingTx", null);
+    else if (!/already linked/.test(error.message)) await prefSet("cga.pendingTx", JSON.stringify(all.slice(-20)));
     throw error;
   }
 }

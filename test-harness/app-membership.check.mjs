@@ -201,6 +201,8 @@ check("age-held account on the web/PWA gets the adults-only page with a support 
 const footballAnswers = answers({pathway:"sport", sport:"football", goals:["sport"], experience:"intermediate",
   equipment:"full_gym", daysPerWeek:3, minutes:60, jobTier:1, limitations:["none"]});
 const F = (await register({ email:"football@example.test", password:"football-pass-1", name:"Foot" })).data;
+// Synthetic fixture: explicit owner-approved test designation (a *.test address is not automatic).
+database.prepare("UPDATE accounts SET test_account = 1 WHERE user_id = ?").run(F.account.id);
 const footballPre = await call("/api/app/assessment", { method:"POST", token:F.token, body:{ answers:footballAnswers } });
 check("not screened yet: a healthy intermediate football player sees Athlete as available after screening",
   footballPre.status === 200 && footballPre.data.program === "athlete" && footballPre.data.screeningRequired === true &&
@@ -405,7 +407,7 @@ const reviewer = (await register({ email: "review@cgaathletics.fit", password: "
 await call("/api/app/transactions", { method: "POST", token: reviewer.token, body: { signedTransactions: [jws(tx({ original: "2000000000000777", token: reviewer.appAccountToken, expires: clock + 30 * DAY }))] } });
 const biz = await call("/control/business", { cookie: JASON });
 const metric = label => (biz.text.match(new RegExp(label.replace(/[()]/g, "\\$&") + "</th><td>([^<]*)<")) ?? [])[1];
-check("business dashboard: registrations exclude the review/test account", metric("App account registrations") === "3", metric("App account registrations"));
+check("business dashboard: registrations exclude the review/test accounts", metric("App account registrations") === "4", metric("App account registrations"));
 check("business dashboard: 1 active paid, Sandbox excluded", metric("Active paid subscribers") === "1" && biz.text.includes("2 Sandbox subscriptions"));
 check("business dashboard: MRR $7.99 gross / $6.79 net", metric("Monthly recurring revenue (gross)") === "$7.99" && metric("MRR after 15% Apple commission") === "$6.79");
 check("business dashboard: trial conversion and first workouts", metric("Trial-to-paid conversion (ended trials)") === "100.0%" && metric("Members with a first finished workout") === "1");
@@ -424,6 +426,8 @@ let n1Tx = 2000000000000800;
 async function n1AppMember(email, name) {
   const reg = await register({ email, password:"n1-pass-123", name });
   const data = reg.data;
+  // Synthetic fixture: explicit test designation so its Sandbox trial is accepted.
+  database.prepare("UPDATE accounts SET test_account = 1 WHERE user_id = ?").run(data.account.id);
   const bought = await call("/api/app/transactions", { method:"POST", token:data.token,
     body:{ signedTransactions:[jws(tx({ original:String(++n1Tx), token:data.appAccountToken, offerType:1, expires:clock + 7 * DAY, environment:"Sandbox" }))] } });
   return reg.status === 201 && bought.data?.membership?.entitled ? data : null;

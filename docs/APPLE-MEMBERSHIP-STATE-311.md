@@ -94,12 +94,19 @@ reconciliation job does nothing. Billing and store settings are unchanged.
 
 Implemented (owner directive, 2026-12-30 evening ET): Sandbox-derived
 entitlement is granted only to accounts explicitly designated as test or App
-Review accounts (`accounts.test_account = 1`, set for synthetic `@*.cgaathletics.fit`
-and `*.test` emails at registration, or by an explicit owner DB update).
+Review accounts (`accounts.test_account = 1`). Only accounts on the
+owner-controlled `@cgaathletics.fit` domain are marked at registration, and
+further test or App Review accounts are designated explicitly by the owner
+(`UPDATE accounts SET test_account = 1`). An arbitrary `*.test` address is
+self-selected and is **not** marked or given Sandbox access; synthetic test
+fixtures mark their accounts explicitly.
 
-- **Transactions route (`POST /api/app/transactions`):** a Sandbox transaction
-  for an ordinary production account returns 403 `SANDBOX_NOT_ALLOWED`. The
-  verified transaction is recorded unlinked for audit and gives no access.
+- **Transactions route (`POST /api/app/transactions`):** a Sandbox item for an
+  ordinary production account is recorded unlinked and skipped, so other items
+  in the same request still apply. The route returns 403 `SANDBOX_NOT_ALLOWED`
+  only when the request applied no Production transaction (for example a
+  Sandbox-only list). The iOS app drops a refused Sandbox-only pending list so
+  it cannot block a later Production purchase or retry forever.
 - **Notifications (`POST /api/apple/notifications`):** a Sandbox notification
   for an ordinary account is recorded (Apple gets 200, no retries) but the
   subscription is unlinked and never grants access. An old Sandbox row linked
@@ -107,7 +114,18 @@ and `*.test` emails at registration, or by an explicit owner DB update).
 - **Read side (`membershipFor`):** Sandbox subscription rows are ignored for
   any account without `test_account = 1`, so pre-existing rows also fail
   closed. Production subscriptions, trials, refunds and restores are unchanged.
+- **Reconciliation safety:** the status check passes `null` as the owner so
+  an account deleted while the Apple request is open stays unlinked and a
+  restore to a new account works (#311 criterion 4). The hourly batch is 4
+  subscriptions and skips the attribution lookups (already recorded when the
+  subscription was first stored), about 25 D1 queries per run against
+  Cloudflare's documented Free-plan limit of 50 queries per invocation (recent
+  measurements report 1,000, but the code sizes to the stricter documented
+  cap). A test counts the queries of a full batch.
 - **Tests:** `test-harness/apple-sandbox-gating-311.test.mjs` covers designated
-  test and App Review access, ordinary refusal by both routes, legacy linked
-  rows, unchanged Production flow, forged notifications, and the inactive/
-  active reconciliation paths with synthetic Apple-signed vectors.
+  test and App Review access, self-registered `*.test` refusal, ordinary
+  refusal by both routes, mixed Sandbox/Production batch orders and retries,
+  legacy linked rows, unchanged Production flow, forged notifications, a
+  deletion during an open status check, the reconciliation query cap, and the
+  inactive/active reconciliation paths with synthetic Apple-signed vectors.
+  `test-harness/ios-app-flow.check.mjs` covers the pending-list behavior.
