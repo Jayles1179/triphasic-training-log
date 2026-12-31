@@ -276,12 +276,26 @@ function effectiveApplePeriod(row, periods, now = Date.now()) {
     expires_at:Number(effective.expires_at ?? 0) || row.expires_at,
     is_trial:effective.offer_type === 1 ? 1 : 0};
 }
+// Sandbox gating (Issue #311 owner policy): a Sandbox purchase grants paid
+// access only to an account explicitly designated as a test or App Review
+// account (accounts.test_account = 1). Ordinary production accounts never
+// get paid access from a Sandbox transaction, even if an old row is linked.
+async function sandboxAllowedFor(env, userId) {
+  if (!userId) return false;
+  const row = await env.DB.prepare("SELECT test_account FROM accounts WHERE user_id = ?").bind(userId).first();
+  return Number(row?.test_account) === 1;
+}
 async function membershipFor(env, userId, now = Date.now()) {
   await ensureMembership(env);
+  const account = await env.DB.prepare("SELECT test_account FROM accounts WHERE user_id = ?").bind(userId).first();
+  const allowSandbox = Number(account?.test_account) === 1;
   const {results} = await env.DB.prepare(
     "SELECT * FROM apple_subscriptions WHERE user_id = ? ORDER BY expires_at DESC").bind(userId).all();
   let best = null, bestState = "none";
   for (const stored of results) {
+    // Fail closed: a Sandbox subscription row linked to an ordinary account
+    // is ignored on read and can never grant access.
+    if (stored.environment !== "Production" && !allowSandbox) continue;
     let row = stored;
     try {
       const {results:periods} = await env.DB.prepare(
@@ -311,7 +325,7 @@ async function membershipFor(env, userId, now = Date.now()) {
 // (Issue #311): a refund applies only to the transaction it names, and
 // access comes from the newest period that is not refunded. Out-of-order
 // deliveries are harmless: older signed data never overwrites newer.
-async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
+async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate, options = {}) {
   if (tx.bundleId !== APP_BUNDLE_ID) throw Object.assign(new Error("Wrong app"), {status:400});
   if (tx.productId !== MEMBERSHIP_PRODUCT_ID) throw Object.assign(new Error("Unknown product"), {status:400});
   const original = String(tx.originalTransactionId);
@@ -320,6 +334,20 @@ async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
   const now = new Date().toISOString();
   const stamp = Number(signedDate ?? tx.signedDate ?? 0);
   const existing = await env.DB.prepare("SELECT * FROM apple_subscriptions WHERE original_transaction_id = ?").bind(original).first();
+  // Sandbox gating (Issue #311 owner policy): a Sandbox transaction grants
+  // access only to an account marked as a test or App Review account
+  // (test_account = 1). For any other account the verified record is kept,
+  // but left unlinked, so it can never unlock paid access (fail closed).
+  if (environment !== "Production") {
+    const candidate = userId ?? existing?.user_id ?? null;
+    if (!candidate || !(await sandboxAllowedFor(env, candidate))) {
+      if (existing?.user_id) {
+        await env.DB.prepare("UPDATE apple_subscriptions SET user_id = NULL WHERE original_transaction_id = ?").bind(original).run();
+        existing.user_id = null;
+      }
+      userId = null;
+    }
+  }
   if (existing && existing.user_id && userId && existing.user_id !== userId) {
     throw Object.assign(new Error("This Apple subscription is already linked to a different CGA account."), {status:409});
   }
@@ -385,13 +413,112 @@ async function applyVerifiedTransaction(env, tx, renewal, userId, signedDate) {
       row.purchase_date, row.expires_at, row.is_trial, row.ever_trial, row.paid_periods, row.auto_renew,
       row.billing_retry, row.grace_expires_at, row.revoked_at, row.revocation_reason, row.signed_date,
       now).run();
-  await attributionConversion(env, original, tx, row.user_id);
+  // Reconciliation only updates an existing stored subscription, whose
+  // conversion was recorded when it was first stored; skipping the
+  // attribution lookups keeps the hourly run inside the D1 query budget.
+  if (!options.skipAttribution) await attributionConversion(env, original, tx, row.user_id);
 }
 async function userForAppAccountToken(env, token) {
   if (typeof token !== "string" || !/^[0-9a-f-]{36}$/i.test(token)) return null;
   const row = await env.DB.prepare("SELECT user_id FROM accounts WHERE app_account_token = ?")
     .bind(token.toLowerCase()).first();
   return row?.user_id ?? null;
+}
+
+// ---- Missed-renewal catch-up: App Store Server API status check ----------
+// Inactive until the owner provides an In-App Purchase key in the Worker
+// environment (never in the repo or a request):
+//   APPLE_APP_STORE_SERVER_ISSUER_ID
+//   APPLE_APP_STORE_SERVER_KEY_ID
+//   APPLE_APP_STORE_SERVER_PRIVATE_KEY (the .p8 contents)
+// Without all three, reconcileAppleMemberships does nothing. When they are
+// present it asks Apple for the current subscription status and applies only
+// Apple-signed transactions through the same verification, per-period and
+// Sandbox-gating path as notifications (Issue #311).
+const APP_STORE_SERVER_API = "https://api.storekit.itunes.apple.com";
+const APP_STORE_SERVER_API_SANDBOX = "https://api.storekit-sandbox.itunes.apple.com";
+const RECONCILE_WINDOW_MS = 6 * 60 * 60 * 1000;
+const RECONCILE_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
+// Cloudflare's D1 limits page lists 50 D1 queries per Worker invocation on
+// the Free plan (queries count per statement; only db.batch() counts as one).
+// One hourly scheduled run uses about 4 baseline queries, 1 selection query,
+// and about 5 queries per status check (applyVerifiedTransaction with the
+// attribution lookups skipped). A batch of 4 uses about 25 queries, leaving
+// room for the cold-start schema checks and staying under 50 even on the
+// stricter documented cap (measured reports say 1,000, but do not rely on it).
+const RECONCILE_BATCH = 4;
+function appleServerApiConfigured(env) {
+  return typeof env?.APPLE_APP_STORE_SERVER_ISSUER_ID === "string" && env.APPLE_APP_STORE_SERVER_ISSUER_ID.trim() !== "" &&
+    typeof env?.APPLE_APP_STORE_SERVER_KEY_ID === "string" && env.APPLE_APP_STORE_SERVER_KEY_ID.trim() !== "" &&
+    typeof env?.APPLE_APP_STORE_SERVER_PRIVATE_KEY === "string" && env.APPLE_APP_STORE_SERVER_PRIVATE_KEY.trim() !== "";
+}
+async function appleServerApiToken(env, now = Date.now()) {
+  if (!appleServerApiConfigured(env)) return null;
+  const pem = env.APPLE_APP_STORE_SERVER_PRIVATE_KEY.trim();
+  const der = b64ToBytes(pem.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "").replace(/\s+/g, ""));
+  const key = await crypto.subtle.importKey("pkcs8", der, {name:"ECDSA", namedCurve:"P-256"}, false, ["sign"]);
+  const iat = Math.floor(now / 1000);
+  const head = base64url(textEncoder.encode(JSON.stringify({alg:"ES256", kid:env.APPLE_APP_STORE_SERVER_KEY_ID.trim(), typ:"JWT"})));
+  const claims = base64url(textEncoder.encode(JSON.stringify({
+    iss:env.APPLE_APP_STORE_SERVER_ISSUER_ID.trim(), iat, exp:iat + 300,
+    aud:"appstoreconnect-v1", bid:APP_BUNDLE_ID
+  })));
+  const signature = await crypto.subtle.sign({name:"ECDSA", hash:"SHA-256"}, key,
+    textEncoder.encode(head + "." + claims));
+  return head + "." + claims + "." + base64url(signature);
+}
+async function reconcileAppleSubscription(env, sub, token, roots, now = Date.now()) {
+  const base = sub.environment === "Sandbox" ? APP_STORE_SERVER_API_SANDBOX : APP_STORE_SERVER_API;
+  const response = await fetch(`${base}/inApps/v1/subscriptions/${encodeURIComponent(sub.latest_transaction_id)}`, {
+    headers:{Authorization:"Bearer " + token, Accept:"application/json"}
+  });
+  if (!response.ok) return 0;
+  let body;
+  try { body = await response.json(); } catch { return 0; }
+  if (body?.bundleId && body.bundleId !== APP_BUNDLE_ID) return 0;
+  let applied = 0;
+  for (const group of Array.isArray(body?.data) ? body.data : []) {
+    for (const entry of Array.isArray(group?.lastTransactions) ? group.lastTransactions : []) {
+      if (typeof entry?.signedTransactionInfo !== "string") continue;
+      let tx, renewal = null;
+      try {
+        tx = await verifyAppleJws(entry.signedTransactionInfo, roots, now);
+        if (typeof entry.signedRenewalInfo === "string") renewal = await verifyAppleJws(entry.signedRenewalInfo, roots, now);
+      } catch { continue; }
+      if (String(tx.originalTransactionId) !== String(sub.original_transaction_id)) continue;
+      // Pass null, not the sub.user_id read before the Apple request: if the
+      // account was deleted while the request was open, its stored link is
+      // already NULL and must stay NULL (not be relinked to a deleted
+      // account); a restore to a new account can then claim it (#311).
+      await applyVerifiedTransaction(env, tx, renewal, null, tx.signedDate ?? now, {skipAttribution:true});
+      applied++;
+    }
+  }
+  return applied;
+}
+async function reconcileAppleMemberships(env, now = Date.now()) {
+  if (!appleServerApiConfigured(env)) return {enabled:false, checked:0, applied:0, errors:0};
+  await ensureMembership(env);
+  let token;
+  try { token = await appleServerApiToken(env, now); } catch { token = null; }
+  if (!token) return {enabled:false, checked:0, applied:0, errors:0};
+  const roots = trustedAppleRoots(env);
+  // About to expire, recently expired, or in billing retry; auto-renew on;
+  // linked; Production, or Sandbox only for designated test accounts.
+  const {results} = await env.DB.prepare(`SELECT s.* FROM apple_subscriptions s
+      LEFT JOIN accounts a ON a.user_id = s.user_id
+      WHERE s.user_id IS NOT NULL AND s.auto_renew = 1
+        AND (s.environment = 'Production' OR a.test_account = 1)
+        AND (s.billing_retry = 1 OR (s.expires_at IS NOT NULL AND s.expires_at BETWEEN ? AND ?))
+      ORDER BY s.expires_at ASC LIMIT ?`)
+    .bind(now - RECONCILE_LOOKBACK_MS, now + RECONCILE_WINDOW_MS, RECONCILE_BATCH).all();
+  let checked = 0, applied = 0, errors = 0;
+  for (const sub of results) {
+    checked++;
+    try { applied += await reconcileAppleSubscription(env, sub, token, roots, now); }
+    catch { errors++; }
+  }
+  return {enabled:true, checked, applied, errors};
 }
 
 // POST /api/apple/notifications — App Store Server Notifications V2.
@@ -472,7 +599,12 @@ async function appAccountForRequest(request, env) {
     "SELECT user_id FROM accounts WHERE session_hash = ? AND disabled = 0").bind(value).first();
   return row ? appAccountById(env, row.user_id) : null;
 }
-const isTestEmail = email => /@(?:[a-z0-9-]+\.)*cgaathletics\.fit$/.test(email) || email.endsWith(".test");
+// Owner-approved designation: only accounts on the owner-controlled
+// @cgaathletics.fit domain are marked at registration. An arbitrary *.test
+// address is self-selected and gets no automatic test status; synthetic test
+// or App Review accounts elsewhere are designated explicitly by the owner
+// (UPDATE accounts SET test_account = 1).
+const isTestEmail = email => /@(?:[a-z0-9-]+\.)*cgaathletics\.fit$/.test(email);
 async function sessionPayload(env, row) {
   return {
     token:row.session_hash,
@@ -806,6 +938,8 @@ async function appTransactions(env, row, body) {
   const list = Array.isArray(body?.signedTransactions) ? body.signedTransactions.slice(0, 20) : [];
   if (!list.length) return json({error:"No transactions"}, 400);
   const roots = trustedAppleRoots(env);
+  let productionApplied = false;
+  let sandboxRefused = false;
   for (const jws of list) {
     let tx;
     try { tx = await verifyAppleJws(jws, roots); }
@@ -831,10 +965,24 @@ async function appTransactions(env, row, body) {
     if (!row.age_eligible && !existing?.user_id) {
       return json({error:"Confirm you are 18 or older before starting a membership.", code:"AGE_ELIGIBILITY_REQUIRED"}, 403);
     }
+    // Sandbox purchases unlock designated test / App Review accounts only
+    // (test_account = 1). Any other account's Sandbox item is recorded
+    // unlinked and skipped, so it cannot stop a Production item later in the
+    // same request (Issue #311). SANDBOX_NOT_ALLOWED is returned only when
+    // the request applied no Production transaction.
+    if (tx.environment !== "Production" && Number(row.test_account) !== 1) {
+      try { await applyVerifiedTransaction(env, tx, null, null, tx.signedDate); } catch { /* fail closed: still refused */ }
+      sandboxRefused = true;
+      continue;
+    }
     try { await applyVerifiedTransaction(env, tx, null, row.user_id, tx.signedDate); }
     catch (error) { return json({error:error.status ? error.message : "Request could not be completed."}, error.status ?? 500); }
+    if (tx.environment === "Production") productionApplied = true;
   }
-  return json({membership:await membershipFor(env, row.user_id)});
+  if (sandboxRefused && !productionApplied) {
+    return json({error:"Sandbox purchases are only available to designated test accounts.", code:"SANDBOX_NOT_ALLOWED"}, 403);
+  }
+  return json({membership:await membershipFor(env, row.user_id), ...(sandboxRefused ? {sandboxRefused:true} : {})});
 }
 async function appDeleteAccount(env, row, body) {
   const id = row.user_id;

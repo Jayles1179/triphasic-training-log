@@ -131,7 +131,7 @@ check("adult-first: signup starts with the neutral age question, no form and no 
 click(d, "#age-yes");
 await until(() => d.getElementById("signup-form"));
 const form = d.getElementById("signup-form");
-form.elements.name.value = "Jordan"; form.elements.email.value = "jordan@example.com"; form.elements.password.value = "train-hard-1";
+form.elements.name.value = "Jordan"; form.elements.email.value = "jordan@example.test"; form.elements.password.value = "train-hard-1";
 form.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
 await until(() => text(d).includes("START MY FREE WEEK"));
 const pay = text(d);
@@ -143,10 +143,12 @@ check("paywall: all eight membership benefits listed", ["Personalized training p
   "Continually evolving programming"].every(b => pay.includes(b)));
 check("paywall: renewal disclosure + no commitment line", pay.includes("No long-term commitment. Cancel anytime.") && pay.includes("automatically renews unless cancelled"));
 check("paywall: Restore, Manage Subscription, Terms, Privacy, Support, EULA", ["Restore Purchases", "Manage Subscription", "Terms of Use", "Privacy Policy", "Support", "EULA"].every(x => pay.includes(x)));
+// Synthetic fixture: explicit owner-approved test designation for this Sandbox trial.
+database.prepare("UPDATE accounts SET test_account = 1 WHERE user_id = (SELECT user_id FROM app_logins WHERE email = ?)").run("jordan@example.test");
 click(d, "#buy");
 await until(() => text(d).includes("About you") && d.getElementById("answer"), 10000);
 check("purchase sends the account token to StoreKit", calls.purchase[0]?.appAccountToken && /^[0-9a-f-]{36}$/.test(calls.purchase[0].appAccountToken));
-const userId = database.prepare("SELECT user_id FROM app_logins WHERE email = ?").get("jordan@example.com").user_id;
+const userId = database.prepare("SELECT user_id FROM app_logins WHERE email = ?").get("jordan@example.test").user_id;
 check("registration records adult eligibility server-side", database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(userId).age_eligible === 1 &&
   !!database.prepare("SELECT adult_attested_at FROM accounts WHERE user_id = ?").get(userId).adult_attested_at);
 const subRow = database.prepare("SELECT * FROM apple_subscriptions WHERE user_id = ?").get(userId);
@@ -342,6 +344,41 @@ const heldProfile = text(d);
 check("age-held account keeps Manage Subscription, Support and Delete, and no purchase or restore button",
   ["Manage Subscription", "Support", "Delete account"].every(x => heldProfile.includes(x)) &&
   !heldProfile.includes("Start my membership") && !heldProfile.includes("Restore Purchases") && !d.getElementById("restore"));
+
+// ---- pending Sandbox item no longer blocks an ordinary account's Production purchase ----
+({ w, d, calls, prefs, errors } = await boot());
+await until(() => d.querySelector("[data-go=signup]"));
+click(d, "[data-go=signup]");
+await until(() => d.getElementById("age-yes"));
+click(d, "#age-yes");
+await until(() => d.getElementById("signup-form"));
+const f5 = d.getElementById("signup-form");
+f5.elements.name.value = "Pat"; f5.elements.email.value = "pending@example.test"; f5.elements.password.value = "train-hard-5";
+f5.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
+await until(() => d.getElementById("buy"));
+const pendingUser = database.prepare("SELECT a.user_id, a.app_account_token, a.test_account FROM accounts a JOIN app_logins l ON l.user_id = a.user_id WHERE l.email = ?").get("pending@example.test");
+check("pending fixture: an ordinary *.test account is not automatically designated", pendingUser.test_account === 0);
+const nowMs = Date.now();
+const sbPending = signJws({ transactionId: "5000000000000001", originalTransactionId: "5000000000000001", bundleId: "fit.cgaathletics.app", productId: "fit.cgaathletics.membership.monthly", purchaseDate: nowMs, originalPurchaseDate: nowMs, expiresDate: nowMs + 7 * 86400000, offerType: 1, appAccountToken: pendingUser.app_account_token, environment: "Sandbox", signedDate: nowMs, type: "Auto-Renewable Subscription" }, chain);
+const prodPurchase = signJws({ transactionId: "5000000000000002", originalTransactionId: "5000000000000002", bundleId: "fit.cgaathletics.app", productId: "fit.cgaathletics.membership.monthly", purchaseDate: nowMs, originalPurchaseDate: nowMs, expiresDate: nowMs + 30 * 86400000, appAccountToken: pendingUser.app_account_token, environment: "Production", signedDate: nowMs + 100, type: "Auto-Renewable Subscription" }, chain);
+// A Sandbox-only request is refused and the refused item is dropped from the pending list.
+await prefs.set("cga.pendingTx", JSON.stringify([sbPending]));
+const sandboxErr = await w.eval(`sendTransactions(${JSON.stringify([sbPending])}).then(() => null, e => e)`);
+check("pending: Sandbox-only request is refused with SANDBOX_NOT_ALLOWED and drops the pending item",
+  sandboxErr?.code === "SANDBOX_NOT_ALLOWED" && !prefs.get("cga.pendingTx"));
+check("pending: refused Sandbox row is stored unlinked", database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get("5000000000000001")?.user_id === null);
+// With an older Sandbox item still saved, a Production purchase succeeds in the same request.
+await prefs.set("cga.pendingTx", JSON.stringify([sbPending]));
+const mixed = await w.eval(`sendTransactions(${JSON.stringify([prodPurchase])})`);
+check("pending Sandbox item does not block a Production purchase", mixed?.state === "active" && mixed?.entitled === true);
+check("pending list clears after the Production purchase is applied", !prefs.get("cga.pendingTx"));
+check("Production subscription is linked; Sandbox item stays unlinked",
+  database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get("5000000000000002")?.user_id === pendingUser.user_id &&
+  database.prepare("SELECT user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get("5000000000000001")?.user_id === null);
+// Retrying the same list still succeeds and grants the Production entitlement.
+const retried = await w.eval(`sendTransactions(${JSON.stringify([sbPending, prodPurchase])})`);
+check("retry of the same mixed list still returns the Production membership", retried?.state === "active" && retried?.entitled === true);
+check("no script errors in the pending-list scenario", errors.length === 0, errors.join(" | "));
 
 const failed = results.filter(r => !r.pass);
 console.log(`\n${results.length - failed.length}/${results.length} iOS app flow checks passed`);
