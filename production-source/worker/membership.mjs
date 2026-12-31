@@ -612,12 +612,11 @@ async function appAccountForRequest(request, env) {
     "SELECT user_id FROM accounts WHERE session_hash = ? AND disabled = 0").bind(value).first();
   return row ? appAccountById(env, row.user_id) : null;
 }
-// Owner-approved designation: only accounts on the owner-controlled
-// @cgaathletics.fit domain are marked at registration. An arbitrary *.test
-// address is self-selected and gets no automatic test status; synthetic test
-// or App Review accounts elsewhere are designated explicitly by the owner
+// Test and App Review designation (Issue #311): every new app account starts
+// with test_account = 0. No email address or domain (including
+// @cgaathletics.fit and *.test) grants test status or Sandbox access on its
+// own. The owner designates each test or App Review account by hand
 // (UPDATE accounts SET test_account = 1).
-const isTestEmail = email => /@(?:[a-z0-9-]+\.)*cgaathletics\.fit$/.test(email);
 async function sessionPayload(env, row) {
   return {
     token:row.session_hash,
@@ -734,7 +733,7 @@ async function appRegister(env, body, request) {
       created_at, disabled, source, app_account_token, test_account, age_eligible, adult_attested_at) VALUES (?, ?, ?, '', ?, ?, 0, 'app', ?, ?, 1, ?)`)
     .bind(id, await sessionCookieValue(env.SESSION_SECRET, "nopin:" + crypto.randomUUID()),
       await sessionCookieValue(env.SESSION_SECRET, `session:${id}:${crypto.randomUUID()}`),
-      name, now, token, isTestEmail(email) ? 1 : 0, now).run();
+      name, now, token, 0, now).run();
   await env.DB.prepare("INSERT INTO app_logins (user_id, email, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)")
     .bind(id, email, await passwordHash(password, salt), salt, now).run();
   if (legal.active) {
