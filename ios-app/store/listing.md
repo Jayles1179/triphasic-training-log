@@ -107,4 +107,4 @@ CGA Athletics is a subscription strength-training app. Sign in with the demo acc
 4. Profile contains Manage Subscription, Restore Purchases, Rate CGA Athletics, Support/Privacy/Terms, Sign out and Delete account (in-app deletion, password-confirmed; it explains that deleting the account does not cancel the Apple subscription).
 
 Purchases are verified server-side with StoreKit 2 signed transactions and App Store Server Notifications V2; no other payment method exists in the app.
-Demo account: (enter the email/password created in step 11 of RELEASE.md — not stored in this repository).
+Demo account: approot@cgaathletics.fit (exists). Enter the password in App Store Connect only; it is not stored in this repository.
