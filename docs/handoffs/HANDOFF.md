@@ -4,7 +4,48 @@ Canonical handoff record for Issues, batches and agent coordination (Issue #174)
 Every handoff records: changed files, script/test output, open risk, next
 command. Rules and definition of done are in `CLAUDE.md`; queue is `QUEUE.md`.
 
-## Current handoff — permanent exercise render deployment directive (Issue #219, owner 2026-12-24)
+## Current handoff — Charter v1.0 documentation integration (Issue #285, owner 2026-12-31)
+
+- **Batch / issue:** Issue #285, owner-authored charter adoption. Records-only
+  integration of the final **CGA Athletics Permanent Organizational & Scaling
+  Charter v1.0** (full text in #285 comment 8246773276) into existing operating
+  documents. No new framework, issue, approval layer or management structure;
+  no production, billing, workflow or permission change.
+- **Branch / base:** `freebuff/issue-285-charter-integration`; base `main` at
+  `77d7f13a0c6d95579776187142f3beea057b0e80`.
+- **Active builder:** Freebuff. **Independent auditor:** Claude (not requested
+  yet; Claude is unavailable until January 1, 15:00 ET). No PR opened while the
+  existing charter lane PR #286 remains open; do not start a parallel charter
+  PR without Jason/Muse reconciliation.
+- **Changed files:** `AGENTS.md`, `CLAUDE.md`, `QUEUE.md`,
+  `docs/handoffs/HANDOFF.md`. No new file, workflow, guard, lock or test change.
+  `docs/APPLE-MEMBERSHIP-STATE-311.md` was not changed because it is an Apple
+  billing runbook, not a charter home.
+- **Integrated rules:** point to the charter; report only verified milestones,
+  critical defects, genuine blockers or material concerns (no status summaries
+  as work); reuse existing reporting/monitoring; $0 added spend until verified
+  revenue, then a 10% technology spending ceiling on verified net subscription
+  collections with founder approval for all extra spend; no new agents,
+  platforms, paid subscriptions, top-ups or unnecessary recurring automations;
+  no Grok; deterministic workout generation, progression and readiness scoring;
+  no nonessential features while launch blockers are open; role ownership
+  (Muse customer journey, Freebuff primary release authority, backup developer
+  qualification before activation, Claude independent audit and non-Claude
+  auditor for Claude-authored work, Dot BI/finance/compliance/efficiency,
+  Duet and Tyler pending); measurable targets (70% first workout within 7 days,
+  first cohort 25–50 paying members, measurable retention and verified
+  financial performance before expansion). Existing security, safety, audit,
+  protected-deployment and production-verification rules are unchanged.
+- **Tests / output:** no code change; `git diff --check` clean; documents read
+  back against the charter and current open lanes.
+- **Open risks / next command:** governance paths (`CLAUDE.md`, `QUEUE.md`,
+  `docs/handoffs/**`) require the owner marker, exact-head audit PASS and
+  protected merge before main changes; an `issue-285-` branch plus PR cannot
+  clear `governance-guard` until Jason/Muse resolve the #286 lane and marker.
+  Next: Jason reviews wording and decides #286 vs this branch; then request
+  Claude's exact-head audit after return and open/route the authorized PR.
+
+## Previous handoff — permanent exercise render deployment directive (Issue #219, owner 2026-12-24)
 
 - **Batch / issue:** Issue #219, owner-authored, carries `GOVERNANCE-AUTHORIZED`.
   Records-only amendment to persist the owner's permanent exercise render
@@ -212,11 +253,13 @@ permissions, destructive database changes and spending still go to Jason.
 
 ## Handoff / session checkpoint template (post on the assigned issue)
 
-- **UTC timestamp / batch / issue:**
+- **UTC timestamp / batch / issue / charter priority or launch blocker:**
 - **Outgoing / receiving agent; builder / independent auditor:**
 - **Branch / base SHA / full last verified remote head SHA / PR and state:**
-- **Completed milestone / changed files / asset path, exact key, checksum and review (if applicable):**
+- **Completed verified milestone (or critical defect / genuine blocker / material concern) / changed files / asset path, exact key, checksum and review (if applicable):**
 - **Exact script/test commands and output at that SHA (or not run):**
+- **Reporting check:** only verified milestones, critical defects, genuine blockers or material concerns; no status summary as work; reuse existing reporting/monitoring; cohort size/period and `NOT VERIFIED` for unobserved KPIs.
+- **Spend and targets check:** `$0` before verified revenue or within the 10% verified-net-collections ceiling with explicit founder approval; deterministic core unchanged; no nonessential feature while launch blockers are open.
 - **Uncommitted or untested work / remaining task / blocker and open risk:**
 - **Literal next command or action; one required resume step if unavailable:**
 - **Receiver acknowledgment (on issue, when actually available):**

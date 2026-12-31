@@ -13,6 +13,7 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
 
 ## Operating state (Issue #174)
 
+- **Permanent Organizational & Scaling Charter v1.0 (Issue #285, Jason, 2026-12-31):** binding final operating framework, recorded in full in [Issue #285 comment 8246773276](https://github.com/Jayles1179/triphasic-training-log/issues/285#issuecomment-8246773276) and integrated in `CLAUDE.md` / `AGENTS.md`. Report only verified milestones, critical defects, genuine blockers or material concerns; assignments, ACKs, plans and status summaries are not completed work. Reuse existing reporting and monitoring. $0 added spend until verified revenue, then technology spending stays at or below 10% of verified net subscription collections; all extra spend needs founder approval. No new agents, platforms, paid subscriptions, top-ups or unnecessary recurring automations; no Grok or suspended bots. Core workout generation, progression and readiness scoring stay deterministic (no paid live AI inference). No nonessential features while launch blockers are open. Roles: Muse coordinates execution and owns the complete customer journey; Freebuff keeps primary release authority; Kilo/Ren/Codex keep their approved scopes; a backup developer must be qualified through existing governance before any backup release permission activates (pending Jason's decision); Claude keeps independent audit (non-Claude auditor when Claude authors); Dot monitors BI, financial performance, compliance and efficiency; Duet and Tyler's Virtual Member Lab remain pending verified availability, authorization and $0. Targets: 70% of eligible new members complete their first workout within 7 days; first commercial cohort of 25–50 paying members; measurable retention and verified financial performance before expansion. Current priority order: **#324 / #299 all 12 templates next**, then the remaining launch blockers in charter order (#304). Existing rows below are historical evidence; the newest verified issue checkpoint and the charter control.
 - **Operating model:** autonomous, exception-based development. Automatically
   diagnose, repair, test, merge, deploy and verify approved changes. Do not
   request routine human approvals. Escalate only for additional spending,
@@ -44,7 +45,7 @@ Use `Refs #N` in pull requests; close an issue only after verified production.
   no new queue/tracker, $0, no routine owner prompts; escalate only genuine
   blockers. This records-only amendment is pending independent audit, required
   checks and normal verification; see #219 for the record.
-- **Freeze:** lifted by Issue #209 (`GOVERNANCE-AUTHORIZED`, authorized by
+- **Freeze (historical #209 scope; Charter v1.0 order above controls):** lifted by Issue #209 (`GOVERNANCE-AUTHORIZED`, authorized by
   Jason 2026-12-22). `docs/governance/batch-lock.json` sets `freeze.active`
   to `false`; the batch stays `open`, and the markers and prefixes are
   unchanged. Scope is the four priorities recorded in the lock `scope` text:
