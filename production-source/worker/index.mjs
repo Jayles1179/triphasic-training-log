@@ -2956,7 +2956,10 @@ export default {
     return withSecurityHeaders(await withRenewedSession(request, env, await withAttributionCookie(request, env, response)));
   },
   // Hourly: tracker data expiry and unfinished Strava work (tracker-hub.mjs).
+  // Also the missed-renewal status check (membership.mjs): inactive unless
+  // the owner sets the Apple In-App Purchase key secrets in the Worker env.
   async scheduled(controller, env) {
     await trackerMaintenance(env);
+    try { await reconcileAppleMemberships(env); } catch { /* never break the maintenance job */ }
   }
 };

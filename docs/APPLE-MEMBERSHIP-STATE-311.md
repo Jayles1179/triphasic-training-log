@@ -65,48 +65,49 @@ Decision: the catch-up is a server-side status check, not a client promise.
    missed because the URL is unset, this fixes it. It is an owner dashboard
    step, not a code or secret change.
 2. **Scheduled status reconciliation (needs an Apple key, not activated here).**
-   For a subscription that is about to expire or is `expired`/`billing_retry`
-   and has `auto_renew = 1`, a scheduled Worker job (Cron Trigger, for example
-   every few hours and around `expires_at`) calls App Store Server API
+   The hourly Worker cron now calls `reconcileAppleMemberships` (in
+   `membership.mjs`). It is **inactive** until all three In-App Purchase key
+   secrets exist in the Worker environment. When active, it selects linked
+   subscriptions with `auto_renew = 1` that are in billing retry or expire
+   within 6 hours or expired within the last 3 days (Production, or Sandbox
+   only for designated test accounts), calls App Store Server API
    `GET https://api.storekit.itunes.apple.com/inApps/v1/subscriptions/{transactionId}`
-   ("Get All Subscription Statuses"), verifies the signed response with the same
-   JWS verification, and applies the latest transaction through the same
-   `applyVerifiedTransaction` path. This is a separate change and is **not**
-   active in this PR.
+   (Sandbox host for Sandbox subscriptions), verifies the signed response with
+   the same JWS verification, and applies the latest transaction through the
+   same `applyVerifiedTransaction` path and Sandbox gating. A failed or
+   invalid response changes nothing (fail closed). Synthetic-vector tests live
+   in `test-harness/apple-sandbox-gating-311.test.mjs`.
 
-Owner steps for step 2, only when the owner approves that separate work:
+Owner steps for step 2, only when the owner approves activating it:
 create an In-App Purchase key in App Store Connect → Users and Access → Keys →
 In-App Purchase, then save these secrets in the Worker environment (exact
-names; none exist today and this PR does not read them):
+names; none exist today):
 
 - `APPLE_APP_STORE_SERVER_ISSUER_ID` — the Issuer ID shown above the keys list.
 - `APPLE_APP_STORE_SERVER_KEY_ID` — the Key ID of the In-App Purchase key.
 - `APPLE_APP_STORE_SERVER_PRIVATE_KEY` — the full `.p8` private key contents.
 
-No key was created or added in this PR. No scheduled job was enabled. Billing
-and store settings are unchanged.
+No key was created or added in this work. Without all three secrets the
+reconciliation job does nothing. Billing and store settings are unchanged.
 
-## Sandbox purchases: written recommendation (no policy change made)
+## Sandbox purchases: gated to designated test and App Review accounts
 
-Current behavior: a Sandbox purchase (`environment = "Sandbox"`) is stored and
-entitlement is computed the same way as Production, so any ordinary production
-account that completes a Sandbox purchase gets access in production. The
-business dashboard already counts Sandbox subscriptions apart and excludes them
-from revenue, but access is not gated.
+Implemented (owner directive, 2026-12-30 evening ET): Sandbox-derived
+entitlement is granted only to accounts explicitly designated as test or App
+Review accounts (`accounts.test_account = 1`, set for synthetic `@*.cgaathletics.fit`
+and `*.test` emails at registration, or by an explicit owner DB update).
 
-Recommendation for the owner (not implemented here):
-
-- **Who may use Sandbox purchases:** only accounts explicitly marked as review
-  or test accounts (`accounts.test_account = 1`, for example App Review reviewers
-  and internal TestFlight testers using synthetic accounts). App Review and
-  TestFlight need Sandbox purchases to complete, so those accounts must keep
-  receiving access.
-- **Why:** App Review cannot buy a real Production subscription and TestFlight
-  builds run against Sandbox. Ordinary production accounts must not get access
-  from a free Sandbox purchase, because Sandbox purchases cost nothing and would
-  otherwise be a free-access path in production.
-- **Suggested future rule:** treat Sandbox transactions as entitled only when the
-  linked account has `test_account = 1`; for other accounts store the Sandbox
-  transaction for records but report no entitlement (and do not link it as a
-  live paid membership). This needs an owner decision and its own change with
-  tests; this PR does not change production gating.
+- **Transactions route (`POST /api/app/transactions`):** a Sandbox transaction
+  for an ordinary production account returns 403 `SANDBOX_NOT_ALLOWED`. The
+  verified transaction is recorded unlinked for audit and gives no access.
+- **Notifications (`POST /api/apple/notifications`):** a Sandbox notification
+  for an ordinary account is recorded (Apple gets 200, no retries) but the
+  subscription is unlinked and never grants access. An old Sandbox row linked
+  to an ordinary account is unlinked when seen.
+- **Read side (`membershipFor`):** Sandbox subscription rows are ignored for
+  any account without `test_account = 1`, so pre-existing rows also fail
+  closed. Production subscriptions, trials, refunds and restores are unchanged.
+- **Tests:** `test-harness/apple-sandbox-gating-311.test.mjs` covers designated
+  test and App Review access, ordinary refusal by both routes, legacy linked
+  rows, unchanged Production flow, forged notifications, and the inactive/
+  active reconciliation paths with synthetic Apple-signed vectors.

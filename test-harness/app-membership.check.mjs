@@ -337,9 +337,19 @@ const steal = await call("/api/app/transactions", { method: "POST", token: B.tok
 check("another account cannot claim this subscription", steal.status === 409 && (await call("/api/app/me", { token: B.token })).data.membership.state === "none");
 const tokenless = await call("/api/app/transactions", { method: "POST", token: B.token, body: { signedTransactions: [jws({ ...back, appAccountToken: undefined, signedDate: t0 + 97 })] } });
 check("…even with the account token stripped", tokenless.status === 409);
-// Sandbox purchase for B (App Review / TestFlight path) works but is not revenue
+// Issue #311 owner policy: a Sandbox purchase unlocks designated test / App
+// Review accounts only (test_account = 1). An ordinary production account is
+// refused, the verified record is kept unlinked and grants no access.
 const sb = await call("/api/app/transactions", { method: "POST", token: B.token, body: { signedTransactions: [jws(tx({ original: "2000000000000999", token: B.appAccountToken, offerType: 1, expires: clock + 7 * DAY, environment: "Sandbox" }))] } });
-check("Sandbox purchase (App Review/TestFlight) unlocks the account", sb.data?.membership?.state === "trial");
+check("Sandbox purchase for an ordinary production account is refused and grants no access",
+  sb.status === 403 && sb.data?.code === "SANDBOX_NOT_ALLOWED" && (await call("/api/app/me", { token: B.token })).data.membership.state === "none");
+const sbRow = database.prepare("SELECT environment, user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get("2000000000000999");
+check("refused Sandbox transaction is recorded unlinked for audit and excluded from revenue",
+  sbRow && sbRow.environment === "Sandbox" && sbRow.user_id === null);
+const sandboxTester = (await register({ email: "sandbox-tester@cgaathletics.fit", password: "sandbox-pass-1", name: "Sandbox Tester" })).data;
+const sbTest = await call("/api/app/transactions", { method: "POST", token: sandboxTester.token, body: { signedTransactions: [jws(tx({ original: "2000000000000998", token: sandboxTester.appAccountToken, offerType: 1, expires: clock + 7 * DAY, environment: "Sandbox" }))] } });
+check("Sandbox purchase unlocks a designated test/App Review account",
+  sbTest.status === 200 && sbTest.data?.membership?.state === "trial" && sbTest.data.membership.entitled === true);
 
 // Legacy account created before eligibility existed: no retroactive
 // attestation, new purchase refused until an explicit prospective check,
@@ -396,7 +406,7 @@ await call("/api/app/transactions", { method: "POST", token: reviewer.token, bod
 const biz = await call("/control/business", { cookie: JASON });
 const metric = label => (biz.text.match(new RegExp(label.replace(/[()]/g, "\\$&") + "</th><td>([^<]*)<")) ?? [])[1];
 check("business dashboard: registrations exclude the review/test account", metric("App account registrations") === "3", metric("App account registrations"));
-check("business dashboard: 1 active paid, Sandbox excluded", metric("Active paid subscribers") === "1" && biz.text.includes("1 Sandbox subscription"));
+check("business dashboard: 1 active paid, Sandbox excluded", metric("Active paid subscribers") === "1" && biz.text.includes("2 Sandbox subscriptions"));
 check("business dashboard: MRR $7.99 gross / $6.79 net", metric("Monthly recurring revenue (gross)") === "$7.99" && metric("MRR after 15% Apple commission") === "$6.79");
 check("business dashboard: trial conversion and first workouts", metric("Trial-to-paid conversion (ended trials)") === "100.0%" && metric("Members with a first finished workout") === "1");
 check("business dashboard: support request listed", biz.text.includes("How do I restore?"));

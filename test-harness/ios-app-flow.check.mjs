@@ -131,7 +131,7 @@ check("adult-first: signup starts with the neutral age question, no form and no 
 click(d, "#age-yes");
 await until(() => d.getElementById("signup-form"));
 const form = d.getElementById("signup-form");
-form.elements.name.value = "Jordan"; form.elements.email.value = "jordan@example.com"; form.elements.password.value = "train-hard-1";
+form.elements.name.value = "Jordan"; form.elements.email.value = "jordan@example.test"; form.elements.password.value = "train-hard-1";
 form.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
 await until(() => text(d).includes("START MY FREE WEEK"));
 const pay = text(d);
@@ -146,7 +146,7 @@ check("paywall: Restore, Manage Subscription, Terms, Privacy, Support, EULA", ["
 click(d, "#buy");
 await until(() => text(d).includes("About you") && d.getElementById("answer"), 10000);
 check("purchase sends the account token to StoreKit", calls.purchase[0]?.appAccountToken && /^[0-9a-f-]{36}$/.test(calls.purchase[0].appAccountToken));
-const userId = database.prepare("SELECT user_id FROM app_logins WHERE email = ?").get("jordan@example.com").user_id;
+const userId = database.prepare("SELECT user_id FROM app_logins WHERE email = ?").get("jordan@example.test").user_id;
 check("registration records adult eligibility server-side", database.prepare("SELECT age_eligible, adult_attested_at FROM accounts WHERE user_id = ?").get(userId).age_eligible === 1 &&
   !!database.prepare("SELECT adult_attested_at FROM accounts WHERE user_id = ?").get(userId).adult_attested_at);
 const subRow = database.prepare("SELECT * FROM apple_subscriptions WHERE user_id = ?").get(userId);
