@@ -30,6 +30,7 @@ const now = Date.now();
 const DAY = 86400;
 const calls = [];
 let dbQueries = 0;
+let failNext = null;
 const authSubs = new Map();
 const charges = new Map();
 const invoicePayments = new Map();
@@ -38,6 +39,7 @@ let portalSessionCount = 0;
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 async function stripeFetch(url, init = {}) {
   calls.push({ url: String(url), method: init.method ?? "GET", headers: init.headers ?? {}, body: init.body ?? null });
+  if (failNext && failNext(String(url), init.method ?? "GET")) return json({ error: { message: "temporary", code: "api_error" } }, 500);
   const href = String(url);
   const u = new URL(href);
   const path = u.pathname;
@@ -348,6 +350,204 @@ const E = await register("findings-browser@example.test");
   const deletedCalls = calls.filter(c => c.method === "DELETE" && c.url.endsWith("/v1/subscriptions/" + sub)).length - deletesBefore;
   check("deleted-account invoice.paid in the current format cancels the subscription found at parent.subscription_details.subscription",
     paid.status === 200 && deletedCalls === 1);
+}
+
+// ---- 7. Audit findings on cf3d334d (late events, failures, retries, ordering) ----
+const row = s => database.prepare("SELECT status,user_id,current_period_end,refunded_at,disputed_at,paid_periods,duplicate_of FROM web_subscriptions WHERE stripe_subscription_id=?").get(s);
+const st = async m => { const x = await membership(m.token); return `${x?.state}/entitled=${x?.entitled}`; };
+const pay = (i, p) => invoicePayments.set(i, [{ id: "ip" + i, payment: { type: "payment_intent", payment_intent: p } }]);
+const mk = n => register(`findings-probe-${n}@example.test`);
+const authActive = (s, m, end, status = "active") => authSubs.set(s, { id: s, object: "subscription", customer: "cus_" + s, status, cancel_at_period_end: false, current_period_end: end, metadata: { user_id: m.account.id }, items: { data: [{ price: { id: PRICE }, current_period_end: end }] } });
+const E1 = nowSec + 1 * DAY, E2 = nowSec + 31 * DAY;
+
+// Finding 1 / item 1: retry after a failed Stripe call must link the payment.
+{
+  const m = await mk("retry-b"), s = "sub_probe_b";
+  await startSubscription(m, s);
+  pay("in_probe_b", "pi_probe_b");
+  const inv = invoice("in_probe_b", s, m.account.id);
+  failNext = (u, me) => me === "GET" && u.includes("/v1/subscriptions/");
+  const r1 = await sendEvent("invoice.paid", inv, { id: "evt_probe_b" });
+  failNext = null;
+  const r2 = await sendEvent("invoice.paid", inv, { id: "evt_probe_b" });
+  const n = database.prepare("SELECT COUNT(*) n FROM web_billing_charges WHERE stripe_subscription_id=?").get(s).n;
+  const paidPeriods = row(s)?.paid_periods;
+  check("F1 a retry after a failed Stripe subscription fetch links the payment instead of stopping at the same-outcome check",
+    r1.status === 500 && r2.status === 200 && n === 1 && paidPeriods === 1,
+    `http ${r1.status}/${r2.status} payment rows ${n} paid_periods ${paidPeriods}`);
+}
+
+// Finding 2: a failed Invoice Payments lookup must return 500, not hide the error.
+{
+  const m = await mk("payments-c"), s = "sub_probe_c";
+  await startSubscription(m, s);
+  pay("in_probe_c", "pi_probe_c");
+  const inv = invoice("in_probe_c", s, m.account.id);
+  failNext = (u) => u.includes("/v1/invoice_payments");
+  const r1 = await sendEvent("invoice.paid", inv, { id: "evt_probe_c" });
+  failNext = null;
+  const r2 = await sendEvent("invoice.paid", inv, { id: "evt_probe_c" });
+  const n = database.prepare("SELECT COUNT(*) n FROM web_billing_charges WHERE stripe_subscription_id=?").get(s).n;
+  check("F2 a failed Invoice Payments lookup returns 500, and the retry links the payment",
+    r1.status === 500 && r2.status === 200 && n === 1, `http ${r1.status}/${r2.status} payment rows ${n}`);
+}
+
+// Finding 1b: a deleted-account cancel that fails once must run again on retry.
+{
+  const inv = invoice("in_probe_l", "sub_probe_lx", "no-such-user");
+  failNext = (u, me) => me === "DELETE";
+  const r1 = await sendEvent("invoice.paid", inv, { id: "evt_probe_l" });
+  failNext = null;
+  const n0 = calls.length;
+  const r2 = await sendEvent("invoice.paid", inv, { id: "evt_probe_l" });
+  const cancelCalls = calls.slice(n0).filter(c => c.method === "DELETE" && c.url.includes("/v1/subscriptions/sub_probe_lx")).length;
+  check("F1b a failed deleted-account cancel returns 500, and the retry makes the cancel call",
+    r1.status === 500 && r2.status === 200 && cancelCalls === 1, `http ${r1.status}/${r2.status} cancel calls on retry ${cancelCalls}`);
+}
+
+// Finding 3: a late older invoice.paid must not overwrite Stripe's fetched state.
+{
+  const m = await mk("late-d"), s = "sub_probe_d";
+  const past = nowSec - DAY;
+  await startSubscription(m, s, { periodEnd: E2 });
+  pay("in_probe_d1", "pi_probe_d1");
+  pay("in_probe_d2", "pi_probe_d2");
+  await sendEvent("invoice.paid", invoice("in_probe_d2", s, m.account.id, { periodStart: past, periodEnd: E2 }), { created: nowSec + 100 });
+  const before = await st(m);
+  authActive(s, m, E2);
+  await sendEvent("invoice.paid", invoice("in_probe_d1", s, m.account.id, { periodStart: past - 30 * DAY, periodEnd: past }), { created: nowSec - 30 * DAY, authoritative: false });
+  const after = await st(m);
+  const periodEnd = Number(row(s)?.current_period_end);
+  check("F3 a late older invoice.paid keeps Stripe's fetched active state and period end",
+    before === "active/entitled=true" && after === "active/entitled=true" && periodEnd === E2 * 1000,
+    `${before} -> ${after} period_end ${periodEnd}`);
+}
+
+// Finding 3b: a late old paid invoice while Stripe says past_due must not reopen access.
+{
+  const m = await mk("late-e"), s = "sub_probe_e";
+  await startSubscription(m, s, { periodEnd: E2 });
+  await sendEvent("invoice.payment_failed", { ...invoice("in_probe_e2", s, m.account.id, { amount: 0, periodEnd: E2 }), amount_paid: 0 }, { created: nowSec + 100 });
+  const before = await st(m);
+  authActive(s, m, E2, "past_due");
+  pay("in_probe_e1", "pi_probe_e1");
+  await sendEvent("invoice.paid", invoice("in_probe_e1", s, m.account.id, { periodEnd: E1 }), { created: nowSec - DAY, authoritative: false });
+  const after = await st(m);
+  check("F3b a late old invoice.paid while Stripe says past_due leaves the member in billing_retry",
+    before === "billing_retry/entitled=false" && after === "billing_retry/entitled=false" && row(s)?.status === "past_due",
+    `${before} -> ${after} status ${row(s)?.status}`);
+}
+
+// Finding 4: invoice.paid must not link accounts that the eligibility checks refused.
+{
+  const details = [];
+  let allRefused = true;
+  for (const [k, sql] of [["age_eligible=0", "UPDATE accounts SET age_eligible=0 WHERE user_id=?"], ["underage=1", "UPDATE accounts SET underage=1 WHERE user_id=?"], ["disabled=1", "UPDATE accounts SET disabled=1 WHERE user_id=?"]] ) {
+    const tag = k.replace(/[^a-z0-9]/g, "");
+    const m = await mk("g-" + tag);
+    const s = "sub_probe_g_" + tag;
+    database.prepare(sql).run(m.account.id);
+    await startSubscription(m, s);
+    const linkedAfterCreated = !!row(s)?.user_id;
+    pay("in_probe_g_" + tag, "pi_probe_g_" + tag);
+    await sendEvent("invoice.paid", invoice("in_probe_g_" + tag, s, m.account.id));
+    const linkedAfterInvoice = !!row(s)?.user_id;
+    if (linkedAfterCreated || linkedAfterInvoice) allRefused = false;
+    details.push(`${k}: created=${linkedAfterCreated} invoice=${linkedAfterInvoice}`);
+  }
+  check("F4 invoice.paid does not link accounts refused by the eligibility checks (age_eligible=0, underage=1, disabled=1)",
+    allRefused, details.join("; "));
+}
+
+// Finding 5: a second free trial must stay refused on the $0 invoice too.
+{
+  const m = await mk("trial-h"), s = "sub_probe_h";
+  database.prepare("INSERT INTO web_trial_claims VALUES (?, ?)").run(m.account.id, "x");
+  const o = { id: s, customer: "c", status: "trialing", trial_start: nowSec, trial_end: nowSec + 7 * DAY, current_period_end: nowSec + 7 * DAY, metadata: { user_id: m.account.id }, items: { data: [{ price: { id: PRICE } }] } };
+  await sendEvent("customer.subscription.created", o);
+  const afterCreated = await st(m);
+  await sendEvent("invoice.paid", invoice("in_probe_h", s, m.account.id, { amount: 0, periodEnd: nowSec + 7 * DAY }));
+  const afterInvoice = await st(m);
+  check("F5 a second free trial is refused on subscription.created and on the $0 invoice",
+    afterCreated === "billing_retry/entitled=false" && afterInvoice === "billing_retry/entitled=false",
+    `${afterCreated} -> ${afterInvoice}`);
+}
+
+// Finding 7: a refund or dispute that arrives before invoice.paid is kept and applied.
+{
+  const m = await mk("refund-i"), s = "sub_probe_i";
+  await startSubscription(m, s);
+  pay("in_probe_i", "pi_probe_i");
+  const r = await sendEvent("charge.refunded", { id: "ch_probe_i", object: "charge", customer: "cus_" + s, payment_intent: "pi_probe_i", amount: 799, amount_refunded: 799, refunded: true, created: nowSec });
+  const afterRefund = await st(m);
+  await sendEvent("invoice.paid", invoice("in_probe_i", s, m.account.id));
+  const afterInvoice = await st(m);
+  const chargeRow = database.prepare("SELECT refunded_at FROM web_billing_charges WHERE stripe_subscription_id=?").get(s);
+  check("F7 a refund before invoice.paid is kept and applied when the payment links",
+    r.status === 200 && afterRefund === "refunded/entitled=false" && afterInvoice === "refunded/entitled=false" && !!chargeRow?.refunded_at,
+    `${afterRefund} -> ${afterInvoice} payment_refunded=${!!chargeRow?.refunded_at}`);
+}
+{
+  const m = await mk("dispute-k"), s = "sub_probe_k";
+  await startSubscription(m, s);
+  pay("in_probe_k", "pi_probe_k");
+  const r = await sendEvent("charge.dispute.created", { id: "dp_probe_k", object: "dispute", charge: "ch_probe_k", payment_intent: "pi_probe_k" });
+  await sendEvent("invoice.paid", invoice("in_probe_k", s, m.account.id));
+  const afterInvoice = await st(m);
+  check("F7 a dispute before invoice.paid is kept and applied when the payment links",
+    r.status === 200 && afterInvoice === "disputed/entitled=false" && !!row(s)?.disputed_at,
+    `after invoice ${afterInvoice} disputed_at=${!!row(s)?.disputed_at}`);
+}
+
+// Finding 6: reconciliation rotation on last_checked_at, including 404 and error rows.
+{
+  database.exec("UPDATE web_subscriptions SET status='canceled'");
+  // 10 past_due rows: the 8 oldest return 404, the 2 newest are active in Stripe.
+  for (let i = 0; i < 8; i++) {
+    const m = await mk("starve-j" + i), s = "sub_probe_gone" + i;
+    await startSubscription(m, s, { status: "past_due" });
+    authSubs.delete(s);
+    database.prepare("UPDATE web_subscriptions SET status='past_due', last_checked_at=NULL, updated_at=? WHERE stripe_subscription_id=?")
+      .run(new Date(now - 9e6 + i * 1000).toISOString(), s);
+  }
+  const waiters = [];
+  for (let i = 0; i < 2; i++) {
+    const m = await mk("starve-jw" + i), s = "sub_probe_wait" + i;
+    await startSubscription(m, s, { status: "past_due" });
+    authActive(s, m, E2);
+    database.prepare("UPDATE web_subscriptions SET status='past_due', last_checked_at=NULL, updated_at=? WHERE stripe_subscription_id=?")
+      .run(new Date(now - 1e6 + i * 1000).toISOString(), s);
+    waiters.push({ m, s });
+  }
+  for (let h = 0; h < 3; h++) await worker.scheduled({}, env);
+  const states = [];
+  for (const { m, s } of waiters) states.push(await st(m));
+  check("F6 8 rows that 404 in Stripe do not starve the 2 newest rows: both reconcile within 3 hourly runs",
+    states.every(x => x === "active/entitled=true") && waiters.every(w => row(w.s)?.status === "active"),
+    states.join(", "));
+
+  database.exec("UPDATE web_subscriptions SET status='canceled'");
+  // 8 rows that error (HTTP 500), then a ninth row: 24 hourly runs must check it.
+  for (let i = 0; i < 8; i++) {
+    const m = await mk("err-j" + i), s = "sub_probe_err" + i;
+    await startSubscription(m, s, { status: "past_due" });
+    database.prepare("UPDATE web_subscriptions SET status='past_due', last_checked_at=NULL, updated_at=? WHERE stripe_subscription_id=?")
+      .run(new Date(now - 8e6 + i * 1000).toISOString(), s);
+  }
+  const m9 = await mk("err-j9"), s9 = "sub_probe_wait9";
+  await startSubscription(m9, s9, { status: "past_due" });
+  authActive(s9, m9, E2);
+  database.prepare("UPDATE web_subscriptions SET status='past_due', last_checked_at=NULL, updated_at=? WHERE stripe_subscription_id=?")
+    .run(new Date(now - 1e6).toISOString(), s9);
+  failNext = (u) => u.includes("/v1/subscriptions/sub_probe_err");
+  const n0 = calls.length;
+  for (let h = 0; h < 24; h++) await worker.scheduled({}, env);
+  failNext = null;
+  const ninthChecked = calls.slice(n0).some(c => c.method === "GET" && c.url.endsWith(s9));
+  const ninthState = await st(m9);
+  check("F6 8 rows that error in Stripe do not starve the ninth row: it is checked and reconciled within 24 hourly runs",
+    ninthChecked && ninthState === "active/entitled=true" && row(s9)?.status === "active",
+    `checked=${ninthChecked} state=${ninthState}`);
 }
 
 const failed = results.filter(r => !r.pass);
