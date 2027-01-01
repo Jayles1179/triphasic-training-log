@@ -94,12 +94,14 @@ reconciliation job does nothing. Billing and store settings are unchanged.
 
 Implemented (owner directive, 2026-12-30 evening ET): Sandbox-derived
 entitlement is granted only to accounts explicitly designated as test or App
-Review accounts (`accounts.test_account = 1`). Only accounts on the
-owner-controlled `@cgaathletics.fit` domain are marked at registration, and
-further test or App Review accounts are designated explicitly by the owner
-(`UPDATE accounts SET test_account = 1`). An arbitrary `*.test` address is
-self-selected and is **not** marked or given Sandbox access; synthetic test
-fixtures mark their accounts explicitly.
+Review accounts (`accounts.test_account = 1`). Every new app account starts
+with `test_account = 0`. No email address or domain grants test status:
+including `@cgaathletics.fit` and `*.test`. The owner designates each test or
+App Review account by hand (`UPDATE accounts SET test_account = 1`); this is
+the only way to allow Sandbox purchases. The earlier `@cgaathletics.fit`
+registration shortcut is removed (Issue #311 audit correction). Existing
+accounts already marked `test_account = 1` keep their flag; no data migration
+changes member rows. Synthetic test fixtures mark their accounts explicitly.
 
 - **Transactions route (`POST /api/app/transactions`):** a Sandbox item for an
   ordinary production account is recorded unlinked and skipped, so other items

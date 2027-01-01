@@ -349,6 +349,11 @@ const sbRow = database.prepare("SELECT environment, user_id FROM apple_subscript
 check("refused Sandbox transaction is recorded unlinked for audit and excluded from revenue",
   sbRow && sbRow.environment === "Sandbox" && sbRow.user_id === null);
 const sandboxTester = (await register({ email: "sandbox-tester@cgaathletics.fit", password: "sandbox-pass-1", name: "Sandbox Tester" })).data;
+// Issue #311: an @cgaathletics.fit address is not a test marker. The owner
+// designates each test or App Review account by hand.
+check("an @cgaathletics.fit signup is not marked as a test account",
+  database.prepare("SELECT test_account FROM accounts WHERE user_id = ?").get(sandboxTester.account.id).test_account === 0);
+database.prepare("UPDATE accounts SET test_account = 1 WHERE user_id = ?").run(sandboxTester.account.id);
 const sbTest = await call("/api/app/transactions", { method: "POST", token: sandboxTester.token, body: { signedTransactions: [jws(tx({ original: "2000000000000998", token: sandboxTester.appAccountToken, offerType: 1, expires: clock + 7 * DAY, environment: "Sandbox" }))] } });
 check("Sandbox purchase unlocks a designated test/App Review account",
   sbTest.status === 200 && sbTest.data?.membership?.state === "trial" && sbTest.data.membership.entitled === true);
@@ -404,6 +409,9 @@ await supportForm("A different question");
 check("a different support request is still stored", database.prepare("SELECT COUNT(*) AS n FROM support_requests WHERE contact = ?").get("alex@example.com").n === 2);
 check("gateway root still serves; other apex paths still 404", (await call("/", { host: APEX })).status === 200 && (await call("/journal", { host: APEX })).status === 404);
 const reviewer = (await register({ email: "review@cgaathletics.fit", password: "review-pass-1", name: "Review" })).data;
+check("an @cgaathletics.fit reviewer signup is not marked as a test account",
+  database.prepare("SELECT test_account FROM accounts WHERE user_id = ?").get(reviewer.account.id).test_account === 0);
+database.prepare("UPDATE accounts SET test_account = 1 WHERE user_id = ?").run(reviewer.account.id);
 await call("/api/app/transactions", { method: "POST", token: reviewer.token, body: { signedTransactions: [jws(tx({ original: "2000000000000777", token: reviewer.appAccountToken, expires: clock + 30 * DAY }))] } });
 const biz = await call("/control/business", { cookie: JASON });
 const metric = label => (biz.text.match(new RegExp(label.replace(/[()]/g, "\\$&") + "</th><td>([^<]*)<")) ?? [])[1];

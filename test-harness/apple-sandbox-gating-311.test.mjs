@@ -95,12 +95,41 @@ test("designated test and App Review accounts get Sandbox access", async () => {
   assert.equal(trial.data.membership.state, "trial");
   assert.equal(trial.data.membership.entitled, true);
 
+  // Issue #311 correction: an @cgaathletics.fit address is not marked at
+  // registration. Only an explicit owner designation grants Sandbox access.
   const reviewer = await newAccount("appreview-311@cgaathletics.fit");
-  assert.equal(testFlag(reviewer.account.id), 1);
+  assert.equal(testFlag(reviewer.account.id), 0, "an @cgaathletics.fit address is not automatically designated");
+  const refused = await call("/api/app/transactions", { method: "POST", token: reviewer.token, body: { signedTransactions: [jws(makeTx({ id: "SB-REVIEW-1", original: "SB-REVIEW-ORIG-1", token: reviewer.appAccountToken, expires: now + 30 * DAY, environment: "Sandbox" }))] } });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.data.code, "SANDBOX_NOT_ALLOWED");
+  assert.equal((await membership(reviewer.token)).state, "none");
+  const unlinked = database.prepare("SELECT environment, user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get("SB-REVIEW-ORIG-1");
+  assert.equal(unlinked.environment, "Sandbox");
+  assert.equal(unlinked.user_id, null);
+  designate(reviewer.account.id);
+  assert.equal(testFlag(reviewer.account.id), 1, "an explicit designation marks a test account");
   const paid = await call("/api/app/transactions", { method: "POST", token: reviewer.token, body: { signedTransactions: [jws(makeTx({ id: "SB-REVIEW-1", original: "SB-REVIEW-ORIG-1", token: reviewer.appAccountToken, expires: now + 30 * DAY, environment: "Sandbox" }))] } });
   assert.equal(paid.status, 200);
   assert.equal(paid.data.membership.state, "active");
   assert.equal(paid.data.membership.entitled, true);
+});
+
+// Issue #311 audit correction: an email address alone (including the
+// @cgaathletics.fit domain) must never grant test status or Sandbox access.
+test("an @cgaathletics.fit signup gets no automatic test status or Sandbox access", async () => {
+  const signup = await newAccount("domain-claim@cgaathletics.fit");
+  assert.equal(testFlag(signup.account.id), 0, "a cgaathletics.fit address is not marked at registration");
+  const refused = await call("/api/app/transactions", { method: "POST", token: signup.token, body: { signedTransactions: [jws(makeTx({ id: "SB-DOMAIN-1", original: "SB-DOMAIN-ORIG-1", token: signup.appAccountToken, offer: 1, expires: now + 7 * DAY, environment: "Sandbox" }))] } });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.data.code, "SANDBOX_NOT_ALLOWED");
+  const m = await membership(signup.token);
+  assert.equal(m.state, "none");
+  assert.equal(m.entitled, false);
+  const row = database.prepare("SELECT environment, user_id FROM apple_subscriptions WHERE original_transaction_id = ?").get("SB-DOMAIN-ORIG-1");
+  assert.equal(row.environment, "Sandbox");
+  assert.equal(row.user_id, null);
+  designate(signup.account.id);
+  assert.equal(testFlag(signup.account.id), 1, "explicit designation still works");
 });
 
 test("a self-registered *.test address gets no automatic test status or Sandbox access", async () => {
