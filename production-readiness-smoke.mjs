@@ -29,10 +29,16 @@ assert.equal(door.headers.get('location'),'/');
 assert.equal((await request(origin+'/signin')).status,200,'Signed-out /signin must still show the PIN form');
 log('LIVE stay signed in: 400-day session; signed-in /signin goes straight to the app; signed-out /signin shows the PIN form');
 // The first signed-in request can still land on the previous Worker during
-// rollout even after versioned static assets are available. Require the new
-// heading on the normal member URL before running any write checks.
+// rollout even after versioned static assets are available. Old and new
+// Workers both serve the same heading (Issue #299), and attempt 1 of deploy
+// run 52635183970 captured the old shell here. Require the new heading, the
+// built style.css version and the #299 RPE theme hook on the normal member URL
+// before running any write checks. The strict identity assertions stay below.
 const heading='<p class="eyebrow">RELATABLE TRAINING</p><h1>Strength That Adapts</h1>';
 const oldHeading='<h1>Train by Feel</h1>';
+const expectedStyle=assetPath('style.css');
+const themeColor='name="theme-color" content="#090D13"';
+const themeHook='<html lang="en" data-program="rpe" data-theme="graphite-dark">';
 let shellHTML='';
 for(let attempt=1;attempt<=7;attempt++){
   const shell=await request(origin+'/',{headers:{...headers,'Cache-Control':'no-cache'}});
@@ -40,10 +46,17 @@ for(let attempt=1;attempt<=7;attempt++){
   shellHTML=await shell.text();
   if(!shellHTML.includes('name="journal-account" content="cga-production-test"')) throw new Error('Wrong account; refusing all writes');
   assert.ok(shellHTML.includes('name="program-id" content="rpe"'),'Signed-in smoke opened a different program');
-  if(shellHTML.includes(heading)&&!shellHTML.includes(oldHeading)) break;
-  if(!shellHTML.includes(oldHeading)||attempt===7) throw new Error('Signed-in RPE workout page did not serve the new Strength That Adapts heading');
+  const hasHeading=shellHTML.includes(heading)&&!shellHTML.includes(oldHeading);
+  const ready=hasHeading&&shellHTML.includes(expectedStyle)&&shellHTML.includes(themeColor)&&shellHTML.includes(themeHook);
+  if(shellHTML.includes('name="program-id" content="rpe"')&&ready) break;
+  if(attempt===7) throw new Error('Signed-in RPE workout page did not serve the new shell after 7 attempts: '
+    +(hasHeading?'heading served':'missing Strength That Adapts heading')+', '
+    +(shellHTML.includes(expectedStyle)?'style.css served':'stale style.css, expected '+expectedStyle)+', '
+    +(shellHTML.includes(themeColor)?'theme-color served':'stale theme-color')+', '
+    +(shellHTML.includes(themeHook)?'RPE theme hook served':'missing RPE graphite-dark theme hook'));
   await new Promise(resolve=>setTimeout(resolve,5000));
 }
+assert.ok(shellHTML.includes('name="program-id" content="rpe"'),'Signed-in smoke opened a different program');
 // Only after the existing dedicated-account and exact-program shell checks.
 // These scoped proofs are never printed or used on signed-out requests.
 const {accountHeaders,journalHeaders}=productionSmokeContexts(shellHTML,cookie);
@@ -195,7 +208,10 @@ log('LIVE TRACKER HUB: trackers and priority page, import scripts, signed-out im
 // Distinct CGA identity on the exact authenticated app, member and public pages.
 // Verify the actual served stylesheet and page-level tokens, rather than only
 // the cache version. Keep the previous readiness and effort checks intact.
-assert.match(shellHTML,/name="theme-color" content="#0C1828"/);
+// Issue #299: the signed-in smoke account opens RPE, now stamped
+// data-program="rpe" data-theme="graphite-dark" with Onyx theme-color.
+assert.match(shellHTML,/name="theme-color" content="#090D13"/);
+assert.match(shellHTML,/<html lang="en" data-program="rpe" data-theme="graphite-dark">/);
 assert.ok(shellHTML.includes(assetPath('style.css')));
 for(const token of ['--cga-paper:#0C1828','--cga-surface:#14263B','--cga-raised:#1E344B','--cga-brand:#65B8F4','--cga-accent:#7CC4FF','--cga-coach:#B7A9FF','--cga-onAccent:#0B1A2B']) assert.ok(effortStyle.includes(token),token);
 assert.match(effortStyle,/\.workout-panel \.set-card \.complete-set\{background:var\(--cga-brand\);border-color:var\(--cga-brand\);color:var\(--cga-onAccent\)\}/);

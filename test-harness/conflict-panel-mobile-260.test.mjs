@@ -295,18 +295,18 @@ test("real Chromium 375 and 390: conflict review wraps full summaries, one row p
     await cdp("Page.reload", {ignoreCache: true});
     await checkConflict320("320x568 dark", "dark");
 
-    // The light palette is the app's html[data-program="megan"] theme scope.
-    // Apply that real theme scope before page scripts run so the same conflict
-    // renders under the light palette at 320x568.
-    const lightScript = await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `(()=>{const set=()=>{if(document.documentElement)document.documentElement.setAttribute("data-program","megan");else setTimeout(set,0);};set();})()`});
+    // Issue #299: TONE (megan) uses the shared graphite-dark scope with Iron
+    // Blue, so apply both real hooks before page scripts run so the same
+    // conflict renders under TONE at 320x568.
+    const lightScript = await cdp("Page.addScriptToEvaluateOnNewDocument", {source: `(()=>{const set=()=>{if(document.documentElement){document.documentElement.setAttribute("data-program","megan");document.documentElement.setAttribute("data-theme","graphite-dark");}else setTimeout(set,0);};set();})()`});
     await cdp("Network.clearBrowserCookies");
     await cdp("Page.navigate", {url: origin + "/"});
-    await waitFor("light shell at 320", async () => (await evaluate("document.readyState")) === "complete" &&
-      await evaluate("!!document.querySelector('#journal-status') && document.documentElement.getAttribute('data-program') === 'megan'"));
-    assert.equal(await evaluate("getComputedStyle(document.body).backgroundColor"), "rgb(250, 248, 252)", "light theme paper is active");
+    await waitFor("TONE shell at 320", async () => (await evaluate("document.readyState")) === "complete" &&
+      await evaluate("!!document.querySelector('#journal-status') && document.documentElement.getAttribute('data-program') === 'megan' && document.documentElement.getAttribute('data-theme') === 'graphite-dark'"));
+    assert.equal(await evaluate("getComputedStyle(document.body).backgroundColor"), "rgb(9, 13, 19)", "TONE graphite paper is active");
     await evaluate(`(()=>{localStorage.setItem(${JSON.stringify(cacheKey)}, ${JSON.stringify(JSON.stringify(cache))});return true;})()`);
     await cdp("Page.reload", {ignoreCache: true});
-    await checkConflict320("320x568 light", "megan");
+    await checkConflict320("320x568 TONE", "megan");
     await cdp("Page.removeScriptToEvaluateOnNewDocument", {identifier: lightScript.identifier});
 
     const checkContextWarning = async (width, height) => {

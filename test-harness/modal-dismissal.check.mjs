@@ -51,10 +51,10 @@ check("modal shell respects iPhone safe areas on top, bottom and sides",
 check("modal shell adapts on phones as a full-width safe-area bottom sheet",
   css.includes("@media(max-width:600px){.cga-modal{width:100%;max-width:none;margin:auto auto 0") &&
   css.includes("max-height:calc(100dvh - env(safe-area-inset-top,0px) - 8px)"));
-check("modal shell follows dark and light program themes through shared tokens, not hard-coded colors",
+check("modal shell follows the shared graphite tokens including TONE, not hard-coded colors",
   css.includes("background:var(--panel,#14263B)") && css.includes("color:var(--ink,#F5F7FA)") &&
   css.includes("color:var(--muted,#B8CADB)") && css.includes("border:1px solid var(--line,#45607A)") &&
-  css.includes('html[data-program="megan"]{color-scheme:light;'));
+  css.includes('html[data-program="megan"]{--cga-accent:#269FD9'));
 check("the shared component owns dismissal, focus return, Tab loop and scroll lock",
   app.includes("function cgaModalSetup(") && app.includes("function cgaModalOpen(") &&
   app.includes("function cgaModalClose(") && app.includes("event.key !== \"Tab\"") &&
@@ -420,7 +420,7 @@ try {
     document.activeElement === document.querySelector("[data-cga-fb-write]"));
 
   check("the shell loads the versioned shared modal build without adding a paid dependency",
-    indexHtml.includes("app.js?v=20261228-295") && indexHtml.includes("style.css?v=20261228-298") &&
+    indexHtml.includes("app.js?v=20261228-295") && indexHtml.includes("style.css?v=20261231-299") &&
     !indexHtml.includes("google") && !indexHtml.includes("cdn."));
   dom.window.close();
 } finally {

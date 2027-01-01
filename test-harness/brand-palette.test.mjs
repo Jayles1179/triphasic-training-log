@@ -33,19 +33,20 @@ test("CGA uses distinct navy, blue, and lavender tokens without legacy orange ac
   const logo=worker.match(/<img src="(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)" alt="CGA Athletics logo">/)?.[1];
   assert.ok(logo && css.includes('--cga-logo:url("'+logo+'")'));
 });
-test("key text/action combinations meet 4.5:1 contrast (including light Tone)",()=>{
+test("key text/action combinations meet 4.5:1 contrast (shared graphite incl. TONE Iron Blue)",()=>{
   for(const [fg,bg] of [
     ["cga-ink","cga-paper"],["cga-muted","cga-surface"],["cga-muted","cga-raised"],
     ["cga-onAccent","cga-brand"],["cga-onAccent","cga-accent"],["cga-onAccent","cga-coach"],
     ["cga-coach","cga-coach-surface"],["cga-accent","cga-raised"]
   ]) assert.ok(contrast(palette[fg],palette[bg])>=4.5,fg+" on "+bg);
-  assert.ok(contrast("#FFFFFF","#9333EA")>=4.5);
+  assert.ok(contrast("#090D13","#269FD9")>=4.5,"dark ink on Iron Blue");
+  assert.ok(contrast("#269FD9","#18212C")>=4.5,"Iron Blue on raised graphite");
 });
 test("program surfaces, original Tone variant and effort feedback retain their intent",()=>{
   for(const src of [worker,pages,custom]) {
     for(const hex of ["#0C1828","#14263B","#45607A","#7CC4FF"])assert.ok(src.includes(hex),hex);
   }
-  assert.ok(worker.includes('themeColor:"#9333ea", attrs:\' data-program="megan"\''));
+  assert.ok(worker.includes('themeColor:"#090D13", attrs:\' data-program="megan" data-theme="graphite-dark"\''));
   for(const [zone,hex] of [["green","22c55e"],["yellow","facc15"],["red","f87171"]]){
     assert.ok(css.includes('data-rpe-zone="'+zone+'"]{--rpe-lamp:#'+hex+'}'));
   }

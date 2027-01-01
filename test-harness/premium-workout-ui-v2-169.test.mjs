@@ -1,6 +1,6 @@
 // Premium workout UI v2 (Refs #169): Claude review 8111995664 five
 // corrections, verified in real Chromium at 320x568 / 390x844 /
-// 430x932 / 844x390 for a dark program and Tone (megan, light).
+// 430x932 / 844x390 for a dark program and TONE (megan, graphite-dark + Iron Blue).
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync,mkdtempSync,rmSync} from "node:fs";
@@ -72,11 +72,12 @@ test("Claude FAIL d16b526b: summary Duration uses running elapsed, never dash",(
   assert.equal(c.metrics({sets:{},workoutStartedAt:Date.now()-754000}).metrics[0].join("|"),"Duration|12:34|blue","running workout");
   assert.equal(c.metrics({sets:{},circuitStartedAt:Date.now()-425000}).metrics[0].join("|"),"Duration|7:05|blue","running circuit");
   assert.equal(c.metrics({sets:{}}).metrics[0][1],"—","not started stays dash");
-  assert.match(css,/html\[data-program="megan"\] \.workout-panel \.set-card\.up-next :is\(\.cga-rpe-question strong,\.cga-rpe-picker \.cga-rpe-plain,\.inline-demo \.cga-demo-origin\)\{color:#2E2235\}/,"exact Tone AA rule");
-  assert.match(css,/#92400E/,"above-limit amber kept");
+  assert.match(css,/html\[data-program="megan"\]\{--cga-accent:#269FD9/,"TONE Iron Blue accent rule");
+  assert.ok(!css.includes("color:#2E2235"),"legacy light TONE ink removed");
+  assert.match(css,/#FBBF24/,"above-limit amber kept");
 });
 
-const fixture=(program,weight)=>`<!doctype html><html data-program="${program}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.replaceAll("</style","<\\/style")}</style>
+const fixture=(program,weight)=>`<!doctype html><html data-program="${program}"${program==="megan"?' data-theme="graphite-dark"':''}><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css.replaceAll("</style","<\\/style")}</style>
 <body class="cga-takeover"><main class="shell"><div id="view"><div class="workout-layout">
 <section class="panel workout-panel cga-rest-active"><div id="cga-work-bar" class="cga-work-bar"><div class="cga-work-row"><button>Whole workout</button><strong>CGA Athletics</strong><button data-cga-settings aria-label="Workout settings">⚙</button></div></div>
 <section class="exercise"><div class="set-card up-next" data-effort-limit="5">
@@ -166,11 +167,11 @@ test("real Chromium: weights fit, demos contain, AA contrast, honest RPE, dock c
         const bg=cs(sel6).backgroundColor;
         if(bg==="rgb(163, 230, 53)"||bg==="rgb(74, 222, 128)")errors.push("above-limit RPE shown green "+bg);
         if(parseFloat(cs(d.querySelector(".rpe-caption")).fontSize)<12)errors.push("rpe caption under 12px");
-        // Claude FAIL d16b526b gap 1: ALL visible Tone card text AA,
+        // Claude FAIL d16b526b gap 1: ALL visible card text AA on TONE graphite,
         // incl. RPE question/help in the not-above-limit state + demo origin.
         if(spec.program==="megan"){
           const picker=d.querySelector(".cga-rpe-picker");
-          if(cs(d.querySelector(".cga-rpe-plain")).color!=="rgb(146, 64, 14)")errors.push("above-limit plain lost #92400E: "+cs(d.querySelector(".cga-rpe-plain")).color);
+          if(cs(d.querySelector(".cga-rpe-plain")).color!=="rgb(251, 191, 36)")errors.push("above-limit plain lost amber: "+cs(d.querySelector(".cga-rpe-plain")).color);
           picker.removeAttribute("data-above-limit");
           checkText("rpe question strong",d.querySelector(".cga-rpe-question strong"));
           checkText("rpe help line",d.querySelector(".cga-rpe-plain"));

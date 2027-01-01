@@ -2,8 +2,9 @@
 // Runs in the ubuntu Chrome image used by PR tests/deploy. Checks 390×844 and
 // 320×568 phone viewports: the X and Got it footer stay inside the viewport and
 // fixed while the body scrolls independently, the sheet fits with no clipping
-// or horizontal overflow, takeover CSS does not hide the modal, and the light
-// theme (html[data-program="megan"]) applies the shared modal tokens.
+// or horizontal overflow, takeover CSS does not hide the modal, and TONE's
+// shared graphite scope (html[data-program="megan"][data-theme="graphite-dark"])
+// applies the shared modal tokens (no light theme remains since #299).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -28,7 +29,7 @@ const fixture = `<!doctype html><html><meta charset="utf-8"><meta name="viewport
 
 const browser = ["google-chrome", "chromium", "chromium-browser"].find(cmd => spawnSync(cmd, ["--version"], { encoding: "utf8" }).status === 0);
 
-test("real mobile browser 390×844 and 320×568: shared modal X, footer, scroll body, safe fit and light theme", () => {
+test("real mobile browser 390×844 and 320×568: shared modal X, footer, scroll body, safe fit and TONE graphite theme", () => {
   assert.ok(browser, "Chrome/Chromium must be installed for the modal geometry gate");
   const dir = mkdtempSync(join(tmpdir(), "cga-modal-geometry-"));
   try {
@@ -79,12 +80,14 @@ test("real mobile browser 390×844 and 320×568: shared modal X, footer, scroll 
           const darkBg = w.getComputedStyle(dlg).backgroundColor;
           const darkInk = w.getComputedStyle(body).color;
           d.documentElement.setAttribute("data-program", "megan");
-          const lightBg = w.getComputedStyle(dlg).backgroundColor;
-          const lightInk = w.getComputedStyle(body).color;
-          if (darkBg === lightBg) errors.push("light theme did not change modal surface: " + darkBg);
-          if (darkInk === lightInk) errors.push("light theme did not change modal text: " + darkInk);
-          if (lightBg !== "rgb(255, 255, 255)") errors.push("light modal surface is not white token: " + lightBg);
-          out.push({ spec: spec.width + "x" + spec.height, errors, x: { w: Math.round(xr.width), h: Math.round(xr.height) }, gotit: { h: Math.round(gr.height) }, dialog: { top: Math.round(dr.top), bottom: Math.round(dr.bottom), height: Math.round(dr.height) }, body: { clientHeight: body.clientHeight, scrollHeight: body.scrollHeight }, darkBg, lightBg, lightInk });
+          d.documentElement.setAttribute("data-theme", "graphite-dark");
+          const toneBg = w.getComputedStyle(dlg).backgroundColor;
+          const toneInk = w.getComputedStyle(body).color;
+          if (darkBg === toneBg) errors.push("TONE graphite theme did not change modal surface: " + darkBg);
+          if (darkInk === toneInk) errors.push("TONE graphite theme did not change modal text: " + darkInk);
+          if (toneBg !== "rgb(18, 26, 35)") errors.push("TONE modal surface is not raised graphite token: " + toneBg);
+          if (toneInk !== "rgb(244, 247, 250)") errors.push("TONE modal text is not platinum token: " + toneInk);
+          out.push({ spec: spec.width + "x" + spec.height, errors, x: { w: Math.round(xr.width), h: Math.round(xr.height) }, gotit: { h: Math.round(gr.height) }, dialog: { top: Math.round(dr.top), bottom: Math.round(dr.bottom), height: Math.round(dr.height) }, body: { clientHeight: body.clientHeight, scrollHeight: body.scrollHeight }, darkBg, toneBg, toneInk });
         }
         if (--left === 0) document.querySelector("#result").textContent = JSON.stringify(out);
       }, 100);
@@ -100,7 +103,7 @@ test("real mobile browser 390×844 and 320×568: shared modal X, footer, scroll 
     assert.ok(raw && raw !== "PENDING", "browser did not complete the modal geometry fixture");
     const data = JSON.parse(raw);
     for (const entry of data) assert.deepEqual(entry.errors, [], JSON.stringify(entry));
-    console.log("MODAL GEOMETRY PASS: " + data.map(entry => entry.spec + " X " + entry.x.w + "x" + entry.x.h + " Got it h" + entry.gotit.h + " body scroll " + entry.body.clientHeight + "/" + entry.body.scrollHeight + " light bg " + entry.lightBg).join("; "));
+    console.log("MODAL GEOMETRY PASS: " + data.map(entry => entry.spec + " X " + entry.x.w + "x" + entry.x.h + " Got it h" + entry.gotit.h + " body scroll " + entry.body.clientHeight + "/" + entry.body.scrollHeight + " TONE bg " + entry.toneBg).join("; "));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
