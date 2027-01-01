@@ -205,7 +205,8 @@ async function ensureMembership(env) {
       expires_at INTEGER, is_trial INTEGER NOT NULL DEFAULT 0, ever_trial INTEGER NOT NULL DEFAULT 0,
       paid_periods INTEGER NOT NULL DEFAULT 0, auto_renew INTEGER NOT NULL DEFAULT 1,
       billing_retry INTEGER NOT NULL DEFAULT 0, grace_expires_at INTEGER, revoked_at INTEGER,
-      revocation_reason INTEGER, signed_date INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`,
+      revocation_reason INTEGER, signed_date INTEGER NOT NULL DEFAULT 0, last_checked_at INTEGER,
+      updated_at TEXT NOT NULL)`,
     "CREATE INDEX IF NOT EXISTS apple_subscriptions_user ON apple_subscriptions (user_id)",
     `CREATE TABLE IF NOT EXISTS apple_transactions (
       transaction_id TEXT PRIMARY KEY, original_transaction_id TEXT NOT NULL, offer_type INTEGER,
@@ -229,6 +230,8 @@ async function ensureMembership(env) {
   // Issue #311: refunds are tracked per transaction. Add the columns to a
   // pre-existing table and carry a legacy subscription refund flag over to the
   // transaction it recorded as latest.
+  const subColumns = (await env.DB.prepare("PRAGMA table_info(apple_subscriptions)").all()).results.map(row => row.name);
+  if (!subColumns.includes("last_checked_at")) await env.DB.prepare("ALTER TABLE apple_subscriptions ADD COLUMN last_checked_at INTEGER").run();
   const txColumns = (await env.DB.prepare("PRAGMA table_info(apple_transactions)").all()).results.map(row => row.name);
   if (!txColumns.includes("revoked_at")) await env.DB.prepare("ALTER TABLE apple_transactions ADD COLUMN revoked_at INTEGER").run();
   if (!txColumns.includes("revocation_reason")) await env.DB.prepare("ALTER TABLE apple_transactions ADD COLUMN revocation_reason INTEGER").run();
@@ -505,18 +508,28 @@ async function reconcileAppleMemberships(env, now = Date.now()) {
   const roots = trustedAppleRoots(env);
   // About to expire, recently expired, or in billing retry; auto-renew on;
   // linked; Production, or Sandbox only for designated test accounts.
+  // Rotate by last-checked time so billing-retry rows never starve other
+  // subscriptions when more than RECONCILE_BATCH rows match (Refs #311, #305).
   const {results} = await env.DB.prepare(`SELECT s.* FROM apple_subscriptions s
       LEFT JOIN accounts a ON a.user_id = s.user_id
       WHERE s.user_id IS NOT NULL AND s.auto_renew = 1
         AND (s.environment = 'Production' OR a.test_account = 1)
         AND (s.billing_retry = 1 OR (s.expires_at IS NOT NULL AND s.expires_at BETWEEN ? AND ?))
-      ORDER BY s.expires_at ASC LIMIT ?`)
+      ORDER BY COALESCE(s.last_checked_at, 0) ASC, s.expires_at ASC LIMIT ?`)
     .bind(now - RECONCILE_LOOKBACK_MS, now + RECONCILE_WINDOW_MS, RECONCILE_BATCH).all();
   let checked = 0, applied = 0, errors = 0;
   for (const sub of results) {
     checked++;
     try { applied += await reconcileAppleSubscription(env, sub, token, roots, now); }
     catch { errors++; }
+    finally {
+      // Record the check attempt even on failure so one failing row cannot
+      // take a batch slot on every hourly run.
+      try {
+        await env.DB.prepare("UPDATE apple_subscriptions SET last_checked_at = ? WHERE original_transaction_id = ?")
+          .bind(now, sub.original_transaction_id).run();
+      } catch { /* never break the maintenance job */ }
+    }
   }
   return {enabled:true, checked, applied, errors};
 }

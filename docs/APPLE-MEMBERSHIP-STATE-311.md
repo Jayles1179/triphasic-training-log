@@ -118,10 +118,12 @@ fixtures mark their accounts explicitly.
   an account deleted while the Apple request is open stays unlinked and a
   restore to a new account works (#311 criterion 4). The hourly batch is 4
   subscriptions and skips the attribution lookups (already recorded when the
-  subscription was first stored), about 25 D1 queries per run against
-  Cloudflare's documented Free-plan limit of 50 queries per invocation (recent
-  measurements report 1,000, but the code sizes to the stricter documented
-  cap). A test counts the queries of a full batch.
+  subscription was first stored). It rotates by `last_checked_at` so rows
+  stuck in billing retry cannot starve other members; a test with more stuck
+  rows than the batch size proves the next hourly run checks the rest.
+  Cloudflare's limits pages (checked 2026-12-31) list 1,000 D1 queries and 50
+  external fetch subrequests per Worker invocation on the Free plan; a full
+  batch stays well under both and a test counts the D1 queries.
 - **Tests:** `test-harness/apple-sandbox-gating-311.test.mjs` covers designated
   test and App Review access, self-registered `*.test` refusal, ordinary
   refusal by both routes, mixed Sandbox/Production batch orders and retries,

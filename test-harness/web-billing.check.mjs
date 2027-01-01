@@ -51,6 +51,8 @@ let checkoutGetBarrier = null;
 // replays the first answer for an Idempotency-Key (500 included), as Stripe
 // does for at least 24 hours.
 const stripeSubscriptions = new Map();
+const stripeCharges = new Map();
+const invoicePaymentsByInvoice = new Map();
 const stripeCheckoutSessions = new Map();
 const idempotentResponses = new Map();
 // Issue #305 follow-up: while a Checkout create with an Idempotency-Key is
@@ -139,6 +141,27 @@ async function stripeFetch(url, init) {
     state.status = "canceled";
     state.cancel_at_period_end = true;
     return json({ ...state, object: "subscription" });
+  }
+  if (path.startsWith("/v1/subscriptions/") && (init?.method ?? "GET") === "GET") {
+    const id = decodeURIComponent(path.slice("/v1/subscriptions/".length));
+    const state = stripeSubscriptions.get(id);
+    if (!state) return json({ error: { message: "No such subscription", code: "resource_missing" } }, 404);
+    const { _eventCreated, ...clean } = state;
+    return json({ ...clean, object: "subscription" });
+  }
+  if (path.startsWith("/v1/charges/") && (init?.method ?? "GET") === "GET") {
+    const id = decodeURIComponent(path.slice("/v1/charges/".length));
+    const charge = stripeCharges.get(id);
+    if (!charge) return json({ error: { message: "No such charge", code: "resource_missing" } }, 404);
+    return json({ ...charge, object: "charge" });
+  }
+  if (path.startsWith("/v1/disputes/") && (init?.method ?? "GET") === "GET") {
+    // No stored dispute state here: the worker falls back to the event object.
+    return json({ error: { message: "No such dispute", code: "resource_missing" } }, 404);
+  }
+  if (path === "/v1/invoice_payments" && (init?.method ?? "GET") === "GET") {
+    const invoice = new URL(String(url)).searchParams.get("invoice");
+    return json({ object: "list", data: invoicePaymentsByInvoice.get(invoice) ?? [] });
   }
   return json({ error: { message: "unexpected Stripe call" } }, 500);
 }
@@ -248,7 +271,24 @@ let eventCounter = 0;
 const nowSec = Math.floor(Date.now() / 1000);
 const eventCreated = () => nowSec + 1000 + (++eventCounter) * 10;
 async function sendEvent(type, object, { id = "evt_" + randomUUID(), created = eventCreated(), livemode = false, signedAt, badSignature, omitSignature } = {}) {
-  const payload = JSON.stringify({ id, type, created, livemode, data: { object } });
+  // Track the authoritative Stripe subscription state the way Stripe would:
+  // a subscription event applies only when it is at least as new as the last
+  // stored state, and a paid/failed invoice changes the subscription status.
+  if (type.startsWith("customer.subscription.") && object?.id) {
+    const current = stripeSubscriptions.get(object.id);
+    if (!current || created >= Number(current._eventCreated ?? -Infinity)) {
+      stripeSubscriptions.set(object.id, { ...object, object: "subscription", _eventCreated: created });
+    }
+  } else if ((type === "invoice.paid" || type === "invoice.payment_failed") && typeof object?.subscription === "string") {
+    const current = stripeSubscriptions.get(object.subscription);
+    if (current) {
+      if (type === "invoice.paid" && Number(object.amount_paid ?? 0) > 0) current.status = "active";
+      if (type === "invoice.payment_failed") current.status = "past_due";
+      const periodEnd = object.lines?.data?.[0]?.period?.end;
+      if (periodEnd) current.current_period_end = periodEnd;
+    }
+  }
+  const payload = JSON.stringify({ id, object: "event", api_version: "2026-12-16.endive", type, created, livemode, data: { object } });
   const headers = {};
   if (!omitSignature) headers["Stripe-Signature"] = badSignature ? sign(payload, signedAt ?? Math.floor(Date.now() / 1000), "whsec_wrong") : sign(payload, signedAt ?? Math.floor(Date.now() / 1000));
   const response = await worker.fetch(new Request(APP + "/api/web/stripe/webhook", { method: "POST", headers, body: payload }), baseEnv);

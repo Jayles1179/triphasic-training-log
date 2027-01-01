@@ -54,8 +54,17 @@ CREATE TABLE IF NOT EXISTS web_billing_invoices (
 );
 CREATE TABLE IF NOT EXISTS web_billing_charges (
   charge_id TEXT PRIMARY KEY,
+  payment_intent_id TEXT,
   stripe_subscription_id TEXT,
   user_id TEXT,
+  invoice_id TEXT,
+  amount INTEGER NOT NULL DEFAULT 0,
+  paid_at INTEGER,
+  period_start INTEGER,
+  period_end INTEGER,
+  refunded_at INTEGER,
+  refunded_amount INTEGER NOT NULL DEFAULT 0,
+  disputed_at INTEGER,
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS web_billing_audit (
