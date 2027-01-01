@@ -54,7 +54,7 @@ Where Strength Finds Purpose.
 
 ## Keywords (100 max)
 
-strength,training,workout,lifting,coach,fitness,program,RPE,readiness,conditioning,gym,personal trainer
+strength,training,workout,lifting,fitness,program,RPE,readiness,conditioning,gym,personal trainer
 
 ## URLs
 
@@ -99,12 +99,12 @@ All content descriptors: **None**. Unrestricted web access: **No** (the web view
 
 ## Review notes (App Review Information → Notes)
 
-CGA Athletics is a subscription strength-training app. Sign in with the demo account below, or create a new account.
+CGA Athletics is a subscription strength-training app. Sign in with the demo account below only. Do not create a new account: App Review purchases use Apple's Sandbox, and the server refuses Sandbox purchases for accounts that are not designated as test accounts. The demo account is designated for you.
 
-1. After creating an account, the membership screen shows the auto-renewable subscription "CGA Membership — Monthly" (product fit.cgaathletics.membership.monthly) with a 1-week free introductory offer. Purchase with your Sandbox account. Restore Purchases and Manage Subscription are on that screen and in Profile.
+1. After sign-in, the membership screen shows the auto-renewable subscription "CGA Membership — Monthly" (product fit.cgaathletics.membership.monthly) with a 1-week free introductory offer. Purchase with your Sandbox account. Restore Purchases and Manage Subscription are on that screen and in Profile.
 2. Then an 11-question assessment recommends one training program and explains why.
 3. "Start my first workout" opens training. A PAR-Q+ safety screening appears first; answer "No" to all to continue without effort caps.
 4. Profile contains Manage Subscription, Restore Purchases, Rate CGA Athletics, Support/Privacy/Terms, Sign out and Delete account (in-app deletion, password-confirmed; it explains that deleting the account does not cancel the Apple subscription).
 
 Purchases are verified server-side with StoreKit 2 signed transactions and App Store Server Notifications V2; no other payment method exists in the app.
-Demo account: (enter the email/password created in step 11 of RELEASE.md — not stored in this repository).
+Demo account: approot@cgaathletics.fit. This account does not exist yet; the owner must create it and mark it as a test account before review. Enter the password in App Store Connect only; it is not stored in this repository.
