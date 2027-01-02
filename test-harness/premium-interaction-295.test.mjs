@@ -164,21 +164,46 @@ test("one corner scale, one set of motion tokens, tabular numbers and balanced h
   assert.match(css, /h1,h2,h3,h4[^{]*\{text-wrap:balance\}/);
 });
 
+const loadingSnapshot = "(p=>p&&{text:p.textContent,shapes:p.querySelectorAll('[aria-hidden=true] .cga-sk').length,link:!!p.querySelector('a[href=\"/\"]')})(document.querySelector('[data-workout-loading]'))";
+// The loading shell is static HTML. Under a slow network the parser can expose
+// it before the whole shell has arrived, so wait for its complete state.
+const loadingComplete = snapshot => !!snapshot && /Loading your workout…/.test(snapshot.text) && snapshot.shapes >= 8 && snapshot.link;
+const assertLoading = loading => {
+  assert.match(loading.text, /Loading your workout…/);
+  assert.ok(loading.shapes >= 8 && loading.link, JSON.stringify(loading));
+};
+
 test("loading states match the layout and do not shift it on a slow network", async () => {
   for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
     await size(width, height);
     await cdp("Page.navigate", {url: "about:blank"});
     await network(false, 250, 90000);
     await cdp("Page.navigate", {url: origin + "/"});
-    const loading = await until("skeleton", () => js("(p=>p&&{text:p.textContent,shapes:p.querySelectorAll('[aria-hidden=true] .cga-sk').length,link:!!p.querySelector('a[href=\"/\"]')})(document.querySelector('[data-workout-loading]'))"));
-    assert.match(loading.text, /Loading your workout…/);
-    assert.ok(loading.shapes >= 8 && loading.link, JSON.stringify(loading));
+    const loading = await until("skeleton", async () => {
+      const snapshot = await js(loadingSnapshot);
+      return loadingComplete(snapshot) ? snapshot : null;
+    });
+    assertLoading(loading);
     await network(false);
     await until("workout", () => js("!!document.querySelector('#view .workout-panel')"));
     await sleep(500);
     assert.ok(await js("window.__cls") <= .05, `layout shift ${await js("window.__cls")} at ${width}x${height}`);
   }
   await size(390, 844);
+});
+
+test("incomplete or wrong loading snapshots still fail the loading check", () => {
+  const snapshots = [
+    {text: "Loading your workout…", shapes: 6, link: false},
+    {text: "Loading your workout…", shapes: 10, link: false},
+    {text: "Loading your workout…", shapes: 6, link: true},
+    {text: "Loading your saved log…", shapes: 10, link: true},
+  ];
+  for (const snapshot of snapshots) {
+    assert.equal(loadingComplete(snapshot), false, "not complete: " + JSON.stringify(snapshot));
+    assert.throws(() => assertLoading(snapshot), "must fail the assertions: " + JSON.stringify(snapshot));
+  }
+  assert.doesNotThrow(() => assertLoading({text: "Loading your workout…If this screen doesn’t change", shapes: 10, link: true}));
 });
 
 test("a failed save retries quickly, survives a lost reply and stores one record", async () => {
