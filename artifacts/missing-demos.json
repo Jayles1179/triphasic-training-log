@@ -5971,17 +5971,23 @@
       ],
       "slug": "prone-y-raise-6d791b9c",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 11,
       "asset": "production-source/media/cga-photo-prone-y-raise-6d791b9c.webp",
-      "sha256": "a9e07b2d36afd8a5769c1209c3cd7d21cd4c841651bae57e453e3125b2ae2126",
-      "bytes": 10914,
-      "width": 960,
-      "height": 640,
+      "sha256": "eef418d3cfa9b6f4a8c77ff71107c0d9288a6b1f43cbf332d41efbd2c486e1c8",
+      "bytes": 139514,
+      "width": 1200,
+      "height": 600,
       "left": "Arms in position",
       "right": "Raise or sweep arms",
       "cue": "Lift gently from the shoulder blades without arching your back.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2027-01-02",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude exact-hash PASS in #111 comment 8302236925: hands empty with thumbs up, wide Y, chest and head down, right panel shows the lift, no load shown; static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8302236925"
+      }
     },
     {
       "id": 257,

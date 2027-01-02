@@ -984,6 +984,14 @@
       "bytes": 30602,
       "note": "Claude exact-hash PASS (8293005673); rights statement in comment 8295742249; hold cleared in comment 8297316790. Hips close to straight in the lowered pose, palms flat, ankles anchored, knees on the pad. Static 1200x600 WebP.",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
+    },
+    {
+      "exercise": "Prone Y raise",
+      "slug": "prone-y-raise-6d791b9c",
+      "sha256": "eef418d3cfa9b6f4a8c77ff71107c0d9288a6b1f43cbf332d41efbd2c486e1c8",
+      "bytes": 139514,
+      "note": "Claude exact-hash PASS in #111 comment 8302236925: hands empty with thumbs up, wide Y, chest and head down, right panel shows the lift, no load shown; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8302236925"
     }
   ],
   "rejected": [
@@ -1632,10 +1640,6 @@
     {
       "exercise": "Prone T raise",
       "slug": "prone-t-raise-a76aeed9"
-    },
-    {
-      "exercise": "Prone Y raise",
-      "slug": "prone-y-raise-6d791b9c"
     },
     {
       "exercise": "Push jerk",

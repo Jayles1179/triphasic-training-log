@@ -1,6 +1,7 @@
 // Approved corrected realistic renders (#111): Neutral-grip pulldown and
 // Stability-ball hamstring curl, Claude intake PASS comment 8016464446.
-// Prone Y raise / Prone W raise and nearby variants stay out or unchanged.
+// Prone Y raise later took its own approved photo guide (8302236925);
+// Prone W raise and nearby variants stay out or unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -49,9 +50,10 @@ test("corrected renders: exact keys, hashes and photo precedence", () => {
     assert.ok(!review.remaining_procedural.some((r) => r.exercise === name), name);
   }
 });
-test("Prone Y raise stays out and nearby keys are not remapped", () => {
+test("Prone Y raise keeps later approved photo (8302236925) and nearby keys are not remapped", () => {
   const prone = manifest.entries.find((e) => e.exercise === "Prone Y raise");
-  assert.equal(prone.sha256, "a9e07b2d36afd8a5769c1209c3cd7d21cd4c841651bae57e453e3125b2ae2126");
+  assert.equal(prone.sha256, "eef418d3cfa9b6f4a8c77ff71107c0d9288a6b1f43cbf332d41efbd2c486e1c8");
+  assert.match(prone.photo_review?.review_ref || "", /8302236925/);
   assert.ok(!/8016464446/.test(prone.photo_review?.review_ref || ""));
   assert.equal(review.approved_for_staging.some((r) => r.exercise === "Prone Y raise" && /8016464446/.test(r.review_ref || "")), false);
   assert.notEqual(api.exerciseVideoURL("Cable lat pulldown"), api.exerciseVideoURL("Neutral-grip pulldown"));

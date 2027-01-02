@@ -101,7 +101,8 @@ test("rejected and superseded hashes stay out; nearby keys are not remapped", ()
     );
   }
   const proneY = manifest.entries.find((e) => e.exercise === "Prone Y raise");
-  assert.equal(proneY.sha256, "a9e07b2d36afd8a5769c1209c3cd7d21cd4c841651bae57e453e3125b2ae2126");
+  assert.equal(proneY.sha256, "eef418d3cfa9b6f4a8c77ff71107c0d9288a6b1f43cbf332d41efbd2c486e1c8");
+  assert.match(proneY.photo_review.review_ref, /issues\/111#issuecomment-8302236925/);
   assert.notEqual(api.exerciseVideoURL("Prone W raise"), api.exerciseVideoURL("Prone Y raise"));
   assert.notEqual(api.exerciseVideoURL("Pallof press"), api.exerciseVideoURL("Band Pallof press"));
   assert.notEqual(api.exerciseVideoURL("Bodyweight squat"), api.exerciseVideoURL("Bodyweight box squat"));
