@@ -617,8 +617,8 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 2,
       "asset": "production-source/media/cga-photo-barbell-bench-press-1e520ed3.webp",
-      "sha256": "e0bc93f8b4bdb809cd53853dcdd49b99784ff9fbc580f37d9bd060a4a391838f",
-      "bytes": 111508,
+      "sha256": "8c18152ac77faab5b88af69be8d128ce91042b31345f9cd61590b22d24bf9b81",
+      "bytes": 73534,
       "width": 1200,
       "height": 600,
       "left": "Lower to chest",
@@ -626,10 +626,10 @@
       "cue": "Lower the load with control and press above your chest without bouncing.",
       "retry": false,
       "photo_review": {
-        "date": "2026-12-24",
+        "date": "2027-01-02",
         "method": "individual visual inspection and independent review by Claude",
-        "note": "Blank head in both frames; bar at the chest, forearms vertical, feet planted to lockout over the shoulders.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020262596"
+        "note": "Claude exact-hash PASS (8297316790). Natural head in both panels; the lift is unchanged from the live image. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
       }
     },
     {
@@ -1264,8 +1264,8 @@
       "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-bodyweight-box-squat-c85efe7f.webp",
-      "sha256": "586fc711b35776d4e9d8167ebad1f5cd6859e7d8abd53c8dde5008d0fcbb182d",
-      "bytes": 49154,
+      "sha256": "33fca191e149e2f9580203b04a291d1154358756072cd5042b7f06cdeb52964c",
+      "bytes": 112444,
       "width": 1200,
       "height": 600,
       "left": "Stand tall",
@@ -1273,10 +1273,10 @@
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
       "retry": true,
       "photo_review": {
-        "date": "2026-12-24",
+        "date": "2027-01-02",
         "method": "individual visual inspection and independent review by Claude",
-        "note": "Stands tall in front of the box to hips back to the box, heels flat, chest up, arms forward; blank head.",
-        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8019881345"
+        "note": "Claude exact-hash PASS (8297316790). Natural head in both panels; the pose is unchanged from the live image. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
       }
     },
     {
@@ -1411,17 +1411,23 @@
       ],
       "slug": "box-squat-3bbb3606",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 3,
       "asset": "production-source/media/cga-photo-box-squat-3bbb3606.webp",
-      "sha256": "ec741b9bba4b674ff4232057c2fa2218cc3fef3b8d8c7ed4a4a8cecd335963f2",
-      "bytes": 11468,
-      "width": 960,
-      "height": 640,
+      "sha256": "fa4af5cd8e82917366aea659475f28c2f82eab070994984cee2740a295b433b4",
+      "bytes": 58836,
+      "width": 1200,
+      "height": 600,
       "left": "Stand tall",
       "right": "Lower under control",
       "cue": "Keep your feet planted, brace, and sit between your hips; stand tall again.",
-      "retry": true
+      "retry": true,
+      "photo_review": {
+        "date": "2027-01-02",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude exact-hash PASS (8297316790). Bar on the upper back, hips back to light box contact, feet flat, back neutral. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
+      }
     },
     {
       "id": 61,
@@ -5391,17 +5397,23 @@
       ],
       "slug": "nordic-curl-negatives-8e10e596",
       "status": "rendered-integrity-checked",
-      "source": "authored original 3D exercise pose pair",
+      "source": "original AI-generated photorealistic two-phase exercise demonstration",
       "batch": 10,
       "asset": "production-source/media/cga-photo-nordic-curl-negatives-8e10e596.webp",
-      "sha256": "d896092978d28aae5255ddaaaa701e2079d4585c7d7077cb2ccc1195a654cc46",
-      "bytes": 9714,
-      "width": 960,
-      "height": 640,
+      "sha256": "5c647c8862471662699e8560d3546251922ef716c4da32cf251421098ba42b98",
+      "bytes": 30602,
+      "width": 1200,
+      "height": 600,
       "left": "Kneel upright",
       "right": "Lower slowly",
       "cue": "Keep your hips steady and move from the knee with control.",
-      "retry": false
+      "retry": false,
+      "photo_review": {
+        "date": "2027-01-02",
+        "method": "individual visual inspection and independent review by Claude",
+        "note": "Claude exact-hash PASS (8293005673); rights statement in comment 8295742249; hold cleared in comment 8297316790. Hips close to straight in the lowered pose, palms flat, ankles anchored, knees on the pad. Static 1200x600 WebP.",
+        "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
+      }
     },
     {
       "id": 231,
