@@ -992,6 +992,14 @@
       "bytes": 139514,
       "note": "Claude exact-hash PASS in #111 comment 8302236925: hands empty with thumbs up, wide Y, chest and head down, right panel shows the lift, no load shown; static 1200x600 WebP.",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8302236925"
+    },
+    {
+      "exercise": "DB reverse lunge",
+      "slug": "db-reverse-lunge-69d273b2",
+      "sha256": "a6d76ebbfcb204fd912de71e6632decae30b2f5a7de8325bc09de9c74fbce9bc",
+      "bytes": 24110,
+      "note": "Claude exact-hash PASS in #111 comment 8310727308: standing with dumbbells at sides, lowered reverse lunge with front knee over the foot and back knee near the floor; produced by Ren; static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8310727308"
     }
   ],
   "rejected": [
@@ -1232,10 +1240,6 @@
     {
       "exercise": "Counter push-up",
       "slug": "counter-push-up-76fb5155"
-    },
-    {
-      "exercise": "DB reverse lunge",
-      "slug": "db-reverse-lunge-69d273b2"
     },
     {
       "exercise": "Diagonal step and stick",
