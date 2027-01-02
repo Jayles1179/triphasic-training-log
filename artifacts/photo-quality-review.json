@@ -639,14 +639,6 @@
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8016464446"
     },
     {
-      "exercise": "Barbell bench press",
-      "slug": "barbell-bench-press-1e520ed3",
-      "sha256": "e0bc93f8b4bdb809cd53853dcdd49b99784ff9fbc580f37d9bd060a4a391838f",
-      "bytes": 111508,
-      "note": "Blank head in both frames; bar at the chest, forearms vertical, feet planted to lockout over the shoulders.",
-      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020262596"
-    },
-    {
       "exercise": "Band row",
       "slug": "band-row-ecdcae26",
       "sha256": "83589f62741cb9f4d8523f603db32efe6f27ba7f14d2bf1f6bfc7ac5449dae6c",
@@ -685,14 +677,6 @@
       "bytes": 56660,
       "note": "Tall with arms forward to thighs about parallel, heels flat, chest up, knees over the feet.",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8020271444"
-    },
-    {
-      "exercise": "Bodyweight box squat",
-      "slug": "bodyweight-box-squat-c85efe7f",
-      "sha256": "586fc711b35776d4e9d8167ebad1f5cd6859e7d8abd53c8dde5008d0fcbb182d",
-      "bytes": 49154,
-      "note": "Stands tall in front of the box to hips back to the box, heels flat, chest up, arms forward; blank head.",
-      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8019881345"
     },
     {
       "exercise": "Prone W raise",
@@ -968,6 +952,38 @@
       "bytes": 20942,
       "note": "Claude exact-hash PASS. Natural human face authorized; movement audit 8234459031; static 1200x600 WebP.",
       "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8234459031"
+    },
+    {
+      "exercise": "Barbell bench press",
+      "slug": "barbell-bench-press-1e520ed3",
+      "sha256": "8c18152ac77faab5b88af69be8d128ce91042b31345f9cd61590b22d24bf9b81",
+      "bytes": 73534,
+      "note": "Claude exact-hash PASS (8297316790). Natural head in both panels; the lift is unchanged from the live image. Static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
+    },
+    {
+      "exercise": "Bodyweight box squat",
+      "slug": "bodyweight-box-squat-c85efe7f",
+      "sha256": "33fca191e149e2f9580203b04a291d1154358756072cd5042b7f06cdeb52964c",
+      "bytes": 112444,
+      "note": "Claude exact-hash PASS (8297316790). Natural head in both panels; the pose is unchanged from the live image. Static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
+    },
+    {
+      "exercise": "Box squat",
+      "slug": "box-squat-3bbb3606",
+      "sha256": "fa4af5cd8e82917366aea659475f28c2f82eab070994984cee2740a295b433b4",
+      "bytes": 58836,
+      "note": "Claude exact-hash PASS (8297316790). Bar on the upper back, hips back to light box contact, feet flat, back neutral. Static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
+    },
+    {
+      "exercise": "Nordic curl negatives",
+      "slug": "nordic-curl-negatives-8e10e596",
+      "sha256": "5c647c8862471662699e8560d3546251922ef716c4da32cf251421098ba42b98",
+      "bytes": 30602,
+      "note": "Claude exact-hash PASS (8293005673); rights statement in comment 8295742249; hold cleared in comment 8297316790. Hips close to straight in the lowered pose, palms flat, ankles anchored, knees on the pad. Static 1200x600 WebP.",
+      "review_ref": "https://github.com/Jayles1179/triphasic-training-log/issues/111#issuecomment-8297316790"
     }
   ],
   "rejected": [
@@ -1128,10 +1144,6 @@
     {
       "exercise": "Bodyweight squats + brisk walk",
       "slug": "bodyweight-squats-brisk-walk-9312d376"
-    },
-    {
-      "exercise": "Box squat",
-      "slug": "box-squat-3bbb3606"
     },
     {
       "exercise": "Brisk intervals + recovery",
@@ -1532,10 +1544,6 @@
     {
       "exercise": "Neutral-grip dumbbell bench press",
       "slug": "neutral-grip-dumbbell-bench-press-4ad112aa"
-    },
-    {
-      "exercise": "Nordic curl negatives",
-      "slug": "nordic-curl-negatives-8e10e596"
     },
     {
       "exercise": "Norwegian 4×4 · bike",

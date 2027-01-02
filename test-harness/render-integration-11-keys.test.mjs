@@ -20,13 +20,13 @@ vm.runInContext(
 const api = ctx.api;
 
 const integrated = [
-  ["Barbell bench press", "barbell-bench-press-1e520ed3", 111508, "e0bc93f8b4bdb809cd53853dcdd49b99784ff9fbc580f37d9bd060a4a391838f", "Lower to chest", "Press up", "8020262596"],
+  ["Barbell bench press", "barbell-bench-press-1e520ed3", 73534, "8c18152ac77faab5b88af69be8d128ce91042b31345f9cd61590b22d24bf9b81", "Lower to chest", "Press up", "8297316790"],
   ["Band row", "band-row-ecdcae26", 96328, "83589f62741cb9f4d8523f603db32efe6f27ba7f14d2bf1f6bfc7ac5449dae6c", "Reach forward or down", "Pull elbow back", "8020262596"],
   ["Easy spin", "easy-spin-69a1038f", 125238, "f465aaf403dde6d3983d6928c5425b8b18f87f500678bf5bb573f4a9c9b59f85", "Pedal down", "Alternate legs", "8020262596"],
   ["Steady incline walk", "steady-incline-walk-150caec7", 88240, "eaa0e9648859cccc956c7ec2d55a993c2aa428ebab87068204bf461cd9a412b7", "First stride", "Next stride", "8020262596"],
   ["Light treadmill walk", "light-treadmill-walk-5ffa4854", 81412, "5a0736eee4b2470449bea597703c8addbdc4c326ddd1f35e329ea669dc495352", "First stride", "Next stride", "8020262596"],
   ["Bodyweight squat", "bodyweight-squat-52021c0b", 56660, "40f5b0e555760efbfefc042b598b0877207611757a6514f9f96106d3e92ffbc3", "Stand tall", "Lower under control", "8020271444"],
-  ["Bodyweight box squat", "bodyweight-box-squat-c85efe7f", 49154, "586fc711b35776d4e9d8167ebad1f5cd6859e7d8abd53c8dde5008d0fcbb182d", "Stand tall", "Lower under control", "8019881345"],
+  ["Bodyweight box squat", "bodyweight-box-squat-c85efe7f", 112444, "33fca191e149e2f9580203b04a291d1154358756072cd5042b7f06cdeb52964c", "Stand tall", "Lower under control", "8297316790"],
   ["Prone W raise", "prone-w-raise-fd498ff2", 58384, "ff3efd1fc7aa792b510be3677274cb9a185dd0eafd3685f8cc35c2fc0b7670eb", "Arms in position", "Raise or sweep arms", "8020095165"],
   ["Alactic rowing sprints", "alactic-rowing-sprints-7d3479da", 66194, "d9867eccff843fc22d2582715e675444b24bbef3021b32b1f80a58c81fb69a14", "Catch", "Finish", "8020586635"],
   ["Pallof press", "pallof-press-76481480", 62938, "d7a056bd10f584b05c68453064ba5e0ad462b048c9870edd8dd7ccde55efd236", "Handle close", "Press straight out", "8020586635"],
