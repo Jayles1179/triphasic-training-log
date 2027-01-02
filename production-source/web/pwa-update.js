@@ -117,11 +117,15 @@
     if (!banner) {
       banner = document.createElement("div");
       banner.setAttribute("role", "status");
-      banner.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));" +
+      // Top of screen, below the safe area: the rest/timer dock occupies
+      // roughly the bottom 176px at 390x844, so any bottom placement
+      // covers Pause/Stop/30/60/90/Ready for the whole deferral (#169).
+      banner.style.cssText = "position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));" +
         "z-index:9999;background:#12161C;color:#F5F7FA;border:1px solid #FF5A1F;border-radius:14px;" +
         "padding:12px 14px;font:14px/1.4 system-ui;display:flex;gap:10px;align-items:center;justify-content:space-between";
       document.body.appendChild(banner);
     }
+    banner.style.pointerEvents = canApply ? "auto" : "none";
     banner.innerHTML = "";
     var label = document.createElement("span");
     label.textContent = text;
