@@ -1,0 +1,1110 @@
+{
+ "label": "SIMULATED HYPOTHESES — not real customer research, and not validated conversion rates",
+ "profiles": 100,
+ "assumes": "The iPhone app is available to buy. It is not today.",
+ "interest": {
+  "blocked": 26,
+  "undecided": 26,
+  "unlikely": 24,
+  "would consider": 24
+ },
+ "value": {
+  "low": 38,
+  "medium": 35,
+  "high": 27
+ },
+ "objections": {
+  "I use Android": 12,
+  "Who has got results with this?": 11,
+  "Will this hurt me?": 11,
+  "I won't add another subscription": 10,
+  "Free apps already do this": 8,
+  "I want a real person": 7,
+  "Is it advanced enough?": 7,
+  "It must work with my devices": 7,
+  "I can't keep to a fixed weekly plan": 6,
+  "My history is somewhere else": 5,
+  "My energy changes daily": 4,
+  "I don't have the equipment": 3,
+  "I need to see the movement": 3,
+  "I'll do it wrong in public": 3,
+  "Apps confuse me": 2,
+  "Too many programs": 1
+ },
+ "improvements": {
+  "BV-12": 33,
+  "BV-08": 23,
+  "BV-10": 19,
+  "BV-03": 10,
+  "BV-09": 6,
+  "BV-07": 5,
+  "BV-06": 2,
+  "BV-11": 2
+ },
+ "skeptics": 60,
+ "preferFree": 22,
+ "audiences": {
+  "Busy working adults": {
+   "would consider": 3,
+   "undecided": 3,
+   "unlikely": 0,
+   "blocked": 4
+  },
+  "Parents and caregivers": {
+   "would consider": 3,
+   "undecided": 3,
+   "unlikely": 1,
+   "blocked": 3
+  },
+  "Recreational athletes": {
+   "would consider": 2,
+   "undecided": 4,
+   "unlikely": 1,
+   "blocked": 3
+  },
+  "Former competitive athletes": {
+   "would consider": 3,
+   "undecided": 1,
+   "unlikely": 4,
+   "blocked": 2
+  },
+  "Adults over 40": {
+   "would consider": 3,
+   "undecided": 4,
+   "unlikely": 0,
+   "blocked": 3
+  },
+  "Home gym users": {
+   "would consider": 1,
+   "undecided": 3,
+   "unlikely": 4,
+   "blocked": 2
+  },
+  "Strength enthusiasts": {
+   "would consider": 1,
+   "undecided": 1,
+   "unlikely": 6,
+   "blocked": 2
+  },
+  "Beginners": {
+   "would consider": 3,
+   "undecided": 4,
+   "unlikely": 0,
+   "blocked": 3
+  },
+  "Time-constrained professionals": {
+   "would consider": 4,
+   "undecided": 2,
+   "unlikely": 2,
+   "blocked": 2
+  },
+  "Structured athletic development seekers": {
+   "would consider": 1,
+   "undecided": 1,
+   "unlikely": 6,
+   "blocked": 2
+  }
+ },
+ "results": [
+  {
+   "id": "P001",
+   "audience": "Busy working adults",
+   "fit": 59,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I can't keep to a fixed weekly plan",
+   "likelyCancelReason": "Missed weeks make the plan feel lost",
+   "improvement": "BV-09"
+  },
+  {
+   "id": "P002",
+   "audience": "Busy working adults",
+   "fit": 71,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "My energy changes daily",
+   "likelyCancelReason": "Readiness changes don't feel useful enough",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P003",
+   "audience": "Busy working adults",
+   "fit": 55,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P004",
+   "audience": "Busy working adults",
+   "fit": 32,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P005",
+   "audience": "Busy working adults",
+   "fit": 49,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I don't have the equipment",
+   "likelyCancelReason": "Too many exercise swaps",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P006",
+   "audience": "Busy working adults",
+   "fit": 12,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P007",
+   "audience": "Busy working adults",
+   "fit": 47,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "My history is somewhere else",
+   "likelyCancelReason": "Re-entering history is a chore",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P008",
+   "audience": "Busy working adults",
+   "fit": 12,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P009",
+   "audience": "Busy working adults",
+   "fit": 42,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P010",
+   "audience": "Busy working adults",
+   "fit": 77,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P011",
+   "audience": "Parents and caregivers",
+   "fit": 71,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P012",
+   "audience": "Parents and caregivers",
+   "fit": 53,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "My history is somewhere else",
+   "likelyCancelReason": "Re-entering history is a chore",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P013",
+   "audience": "Parents and caregivers",
+   "fit": 55,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P014",
+   "audience": "Parents and caregivers",
+   "fit": 12,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P015",
+   "audience": "Parents and caregivers",
+   "fit": 69,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "My energy changes daily",
+   "likelyCancelReason": "Readiness changes don't feel useful enough",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P016",
+   "audience": "Parents and caregivers",
+   "fit": 44,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P017",
+   "audience": "Parents and caregivers",
+   "fit": 59,
+   "trialInterest": "blocked",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I can't keep to a fixed weekly plan",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P018",
+   "audience": "Parents and caregivers",
+   "fit": 53,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I can't keep to a fixed weekly plan",
+   "likelyCancelReason": "Missed weeks make the plan feel lost",
+   "improvement": "BV-09"
+  },
+  {
+   "id": "P019",
+   "audience": "Parents and caregivers",
+   "fit": 59,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Apps confuse me",
+   "likelyCancelReason": "Workout screen feels complicated",
+   "improvement": "BV-06"
+  },
+  {
+   "id": "P020",
+   "audience": "Parents and caregivers",
+   "fit": 32,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Goes back to a free app after the trial",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P021",
+   "audience": "Recreational athletes",
+   "fit": 36,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P022",
+   "audience": "Recreational athletes",
+   "fit": 65,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P023",
+   "audience": "Recreational athletes",
+   "fit": 48,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "My history is somewhere else",
+   "likelyCancelReason": "Re-entering history is a chore",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P024",
+   "audience": "Recreational athletes",
+   "fit": 26,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P025",
+   "audience": "Recreational athletes",
+   "fit": 50,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I want a real person",
+   "likelyCancelReason": "Wants human feedback on form",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P026",
+   "audience": "Recreational athletes",
+   "fit": 77,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P027",
+   "audience": "Recreational athletes",
+   "fit": 49,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P028",
+   "audience": "Recreational athletes",
+   "fit": 46,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "It must work with my devices",
+   "likelyCancelReason": "Doesn't sync with existing gear",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P029",
+   "audience": "Recreational athletes",
+   "fit": 12,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P030",
+   "audience": "Recreational athletes",
+   "fit": 42,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I want a real person",
+   "likelyCancelReason": "Wants human feedback on form",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P031",
+   "audience": "Former competitive athletes",
+   "fit": 38,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Is it advanced enough?",
+   "likelyCancelReason": "Loading feels too general",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P032",
+   "audience": "Former competitive athletes",
+   "fit": 38,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Is it advanced enough?",
+   "likelyCancelReason": "Loading feels too general",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P033",
+   "audience": "Former competitive athletes",
+   "fit": 58,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P034",
+   "audience": "Former competitive athletes",
+   "fit": 38,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P035",
+   "audience": "Former competitive athletes",
+   "fit": 24,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Goes back to a free app after the trial",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P036",
+   "audience": "Former competitive athletes",
+   "fit": 49,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P037",
+   "audience": "Former competitive athletes",
+   "fit": 49,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P038",
+   "audience": "Former competitive athletes",
+   "fit": 59,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I can't keep to a fixed weekly plan",
+   "likelyCancelReason": "Missed weeks make the plan feel lost",
+   "improvement": "BV-09"
+  },
+  {
+   "id": "P039",
+   "audience": "Former competitive athletes",
+   "fit": 33,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Is it advanced enough?",
+   "likelyCancelReason": "Loading feels too general",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P040",
+   "audience": "Former competitive athletes",
+   "fit": 72,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P041",
+   "audience": "Adults over 40",
+   "fit": 63,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I'll do it wrong in public",
+   "likelyCancelReason": "Demonstrations don't settle form worries",
+   "improvement": "BV-07"
+  },
+  {
+   "id": "P042",
+   "audience": "Adults over 40",
+   "fit": 77,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P043",
+   "audience": "Adults over 40",
+   "fit": 56,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P044",
+   "audience": "Adults over 40",
+   "fit": 59,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Apps confuse me",
+   "likelyCancelReason": "Workout screen feels complicated",
+   "improvement": "BV-06"
+  },
+  {
+   "id": "P045",
+   "audience": "Adults over 40",
+   "fit": 50,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P046",
+   "audience": "Adults over 40",
+   "fit": 46,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "It must work with my devices",
+   "likelyCancelReason": "Doesn't sync with existing gear",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P047",
+   "audience": "Adults over 40",
+   "fit": 77,
+   "trialInterest": "blocked",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P048",
+   "audience": "Adults over 40",
+   "fit": 4,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P049",
+   "audience": "Adults over 40",
+   "fit": 50,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I want a real person",
+   "likelyCancelReason": "Wants human feedback on form",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P050",
+   "audience": "Adults over 40",
+   "fit": 44,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I don't have the equipment",
+   "likelyCancelReason": "Too many exercise swaps",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P051",
+   "audience": "Home gym users",
+   "fit": 24,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Goes back to a free app after the trial",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P052",
+   "audience": "Home gym users",
+   "fit": 39,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I don't have the equipment",
+   "likelyCancelReason": "Too many exercise swaps",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P053",
+   "audience": "Home gym users",
+   "fit": 56,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P054",
+   "audience": "Home gym users",
+   "fit": 54,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "It must work with my devices",
+   "likelyCancelReason": "Doesn't sync with existing gear",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P055",
+   "audience": "Home gym users",
+   "fit": 41,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "It must work with my devices",
+   "likelyCancelReason": "Doesn't sync with existing gear",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P056",
+   "audience": "Home gym users",
+   "fit": 53,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "My history is somewhere else",
+   "likelyCancelReason": "Re-entering history is a chore",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P057",
+   "audience": "Home gym users",
+   "fit": 32,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P058",
+   "audience": "Home gym users",
+   "fit": -1,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cuts the monthly charge",
+   "improvement": "BV-11"
+  },
+  {
+   "id": "P059",
+   "audience": "Home gym users",
+   "fit": 46,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cuts the monthly charge",
+   "improvement": "BV-11"
+  },
+  {
+   "id": "P060",
+   "audience": "Home gym users",
+   "fit": 59,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "It must work with my devices",
+   "likelyCancelReason": "Doesn't sync with existing gear",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P061",
+   "audience": "Strength enthusiasts",
+   "fit": 44,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "Is it advanced enough?",
+   "likelyCancelReason": "Loading feels too general",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P062",
+   "audience": "Strength enthusiasts",
+   "fit": 26,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Is it advanced enough?",
+   "likelyCancelReason": "Loading feels too general",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P063",
+   "audience": "Strength enthusiasts",
+   "fit": 44,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P064",
+   "audience": "Strength enthusiasts",
+   "fit": 29,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "It must work with my devices",
+   "likelyCancelReason": "Doesn't sync with existing gear",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P065",
+   "audience": "Strength enthusiasts",
+   "fit": -1,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P066",
+   "audience": "Strength enthusiasts",
+   "fit": 36,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I want a real person",
+   "likelyCancelReason": "Wants human feedback on form",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P067",
+   "audience": "Strength enthusiasts",
+   "fit": 41,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P068",
+   "audience": "Strength enthusiasts",
+   "fit": 36,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I want a real person",
+   "likelyCancelReason": "Wants human feedback on form",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P069",
+   "audience": "Strength enthusiasts",
+   "fit": 63,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P070",
+   "audience": "Strength enthusiasts",
+   "fit": 13,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P071",
+   "audience": "Beginners",
+   "fit": 57,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I'll do it wrong in public",
+   "likelyCancelReason": "Demonstrations don't settle form worries",
+   "improvement": "BV-07"
+  },
+  {
+   "id": "P072",
+   "audience": "Beginners",
+   "fit": 51,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I'll do it wrong in public",
+   "likelyCancelReason": "Demonstrations don't settle form worries",
+   "improvement": "BV-07"
+  },
+  {
+   "id": "P073",
+   "audience": "Beginners",
+   "fit": 59,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Too many programs",
+   "likelyCancelReason": "Unsure the chosen program is right",
+   "improvement": "BV-09"
+  },
+  {
+   "id": "P074",
+   "audience": "Beginners",
+   "fit": 61,
+   "trialInterest": "blocked",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P075",
+   "audience": "Beginners",
+   "fit": 12,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P076",
+   "audience": "Beginners",
+   "fit": 49,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Goes back to a free app after the trial",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P077",
+   "audience": "Beginners",
+   "fit": 63,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P078",
+   "audience": "Beginners",
+   "fit": 59,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I need to see the movement",
+   "likelyCancelReason": "Drawings aren't clear enough",
+   "improvement": "BV-07"
+  },
+  {
+   "id": "P079",
+   "audience": "Beginners",
+   "fit": 19,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I need to see the movement",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P080",
+   "audience": "Beginners",
+   "fit": 48,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I need to see the movement",
+   "likelyCancelReason": "Drawings aren't clear enough",
+   "improvement": "BV-07"
+  },
+  {
+   "id": "P081",
+   "audience": "Time-constrained professionals",
+   "fit": 50,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I want a real person",
+   "likelyCancelReason": "Wants human feedback on form",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P082",
+   "audience": "Time-constrained professionals",
+   "fit": 36,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P083",
+   "audience": "Time-constrained professionals",
+   "fit": 58,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "My energy changes daily",
+   "likelyCancelReason": "Readiness changes don't feel useful enough",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P084",
+   "audience": "Time-constrained professionals",
+   "fit": 42,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "My history is somewhere else",
+   "likelyCancelReason": "Re-entering history is a chore",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P085",
+   "audience": "Time-constrained professionals",
+   "fit": 65,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I can't keep to a fixed weekly plan",
+   "likelyCancelReason": "Missed weeks make the plan feel lost",
+   "improvement": "BV-09"
+  },
+  {
+   "id": "P086",
+   "audience": "Time-constrained professionals",
+   "fit": 50,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P087",
+   "audience": "Time-constrained professionals",
+   "fit": 65,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "I can't keep to a fixed weekly plan",
+   "likelyCancelReason": "Missed weeks make the plan feel lost",
+   "improvement": "BV-09"
+  },
+  {
+   "id": "P088",
+   "audience": "Time-constrained professionals",
+   "fit": 36,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P089",
+   "audience": "Time-constrained professionals",
+   "fit": 66,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "Will this hurt me?",
+   "likelyCancelReason": "A pain or clearance question goes unanswered",
+   "improvement": "BV-03"
+  },
+  {
+   "id": "P090",
+   "audience": "Time-constrained professionals",
+   "fit": 7,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I won't add another subscription",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P091",
+   "audience": "Structured athletic development seekers",
+   "fit": 36,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P092",
+   "audience": "Structured athletic development seekers",
+   "fit": 55,
+   "trialInterest": "blocked",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P093",
+   "audience": "Structured athletic development seekers",
+   "fit": 38,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Is it advanced enough?",
+   "likelyCancelReason": "Loading feels too general",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P094",
+   "audience": "Structured athletic development seekers",
+   "fit": 58,
+   "trialInterest": "would consider",
+   "perceivedValue": "high",
+   "subscriptionObjection": "My energy changes daily",
+   "likelyCancelReason": "Readiness changes don't feel useful enough",
+   "improvement": "BV-08"
+  },
+  {
+   "id": "P095",
+   "audience": "Structured athletic development seekers",
+   "fit": 33,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Is it advanced enough?",
+   "likelyCancelReason": "Loading feels too general",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P096",
+   "audience": "Structured athletic development seekers",
+   "fit": 36,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I want a real person",
+   "likelyCancelReason": "Wants human feedback on form",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P097",
+   "audience": "Structured athletic development seekers",
+   "fit": 30,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "Free apps already do this",
+   "likelyCancelReason": "Goes back to a free app after the trial",
+   "improvement": "BV-10"
+  },
+  {
+   "id": "P098",
+   "audience": "Structured athletic development seekers",
+   "fit": 34,
+   "trialInterest": "unlikely",
+   "perceivedValue": "low",
+   "subscriptionObjection": "It must work with my devices",
+   "likelyCancelReason": "Doesn't sync with existing gear",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P099",
+   "audience": "Structured athletic development seekers",
+   "fit": 38,
+   "trialInterest": "blocked",
+   "perceivedValue": "low",
+   "subscriptionObjection": "I use Android",
+   "likelyCancelReason": "Cannot subscribe on Android",
+   "improvement": "BV-12"
+  },
+  {
+   "id": "P100",
+   "audience": "Structured athletic development seekers",
+   "fit": 55,
+   "trialInterest": "undecided",
+   "perceivedValue": "medium",
+   "subscriptionObjection": "Who has got results with this?",
+   "likelyCancelReason": "No visible result by week four",
+   "improvement": "BV-08"
+  }
+ ]
+}

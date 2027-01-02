@@ -1,0 +1,176 @@
+{
+ "retrieved": "2026-12-28",
+ "method": "Official pricing pages and US App Store listings first; named reviewers second. Some pages were served from stored copies; the copy date is shown.",
+ "reviewLimits": "Reviews are the few public App Store reviews shown on each page, paraphrased. The App Store does not show whether a reviewer paid. They show that a complaint exists, not how common it is. Star ratings per review were usually hidden.",
+ "competitors": [
+  {
+   "name": "Fitbod",
+   "type": "adaptive",
+   "price": "Listing shows monthly plans at $12.99 and $15.99 and yearly at $79.99 and $95.99",
+   "model": "Subscription after a free trial",
+   "strengths": "4.8 from 293K ratings; multi-angle exercise video; recovery-aware workout generation",
+   "complaints": "Limited personalization, no single place for records, cannot leave the workout screen (2024 review); pushy share prompts (2022 review)",
+   "onboarding": "Goal, level and equipment build the first workout",
+   "retention": "Adaptive next workout; Strava and Apple Health links",
+   "sources": [
+    {
+     "url": "https://apps.apple.com/us/app/fitbod-gym-fitness-planner/id1041517543",
+     "copy": "2026-12-20"
+    },
+    {
+     "url": "https://apps.apple.com/mn/app/id1041517543",
+     "copy": "2026-12-28"
+    }
+   ]
+  },
+  {
+   "name": "JuggernautAI",
+   "type": "adaptive",
+   "price": "$34.99 a month or $349.99 a year",
+   "model": "Subscription; two-week trial from its website",
+   "strengths": "4.8 from 5.7K ratings; daily readiness rating adjusts training before, during and between sessions",
+   "complaints": "Bench loads too light (2021 review); warm-ups ignore the readiness limit, inconsistent rest timer, missing exercises (2023 review)",
+   "onboarding": "Detailed training-history and goal questions; a reviewer says it takes getting used to",
+   "retention": "Long-term program adaptation and meet preparation",
+   "sources": [
+    {
+     "url": "https://apps.apple.com/us/app/-/id1515756471",
+     "copy": "2026-11-30"
+    },
+    {
+     "url": "https://apps.apple.com/ca/app/juggernautai/id1515756471",
+     "copy": "2026-12-28",
+     "note": "Readiness description"
+    },
+    {
+     "url": "https://www.boostcamp.app/is-boostcamp-free",
+     "copy": "2026-12-28",
+     "note": "Competitor-published comparison; yearly price only"
+    },
+    {
+     "url": "https://garagegymreviews.com/juggernautai-review",
+     "copy": "2026-12-28",
+     "note": "May earn commission"
+    }
+   ]
+  },
+  {
+   "name": "Ladder",
+   "type": "premium coached",
+   "price": "$29.99 a month or $179.99 a year",
+   "model": "Seven-day trial with no payment details",
+   "strengths": "5.0 from 238K ratings; weekly coach-built plans and team chat",
+   "complaints": "Minor early bugs (2020 review); a gifted year not working and no support reached (undated review, Canadian listing); one team at a time on the monthly plan",
+   "onboarding": "Plan recommendation, then try every team in the trial",
+   "retention": "Coach videos, team chat, new workouts weekly",
+   "sources": [
+    {
+     "url": "https://joinladder.com/pricing",
+     "copy": "2026-12-28"
+    },
+    {
+     "url": "https://apps.apple.com/us/app/-/id1502936453",
+     "copy": "2026-12-22"
+    },
+    {
+     "url": "https://apps.apple.com/CA/app/id1502936453",
+     "copy": "2026-12-28"
+    }
+   ]
+  },
+  {
+   "name": "Boostcamp",
+   "type": "free programs",
+   "price": "Free library and tracker; Pro $14.99 a month or $59.99 a year",
+   "model": "Freemium with a seven-day Pro trial on the yearly plan",
+   "strengths": "4.9 from 12K ratings; more than 14,000 free programs, 99 of 132 coach-designed programs free",
+   "complaints": "Freezes when finishing a workout (2025 review); lost entries without a connection (2023 review; developer says fixed in 2024); a tester found instructions unclear",
+   "onboarding": "Choose a program; the personal starter plan is paid",
+   "retention": "Program completion, community programs, analytics",
+   "sources": [
+    {
+     "url": "https://www.boostcamp.app/is-boostcamp-free",
+     "copy": "2026-12-28"
+    },
+    {
+     "url": "https://www.boostcamp.app/features",
+     "copy": "2026-12-28"
+    },
+    {
+     "url": "https://apps.apple.com/us/app/id1529354455",
+     "copy": "2026-12-24"
+    },
+    {
+     "url": "https://fortune.com/article/boostcamp-review/",
+     "copy": "2026-12-28"
+    }
+   ]
+  },
+  {
+   "name": "Hevy",
+   "type": "logger",
+   "price": "Free; Pro $2.99 a month (a $3.99 option is also listed), $23.99 a year or $74.99 once",
+   "model": "Freemium: 4 routines, 7 custom exercises and 3 months of history free",
+   "strengths": "4.9 from 111K ratings; fast logging, demonstrations, social feed, Android and watch support",
+   "complaints": "Bodyweight squats left out of volume (2025 review); awkward date editing (2024 review)",
+   "onboarding": "Start logging at once; little guidance needed",
+   "retention": "Social feed, graphs, one-time purchase",
+   "sources": [
+    {
+     "url": "https://apps.apple.com/us/app/id1458862350",
+     "copy": "2026-12-27"
+    },
+    {
+     "url": "https://help.hevyapp.com/hc/en-us/articles/35119778922263-Hevy-Pro-Subscription-How-to-get-Pro-and-What-Does-It-Include",
+     "copy": "2026-12-28"
+    },
+    {
+     "url": "https://www.hevyapp.com/hevy-pricing-comparison/",
+     "copy": "2026-12-28"
+    }
+   ]
+  },
+  {
+   "name": "Nike Training Club",
+   "type": "free",
+   "price": "Free",
+   "model": "Brand-funded",
+   "strengths": "Large trainer-led video library on iPhone and Android",
+   "complaints": "Fewer training plans than before and workouts must be downloaded (Tom's Guide); no individual programming (Garage Gym Reviews)",
+   "onboarding": "Free account, then browse",
+   "retention": "New content and brand ecosystem",
+   "sources": [
+    {
+     "url": "https://tomsguide.com/reviews/nike-training-club-app",
+     "copy": "2026-12-28",
+     "note": "Page date not shown"
+    },
+    {
+     "url": "https://www.garagegymreviews.com/?p=204092",
+     "copy": "2026-12-28"
+    }
+   ]
+  },
+  {
+   "name": "TrainHeroic marketplace",
+   "type": "strength and conditioning",
+   "price": "Coach-set; examples seen at $30 and $35 a month",
+   "model": "Coaches sell programs; many offer seven-day trials",
+   "strengths": "Named coaches with sport, tactical and general strength niches",
+   "complaints": "No customer review evidence collected this month",
+   "onboarding": "Pick a coach or program",
+   "retention": "Daily programming from a named coach",
+   "sources": [
+    {
+     "url": "https://marketplace.trainheroic.com/interest/tactical",
+     "copy": "2026-12-28"
+    },
+    {
+     "url": "https://marketplace.trainheroic.com/workout-plan/team/ats-subscription",
+     "copy": "2026-12-28",
+     "note": "Seven-day trial example"
+    }
+   ]
+  }
+ ]
+}

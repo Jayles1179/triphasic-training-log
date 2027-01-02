@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "scale": {
+    "0": "Absent, or no evidence at all",
+    "1": "Designed or documented only",
+    "2": "Partly built, with known material gaps",
+    "3": "Built and passing repository tests or browser emulation",
+    "4": "Verified on the live service, with no known material gap",
+    "5": "Verified live and confirmed by real customers or physical devices"
+  },
+  "categories": [
+    {"id": "product", "name": "Product quality", "points": 20, "criteria": [
+      {"id": "workout-flow", "name": "Workout navigation, timers, data entry and completion"},
+      {"id": "exercise-media", "name": "Exercise media quality and coverage"},
+      {"id": "usability", "name": "iPhone-first usability and accessibility"},
+      {"id": "identity", "name": "Professional, consistent identity"}]},
+    {"id": "value", "name": "Customer value", "points": 20, "criteria": [
+      {"id": "programs", "name": "Program depth and evidence base"},
+      {"id": "personalization", "name": "Personalization and readiness"},
+      {"id": "outcomes", "name": "Proof of customer outcomes"},
+      {"id": "price-value", "name": "Validated value for the price"}]},
+    {"id": "differentiation", "name": "Competitive differentiation", "points": 15, "criteria": [
+      {"id": "distinct", "name": "Meaningful difference from alternatives"},
+      {"id": "defensible", "name": "Defensibility"},
+      {"id": "clarity", "name": "Clear, truthful positioning"}]},
+    {"id": "finance", "name": "Financial sustainability", "points": 15, "criteria": [
+      {"id": "unit-economics", "name": "Unit economics"},
+      {"id": "cost-certainty", "name": "Known, controlled costs"},
+      {"id": "revenue", "name": "Observed revenue and conversion"}]},
+    {"id": "growth", "name": "Acquisition and retention", "points": 10, "criteria": [
+      {"id": "join-path", "name": "Working path from visit to trial"},
+      {"id": "retention", "name": "Retention system"}]},
+    {"id": "operations", "name": "Operational readiness", "points": 10, "criteria": [
+      {"id": "delivery", "name": "Release control and rollback"},
+      {"id": "launch", "name": "Support, legal and launch readiness"}]},
+    {"id": "trust", "name": "Safety, privacy and reliability", "points": 10, "criteria": [
+      {"id": "safety-privacy", "name": "Exercise safety and privacy controls"},
+      {"id": "reliability", "name": "Reliability across real devices"}]}
+  ],
+  "override": {
+    "rule": "Any open gate with severity 'critical' in safety, security, billing or reliability makes the verdict NO-GO, whatever the score.",
+    "gateTypes": ["safety", "security", "billing", "reliability"],
+    "goThreshold": 80,
+    "conditionalThreshold": 65
+  }
+}

@@ -1,0 +1,287 @@
+[
+ {
+  "id": "BV-01",
+  "horizon": 30,
+  "priority": 1,
+  "title": "Make the public catalog and joining story true",
+  "evidence": "The live homepage on 2026-12-28 lists Forged Strength and Tone, which are not in MEMBER_PROGRAMS, and omits ALLOY and COBALT. The homepage says joining is in person while /learn and /subscription describe an Apple subscription.",
+  "impact": "Removes a promise CGA cannot keep, before any traffic is paid for with founder time.",
+  "effort": "Small (1 PR)",
+  "acceptance": [
+   "Homepage and guides name only programs a member can be granted, checked by a test against MEMBER_PROGRAMS",
+   "Every public page tells the same joining story and offers no purchase that does not exist",
+   "Homepage links Privacy, Terms, Subscription and Support"
+  ],
+  "owner": "Freebuff",
+  "dependencies": "A free release slot",
+  "verification": "Claude exact-head audit, then a live read of /, /learn, all four guides and /subscription",
+  "issues": [
+   269
+  ]
+ },
+ {
+  "id": "BV-02",
+  "horizon": 30,
+  "priority": 2,
+  "title": "Put the CGA name and a way back on the sign-in page",
+  "evidence": "Live app.cgaathletics.fit/signin still shows the heading 'Triphasic Training Log'. #205 records no support, home or recovery link.",
+  "impact": "A first impression that matches the brand, and fewer members locked out.",
+  "effort": "Small (can join BV-01)",
+  "acceptance": [
+   "Title and heading say CGA Athletics",
+   "Support and home links are present and tappable at 44 px",
+   "Both sign-in forms, cookies and rate limits are unchanged"
+  ],
+  "owner": "Freebuff",
+  "dependencies": "BV-01 slot; shared Worker file",
+  "verification": "Existing sign-in and isolation suites, then a live GET of /signin",
+  "issues": [
+   269,
+   205
+  ]
+ },
+ {
+  "id": "BV-03",
+  "horizon": 30,
+  "priority": 3,
+  "title": "Get the risk acknowledgment approved and active",
+  "evidence": "#216 is an owner-declared pre-launch blocker. The code is prepared and deliberately inactive.",
+  "impact": "Clears critical gate G2.",
+  "effort": "Owner and counsel time; small activation PR",
+  "acceptance": [
+   "Counsel-reviewed text and owner approval date recorded",
+   "Activation follows the #216 checklist exactly",
+   "A member cannot start a new workout before acknowledging; history stays available"
+  ],
+  "owner": "Freebuff (activation); Jason (approval)",
+  "dependencies": "Legal review. Any fee needs Jason's approval first.",
+  "verification": "Claude audit, then the live check in #216",
+  "issues": [
+   216
+  ]
+ },
+ {
+  "id": "BV-04",
+  "horizon": 30,
+  "priority": 4,
+  "title": "Prove purchase and device behavior on a real iPhone",
+  "evidence": "No recorded evidence of a Sandbox purchase, renewal, cancellation, restore or refund, or of a physical-iPhone workout.",
+  "impact": "Clears G1 and the device half of G3.",
+  "effort": "Medium; Apple account steps are owner-only",
+  "acceptance": [
+   "Every item in the RELEASE.md device checklist has a dated pass or fail",
+   "The App Store Connect price and trial read $7.99 and one week",
+   "One complete workout, including an offline stretch, is logged and still there after reconnecting"
+  ],
+  "owner": "Freebuff (build and fixes); Jason (Apple account and iPhone)",
+  "dependencies": "Apple Developer membership, agreements and TestFlight",
+  "verification": "Screenshots or recording linked on #122 and #205, without personal data",
+  "issues": [
+   122,
+   205
+  ]
+ },
+ {
+  "id": "BV-05",
+  "horizon": 30,
+  "priority": 5,
+  "title": "Release the staged offline cache fix",
+  "evidence": "On main, sw.js calls response.clone() after an async cache open. #122 records a reproduction with no cached copy and a fix with 5 of 5 tests passing. Competitor reviews also complain about lost workouts and weak offline use.",
+  "impact": "Clears the code half of G3 and protects trust in logging.",
+  "effort": "Small; fix already written",
+  "acceptance": [
+   "The regression test fails on old code and passes on the new head",
+   "Existing PWA update suite stays green",
+   "The fix is live"
+  ],
+  "owner": "Freebuff",
+  "dependencies": "A release slot after #169 work",
+  "verification": "Claude audit and live byte check; the device check belongs to BV-04",
+  "issues": [
+   122
+  ]
+ },
+ {
+  "id": "BV-06",
+  "horizon": 60,
+  "priority": 1,
+  "title": "Give the workout screen one clear next action",
+  "evidence": "In emulation at 390 px, FINISH WORKOUT is a full-width orange button from set one and matches COMPLETE SET. Effort can be entered in two places around that button. A first-ever exercise says 'Maintain'.",
+  "impact": "Less hesitation per set and fewer accidental finishes.",
+  "effort": "Medium",
+  "acceptance": [
+   "Finish is visually secondary until the last set is done or skipped",
+   "Effort is entered in one place, above COMPLETE SET",
+   "With no history the card says it is a starting set",
+   "Controls used during a workout are at least 44 px"
+  ],
+  "owner": "Kilo",
+  "dependencies": "Lloyd's written spec; no overlap with open #169 work",
+  "verification": "Screenshots at 320, 390 and 430 px, dock tests, then a physical-iPhone check",
+  "issues": [
+   169
+  ]
+ },
+ {
+  "id": "BV-07",
+  "horizon": 60,
+  "priority": 2,
+  "title": "Replace the weakest demonstrations people see first",
+  "evidence": "286 of 394 named guides are illustrations, not photo-style guides.",
+  "impact": "Better form confidence for beginners and a more premium first week.",
+  "effort": "Medium, continuous",
+  "acceptance": [
+   "List the exercises in week one of the three beginner-friendly programs",
+   "Every one has an approved photo-style guide or video",
+   "No movement is substituted for another"
+  ],
+  "owner": "Ren (assets); Freebuff (integration)",
+  "dependencies": "The existing #111 pipeline and queue",
+  "verification": "Claude safety verdict per asset and live hash check",
+  "issues": [
+   111,
+   250
+  ]
+ },
+ {
+  "id": "BV-08",
+  "horizon": 60,
+  "priority": 3,
+  "title": "Talk to ten real people",
+  "evidence": "All panel results are simulated. No outcome or usability evidence from customers exists.",
+  "impact": "Replaces the largest set of guesses in this assessment.",
+  "effort": "Small in cost, 10-15 founder hours",
+  "acceptance": [
+   "Ten adults outside the family, at least five in the primary buyer group and two on Android",
+   "Each tries the first workout and answers the same questions",
+   "Findings are recorded without names, and at least three panel rules are confirmed or changed"
+  ],
+  "owner": "Lloyd (plan and synthesis); Jason (recruiting)",
+  "dependencies": "Risk acknowledgment or supervised sessions; consent",
+  "verification": "Notes reviewed against the panel rules next month",
+  "issues": [
+   205
+  ]
+ },
+ {
+  "id": "BV-09",
+  "horizon": 60,
+  "priority": 4,
+  "title": "Measure the first week",
+  "evidence": "Trial, first-workout and retention counts exist on the owner's Business page, but no target or decision rule does.",
+  "impact": "Shows whether people reach value before a trial ends.",
+  "effort": "Small",
+  "acceptance": [
+   "Define activation as the first finished workout within 48 hours and a second within 7 days",
+   "Show both by weekly cohort on the owner-only page",
+   "Suppress rates when a cohort has fewer than 20 people"
+  ],
+  "owner": "Freebuff",
+  "dependencies": "BV-04; the attribution contract in #205",
+  "verification": "Synthetic cohort tests; no invented production events",
+  "issues": [
+   205
+  ]
+ },
+ {
+  "id": "BV-10",
+  "horizon": 60,
+  "priority": 5,
+  "title": "Choose one sharp promise and test it",
+  "evidence": "Boostcamp gives away more than 14,000 programs, so a program library is not a reason to pay. JuggernautAI charges $34.99 for readiness-based training.",
+  "impact": "A reason to choose CGA that is hard to compare with a free logger.",
+  "effort": "Small",
+  "acceptance": [
+   "One sentence for time-constrained working adults and parents: strength that adjusts to your day, with safety checks built in",
+   "Two versions tested through the existing Monday contract",
+   "Result reported with its sample size, or 'not enough data'"
+  ],
+  "owner": "Lloyd",
+  "dependencies": "BV-01; existing Growth Agent slots",
+  "verification": "Monday packet, compared by registered campaign",
+  "issues": [
+   205
+  ]
+ },
+ {
+  "id": "BV-11",
+  "horizon": 90,
+  "priority": 1,
+  "title": "Decide on a yearly plan and a no-card trial",
+  "evidence": "CGA has one monthly price. Adapty reports that yearly plans make 60.6% of Health & Fitness subscription revenue and retain better. Ladder's trial takes no payment details.",
+  "impact": "Could raise lifetime value; could also lower cash per month.",
+  "effort": "Decision memo only",
+  "acceptance": [
+   "Memo compares keep, add yearly, and change trial using the scenario model",
+   "Uses at least 30 ended trials, or says the data is not there yet",
+   "Jason records the decision. No billing change without it"
+  ],
+  "owner": "Lloyd (memo); Jason (decision)",
+  "dependencies": "BV-04 and BV-09",
+  "verification": "Model re-run with observed conversion and churn",
+  "issues": [
+   205
+  ]
+ },
+ {
+  "id": "BV-12",
+  "horizon": 90,
+  "priority": 2,
+  "title": "Decide who CGA will not serve yet",
+  "evidence": "Buying is planned for iPhone only. The panel assumes 26 of 100 people use Android and all are blocked. Several expect their equipment to sync.",
+  "impact": "Stops wasted marketing, or makes the case for a second channel.",
+  "effort": "Decision memo only",
+  "acceptance": [
+   "Memo states iPhone-only, web membership or Android, with cost and rules for each",
+   "Public pages state device requirements plainly",
+   "No build starts from this memo"
+  ],
+  "owner": "Lloyd (memo); Jason (decision)",
+  "dependencies": "BV-08 interviews; provider and platform rules",
+  "verification": "Claude checks factual claims against sources",
+  "issues": [
+   187,
+   205
+  ]
+ },
+ {
+  "id": "BV-13",
+  "horizon": 90,
+  "priority": 3,
+  "title": "Collect honest proof",
+  "evidence": "No public review, case study or outcome evidence was found. 'Who has got results?' is a leading objection in the simulated panel.",
+  "impact": "Strengthens trust and gives CGA something harder to copy.",
+  "effort": "Medium",
+  "acceptance": [
+   "Three members complete an eight-week program and agree in writing to share results",
+   "Each story states starting point, sessions completed and measured change",
+   "No guarantee, medical claim, reward for praise or edited wording"
+  ],
+  "owner": "Lloyd (stories); Ren (production)",
+  "dependencies": "A real cohort from BV-04; consent wording",
+  "verification": "Claude checks each claim against the member's agreed record",
+  "issues": [
+   205
+  ]
+ },
+ {
+  "id": "BV-14",
+  "horizon": 30,
+  "priority": 6,
+  "title": "Write down what CGA really costs",
+  "evidence": "Only Apple's $99 a year is documented. Every other running cost in financial-assumptions.json is still unknown.",
+  "impact": "Turns break-even from a range into a number.",
+  "effort": "Small, about one hour",
+  "acceptance": [
+   "Monthly cost of AI tools, domain, insurance and other software recorded privately",
+   "Small Business Program status confirmed",
+   "Model re-run privately; actual figures stay out of this public repository"
+  ],
+  "owner": "Lloyd (worksheet); Jason (figures)",
+  "dependencies": "None",
+  "verification": "Second read of each cost against its bill",
+  "issues": [
+   205
+  ]
+ }
+]

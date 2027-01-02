@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "label": "PLANNING ASSUMPTIONS, NOT ACTUAL RESULTS",
+  "verified": {
+    "priceUsdPerMonth": 7.99,
+    "trialDays": 7,
+    "sources": ["production-source/worker/membership.mjs", "production-source/worker/app-pages.mjs", "ios-app/ios/App/App/CGAAthletics.storekit", "ios-app/store/listing.md", "https://cgaathletics.fit/subscription (read 2026-12-28)"],
+    "notVerified": "The price and introductory offer inside App Store Connect. No agent has access."
+  },
+  "unknownActuals": {
+    "applePaidAppsAgreement": null,
+    "appleSmallBusinessProgramApproved": null,
+    "domainRenewalUsdPerYear": null,
+    "aiAndSoftwareToolsUsdPerMonth": null,
+    "insuranceUsdPerMonth": null,
+    "legalReviewUsd": null,
+    "founderHoursPerMonth": null,
+    "paidSubscribers": null,
+    "trialToPaid": null,
+    "monthlyChurn": null
+  },
+  "knownCosts": {
+    "appleDeveloperProgramUsdPerYear": 99,
+    "hosting": "Cloudflare Workers Free and D1 per wrangler.toml; $0. Invoice not read."
+  },
+  "scenarios": {
+    "conservative": {
+      "commission": 0.30, "refundRate": 0.05, "variableCostPerSubscriber": 0.25,
+      "otherFixedUsdPerMonth": 150, "cashMarketingUsdPerMonth": 0,
+      "founderHoursPerMonth": 40, "founderHourValueUsd": 25, "founderAcquisitionShare": 0.5,
+      "trialsPerMonth": 10, "trialToPaid": 0.15, "monthlyChurn": 0.20,
+      "basis": "Standard Apple rate because Small Business Program approval is unverified. Conversion and churn are set below the benchmarks because CGA has no brand, reviews or proof yet."
+    },
+    "base": {
+      "commission": 0.15, "refundRate": 0.03, "variableCostPerSubscriber": 0.10,
+      "otherFixedUsdPerMonth": 50, "cashMarketingUsdPerMonth": 0,
+      "founderHoursPerMonth": 30, "founderHourValueUsd": 25, "founderAcquisitionShare": 0.5,
+      "trialsPerMonth": 30, "trialToPaid": 0.256, "monthlyChurn": 0.145,
+      "basis": "Trial-to-paid is Adapty's 2026 global average (25.6%). Churn is the constant monthly rate implied by Adapty's 14.2% monthly-plan retention at day 380."
+    },
+    "optimistic": {
+      "commission": 0.15, "refundRate": 0.02, "variableCostPerSubscriber": 0.05,
+      "otherFixedUsdPerMonth": 25, "cashMarketingUsdPerMonth": 0,
+      "founderHoursPerMonth": 30, "founderHourValueUsd": 25, "founderAcquisitionShare": 0.5,
+      "trialsPerMonth": 100, "trialToPaid": 0.35, "monthlyChurn": 0.10,
+      "basis": "Trial-to-paid is Adapty's 2026 Health & Fitness figure (35.0%). Churn is a target, not a benchmark."
+    }
+  },
+  "benchmarks": [
+    {"claim": "Trial-to-paid averages 25.6% overall and 35.0% in Health & Fitness", "url": "https://adapty.io/state-of-in-app-subscriptions-2026", "retrieved": "2026-12-28", "limit": "Apps using Adapty; established apps, not first-year launches."},
+    {"claim": "Monthly trial subscribers retain at 14.2% at day 380; annual at 19.9%", "url": "https://adapty.io/state-of-in-app-subscriptions/", "retrieved": "2026-12-28", "limit": "All categories, not fitness only."}
+  ],
+  "excluded": "Taxes, one-off legal review, LLC costs and currency effects."
+}
