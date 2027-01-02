@@ -4,9 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-# One production deploy at a time, in trigger order (Issue #338). A running
-# deploy is never cancelled mid-rollout; GitHub keeps only the newest pending
-# run, so the tip of main deploys last. Re-running an older run still works.
+# One production deploy at a time (Issue #338). A running deploy is not
+# cancelled; at most one run waits, and a newer queued run replaces it.
+# GitHub does not guarantee order: a re-run or dispatch of an older commit can
+# deploy last (that is how a rollback works). Freebuff's one-release-at-a-time
+# rule still applies: verify the deployed SHA before the next protected merge.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
