@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+# One production deploy at a time, in trigger order (Issue #338). A running
+# deploy is never cancelled mid-rollout; GitHub keeps only the newest pending
+# run, so the tip of main deploys last. Re-running an older run still works.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 permissions:
   actions: read
   contents: read
